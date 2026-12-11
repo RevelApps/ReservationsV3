@@ -25,6 +25,10 @@ const product = (overrides: Record<string, unknown> = {}) => ({
   validityMonths: 12,
   reservationTypeId: null,
   expiryReminder: true,
+  // The voucher design fields (DR-171 e): the contract requires them.
+  designColour: null,
+  designImageId: null,
+  messageEnabled: true,
   shared: false,
   active: true,
   position: 0,
@@ -180,6 +184,16 @@ async function scenario(page: Page) {
       };
     else if (path === `${API}/gift-cards/${CARD}`) body = detail;
     else if (path === `${API}/gift-card-products`) body = { items: [product(), packageProduct] };
+    // FEAT-025 P2: the online shop switch on the products page (simulated provider).
+    else if (path === `${API}/gift-card-shop`)
+      body = {
+        enabled: true,
+        version: 3,
+        available: true,
+        provider: 'simulated',
+        simulated: true,
+        shopUrl: 'https://book.example.test/shop/demo-haven',
+      };
     else if (/\/(reservation-types)$/.test(path)) body = { items: [] };
     else {
       await route.fulfill({ status: 404, json: { error: { type: 'not_found', code: 'NOT_FOUND', message: path } } });
@@ -229,12 +243,15 @@ for (const width of [1440, 1024, 768]) {
     await expect(sell.getByLabel('Product')).toBeVisible();
     await noOverflow(page);
     await settled(page);
+    // The body scrolls and the footer stays in view: the Sell button can be clicked without scrolling the page.
+    await expect(sell.getByRole('button', { name: /^Verkopen/ })).toBeInViewport({ ratio: 1 });
     await page.screenshot({ path: info.outputPath(`sell-${width}.png`), fullPage: true });
     await page.keyboard.press('Escape');
 
     await page.goto(`/l/${LOC}/settings/gcards`);
     await expect(page.getByRole('heading', { name: 'Cadeaubonnen & arrangementen', level: 1 })).toBeVisible();
     await expect(page.getByText('Chef’s menu met wijn')).toBeVisible();
+    await expect(page.getByRole('switch', { name: 'Webshop aan' })).toHaveAttribute('aria-checked', 'true');
     await noOverflow(page);
     await page.screenshot({ path: info.outputPath(`products-${width}.png`), fullPage: true });
     api.check();

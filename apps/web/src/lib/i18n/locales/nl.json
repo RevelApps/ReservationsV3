@@ -4493,7 +4493,106 @@
       }
     },
     "continue": "Verder",
-    "poweredBy": "mogelijk gemaakt door"
+    "poweredBy": "mogelijk gemaakt door",
+    "shop": {
+      "documentTitle": "Cadeaubonnen · {name}",
+      "loading": "De webshop wordt geladen…",
+      "title": "Cadeaubonnen van {name}",
+      "sub": "Kies een cadeaubon of arrangement. Je betaalt online en de bon komt per e-mail.",
+      "simulated": "Testomgeving — er wordt niet echt betaald.",
+      "closed": {
+        "title": "De webshop is nu niet beschikbaar",
+        "body": "{name} verkoopt op dit moment geen cadeaubonnen online.",
+        "book": "Naar de reserveringspagina"
+      },
+      "products": "Wat wil je geven?",
+      "giftCard": "Cadeaubon",
+      "package": "Arrangement",
+      "validity": "{count, plural, one {# maand geldig} other {# maanden geldig}}",
+      "from": "Vanaf {amount}",
+      "packageLine": "{count, plural, one {{price} voor # persoon} other {{price} voor # personen}}",
+      "shared": "Te gebruiken in alle vestigingen",
+      "productRequired": "Kies een cadeaubon of arrangement.",
+      "amount": "Bedrag",
+      "other": "Ander bedrag",
+      "otherLabel": "Jouw bedrag",
+      "otherHint": "Tussen {min} en {max}.",
+      "amountRequired": "Kies een bedrag.",
+      "amountRange": "Kies een bedrag tussen {min} en {max}.",
+      "details": "Je gegevens",
+      "buyerName": "Je naam",
+      "buyerEmail": "Je e-mailadres",
+      "buyerEmailHint": "De bon komt naar dit adres.",
+      "recipient": "Voor wie (optioneel)",
+      "message": "Persoonlijke boodschap (optioneel)",
+      "messageHint": "Komt op de bon. Hoogstens 500 tekens.",
+      "language": "Taal van de bon",
+      "total": "Te betalen",
+      "terms": "Ik ga akkoord met de voorwaarden. Een ongebruikte bon kan ik binnen {days, plural, one {# dag} other {# dagen}} na de aankoop laten terugbetalen.",
+      "termsRequired": "Ga akkoord met de voorwaarden om te betalen.",
+      "mailNote": "Na de betaling sturen we de bon per e-mail.",
+      "pay": "Betalen",
+      "busy": "Even geduld…",
+      "errors": {
+        "GIFT_CARD_SHOP_CLOSED": "De webshop is net gesloten. Er is niets betaald.",
+        "GIFT_CARD_AMOUNT_NOT_OFFERED": "Dit bedrag wordt niet (meer) aangeboden. Kies een ander bedrag.",
+        "GIFT_CARD_PRODUCT_INACTIVE": "Dit product wordt niet meer verkocht. Kies een ander.",
+        "GIFT_CARD_MESSAGE_OFF": "Bij dit product kan geen persoonlijke boodschap worden meegegeven.",
+        "NOT_FOUND": "Dit product wordt hier niet verkocht. Ververs de pagina en kies opnieuw.",
+        "PAYMENT_PROVIDER_UNAVAILABLE": "De betaalpagina kon niet worden geopend. Er is niets betaald; probeer het later opnieuw.",
+        "RATE_LIMITED": "Te veel pogingen. Wacht even en probeer het dan opnieuw.",
+        "NETWORK": "Geen verbinding. Controleer je internet en probeer het opnieuw.",
+        "failed": "Dat lukte niet. Probeer het opnieuw.",
+        "fixFields": "Controleer de gemarkeerde velden."
+      },
+      "order": {
+        "documentTitle": "Je bestelling",
+        "loading": "Je bestelling wordt geladen…",
+        "notFound": {
+          "title": "Deze bestelling kennen we niet",
+          "body": "De link is niet (meer) geldig. Neem contact op met het restaurant als je denkt dat dit niet klopt."
+        },
+        "status": {
+          "open": {
+            "title": "We wachten op je betaling",
+            "body": "Heb je net betaald? Het kan even duren voordat de betaling binnen is. Deze pagina werkt zichzelf bij."
+          },
+          "paid": {
+            "title": "Betaling ontvangen",
+            "body": "We sturen je bon naar {email}."
+          },
+          "issued": {
+            "title": "Je bon is verstuurd",
+            "body": "We hebben de bon gemaild naar {email}. Niets ontvangen? Kijk ook bij je ongewenste e-mail."
+          },
+          "cancelled": {
+            "title": "Bestelling geannuleerd",
+            "body": "Deze bestelling is geannuleerd."
+          },
+          "expired": {
+            "title": "Bestelling verlopen",
+            "body": "De betaling is niet op tijd afgerond. Er is geen bon verstuurd."
+          },
+          "failed": {
+            "title": "Betaling mislukt",
+            "body": "De betaling is niet gelukt. Er is geen bon verstuurd."
+          }
+        },
+        "slow": "Dit duurt langer dan verwacht. Je krijgt de bon per e-mail zodra de betaling is bevestigd.",
+        "check": "Opnieuw controleren",
+        "retry": "Probeer opnieuw",
+        "product": "Bestelling",
+        "amount": "Bedrag",
+        "recipient": "Voor",
+        "simulate": {
+          "title": "Testbetaling",
+          "body": "Dit is een testomgeving: er wordt niet echt betaald. Kies wat er met de betaling gebeurt.",
+          "paid": "Betaling gelukt",
+          "cancel": "Betaling annuleren",
+          "failed": "Dat lukte niet. Probeer het opnieuw."
+        }
+      }
+    }
   },
   "admin": {
     "title": "Guestit Beheer",
@@ -5760,7 +5859,8 @@
       "card": "Pin",
       "cash": "Contant",
       "invoice": "Factuur",
-      "other": "Anders"
+      "other": "Anders",
+      "online": "Online betaald"
     },
     "totals": {
       "sold": "Verkocht deze maand",
@@ -6016,7 +6116,45 @@
       "GIFT_CARD_NO_EMAIL": "Er is geen e-mailadres bij deze bon.",
       "GIFT_CARD_KIND_FIXED": "Een cadeaubon kan geen arrangement worden, en andersom.",
       "GIFT_CARD_PRODUCT_LIMIT": "Je hebt het maximale aantal producten bereikt.",
-      "GIFT_CARD_SHARED_NO_TYPE": "Een arrangement voor alle locaties kan geen reserveringstype hebben."
+      "GIFT_CARD_SHARED_NO_TYPE": "Een arrangement voor alle locaties kan geen reserveringstype hebben.",
+      "GIFT_CARD_NOT_ONLINE": "Deze bon is niet online gekocht, of hij is verkocht in een andere vestiging. Terugbetalen kan hier niet.",
+      "GIFT_CARD_REFUND_USED": "Deze bon is al gebruikt of gereserveerd voor een boeking. Terugbetalen kan niet meer.",
+      "GIFT_CARD_REFUND_PERIOD_OVER": "De bedenktijd na de aankoop is voorbij. Terugbetalen via Guestit kan niet meer.",
+      "GIFT_CARD_REFUND_UNAVAILABLE": "De betaalprovider kan dit niet automatisch terugbetalen. Betaal het bedrag terug in de beheeromgeving van PAY. en annuleer daarna de bon hieronder.",
+      "GIFT_CARD_REFUND_FAILED": "De betaalprovider weigerde de terugbetaling. Er is niets veranderd; probeer het later opnieuw.",
+      "PAYMENTS_UNAVAILABLE": "Er is geen betaalprovider ingesteld, dus terugbetalen kan nu niet."
+    },
+    "shop": {
+      "title": "Webshop",
+      "sub": "Gasten kopen cadeaubonnen en arrangementen online en betalen direct. De bon gaat per e-mail zodra de betaling binnen is.",
+      "switch": "Webshop aan",
+      "on": "Gasten kunnen online kopen zodra betalen kan.",
+      "off": "Uit: gasten zien dat de webshop niet beschikbaar is.",
+      "savedOn": "De webshop staat aan.",
+      "savedOff": "De webshop staat uit.",
+      "provider": "Betaalprovider: {provider}",
+      "providers": {
+        "simulated": "testprovider",
+        "paynl": "PAY."
+      },
+      "noProvider": "Er is geen betaalprovider ingesteld.",
+      "simulatedNote": "Testomgeving: gasten kunnen alles doorlopen, maar er wordt niet echt betaald.",
+      "unavailable": {
+        "noProvider": "De webshop kan nog niet open: er is geen betaalprovider ingesteld. Neem contact op met Guestit.",
+        "other": "De webshop kan nog niet open: online betalen is nog niet vrijgegeven. Je kunt hem alvast aanzetten; gasten zien hem zodra betalen kan."
+      },
+      "link": "Link naar de webshop",
+      "copy": "Kopieer link",
+      "copied": "De link is gekopieerd.",
+      "copyFailed": "Kopiëren lukte niet. Selecteer de link en kopieer hem zelf.",
+      "noLink": "De link verschijnt zodra het publieke adres is ingesteld."
+    },
+    "refund": {
+      "title": "Terugbetalen",
+      "hint": "Voor een ongebruikte bon die online is gekocht, binnen {days, plural, one {# dag} other {# dagen}} na de aankoop. Het geld gaat terug via de betaalprovider en de bon vervalt.",
+      "reason": "Reden van de terugbetaling",
+      "submit": "Terugbetalen",
+      "done": "De bon is terugbetaald en geannuleerd."
     }
   }
 }

@@ -1,4 +1,4 @@
-import { type GiftCardDetail, type GiftCardEntry, type Locale } from '@guestit/contracts';
+import { GIFT_CARD_SHOP, type GiftCardDetail, type GiftCardEntry, type Locale } from '@guestit/contracts';
 import { useMutation } from '@tanstack/react-query';
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -403,6 +403,70 @@ function EntryRow({ card, entry }: { card: GiftCardDetail; entry: GiftCardEntry 
   );
 }
 
+/**
+ * P2 (ADR 0020, Proposed): refund a card bought online (giftcard.adjust) with a
+ * reason. The server checks everything — unused, within the withdrawal
+ * period, sold here — and asks the payment provider; on success the card is
+ * cancelled. Each refusal is explained in words; when the provider cannot
+ * refund through the API, the answer says to refund in its admin and then
+ * cancel the card below.
+ */
+function RefundForm({ card }: { card: GiftCardDetail }) {
+  const { t } = useTranslation();
+  const scope = useScope();
+  const toast = useToast();
+  const refresh = useRefreshGiftCards();
+  const key = useSubmitKey();
+  const id = useId();
+  const [reason, setReason] = useState('');
+  const [problem, setProblem] = useState<string | null>(null);
+  const refund = useMutation({
+    mutationFn: () =>
+      api.refundGiftCard(
+        scope,
+        card.id,
+        { reason: reason.trim(), version: card.version },
+        { idempotencyKey: key.current() },
+      ),
+    onSuccess: () => {
+      key.renew();
+      setReason('');
+      setProblem(null);
+      toast.show(t('gc.refund.done'));
+    },
+    onError: (error) => {
+      key.renew();
+      setProblem(giftCardProblem(error, t));
+    },
+    onSettled: refresh,
+  });
+  return (
+    <form
+      className="field"
+      data-testid="gc-refund"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (reason.trim()) key.once(() => refund.mutateAsync());
+      }}
+    >
+      <h3>{t('gc.refund.title')}</h3>
+      <p className="sub">{t('gc.refund.hint', { days: GIFT_CARD_SHOP.withdrawalDays })}</p>
+      <label htmlFor={`${id}-refund`}>{t('gc.refund.reason')}</label>
+      <div className="rowflex" style={{ gap: 6 }}>
+        <input id={`${id}-refund`} maxLength={300} value={reason} onChange={(e) => setReason(e.target.value)} />
+        <button type="submit" className="btn-danger" disabled={!reason.trim() || refund.isPending}>
+          {t('gc.refund.submit')}
+        </button>
+      </div>
+      {problem ? (
+        <p className="field-error" role="alert">
+          {problem}
+        </p>
+      ) : null}
+    </form>
+  );
+}
+
 function Corrections({ card }: { card: GiftCardDetail }) {
   const { t } = useTranslation();
   const scope = useScope();
@@ -449,6 +513,7 @@ function Corrections({ card }: { card: GiftCardDetail }) {
   if (card.status === 'cancelled' || card.status === 'used') return null;
   return (
     <div className="edsec">
+      {card.paymentMethod === 'online' && card.status === 'active' ? <RefundForm card={card} /> : null}
       <h3>{t('gc.adjust.title')}</h3>
       <form
         className="field"

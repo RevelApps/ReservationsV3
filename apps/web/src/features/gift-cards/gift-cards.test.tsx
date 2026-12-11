@@ -677,3 +677,120 @@ describe('the line in the reservation editor (DR-170)', () => {
     ).toEqual({ version: 4 });
   });
 });
+
+describe('the online shop: switch and refund (FEAT-025 P2; ADR 0020, Proposed)', () => {
+  const SHOP = `${BASE}/gift-card-shop`;
+  const REFUND = `POST ${BASE}/gift-cards/${CARD_ID}/refund`;
+  const settings = (overrides: Record<string, unknown> = {}) => ({
+    enabled: false,
+    version: 0,
+    available: true,
+    provider: 'simulated',
+    simulated: true,
+    shopUrl: 'https://book.example.test/shop/noord-utrecht-pub',
+    ...overrides,
+  });
+  const online = detail({ paymentMethod: 'online', balanceCents: 5000, entries: detail().entries.slice(0, 1) });
+
+  it('switches the shop on with the version read, shows the provider and copies the link', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } });
+    const api = setup({
+      [`GET ${SHOP}`]: () => ok(settings()),
+      [`PUT ${SHOP}`]: (body) => ok(settings({ ...(body as object), version: 1 })),
+    });
+    renderApp(`/l/${LOC_A}/settings/gcards`);
+    const card = within(await screen.findByTestId('gc-webshop'));
+    expect(await card.findByText('Betaalprovider: testprovider')).toBeVisible();
+    expect(card.getByText(/er wordt niet echt betaald/)).toBeVisible();
+    expect(card.getByText('book.example.test/shop/noord-utrecht-pub')).toBeVisible();
+    const toggle = card.getByRole('switch', { name: 'Webshop aan' });
+    expect(toggle).toHaveAttribute('aria-checked', 'false');
+    fireEvent.click(toggle);
+    await screen.findByText('De webshop staat aan.');
+    const call = api.calls.find((c) => c.key === `PUT ${SHOP}`)!;
+    expect(call.body).toEqual({ enabled: true, version: 0 });
+    expect(call.headers['Idempotency-Key']).toBeTruthy();
+    await waitFor(() =>
+      expect(card.getByRole('switch', { name: 'Webshop aan' })).toHaveAttribute('aria-checked', 'true'),
+    );
+    fireEvent.click(card.getByRole('button', { name: 'Kopieer link' }));
+    await screen.findByText('De link is gekopieerd.');
+    expect(writeText).toHaveBeenCalledWith('https://book.example.test/shop/noord-utrecht-pub');
+    vi.unstubAllGlobals();
+  });
+
+  it('explains why the shop cannot open without a payment provider', async () => {
+    setup({
+      [`GET ${SHOP}`]: () => ok(settings({ available: false, provider: null, simulated: false, shopUrl: null })),
+    });
+    renderApp(`/l/${LOC_A}/settings/gcards`);
+    const card = within(await screen.findByTestId('gc-webshop'));
+    expect(await card.findByText(/er is geen betaalprovider ingesteld\. Neem contact op met Guestit/)).toBeVisible();
+    expect(card.getByText('De link verschijnt zodra het publieke adres is ingesteld.')).toBeVisible();
+  });
+
+  it('a card bought online reads "Online betaald" and is refunded with a reason, the version and a key', async () => {
+    const api = setup({
+      [`GET ${BASE}/gift-cards/${CARD_ID}`]: () => ok(online),
+      [REFUND]: () => ok(detail({ ...online, status: 'cancelled', version: 3 })),
+    });
+    renderApp(`/l/${LOC_A}/gift-cards`);
+    fireEvent.click(await screen.findByRole('button', { name: 'Cadeaubon' }));
+    const panel = await screen.findByRole('dialog', { name: 'Bon' });
+    expect(await within(panel).findByText(/Online betaald/)).toBeVisible();
+    const form = within(within(panel).getByTestId('gc-refund'));
+    fireEvent.change(form.getByLabelText('Reden van de terugbetaling'), { target: { value: 'Herroeping' } });
+    fireEvent.click(form.getByRole('button', { name: 'Terugbetalen' }));
+    await screen.findByText('De bon is terugbetaald en geannuleerd.');
+    const call = api.calls.find((c) => c.key === REFUND)!;
+    expect(call.body).toEqual({ reason: 'Herroeping', version: 2 });
+    expect(call.headers['Idempotency-Key']).toBeTruthy();
+  });
+
+  it('explains GIFT_CARD_REFUND_UNAVAILABLE: refund in the PAY. admin, then cancel; no generic conflict message', async () => {
+    setup({
+      [`GET ${BASE}/gift-cards/${CARD_ID}`]: () => ok(online),
+      [REFUND]: () => error(409, 'GIFT_CARD_REFUND_UNAVAILABLE'),
+    });
+    renderApp(`/l/${LOC_A}/gift-cards`);
+    fireEvent.click(await screen.findByRole('button', { name: 'Cadeaubon' }));
+    const panel = await screen.findByRole('dialog', { name: 'Bon' });
+    const form = within(await within(panel).findByTestId('gc-refund'));
+    fireEvent.change(form.getByLabelText('Reden van de terugbetaling'), { target: { value: 'Herroeping' } });
+    fireEvent.click(form.getByRole('button', { name: 'Terugbetalen' }));
+    expect(await form.findByRole('alert')).toHaveTextContent(
+      'Betaal het bedrag terug in de beheeromgeving van PAY. en annuleer daarna de bon hieronder.',
+    );
+    expect(screen.queryByText(/Iemand anders heeft dit intussen gewijzigd/)).toBeNull();
+  });
+
+  it.each([
+    ['GIFT_CARD_REFUND_PERIOD_OVER', 409, 'De bedenktijd na de aankoop is voorbij.'],
+    ['GIFT_CARD_REFUND_USED', 409, 'Deze bon is al gebruikt of gereserveerd voor een boeking.'],
+    ['GIFT_CARD_NOT_ONLINE', 409, 'Deze bon is niet online gekocht'],
+    ['GIFT_CARD_REFUND_FAILED', 502, 'De betaalprovider weigerde de terugbetaling.'],
+    ['PAYMENTS_UNAVAILABLE', 503, 'Er is geen betaalprovider ingesteld'],
+  ])('explains %s in words', async (code, status, text) => {
+    setup({
+      [`GET ${BASE}/gift-cards/${CARD_ID}`]: () => ok(online),
+      [REFUND]: () => error(status, code),
+    });
+    renderApp(`/l/${LOC_A}/gift-cards`);
+    fireEvent.click(await screen.findByRole('button', { name: 'Cadeaubon' }));
+    const panel = await screen.findByRole('dialog', { name: 'Bon' });
+    const form = within(await within(panel).findByTestId('gc-refund'));
+    fireEvent.change(form.getByLabelText('Reden van de terugbetaling'), { target: { value: 'Herroeping' } });
+    fireEvent.click(form.getByRole('button', { name: 'Terugbetalen' }));
+    expect(await form.findByRole('alert')).toHaveTextContent(text);
+  });
+
+  it('a card sold at the counter has no refund action', async () => {
+    setup();
+    renderApp(`/l/${LOC_A}/gift-cards`);
+    fireEvent.click(await screen.findByRole('button', { name: 'Cadeaubon' }));
+    const panel = await screen.findByRole('dialog', { name: 'Bon' });
+    await within(panel).findByTestId('gc-balance');
+    expect(within(panel).queryByTestId('gc-refund')).toBeNull();
+  });
+});

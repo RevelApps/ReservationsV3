@@ -4493,7 +4493,106 @@
       }
     },
     "continue": "Weiter",
-    "poweredBy": "bereitgestellt von"
+    "poweredBy": "bereitgestellt von",
+    "shop": {
+      "documentTitle": "Gutscheine · {name}",
+      "loading": "Der Shop wird geladen…",
+      "title": "Gutscheine von {name}",
+      "sub": "Wähle einen Gutschein oder ein Arrangement. Du bezahlst online und der Gutschein kommt per E-Mail.",
+      "simulated": "Testumgebung — es wird nicht wirklich bezahlt.",
+      "closed": {
+        "title": "Der Shop ist gerade nicht verfügbar",
+        "body": "{name} verkauft im Moment keine Gutscheine online.",
+        "book": "Zur Reservierungsseite"
+      },
+      "products": "Was möchtest du verschenken?",
+      "giftCard": "Gutschein",
+      "package": "Arrangement",
+      "validity": "{count, plural, one {# Monat gültig} other {# Monate gültig}}",
+      "from": "Ab {amount}",
+      "packageLine": "{count, plural, one {{price} für # Person} other {{price} für # Personen}}",
+      "shared": "In allen Standorten gültig",
+      "productRequired": "Wähle einen Gutschein oder ein Arrangement.",
+      "amount": "Betrag",
+      "other": "Anderer Betrag",
+      "otherLabel": "Dein Betrag",
+      "otherHint": "Zwischen {min} und {max}.",
+      "amountRequired": "Wähle einen Betrag.",
+      "amountRange": "Wähle einen Betrag zwischen {min} und {max}.",
+      "details": "Deine Angaben",
+      "buyerName": "Dein Name",
+      "buyerEmail": "Deine E-Mail-Adresse",
+      "buyerEmailHint": "Der Gutschein wird an diese Adresse geschickt.",
+      "recipient": "Für wen (optional)",
+      "message": "Persönliche Nachricht (optional)",
+      "messageHint": "Steht auf dem Gutschein. Höchstens 500 Zeichen.",
+      "language": "Sprache des Gutscheins",
+      "total": "Zu bezahlen",
+      "terms": "Ich akzeptiere die Bedingungen. Einen unbenutzten Gutschein kann ich innerhalb von {days, plural, one {# Tag} other {# Tagen}} nach dem Kauf erstatten lassen.",
+      "termsRequired": "Akzeptiere die Bedingungen, um zu bezahlen.",
+      "mailNote": "Nach der Zahlung schicken wir den Gutschein per E-Mail.",
+      "pay": "Bezahlen",
+      "busy": "Einen Moment…",
+      "errors": {
+        "GIFT_CARD_SHOP_CLOSED": "Der Shop wurde gerade geschlossen. Es wurde nichts bezahlt.",
+        "GIFT_CARD_AMOUNT_NOT_OFFERED": "Dieser Betrag wird nicht (mehr) angeboten. Wähle einen anderen Betrag.",
+        "GIFT_CARD_PRODUCT_INACTIVE": "Dieses Produkt wird nicht mehr verkauft. Wähle ein anderes.",
+        "GIFT_CARD_MESSAGE_OFF": "Bei diesem Produkt ist keine persönliche Nachricht möglich.",
+        "NOT_FOUND": "Dieses Produkt wird hier nicht verkauft. Lade die Seite neu und wähle erneut.",
+        "PAYMENT_PROVIDER_UNAVAILABLE": "Die Zahlungsseite konnte nicht geöffnet werden. Es wurde nichts bezahlt; versuche es später noch einmal.",
+        "RATE_LIMITED": "Zu viele Versuche. Warte kurz und versuche es dann noch einmal.",
+        "NETWORK": "Keine Verbindung. Prüfe dein Internet und versuche es noch einmal.",
+        "failed": "Das hat nicht geklappt. Versuche es noch einmal.",
+        "fixFields": "Prüfe die markierten Felder."
+      },
+      "order": {
+        "documentTitle": "Deine Bestellung",
+        "loading": "Deine Bestellung wird geladen…",
+        "notFound": {
+          "title": "Diese Bestellung kennen wir nicht",
+          "body": "Der Link ist nicht (mehr) gültig. Wende dich an das Restaurant, wenn du denkst, dass das nicht stimmt."
+        },
+        "status": {
+          "open": {
+            "title": "Wir warten auf deine Zahlung",
+            "body": "Gerade bezahlt? Es kann einen Moment dauern, bis die Zahlung eingeht. Diese Seite aktualisiert sich selbst."
+          },
+          "paid": {
+            "title": "Zahlung erhalten",
+            "body": "Wir schicken deinen Gutschein an {email}."
+          },
+          "issued": {
+            "title": "Dein Gutschein ist verschickt",
+            "body": "Wir haben den Gutschein an {email} gemailt. Nichts erhalten? Sieh auch im Spam-Ordner nach."
+          },
+          "cancelled": {
+            "title": "Bestellung storniert",
+            "body": "Diese Bestellung wurde storniert."
+          },
+          "expired": {
+            "title": "Bestellung abgelaufen",
+            "body": "Die Zahlung wurde nicht rechtzeitig abgeschlossen. Es wurde kein Gutschein verschickt."
+          },
+          "failed": {
+            "title": "Zahlung fehlgeschlagen",
+            "body": "Die Zahlung hat nicht geklappt. Es wurde kein Gutschein verschickt."
+          }
+        },
+        "slow": "Das dauert länger als erwartet. Du bekommst den Gutschein per E-Mail, sobald die Zahlung bestätigt ist.",
+        "check": "Erneut prüfen",
+        "retry": "Noch einmal versuchen",
+        "product": "Bestellung",
+        "amount": "Betrag",
+        "recipient": "Für",
+        "simulate": {
+          "title": "Testzahlung",
+          "body": "Dies ist eine Testumgebung: Es wird nicht wirklich bezahlt. Wähle, was mit der Zahlung passiert.",
+          "paid": "Zahlung erfolgreich",
+          "cancel": "Zahlung abbrechen",
+          "failed": "Das hat nicht geklappt. Versuche es noch einmal."
+        }
+      }
+    }
   },
   "admin": {
     "title": "Guestit Admin",
@@ -5760,7 +5859,8 @@
       "card": "Karte",
       "cash": "Bar",
       "invoice": "Rechnung",
-      "other": "Sonstiges"
+      "other": "Sonstiges",
+      "online": "Online bezahlt"
     },
     "totals": {
       "sold": "Verkauft diesen Monat",
@@ -6016,7 +6116,45 @@
       "GIFT_CARD_NO_EMAIL": "Zu diesem Gutschein gibt es keine E-Mail-Adresse.",
       "GIFT_CARD_KIND_FIXED": "Ein Gutschein kann kein Arrangement werden und umgekehrt.",
       "GIFT_CARD_PRODUCT_LIMIT": "Sie haben die maximale Anzahl an Produkten erreicht.",
-      "GIFT_CARD_SHARED_NO_TYPE": "Ein Arrangement für alle Standorte kann keinen Reservierungstyp haben."
+      "GIFT_CARD_SHARED_NO_TYPE": "Ein Arrangement für alle Standorte kann keinen Reservierungstyp haben.",
+      "GIFT_CARD_NOT_ONLINE": "Dieser Gutschein wurde nicht online gekauft oder an einem anderen Standort verkauft. Eine Erstattung ist hier nicht möglich.",
+      "GIFT_CARD_REFUND_USED": "Dieser Gutschein wurde schon benutzt oder ist für eine Buchung reserviert. Eine Erstattung ist nicht mehr möglich.",
+      "GIFT_CARD_REFUND_PERIOD_OVER": "Die Widerrufsfrist nach dem Kauf ist vorbei. Eine Erstattung über Guestit ist nicht mehr möglich.",
+      "GIFT_CARD_REFUND_UNAVAILABLE": "Der Zahlungsanbieter kann das nicht automatisch erstatten. Erstatte den Betrag in der Verwaltung von PAY. und storniere danach den Gutschein unten.",
+      "GIFT_CARD_REFUND_FAILED": "Der Zahlungsanbieter hat die Erstattung abgelehnt. Es hat sich nichts geändert; versuche es später noch einmal.",
+      "PAYMENTS_UNAVAILABLE": "Es ist kein Zahlungsanbieter eingerichtet, daher ist eine Erstattung jetzt nicht möglich."
+    },
+    "shop": {
+      "title": "Onlineshop",
+      "sub": "Gäste kaufen Gutscheine und Arrangements online und bezahlen sofort. Der Gutschein wird per E-Mail verschickt, sobald die Zahlung eingegangen ist.",
+      "switch": "Onlineshop an",
+      "on": "Gäste können online kaufen, sobald Zahlungen möglich sind.",
+      "off": "Aus: Gäste sehen, dass der Shop nicht verfügbar ist.",
+      "savedOn": "Der Onlineshop ist an.",
+      "savedOff": "Der Onlineshop ist aus.",
+      "provider": "Zahlungsanbieter: {provider}",
+      "providers": {
+        "simulated": "Testanbieter",
+        "paynl": "PAY."
+      },
+      "noProvider": "Es ist kein Zahlungsanbieter eingerichtet.",
+      "simulatedNote": "Testumgebung: Gäste können alles durchlaufen, aber es wird nicht wirklich bezahlt.",
+      "unavailable": {
+        "noProvider": "Der Shop kann noch nicht öffnen: Es ist kein Zahlungsanbieter eingerichtet. Wende dich an Guestit.",
+        "other": "Der Shop kann noch nicht öffnen: Online-Zahlungen sind noch nicht freigegeben. Du kannst ihn schon einschalten; Gäste sehen ihn, sobald Zahlungen möglich sind."
+      },
+      "link": "Link zum Onlineshop",
+      "copy": "Link kopieren",
+      "copied": "Der Link wurde kopiert.",
+      "copyFailed": "Kopieren hat nicht geklappt. Markiere den Link und kopiere ihn selbst.",
+      "noLink": "Der Link erscheint, sobald die öffentliche Adresse eingerichtet ist."
+    },
+    "refund": {
+      "title": "Erstatten",
+      "hint": "Für einen unbenutzten, online gekauften Gutschein, innerhalb von {days, plural, one {# Tag} other {# Tagen}} nach dem Kauf. Das Geld geht über den Zahlungsanbieter zurück und der Gutschein verfällt.",
+      "reason": "Grund der Erstattung",
+      "submit": "Erstatten",
+      "done": "Der Gutschein wurde erstattet und storniert."
     }
   }
 }

@@ -1,5 +1,5 @@
 import { GIFT_CARD_LIMITS, type GiftCardKind, type GiftCardProduct } from '@guestit/contracts';
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api } from '../../lib/api/endpoints';
@@ -9,7 +9,7 @@ import { SlideOver } from '../../ui/SlideOver';
 import { ErrorState, LoadingState } from '../../ui/States';
 import { useToast } from '../../ui/Toast';
 import { useScope } from '../reservations/queries';
-import { Switch } from '../settings/controls';
+import { SettingRow, Switch } from '../settings/controls';
 import { useReservationTypes } from '../settings/queries';
 import { useWidgetAssets } from '../settings/useWidgetAssets';
 import { WidgetImageField } from '../settings/WidgetImageField';
@@ -18,6 +18,8 @@ import {
   giftCardProblem,
   parseCents,
   useGiftCardProducts,
+  useGiftCardShop,
+  useGiftCardsKey,
   useMoney,
   useRefreshGiftCards,
   useRefreshSharedGiftCards,
@@ -134,6 +136,7 @@ export function ProductsPanel({ readOnly, target = 'location' }: { readOnly: boo
           </tbody>
         </table>
       </div>
+      {hq ? null : <WebshopCard readOnly={readOnly} />}
       {editing ? (
         <SlideOver
           label={
@@ -154,6 +157,90 @@ export function ProductsPanel({ readOnly, target = 'location' }: { readOnly: boo
         </SlideOver>
       ) : null}
     </>
+  );
+}
+
+/**
+ * The location's online shop (FEAT-025 P2; ADR 0020, Proposed): the switch
+ * (version-checked, giftcard.manage), which payment provider takes the money
+ * — or the simulated one, which never does — why the shop cannot open when the
+ * platform is not ready, and the shop's public link to share.
+ */
+function WebshopCard({ readOnly }: { readOnly: boolean }) {
+  const { t } = useTranslation();
+  const scope = useScope();
+  const toast = useToast();
+  const queryClient = useQueryClient();
+  const shopKey = useGiftCardsKey('shop');
+  const query = useGiftCardShop();
+  const save = useMutation({
+    mutationFn: (enabled: boolean) => api.updateGiftCardShop(scope, { enabled, version: query.data!.version }),
+    onSuccess: (after) => {
+      queryClient.setQueryData(shopKey, after);
+      toast.show(t(after.enabled ? 'gc.shop.savedOn' : 'gc.shop.savedOff'));
+    },
+    onError: (error) => {
+      toast.show(giftCardProblem(error, t));
+      void query.refetch();
+    },
+  });
+  const copy = (link: string) =>
+    void navigator.clipboard?.writeText(link).then(
+      () => toast.show(t('gc.shop.copied')),
+      () => toast.show(t('gc.shop.copyFailed')),
+    );
+  return (
+    <div className="card" data-testid="gc-webshop" style={{ marginTop: 16 }}>
+      <h3 className="t-h3">{t('gc.shop.title')}</h3>
+      <p className="t-sm ink3" style={{ margin: '3px 0 12px' }}>
+        {t('gc.shop.sub')}
+      </p>
+      {query.isPending ? (
+        <LoadingState />
+      ) : query.error || !query.data ? (
+        <ErrorState error={query.error} onRetry={() => void query.refetch()} />
+      ) : (
+        <>
+          <SettingRow first title={t('gc.shop.switch')} hint={t(query.data.enabled ? 'gc.shop.on' : 'gc.shop.off')}>
+            <Switch
+              checked={query.data.enabled}
+              label={t('gc.shop.switch')}
+              disabled={readOnly || save.isPending}
+              onChange={(next) => save.mutate(next)}
+            />
+          </SettingRow>
+          <p className="t-sm" data-testid="gc-webshop-status" style={{ margin: '10px 0 0' }}>
+            {query.data.provider
+              ? t('gc.shop.provider', { provider: t(`gc.shop.providers.${query.data.provider}`) })
+              : t('gc.shop.noProvider')}
+          </p>
+          {query.data.simulated ? (
+            <p className="t-sm ink3" style={{ margin: '4px 0 0' }}>
+              {t('gc.shop.simulatedNote')}
+            </p>
+          ) : null}
+          {query.data.available ? null : (
+            <p className="field-error" role="note" style={{ margin: '8px 0 0' }}>
+              {t(query.data.provider ? 'gc.shop.unavailable.other' : 'gc.shop.unavailable.noProvider')}
+            </p>
+          )}
+          <div className="rowflex" style={{ marginTop: 10, flexWrap: 'wrap', gap: 8 }}>
+            {query.data.shopUrl ? (
+              <>
+                <span className="pill neu" aria-label={t('gc.shop.link')}>
+                  {query.data.shopUrl.replace(/^https?:\/\//, '')}
+                </span>
+                <button type="button" className="btn-text" onClick={() => copy(query.data.shopUrl!)}>
+                  <Icon name="copy" /> {t('gc.shop.copy')}
+                </button>
+              </>
+            ) : (
+              <span className="t-sm ink3">{t('gc.shop.noLink')}</span>
+            )}
+          </div>
+        </>
+      )}
+    </div>
   );
 }
 

@@ -1,6 +1,8 @@
 import {
   CAPTCHA_HEADER,
+  type CreateGiftCardOrderRequest,
   DayAvailability,
+  GiftCardCheckout,
   type ExperienceEventRequest,
   ExperienceOffers,
   type ManageChangeRequest,
@@ -10,7 +12,9 @@ import {
   PublicHold,
   type PublicHoldRequest,
   PublicGiftCardCheck,
+  PublicGiftCardOrder,
   PublicLocation,
+  PublicShop,
   PublicVoucher,
   type PublicReservationRequest,
   PublicReservationResult,
@@ -25,6 +29,7 @@ import { apiRequest } from '../../lib/api/client';
  * captcha answer in X-Captcha-Token.
  */
 const book = (slug: string, suffix = '') => `/public/book/${encodeURIComponent(slug)}${suffix}`;
+const shop = (slug: string, suffix = '') => `/public/shop/${encodeURIComponent(slug)}${suffix}`;
 const manage = (token: string, suffix = '') => `/manage/${encodeURIComponent(token)}${suffix}`;
 const captcha = (token: string | undefined) => (token ? { [CAPTCHA_HEADER]: token } : undefined);
 
@@ -72,6 +77,31 @@ export const publicApi = {
   /** FEAT-025 slice 2: the public voucher page's data, by the token in its link. */
   voucher: (token: string) =>
     apiRequest('GET', `/public/vouchers/${encodeURIComponent(token)}`, { schema: PublicVoucher, anonymous: true }),
+  /** FEAT-025 P2 (ADR 0020, Proposed): the location's online shop; `open: false` carries no products. */
+  shop: (slug: string) => apiRequest('GET', shop(slug), { schema: PublicShop, anonymous: true }),
+  /** A new order: the server computes the amount from the product; the answer says where the guest pays. */
+  createShopOrder: (slug: string, body: CreateGiftCardOrderRequest, write: Write) =>
+    apiRequest('POST', shop(slug, '/orders'), {
+      body,
+      schema: GiftCardCheckout,
+      anonymous: true,
+      idempotencyKey: write.idempotencyKey,
+      headers: captcha(write.captchaToken),
+    }),
+  /** The return page's status; asking also re-checks an unfinished order with the provider. Never the code. */
+  shopOrder: (slug: string, orderToken: string) =>
+    apiRequest('GET', shop(slug, `/orders/${encodeURIComponent(orderToken)}`), {
+      schema: PublicGiftCardOrder,
+      anonymous: true,
+    }),
+  /** Simulated provider only (404 otherwise): the guest's choice on the test checkout. */
+  simulateShopPayment: (slug: string, orderToken: string, outcome: 'paid' | 'cancelled', idempotencyKey: string) =>
+    apiRequest('POST', shop(slug, `/orders/${encodeURIComponent(orderToken)}/simulate`), {
+      body: { outcome },
+      schema: PublicGiftCardOrder,
+      anonymous: true,
+      idempotencyKey,
+    }),
   /** Block B32 (FEAT-007 P3): up to two Booking Experience offers for the chosen time; indicative. */
   experiences: (slug: string, date: string, time: string, pax: number) =>
     apiRequest('GET', book(slug, `/experiences?date=${date}&time=${time}&pax=${pax}`), {

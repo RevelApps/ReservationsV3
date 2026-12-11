@@ -4493,7 +4493,106 @@
       }
     },
     "continue": "Continuer",
-    "poweredBy": "propulsé par"
+    "poweredBy": "propulsé par",
+    "shop": {
+      "documentTitle": "Bons cadeaux · {name}",
+      "loading": "Chargement de la boutique…",
+      "title": "Bons cadeaux de {name}",
+      "sub": "Choisissez un bon cadeau ou une formule. Vous payez en ligne et le bon arrive par e-mail.",
+      "simulated": "Environnement de test — aucun paiement réel n’est effectué.",
+      "closed": {
+        "title": "La boutique n’est pas disponible pour le moment",
+        "body": "{name} ne vend pas de bons cadeaux en ligne pour le moment.",
+        "book": "Vers la page de réservation"
+      },
+      "products": "Que souhaitez-vous offrir ?",
+      "giftCard": "Bon cadeau",
+      "package": "Formule",
+      "validity": "{count, plural, one {Valable # mois} other {Valable # mois}}",
+      "from": "À partir de {amount}",
+      "packageLine": "{count, plural, one {{price} pour # personne} other {{price} pour # personnes}}",
+      "shared": "Valable dans tous les établissements",
+      "productRequired": "Choisissez un bon cadeau ou une formule.",
+      "amount": "Montant",
+      "other": "Autre montant",
+      "otherLabel": "Votre montant",
+      "otherHint": "Entre {min} et {max}.",
+      "amountRequired": "Choisissez un montant.",
+      "amountRange": "Choisissez un montant entre {min} et {max}.",
+      "details": "Vos coordonnées",
+      "buyerName": "Votre nom",
+      "buyerEmail": "Votre adresse e-mail",
+      "buyerEmailHint": "Le bon est envoyé à cette adresse.",
+      "recipient": "Pour qui (facultatif)",
+      "message": "Message personnel (facultatif)",
+      "messageHint": "Imprimé sur le bon. 500 caractères au plus.",
+      "language": "Langue du bon",
+      "total": "À payer",
+      "terms": "J’accepte les conditions. Je peux me faire rembourser un bon non utilisé dans les {days, plural, one {# jour} other {# jours}} suivant l’achat.",
+      "termsRequired": "Acceptez les conditions pour payer.",
+      "mailNote": "Après le paiement, nous envoyons le bon par e-mail.",
+      "pay": "Payer",
+      "busy": "Un instant…",
+      "errors": {
+        "GIFT_CARD_SHOP_CLOSED": "La boutique vient de fermer. Rien n’a été payé.",
+        "GIFT_CARD_AMOUNT_NOT_OFFERED": "Ce montant n’est pas (ou plus) proposé. Choisissez un autre montant.",
+        "GIFT_CARD_PRODUCT_INACTIVE": "Ce produit n’est plus vendu. Choisissez-en un autre.",
+        "GIFT_CARD_MESSAGE_OFF": "Ce produit n’accepte pas de message personnel.",
+        "NOT_FOUND": "Ce produit n’est pas vendu ici. Rechargez la page et choisissez à nouveau.",
+        "PAYMENT_PROVIDER_UNAVAILABLE": "La page de paiement n’a pas pu s’ouvrir. Rien n’a été payé ; réessayez plus tard.",
+        "RATE_LIMITED": "Trop de tentatives. Patientez un instant puis réessayez.",
+        "NETWORK": "Pas de connexion. Vérifiez votre connexion internet et réessayez.",
+        "failed": "Cela n’a pas fonctionné. Veuillez réessayer.",
+        "fixFields": "Vérifiez les champs signalés."
+      },
+      "order": {
+        "documentTitle": "Votre commande",
+        "loading": "Chargement de votre commande…",
+        "notFound": {
+          "title": "Nous ne connaissons pas cette commande",
+          "body": "Le lien n’est pas (ou plus) valable. Contactez le restaurant si vous pensez que c’est une erreur."
+        },
+        "status": {
+          "open": {
+            "title": "Nous attendons votre paiement",
+            "body": "Vous venez de payer ? Le paiement peut mettre un moment à arriver. Cette page se met à jour toute seule."
+          },
+          "paid": {
+            "title": "Paiement reçu",
+            "body": "Nous envoyons votre bon à {email}."
+          },
+          "issued": {
+            "title": "Votre bon a été envoyé",
+            "body": "Nous avons envoyé le bon à {email}. Rien reçu ? Regardez aussi dans vos courriers indésirables."
+          },
+          "cancelled": {
+            "title": "Commande annulée",
+            "body": "Cette commande a été annulée."
+          },
+          "expired": {
+            "title": "Commande expirée",
+            "body": "Le paiement n’a pas été terminé à temps. Aucun bon n’a été envoyé."
+          },
+          "failed": {
+            "title": "Paiement échoué",
+            "body": "Le paiement n’a pas abouti. Aucun bon n’a été envoyé."
+          }
+        },
+        "slow": "Cela prend plus de temps que prévu. Vous recevrez le bon par e-mail dès que le paiement sera confirmé.",
+        "check": "Vérifier à nouveau",
+        "retry": "Réessayer",
+        "product": "Commande",
+        "amount": "Montant",
+        "recipient": "Pour",
+        "simulate": {
+          "title": "Paiement de test",
+          "body": "Ceci est un environnement de test : aucun paiement réel n’est effectué. Choisissez ce qui arrive au paiement.",
+          "paid": "Paiement réussi",
+          "cancel": "Annuler le paiement",
+          "failed": "Cela n’a pas fonctionné. Veuillez réessayer."
+        }
+      }
+    }
   },
   "admin": {
     "title": "Guestit Admin",
@@ -5760,7 +5859,8 @@
       "card": "Carte",
       "cash": "Espèces",
       "invoice": "Facture",
-      "other": "Autre"
+      "other": "Autre",
+      "online": "Payé en ligne"
     },
     "totals": {
       "sold": "Vendu ce mois-ci",
@@ -6016,7 +6116,45 @@
       "GIFT_CARD_NO_EMAIL": "Ce bon n'a pas d'adresse e-mail.",
       "GIFT_CARD_KIND_FIXED": "Un bon cadeau ne peut pas devenir une formule, ni l'inverse.",
       "GIFT_CARD_PRODUCT_LIMIT": "Vous avez atteint le nombre maximal de produits.",
-      "GIFT_CARD_SHARED_NO_TYPE": "Une formule pour tous les établissements ne peut pas avoir de type de réservation."
+      "GIFT_CARD_SHARED_NO_TYPE": "Une formule pour tous les établissements ne peut pas avoir de type de réservation.",
+      "GIFT_CARD_NOT_ONLINE": "Ce bon n’a pas été acheté en ligne, ou il a été vendu dans un autre établissement. Il ne peut pas être remboursé ici.",
+      "GIFT_CARD_REFUND_USED": "Ce bon a déjà été utilisé ou est réservé pour une réservation. Il ne peut plus être remboursé.",
+      "GIFT_CARD_REFUND_PERIOD_OVER": "Le délai de rétractation après l’achat est écoulé. Le remboursement via Guestit n’est plus possible.",
+      "GIFT_CARD_REFUND_UNAVAILABLE": "Le prestataire de paiement ne peut pas rembourser automatiquement. Remboursez le montant dans l’espace d’administration de PAY., puis annulez le bon ci-dessous.",
+      "GIFT_CARD_REFUND_FAILED": "Le prestataire de paiement a refusé le remboursement. Rien n’a changé ; réessayez plus tard.",
+      "PAYMENTS_UNAVAILABLE": "Aucun prestataire de paiement n’est configuré : le remboursement n’est pas possible pour le moment."
+    },
+    "shop": {
+      "title": "Boutique en ligne",
+      "sub": "Les clients achètent des bons cadeaux et des formules en ligne et paient tout de suite. Le bon part par e-mail dès que le paiement est reçu.",
+      "switch": "Boutique en ligne activée",
+      "on": "Les clients peuvent acheter en ligne dès que les paiements sont possibles.",
+      "off": "Désactivée : les clients voient que la boutique n’est pas disponible.",
+      "savedOn": "La boutique en ligne est activée.",
+      "savedOff": "La boutique en ligne est désactivée.",
+      "provider": "Prestataire de paiement : {provider}",
+      "providers": {
+        "simulated": "prestataire de test",
+        "paynl": "PAY."
+      },
+      "noProvider": "Aucun prestataire de paiement n’est configuré.",
+      "simulatedNote": "Environnement de test : les clients peuvent tout parcourir, mais aucun paiement réel n’est effectué.",
+      "unavailable": {
+        "noProvider": "La boutique ne peut pas encore ouvrir : aucun prestataire de paiement n’est configuré. Contactez Guestit.",
+        "other": "La boutique ne peut pas encore ouvrir : le paiement en ligne n’est pas encore autorisé. Vous pouvez déjà l’activer ; les clients la verront dès que les paiements seront possibles."
+      },
+      "link": "Lien vers la boutique en ligne",
+      "copy": "Copier le lien",
+      "copied": "Le lien a été copié.",
+      "copyFailed": "La copie n’a pas fonctionné. Sélectionnez le lien et copiez-le vous-même.",
+      "noLink": "Le lien apparaît dès que l’adresse publique est configurée."
+    },
+    "refund": {
+      "title": "Rembourser",
+      "hint": "Pour un bon non utilisé acheté en ligne, dans les {days, plural, one {# jour} other {# jours}} suivant l’achat. L’argent est rendu par le prestataire de paiement et le bon est annulé.",
+      "reason": "Motif du remboursement",
+      "submit": "Rembourser",
+      "done": "Le bon a été remboursé et annulé."
     }
   }
 }

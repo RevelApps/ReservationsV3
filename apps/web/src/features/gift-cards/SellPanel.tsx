@@ -133,6 +133,9 @@ function SellForm({ products, onSold }: { products: GiftCardProduct[]; onSold: (
   };
   return (
     <form
+      // The form passes the card's column on, so the body scrolls and the footer with Sell stays in view,
+      // as in the card panel, where .pbody and .pfoot are the card's own children.
+      style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}
       onSubmit={(e) => {
         e.preventDefault();
         if (ready) key.once(() => sell.mutateAsync());

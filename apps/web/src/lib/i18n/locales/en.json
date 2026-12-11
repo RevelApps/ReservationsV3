@@ -4493,7 +4493,106 @@
       }
     },
     "continue": "Continue",
-    "poweredBy": "powered by"
+    "poweredBy": "powered by",
+    "shop": {
+      "documentTitle": "Gift cards · {name}",
+      "loading": "Loading the shop…",
+      "title": "Gift cards from {name}",
+      "sub": "Choose a gift card or package. You pay online and the voucher arrives by e-mail.",
+      "simulated": "Test environment — no real payment is taken.",
+      "closed": {
+        "title": "The shop is not available right now",
+        "body": "{name} is not selling gift cards online at the moment.",
+        "book": "To the booking page"
+      },
+      "products": "What would you like to give?",
+      "giftCard": "Gift card",
+      "package": "Package",
+      "validity": "{count, plural, one {Valid for # month} other {Valid for # months}}",
+      "from": "From {amount}",
+      "packageLine": "{count, plural, one {{price} for # person} other {{price} for # people}}",
+      "shared": "Valid at every location",
+      "productRequired": "Choose a gift card or package.",
+      "amount": "Amount",
+      "other": "Other amount",
+      "otherLabel": "Your amount",
+      "otherHint": "Between {min} and {max}.",
+      "amountRequired": "Choose an amount.",
+      "amountRange": "Choose an amount between {min} and {max}.",
+      "details": "Your details",
+      "buyerName": "Your name",
+      "buyerEmail": "Your e-mail address",
+      "buyerEmailHint": "The voucher is sent to this address.",
+      "recipient": "For whom (optional)",
+      "message": "Personal message (optional)",
+      "messageHint": "Printed on the voucher. At most 500 characters.",
+      "language": "Language of the voucher",
+      "total": "To pay",
+      "terms": "I accept the terms. I can have an unused voucher refunded within {days, plural, one {# day} other {# days}} of the purchase.",
+      "termsRequired": "Accept the terms to pay.",
+      "mailNote": "After the payment we send the voucher by e-mail.",
+      "pay": "Pay",
+      "busy": "One moment…",
+      "errors": {
+        "GIFT_CARD_SHOP_CLOSED": "The shop has just closed. Nothing was paid.",
+        "GIFT_CARD_AMOUNT_NOT_OFFERED": "This amount is not (or no longer) offered. Choose another amount.",
+        "GIFT_CARD_PRODUCT_INACTIVE": "This product is no longer sold. Choose another one.",
+        "GIFT_CARD_MESSAGE_OFF": "This product does not take a personal message.",
+        "NOT_FOUND": "This product is not sold here. Reload the page and choose again.",
+        "PAYMENT_PROVIDER_UNAVAILABLE": "The payment page could not be opened. Nothing was paid; please try again later.",
+        "RATE_LIMITED": "Too many attempts. Please wait a moment and try again.",
+        "NETWORK": "No connection. Check your internet and try again.",
+        "failed": "That did not work. Please try again.",
+        "fixFields": "Please check the marked fields."
+      },
+      "order": {
+        "documentTitle": "Your order",
+        "loading": "Loading your order…",
+        "notFound": {
+          "title": "We do not know this order",
+          "body": "The link is not (or no longer) valid. Contact the restaurant if you think this is wrong."
+        },
+        "status": {
+          "open": {
+            "title": "Waiting for your payment",
+            "body": "Just paid? It can take a moment for the payment to come in. This page updates itself."
+          },
+          "paid": {
+            "title": "Payment received",
+            "body": "We are sending your voucher to {email}."
+          },
+          "issued": {
+            "title": "Your voucher has been sent",
+            "body": "We e-mailed the voucher to {email}. Nothing received? Check your spam folder too."
+          },
+          "cancelled": {
+            "title": "Order cancelled",
+            "body": "This order has been cancelled."
+          },
+          "expired": {
+            "title": "Order expired",
+            "body": "The payment was not completed in time. No voucher was sent."
+          },
+          "failed": {
+            "title": "Payment failed",
+            "body": "The payment did not go through. No voucher was sent."
+          }
+        },
+        "slow": "This is taking longer than expected. You will get the voucher by e-mail once the payment is confirmed.",
+        "check": "Check again",
+        "retry": "Try again",
+        "product": "Order",
+        "amount": "Amount",
+        "recipient": "For",
+        "simulate": {
+          "title": "Test payment",
+          "body": "This is a test environment: no real payment is taken. Choose what happens to the payment.",
+          "paid": "Payment succeeded",
+          "cancel": "Cancel payment",
+          "failed": "That did not work. Please try again."
+        }
+      }
+    }
   },
   "admin": {
     "title": "Guestit Admin",
@@ -5760,7 +5859,8 @@
       "card": "Card",
       "cash": "Cash",
       "invoice": "Invoice",
-      "other": "Other"
+      "other": "Other",
+      "online": "Paid online"
     },
     "totals": {
       "sold": "Sold this month",
@@ -6016,7 +6116,45 @@
       "GIFT_CARD_NO_EMAIL": "This card has no e-mail address.",
       "GIFT_CARD_KIND_FIXED": "A gift card cannot become a package, nor the other way round.",
       "GIFT_CARD_PRODUCT_LIMIT": "You have reached the maximum number of products.",
-      "GIFT_CARD_SHARED_NO_TYPE": "A package for all locations cannot have a reservation type."
+      "GIFT_CARD_SHARED_NO_TYPE": "A package for all locations cannot have a reservation type.",
+      "GIFT_CARD_NOT_ONLINE": "This card was not bought online, or it was sold at another location. It cannot be refunded here.",
+      "GIFT_CARD_REFUND_USED": "This card has already been used or is reserved for a booking. It can no longer be refunded.",
+      "GIFT_CARD_REFUND_PERIOD_OVER": "The withdrawal period after the purchase has ended. It can no longer be refunded through Guestit.",
+      "GIFT_CARD_REFUND_UNAVAILABLE": "The payment provider cannot refund this automatically. Refund the amount in the PAY. admin, then cancel the card below.",
+      "GIFT_CARD_REFUND_FAILED": "The payment provider refused the refund. Nothing changed; please try again later.",
+      "PAYMENTS_UNAVAILABLE": "No payment provider is configured, so a refund is not possible now."
+    },
+    "shop": {
+      "title": "Online shop",
+      "sub": "Guests buy gift cards and packages online and pay straight away. The voucher is e-mailed once the payment is in.",
+      "switch": "Online shop on",
+      "on": "Guests can buy online as soon as payments are possible.",
+      "off": "Off: guests see that the shop is not available.",
+      "savedOn": "The online shop is on.",
+      "savedOff": "The online shop is off.",
+      "provider": "Payment provider: {provider}",
+      "providers": {
+        "simulated": "test provider",
+        "paynl": "PAY."
+      },
+      "noProvider": "No payment provider is configured.",
+      "simulatedNote": "Test environment: guests can go through everything, but no real payment is taken.",
+      "unavailable": {
+        "noProvider": "The shop cannot open yet: no payment provider is configured. Please contact Guestit.",
+        "other": "The shop cannot open yet: online payments have not been released. You can switch it on already; guests see it as soon as payments are possible."
+      },
+      "link": "Link to the online shop",
+      "copy": "Copy link",
+      "copied": "The link has been copied.",
+      "copyFailed": "Copying did not work. Select the link and copy it yourself.",
+      "noLink": "The link appears once the public address is configured."
+    },
+    "refund": {
+      "title": "Refund",
+      "hint": "For an unused card bought online, within {days, plural, one {# day} other {# days}} of the purchase. The money goes back through the payment provider and the card is cancelled.",
+      "reason": "Reason for the refund",
+      "submit": "Refund",
+      "done": "The card has been refunded and cancelled."
     }
   }
 }

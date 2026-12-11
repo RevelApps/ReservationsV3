@@ -1885,3 +1885,49 @@
   line-height: 48px;
   text-decoration: none;
 }
+
+/* FEAT-025 P2: the online shop /shop/<slug> and its return page. */
+.pub-amounts {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.pub-amount-other {
+  font-size: 15px;
+}
+.pub-textarea {
+  width: 100%;
+  min-height: 84px;
+  border: 1px solid var(--pub-line);
+  border-radius: var(--pub-radius);
+  background: var(--pub-field);
+  color: inherit;
+  font: inherit;
+  font-size: 16px;
+  padding: 10px 12px;
+  resize: vertical;
+}
+.pub-shop-total {
+  flex-direction: row;
+  justify-content: space-between;
+  align-items: baseline;
+}
+.pub-shop-total b {
+  font-size: 18px;
+  font-variant-numeric: tabular-nums;
+}
+.pub-shop-error {
+  color: var(--caution-ink);
+  margin-top: -6px;
+}
+.pub-shop-status {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.pub-shop-status p {
+  margin: 0;
+}
+.pub-shop-again {
+  text-align: center;
+  line-height: 48px;
+  text-decoration: none;
+}

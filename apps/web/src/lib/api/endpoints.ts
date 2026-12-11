@@ -7,9 +7,12 @@ import {
   type GiftCardListQuery,
   GiftCardProduct,
   GiftCardProductList,
+  GiftCardShopSettings,
   GiftCardVoucherQueued,
   type LookupGiftCardRequest,
   type RedeemGiftCardRequest,
+  type RefundGiftCardRequest,
+  type UpdateGiftCardShopRequest,
   ReservationGiftCardLine,
   type ReverseGiftCardEntryRequest,
   type SellGiftCardRequest,
@@ -262,6 +265,11 @@ export const GIFT_CARD_ANSWERS = [
   'GIFT_CARD_KIND_FIXED',
   'GIFT_CARD_PRODUCT_LIMIT',
   'GIFT_CARD_SHARED_NO_TYPE',
+  // P2 (ADR 0020, Proposed): the refund of a card bought online.
+  'GIFT_CARD_NOT_ONLINE',
+  'GIFT_CARD_REFUND_USED',
+  'GIFT_CARD_REFUND_PERIOD_OVER',
+  'GIFT_CARD_REFUND_UNAVAILABLE',
 ] as const;
 
 /** One function per API route the staff app uses (blocks B05, B06, B16). */
@@ -781,6 +789,18 @@ export const api = {
       answers: GIFT_CARD_ANSWERS,
       ...keyed,
     }),
+  /** P2 (ADR 0020, Proposed): refund an unused card bought online; on success it is cancelled. */
+  refundGiftCard: (scope: Scope, id: string, body: RefundGiftCardRequest, keyed: Keyed = {}) =>
+    apiRequest('POST', at(scope, `/gift-cards/${encodeURIComponent(id)}/refund`), {
+      body,
+      schema: GiftCardDetail,
+      answers: GIFT_CARD_ANSWERS,
+      ...keyed,
+    }),
+  /** P2: the location's online shop switch, and whether the platform can take online sales at all. */
+  giftCardShop: (scope: Scope) => apiRequest('GET', at(scope, '/gift-card-shop'), { schema: GiftCardShopSettings }),
+  updateGiftCardShop: (scope: Scope, body: UpdateGiftCardShopRequest) =>
+    apiRequest('PUT', at(scope, '/gift-card-shop'), { body, schema: GiftCardShopSettings }),
   releaseGiftCardClaim: (scope: Scope, id: string, claimId: string, version: number) =>
     apiRequest(
       'POST',

@@ -84,6 +84,16 @@ export function useGiftCard(id: string | null) {
   });
 }
 
+/** P2 (ADR 0020, Proposed): the location's online shop switch. */
+export function useGiftCardShop(enabled = true) {
+  const scope = useScope();
+  return useQuery({
+    queryKey: useGiftCardsKey('shop'),
+    queryFn: () => api.giftCardShop(scope),
+    enabled,
+  });
+}
+
 export function useReservationGiftCard(reservationId: string | undefined, enabled: boolean) {
   const scope = useScope();
   return useQuery({
@@ -95,7 +105,13 @@ export function useReservationGiftCard(reservationId: string | undefined, enable
 
 /** The gift card answers in words (`gc.errors.<CODE>`); anything else as every other screen says it. */
 export function giftCardProblem(error: unknown, t: TFunction): string {
-  if (error instanceof ApiError && (error.code.startsWith('GIFT_CARD_') || error.code === 'WIDGET_IMAGE_UNKNOWN')) {
+  if (
+    error instanceof ApiError &&
+    (error.code.startsWith('GIFT_CARD_') ||
+      error.code === 'WIDGET_IMAGE_UNKNOWN' ||
+      // P2: a refund with no payment provider configured.
+      error.code === 'PAYMENTS_UNAVAILABLE')
+  ) {
     const text = t(`gc.errors.${error.code}`, { defaultValue: '' });
     if (text) return text;
   }
