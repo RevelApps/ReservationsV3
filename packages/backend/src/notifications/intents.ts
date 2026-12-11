@@ -4,6 +4,7 @@ import type { Transaction } from 'kysely';
 import type { DB } from '../database/db.generated.ts';
 import type { JobQueue } from '../jobs/queue.ts';
 import { maskEmail, maskPhone } from './render.ts';
+import type { GiftCardTemplate } from './email-design.ts';
 
 /**
  * Notification intents (block B22b; decision B7; DR-74): what a change means
@@ -150,6 +151,8 @@ export class NotificationPlanner {
     scope: IntentScope,
     subject: { giftCardId: string; language: Locale; email: string | null },
     now: Date,
+    /** Slice 3 (DR-170): the expiry reminder is the same message with a reminder text. */
+    template: GiftCardTemplate = 'gift_card_voucher',
   ): Promise<{ notificationId: string; toMasked: string | null; skipped: boolean }> {
     const toMasked = subject.email ? maskEmail(subject.email) : null;
     const skip = subject.email ? null : 'no_address';
@@ -157,7 +160,7 @@ export class NotificationPlanner {
       trx,
       scope,
       { giftCardId: subject.giftCardId, language: subject.language, email: subject.email, phone: null },
-      'gift_card_voucher',
+      template,
       'email',
       now,
       now,
@@ -333,7 +336,7 @@ export class NotificationPlanner {
     trx: Transaction<DB>,
     scope: IntentScope,
     subject: Subject,
-    template: NotificationTemplateKey | 'staff_reply' | 'gift_card_voucher',
+    template: NotificationTemplateKey | 'staff_reply' | GiftCardTemplate,
     channel: 'email' | 'sms',
     dueAt: Date,
     now: Date,

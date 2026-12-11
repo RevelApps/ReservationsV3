@@ -181,7 +181,13 @@ in the database, not as environment variables.
   DR-63). Every minute:
   `capacity.hold-expiry` (block B12) records the release of holds past their
   expiry (an expired hold already stopped counting at its expiry) and logs
-  only when it released something (registers DR-04, DR-60).
+  only when it released something (registers DR-04, DR-60). Every 10 minutes:
+  `gift_card.sweep` (FEAT-025 P1 slice 3; DR-170), per location in its tenant
+  scope: a package reserved through the widget is redeemed once its guest has
+  arrived and released when the booking was cancelled (a no-show is left to
+  staff); an active card past its last day in the location's business calendar
+  gets an `expire` entry; the reminder e-mail is queued 30 days before the last
+  day. Idempotent; logs only when it changed something.
 
 ## Runbooks (written in block B26)
 

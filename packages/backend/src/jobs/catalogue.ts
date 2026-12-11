@@ -106,6 +106,19 @@ export const JOBS = {
     policy: 'stately',
     schedule: '20 2 * * *',
   }),
+  /**
+   * FEAT-025 P1 slice 3 (DR-170): per location, settles the packages booked through the widget (redeemed
+   * when the guest arrived, released when the booking was cancelled), expires cards past their last day in
+   * the location's business calendar and queues the reminder 30 days ahead. Idempotent.
+   */
+  giftCardSweep: define({
+    name: 'gift_card.sweep',
+    scope: 'platform',
+    payload: z.strictObject({}),
+    retry: { retryLimit: 2, retryDelay: 30, retryDelayMax: 120, expireInSeconds: 240 },
+    policy: 'stately',
+    schedule: '*/10 * * * *',
+  }),
   /** Keeps audit partitions three months ahead. */
   auditPartitions: define({
     name: 'audit.partitions',

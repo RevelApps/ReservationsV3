@@ -39,6 +39,8 @@ export interface Voucher {
   code: string;
   /** The public voucher page; the QR leads there. */
   pageUrl: string;
+  /** Slice 3: the balance today, for the expiry reminder (left out: the voucher itself). */
+  balanceCents?: number;
 }
 
 /**
@@ -104,8 +106,16 @@ export interface VoucherBlock {
 }
 
 /** The voucher e-mail's text and card; `qrUrl` is the public QR image of the page. */
-export function voucherMessage(voucher: Voucher, buyerName: string, qrUrl: string): VoucherMessage {
+export function voucherMessage(
+  voucher: Voucher,
+  buyerName: string,
+  qrUrl: string,
+  /** Slice 3 (DR-170): the expiry reminder — the same card, with the balance left and a reminder text. */
+  mode: 'voucher' | 'reminder' = 'voucher',
+): VoucherMessage {
   const texts = VOUCHER_LOCALES[voucher.locale];
+  const reminder = mode === 'reminder';
+  const balance = voucher.balanceCents ?? voucher.initialCents;
   const values: VoucherMessage['values'] = {
     restaurant: voucher.restaurant,
     name: buyerName,
@@ -115,18 +125,19 @@ export function voucherMessage(voucher: Voucher, buyerName: string, qrUrl: strin
     expires: formatDay(voucher.expiresOn, voucher.locale),
     recipient: voucher.recipientName ?? '',
     message: voucher.message?.replace(/\s*\n\s*/g, ' ') ?? '',
+    balance: formatMoney(balance, voucher.currency, voucher.locale),
   };
   const empty = OPTIONAL.filter((name) => !values[name]);
-  const body = texts.body[voucher.kind]
+  const body = (reminder ? texts.reminder.body : texts.body)[voucher.kind]
     .split('\n')
     .filter((line) => !empty.some((name) => line.includes(`{${name}}`)))
     .join('\n')
     .replace(/\n{3,}/g, '\n\n');
   return {
-    text: { subject: texts.subject[voucher.kind], body },
+    text: { subject: (reminder ? texts.reminder.subject : texts.subject)[voucher.kind], body },
     values,
     block: {
-      ...cardText(voucher),
+      ...cardText(reminder ? { ...voucher, initialCents: balance } : voucher),
       codeLabel: texts.codeLabel,
       code: voucher.code,
       qrUrl,

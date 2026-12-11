@@ -26,6 +26,8 @@ import {
   type GiftCardVoucherQueued,
   LookupGiftCardRequest,
   RedeemGiftCardRequest,
+  ReleaseGiftCardClaimRequest,
+  type ReservationGiftCardLine,
   ResendGiftCardVoucherRequest,
   ReverseGiftCardEntryRequest,
   SellGiftCardRequest,
@@ -171,6 +173,19 @@ export class GiftCardsController {
     return this.giftCards.cancel(ctx.scope, id, body, staff(ctx));
   }
 
+  /** Slice 3 (DR-170): release a reserved package, for example after a no-show. */
+  @Post(':giftCardId/claims/:claimId/release')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission('giftcard.redeem')
+  releaseClaim(
+    @Ctx() ctx: RequestContext,
+    @Param('giftCardId', uuid) id: string,
+    @Param('claimId', uuid) claimId: string,
+    @Body(new ZodBody(ReleaseGiftCardClaimRequest)) body: ReleaseGiftCardClaimRequest,
+  ): Promise<GiftCardDetail> {
+    return this.giftCards.releaseClaim(ctx.scope, id, claimId, body, staff(ctx));
+  }
+
   // FEAT-025 P1 slice 2 (DR-168): the voucher.
   @Post(':giftCardId/voucher-email')
   @HttpCode(HttpStatus.ACCEPTED)
@@ -197,5 +212,20 @@ export class GiftCardsController {
     response.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
     response.setHeader('Content-Disposition', `attachment; filename="${pdf.name}"`);
     return new StreamableFile(pdf.bytes, { type: 'application/pdf', length: pdf.bytes.length });
+  }
+}
+
+/** Slice 3 (DR-170): the gift card line of the reservation editor (giftcard.read). */
+@Controller('orgs/:orgId/locations/:locationId/reservations/:reservationId/gift-card')
+export class ReservationGiftCardController {
+  constructor(@Inject(GiftCardsService) private readonly giftCards: GiftCardsService) {}
+
+  @Get()
+  @RequirePermission('giftcard.read')
+  line(
+    @Ctx() ctx: RequestContext,
+    @Param('reservationId', uuid) reservationId: string,
+  ): Promise<ReservationGiftCardLine> {
+    return this.giftCards.reservationLine(ctx.scope, reservationId);
   }
 }

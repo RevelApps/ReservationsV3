@@ -30,6 +30,7 @@ import { DATABASE } from '../../database/database.module';
 import type { Database } from '../../database/database';
 import type { DB } from '../../database/db.generated';
 import { GUEST_ACTOR } from '../audit/audit-writer';
+import { GiftCardsService } from '../gift-cards/gift-cards.service';
 import { AvailabilityService } from '../availability/availability.service';
 import { CapacityService } from '../capacity/capacity.service';
 import { chosenExperience } from '../experiences/experience-gate';
@@ -75,6 +76,7 @@ export class PublicBookingService extends ScopedRepository implements OnModuleIn
     @Inject(CAPTCHA_PROVIDER) private readonly captchaProvider: CaptchaProvider,
     @Inject(ExperienceOffersService) private readonly experiences: ExperienceOffersService,
     @Inject(MenusService) private readonly menus: MenusService,
+    @Inject(GiftCardsService) private readonly giftCards: GiftCardsService,
   ) {
     super(database);
   }
@@ -294,34 +296,27 @@ export class PublicBookingService extends ScopedRepository implements OnModuleIn
       ...(body.offerId ? { offerId: body.offerId } : {}),
       manageTokenHash: sha256(token),
     };
-    await this.inScope(scope, async (trx) => {
-      if (await bookingClosed(trx, scope.organisationId)) throw publicBookingClosed();
-      // Block B33 (FEAT-009 P4): Google paused or off refuses Google-tagged bookings; the plain link still books.
-      if (input.source === 'google' && (await googleState(trx, scope.locationId)) !== 'active') throw googlePaused();
-      // The widget's requested fields (block B22a; SET-003): a required phone, offers only when shown.
-      const widget = await loadWidgetSettings(trx, scope.organisationId, scope.locationId);
-      if (widget.askPhone && !body.guest.phone) throw ApiError.validation([{ field: 'guest.phone', code: 'required' }]);
-      if (body.offerId && !widget.showOffers) throw ApiError.validation([{ field: 'offerId', code: 'unknown' }]);
-      // Block B29 (FEAT-003 C2, § 7): a type is required while the page lists any; one switched off after the
-      // guest chose it still counts; without the question, a type is refused.
-      const asks = (await loadWidgetRow(trx, scope.locationId)).askReservationType;
-      if (body.reservationTypeId) {
-        if (!asks) throw ApiError.validation([{ field: 'reservationTypeId', code: 'unknown' }]);
-        input.reservationTypeId = body.reservationTypeId;
-        input.allowInactiveType = true;
-      } else if (await askedReservationTypes(trx, scope.locationId, asks)) {
-        throw ApiError.validation([{ field: 'reservationTypeId', code: 'required' }]);
+    // FEAT-025 slice 3 (DR-170): with a code, the card is checked and locked, the booking made and the package
+    // reserved for it in one transaction — a code that cannot be used books nothing.
+    if (body.giftCardCode) {
+      const code = body.giftCardCode;
+      let booked: Reservation;
+      try {
+        booked = await this.inScope(scope, async (trx) => {
+          const card = await this.giftCards.claimForBooking(trx, scope, code, body.date);
+          await this.prepare(trx, scope, body, input, card.reservationTypeId);
+          const reservation = await this.reservations.createWithin(trx, scope, input, GUEST_ACTOR);
+          await this.giftCards.attachToBooking(trx, scope, card, reservation.id);
+          return reservation;
+        });
+      } catch (error) {
+        return this.withOffers(error, scope, body);
       }
-      await this.refuseDuplicate(trx, scope, body);
-      if (body.holdId) Object.assign(input, await this.fromHold(trx, scope, body, body.holdId));
-      else input.autoSeat = true;
-      // Block B32 (FEAT-007 P5, P8): the offer is decided under the lock in the write path; its stay is needed first.
-      if (body.experience) {
-        const experience = await chosenExperience(trx, scope.locationId, body.experience.id);
-        input.experience = body.experience;
-        if (!body.holdId && experience.durationMinutes !== null) input.durationMinutes = experience.durationMinutes;
-      }
-    }).catch((error: unknown) => this.withOffers(error, scope, body));
+      return { reservation: toPublic(booked, manageUrl(token)) };
+    }
+    await this.inScope(scope, (trx) => this.prepare(trx, scope, body, input, null)).catch((error: unknown) =>
+      this.withOffers(error, scope, body),
+    );
     let created: Reservation;
     try {
       created = await this.reservations.create(scope, input, GUEST_ACTOR);
@@ -329,6 +324,50 @@ export class PublicBookingService extends ScopedRepository implements OnModuleIn
       return this.withOffers(error, scope, body);
     }
     return { reservation: toPublic(created, manageUrl(token)) };
+  }
+
+  /** The checks of an online booking before it is written, filling in `input`. */
+  private async prepare(
+    trx: Transaction<DB>,
+    scope: PublicScope,
+    body: PublicReservationRequest,
+    input: CreateReservationInput,
+    /** FEAT-025 slice 3: the reservation type a package books with; it replaces the guest's choice. */
+    packageType: string | null,
+  ): Promise<void> {
+    if (await bookingClosed(trx, scope.organisationId)) throw publicBookingClosed();
+    // Block B33 (FEAT-009 P4): Google paused or off refuses Google-tagged bookings; the plain link still books.
+    if (input.source === 'google' && (await googleState(trx, scope.locationId)) !== 'active') throw googlePaused();
+    // The widget's requested fields (block B22a; SET-003): a required phone, offers only when shown.
+    const widget = await loadWidgetSettings(trx, scope.organisationId, scope.locationId);
+    if (widget.askPhone && !body.guest.phone) throw ApiError.validation([{ field: 'guest.phone', code: 'required' }]);
+    if (body.offerId && !widget.showOffers) throw ApiError.validation([{ field: 'offerId', code: 'unknown' }]);
+    // Block B29 (FEAT-003 C2, § 7): a type is required while the page lists any; one switched off after the
+    // guest chose it still counts; without the question, a type is refused.
+    const asks = (await loadWidgetRow(trx, scope.locationId)).askReservationType;
+    if (packageType) {
+      // FEAT-025 § 3.4: the package's type, whether or not the page asks for one.
+      if (body.reservationTypeId && body.reservationTypeId !== packageType) {
+        throw ApiError.validation([{ field: 'reservationTypeId', code: 'package_type' }]);
+      }
+      input.reservationTypeId = packageType;
+      input.allowInactiveType = true;
+    } else if (body.reservationTypeId) {
+      if (!asks) throw ApiError.validation([{ field: 'reservationTypeId', code: 'unknown' }]);
+      input.reservationTypeId = body.reservationTypeId;
+      input.allowInactiveType = true;
+    } else if (await askedReservationTypes(trx, scope.locationId, asks)) {
+      throw ApiError.validation([{ field: 'reservationTypeId', code: 'required' }]);
+    }
+    await this.refuseDuplicate(trx, scope, body);
+    if (body.holdId) Object.assign(input, await this.fromHold(trx, scope, body, body.holdId));
+    else input.autoSeat = true;
+    // Block B32 (FEAT-007 P5, P8): the offer is decided under the lock in the write path; its stay is needed first.
+    if (body.experience) {
+      const experience = await chosenExperience(trx, scope.locationId, body.experience.id);
+      input.experience = body.experience;
+      if (!body.holdId && experience.durationMinutes !== null) input.durationMinutes = experience.durationMinutes;
+    }
   }
 
   // ---- replay of a booking (IdempotencyReplayer) ----

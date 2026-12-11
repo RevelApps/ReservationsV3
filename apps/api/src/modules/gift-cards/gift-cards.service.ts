@@ -17,7 +17,12 @@ import {
   type GiftCardProduct,
   type GiftCardProductList,
   type GiftCardStatus,
+  type GiftCardClaim,
+  type GiftCardClaimStatus,
   type GiftCardVoucherQueued,
+  type PublicGiftCardCheck,
+  type ReleaseGiftCardClaimRequest,
+  type ReservationGiftCardLine,
   type Locale,
   type PublicVoucher,
   type LookupGiftCardRequest,
@@ -50,6 +55,9 @@ import { GiftCardCodes } from './gift-card-codes';
 import { addMonths, decodeCursor, encodeCursor, likePattern, monthOf } from './gift-card-rules';
 
 export const GIFT_CARD_SALE_REPLAY = 'gift-card-sale';
+
+/** A public route's scope: always one location (the booking page's). */
+type PublicScope = { organisationId: string; locationId: string };
 
 /** A card row with its current balance (the balance_after of its highest seq). */
 type CardRow = Awaited<ReturnType<ReturnType<GiftCardsService['cardRows']>['executeTakeFirstOrThrow']>>;
@@ -95,6 +103,7 @@ export class GiftCardsService extends ScopedRepository implements IdempotencyRep
     const location = locationOf(scope);
     return this.inScope(scope, async (trx) => {
       const { currency } = await ownLocation(trx, scope);
+      await ownReservationType(trx, scope, body.reservationTypeId);
       await sql`SELECT pg_advisory_xact_lock(hashtext(${`gift-card-products:${location}`}))`.execute(trx);
       const count = await trx
         .selectFrom('gift_card_product')
@@ -149,6 +158,7 @@ export class GiftCardsService extends ScopedRepository implements IdempotencyRep
           [{ field: 'kind', code: 'GIFT_CARD_KIND_FIXED' }],
         );
       }
+      await ownReservationType(trx, scope, body.reservationTypeId);
       await trx
         .updateTable('gift_card_product')
         .set((eb) => ({ ...productColumns(body), updated_at: this.clock.now(), version: eb('version', '+', 1) }))
@@ -383,10 +393,12 @@ export class GiftCardsService extends ScopedRepository implements IdempotencyRep
           throw ApiError.conflict('GIFT_CARD_BALANCE_TOO_LOW', 'The amount is more than the balance of the card.');
         }
       }
-      const reservationId = body.reservationId ?? null;
+      // Slice 3 (DR-170): a package reserved for a booking here is redeemed with that claim.
+      const claim = card.kind === 'package' ? await liveClaim(trx, scope, id) : null;
+      const reservationId = body.reservationId ?? claim?.reservation_id ?? null;
       if (reservationId) await ownReservation(trx, scope, reservationId);
       const after = balance - amount;
-      await this.entry(trx, scope, id, Number(card.seq) + 1, {
+      const entryId = await this.entry(trx, scope, id, Number(card.seq) + 1, {
         kind: 'redeem',
         amount: -amount,
         balanceAfter: after,
@@ -396,11 +408,19 @@ export class GiftCardsService extends ScopedRepository implements IdempotencyRep
         now,
       });
       await this.bump(trx, scope, id, after === 0 ? 'used' : 'active', now);
+      if (claim) {
+        await trx
+          .updateTable('reservation_gift_card')
+          .set({ status: 'redeemed', entry_id: entryId, updated_at: now })
+          .where('id', '=', claim.id)
+          .execute();
+      }
       const detail = await this.detail(trx, scope, await this.card(trx, scope, id));
       await this.write(trx, scope, actor, 'gift_card.redeem', 'gift_card', id, null, {
         amountCents: amount,
         balanceAfterCents: after,
         reservationId,
+        ...(claim ? { claimId: claim.id } : {}),
       });
       return detail;
     });
@@ -790,6 +810,7 @@ export class GiftCardsService extends ScopedRepository implements IdempotencyRep
       packageGuests: row.package_guests,
       packageIncludes: row.package_includes,
       paymentMethod: row.payment_method as GiftCardPaymentMethod,
+      claims: await claimsOf(trx, scope, row.id),
       entries: entries.map((e): GiftCardEntry => ({
         id: e.id,
         kind: e.kind as GiftCardEntryKind,
@@ -807,6 +828,178 @@ export class GiftCardsService extends ScopedRepository implements IdempotencyRep
         occurredAt: new Date(e.occurred_at).toISOString(),
       })),
     };
+  }
+
+  // ── Packages booked through the widget (slice 3; DR-170) ──────────────────
+
+  /** The reservation editor's line: the package reserved for it or the card noted on it. */
+  reservationLine(scope: TenantContext, reservationId: string): Promise<ReservationGiftCardLine> {
+    return this.inScope(scope, async (trx) => {
+      const reservation = await trx
+        .selectFrom('reservation')
+        .select('id')
+        .where('organisation_id', '=', scope.organisationId)
+        .where('location_id', '=', locationOf(scope))
+        .where('id', '=', reservationId)
+        .executeTakeFirst();
+      if (!reservation) throw ApiError.notFound();
+      const claim = await claimRows(trx, scope).where('g.reservation_id', '=', reservationId).executeTakeFirst();
+      if (!claim) return { line: null };
+      const card = await this.cardRows(trx, scope).where('c.id', '=', claim.gift_card_id).executeTakeFirst();
+      return { line: card ? { claim: toClaim(claim), card: toCard(card) } : null };
+    });
+  }
+
+  /** Staff release a reserved package (a no-show: the guest may book again). */
+  releaseClaim(
+    scope: TenantContext,
+    id: string,
+    claimId: string,
+    body: ReleaseGiftCardClaimRequest,
+    actor: AuditActor,
+  ): Promise<GiftCardDetail> {
+    return this.inScope(scope, async (trx) => {
+      const card = await this.card(trx, scope, id, true);
+      if (card.version !== body.version) throw stale('card');
+      const claim = await claimRows(trx, scope)
+        .where('g.gift_card_id', '=', id)
+        .where('g.id', '=', claimId)
+        .executeTakeFirst();
+      if (!claim) throw ApiError.notFound();
+      if (claim.status !== 'reserved') {
+        throw ApiError.conflict('GIFT_CARD_CLAIM_NOT_RESERVED', 'This package is no longer reserved for the booking.');
+      }
+      const now = this.clock.now();
+      await trx
+        .updateTable('reservation_gift_card')
+        .set({ status: 'released', updated_at: now })
+        .where('id', '=', claimId)
+        .execute();
+      await this.bump(trx, scope, id, card.status as GiftCardStatus, now);
+      const detail = await this.detail(trx, scope, await this.card(trx, scope, id));
+      await this.write(trx, scope, actor, 'gift_card.claim_release', 'gift_card', id, null, {
+        claimId,
+        reservationId: claim.reservation_id,
+      });
+      return detail;
+    });
+  }
+
+  /** The widget's code check: what the card is and how it books; one 404 for every reason it cannot be used. */
+  publicCheck(scope: PublicScope, body: { code: string }): Promise<PublicGiftCardCheck> {
+    return this.inScope(scope, async (trx) => {
+      const usable = await this.usableCard(trx, scope, body.code, null);
+      return {
+        kind: usable.row.kind as GiftCardKind,
+        productName: usable.row.product_name,
+        packageGuests: usable.row.package_guests,
+        packageIncludes: usable.row.package_includes,
+        reservationTypeId: usable.reservationTypeId,
+        currency: usable.row.currency,
+        balanceCents: Number(usable.row.balance),
+        expiresOn: localDate(usable.row.expires_on),
+      };
+    });
+  }
+
+  /**
+   * Inside the public booking's transaction, before the reservation is made:
+   * the card behind the code, locked, usable on the booking date. Answers the
+   * reservation type a package books with.
+   */
+  async claimForBooking(
+    trx: Transaction<DB>,
+    scope: PublicScope,
+    code: string,
+    date: string,
+  ): Promise<{ cardId: string; kind: GiftCardKind; reservationTypeId: string | null }> {
+    const usable = await this.usableCard(trx, scope, code, date);
+    return {
+      cardId: usable.row.id,
+      kind: usable.row.kind as GiftCardKind,
+      reservationTypeId: usable.reservationTypeId,
+    };
+  }
+
+  /** After the reservation is made, in the same transaction: the claim (reserved package or noted card). */
+  async attachToBooking(
+    trx: Transaction<DB>,
+    scope: PublicScope,
+    claim: { cardId: string; kind: GiftCardKind },
+    reservationId: string,
+  ): Promise<void> {
+    const now = this.clock.now();
+    const row = await trx
+      .insertInto('reservation_gift_card')
+      .values({
+        organisation_id: scope.organisationId,
+        location_id: scope.locationId,
+        reservation_id: reservationId,
+        gift_card_id: claim.cardId,
+        kind: claim.kind,
+        status: claim.kind === 'package' ? 'reserved' : 'noted',
+        created_at: now,
+        updated_at: now,
+      })
+      .returning('id')
+      .executeTakeFirstOrThrow();
+    await this.write(
+      trx,
+      scope,
+      { actorType: 'guest', actorId: null },
+      claim.kind === 'package' ? 'gift_card.claim_reserve' : 'gift_card.claim_note',
+      'gift_card',
+      claim.cardId,
+      null,
+      { claimId: row.id, reservationId },
+    );
+  }
+
+  /**
+   * A card usable at this location now (and on `date`, for a booking): known,
+   * here or shared, active, with a balance, not past its last day, and — a
+   * package — not reserved for another live booking. A claim whose booking was
+   * cancelled is released on the spot. Every other case is the same 404.
+   */
+  private async usableCard(trx: Transaction<DB>, scope: PublicScope, code: string, date: string | null) {
+    const codes = this.codesOrUnavailable();
+    const notFound = () =>
+      new ApiError(HttpStatus.NOT_FOUND, 'not_found', 'GIFT_CARD_NOT_FOUND', 'This code cannot be used here.');
+    const { zone } = await ownLocation(trx, scope);
+    const row = await this.cardRows(trx, scope)
+      .where('c.code_hmac', '=', codes.hmac(code))
+      .forUpdate()
+      .executeTakeFirst();
+    if (!row || row.status !== 'active' || !(Number(row.balance) > 0)) throw notFound();
+    const today = await currentBusinessDate(trx, scope.locationId, zone, this.clock.now());
+    const last = localDate(row.expires_on);
+    if (last < today || (date !== null && date > last)) throw notFound();
+    let reservationTypeId: string | null = null;
+    if (row.kind === 'package') {
+      const claim = await trx
+        .selectFrom('reservation_gift_card as g')
+        .innerJoin('reservation as r', 'r.id', 'g.reservation_id')
+        .select(['g.id', 'r.booking_status'])
+        .where('g.gift_card_id', '=', row.id)
+        .where('g.status', '=', 'reserved')
+        .executeTakeFirst();
+      if (claim && claim.booking_status !== 'cancelled') throw notFound();
+      if (claim && date !== null) {
+        await trx
+          .updateTable('reservation_gift_card')
+          .set({ status: 'released', updated_at: this.clock.now() })
+          .where('id', '=', claim.id)
+          .execute();
+      }
+      const product = await trx
+        .selectFrom('gift_card_product')
+        .select('reservation_type_id')
+        .where('id', '=', row.product_id)
+        .where('location_id', '=', scope.locationId)
+        .executeTakeFirst();
+      reservationTypeId = product?.reservation_type_id ?? null;
+    }
+    return { row, reservationTypeId };
   }
 
   // ── Writing ───────────────────────────────────────────────────────────────
@@ -828,8 +1021,8 @@ export class GiftCardsService extends ScopedRepository implements IdempotencyRep
       reason?: string | null;
       expiresOn?: string;
     },
-  ): Promise<void> {
-    await trx
+  ): Promise<string> {
+    const row = await trx
       .insertInto('gift_card_entry')
       .values({
         organisation_id: scope.organisationId,
@@ -847,7 +1040,9 @@ export class GiftCardsService extends ScopedRepository implements IdempotencyRep
         actor_user_id: entry.actor.actorType === 'staff' ? entry.actor.actorId : null,
         occurred_at: entry.now,
       })
-      .execute();
+      .returning('id')
+      .executeTakeFirstOrThrow();
+    return row.id;
   }
 
   private async bump(
@@ -911,6 +1106,9 @@ function productColumns(body: CreateGiftCardProductRequest | UpdateGiftCardProdu
     includes: body.includes || null,
     validity_months: body.validityMonths,
     active: body.active,
+    // Slice 3: left out of an update = unchanged.
+    ...(body.reservationTypeId !== undefined ? { reservation_type_id: body.reservationTypeId } : {}),
+    ...(body.expiryReminder !== undefined ? { expiry_reminder: body.expiryReminder } : {}),
   };
 }
 
@@ -928,6 +1126,8 @@ function toProduct(r: Selectable<DB['gift_card_product']>): GiftCardProduct {
     guests: r.guests,
     includes: r.includes,
     validityMonths: r.validity_months,
+    reservationTypeId: r.reservation_type_id,
+    expiryReminder: r.expiry_reminder,
     shared: r.location_id === null,
     active: r.active,
     position: r.position,
@@ -1066,4 +1266,56 @@ function soldHere(row: CardRow, scope: TenantContext): void {
 function notActive(status: GiftCardStatus): ApiError {
   const why = { used: 'is used up', expired: 'has expired', cancelled: 'was cancelled', active: 'is active' }[status];
   return ApiError.conflict('GIFT_CARD_NOT_ACTIVE', `This card ${why}.`);
+}
+
+/** Slice 3: a package's reservation type must be one of this location's. */
+async function ownReservationType(
+  trx: Transaction<DB>,
+  scope: TenantContext,
+  id: string | null | undefined,
+): Promise<void> {
+  if (!id) return;
+  const row = await trx
+    .selectFrom('reservation_type')
+    .select('id')
+    .where('organisation_id', '=', scope.organisationId)
+    .where('location_id', '=', locationOf(scope))
+    .where('id', '=', id)
+    .executeTakeFirst();
+  if (!row) throw ApiError.validation([{ field: 'reservationTypeId', code: 'unknown' }]);
+}
+
+/** Claims at this location (row-level security keeps them to it). */
+function claimRows(trx: Transaction<DB>, scope: TenantContext) {
+  return trx
+    .selectFrom('reservation_gift_card as g')
+    .select(['g.id', 'g.reservation_id', 'g.gift_card_id', 'g.kind', 'g.status', 'g.created_at'])
+    .where('g.organisation_id', '=', scope.organisationId)
+    .where('g.location_id', '=', locationOf(scope));
+}
+
+type ClaimRow = Awaited<ReturnType<ReturnType<typeof claimRows>['executeTakeFirstOrThrow']>>;
+
+function toClaim(row: ClaimRow): GiftCardClaim {
+  return {
+    id: row.id,
+    reservationId: row.reservation_id,
+    giftCardId: row.gift_card_id,
+    kind: row.kind as GiftCardKind,
+    status: row.status as GiftCardClaimStatus,
+    createdAt: new Date(row.created_at).toISOString(),
+  };
+}
+
+async function claimsOf(trx: Transaction<DB>, scope: TenantContext, cardId: string): Promise<GiftCardClaim[]> {
+  const rows = await claimRows(trx, scope).where('g.gift_card_id', '=', cardId).orderBy('g.created_at').execute();
+  return rows.map(toClaim);
+}
+
+/** The package's live claim at this location, if any. */
+function liveClaim(trx: Transaction<DB>, scope: TenantContext, cardId: string) {
+  return claimRows(trx, scope)
+    .where('g.gift_card_id', '=', cardId)
+    .where('g.status', '=', 'reserved')
+    .executeTakeFirst();
 }

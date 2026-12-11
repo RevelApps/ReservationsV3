@@ -334,6 +334,11 @@ import {
   GiftCardVoucherQueued,
   PublicVoucher,
   ResendGiftCardVoucherRequest,
+  GiftCardClaim,
+  ReservationGiftCardLine,
+  ReleaseGiftCardClaimRequest,
+  PublicGiftCardCheckRequest,
+  PublicGiftCardCheck,
   CreateGiftCardProductRequest,
   ExtendGiftCardRequest,
   GiftCard,
@@ -5770,12 +5775,18 @@ function registerGiftCards(registry: OpenAPIRegistry): void {
     ResendGiftCardVoucherRequest,
     GiftCardVoucherQueued,
     PublicVoucher,
+    GiftCardClaim,
+    ReservationGiftCardLine,
+    ReleaseGiftCardClaimRequest,
+    PublicGiftCardCheckRequest,
+    PublicGiftCardCheck,
   })) {
     registry.registerComponent('schemas', name, component(schema));
   }
   for (const [component_, name] of [
     ['GiftCardProductId', 'productId'],
     ['GiftCardId', 'giftCardId'],
+    ['GiftCardClaimId', 'claimId'],
   ] as const) {
     registry.registerComponent('parameters', component_, {
       name,
@@ -6064,6 +6075,55 @@ function registerGiftCards(registry: OpenAPIRegistry): void {
     summary: 'The public voucher page: product, balance and expiry; never the code or the buyer.',
     parameters: params('VoucherToken'),
     responses: { 200: withRequestId('The voucher', 'PublicVoucher'), ...voucher } as never,
+  });
+  // FEAT-025 P1 slice 3 (DR-170): packages booked through the widget.
+  registry.registerPath({
+    method: 'get',
+    path: '/orgs/{orgId}/locations/{locationId}/reservations/{reservationId}/gift-card',
+    operationId: 'getReservationGiftCard',
+    tags,
+    summary:
+      'The gift card or package on a reservation (giftcard.read): the reserved package or the noted card, ' +
+      'with its balance; null when there is none.',
+    security,
+    parameters: params('OrgId', 'LocationId', 'ReservationId'),
+    responses: { 200: withRequestId('The line', 'ReservationGiftCardLine'), ...read('giftcard.read') } as never,
+  });
+  registry.registerPath({
+    method: 'post',
+    path: `${cards}/{giftCardId}/claims/{claimId}/release`,
+    operationId: 'releaseGiftCardClaim',
+    tags,
+    summary:
+      'Releases a reserved package from its reservation (giftcard.redeem), for example after a no-show: the ' +
+      'guest can book with it again. Version of the card. Audited gift_card.claim_release.',
+    security,
+    parameters: params('OrgId', 'LocationId', 'GiftCardId', 'GiftCardClaimId', 'IdempotencyKey', 'CsrfToken'),
+    request: { body: { required: true, content: json('ReleaseGiftCardClaimRequest') } as never },
+    responses: {
+      200: withRequestId('The card', 'GiftCardDetail'),
+      ...write('giftcard.redeem'),
+      409: err('STALE_VERSION, GIFT_CARD_CLAIM_NOT_RESERVED, IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS'),
+    } as never,
+  });
+  registry.registerPath({
+    method: 'post',
+    path: '/public/book/{slug}/gift-card-check',
+    operationId: 'checkPublicGiftCard',
+    tags: ['public'],
+    summary:
+      'The booking widget checks a gift card or package code (in the body, never the path): what it is and how ' +
+      'it books. Rate limited per IP and per location; a code that matches nothing is counted, and too many ' +
+      'misses from one IP are refused (429).',
+    parameters: params('PublicSlug', 'IdempotencyKey'),
+    request: { body: { required: true, content: json('PublicGiftCardCheckRequest') } as never },
+    responses: {
+      200: withRequestId('Usable here', 'PublicGiftCardCheck'),
+      400: err('Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED)'),
+      404: err('GIFT_CARD_NOT_FOUND: unknown, used, expired, cancelled, reserved or valid elsewhere — one answer'),
+      422: err('VALIDATION_FAILED (not a code)'),
+      429: err('RATE_LIMITED (per IP and per location; after five misses from one IP), Retry-After'),
+    } as never,
   });
   registry.registerPath({
     method: 'get',

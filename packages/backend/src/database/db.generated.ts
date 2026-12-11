@@ -399,6 +399,7 @@ export interface GiftCard {
   public_token_hash: Buffer;
   public_token_sealed: string;
   recipient_name: string | null;
+  reminded_for: Timestamp | null;
   shared: Generated<boolean>;
   status: Generated<string>;
   updated_at: Timestamp;
@@ -433,6 +434,7 @@ export interface GiftCardProduct {
   custom_max_cents: number | null;
   custom_min_cents: number | null;
   description: string | null;
+  expiry_reminder: Generated<boolean>;
   guests: number | null;
   id: Generated<string>;
   includes: string | null;
@@ -442,6 +444,7 @@ export interface GiftCardProduct {
   organisation_id: string;
   position: Generated<number>;
   price_cents: number | null;
+  reservation_type_id: string | null;
   updated_at: Generated<Timestamp>;
   validity_months: number;
   version: Generated<number>;
@@ -1446,6 +1449,19 @@ export interface ReservationAttachment {
   uploaded_by: string | null;
 }
 
+export interface ReservationGiftCard {
+  created_at: Timestamp;
+  entry_id: string | null;
+  gift_card_id: string;
+  id: Generated<string>;
+  kind: string;
+  location_id: string;
+  organisation_id: string;
+  reservation_id: string;
+  status: string;
+  updated_at: Timestamp;
+}
+
 export interface ReservationExperience {
   booked_date: Timestamp;
   booked_time: string;
@@ -2021,6 +2037,7 @@ export interface DB {
   reservation_agreement: ReservationAgreement;
   reservation_attachment: ReservationAttachment;
   reservation_experience: ReservationExperience;
+  reservation_gift_card: ReservationGiftCard;
   reservation_invoice_details: ReservationInvoiceDetails;
   reservation_manage_token: ReservationManageToken;
   reservation_phase: ReservationPhase;

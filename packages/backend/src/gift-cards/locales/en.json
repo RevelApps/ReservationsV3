@@ -18,5 +18,15 @@
   "forRecipient": "For {recipient}",
   "instruction": "Show this code when you visit.",
   "scan": "Scan for the balance and validity.",
-  "issuedBy": "Issued by {restaurant} via Guestit."
+  "issuedBy": "Issued by {restaurant} via Guestit.",
+  "reminder": {
+    "subject": {
+      "gift_card": "Your gift card from {restaurant} expires on {expires}",
+      "package": "Your package at {restaurant} expires on {expires}"
+    },
+    "body": {
+      "gift_card": "Dear {name},\n\nYour gift card from {restaurant} is valid until and including {expires}. It still holds {balance}.\nFor: {recipient}\n\nUse it in time: show the code below when you visit.",
+      "package": "Dear {name},\n\nYour package at {restaurant}, {product} for {guests} people, is valid until and including {expires}.\nFor: {recipient}\n\nBook your table in time and mention the code below."
+    }
+  }
 }

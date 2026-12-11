@@ -16,7 +16,13 @@ import { withTenantContext } from '../database/tenant-context.ts';
 import { JOBS } from '../jobs/catalogue.ts';
 import type { JobQueue } from '../jobs/queue.ts';
 import { sha256 } from '../links/links.ts';
-import { emailLayout, MESSAGES_WITH_ACTIONS, publicImageUrl, publishedEmailDesign } from './email-design.ts';
+import {
+  emailLayout,
+  MESSAGES_WITH_ACTIONS,
+  publicImageUrl,
+  publishedEmailDesign,
+  type GiftCardTemplate,
+} from './email-design.ts';
 import { toLocal } from '../time/time.ts';
 import {
   EmailDeliveryOffError,
@@ -150,7 +156,9 @@ export class NotificationSender {
     // FEAT-017 (DR-155): a staff reply carries staff's own text, not a template.
     if (row.template === 'staff_reply') return this.sendReply(trx, tenant, id, locale, smsTransport, now);
     // FEAT-025 (DR-168): the voucher e-mail of a gift card, with its code opened from the sealed copy.
-    if (row.template === 'gift_card_voucher') return this.sendVoucher(trx, tenant, id, row.gift_card_id!, locale, now);
+    if (row.template === 'gift_card_voucher' || row.template === 'gift_card_expiry_reminder') {
+      return this.sendVoucher(trx, tenant, id, row.gift_card_id!, locale, now, row.template);
+    }
     const template = row.template as NotificationTemplateKey;
     const prepared = row.reservation_id
       ? await this.forReservation(
@@ -296,6 +304,7 @@ export class NotificationSender {
     giftCardId: string,
     locale: NotificationLocale,
     now: Date,
+    template: GiftCardTemplate,
   ): Promise<SendOutcome> {
     const card = await trx
       .selectFrom('gift_card as c')
@@ -317,11 +326,20 @@ export class NotificationSender {
         'c.code_sealed',
         'c.public_token_sealed',
         'l.name as restaurant',
+        // The balance: the last entry of the ledger (FEAT-025 § 3.2).
+        sql<number>`(SELECT e.balance_after_cents FROM gift_card_entry e WHERE e.gift_card_id = c.id ORDER BY e.seq DESC LIMIT 1)`.as(
+          'balance',
+        ),
       ])
       .where('c.location_id', '=', tenant.locationId)
       .where('c.id', '=', giftCardId)
       .executeTakeFirst();
-    if (!card || card.status !== 'active') {
+    // A reminder for a card spent meanwhile is stale too.
+    if (
+      !card ||
+      card.status !== 'active' ||
+      (template === 'gift_card_expiry_reminder' && !(Number(card.balance) > 0))
+    ) {
       await this.mark(trx, tenant.locationId, id, { status: 'skipped', skip_reason: 'stale' });
       return 'skipped';
     }
@@ -353,15 +371,17 @@ export class NotificationSender {
         message: card.message,
         code: formatGiftCardCode(code),
         pageUrl: voucherPageUrl(base, token),
+        balanceCents: Number(card.balance),
       },
       card.buyer_name,
       voucherQrUrl(base, token),
+      template === 'gift_card_expiry_reminder' ? 'reminder' : 'voucher',
     );
     const published = await publishedEmailDesign(trx, tenant.locationId);
     const layout = emailLayout({
       design: published.design,
       locale,
-      template: 'gift_card_voucher',
+      template,
       imageUrl: (assetId) => publicImageUrl(this.options.publicBaseUrl, published.slug, assetId),
       manageLink: null,
     });

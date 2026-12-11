@@ -206,3 +206,28 @@ describe('the voucher PDF', () => {
     );
   });
 });
+
+describe('the expiry reminder (FEAT-025 slice 3; DR-170)', () => {
+  it('names the last day and the balance left; the card shows what is left, with the code', () => {
+    const message = voucherMessage(
+      { ...giftCard, balanceCents: 3000 },
+      'Anna',
+      voucherQrUrl('https://b.test', TOKEN),
+      'reminder',
+    );
+    const rendered = renderMessage('nl', message.text, message.values, { voucher: message.block } as never);
+    expect(rendered.subject).toBe('Je cadeaubon van Brasserie De Haven verloopt op 31 december 2027');
+    expect(rendered.text).toContain(`Er staat nog ${formatMoney(3000, 'EUR', 'nl')} op.`);
+    expect(rendered.text).not.toContain('Voor:');
+    expect(message.block.headline).toBe(formatMoney(3000, 'EUR', 'nl'));
+    expect(message.block.code).toBe('ABCD-EFGH-JKLM-NPQR');
+  });
+
+  it('a package reminder names the package and its guests', () => {
+    const message = voucherMessage(pkg, 'Anna', 'https://b.test/qr.png', 'reminder');
+    expect(message.text.subject).toContain('arrangement');
+    const body = fillText(message.text.body, message.values);
+    expect(body).toContain('Chef’s menu met wijn voor 2 personen');
+    expect(body).toContain('Voor: Sanne');
+  });
+});

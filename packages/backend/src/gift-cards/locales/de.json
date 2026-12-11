@@ -18,5 +18,15 @@
   "forRecipient": "Für {recipient}",
   "instruction": "Zeigen Sie diesen Code bei Ihrem Besuch vor.",
   "scan": "Scannen für Guthaben und Gültigkeit.",
-  "issuedBy": "Ausgestellt von {restaurant} über Guestit."
+  "issuedBy": "Ausgestellt von {restaurant} über Guestit.",
+  "reminder": {
+    "subject": {
+      "gift_card": "Ihr Gutschein von {restaurant} läuft am {expires} ab",
+      "package": "Ihr Arrangement bei {restaurant} läuft am {expires} ab"
+    },
+    "body": {
+      "gift_card": "Liebe(r) {name},\n\nIhr Gutschein von {restaurant} ist noch bis einschließlich {expires} gültig. Es sind noch {balance} darauf.\nFür: {recipient}\n\nLösen Sie ihn rechtzeitig ein: Zeigen Sie bei Ihrem Besuch den Code unten.",
+      "package": "Liebe(r) {name},\n\nIhr Arrangement bei {restaurant}, {product} für {guests} Personen, ist noch bis einschließlich {expires} gültig.\nFür: {recipient}\n\nReservieren Sie rechtzeitig einen Tisch und nennen Sie den Code unten."
+    }
+  }
 }

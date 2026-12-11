@@ -71,6 +71,10 @@ export const GiftCardProduct = z.object({
   guests: z.int().nullable(),
   includes: z.string().nullable(),
   validityMonths: z.int(),
+  /** Slice 3: the reservation type a package is booked with through the widget (own location only). */
+  reservationTypeId: z.uuid().nullable(),
+  /** Slice 3: remind the buyer 30 days before the last day. */
+  expiryReminder: z.boolean(),
   /** Organisation-wide (made by HQ): valid in every location. */
   shared: z.boolean(),
   active: z.boolean(),
@@ -108,6 +112,7 @@ type ProductShape = {
   priceCents: number | null;
   guests: number | null;
   includes: string | null;
+  reservationTypeId?: string | null | undefined;
 };
 
 /** The same rules as the database check gift_card_product_shape_check, with a field to point at. */
@@ -117,6 +122,7 @@ function checkShape(value: ProductShape, ctx: z.RefinementCtx): void {
     if (value.priceCents !== null) issue('priceCents', 'a gift card has no package price');
     if (value.guests !== null) issue('guests', 'a gift card covers no number of guests');
     if (value.includes) issue('includes', 'a gift card includes nothing');
+    if (value.reservationTypeId) issue('reservationTypeId', 'a gift card is not booked with a reservation type');
     if ((value.customMinCents === null) !== (value.customMaxCents === null)) {
       issue('customMaxCents', 'give both a minimum and a maximum, or neither');
     } else if (value.customMinCents !== null && value.customMaxCents! < value.customMinCents) {
@@ -138,13 +144,27 @@ function checkShape(value: ProductShape, ctx: z.RefinementCtx): void {
 }
 
 export const CreateGiftCardProductRequest = z
-  .strictObject({ kind: GiftCardKind, ...ProductFields, active: z.boolean().default(true) })
+  .strictObject({
+    kind: GiftCardKind,
+    ...ProductFields,
+    active: z.boolean().default(true),
+    reservationTypeId: z.uuid().nullable().default(null),
+    expiryReminder: z.boolean().default(true),
+  })
   .superRefine(checkShape);
 export type CreateGiftCardProductRequest = z.infer<typeof CreateGiftCardProductRequest>;
 
 /** The kind cannot change once made: sold cards carry it. */
 export const UpdateGiftCardProductRequest = z
-  .strictObject({ kind: GiftCardKind, ...ProductFields, version: z.int().min(1) })
+  .strictObject({
+    kind: GiftCardKind,
+    ...ProductFields,
+    /** Left out: unchanged. */
+    reservationTypeId: z.uuid().nullable().optional(),
+    /** Left out: unchanged. */
+    expiryReminder: z.boolean().optional(),
+    version: z.int().min(1),
+  })
   .superRefine(checkShape);
 export type UpdateGiftCardProductRequest = z.infer<typeof UpdateGiftCardProductRequest>;
 
@@ -200,6 +220,25 @@ export const GiftCard = z.object({
 });
 export type GiftCard = z.infer<typeof GiftCard>;
 
+/**
+ * FEAT-025 P1 slice 3 (DR-170): a package reserved for a reservation — redeemed
+ * when the guest is seated, released when the booking is cancelled, decided by
+ * staff after a no-show — or a gift card noted on it (nothing is deducted
+ * before the visit).
+ */
+export const GiftCardClaimStatus = z.enum(['reserved', 'redeemed', 'released', 'noted']);
+export type GiftCardClaimStatus = z.infer<typeof GiftCardClaimStatus>;
+
+export const GiftCardClaim = z.object({
+  id: z.uuid(),
+  reservationId: z.uuid(),
+  giftCardId: z.uuid(),
+  kind: GiftCardKind,
+  status: GiftCardClaimStatus,
+  createdAt: Instant,
+});
+export type GiftCardClaim = z.infer<typeof GiftCardClaim>;
+
 export const GiftCardDetail = GiftCard.extend({
   buyerEmail: z.string().nullable(),
   message: z.string().nullable(),
@@ -207,6 +246,8 @@ export const GiftCardDetail = GiftCard.extend({
   packageIncludes: z.string().nullable(),
   paymentMethod: GiftCardPaymentMethod,
   entries: z.array(GiftCardEntry),
+  /** Slice 3: the reservations it is reserved for or noted on, at this location. */
+  claims: z.array(GiftCardClaim),
 });
 export type GiftCardDetail = z.infer<typeof GiftCardDetail>;
 
@@ -341,3 +382,39 @@ export const PublicVoucher = z.object({
   bookingUrl: z.string().nullable(),
 });
 export type PublicVoucher = z.infer<typeof PublicVoucher>;
+
+/** The line of the reservation editor: the card on this reservation, if any. */
+export const ReservationGiftCardLine = z.object({
+  line: z.object({ claim: GiftCardClaim, card: GiftCard }).nullable(),
+});
+export type ReservationGiftCardLine = z.infer<typeof ReservationGiftCardLine>;
+
+/** Release a reserved package (after a no-show the guest may book again): giftcard.redeem. */
+export const ReleaseGiftCardClaimRequest = z.strictObject({ version: z.int().min(1) });
+export type ReleaseGiftCardClaimRequest = z.infer<typeof ReleaseGiftCardClaimRequest>;
+
+/** A code as typed by a guest or staff: dashes and spaces ignored, case-insensitive. */
+export const GiftCardCode = LookupGiftCardRequest.shape.code;
+
+/** The booking widget's code check (rate limited per IP and per location; a miss is counted). */
+export const PublicGiftCardCheckRequest = z.strictObject({ code: GiftCardCode });
+export type PublicGiftCardCheckRequest = z.input<typeof PublicGiftCardCheckRequest>;
+
+/**
+ * What the widget needs to book with the card. A package fixes the
+ * reservation type (when it has one) and suggests the party size; a gift card
+ * is only noted on the booking. Unknown, used, expired, cancelled, already
+ * reserved or valid elsewhere: 404 GIFT_CARD_NOT_FOUND, the same for each.
+ */
+export const PublicGiftCardCheck = z.object({
+  kind: GiftCardKind,
+  productName: z.string(),
+  packageGuests: z.int().nullable(),
+  packageIncludes: z.string().nullable(),
+  reservationTypeId: z.uuid().nullable(),
+  currency: z.string(),
+  balanceCents: z.int(),
+  /** The last day it can be used: a package booking must be on or before it. */
+  expiresOn: LocalDate,
+});
+export type PublicGiftCardCheck = z.infer<typeof PublicGiftCardCheck>;

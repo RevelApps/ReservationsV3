@@ -18,5 +18,15 @@
   "forRecipient": "Pour {recipient}",
   "instruction": "Présentez ce code lors de votre visite.",
   "scan": "Scannez pour le solde et la validité.",
-  "issuedBy": "Émis par {restaurant} via Guestit."
+  "issuedBy": "Émis par {restaurant} via Guestit.",
+  "reminder": {
+    "subject": {
+      "gift_card": "Votre carte cadeau de {restaurant} expire le {expires}",
+      "package": "Votre formule chez {restaurant} expire le {expires}"
+    },
+    "body": {
+      "gift_card": "Bonjour {name},\n\nVotre carte cadeau de {restaurant} est valable jusqu’au {expires} inclus. Il reste {balance}.\nPour : {recipient}\n\nUtilisez-la à temps : présentez le code ci-dessous lors de votre visite.",
+      "package": "Bonjour {name},\n\nVotre formule chez {restaurant}, {product} pour {guests} personnes, est valable jusqu’au {expires} inclus.\nPour : {recipient}\n\nRéservez votre table à temps et mentionnez le code ci-dessous."
+    }
+  }
 }

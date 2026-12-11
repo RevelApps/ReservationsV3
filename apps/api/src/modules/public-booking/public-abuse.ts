@@ -31,7 +31,10 @@ export type PublicKind =
   /** Block B32 (FEAT-007 P13): the booking page's "shown" and "selected" signals. */
   | 'experience_event'
   /** FEAT-025: the public voucher page and its QR image. */
-  | 'voucher_view';
+  | 'voucher_view'
+  /** FEAT-025 slice 3: the widget's code check, and a code that matched nothing (counted per IP). */
+  | 'gift_card_check'
+  | 'gift_card_miss';
 
 export const PUBLIC_LIMITS = {
   windowMs: 10 * 60_000,
@@ -45,8 +48,10 @@ export const PUBLIC_LIMITS = {
     signup_verify: 30,
     experience_event: 120,
     voucher_view: 60,
+    gift_card_check: 20,
+    gift_card_miss: 5,
   } as Record<PublicKind, number>,
-  perLocation: { hold: 600, reservation: 300 } as Partial<Record<PublicKind, number>>,
+  perLocation: { hold: 600, reservation: 300, gift_card_check: 300 } as Partial<Record<PublicKind, number>>,
   /** Holds and bookings from one IP in the window before a captcha is asked. */
   captchaAfter: 5,
   /** Bookings at one location in the window before every booker there is asked. */
@@ -128,6 +133,14 @@ export class PublicAbuseGuard {
       .execute();
     const since = new Date(now.getTime() - PUBLIC_LIMITS.windowMs);
     if ((await this.count([kind], since, { ip })) > PUBLIC_LIMITS.perIp[kind]) throw rateLimited();
+    // FEAT-025 slice 3: after five codes that matched nothing, code checks from this IP wait. A coded booking is
+    // held to the booking limits and the captcha above.
+    if (
+      kind === 'gift_card_check' &&
+      (await this.count(['gift_card_miss'], since, { ip })) >= PUBLIC_LIMITS.perIp.gift_card_miss
+    ) {
+      throw rateLimited();
+    }
     const locationLimit = PUBLIC_LIMITS.perLocation[kind];
     if (
       locationId &&
@@ -154,6 +167,14 @@ export class PublicAbuseGuard {
         'Please confirm you are not a robot, then try again.',
       );
     }
+  }
+
+  /** FEAT-025 slice 3: a gift card code that matched nothing usable (brute-force protection, § 3.4). */
+  async miss(ip: string | null, locationId: string): Promise<void> {
+    await this.db
+      .insertInto('public_request')
+      .values({ kind: 'gift_card_miss', ip, location_id: locationId, occurred_at: this.clock.now() })
+      .execute();
   }
 
   private async count(

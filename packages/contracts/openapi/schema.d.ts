@@ -4124,6 +4124,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/orgs/{orgId}/locations/{locationId}/reservations/{reservationId}/gift-card": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The gift card or package on a reservation (giftcard.read): the reserved package or the noted card, with its balance; null when there is none. */
+        get: operations["getReservationGiftCard"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/locations/{locationId}/gift-cards/{giftCardId}/claims/{claimId}/release": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Releases a reserved package from its reservation (giftcard.redeem), for example after a no-show: the guest can book with it again. Version of the card. Audited gift_card.claim_release. */
+        post: operations["releaseGiftCardClaim"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/public/book/{slug}/gift-card-check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** The booking widget checks a gift card or package code (in the body, never the path): what it is and how it books. Rate limited per IP and per location; a code that matches nothing is counted, and too many misses from one IP are refused (429). */
+        post: operations["checkPublicGiftCard"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/public/vouchers/{token}/qr.png": {
         parameters: {
             query?: never;
@@ -7404,6 +7455,7 @@ export interface components {
                 id: string;
                 originalTime: string;
             };
+            giftCardCode?: string;
         };
         PublicReservationResult: {
             reservation: {
@@ -12104,6 +12156,8 @@ export interface components {
             guests: number | null;
             includes: string | null;
             validityMonths: number;
+            reservationTypeId: string | null;
+            expiryReminder: boolean;
             shared: boolean;
             active: boolean;
             position: number;
@@ -12127,6 +12181,8 @@ export interface components {
                 guests: number | null;
                 includes: string | null;
                 validityMonths: number;
+                reservationTypeId: string | null;
+                expiryReminder: boolean;
                 shared: boolean;
                 active: boolean;
                 position: number;
@@ -12149,6 +12205,10 @@ export interface components {
             validityMonths: number;
             /** @default true */
             active: boolean;
+            /** @default null */
+            reservationTypeId: string | null;
+            /** @default true */
+            expiryReminder: boolean;
         };
         UpdateGiftCardProductRequest: {
             /** @enum {string} */
@@ -12163,6 +12223,8 @@ export interface components {
             includes: string | null;
             validityMonths: number;
             active: boolean;
+            reservationTypeId?: string | null;
+            expiryReminder?: boolean;
             version: number;
         };
         ArchiveGiftCardProductRequest: {
@@ -12272,6 +12334,20 @@ export interface components {
                 actorName: string | null;
                 /** Format: date-time */
                 occurredAt: string;
+            }[];
+            claims: {
+                /** Format: uuid */
+                id: string;
+                /** Format: uuid */
+                reservationId: string;
+                /** Format: uuid */
+                giftCardId: string;
+                /** @enum {string} */
+                kind: "gift_card" | "package";
+                /** @enum {string} */
+                status: "reserved" | "redeemed" | "released" | "noted";
+                /** Format: date-time */
+                createdAt: string;
             }[];
         };
         GiftCardTotals: {
@@ -12391,6 +12467,20 @@ export interface components {
                     /** Format: date-time */
                     occurredAt: string;
                 }[];
+                claims: {
+                    /** Format: uuid */
+                    id: string;
+                    /** Format: uuid */
+                    reservationId: string;
+                    /** Format: uuid */
+                    giftCardId: string;
+                    /** @enum {string} */
+                    kind: "gift_card" | "package";
+                    /** @enum {string} */
+                    status: "reserved" | "redeemed" | "released" | "noted";
+                    /** Format: date-time */
+                    createdAt: string;
+                }[];
             };
         };
         LookupGiftCardRequest: {
@@ -12442,6 +12532,85 @@ export interface components {
             /** @enum {string} */
             language: "nl" | "en" | "de" | "fr";
             bookingUrl: string | null;
+        };
+        GiftCardClaim: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            reservationId: string;
+            /** Format: uuid */
+            giftCardId: string;
+            /** @enum {string} */
+            kind: "gift_card" | "package";
+            /** @enum {string} */
+            status: "reserved" | "redeemed" | "released" | "noted";
+            /** Format: date-time */
+            createdAt: string;
+        };
+        ReservationGiftCardLine: {
+            line: {
+                claim: {
+                    /** Format: uuid */
+                    id: string;
+                    /** Format: uuid */
+                    reservationId: string;
+                    /** Format: uuid */
+                    giftCardId: string;
+                    /** @enum {string} */
+                    kind: "gift_card" | "package";
+                    /** @enum {string} */
+                    status: "reserved" | "redeemed" | "released" | "noted";
+                    /** Format: date-time */
+                    createdAt: string;
+                };
+                card: {
+                    /** Format: uuid */
+                    id: string;
+                    /** @enum {string} */
+                    kind: "gift_card" | "package";
+                    /** Format: uuid */
+                    productId: string;
+                    productName: string;
+                    codeLast4: string;
+                    /** @enum {string} */
+                    status: "active" | "used" | "expired" | "cancelled";
+                    currency: string;
+                    initialCents: number;
+                    balanceCents: number;
+                    /** Format: date */
+                    issuedOn: string;
+                    /** Format: date */
+                    expiresOn: string;
+                    buyerName: string;
+                    recipientName: string | null;
+                    /** @enum {string} */
+                    language: "nl" | "en" | "de" | "fr";
+                    shared: boolean;
+                    /** Format: uuid */
+                    locationId: string;
+                    version: number;
+                    /** Format: date-time */
+                    createdAt: string;
+                };
+            } | null;
+        };
+        ReleaseGiftCardClaimRequest: {
+            version: number;
+        };
+        PublicGiftCardCheckRequest: {
+            code: string;
+        };
+        PublicGiftCardCheck: {
+            /** @enum {string} */
+            kind: "gift_card" | "package";
+            productName: string;
+            packageGuests: number | null;
+            packageIncludes: string | null;
+            reservationTypeId: string | null;
+            currency: string;
+            balanceCents: number;
+            /** Format: date */
+            expiresOn: string;
         };
     };
     responses: never;
@@ -12497,6 +12666,7 @@ export interface components {
         RegistrationId: string;
         GiftCardProductId: string;
         GiftCardId: string;
+        GiftCardClaimId: string;
         /** @description The 256-bit token of the public voucher link (base64url, 43 characters); never the code. */
         VoucherToken: string;
     };
@@ -35258,6 +35428,226 @@ export interface operations {
                 };
             };
             /** @description RATE_LIMITED (per IP, Retry-After) */
+            429: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    getReservationGiftCard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orgId: components["parameters"]["OrgId"];
+                locationId: components["parameters"]["LocationId"];
+                reservationId: components["parameters"]["ReservationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The line */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReservationGiftCardLine"];
+                };
+            };
+            /** @description No valid session (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description In scope, but without giftcard.read (FORBIDDEN) */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Location, product or card outside the caller’s scope, or unknown (NOT_FOUND) */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    releaseGiftCardClaim: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every mutation (400 IDEMPOTENCY_KEY_REQUIRED without it). Since block B15 the first successful answer is stored for 24 hours per caller and key and replayed (header Idempotent-Replayed: true); the same key with another request is 409 IDEMPOTENCY_MISMATCH, a repeat while the first runs 409 IDEMPOTENCY_IN_PROGRESS. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /** @description CSRF token of the session (from the last SessionResponse or the __Host-guestit_csrf cookie). 403 CSRF_INVALID without it. */
+                "X-CSRF-Token": components["parameters"]["CsrfToken"];
+            };
+            path: {
+                orgId: components["parameters"]["OrgId"];
+                locationId: components["parameters"]["LocationId"];
+                giftCardId: components["parameters"]["GiftCardId"];
+                claimId: components["parameters"]["GiftCardClaimId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReleaseGiftCardClaimRequest"];
+            };
+        };
+        responses: {
+            /** @description The card */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GiftCardDetail"];
+                };
+            };
+            /** @description Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED) */
+            400: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description No valid session (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description FORBIDDEN (without giftcard.redeem), CSRF_INVALID or TRIAL_READ_ONLY */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Location, product or card outside the caller’s scope, or unknown (NOT_FOUND) */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description STALE_VERSION, GIFT_CARD_CLAIM_NOT_RESERVED, IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS */
+            409: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description VALIDATION_FAILED */
+            422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    checkPublicGiftCard: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every mutation (400 IDEMPOTENCY_KEY_REQUIRED without it). Since block B15 the first successful answer is stored for 24 hours per caller and key and replayed (header Idempotent-Replayed: true); the same key with another request is 409 IDEMPOTENCY_MISMATCH, a repeat while the first runs 409 IDEMPOTENCY_IN_PROGRESS. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                slug: components["parameters"]["PublicSlug"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PublicGiftCardCheckRequest"];
+            };
+        };
+        responses: {
+            /** @description Usable here */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicGiftCardCheck"];
+                };
+            };
+            /** @description Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED) */
+            400: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description GIFT_CARD_NOT_FOUND: unknown, used, expired, cancelled, reserved or valid elsewhere — one answer */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description VALIDATION_FAILED (not a code) */
+            422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description RATE_LIMITED (per IP and per location; after five misses from one IP), Retry-After */
             429: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];

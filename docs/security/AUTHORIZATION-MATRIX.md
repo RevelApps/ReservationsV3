@@ -117,7 +117,9 @@ import (ADR 0006).
 shows the sold cards, their balance and ledger; `giftcard.sell` records a sale
 at the counter (no money moves through Guestit, decision B19), and sends the
 voucher e-mail again or downloads the voucher PDF — both show the code, so
-reading is not enough (P1 slice 2, DR-169);
+reading is not enough (P1 slice 2, DR-169); `giftcard.read` also shows the
+card line of a reservation, and `giftcard.redeem` releases a package reserved
+through the widget (for example after a no-show; P1 slice 3, DR-170);
 `giftcard.redeem` takes an amount off a card or uses a package, and reverses
 such a redemption on the same business day; `giftcard.adjust` extends,
 cancels or corrects later; `giftcard.manage` sets up the products. Guestit

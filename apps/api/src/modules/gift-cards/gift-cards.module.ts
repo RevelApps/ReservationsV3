@@ -2,7 +2,11 @@ import { Module } from '@nestjs/common';
 import { encryptionKeyFromEnv } from '@guestit/backend';
 import { AuthorizationModule } from '../authorization/authorization.module';
 import { GiftCardCodes } from './gift-card-codes';
-import { GiftCardProductsController, GiftCardsController } from './gift-cards.controller';
+import {
+  GiftCardProductsController,
+  GiftCardsController,
+  ReservationGiftCardController,
+} from './gift-cards.controller';
 import { GiftCardsService } from './gift-cards.service';
 
 /**
@@ -14,7 +18,7 @@ import { GiftCardsService } from './gift-cards.service';
  */
 @Module({
   imports: [AuthorizationModule],
-  controllers: [GiftCardProductsController, GiftCardsController],
+  controllers: [GiftCardProductsController, GiftCardsController, ReservationGiftCardController],
   providers: [
     GiftCardsService,
     {

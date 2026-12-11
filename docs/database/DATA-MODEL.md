@@ -575,7 +575,8 @@ an optional `email` (for the e-mail when a table is offered) and the guest's
 ### PublicRequest (block B15; register DR-67)
 The abuse-protection counter of the public routes: `kind` (`availability`,
 `hold`, `reservation`, `manage_view`, `manage_cancel`; later also the sign-up kinds,
-`experience_event` and, since FEAT-025, `voucher_view`), `ip`, `location_id`
+`experience_event` and, since FEAT-025, `voucher_view`, `gift_card_check` and
+`gift_card_miss`), `ip`, `location_id`
 (null when not yet known), `occurred_at`. Not tenant-scoped (recorded before a
 slug or token names a tenant; IPs only, like `auth_attempt`); listed in
 `scripts/check_tenancy.py`. The application role cannot update it. The public
@@ -1253,6 +1254,16 @@ carry `organisation_id` and row-level security.
   subject per notification: reservation, waitlist entry or gift card); the row holds the masked
   address only. `app_resolve_gift_card_token(hash)` (SECURITY DEFINER, ids only) resolves the
   public voucher page before any tenant context; a cancelled card is not found.
+- P1 slice 3 (migration `20261231230000_gift_card_claims_and_expiry.sql`; DR-170):
+  `gift_card_product.reservation_type_id` (a package's reservation type, own location only;
+  cleared when the type is deleted) and `expiry_reminder` (default on);
+  `gift_card.reminded_for` (the last day a reminder was sent for; a system field, not
+  versioned); `reservation_gift_card`: one per reservation, `kind` `package | gift_card`,
+  `status` `reserved | redeemed | released` for a package and `noted` for a gift card,
+  `entry_id` (the redemption, set exactly when redeemed); a package has at most one
+  `reserved` claim (partial unique index). Notification template
+  `gift_card_expiry_reminder`; `app_gift_card_locations()` (SECURITY DEFINER, ids and zone
+  only) lists the locations the gift card sweep visits.
 
 ### Feature entities (defined in their specifications)
 ReservationType (FEAT-003 P1; built in block B29, above) · ReservationAttachment with scan state and object

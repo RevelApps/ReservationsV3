@@ -18,6 +18,9 @@ import { type EmailLayout, NOTIFICATION_LOCALES } from './render.ts';
  * promotion card; the Change and Cancel buttons belong to the message kind.
  */
 
+/** FEAT-025: the voucher e-mail and (slice 3) the expiry reminder; their subject is a gift card. */
+export type GiftCardTemplate = 'gift_card_voucher' | 'gift_card_expiry_reminder';
+
 /** The messages with the two self-service buttons: every one that has a manage link and a booking to change. */
 export const MESSAGES_WITH_ACTIONS: readonly NotificationTemplateKey[] = [
   'confirmation',
@@ -40,7 +43,7 @@ export interface EmailLayoutInput {
   design: WidgetDesign | null;
   locale: NotificationLocale;
   /** FEAT-025: the voucher e-mail has the design's look and logo, no heading or buttons. */
-  template: NotificationTemplateKey | 'gift_card_voucher';
+  template: NotificationTemplateKey | GiftCardTemplate;
   /** The address of an image of the design. */
   imageUrl: (assetId: string) => string;
   /** The message's manage link; null when it has none. */
