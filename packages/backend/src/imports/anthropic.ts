@@ -123,6 +123,15 @@ const SYSTEM_EXTRACTION =
   'or a diet that is not explicitly written. List kinds of information you saw but cannot place in "unsupported" ' +
   '(names of the kind only, never the values).';
 
+/**
+ * FEAT-025 part 8 (prompt injection): file content can never close the tag
+ * that marks it as data. In the mapping request every `<` of the JSON becomes
+ * the JSON escape `\u003c` (the same text to a JSON reader); in a document's
+ * text the delimiting tag names are broken up, the rest is copied as written.
+ */
+export const dataJson = (value: unknown): string => JSON.stringify(value).replace(/</g, '\\u003c');
+export const dataText = (text: string): string => text.replace(/<(\/?)(document_part)/gi, '‹$1$2');
+
 /** Text a model wrote, cut to the contract's limits so a long rationale does not reject the whole answer. */
 const clip = (value: unknown, max: number): unknown => (typeof value === 'string' ? value.slice(0, max) : value);
 
@@ -192,7 +201,7 @@ export function anthropicImportAi(config: AnthropicConfig, client?: Anthropic): 
               role: 'user',
               content:
                 `${request.instructions}\n\n<import_structure>\n` +
-                JSON.stringify({
+                dataJson({
                   targetFields: request.targetFields,
                   valueTargets: request.valueTargets,
                   columns: request.columns,
@@ -238,7 +247,7 @@ export function anthropicImportAi(config: AnthropicConfig, client?: Anthropic): 
         } else {
           content.push({
             type: 'text',
-            text: `<document_part page="${part.page ?? ''}">\n${part.text}\n</document_part>`,
+            text: `<document_part page="${part.page ?? ''}">\n${dataText(part.text)}\n</document_part>`,
           });
         }
       }

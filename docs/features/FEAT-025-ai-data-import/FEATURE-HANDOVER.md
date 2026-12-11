@@ -8,7 +8,7 @@
 |---|---|
 | Specification status | **Approved** by the product owner, 2026-12-10 |
 | Handover status | Handed over 2026-12-10 (product owner in chat: "proceed with the complete implementation") |
-| Implementation status | in progress (`feature/FEAT-025-ai-data-import`) |
+| Implementation status | built on `feature/FEAT-025-ai-data-import`, parts 1–8, 2026-12-11; not merged — see `../../ai/AI-DATA-IMPORT-IMPLEMENTATION.md` |
 | Builds on | blocks B23, B24, B25 (`../../ai/AI-MIGRATION-ARCHITECTURE.md`, `../../ai/IMPORT-PIPELINE.md`) |
 | Register | DR-164 (with DR-23, DR-24, DR-101, DR-102, DR-103) |
 | ADR | 0020 — Anthropic Claude as the import AI provider |
