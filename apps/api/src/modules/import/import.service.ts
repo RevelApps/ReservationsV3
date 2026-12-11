@@ -270,18 +270,24 @@ export class ImportService extends ScopedRepository {
     }
     const current = await this.inScope(scope, (trx) => this.mappingRows(trx, id, before.mapping_version));
     const proposed = new Map(current.map((row) => [row.source_column, row]));
-    const choices: (ColumnChoice & { keptAi: boolean })[] = columns.map((column) => {
-      const target = chosen.get(column) ?? null;
-      const ai = proposed.get(column);
-      const keptAi = Boolean(ai && ai.origin === 'ai' && ai.target_field === target && target !== null);
-      return {
-        sourceColumn: column,
-        targetField: target,
-        confidence: keptAi ? Number(ai!.confidence) : null,
-        rationale: keptAi ? ai!.rationale : null,
-        keptAi,
-      };
-    });
+    const choices: (ColumnChoice & { keptAi: boolean; keptOrigin: 'ai' | 'template' | null })[] = columns.map(
+      (column) => {
+        const target = chosen.get(column) ?? null;
+        const ai = proposed.get(column);
+        // An AI or template proposal the person kept stays marked as such (FEAT-025: templates too).
+        const keptAi = Boolean(
+          ai && (ai.origin === 'ai' || ai.origin === 'template') && ai.target_field === target && target !== null,
+        );
+        return {
+          sourceColumn: column,
+          targetField: target,
+          confidence: keptAi && ai!.confidence !== null ? Number(ai!.confidence) : null,
+          rationale: keptAi ? ai!.rationale : null,
+          keptAi,
+          keptOrigin: keptAi ? (ai!.origin as 'ai' | 'template') : null,
+        };
+      },
+    );
     if (!checkValueMappings(choices, body.valueMappings)) {
       throw invalid(
         'IMPORT_VALUE_MAPPING',
@@ -311,7 +317,7 @@ export class ImportService extends ScopedRepository {
     const mapping: ImportMapping = {
       ...evaluated,
       entries: evaluated.entries.map((entry, index) =>
-        choices[index]!.keptAi ? { ...entry, origin: 'ai' as const } : entry,
+        choices[index]!.keptOrigin ? { ...entry, origin: choices[index]!.keptOrigin! } : entry,
       ),
     };
 
@@ -750,6 +756,7 @@ export class ImportService extends ScopedRepository {
       .selectFrom('import_job as j')
       .innerJoin('import_source as s', 's.import_job_id', 'j.id')
       .innerJoin('organisation as o', 'o.id', 'j.organisation_id')
+      .leftJoin('import_template as t', 't.id', 'j.template_id')
       .select([
         'j.id',
         'j.organisation_id',
@@ -784,6 +791,11 @@ export class ImportService extends ScopedRepository {
         's.schema_json',
         'o.country',
         'j.source_json',
+        'j.template_id',
+        'j.template_match',
+        'j.template_matched_columns',
+        't.version as template_version',
+        't.source_platform as template_platform',
         // FEAT-025: the job's AI calls, summed (tokens and the estimated cost in millionths of a dollar).
         (eb) =>
           eb
@@ -846,7 +858,7 @@ export class ImportService extends ScopedRepository {
         targetField: m.target_field as TargetField | null,
         confidence: m.confidence === null ? null : Number(m.confidence),
         level: m.level as MappingEntry['level'],
-        origin: m.origin === 'manual' ? 'manual' : 'ai',
+        origin: m.origin === 'manual' || m.origin === 'template' ? m.origin : 'ai',
         rationale: m.rationale,
         sampleValid: m.sample_valid === null ? null : Number(m.sample_valid),
         issues: m.issues as MappingIssue[],
@@ -854,7 +866,11 @@ export class ImportService extends ScopedRepository {
       const valueMappings = rows.flatMap((m) => m.value_mappings_json as unknown as ValueMapping[]);
       mapping = {
         version: row.mapping_version,
-        origin: rows.some((m) => m.accepted_by !== null) ? 'manual' : 'ai',
+        origin: rows.some((m) => m.accepted_by !== null)
+          ? 'manual'
+          : rows.every((m) => m.origin === 'template')
+            ? 'template'
+            : 'ai',
         entries,
         valueMappings,
         missing: missingFields(entries.flatMap((entry) => (entry.targetField ? [entry.targetField] : []))),
@@ -914,9 +930,24 @@ function summaryOf(row: JobRow, sameFileAs: string | null): ImportJobSummary {
       },
     },
     source: sourceOf(row.source_json),
+    template: templateOf(row),
     createdAt: row.created_at.toISOString(),
     analyzedAt: row.analyzed_at?.toISOString() ?? null,
     version: row.version,
+  };
+}
+
+/** FEAT-025: the learned template the analysis used, with how many of the file's columns it knew. */
+function templateOf(row: JobRow): ImportJobSummary['template'] {
+  if (!row.template_id || !row.template_match || row.template_version === null) return null;
+  const schema = SourceSchema.safeParse(row.schema_json);
+  return {
+    id: row.template_id,
+    version: row.template_version,
+    match: row.template_match as 'exact' | 'partial',
+    matchedColumns: row.template_matched_columns ?? 0,
+    totalColumns: schema.success ? schema.data.columns.length : 0,
+    platform: row.template_platform,
   };
 }
 

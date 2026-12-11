@@ -28,8 +28,8 @@
 | 9 | Relations between files of one batch (guest reference) | NEW | dry run reads the batch's guest job |
 | 10 | Readers: TSV, TXT, XLS, ODS (SheetJS), all XLSX sheets, HTML and DOCX tables, SQL `INSERT` data | NEW | DR-164 c, e |
 | 11 | Document extraction by Claude: PDF, scans, images, unstructured text, with page references | NEW | per-import confirmation; DR-164 b |
-| 12 | Learning templates by structure fingerprint, versioned, drift detection | NEW | migration `import_template` |
-| 13 | Template sharing with other restaurants only with the organisation's permission, structure only | NEW | organisation setting |
+| 12 | Learning templates by structure fingerprint, versioned, drift detection | NEW | migration `import_template`; built in part 3 (learned on commit, unlearned on rollback, partial match for a changed structure, list and retire) |
+| 13 | Template sharing with other restaurants only with the organisation's permission, structure only | NEW | organisation setting; part 3 shares within the organisation only — sharing beyond it waits for the confirmation of DR-164 h |
 | 14 | Cancel an analysis or a dry run | NEW | status `cancelled` |
 | 15 | Capacity overbooking shown in the preview | MODIFIED | DR-164 d; DR-103 c unchanged |
 | 16 | Import screens: multi-file upload, stages, source card, results, consent, history with tokens and cost | MODIFIED | `ImportPanel.tsx` and `features/import/` |

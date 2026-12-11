@@ -2455,7 +2455,8 @@
         "off": "Er is geen AI-voorstel: koppel de kolommen zelf. Je kunt een kolom ook overslaan.",
         "proposed": "Guestit stelt een koppeling voor. Kijk vooral de oranje en rode regels na.",
         "rejected": "Het automatische voorstel voldeed niet aan de controles en is genegeerd. Koppel de kolommen zelf.",
-        "unavailable": "Het automatische voorstel was niet beschikbaar. Koppel de kolommen zelf."
+        "unavailable": "Het automatische voorstel was niet beschikbaar. Koppel de kolommen zelf.",
+        "template": "Deze kolommen kennen we van een eerdere import: de opgeslagen koppeling is overgenomen, zonder AI. Controleer hem toch even."
       },
       "mapping": "Koppeling van de kolommen",
       "fieldFor": "Veld voor kolom {column}",
@@ -2734,6 +2735,16 @@
           "IMPORT_ROLLED_BACK": "Deze import is al teruggedraaid.",
           "FORBIDDEN": "Je hebt hier geen rechten voor."
         }
+      },
+      "template": {
+        "exact": "Opgeslagen koppeling v{version} gebruikt voor alle {total} kolommen.",
+        "partial": "Opgeslagen koppeling v{version} gebruikt voor {matched} van {total} kolommen; het bestand is veranderd, controleer de nieuwe kolommen.",
+        "origin": "Uit opgeslagen koppeling"
+      },
+      "source": {
+        "recognised": "Herkende bron: {platform} ({confidence}% zeker)",
+        "unknown": "Bron niet herkend. Dat is geen probleem: de kolommen worden gewoon gekoppeld.",
+        "note": "Herkenning is een inschatting, geen gegarandeerde compatibiliteit."
       }
     },
     "translations": {

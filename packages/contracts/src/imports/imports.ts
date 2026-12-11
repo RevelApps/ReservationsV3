@@ -221,7 +221,8 @@ export type SourceSchema = z.infer<typeof SourceSchema>;
 
 export const MappingLevel = z.enum(['high', 'medium', 'low']);
 export type MappingLevel = z.infer<typeof MappingLevel>;
-export const MappingOrigin = z.enum(['ai', 'manual']);
+/** FEAT-025: `template` — taken from a learned template of an earlier, committed import. */
+export const MappingOrigin = z.enum(['ai', 'manual', 'template']);
 export type MappingOrigin = z.infer<typeof MappingOrigin>;
 
 /** Why a mapping entry needs attention. */
@@ -263,9 +264,10 @@ export type ImportMapping = z.infer<typeof ImportMapping>;
 /**
  * What became of the AI layer for this job: `off` without a provider
  * (manual mapping, DR-23), `proposed`, `rejected` (the answer failed the
- * checks: nothing of it is used), `unavailable` (the call failed).
+ * checks: nothing of it is used), `unavailable` (the call failed),
+ * `template` (FEAT-025: a learned template matched every column; no call made).
  */
-export const ImportAiOutcome = z.enum(['off', 'proposed', 'rejected', 'unavailable']);
+export const ImportAiOutcome = z.enum(['off', 'proposed', 'rejected', 'unavailable', 'template']);
 export type ImportAiOutcome = z.infer<typeof ImportAiOutcome>;
 
 export const ImportAiRejection = z.enum([
@@ -651,6 +653,45 @@ export const ImportAiUsage = z.object({
 });
 export type ImportAiUsage = z.infer<typeof ImportAiUsage>;
 
+/**
+ * FEAT-025 (DR-164 e, h): the learned template the analysis used. `exact`:
+ * the same columns — no AI call; `partial`: most columns are known, the rest
+ * were proposed by the AI layer or left for the person.
+ */
+export const TEMPLATE_PARTIAL_MIN = 0.6;
+export const ImportTemplateUse = z.object({
+  id: z.uuid(),
+  version: z.int().min(1),
+  match: z.enum(['exact', 'partial']),
+  matchedColumns: z.int().min(0),
+  totalColumns: z.int().min(0),
+  platform: z.string().nullable(),
+});
+export type ImportTemplateUse = z.infer<typeof ImportTemplateUse>;
+
+/** A learned template (organisation-private): column names and target fields only, never guest data. */
+export const ImportTemplate = z.object({
+  id: z.uuid(),
+  version: z.int().min(1),
+  status: z.enum(['active', 'retired']),
+  platform: z.string().nullable(),
+  columns: z.int().min(1),
+  mappedColumns: z.int().min(0),
+  entries: z.array(z.object({ sourceColumn: z.string(), targetField: TargetField.nullable() })),
+  uses: z.int().min(0),
+  learnedAt: z.iso.datetime(),
+  lastUsedAt: z.iso.datetime().nullable(),
+  /** Optimistic concurrency for retiring. */
+  rowVersion: z.int().min(0),
+});
+export type ImportTemplate = z.infer<typeof ImportTemplate>;
+
+export const ImportTemplateList = z.object({ items: z.array(ImportTemplate) });
+export type ImportTemplateList = z.infer<typeof ImportTemplateList>;
+
+export const RetireImportTemplateRequest = z.strictObject({ rowVersion: z.int().min(0) });
+export type RetireImportTemplateRequest = z.infer<typeof RetireImportTemplateRequest>;
+
 export const ImportJob = z.object({
   id: z.uuid(),
   organisationId: z.uuid(),
@@ -674,6 +715,8 @@ export const ImportJob = z.object({
   }),
   /** FEAT-025: the recognised source system; null before analysis or without the AI layer. */
   source: ImportSourceRecognition.nullable(),
+  /** FEAT-025: the learned template the analysis used; null when none matched. */
+  template: ImportTemplateUse.nullable(),
   schema: SourceSchema.nullable(),
   mapping: ImportMapping.nullable(),
   /** The latest dry run's figures (block B24); null before the first one. Current only while `validated`. */

@@ -6,6 +6,7 @@ import type {
   ImportMapping,
   ImportSourceType,
   JobScope,
+  ValueMapping,
 } from '@guestit/contracts';
 import { currentCorrelationId, type Logger } from '@guestit/observability/node';
 import type { Transaction } from 'kysely';
@@ -16,9 +17,11 @@ import type { ObjectStore } from '../files/object-store.ts';
 import type { AiUsage, ImportAiProvider } from './ai.ts';
 import { estimateCostMicros } from './anthropic.ts';
 import { ImportFileError } from './errors.ts';
-import { evaluateMapping, validateProposal } from './mapping.ts';
+import { type ColumnChoice, evaluateMapping, validateProposal } from './mapping.ts';
 import { assertMasked, buildAiRequest } from './masking.ts';
 import { discoverSchema } from './schema.ts';
+import { loadTemplates, recordTemplateUse } from './template-store.ts';
+import { fingerprintOf, matchTemplate, mergeChoices, type TemplateMatch } from './templates.ts';
 import { readSource, type SourceDocument } from './source.ts';
 
 /**
@@ -89,12 +92,18 @@ export async function analyzeImport(
   }
   const schema = discoverSchema(document);
 
+  // FEAT-025: a learned template of the organisation — the same columns need no AI call at all.
+  const print = fingerprintOf(document.header);
+  const stored = await withTenantContext(db, scope, (trx) => loadTemplates(trx, scope.organisationId, print));
+  const matched: TemplateMatch | null = matchTemplate(document.header, print, stored.exact, stored.candidates);
+
   let outcome: ImportAiOutcome = 'off';
   let rejection: ImportAiRejection | null = null;
   let mapping: ImportMapping | null = null;
   let source: AiSourceRecognition | null = null;
   const usages: AiUsage[] = [];
-  if (deps.ai) {
+  let proposal: { choices: ColumnChoice[]; valueMappings: ValueMapping[] } | null = null;
+  if (deps.ai && matched?.match !== 'exact') {
     const { request, names } = buildAiRequest(document, schema);
     // Throws before anything is sent when a value slipped through the masking.
     assertMasked(request);
@@ -110,10 +119,7 @@ export async function analyzeImport(
       if (result.ok) {
         outcome = 'proposed';
         source = result.source;
-        mapping = evaluateMapping(document, schema, result.choices, result.valueMappings, 'ai', {
-          country: job.country,
-          version: job.mapping_version + 1,
-        });
+        proposal = { choices: result.choices, valueMappings: result.valueMappings };
       } else {
         outcome = 'rejected';
         rejection = result.rejection;
@@ -122,8 +128,31 @@ export async function analyzeImport(
     }
   }
 
+  const options = { country: job.country, version: job.mapping_version + 1 };
+  if (matched) {
+    // Known columns follow the approved template; new columns keep the AI's proposal or wait for the person.
+    const merged = mergeChoices(document.header, matched, proposal);
+    if (matched.match === 'exact') outcome = 'template';
+    const evaluated = evaluateMapping(document, schema, merged.choices, merged.valueMappings, 'ai', options);
+    const fromAi = new Set(proposal?.choices.flatMap((c) => (c.targetField ? [c.sourceColumn] : [])) ?? []);
+    mapping = {
+      ...evaluated,
+      origin: matched.match === 'exact' || !proposal ? 'template' : 'ai',
+      entries: evaluated.entries.map((entry) =>
+        matched.known.has(entry.sourceColumn)
+          ? // A column the person chose not to import is a decision, not something to review.
+            { ...entry, origin: 'template' as const, level: entry.targetField ? entry.level : ('high' as const) }
+          : fromAi.has(entry.sourceColumn)
+            ? entry
+            : { ...entry, origin: proposal ? ('ai' as const) : ('template' as const) },
+      ),
+    };
+  } else if (proposal) {
+    mapping = evaluateMapping(document, schema, proposal.choices, proposal.valueMappings, 'ai', options);
+  }
+
   const now = deps.now();
-  const stored = await withTenantContext(db, scope, async (trx) => {
+  const saved = await withTenantContext(db, scope, async (trx) => {
     const updated = await trx
       .updateTable('import_job')
       .set({
@@ -157,6 +186,7 @@ export async function analyzeImport(
       .where('import_job_id', '=', job.id)
       .execute();
     await insertAiCalls(trx, { ...scope, locationId: job.location_id }, job.id, deps, usages, now);
+    if (matched) await recordTemplateUse(trx, job.id, matched, now);
     if (mapping) {
       await insertMapping(
         trx,
@@ -179,12 +209,14 @@ export async function analyzeImport(
         aiOutcome: outcome,
         aiRejection: rejection,
         mappingVersion: mapping?.version ?? null,
+        templateId: matched?.template.id ?? null,
+        templateMatch: matched?.match ?? null,
       },
       now,
     );
     return true;
   });
-  if (!stored) {
+  if (!saved) {
     logger.info('import analysis discarded: the job changed meanwhile', fields);
     return 'skipped';
   }
@@ -193,6 +225,7 @@ export async function analyzeImport(
     records: schema.recordCount,
     columns: schema.columns.length,
     aiOutcome: outcome,
+    templateMatch: matched?.match ?? null,
   });
   return 'analyzed';
 }

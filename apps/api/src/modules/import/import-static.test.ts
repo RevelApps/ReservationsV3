@@ -30,6 +30,7 @@ const PURE = [
   'xml.ts',
   'zip.ts',
   'errors.ts',
+  'templates.ts',
 ];
 /** Ways to turn text into SQL in Kysely or pg. */
 const DYNAMIC_SQL = /sql\.(raw|lit|ref|id|table|join)\b|\.query\(|new Function\(|\beval\(/;

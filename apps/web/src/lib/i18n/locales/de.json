@@ -2455,7 +2455,8 @@
         "off": "Es gibt keinen KI-Vorschlag: Ordnen Sie die Spalten selbst zu. Sie können eine Spalte auch überspringen.",
         "proposed": "Guestit schlägt eine Zuordnung vor. Prüfen Sie besonders die orangen und roten Zeilen.",
         "rejected": "Der automatische Vorschlag hat die Prüfungen nicht bestanden und wurde ignoriert. Ordnen Sie die Spalten selbst zu.",
-        "unavailable": "Der automatische Vorschlag war nicht verfügbar. Ordnen Sie die Spalten selbst zu."
+        "unavailable": "Der automatische Vorschlag war nicht verfügbar. Ordnen Sie die Spalten selbst zu.",
+        "template": "Diese Spalten kennen wir von einem früheren Import: Die gespeicherte Zuordnung wurde ohne KI übernommen. Bitte trotzdem kurz prüfen."
       },
       "mapping": "Spaltenzuordnung",
       "fieldFor": "Feld für Spalte {column}",
@@ -2734,6 +2735,16 @@
           "IMPORT_ROLLED_BACK": "Dieser Import wurde bereits rückgängig gemacht.",
           "FORBIDDEN": "Dafür haben Sie keine Berechtigung."
         }
+      },
+      "template": {
+        "exact": "Gespeicherte Zuordnung v{version} für alle {total} Spalten verwendet.",
+        "partial": "Gespeicherte Zuordnung v{version} für {matched} von {total} Spalten verwendet; die Datei hat sich geändert, prüfen Sie die neuen Spalten.",
+        "origin": "Aus gespeicherter Zuordnung"
+      },
+      "source": {
+        "recognised": "Erkannte Quelle: {platform} ({confidence} % sicher)",
+        "unknown": "Quelle nicht erkannt. Das ist kein Problem: Die Spalten werden trotzdem zugeordnet.",
+        "note": "Die Erkennung ist eine Schätzung, keine garantierte Kompatibilität."
       }
     },
     "translations": {

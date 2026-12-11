@@ -2455,7 +2455,8 @@
         "off": "Il n’y a pas de proposition de l’IA : associez les colonnes vous-même. Vous pouvez aussi ignorer une colonne.",
         "proposed": "Guestit propose une association. Vérifiez en particulier les lignes orange et rouges.",
         "rejected": "La proposition automatique n’a pas passé les contrôles et a été ignorée. Associez les colonnes vous-même.",
-        "unavailable": "La proposition automatique n’était pas disponible. Associez les colonnes vous-même."
+        "unavailable": "La proposition automatique n’était pas disponible. Associez les colonnes vous-même.",
+        "template": "Nous connaissons ces colonnes d’une importation précédente : la correspondance enregistrée a été reprise, sans IA. Vérifiez-la quand même."
       },
       "mapping": "Association des colonnes",
       "fieldFor": "Champ pour la colonne {column}",
@@ -2734,6 +2735,16 @@
           "IMPORT_ROLLED_BACK": "Cet import a déjà été annulé.",
           "FORBIDDEN": "Vous n’avez pas l’autorisation pour cela."
         }
+      },
+      "template": {
+        "exact": "Correspondance enregistrée v{version} utilisée pour les {total} colonnes.",
+        "partial": "Correspondance enregistrée v{version} utilisée pour {matched} des {total} colonnes ; le fichier a changé, vérifiez les nouvelles colonnes.",
+        "origin": "De la correspondance enregistrée"
+      },
+      "source": {
+        "recognised": "Source reconnue : {platform} (certitude {confidence} %)",
+        "unknown": "Source non reconnue. Ce n’est pas un problème : les colonnes sont associées quand même.",
+        "note": "La reconnaissance est une estimation, pas une compatibilité garantie."
       }
     },
     "translations": {

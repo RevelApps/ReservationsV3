@@ -606,6 +606,9 @@ export interface ImportJob {
   source_type: string;
   status: Generated<string>;
   stop_reason: string | null;
+  template_id: string | null;
+  template_match: string | null;
+  template_matched_columns: number | null;
   updated_at: Timestamp;
   version: Generated<number>;
 }
@@ -681,6 +684,27 @@ export interface ImportSource {
   sheet: string | null;
   size_bytes: number;
   source_type: string;
+}
+
+export interface ImportTemplate {
+  columns: string[];
+  created_at: Timestamp;
+  entries_json: Json;
+  fingerprint: string;
+  id: Generated<string>;
+  last_used_at: Timestamp | null;
+  learned_from_job_id: string;
+  location_id: string;
+  organisation_id: string;
+  retired_at: Timestamp | null;
+  retired_by: string | null;
+  row_version: Generated<number>;
+  source_platform: string | null;
+  status: Generated<string>;
+  updated_at: Timestamp;
+  uses: Generated<number>;
+  value_mappings_json: Generated<Json>;
+  version: number;
 }
 
 export interface Location {
@@ -1932,6 +1956,7 @@ export interface DB {
   import_mapping: ImportMapping;
   import_record: ImportRecord;
   import_source: ImportSource;
+  import_template: ImportTemplate;
   location: Location;
   location_capacity_settings: LocationCapacitySettings;
   location_menu: LocationMenu;

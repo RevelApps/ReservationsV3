@@ -66,6 +66,7 @@ function job(overrides: Partial<ImportJob> = {}): ImportJob {
       usage: { calls: 0, inputTokens: 0, outputTokens: 0, costUsd: null },
     },
     source: null,
+    template: null,
     schema,
     mapping: {
       version: 1,
@@ -203,6 +204,61 @@ describe('data import (block B23; AIMIG-001..004)', () => {
     expect(within(personen!).getByText('soort waarde past niet · voorbeeldrijen kloppen niet')).toBeVisible();
     expect(within(naam!).getByRole('combobox')).toHaveValue('');
     expect(within(naam!).getByText('Nakijken')).toBeVisible();
+  });
+
+  it('FEAT-025: shows the saved template used and the recognised source, with its certainty, as an estimate', async () => {
+    setup({
+      [`GET ${BASE}/imports/${JOB}`]: () =>
+        ok(
+          job({
+            ai: { ...job().ai, outcome: 'template' },
+            template: { id: JOB, version: 2, match: 'partial', matchedColumns: 2, totalColumns: 3, platform: null },
+            source: {
+              platform: 'Voorbeeldsysteem',
+              recognised: 'Voorbeeldsysteem',
+              confidence: 0.84,
+              evidence: [],
+              ambiguities: [],
+              categories: ['reservations'],
+            },
+            mapping: {
+              ...job().mapping!,
+              entries: job().mapping!.entries.map((e) => ({ ...e, origin: 'template' as const })),
+            },
+          }),
+        ),
+    });
+    await open();
+    const detail = await openJob();
+    expect(within(detail).getByTestId('import-ai')).toHaveTextContent('opgeslagen koppeling is overgenomen');
+    expect(within(detail).getByTestId('import-template')).toHaveTextContent('v2 gebruikt voor 2 van 3 kolommen');
+    expect(within(detail).getByTestId('import-source')).toHaveTextContent(
+      'Herkende bron: Voorbeeldsysteem (84% zeker)',
+    );
+    expect(within(detail).getByTestId('import-source')).toHaveTextContent('geen gegarandeerde compatibiliteit');
+    expect(within(detail).getAllByText('Uit opgeslagen koppeling').length).toBeGreaterThan(0);
+  });
+
+  it('FEAT-025: a source below the threshold shows as not recognised', async () => {
+    setup({
+      [`GET ${BASE}/imports/${JOB}`]: () =>
+        ok(
+          job({
+            source: {
+              platform: 'Misschien',
+              recognised: null,
+              confidence: 0.3,
+              evidence: [],
+              ambiguities: [],
+              categories: [],
+            },
+          }),
+        ),
+    });
+    await open();
+    const detail = await openJob();
+    expect(within(detail).getByTestId('import-source')).toHaveTextContent('Bron niet herkend');
+    expect(within(detail).queryByText(/Misschien/)).toBeNull();
   });
 
   it('with the AI off, every column starts unmapped; saving sends every column once with the version read', async () => {

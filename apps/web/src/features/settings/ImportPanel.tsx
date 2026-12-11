@@ -285,6 +285,7 @@ function JobDetail({ id, onClose }: { id: string; onClose: () => void }) {
             <p className="t-sm ink2" data-testid="import-ai">
               {t(`settings.import.ai.${data.ai.outcome}`)}
             </p>
+            <SourceAndTemplate job={data} />
             <MappingEditor key={`${data.id}-${data.version}`} job={data} />
             {data.status === 'mapped' || data.status === 'validating' || data.status === 'validated' ? (
               <DryRunSection job={data} />
@@ -294,6 +295,37 @@ function JobDetail({ id, onClose }: { id: string; onClose: () => void }) {
         )}
       </div>
     </section>
+  );
+}
+
+/** FEAT-025: the recognised source system and the learned template the analysis used. */
+function SourceAndTemplate({ job }: { job: ImportJob }) {
+  const { t } = useTranslation();
+  const { source, template } = job;
+  if (!source && !template) return null;
+  return (
+    <div className="t-sm ink3" data-testid="import-source">
+      {template ? (
+        <p data-testid="import-template">
+          {t(`settings.import.template.${template.match}`, {
+            version: template.version,
+            matched: template.matchedColumns,
+            total: template.totalColumns,
+          })}
+        </p>
+      ) : null}
+      {source ? (
+        <p>
+          {source.recognised
+            ? t('settings.import.source.recognised', {
+                platform: source.recognised,
+                confidence: Math.round(source.confidence * 100),
+              })
+            : t('settings.import.source.unknown')}{' '}
+          {source.recognised ? t('settings.import.source.note') : null}
+        </p>
+      ) : null}
+    </div>
   );
 }
 
@@ -402,13 +434,16 @@ function MappingEditor({ job }: { job: ImportJob }) {
                         <span className={`pill ${LEVEL_TONE[entry.level]}`}>
                           {t(`settings.import.level.${entry.level}`)}
                         </span>
+                        {entry.origin === 'template' ? (
+                          <div className="t-sm ink3">{t('settings.import.template.origin')}</div>
+                        ) : null}
                         {entry.issues.length > 0 ? (
                           <div className="t-sm ink3">
                             {entry.issues.map((issue) => t(`settings.import.issue.${issue}`)).join(' · ')}
                           </div>
                         ) : null}
                       </>
-                    ) : entry && entry.origin === 'ai' ? (
+                    ) : entry && entry.level === 'low' ? (
                       <span className="pill cau">{t('settings.import.review')}</span>
                     ) : (
                       <span className="t-sm ink3">–</span>

@@ -139,6 +139,8 @@ describe('contracts smoke', () => {
       '/orgs/{orgId}/locations/{locationId}/holds',
       '/orgs/{orgId}/locations/{locationId}/holds/{holdId}',
       '/orgs/{orgId}/locations/{locationId}/imports',
+      '/orgs/{orgId}/locations/{locationId}/imports/templates',
+      '/orgs/{orgId}/locations/{locationId}/imports/templates/{templateId}/retire',
       '/orgs/{orgId}/locations/{locationId}/imports/{importId}',
       '/orgs/{orgId}/locations/{locationId}/imports/{importId}/analyze',
       '/orgs/{orgId}/locations/{locationId}/imports/{importId}/commit',

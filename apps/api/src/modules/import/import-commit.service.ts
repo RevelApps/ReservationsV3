@@ -19,7 +19,14 @@ import {
   type TargetField,
   pickLocale,
 } from '@guestit/contracts';
-import { JobQueue, type RowPlan, type RowValues, exportHeaders } from '@guestit/backend';
+import {
+  JobQueue,
+  learnTemplate,
+  retireLearnedFrom,
+  type RowPlan,
+  type RowValues,
+  exportHeaders,
+} from '@guestit/backend';
 import { sql, type Transaction } from 'kysely';
 import { ApiError } from '../../common/api-error';
 import { Clock } from '../../common/clock';
@@ -634,6 +641,30 @@ export class ImportCommitService extends ScopedRepository {
       },
       now,
     );
+    // FEAT-025 (DR-164 e): the committed mapping becomes a learned template of the organisation.
+    const learned = await learnTemplate(
+      trx,
+      { organisationId: scope.organisationId, locationId: locationOf(scope) },
+      job.id,
+      now,
+    );
+    if (learned.learned) {
+      await this.audit.tenant(
+        trx,
+        {
+          organisationId: scope.organisationId,
+          locationId: locationOf(scope),
+          actorType: 'staff',
+          actorId: job.committed_by,
+          action: 'import.template_learned',
+          entityType: 'import_template',
+          entityId: learned.templateId,
+          before: learned.replaced ? { replaced: learned.replaced } : undefined,
+          after: { version: learned.version, importJobId: job.id },
+        },
+        now,
+      );
+    }
   }
 
   /**
@@ -851,6 +882,25 @@ export class ImportCommitService extends ScopedRepository {
       },
       now,
     );
+    // FEAT-025: a rolled-back import unlearns the template it taught, so a wrong mapping is not reused.
+    const unlearned = await retireLearnedFrom(trx, scope.organisationId, job.id, now);
+    if (unlearned) {
+      await this.audit.tenant(
+        trx,
+        {
+          organisationId: scope.organisationId,
+          locationId: locationOf(scope),
+          actorType: 'staff',
+          actorId: job.rolled_back_by,
+          action: 'import.template_retired',
+          entityType: 'import_template',
+          entityId: unlearned,
+          before: { status: 'active' },
+          after: { status: 'retired', importJobId: job.id, cause: 'rollback' },
+        },
+        now,
+      );
+    }
     return status;
   }
 

@@ -3285,6 +3285,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/orgs/{orgId}/locations/{locationId}/imports/templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The organisation’s learned mapping templates, active first (import.execute; FEAT-025, DR-164 e, h): column names and target fields only. A template is learned when an import is committed and reused by the analysis of a file with the same columns. */
+        get: operations["listImportTemplates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/locations/{locationId}/imports/templates/{templateId}/retire": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Retire a learned template so it is no longer reused (import.execute; FEAT-025). Audited; the template stays for the history. A later commit of the same structure learns it again. */
+        post: operations["retireImportTemplate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/orgs/{orgId}/locations/{locationId}/imports/{importId}": {
         parameters: {
             query?: never;
@@ -10683,7 +10717,7 @@ export interface components {
             failure: ("unreadable" | "empty" | "too_many_rows" | "too_many_columns" | "no_records" | "xml_unsafe" | "zip_unsafe" | "file_missing") | null;
             ai: {
                 /** @enum {string} */
-                outcome: "off" | "proposed" | "rejected" | "unavailable";
+                outcome: "off" | "proposed" | "rejected" | "unavailable" | "template";
                 provider: string | null;
                 modelVersion: string | null;
                 rejection: ("invalid_answer" | "unknown_field" | "unknown_column" | "duplicate_target" | "invalid_value_mapping") | null;
@@ -10701,6 +10735,16 @@ export interface components {
                 ambiguities: string[];
                 categories: ("guests" | "reservations" | "tables" | "zones" | "opening_hours" | "reservation_types" | "other")[];
                 recognised: string | null;
+            } | null;
+            template: {
+                /** Format: uuid */
+                id: string;
+                version: number;
+                /** @enum {string} */
+                match: "exact" | "partial";
+                matchedColumns: number;
+                totalColumns: number;
+                platform: string | null;
             } | null;
             schema: {
                 /** @enum {string} */
@@ -10720,7 +10764,7 @@ export interface components {
             mapping: {
                 version: number;
                 /** @enum {string} */
-                origin: "ai" | "manual";
+                origin: "ai" | "manual" | "template";
                 entries: {
                     sourceColumn: string;
                     targetField: ("guest.externalId" | "guest.name" | "guest.firstName" | "guest.lastName" | "guest.email" | "guest.phone" | "guest.language" | "guest.tags" | "guest.notes" | "guest.marketingConsent" | "guest.dietary" | "guest.blocked" | "reservation.externalId" | "reservation.guestRef" | "reservation.date" | "reservation.time" | "reservation.partySize" | "reservation.status" | "reservation.source" | "reservation.areaOrTable" | "reservation.durationMin" | "reservation.note" | "reservation.tags" | "reservation.cancelledAt" | "reservation.noShow" | "reservation.createdAt") | null;
@@ -10728,7 +10772,7 @@ export interface components {
                     /** @enum {string} */
                     level: "high" | "medium" | "low";
                     /** @enum {string} */
-                    origin: "ai" | "manual";
+                    origin: "ai" | "manual" | "template";
                     rationale: string | null;
                     sampleValid: number | null;
                     issues: ("type_mismatch" | "sample_invalid" | "unmapped_value" | "low_confidence")[];
@@ -10858,7 +10902,7 @@ export interface components {
                 failure: ("unreadable" | "empty" | "too_many_rows" | "too_many_columns" | "no_records" | "xml_unsafe" | "zip_unsafe" | "file_missing") | null;
                 ai: {
                     /** @enum {string} */
-                    outcome: "off" | "proposed" | "rejected" | "unavailable";
+                    outcome: "off" | "proposed" | "rejected" | "unavailable" | "template";
                     provider: string | null;
                     modelVersion: string | null;
                     rejection: ("invalid_answer" | "unknown_field" | "unknown_column" | "duplicate_target" | "invalid_value_mapping") | null;
@@ -10877,11 +10921,64 @@ export interface components {
                     categories: ("guests" | "reservations" | "tables" | "zones" | "opening_hours" | "reservation_types" | "other")[];
                     recognised: string | null;
                 } | null;
+                template: {
+                    /** Format: uuid */
+                    id: string;
+                    version: number;
+                    /** @enum {string} */
+                    match: "exact" | "partial";
+                    matchedColumns: number;
+                    totalColumns: number;
+                    platform: string | null;
+                } | null;
                 /** Format: date-time */
                 createdAt: string;
                 analyzedAt: string | null;
                 version: number;
             }[];
+        };
+        ImportTemplate: {
+            /** Format: uuid */
+            id: string;
+            version: number;
+            /** @enum {string} */
+            status: "active" | "retired";
+            platform: string | null;
+            columns: number;
+            mappedColumns: number;
+            entries: {
+                sourceColumn: string;
+                targetField: ("guest.externalId" | "guest.name" | "guest.firstName" | "guest.lastName" | "guest.email" | "guest.phone" | "guest.language" | "guest.tags" | "guest.notes" | "guest.marketingConsent" | "guest.dietary" | "guest.blocked" | "reservation.externalId" | "reservation.guestRef" | "reservation.date" | "reservation.time" | "reservation.partySize" | "reservation.status" | "reservation.source" | "reservation.areaOrTable" | "reservation.durationMin" | "reservation.note" | "reservation.tags" | "reservation.cancelledAt" | "reservation.noShow" | "reservation.createdAt") | null;
+            }[];
+            uses: number;
+            /** Format: date-time */
+            learnedAt: string;
+            lastUsedAt: string | null;
+            rowVersion: number;
+        };
+        ImportTemplateList: {
+            items: {
+                /** Format: uuid */
+                id: string;
+                version: number;
+                /** @enum {string} */
+                status: "active" | "retired";
+                platform: string | null;
+                columns: number;
+                mappedColumns: number;
+                entries: {
+                    sourceColumn: string;
+                    targetField: ("guest.externalId" | "guest.name" | "guest.firstName" | "guest.lastName" | "guest.email" | "guest.phone" | "guest.language" | "guest.tags" | "guest.notes" | "guest.marketingConsent" | "guest.dietary" | "guest.blocked" | "reservation.externalId" | "reservation.guestRef" | "reservation.date" | "reservation.time" | "reservation.partySize" | "reservation.status" | "reservation.source" | "reservation.areaOrTable" | "reservation.durationMin" | "reservation.note" | "reservation.tags" | "reservation.cancelledAt" | "reservation.noShow" | "reservation.createdAt") | null;
+                }[];
+                uses: number;
+                /** Format: date-time */
+                learnedAt: string;
+                lastUsedAt: string | null;
+                rowVersion: number;
+            }[];
+        };
+        RetireImportTemplateRequest: {
+            rowVersion: number;
         };
         AnalyzeImportRequest: {
             version: number;
@@ -11918,6 +12015,7 @@ export interface components {
         WidgetAssetId: string;
         MenuId: string;
         AttachmentId: string;
+        TemplateId: string;
         ImportId: string;
         SupportAccessId: string;
         ExternalLinkId: string;
@@ -30319,6 +30417,154 @@ export interface operations {
             };
             /** @description Object storage is not configured (IMPORT_UNAVAILABLE) */
             503: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    listImportTemplates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orgId: components["parameters"]["OrgId"];
+                locationId: components["parameters"]["LocationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The templates */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportTemplateList"];
+                };
+            };
+            /** @description No valid session (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description In scope, but without import.execute (FORBIDDEN) */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Organisation, location or import outside the caller’s scope, or unknown (NOT_FOUND) */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    retireImportTemplate: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every mutation (400 IDEMPOTENCY_KEY_REQUIRED without it). Since block B15 the first successful answer is stored for 24 hours per caller and key and replayed (header Idempotent-Replayed: true); the same key with another request is 409 IDEMPOTENCY_MISMATCH, a repeat while the first runs 409 IDEMPOTENCY_IN_PROGRESS. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /** @description CSRF token of the session (from the last SessionResponse or the __Host-guestit_csrf cookie). 403 CSRF_INVALID without it. */
+                "X-CSRF-Token": components["parameters"]["CsrfToken"];
+            };
+            path: {
+                orgId: components["parameters"]["OrgId"];
+                locationId: components["parameters"]["LocationId"];
+                templateId: components["parameters"]["TemplateId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RetireImportTemplateRequest"];
+            };
+        };
+        responses: {
+            /** @description Retired */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportTemplate"];
+                };
+            };
+            /** @description Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED) */
+            400: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description No valid session (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description FORBIDDEN or CSRF_INVALID */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Organisation, location or import outside the caller’s scope, or unknown (NOT_FOUND) */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description STALE_VERSION, IMPORT_TEMPLATE_RETIRED */
+            409: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description VALIDATION_FAILED */
+            422: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
                     [name: string]: unknown;

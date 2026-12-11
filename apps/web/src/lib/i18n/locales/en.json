@@ -2455,7 +2455,8 @@
         "off": "There is no AI proposal: map the columns yourself. You can also skip a column.",
         "proposed": "Guestit proposes a mapping. Check the orange and red lines in particular.",
         "rejected": "The automatic proposal failed the checks and was ignored. Map the columns yourself.",
-        "unavailable": "The automatic proposal was not available. Map the columns yourself."
+        "unavailable": "The automatic proposal was not available. Map the columns yourself.",
+        "template": "We know these columns from an earlier import: the saved mapping was reused, without AI. Please still check it."
       },
       "mapping": "Column mapping",
       "fieldFor": "Field for column {column}",
@@ -2734,6 +2735,16 @@
           "IMPORT_ROLLED_BACK": "This import was already rolled back.",
           "FORBIDDEN": "You do not have permission for this."
         }
+      },
+      "template": {
+        "exact": "Saved mapping v{version} used for all {total} columns.",
+        "partial": "Saved mapping v{version} used for {matched} of {total} columns; the file has changed, check the new columns.",
+        "origin": "From saved mapping"
+      },
+      "source": {
+        "recognised": "Recognised source: {platform} ({confidence}% certain)",
+        "unknown": "Source not recognised. That is fine: the columns are mapped all the same.",
+        "note": "Recognition is an estimate, not guaranteed compatibility."
       }
     },
     "translations": {

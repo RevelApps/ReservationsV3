@@ -968,6 +968,30 @@ tenant-scoped with row-level security, the application role cannot delete it.
 `reservation.source` gains `import`. `guest.archived_at` marks a guest archived
 by a rollback: the live email and external-id keys ignore archived guests.
 
+*Built in FEAT-025 (migrations `20261231210000_import_ai_usage`,
+`20261231220000_import_templates`; ADR 0020; register DR-164):*
+**ImportAiCall** (`import_ai_call`) — append-only, one row per call of an
+import job to the AI provider: `purpose` (`mapping|extraction`), `provider`,
+`model`, `input_tokens`, `output_tokens`, `cache_read_tokens`,
+`cache_write_tokens`, `cost_micros` (the estimate in millionths of a US
+dollar; null without a price), `duration_ms`, `outcome`
+(`ok|refused|failed|incomplete`), `inference_geo`, `created_at`; never file
+content. `import_job` gains `source_platform`, `source_confidence`,
+`source_json` (the recognised source system), `template_id`,
+`template_match` (`exact|partial`) and `template_matched_columns`;
+`ai_outcome` gains `template` and `import_mapping.origin` gains `template`.
+**ImportTemplate** (`import_template`) — a learned mapping for one file
+structure, private to the organisation and shared by its locations (row-level
+security on `organisation_id` only): `fingerprint` (SHA-256 of the sorted,
+normalised column names), `version`, `status` (`active|retired`; one active
+version per fingerprint), `columns` (the normalised names), `entries_json`
+(column → target field or null), `value_mappings_json` (status and language
+only), `source_platform`, `location_id` and `learned_from_job_id` (where it
+was learned), `uses`, `last_used_at`, `retired_at`, `retired_by`,
+`row_version`. Never guest data. Learned when an import is committed;
+retired by a rollback of that import or by a person. The application role
+cannot delete templates, nor update or delete `import_ai_call`.
+
 ### Optimization entities (`../ai/TABLE-OPTIMIZATION-ARCHITECTURE.md`)
 
 **TableBlock** — `id`, `organisation_id`, `location_id`, `table_id`,

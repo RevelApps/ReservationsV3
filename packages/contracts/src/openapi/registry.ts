@@ -357,6 +357,9 @@ import {
   AnalyzeImportRequest,
   ImportJob,
   ImportJobList,
+  ImportTemplate,
+  ImportTemplateList,
+  RetireImportTemplateRequest,
   ImportUploadQuery,
   MapImportRequest,
   DryRunImportRequest,
@@ -4286,6 +4289,9 @@ function registerImports(registry: OpenAPIRegistry): void {
   for (const [name, schema] of Object.entries({
     ImportJob,
     ImportJobList,
+    ImportTemplate,
+    ImportTemplateList,
+    RetireImportTemplateRequest,
     AnalyzeImportRequest,
     MapImportRequest,
     DryRunImportRequest,
@@ -4301,6 +4307,12 @@ function registerImports(registry: OpenAPIRegistry): void {
   })) {
     registry.registerComponent('schemas', name, component(schema));
   }
+  registry.registerComponent('parameters', 'TemplateId', {
+    name: 'templateId',
+    in: 'path',
+    required: true,
+    schema: { type: 'string', format: 'uuid' },
+  });
   registry.registerComponent('parameters', 'ImportId', {
     name: 'importId',
     in: 'path',
@@ -4364,6 +4376,37 @@ function registerImports(registry: OpenAPIRegistry): void {
     security,
     parameters: params('OrgId', 'LocationId'),
     responses: { 200: withRequestId('The imports', 'ImportJobList'), ...read } as never,
+  });
+  registry.registerPath({
+    method: 'get',
+    path: `${base}/templates`,
+    operationId: 'listImportTemplates',
+    tags: ['imports'],
+    summary:
+      'The organisation’s learned mapping templates, active first (import.execute; FEAT-025, DR-164 e, h): column ' +
+      'names and target fields only. A template is learned when an import is committed and reused by the analysis ' +
+      'of a file with the same columns.',
+    security,
+    parameters: params('OrgId', 'LocationId'),
+    responses: { 200: withRequestId('The templates', 'ImportTemplateList'), ...read } as never,
+  });
+  registry.registerPath({
+    method: 'post',
+    path: `${base}/templates/{templateId}/retire`,
+    operationId: 'retireImportTemplate',
+    tags: ['imports'],
+    summary:
+      'Retire a learned template so it is no longer reused (import.execute; FEAT-025). Audited; the template stays ' +
+      'for the history. A later commit of the same structure learns it again.',
+    security,
+    parameters: params('OrgId', 'LocationId', 'TemplateId', 'IdempotencyKey', 'CsrfToken'),
+    request: { body: { required: true, content: json('RetireImportTemplateRequest') } as never },
+    responses: {
+      200: withRequestId('Retired', 'ImportTemplate'),
+      ...write,
+      409: err('STALE_VERSION, IMPORT_TEMPLATE_RETIRED'),
+      422: err('VALIDATION_FAILED'),
+    } as never,
   });
   registry.registerPath({
     method: 'get',

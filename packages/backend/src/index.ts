@@ -51,6 +51,8 @@ export * from './imports/masking.ts';
 export * from './imports/ai.ts';
 export * from './imports/anthropic.ts';
 export * from './imports/mapping.ts';
+export * from './imports/templates.ts';
+export * from './imports/template-store.ts';
 export * from './imports/analyze.ts';
 export * from './imports/rows.ts';
 export * from './imports/plan.ts';

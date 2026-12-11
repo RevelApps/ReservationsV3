@@ -28,6 +28,9 @@ import {
   type ImportJobList,
   ImportUploadQuery,
   MapImportRequest,
+  type ImportTemplate,
+  type ImportTemplateList,
+  RetireImportTemplateRequest,
 } from '@guestit/contracts';
 import type { Request, Response } from 'express';
 import { ApiError } from '../../common/api-error';
@@ -37,6 +40,7 @@ import { Ctx, type RequestContext } from '../tenancy/request-context';
 import { importBytes, ImportUploadGuard } from './import-upload.guard';
 import { ImportCommitService } from './import-commit.service';
 import { ImportService } from './import.service';
+import { ImportTemplatesService } from './import-templates.service';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const idOf = (value: string) => {
@@ -59,6 +63,7 @@ export class ImportController {
   constructor(
     @Inject(ImportService) private readonly imports: ImportService,
     @Inject(ImportCommitService) private readonly commits: ImportCommitService,
+    @Inject(ImportTemplatesService) private readonly templates: ImportTemplatesService,
   ) {}
 
   @Post()
@@ -77,6 +82,24 @@ export class ImportController {
   @RequirePermission('import.execute')
   list(@Ctx() ctx: RequestContext): Promise<ImportJobList> {
     return this.imports.list(ctx.scope);
+  }
+
+  // FEAT-025: learned templates — declared before ':importId' so 'templates' is not read as an import id.
+  @Get('templates')
+  @RequirePermission('import.execute')
+  listTemplates(@Ctx() ctx: RequestContext): Promise<ImportTemplateList> {
+    return this.templates.list(ctx.scope);
+  }
+
+  @Post('templates/:templateId/retire')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission('import.execute')
+  retireTemplate(
+    @Ctx() ctx: RequestContext,
+    @Param('templateId') templateId: string,
+    @Body(new ZodBody(RetireImportTemplateRequest)) body: RetireImportTemplateRequest,
+  ): Promise<ImportTemplate> {
+    return this.templates.retire(ctx.scope, idOf(templateId), body.rowVersion, ctx.userId);
   }
 
   @Get(':importId')
