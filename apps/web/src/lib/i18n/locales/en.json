@@ -171,6 +171,7 @@
       "results": "{count, plural, one {# page found} other {# pages found}}"
     },
     "nav": {
+      "giftCards": "Gift cards",
       "pages": "Page menu",
       "management": "Settings",
       "reportsModule": "Reports",
@@ -1040,6 +1041,7 @@
       "start": "Getting started"
     },
     "nav": {
+      "gcards": "Gift cards & packages",
       "general": "Restaurant details",
       "hours": "Opening hours",
       "avail": "Bookability",
@@ -1069,6 +1071,7 @@
       "reviews": "Reviews"
     },
     "sub": {
+      "gcards": "What you sell: amounts, packages, validity and design.",
       "general": "Details, waitlist, walk-ins and money.",
       "avail": "When guests can book and cancel online.",
       "stay": "How long a table is taken.",
@@ -5643,5 +5646,242 @@
     "added": "Agreement recorded.",
     "registered": "Registered: {label}.",
     "removed": "Agreement removed."
+  },
+  "gc": {
+    "title": "Gift cards",
+    "sub": "Cards sold, what is still open and what has been redeemed.",
+    "kind": {
+      "gift_card": "Gift card",
+      "package": "Package"
+    },
+    "status": {
+      "active": "Valid",
+      "used": "Used",
+      "expired": "Expired",
+      "cancelled": "Cancelled"
+    },
+    "payment": {
+      "till": "Till",
+      "card": "Card",
+      "cash": "Cash",
+      "invoice": "Invoice",
+      "other": "Other"
+    },
+    "totals": {
+      "sold": "Sold this month",
+      "redeemed": "Redeemed this month",
+      "outstanding": "Still open",
+      "outstandingHint": "Balance of every valid card."
+    },
+    "search": {
+      "label": "Find a card",
+      "placeholder": "Last 4 characters or a name"
+    },
+    "filter": {
+      "label": "Status",
+      "all": "All"
+    },
+    "col": {
+      "card": "Card",
+      "buyer": "Buyer",
+      "balance": "Balance",
+      "expires": "Valid until",
+      "status": "Status"
+    },
+    "empty": {
+      "title": "No cards sold yet",
+      "body": "Sell your first card at the counter with Sell a card.",
+      "searchTitle": "No cards found",
+      "searchBody": "Search by the last four characters of the code, or the buyer's or recipient's name."
+    },
+    "for": "For {name}",
+    "of": "of {amount}",
+    "more": "More cards",
+    "detail": {
+      "label": "Card",
+      "balance": "Balance",
+      "package": "Package",
+      "guests": "{count, plural, one {For # guest} other {For # guests}}",
+      "expires": "Valid until",
+      "buyer": "Buyer",
+      "recipient": "Recipient",
+      "message": "Message",
+      "sold": "Sold",
+      "soldLine": "{date} · {method}",
+      "pdf": "Download PDF",
+      "resend": "Send again",
+      "resent": "The voucher was sent again to {to}."
+    },
+    "redeem": {
+      "open": "Redeem",
+      "title": "Redeem",
+      "sub": "Scan or type the code. You see the balance and what can be used straight away.",
+      "code": "Code",
+      "codeHint": "Sixteen characters; dashes and spaces are fine.",
+      "find": "Find card",
+      "section": "Redeem",
+      "amount": "Amount the guest uses",
+      "amountHint": "At most the balance: {balance}.",
+      "tooMuch": "That is more than the balance of {balance}.",
+      "packageHint": "{count, plural, one {The package for # guest is used as a whole.} other {The package for # guests is used as a whole.}}",
+      "submit": "Redeem",
+      "submitPackage": "Redeem package",
+      "done": "{amount} redeemed. {left} is left on it.",
+      "donePackage": "The package has been redeemed."
+    },
+    "claims": {
+      "title": "Reservations",
+      "sub": "A package reserved through the booking page, or a card a guest brings along.",
+      "status": {
+        "reserved": "Reserved for a reservation",
+        "redeemed": "Redeemed with a reservation",
+        "released": "Released",
+        "noted": "Noted on a reservation"
+      },
+      "since": "Since {at}",
+      "release": "Release",
+      "released": "The package has been released and can be booked again."
+    },
+    "entries": {
+      "title": "History",
+      "kind": {
+        "issue": "Sold",
+        "redeem": "Redeemed",
+        "reverse": "Undone",
+        "extend": "Extended",
+        "expire": "Expired",
+        "cancel": "Cancelled"
+      },
+      "undone": "undone",
+      "system": "automatic",
+      "until": "until {date}",
+      "undo": "Undo",
+      "reason": "Reason",
+      "confirmUndo": "Undo",
+      "reversed": "The redemption has been undone."
+    },
+    "adjust": {
+      "title": "Correct",
+      "extend": "Extend until",
+      "extendSubmit": "Extend",
+      "extendHint": "Choose a date after the current last day.",
+      "extended": "The card has been extended.",
+      "cancel": "Cancel",
+      "cancelReason": "Reason",
+      "cancelSubmit": "Cancel card",
+      "cancelHint": "The balance is forfeited and the code stops working. This cannot be undone.",
+      "cancelled": "The card has been cancelled."
+    },
+    "sell": {
+      "open": "Sell a card",
+      "title": "Sell a card",
+      "sub": "Sell a card at the counter. The guest gets it by e-mail or printed.",
+      "what": "What are you selling?",
+      "product": "Product",
+      "amount": "Amount",
+      "free": "Other amount",
+      "freeHint": "Between {min} and {max}.",
+      "packageLine": "{count, plural, one {{price} for # guest.} other {{price} for # guests.}}",
+      "buyer": "Buyer",
+      "buyerName": "Buyer's name",
+      "buyerEmail": "Buyer's e-mail address",
+      "buyerEmailHint": "The voucher goes to this address. Leave empty to only print it.",
+      "recipient": "For whom (optional)",
+      "message": "Message (optional)",
+      "language": "Voucher language",
+      "languageDefault": "The location's default language",
+      "paid": "Paid by",
+      "paidSub": "A note only: Guestit takes no payment.",
+      "submit": "Sell",
+      "noProducts": "Nothing to sell yet",
+      "noProductsBody": "First create a gift card or package in Settings › Gift cards & packages."
+    },
+    "sold": {
+      "title": "Card of {amount} sold.",
+      "mailed": "The voucher is on its way to {email}.",
+      "noMail": "No e-mail was sent; download the PDF to print it.",
+      "code": "Code",
+      "codeOnce": "You only see this code now. It is also on the voucher and in the e-mail.",
+      "codeShown": "This sale had already been made; the code was shown then.",
+      "open": "Open card",
+      "done": "Done"
+    },
+    "line": {
+      "package": "Package",
+      "giftCard": "Gift card",
+      "state": "State",
+      "status": {
+        "reserved": "Reserved",
+        "redeemed": "Redeemed",
+        "released": "Released",
+        "noted": "Guest brings a gift card"
+      },
+      "redeem": "Redeem"
+    },
+    "products": {
+      "guide": "Each product has its own validity. Archive a product you no longer sell: cards already sold stay valid.",
+      "addGiftCard": "Add gift card",
+      "addPackage": "Add package",
+      "newGiftCard": "New gift card",
+      "newPackage": "New package",
+      "col": {
+        "name": "Name",
+        "price": "Amounts or price",
+        "validity": "Valid",
+        "status": "Status"
+      },
+      "none": "No products yet",
+      "noneBody": "Add a gift card with fixed amounts or a package.",
+      "shared": "from head office",
+      "sharedHint": "Head office made this product and it applies in every location. Change it there.",
+      "freeRange": "{min}–{max}",
+      "months": "{count, plural, one {# month} other {# months}}",
+      "active": "On sale",
+      "inactive": "Archived",
+      "name": "Name",
+      "description": "Description",
+      "amounts": "Amounts",
+      "fixed": "Fixed amounts",
+      "fixedHint": "Separate amounts with a semicolon, for example 25; 50; 75. At most {count}.",
+      "free": "Free amount",
+      "freeHint": "The buyer chooses an amount between a minimum and a maximum.",
+      "min": "Minimum",
+      "max": "Maximum",
+      "package": "Package",
+      "price": "Price",
+      "guests": "Guests",
+      "includes": "What is included",
+      "type": "Reservation type",
+      "typeNone": "None",
+      "typeHint": "A booking of the package through the booking page gets this type.",
+      "validity": "Validity",
+      "validityMonths": "Valid (months)",
+      "validityHint": "You choose this yourself; there is no default.",
+      "reminder": "Expiry reminder",
+      "reminderHint": "The buyer gets an e-mail with the balance 30 days before the last day.",
+      "onSale": "On sale",
+      "onSaleHint": "Off: no longer sold. Cards already sold stay valid.",
+      "save": "Save",
+      "saved": "{name} has been saved.",
+      "archive": "Archive",
+      "archived": "{name} has been archived."
+    },
+    "errors": {
+      "GIFT_CARD_NOT_FOUND": "This code is not known here. Check the characters.",
+      "GIFT_CARD_NOT_ACTIVE": "This card is no longer valid.",
+      "GIFT_CARD_EXPIRED": "This card has expired.",
+      "GIFT_CARD_BALANCE_TOO_LOW": "The balance is lower than this amount.",
+      "GIFT_CARD_PACKAGE_WHOLE": "A package is redeemed as a whole.",
+      "GIFT_CARD_ENTRY_NOT_REVERSIBLE": "This redemption can no longer be undone. After the day itself the permission Correct gift cards is needed.",
+      "GIFT_CARD_NOT_EXTENDABLE": "This card cannot be extended.",
+      "GIFT_CARD_EXPIRY_NOT_LATER": "Choose a date after the current last day.",
+      "GIFT_CARD_CLAIM_NOT_RESERVED": "This package has already been redeemed or released.",
+      "GIFT_CARD_PRODUCT_INACTIVE": "This product is no longer sold.",
+      "GIFT_CARD_AMOUNT_NOT_OFFERED": "This product does not offer this amount.",
+      "GIFT_CARD_OTHER_LOCATION": "This card belongs to another location.",
+      "GIFT_CARD_NO_EMAIL": "This card has no e-mail address.",
+      "GIFT_CARD_KIND_FIXED": "A gift card cannot become a package, nor the other way round.",
+      "GIFT_CARD_PRODUCT_LIMIT": "You have reached the maximum number of products."
+    }
   }
 }

@@ -83,6 +83,14 @@ export function useWorkspaceNavigation(toAssign: number, unreadMessages = 0, wai
       countLabel: t('messages.unread', { count: unreadMessages }),
       sections: [{ items: [item('messages', 'shell.nav.messages')] }],
     });
+  // FEAT-025 § 4 (P1 slice 3b): Gift cards, after Messages.
+  if (can('giftcard.read'))
+    groups.push({
+      id: 'giftcards',
+      label: t('shell.nav.giftCards'),
+      icon: 'gift',
+      sections: [{ items: [item('gift-cards', 'shell.nav.giftCards')] }],
+    });
   // FEAT-016: Overview and Log are tabs of one Reports page (the reference's Rapportage); a
   // user who may only view the activity log opens Reports on the Log.
   const reportsAt = can('report.read') ? 'reports' : can('audit.activity_read') ? 'reports/log' : null;

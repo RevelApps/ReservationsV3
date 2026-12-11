@@ -171,6 +171,7 @@
       "results": "{count, plural, one {# Seite gefunden} other {# Seiten gefunden}}"
     },
     "nav": {
+      "giftCards": "Gutscheine",
       "pages": "Seitenmenü",
       "management": "Einstellungen",
       "reportsModule": "Berichte",
@@ -1040,6 +1041,7 @@
       "start": "Erste Schritte"
     },
     "nav": {
+      "gcards": "Gutscheine & Arrangements",
       "general": "Restaurantdaten",
       "hours": "Öffnungszeiten",
       "avail": "Buchbarkeit",
@@ -1069,6 +1071,7 @@
       "reviews": "Bewertungen"
     },
     "sub": {
+      "gcards": "Was Sie verkaufen: Beträge, Arrangements, Gültigkeit und Gestaltung.",
       "general": "Daten, Warteliste, Walk-ins und Geld.",
       "avail": "Wann Gäste online buchen und stornieren können.",
       "stay": "Wie lange ein Tisch belegt ist.",
@@ -5643,5 +5646,242 @@
     "added": "Vereinbarung festgehalten.",
     "registered": "Erfasst: {label}.",
     "removed": "Vereinbarung entfernt."
+  },
+  "gc": {
+    "title": "Gutscheine",
+    "sub": "Verkaufte Gutscheine, was noch offen ist und was eingelöst wurde.",
+    "kind": {
+      "gift_card": "Gutschein",
+      "package": "Arrangement"
+    },
+    "status": {
+      "active": "Gültig",
+      "used": "Verbraucht",
+      "expired": "Abgelaufen",
+      "cancelled": "Storniert"
+    },
+    "payment": {
+      "till": "Kasse",
+      "card": "Karte",
+      "cash": "Bar",
+      "invoice": "Rechnung",
+      "other": "Sonstiges"
+    },
+    "totals": {
+      "sold": "Verkauft diesen Monat",
+      "redeemed": "Eingelöst diesen Monat",
+      "outstanding": "Noch offen",
+      "outstandingHint": "Guthaben aller gültigen Gutscheine."
+    },
+    "search": {
+      "label": "Gutschein suchen",
+      "placeholder": "Letzte 4 Zeichen oder ein Name"
+    },
+    "filter": {
+      "label": "Status",
+      "all": "Alle"
+    },
+    "col": {
+      "card": "Gutschein",
+      "buyer": "Käufer",
+      "balance": "Guthaben",
+      "expires": "Gültig bis",
+      "status": "Status"
+    },
+    "empty": {
+      "title": "Noch keine Gutscheine verkauft",
+      "body": "Verkaufen Sie Ihren ersten Gutschein an der Theke mit Gutschein verkaufen.",
+      "searchTitle": "Keine Gutscheine gefunden",
+      "searchBody": "Suchen Sie nach den letzten vier Zeichen des Codes oder nach dem Namen von Käufer oder Empfänger."
+    },
+    "for": "Für {name}",
+    "of": "von {amount}",
+    "more": "Weitere Gutscheine",
+    "detail": {
+      "label": "Gutschein",
+      "balance": "Guthaben",
+      "package": "Arrangement",
+      "guests": "{count, plural, one {Für # Person} other {Für # Personen}}",
+      "expires": "Gültig bis",
+      "buyer": "Käufer",
+      "recipient": "Empfänger",
+      "message": "Nachricht",
+      "sold": "Verkauft",
+      "soldLine": "{date} · {method}",
+      "pdf": "PDF herunterladen",
+      "resend": "Erneut senden",
+      "resent": "Der Gutschein wurde erneut an {to} gesendet."
+    },
+    "redeem": {
+      "open": "Einlösen",
+      "title": "Einlösen",
+      "sub": "Code scannen oder eingeben. Sie sehen sofort das Guthaben und was verwendet werden kann.",
+      "code": "Code",
+      "codeHint": "Sechzehn Zeichen; Bindestriche und Leerzeichen sind erlaubt.",
+      "find": "Gutschein suchen",
+      "section": "Einlösen",
+      "amount": "Betrag, den der Gast verwendet",
+      "amountHint": "Höchstens das Guthaben: {balance}.",
+      "tooMuch": "Das ist mehr als das Guthaben von {balance}.",
+      "packageHint": "{count, plural, one {Das Arrangement für # Person wird vollständig verwendet.} other {Das Arrangement für # Personen wird vollständig verwendet.}}",
+      "submit": "Einlösen",
+      "submitPackage": "Arrangement einlösen",
+      "done": "{amount} eingelöst. Es bleiben {left}.",
+      "donePackage": "Das Arrangement wurde eingelöst."
+    },
+    "claims": {
+      "title": "Reservierungen",
+      "sub": "Ein über die Buchungsseite reserviertes Arrangement oder ein Gutschein, den ein Gast mitbringt.",
+      "status": {
+        "reserved": "Für eine Reservierung reserviert",
+        "redeemed": "Bei einer Reservierung eingelöst",
+        "released": "Freigegeben",
+        "noted": "Bei einer Reservierung vermerkt"
+      },
+      "since": "Seit {at}",
+      "release": "Freigeben",
+      "released": "Das Arrangement wurde freigegeben und kann erneut gebucht werden."
+    },
+    "entries": {
+      "title": "Verlauf",
+      "kind": {
+        "issue": "Verkauft",
+        "redeem": "Eingelöst",
+        "reverse": "Rückgängig gemacht",
+        "extend": "Verlängert",
+        "expire": "Abgelaufen",
+        "cancel": "Storniert"
+      },
+      "undone": "rückgängig gemacht",
+      "system": "automatisch",
+      "until": "bis {date}",
+      "undo": "Rückgängig machen",
+      "reason": "Grund",
+      "confirmUndo": "Rückgängig machen",
+      "reversed": "Die Einlösung wurde rückgängig gemacht."
+    },
+    "adjust": {
+      "title": "Korrigieren",
+      "extend": "Verlängern bis",
+      "extendSubmit": "Verlängern",
+      "extendHint": "Wählen Sie ein Datum nach dem aktuellen letzten Tag.",
+      "extended": "Der Gutschein wurde verlängert.",
+      "cancel": "Stornieren",
+      "cancelReason": "Grund",
+      "cancelSubmit": "Gutschein stornieren",
+      "cancelHint": "Das Guthaben verfällt und der Code funktioniert nicht mehr. Dies kann nicht rückgängig gemacht werden.",
+      "cancelled": "Der Gutschein wurde storniert."
+    },
+    "sell": {
+      "open": "Gutschein verkaufen",
+      "title": "Gutschein verkaufen",
+      "sub": "Verkaufen Sie einen Gutschein an der Theke. Der Gast erhält ihn per E-Mail oder ausgedruckt.",
+      "what": "Was verkaufen Sie?",
+      "product": "Produkt",
+      "amount": "Betrag",
+      "free": "Anderer Betrag",
+      "freeHint": "Zwischen {min} und {max}.",
+      "packageLine": "{count, plural, one {{price} für # Person.} other {{price} für # Personen.}}",
+      "buyer": "Käufer",
+      "buyerName": "Name des Käufers",
+      "buyerEmail": "E-Mail-Adresse des Käufers",
+      "buyerEmailHint": "Der Gutschein geht an diese Adresse. Leer lassen, um ihn nur auszudrucken.",
+      "recipient": "Für wen (optional)",
+      "message": "Nachricht (optional)",
+      "language": "Sprache des Gutscheins",
+      "languageDefault": "Standardsprache des Standorts",
+      "paid": "Bezahlt per",
+      "paidSub": "Nur eine Notiz: Guestit nimmt keine Zahlung entgegen.",
+      "submit": "Verkaufen",
+      "noProducts": "Noch nichts zu verkaufen",
+      "noProductsBody": "Legen Sie zuerst einen Gutschein oder ein Arrangement unter Einstellungen › Gutscheine & Arrangements an."
+    },
+    "sold": {
+      "title": "Gutschein über {amount} verkauft.",
+      "mailed": "Der Gutschein ist unterwegs an {email}.",
+      "noMail": "Es wurde keine E-Mail gesendet; laden Sie das PDF zum Ausdrucken herunter.",
+      "code": "Code",
+      "codeOnce": "Sie sehen diesen Code nur jetzt. Er steht auch auf dem Gutschein und in der E-Mail.",
+      "codeShown": "Dieser Verkauf war bereits erfolgt; der Code wurde damals angezeigt.",
+      "open": "Gutschein öffnen",
+      "done": "Fertig"
+    },
+    "line": {
+      "package": "Arrangement",
+      "giftCard": "Gutschein",
+      "state": "Stand",
+      "status": {
+        "reserved": "Reserviert",
+        "redeemed": "Eingelöst",
+        "released": "Freigegeben",
+        "noted": "Gast kommt mit einem Gutschein"
+      },
+      "redeem": "Einlösen"
+    },
+    "products": {
+      "guide": "Jedes Produkt hat eine eigene Gültigkeit. Ein Produkt, das Sie nicht mehr verkaufen, archivieren Sie: verkaufte Gutscheine bleiben gültig.",
+      "addGiftCard": "Gutschein hinzufügen",
+      "addPackage": "Arrangement hinzufügen",
+      "newGiftCard": "Neuer Gutschein",
+      "newPackage": "Neues Arrangement",
+      "col": {
+        "name": "Name",
+        "price": "Beträge oder Preis",
+        "validity": "Gültig",
+        "status": "Status"
+      },
+      "none": "Noch keine Produkte",
+      "noneBody": "Fügen Sie einen Gutschein mit festen Beträgen oder ein Arrangement hinzu.",
+      "shared": "von der Zentrale",
+      "sharedHint": "Die Zentrale hat dieses Produkt angelegt; es gilt an jedem Standort. Ändern können Sie es dort.",
+      "freeRange": "{min}–{max}",
+      "months": "{count, plural, one {# Monat} other {# Monate}}",
+      "active": "Im Verkauf",
+      "inactive": "Archiviert",
+      "name": "Name",
+      "description": "Beschreibung",
+      "amounts": "Beträge",
+      "fixed": "Feste Beträge",
+      "fixedHint": "Beträge mit Semikolon trennen, zum Beispiel 25; 50; 75. Höchstens {count}.",
+      "free": "Freier Betrag",
+      "freeHint": "Der Käufer wählt einen Betrag zwischen einem Minimum und einem Maximum.",
+      "min": "Minimum",
+      "max": "Maximum",
+      "package": "Arrangement",
+      "price": "Preis",
+      "guests": "Personen",
+      "includes": "Was inbegriffen ist",
+      "type": "Reservierungsart",
+      "typeNone": "Keine",
+      "typeHint": "Eine Buchung des Arrangements über die Buchungsseite erhält diese Art.",
+      "validity": "Gültigkeit",
+      "validityMonths": "Gültig (Monate)",
+      "validityHint": "Sie wählen dies selbst; es gibt keinen Standardwert.",
+      "reminder": "Erinnerung vor dem Ablauf",
+      "reminderHint": "Der Käufer erhält 30 Tage vor dem letzten Tag eine E-Mail mit dem Guthaben.",
+      "onSale": "Im Verkauf",
+      "onSaleHint": "Aus: nicht mehr verkäuflich. Verkaufte Gutscheine bleiben gültig.",
+      "save": "Speichern",
+      "saved": "{name} wurde gespeichert.",
+      "archive": "Archivieren",
+      "archived": "{name} wurde archiviert."
+    },
+    "errors": {
+      "GIFT_CARD_NOT_FOUND": "Dieser Code ist hier nicht bekannt. Prüfen Sie die Zeichen.",
+      "GIFT_CARD_NOT_ACTIVE": "Dieser Gutschein ist nicht mehr gültig.",
+      "GIFT_CARD_EXPIRED": "Dieser Gutschein ist abgelaufen.",
+      "GIFT_CARD_BALANCE_TOO_LOW": "Das Guthaben ist niedriger als dieser Betrag.",
+      "GIFT_CARD_PACKAGE_WHOLE": "Ein Arrangement wird vollständig eingelöst.",
+      "GIFT_CARD_ENTRY_NOT_REVERSIBLE": "Diese Einlösung kann nicht mehr rückgängig gemacht werden. Nach dem Tag selbst ist die Berechtigung Gutscheine korrigieren nötig.",
+      "GIFT_CARD_NOT_EXTENDABLE": "Dieser Gutschein kann nicht verlängert werden.",
+      "GIFT_CARD_EXPIRY_NOT_LATER": "Wählen Sie ein Datum nach dem aktuellen letzten Tag.",
+      "GIFT_CARD_CLAIM_NOT_RESERVED": "Dieses Arrangement wurde bereits eingelöst oder freigegeben.",
+      "GIFT_CARD_PRODUCT_INACTIVE": "Dieses Produkt wird nicht mehr verkauft.",
+      "GIFT_CARD_AMOUNT_NOT_OFFERED": "Dieser Betrag wird bei diesem Produkt nicht angeboten.",
+      "GIFT_CARD_OTHER_LOCATION": "Dieser Gutschein gehört zu einem anderen Standort.",
+      "GIFT_CARD_NO_EMAIL": "Zu diesem Gutschein gibt es keine E-Mail-Adresse.",
+      "GIFT_CARD_KIND_FIXED": "Ein Gutschein kann kein Arrangement werden und umgekehrt.",
+      "GIFT_CARD_PRODUCT_LIMIT": "Sie haben die maximale Anzahl an Produkten erreicht."
+    }
   }
 }

@@ -1,0 +1,388 @@
+import { GIFT_CARD_LIMITS, type GiftCardKind, type GiftCardProduct } from '@guestit/contracts';
+import { useMutation } from '@tanstack/react-query';
+import { useId, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { api } from '../../lib/api/endpoints';
+import { useSubmitKey } from '../../lib/api/submit-key';
+import { Icon } from '../../ui/Icon';
+import { SlideOver } from '../../ui/SlideOver';
+import { ErrorState, LoadingState } from '../../ui/States';
+import { useToast } from '../../ui/Toast';
+import { useScope } from '../reservations/queries';
+import { Switch } from '../settings/controls';
+import { useReservationTypes } from '../settings/queries';
+import { centsText, giftCardProblem, parseCents, useGiftCardProducts, useMoney, useRefreshGiftCards } from './queries';
+
+type Editing = { kind: GiftCardKind; product: GiftCardProduct | null } | null;
+
+/**
+ * Settings → Gift cards & packages (FEAT-025 § 4; P1 slice 3b): what the
+ * location sells — gift card amounts (fixed and/or free), packages with a
+ * price, guests, contents and the reservation type they are booked with,
+ * the validity and the reminder switch. A product is archived, never
+ * deleted: sold cards keep it. Products made by head office are shown, not
+ * changed here. The server checks every rule again (giftcard.manage).
+ */
+export function ProductsPanel({ readOnly }: { readOnly: boolean }) {
+  const { t } = useTranslation();
+  const money = useMoney();
+  const query = useGiftCardProducts();
+  const [editing, setEditing] = useState<Editing>(null);
+  if (query.isPending) return <LoadingState />;
+  if (query.error || !query.data) return <ErrorState error={query.error} onRetry={() => void query.refetch()} />;
+  const products = query.data.items;
+  const full = products.length >= GIFT_CARD_LIMITS.productsPerLocation;
+  const price = (p: GiftCardProduct) =>
+    p.kind === 'package'
+      ? money(p.priceCents ?? 0, p.currency)
+      : [
+          ...p.amountsCents.map((c) => money(c, p.currency)),
+          ...(p.customMinCents !== null
+            ? [
+                t('gc.products.freeRange', {
+                  min: money(p.customMinCents, p.currency),
+                  max: money(p.customMaxCents ?? 0, p.currency),
+                }),
+              ]
+            : []),
+        ].join(' · ');
+  return (
+    <>
+      <div className="secguide">{t('gc.products.guide')}</div>
+      {readOnly ? null : (
+        <div className="rowflex" style={{ gap: 8, marginBottom: 12 }}>
+          <button
+            type="button"
+            className="btn-primary"
+            disabled={full}
+            onClick={() => setEditing({ kind: 'gift_card', product: null })}
+          >
+            {t('gc.products.addGiftCard')} <Icon name="plus" />
+          </button>
+          <button
+            type="button"
+            className="btn-secondary"
+            disabled={full}
+            onClick={() => setEditing({ kind: 'package', product: null })}
+          >
+            {t('gc.products.addPackage')} <Icon name="plus" />
+          </button>
+        </div>
+      )}
+      <div className="card flush listscroll">
+        <table className="tbl">
+          <caption className="sr-only">{t('settings.nav.gcards')}</caption>
+          <thead>
+            <tr>
+              <th scope="col">{t('gc.products.col.name')}</th>
+              <th scope="col">{t('gc.products.col.price')}</th>
+              <th scope="col">{t('gc.products.col.validity')}</th>
+              <th scope="col">{t('gc.products.col.status')}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {products.length === 0 ? (
+              <tr>
+                <td colSpan={4}>
+                  <div className="empty">
+                    <b>{t('gc.products.none')}</b>
+                    {t('gc.products.noneBody')}
+                  </div>
+                </td>
+              </tr>
+            ) : (
+              products.map((p) => (
+                <tr key={p.id} data-product={p.id}>
+                  <td>
+                    <button type="button" className="rowlink" onClick={() => setEditing({ kind: p.kind, product: p })}>
+                      <b>{p.name}</b>
+                    </button>
+                    <div className="t-sm ink3">
+                      {t(`gc.kind.${p.kind}`)}
+                      {p.shared ? ` · ${t('gc.products.shared')}` : ''}
+                    </div>
+                  </td>
+                  <td className="mono ink2 t-sm">{price(p)}</td>
+                  <td className="ink2">{t('gc.products.months', { count: p.validityMonths })}</td>
+                  <td>
+                    <span className={`pill ${p.active ? 'pos' : 'neu'}`}>
+                      {t(p.active ? 'gc.products.active' : 'gc.products.inactive')}
+                    </span>
+                  </td>
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
+      </div>
+      {editing ? (
+        <SlideOver
+          label={
+            editing.product?.name ??
+            t(editing.kind === 'package' ? 'gc.products.addPackage' : 'gc.products.addGiftCard')
+          }
+          onClose={() => setEditing(null)}
+        >
+          <ProductEditor
+            key={editing.product?.id ?? editing.kind}
+            kind={editing.kind}
+            product={editing.product}
+            readOnly={readOnly || Boolean(editing.product?.shared)}
+            onClose={() => setEditing(null)}
+          />
+        </SlideOver>
+      ) : null}
+    </>
+  );
+}
+
+function ProductEditor({
+  kind,
+  product,
+  readOnly,
+  onClose,
+}: {
+  kind: GiftCardKind;
+  product: GiftCardProduct | null;
+  readOnly: boolean;
+  onClose: () => void;
+}) {
+  const { t, i18n } = useTranslation();
+  const lang = i18n.resolvedLanguage ?? 'nl';
+  const scope = useScope();
+  const toast = useToast();
+  const refresh = useRefreshGiftCards();
+  const types = useReservationTypes();
+  const key = useSubmitKey();
+  const id = useId();
+  const [name, setName] = useState(product?.name ?? '');
+  const [description, setDescription] = useState(product?.description ?? '');
+  const [amounts, setAmounts] = useState((product?.amountsCents ?? []).map((c) => centsText(c, lang)).join('; '));
+  const [freeOn, setFreeOn] = useState(product ? product.customMinCents !== null : false);
+  const [min, setMin] = useState(centsText(product?.customMinCents, lang));
+  const [max, setMax] = useState(centsText(product?.customMaxCents, lang));
+  const [price, setPrice] = useState(centsText(product?.priceCents, lang));
+  const [guests, setGuests] = useState(String(product?.guests ?? 2));
+  const [includes, setIncludes] = useState(product?.includes ?? '');
+  const [months, setMonths] = useState(product ? String(product.validityMonths) : '');
+  const [typeId, setTypeId] = useState(product?.reservationTypeId ?? '');
+  const [reminder, setReminder] = useState(product?.expiryReminder ?? true);
+  const [active, setActive] = useState(product?.active ?? true);
+  const [problem, setProblem] = useState<string | null>(null);
+
+  const amountList = amounts
+    .split(/[;\n]/)
+    .map((a) => a.trim())
+    .filter(Boolean)
+    .map(parseCents);
+  const body = {
+    kind,
+    name: name.trim(),
+    description: description.trim() || null,
+    amountsCents: kind === 'gift_card' ? amountList.filter((c): c is number => c !== null) : [],
+    customMinCents: kind === 'gift_card' && freeOn ? parseCents(min) : null,
+    customMaxCents: kind === 'gift_card' && freeOn ? parseCents(max) : null,
+    priceCents: kind === 'package' ? parseCents(price) : null,
+    guests: kind === 'package' ? Number.parseInt(guests, 10) || null : null,
+    includes: kind === 'package' ? includes.trim() || null : null,
+    validityMonths: Number.parseInt(months, 10) || 0,
+    active,
+    reservationTypeId: kind === 'package' ? typeId || null : null,
+    expiryReminder: reminder,
+  };
+  const ready =
+    body.name !== '' &&
+    body.validityMonths >= 1 &&
+    body.validityMonths <= GIFT_CARD_LIMITS.maxValidityMonths &&
+    !amountList.includes(null) &&
+    (kind === 'package'
+      ? body.priceCents !== null && body.guests !== null
+      : (body.amountsCents.length > 0 || freeOn) &&
+        (!freeOn || (body.customMinCents !== null && body.customMaxCents !== null)));
+
+  const save = useMutation({
+    mutationFn: () =>
+      product
+        ? api.updateGiftCardProduct(
+            scope,
+            product.id,
+            { ...body, version: product.version },
+            { idempotencyKey: key.current() },
+          )
+        : api.createGiftCardProduct(scope, body, { idempotencyKey: key.current() }),
+    onSuccess: (saved) => {
+      key.renew();
+      toast.show(t('gc.products.saved', { name: saved.name }));
+      onClose();
+    },
+    onError: (error) => {
+      key.renew();
+      setProblem(giftCardProblem(error, t));
+    },
+    onSettled: refresh,
+  });
+  const archive = useMutation({
+    mutationFn: () => api.archiveGiftCardProduct(scope, product!.id, product!.version),
+    onSuccess: (saved) => {
+      toast.show(t('gc.products.archived', { name: saved.name }));
+      onClose();
+    },
+    onError: (error) => setProblem(giftCardProblem(error, t)),
+    onSettled: refresh,
+  });
+  const field = (
+    suffix: string,
+    label: string,
+    value: string,
+    set: (v: string) => void,
+    extra: { hint?: string; required?: boolean; decimal?: boolean; area?: boolean; max?: number } = {},
+  ) => (
+    <div className="field">
+      <label htmlFor={`${id}-${suffix}`}>
+        {label}
+        {extra.required ? <span className="req">*</span> : null}
+      </label>
+      {extra.area ? (
+        <textarea
+          id={`${id}-${suffix}`}
+          maxLength={extra.max ?? 500}
+          value={value}
+          disabled={readOnly}
+          onChange={(e) => set(e.target.value)}
+        />
+      ) : (
+        <input
+          id={`${id}-${suffix}`}
+          maxLength={extra.max ?? 80}
+          inputMode={extra.decimal ? 'decimal' : undefined}
+          autoComplete="off"
+          value={value}
+          disabled={readOnly}
+          onChange={(e) => set(e.target.value)}
+        />
+      )}
+      {extra.hint ? <span className="hint">{extra.hint}</span> : null}
+    </div>
+  );
+  return (
+    <form
+      className="edcard"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (ready && !readOnly) key.once(() => save.mutateAsync());
+      }}
+    >
+      <div className="edbar">
+        <span className="saved">{t(`gc.kind.${kind}`)}</span>
+        <button
+          type="button"
+          className="icbtn"
+          aria-label={t('common.close')}
+          title={t('common.close')}
+          onClick={onClose}
+        >
+          <Icon name="x" />
+        </button>
+      </div>
+      <div className="edtitle">
+        <h2>{product?.name ?? t(kind === 'package' ? 'gc.products.newPackage' : 'gc.products.newGiftCard')}</h2>
+        {product?.shared ? <p className="meta">{t('gc.products.sharedHint')}</p> : null}
+      </div>
+      <div className="pbody">
+        <div className="edsec">
+          {field('name', t('gc.products.name'), name, setName, { required: true })}
+          {field('desc', t('gc.products.description'), description, setDescription, { area: true })}
+        </div>
+        {kind === 'gift_card' ? (
+          <div className="edsec">
+            <h3>{t('gc.products.amounts')}</h3>
+            {field('amounts', t('gc.products.fixed'), amounts, setAmounts, {
+              hint: t('gc.products.fixedHint', { count: GIFT_CARD_LIMITS.fixedAmounts }),
+              max: 200,
+            })}
+            <div className="linkrow" style={{ borderTop: 'none' }}>
+              <span className="tx">
+                <b>{t('gc.products.free')}</b>
+                <span>{t('gc.products.freeHint')}</span>
+              </span>
+              <Switch label={t('gc.products.free')} checked={freeOn} disabled={readOnly} onChange={setFreeOn} />
+            </div>
+            {freeOn ? (
+              <div className="rowflex" style={{ gap: 8 }}>
+                {field('min', t('gc.products.min'), min, setMin, { decimal: true, max: 12 })}
+                {field('max', t('gc.products.max'), max, setMax, { decimal: true, max: 12 })}
+              </div>
+            ) : null}
+          </div>
+        ) : (
+          <div className="edsec">
+            <h3>{t('gc.products.package')}</h3>
+            <div className="rowflex" style={{ gap: 8 }}>
+              {field('price', t('gc.products.price'), price, setPrice, { required: true, decimal: true, max: 12 })}
+              {field('guests', t('gc.products.guests'), guests, setGuests, { required: true, max: 3 })}
+            </div>
+            {field('includes', t('gc.products.includes'), includes, setIncludes, { area: true })}
+            <div className="field" style={{ margin: 0 }}>
+              <label htmlFor={`${id}-type`}>{t('gc.products.type')}</label>
+              <select id={`${id}-type`} value={typeId} disabled={readOnly} onChange={(e) => setTypeId(e.target.value)}>
+                <option value="">{t('gc.products.typeNone')}</option>
+                {(types.data?.items ?? [])
+                  .filter((type) => type.active || type.id === typeId)
+                  .map((type) => (
+                    <option key={type.id} value={type.id}>
+                      {type.name}
+                    </option>
+                  ))}
+              </select>
+              <span className="hint">{t('gc.products.typeHint')}</span>
+            </div>
+          </div>
+        )}
+        <div className="edsec">
+          <h3>{t('gc.products.validity')}</h3>
+          {field('months', t('gc.products.validityMonths'), months, setMonths, {
+            required: true,
+            max: 3,
+            hint: t('gc.products.validityHint'),
+          })}
+          <div className="linkrow">
+            <span className="tx">
+              <b>{t('gc.products.reminder')}</b>
+              <span>{t('gc.products.reminderHint')}</span>
+            </span>
+            <Switch label={t('gc.products.reminder')} checked={reminder} disabled={readOnly} onChange={setReminder} />
+          </div>
+          <div className="linkrow">
+            <span className="tx">
+              <b>{t('gc.products.onSale')}</b>
+              <span>{t('gc.products.onSaleHint')}</span>
+            </span>
+            <Switch label={t('gc.products.onSale')} checked={active} disabled={readOnly} onChange={setActive} />
+          </div>
+        </div>
+        {problem ? (
+          <p className="field-error" role="alert">
+            {problem}
+          </p>
+        ) : null}
+      </div>
+      {readOnly ? null : (
+        <div className="pfoot">
+          <button type="submit" className="btn-primary" disabled={!ready || save.isPending}>
+            {t('gc.products.save')}
+          </button>
+          {product?.active ? (
+            <button
+              type="button"
+              className="btn-secondary"
+              disabled={archive.isPending}
+              onClick={() => archive.mutate()}
+            >
+              {t('gc.products.archive')}
+            </button>
+          ) : null}
+        </div>
+      )}
+    </form>
+  );
+}

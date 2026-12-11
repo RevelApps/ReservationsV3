@@ -1,4 +1,19 @@
 import {
+  type CancelGiftCardRequest,
+  type CreateGiftCardProductRequest,
+  type ExtendGiftCardRequest,
+  GiftCardDetail,
+  GiftCardList,
+  type GiftCardListQuery,
+  GiftCardProduct,
+  GiftCardProductList,
+  GiftCardVoucherQueued,
+  type RedeemGiftCardRequest,
+  ReservationGiftCardLine,
+  type ReverseGiftCardEntryRequest,
+  type SellGiftCardRequest,
+  SoldGiftCard,
+  type UpdateGiftCardProductRequest,
   type SaveWidgetDraftRequest,
   type SaveWidgetEmbedRequest,
   WidgetAssetList,
@@ -227,6 +242,24 @@ const activityParams = (filter: Omit<ActivityQuery, 'format'>) => ({
 });
 /** A change with the Idempotency-Key of its submit (see useSubmitKey). */
 type Keyed = { idempotencyKey?: string; answers?: readonly string[] };
+
+/** FEAT-025: the gift card answers its screens explain themselves (no generic "someone changed this"). */
+export const GIFT_CARD_ANSWERS = [
+  'GIFT_CARD_NOT_ACTIVE',
+  'GIFT_CARD_EXPIRED',
+  'GIFT_CARD_BALANCE_TOO_LOW',
+  'GIFT_CARD_PACKAGE_WHOLE',
+  'GIFT_CARD_ENTRY_NOT_REVERSIBLE',
+  'GIFT_CARD_NOT_EXTENDABLE',
+  'GIFT_CARD_EXPIRY_NOT_LATER',
+  'GIFT_CARD_CLAIM_NOT_RESERVED',
+  'GIFT_CARD_PRODUCT_INACTIVE',
+  'GIFT_CARD_AMOUNT_NOT_OFFERED',
+  'GIFT_CARD_OTHER_LOCATION',
+  'GIFT_CARD_NO_EMAIL',
+  'GIFT_CARD_KIND_FIXED',
+  'GIFT_CARD_PRODUCT_LIMIT',
+] as const;
 
 /** One function per API route the staff app uses (blocks B05, B06, B16). */
 export const api = {
@@ -651,6 +684,89 @@ export const api = {
   inviteStaff: (organisationId: string, body: InviteRequest) =>
     apiRequest('POST', `${org(organisationId)}/users/invite`, { body, schema: Membership }),
   revokeMembership: (membershipId: string) => apiRequest('DELETE', `/memberships/${encodeURIComponent(membershipId)}`),
+  // ---- FEAT-025 P1: gift cards and packages (DR-164, DR-169, DR-170) ----
+  giftCardProducts: (scope: Scope) =>
+    apiRequest('GET', at(scope, '/gift-card-products'), { schema: GiftCardProductList }),
+  createGiftCardProduct: (scope: Scope, body: CreateGiftCardProductRequest, keyed: Keyed = {}) =>
+    apiRequest('POST', at(scope, '/gift-card-products'), {
+      body,
+      schema: GiftCardProduct,
+      answers: GIFT_CARD_ANSWERS,
+      ...keyed,
+    }),
+  updateGiftCardProduct: (scope: Scope, id: string, body: UpdateGiftCardProductRequest, keyed: Keyed = {}) =>
+    apiRequest('PUT', at(scope, `/gift-card-products/${encodeURIComponent(id)}`), {
+      body,
+      schema: GiftCardProduct,
+      answers: GIFT_CARD_ANSWERS,
+      ...keyed,
+    }),
+  archiveGiftCardProduct: (scope: Scope, id: string, version: number) =>
+    apiRequest('POST', at(scope, `/gift-card-products/${encodeURIComponent(id)}/archive`), {
+      body: { version },
+      schema: GiftCardProduct,
+      answers: GIFT_CARD_ANSWERS,
+    }),
+  giftCards: (scope: Scope, params: GiftCardListQuery = {}) =>
+    apiRequest('GET', at(scope, `/gift-cards${query({ ...params })}`), { schema: GiftCardList }),
+  giftCard: (scope: Scope, id: string) =>
+    apiRequest('GET', at(scope, `/gift-cards/${encodeURIComponent(id)}`), { schema: GiftCardDetail }),
+  /** The only answer with the code (shown once; register DR-168). */
+  sellGiftCard: (scope: Scope, body: SellGiftCardRequest, keyed: Keyed = {}) =>
+    apiRequest('POST', at(scope, '/gift-cards'), { body, schema: SoldGiftCard, answers: GIFT_CARD_ANSWERS, ...keyed }),
+  /** A POST: the code travels in the body, never in a URL. */
+  lookupGiftCard: (scope: Scope, code: string) =>
+    apiRequest('POST', at(scope, '/gift-cards/lookup'), {
+      body: { code },
+      schema: GiftCardDetail,
+      answers: GIFT_CARD_ANSWERS,
+    }),
+  redeemGiftCard: (scope: Scope, id: string, body: RedeemGiftCardRequest, keyed: Keyed = {}) =>
+    apiRequest('POST', at(scope, `/gift-cards/${encodeURIComponent(id)}/redemptions`), {
+      body,
+      schema: GiftCardDetail,
+      answers: GIFT_CARD_ANSWERS,
+      ...keyed,
+    }),
+  reverseGiftCardEntry: (scope: Scope, id: string, body: ReverseGiftCardEntryRequest, keyed: Keyed = {}) =>
+    apiRequest('POST', at(scope, `/gift-cards/${encodeURIComponent(id)}/reversals`), {
+      body,
+      schema: GiftCardDetail,
+      answers: GIFT_CARD_ANSWERS,
+      ...keyed,
+    }),
+  extendGiftCard: (scope: Scope, id: string, body: ExtendGiftCardRequest, keyed: Keyed = {}) =>
+    apiRequest('POST', at(scope, `/gift-cards/${encodeURIComponent(id)}/extend`), {
+      body,
+      schema: GiftCardDetail,
+      answers: GIFT_CARD_ANSWERS,
+      ...keyed,
+    }),
+  cancelGiftCard: (scope: Scope, id: string, body: CancelGiftCardRequest, keyed: Keyed = {}) =>
+    apiRequest('POST', at(scope, `/gift-cards/${encodeURIComponent(id)}/cancel`), {
+      body,
+      schema: GiftCardDetail,
+      answers: GIFT_CARD_ANSWERS,
+      ...keyed,
+    }),
+  releaseGiftCardClaim: (scope: Scope, id: string, claimId: string, version: number) =>
+    apiRequest(
+      'POST',
+      at(scope, `/gift-cards/${encodeURIComponent(id)}/claims/${encodeURIComponent(claimId)}/release`),
+      { body: { version }, schema: GiftCardDetail, answers: GIFT_CARD_ANSWERS },
+    ),
+  resendGiftCardVoucher: (scope: Scope, id: string) =>
+    apiRequest('POST', at(scope, `/gift-cards/${encodeURIComponent(id)}/voucher-email`), {
+      body: {},
+      schema: GiftCardVoucherQueued,
+      answers: GIFT_CARD_ANSWERS,
+    }),
+  giftCardVoucherPdf: (scope: Scope, id: string) =>
+    apiDownload(at(scope, `/gift-cards/${encodeURIComponent(id)}/voucher.pdf`)),
+  reservationGiftCard: (scope: Scope, reservationId: string) =>
+    apiRequest('GET', at(scope, `/reservations/${encodeURIComponent(reservationId)}/gift-card`), {
+      schema: ReservationGiftCardLine,
+    }),
   // ---- block B32: Booking Experiences (FEAT-007; DR-95) ----
   bookingExperiences: (scope: Scope) =>
     apiRequest('GET', at(scope, '/booking-experiences'), { schema: BookingExperienceList }),

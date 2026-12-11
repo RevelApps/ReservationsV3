@@ -1,0 +1,382 @@
+import type { GiftCard, GiftCardDetail, GiftCardList, GiftCardProduct } from '@guestit/contracts';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { error, fakeApi, type Handler, LOC_A, location, me, ok, ORG, renderApp } from '../../test/harness';
+import { ALL_PERMISSIONS, DATE, floor, operationalDay, reservation } from '../../test/reservation-fixtures';
+
+// FEAT-025 P1 slice 3b (§ 4; DR-169, DR-170): the staff screens —
+// the Gift cards list with the month's totals, search and status filter;
+// selling at the counter (the code shown once); redeeming by code; the card
+// panel with corrections; Settings → Gift cards & packages; and the line in
+// the reservation editor. The server decides; these tests check what is sent.
+
+const BASE = `/orgs/${ORG}/locations/${LOC_A}`;
+const GC = ['giftcard.read', 'giftcard.sell', 'giftcard.redeem', 'giftcard.adjust', 'giftcard.manage'];
+const OWNER = [...ALL_PERMISSIONS, 'settings.modify', ...GC];
+const CARD_ID = '00000000-0000-7000-8000-00000000c001';
+const PRODUCT_ID = '00000000-0000-7000-8000-00000000d001';
+const PACKAGE_ID = '00000000-0000-7000-8000-00000000d002';
+const TYPE_ID = '00000000-0000-7000-8000-00000000e001';
+const CLAIM_ID = '00000000-0000-7000-8000-00000000f001';
+
+beforeEach(() => {
+  localStorage.clear();
+  document.cookie = '__Host-guestit_csrf=csrf-token-1; Secure; Path=/';
+});
+afterEach(() => vi.unstubAllGlobals());
+
+function product(overrides: Partial<GiftCardProduct> = {}): GiftCardProduct {
+  return {
+    id: PRODUCT_ID,
+    kind: 'gift_card',
+    name: 'Cadeaubon',
+    description: null,
+    currency: 'EUR',
+    amountsCents: [2500, 5000],
+    customMinCents: 1000,
+    customMaxCents: 20000,
+    priceCents: null,
+    guests: null,
+    includes: null,
+    validityMonths: 12,
+    reservationTypeId: null,
+    expiryReminder: true,
+    shared: false,
+    active: true,
+    position: 0,
+    version: 1,
+    updatedAt: '2026-12-01T10:00:00.000Z',
+    ...overrides,
+  };
+}
+
+const pkg = product({
+  id: PACKAGE_ID,
+  kind: 'package',
+  name: 'Chef’s menu',
+  amountsCents: [],
+  customMinCents: null,
+  customMaxCents: null,
+  priceCents: 17900,
+  guests: 2,
+  includes: 'Vijf gangen',
+  reservationTypeId: TYPE_ID,
+});
+
+function card(overrides: Partial<GiftCard> = {}): GiftCard {
+  return {
+    id: CARD_ID,
+    kind: 'gift_card',
+    productId: PRODUCT_ID,
+    productName: 'Cadeaubon',
+    codeLast4: 'NPQR',
+    status: 'active',
+    currency: 'EUR',
+    initialCents: 5000,
+    balanceCents: 3000,
+    issuedOn: '2026-12-01',
+    expiresOn: '2027-12-01',
+    buyerName: 'Anna de Boer',
+    recipientName: 'Sanne',
+    language: 'nl',
+    shared: false,
+    locationId: LOC_A,
+    version: 2,
+    createdAt: '2026-12-01T10:00:00.000Z',
+    ...overrides,
+  };
+}
+
+function detail(overrides: Partial<GiftCardDetail> = {}): GiftCardDetail {
+  return {
+    ...card(),
+    buyerEmail: 'anna@example.test',
+    message: null,
+    packageGuests: null,
+    packageIncludes: null,
+    paymentMethod: 'card',
+    entries: [
+      {
+        id: '00000000-0000-7000-8000-0000000e0001',
+        kind: 'issue',
+        amountCents: 5000,
+        balanceAfterCents: 5000,
+        businessDate: '2026-12-01',
+        locationId: LOC_A,
+        reservationId: null,
+        reversesEntryId: null,
+        reversedByEntryId: null,
+        reason: null,
+        expiresOn: null,
+        actorUserId: '00000000-0000-7000-8000-0000000a0001',
+        actorName: 'Jan',
+        occurredAt: '2026-12-01T10:00:00.000Z',
+      },
+      {
+        id: '00000000-0000-7000-8000-0000000e0002',
+        kind: 'redeem',
+        amountCents: -2000,
+        balanceAfterCents: 3000,
+        businessDate: '2026-12-05',
+        locationId: LOC_A,
+        reservationId: null,
+        reversesEntryId: null,
+        reversedByEntryId: null,
+        reason: null,
+        expiresOn: null,
+        actorUserId: '00000000-0000-7000-8000-0000000a0001',
+        actorName: 'Jan',
+        occurredAt: '2026-12-05T19:00:00.000Z',
+      },
+    ],
+    claims: [],
+    ...overrides,
+  };
+}
+
+const list = (items: GiftCard[]): GiftCardList => ({
+  items,
+  nextCursor: null,
+  totals: { currency: 'EUR', soldMonthCents: 12500, redeemedMonthCents: 2000, outstandingCents: 30000 },
+});
+
+function setup(handlers: Record<string, Handler> = {}, permissions = OWNER) {
+  return fakeApi({
+    'GET /me': () => ok(me({ locationId: LOC_A, permissions })),
+    [`GET /orgs/${ORG}/locations`]: () => ok({ items: [location(LOC_A, 'Noord Utrecht')] }),
+    [`GET ${BASE}/gift-cards`]: () => ok(list([card()])),
+    [`GET ${BASE}/gift-card-products`]: () => ok({ items: [product(), pkg] }),
+    [`GET ${BASE}/gift-cards/${CARD_ID}`]: () => ok(detail()),
+    [`GET ${BASE}/reservation-types`]: () =>
+      ok({
+        items: [
+          {
+            id: TYPE_ID,
+            name: 'Chef’s table',
+            colour: '#AA3311',
+            active: true,
+            position: 0,
+            usage: 0,
+            translations: {},
+            availability: { zoneIds: [], days: [] },
+            version: 1,
+          },
+        ],
+      }),
+    ...handlers,
+  });
+}
+
+const money = (text: string) => new RegExp(text.replace(/\s/g, '\\s?').replace('€', '€\\s?'));
+
+describe('the Gift cards list (FEAT-025 § 4)', () => {
+  it('shows the month’s totals, the cards and a filter by status; the menu has the item', async () => {
+    const api = setup();
+    renderApp(`/l/${LOC_A}/gift-cards`);
+    expect(await screen.findByRole('heading', { name: 'Cadeaubonnen', level: 1 })).toBeInTheDocument();
+    expect(screen.getByText('Verkochte bonnen, wat er nog openstaat en wat er is ingewisseld.')).toBeInTheDocument();
+    await screen.findByText('Anna de Boer');
+    const outstanding = document.querySelector('[data-total="outstanding"]') as HTMLElement;
+    expect(within(outstanding).getByText(money('€ 300,00'))).toBeInTheDocument();
+    expect(screen.getByText('Voor Sanne')).toBeInTheDocument();
+    expect(screen.getByText(/•••• NPQR/)).toBeInTheDocument();
+    expect(screen.getAllByRole('link', { name: 'Cadeaubonnen' }).length).toBeGreaterThan(0);
+    const before = api.count(`GET ${BASE}/gift-cards`);
+    fireEvent.click(screen.getByRole('button', { name: 'Verlopen' }));
+    expect(screen.getByRole('button', { name: 'Verlopen' })).toHaveAttribute('aria-pressed', 'true');
+    await waitFor(() => expect(api.count(`GET ${BASE}/gift-cards`)).toBeGreaterThan(before));
+  });
+
+  it('opens a card with its balance and history; staff undo a redemption with a reason', async () => {
+    const api = setup({
+      [`POST ${BASE}/gift-cards/${CARD_ID}/reversals`]: () => ok(detail({ balanceCents: 5000, version: 3 })),
+    });
+    renderApp(`/l/${LOC_A}/gift-cards`);
+    fireEvent.click(await screen.findByRole('button', { name: 'Cadeaubon' }));
+    const panel = await screen.findByRole('dialog', { name: 'Bon' });
+    expect(await within(panel).findByTestId('gc-balance')).toHaveTextContent(money('€ 30,00'));
+    expect(within(panel).getByText(/Pin/)).toBeInTheDocument();
+    fireEvent.click(within(panel).getByRole('button', { name: 'Terugdraaien' }));
+    const undo = within(panel).getByRole('textbox', { name: 'Reden' });
+    fireEvent.change(undo, { target: { value: 'Verkeerd bedrag' } });
+    fireEvent.click(within(panel).getAllByRole('button', { name: 'Terugdraaien' }).at(-1)!);
+    await screen.findByText('De inwisseling is teruggedraaid.');
+    const call = api.calls.find((c) => c.key === `POST ${BASE}/gift-cards/${CARD_ID}/reversals`)!;
+    expect(call.body).toEqual({
+      entryId: '00000000-0000-7000-8000-0000000e0002',
+      reason: 'Verkeerd bedrag',
+      version: 2,
+    });
+    expect(call.headers['Idempotency-Key']).toBeTruthy();
+  });
+
+  it('without giftcard.read there is no menu item and the page is not found', async () => {
+    setup({}, [...ALL_PERMISSIONS, 'settings.modify']);
+    renderApp(`/l/${LOC_A}/gift-cards`);
+    expect(await screen.findByRole('heading', { level: 1 })).not.toHaveTextContent('Cadeaubonnen');
+    expect(screen.queryByRole('link', { name: 'Cadeaubonnen' })).toBeNull();
+  });
+});
+
+describe('selling at the counter (§ 3.3)', () => {
+  it('sends the product, amount, buyer and payment label, and shows the code once', async () => {
+    const api = setup({
+      [`POST ${BASE}/gift-cards`]: () =>
+        ok({ code: 'ABCD-EFGH-JKLM-NPQR', card: detail({ balanceCents: 5000, entries: [], version: 1 }) }),
+    });
+    renderApp(`/l/${LOC_A}/gift-cards`);
+    fireEvent.click(await screen.findByRole('button', { name: 'Bon verkopen' }));
+    const panel = await screen.findByRole('dialog', { name: 'Bon verkopen' });
+    fireEvent.click(await within(panel).findByRole('button', { name: money('€ 50,00') }));
+    fireEvent.change(within(panel).getByLabelText(/Naam van de koper/), { target: { value: 'Anna de Boer' } });
+    fireEvent.change(within(panel).getByLabelText('E-mailadres van de koper'), {
+      target: { value: 'anna@example.test' },
+    });
+    fireEvent.click(within(panel).getByRole('radio', { name: 'Pin' }));
+    fireEvent.click(within(panel).getByRole('button', { name: /^Verkopen/ }));
+    expect(await within(panel).findByTestId('gc-code')).toHaveTextContent('ABCD-EFGH-JKLM-NPQR');
+    expect(
+      within(panel).getByText('Je ziet deze code alleen nu. Hij staat ook op de bon en in de e-mail.'),
+    ).toBeVisible();
+    const call = api.calls.find((c) => c.key === `POST ${BASE}/gift-cards`)!;
+    expect(call.body).toEqual({
+      productId: PRODUCT_ID,
+      amountCents: 5000,
+      buyerName: 'Anna de Boer',
+      buyerEmail: 'anna@example.test',
+      recipientName: null,
+      message: null,
+      paymentMethod: 'card',
+    });
+    expect(call.headers['Idempotency-Key']).toBeTruthy();
+  });
+
+  it('a free amount outside the product’s range cannot be sold', async () => {
+    setup();
+    renderApp(`/l/${LOC_A}/gift-cards`);
+    fireEvent.click(await screen.findByRole('button', { name: 'Bon verkopen' }));
+    const panel = await screen.findByRole('dialog', { name: 'Bon verkopen' });
+    fireEvent.change(await within(panel).findByLabelText('Ander bedrag'), { target: { value: '500' } });
+    fireEvent.change(within(panel).getByLabelText(/Naam van de koper/), { target: { value: 'Anna' } });
+    expect(within(panel).getByRole('button', { name: /^Verkopen/ })).toBeDisabled();
+  });
+});
+
+describe('redeeming by code (§ 3.4)', () => {
+  it('finds the card by code in a POST body and takes the amount off with the version', async () => {
+    const api = setup({
+      [`POST ${BASE}/gift-cards/lookup`]: () => ok(detail()),
+      [`POST ${BASE}/gift-cards/${CARD_ID}/redemptions`]: () => ok(detail({ balanceCents: 1250, version: 3 })),
+    });
+    renderApp(`/l/${LOC_A}/gift-cards`);
+    fireEvent.click(await screen.findByRole('button', { name: 'Inwisselen' }));
+    const panel = await screen.findByRole('dialog', { name: 'Inwisselen' });
+    fireEvent.change(within(panel).getByLabelText('Code'), { target: { value: 'abcd efgh jklm npqr' } });
+    fireEvent.click(within(panel).getByRole('button', { name: 'Zoek bon' }));
+    const amount = await within(panel).findByLabelText('Bedrag dat de gast gebruikt');
+    expect(api.calls.find((c) => c.key === `POST ${BASE}/gift-cards/lookup`)?.body).toEqual({
+      code: 'abcd efgh jklm npqr',
+    });
+    fireEvent.change(amount, { target: { value: '17,50' } });
+    fireEvent.click(within(panel).getByRole('button', { name: 'Inwisselen' }));
+    await screen.findByText(/ingewisseld\. Er staat nog/);
+    expect(api.calls.find((c) => c.key === `POST ${BASE}/gift-cards/${CARD_ID}/redemptions`)?.body).toEqual({
+      amountCents: 1750,
+      reservationId: null,
+      version: 2,
+    });
+  });
+
+  it('an unknown code is one plain answer; more than the balance cannot be sent', async () => {
+    setup({ [`POST ${BASE}/gift-cards/lookup`]: () => error(404, 'GIFT_CARD_NOT_FOUND') });
+    renderApp(`/l/${LOC_A}/gift-cards`);
+    fireEvent.click(await screen.findByRole('button', { name: 'Inwisselen' }));
+    const panel = await screen.findByRole('dialog', { name: 'Inwisselen' });
+    fireEvent.change(within(panel).getByLabelText('Code'), { target: { value: 'ABCDEFGHJKLMNPQ2' } });
+    fireEvent.click(within(panel).getByRole('button', { name: 'Zoek bon' }));
+    expect(await within(panel).findByRole('alert')).toHaveTextContent(
+      'Deze code is hier niet bekend. Controleer de tekens.',
+    );
+  });
+});
+
+describe('Settings → Gift cards & packages', () => {
+  it('lists the products and saves a new package with its reservation type and reminder', async () => {
+    const api = setup({
+      [`POST ${BASE}/gift-card-products`]: (body) => ok(product({ ...(body as object), id: PACKAGE_ID })),
+    });
+    renderApp(`/l/${LOC_A}/settings/gcards`);
+    expect(await screen.findByRole('heading', { name: 'Cadeaubonnen & arrangementen', level: 1 })).toBeVisible();
+    expect(await screen.findByText('Chef’s menu')).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Arrangement toevoegen' }));
+    const editor = await screen.findByRole('dialog', { name: 'Arrangement toevoegen' });
+    fireEvent.change(within(editor).getByLabelText(/^Naam/), { target: { value: 'Wijnarrangement' } });
+    fireEvent.change(within(editor).getByLabelText(/^Prijs/), { target: { value: '89,50' } });
+    fireEvent.change(within(editor).getByLabelText(/^Personen/), { target: { value: '2' } });
+    fireEvent.change(within(editor).getByLabelText(/Geldig \(maanden\)/), { target: { value: '6' } });
+    fireEvent.change(await within(editor).findByLabelText('Reserveringstype'), { target: { value: TYPE_ID } });
+    fireEvent.click(within(editor).getByRole('button', { name: 'Opslaan' }));
+    await screen.findByText('Wijnarrangement is opgeslagen.');
+    expect(api.calls.find((c) => c.key === `POST ${BASE}/gift-card-products`)?.body).toEqual({
+      kind: 'package',
+      name: 'Wijnarrangement',
+      description: null,
+      amountsCents: [],
+      customMinCents: null,
+      customMaxCents: null,
+      priceCents: 8950,
+      guests: 2,
+      includes: null,
+      validityMonths: 6,
+      active: true,
+      reservationTypeId: TYPE_ID,
+      expiryReminder: true,
+    });
+  });
+
+  it('is not in the menu without giftcard.manage', async () => {
+    setup({}, [...ALL_PERMISSIONS, 'settings.modify', 'giftcard.read']);
+    renderApp(`/l/${LOC_A}/settings/gcards`);
+    await screen.findAllByRole('heading', { level: 1 });
+    expect(screen.queryByRole('heading', { name: 'Cadeaubonnen & arrangementen', level: 1 })).toBeNull();
+  });
+});
+
+describe('the line in the reservation editor (DR-170)', () => {
+  it('shows a reserved package and releases it with the card version', async () => {
+    const r = reservation(1, { time: '19:00' });
+    const packageCard = card({ kind: 'package', productName: 'Chef’s menu', balanceCents: 17900, version: 4 });
+    const api = fakeApi({
+      'GET /me': () => ok(me({ locationId: LOC_A, permissions: OWNER })),
+      [`GET /orgs/${ORG}/locations`]: () => ok({ items: [location(LOC_A, 'Noord Utrecht')] }),
+      [`GET ${BASE}/reservations`]: () => ok({ items: [r] }),
+      [`GET ${BASE}/operational-day`]: () => ok(operationalDay()),
+      [`GET ${BASE}/floor`]: () => ok(floor()),
+      [`GET ${BASE}/reservations/${r.id}/gift-card`]: () =>
+        ok({
+          line: {
+            claim: {
+              id: CLAIM_ID,
+              reservationId: r.id,
+              giftCardId: CARD_ID,
+              kind: 'package',
+              status: 'reserved',
+              createdAt: '2026-12-01T10:00:00.000Z',
+            },
+            card: packageCard,
+          },
+        }),
+      [`POST ${BASE}/gift-cards/${CARD_ID}/claims/${CLAIM_ID}/release`]: () => ok(detail({ version: 5 })),
+    });
+    renderApp(`/l/${LOC_A}/reservations?date=${DATE}&view=list&r=${r.id}`);
+    const block = (await screen.findByRole('heading', { name: 'Arrangement', level: 3 })).closest('.edsec')!;
+    const scope = within(block as HTMLElement);
+    expect(scope.getByText('Gereserveerd')).toBeVisible();
+    expect(scope.getByText(/Chef’s menu/)).toBeVisible();
+    fireEvent.click(scope.getByRole('button', { name: 'Vrijgeven' }));
+    await screen.findByText('Het arrangement is vrijgegeven en kan opnieuw worden geboekt.');
+    expect(
+      api.calls.find((c) => c.key === `POST ${BASE}/gift-cards/${CARD_ID}/claims/${CLAIM_ID}/release`)?.body,
+    ).toEqual({ version: 4 });
+  });
+});

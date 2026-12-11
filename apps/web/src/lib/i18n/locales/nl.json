@@ -171,6 +171,7 @@
       "results": "{count, plural, one {# pagina gevonden} other {# pagina’s gevonden}}"
     },
     "nav": {
+      "giftCards": "Cadeaubonnen",
       "pages": "Paginamenu",
       "management": "Beheer",
       "reportsModule": "Rapportage",
@@ -1040,6 +1041,7 @@
       "start": "Aan de slag"
     },
     "nav": {
+      "gcards": "Cadeaubonnen & arrangementen",
       "general": "Restaurantgegevens",
       "hours": "Openingstijden",
       "avail": "Boekbaarheid",
@@ -1069,6 +1071,7 @@
       "reviews": "Reviews"
     },
     "sub": {
+      "gcards": "Wat je verkoopt: bedragen, arrangementen, geldigheid en ontwerp.",
       "general": "Gegevens, wachtlijst, inloop en geld.",
       "avail": "Wanneer gasten online kunnen boeken en annuleren.",
       "stay": "Hoe lang een tafel bezet is.",
@@ -5643,5 +5646,242 @@
     "added": "Afspraak vastgelegd.",
     "registered": "Geregistreerd: {label}.",
     "removed": "Afspraak verwijderd."
+  },
+  "gc": {
+    "title": "Cadeaubonnen",
+    "sub": "Verkochte bonnen, wat er nog openstaat en wat er is ingewisseld.",
+    "kind": {
+      "gift_card": "Cadeaubon",
+      "package": "Arrangement"
+    },
+    "status": {
+      "active": "Geldig",
+      "used": "Gebruikt",
+      "expired": "Verlopen",
+      "cancelled": "Geannuleerd"
+    },
+    "payment": {
+      "till": "Kassa",
+      "card": "Pin",
+      "cash": "Contant",
+      "invoice": "Factuur",
+      "other": "Anders"
+    },
+    "totals": {
+      "sold": "Verkocht deze maand",
+      "redeemed": "Ingewisseld deze maand",
+      "outstanding": "Staat nog open",
+      "outstandingHint": "Saldo van alle geldige bonnen."
+    },
+    "search": {
+      "label": "Zoek een bon",
+      "placeholder": "Laatste 4 tekens of een naam"
+    },
+    "filter": {
+      "label": "Status",
+      "all": "Alle"
+    },
+    "col": {
+      "card": "Bon",
+      "buyer": "Koper",
+      "balance": "Saldo",
+      "expires": "Geldig tot",
+      "status": "Status"
+    },
+    "empty": {
+      "title": "Nog geen bonnen verkocht",
+      "body": "Verkoop je eerste bon aan de balie met Bon verkopen.",
+      "searchTitle": "Geen bonnen gevonden",
+      "searchBody": "Zoek op de laatste vier tekens van de code, of op de naam van koper of ontvanger."
+    },
+    "for": "Voor {name}",
+    "of": "van {amount}",
+    "more": "Meer bonnen",
+    "detail": {
+      "label": "Bon",
+      "balance": "Saldo",
+      "package": "Arrangement",
+      "guests": "{count, plural, one {Voor # persoon} other {Voor # personen}}",
+      "expires": "Geldig tot",
+      "buyer": "Koper",
+      "recipient": "Ontvanger",
+      "message": "Boodschap",
+      "sold": "Verkocht",
+      "soldLine": "{date} · {method}",
+      "pdf": "Download pdf",
+      "resend": "Opnieuw mailen",
+      "resent": "De bon is opnieuw verstuurd naar {to}."
+    },
+    "redeem": {
+      "open": "Inwisselen",
+      "title": "Inwisselen",
+      "sub": "Scan of typ de code. Je ziet direct het saldo en wat er te gebruiken is.",
+      "code": "Code",
+      "codeHint": "Zestien tekens; streepjes en spaties mogen.",
+      "find": "Zoek bon",
+      "section": "Inwisselen",
+      "amount": "Bedrag dat de gast gebruikt",
+      "amountHint": "Hoogstens het saldo: {balance}.",
+      "tooMuch": "Dat is meer dan het saldo van {balance}.",
+      "packageHint": "{count, plural, one {Het arrangement voor # persoon wordt in zijn geheel gebruikt.} other {Het arrangement voor # personen wordt in zijn geheel gebruikt.}}",
+      "submit": "Inwisselen",
+      "submitPackage": "Arrangement inwisselen",
+      "done": "{amount} ingewisseld. Er staat nog {left} op.",
+      "donePackage": "Het arrangement is ingewisseld."
+    },
+    "claims": {
+      "title": "Reserveringen",
+      "sub": "Een arrangement dat via de boekingspagina is gereserveerd, of een bon die een gast meeneemt.",
+      "status": {
+        "reserved": "Gereserveerd voor een reservering",
+        "redeemed": "Ingewisseld bij een reservering",
+        "released": "Vrijgegeven",
+        "noted": "Genoteerd bij een reservering"
+      },
+      "since": "Sinds {at}",
+      "release": "Vrijgeven",
+      "released": "Het arrangement is vrijgegeven en kan opnieuw worden geboekt."
+    },
+    "entries": {
+      "title": "Geschiedenis",
+      "kind": {
+        "issue": "Verkocht",
+        "redeem": "Ingewisseld",
+        "reverse": "Teruggedraaid",
+        "extend": "Verlengd",
+        "expire": "Verlopen",
+        "cancel": "Geannuleerd"
+      },
+      "undone": "teruggedraaid",
+      "system": "automatisch",
+      "until": "tot {date}",
+      "undo": "Terugdraaien",
+      "reason": "Reden",
+      "confirmUndo": "Terugdraaien",
+      "reversed": "De inwisseling is teruggedraaid."
+    },
+    "adjust": {
+      "title": "Corrigeren",
+      "extend": "Verlengen tot",
+      "extendSubmit": "Verlengen",
+      "extendHint": "Kies een datum na de huidige einddatum.",
+      "extended": "De bon is verlengd.",
+      "cancel": "Annuleren",
+      "cancelReason": "Reden",
+      "cancelSubmit": "Bon annuleren",
+      "cancelHint": "Het saldo vervalt en de code werkt niet meer. Dit kan niet ongedaan worden gemaakt.",
+      "cancelled": "De bon is geannuleerd."
+    },
+    "sell": {
+      "open": "Bon verkopen",
+      "title": "Bon verkopen",
+      "sub": "Verkoop een bon aan de balie. De gast krijgt hem per e-mail of geprint.",
+      "what": "Wat verkoop je?",
+      "product": "Product",
+      "amount": "Bedrag",
+      "free": "Ander bedrag",
+      "freeHint": "Tussen {min} en {max}.",
+      "packageLine": "{count, plural, one {{price} voor # persoon.} other {{price} voor # personen.}}",
+      "buyer": "Koper",
+      "buyerName": "Naam van de koper",
+      "buyerEmail": "E-mailadres van de koper",
+      "buyerEmailHint": "De bon gaat naar dit adres. Leeg laten om hem alleen te printen.",
+      "recipient": "Voor wie (optioneel)",
+      "message": "Boodschap (optioneel)",
+      "language": "Taal van de bon",
+      "languageDefault": "Standaardtaal van de vestiging",
+      "paid": "Betaald via",
+      "paidSub": "Alleen een notitie: Guestit neemt geen betaling aan.",
+      "submit": "Verkopen",
+      "noProducts": "Nog niets te verkopen",
+      "noProductsBody": "Maak eerst een cadeaubon of arrangement aan bij Beheer › Cadeaubonnen & arrangementen."
+    },
+    "sold": {
+      "title": "Bon van {amount} verkocht.",
+      "mailed": "De bon is onderweg naar {email}.",
+      "noMail": "Er is geen e-mail gestuurd; download de pdf om hem te printen.",
+      "code": "Code",
+      "codeOnce": "Je ziet deze code alleen nu. Hij staat ook op de bon en in de e-mail.",
+      "codeShown": "Deze verkoop was al gedaan; de code is toen getoond.",
+      "open": "Bon openen",
+      "done": "Klaar"
+    },
+    "line": {
+      "package": "Arrangement",
+      "giftCard": "Cadeaubon",
+      "state": "Stand",
+      "status": {
+        "reserved": "Gereserveerd",
+        "redeemed": "Ingewisseld",
+        "released": "Vrijgegeven",
+        "noted": "Gast komt met een cadeaubon"
+      },
+      "redeem": "Inwisselen"
+    },
+    "products": {
+      "guide": "Elk product heeft een eigen geldigheid. Een product dat je niet meer verkoopt, archiveer je: verkochte bonnen blijven geldig.",
+      "addGiftCard": "Cadeaubon toevoegen",
+      "addPackage": "Arrangement toevoegen",
+      "newGiftCard": "Nieuwe cadeaubon",
+      "newPackage": "Nieuw arrangement",
+      "col": {
+        "name": "Naam",
+        "price": "Bedragen of prijs",
+        "validity": "Geldig",
+        "status": "Status"
+      },
+      "none": "Nog geen producten",
+      "noneBody": "Voeg een cadeaubon met vaste bedragen of een arrangement toe.",
+      "shared": "van het hoofdkantoor",
+      "sharedHint": "Dit product is gemaakt door het hoofdkantoor en geldt in elke vestiging. Wijzigen kan daar.",
+      "freeRange": "{min}–{max}",
+      "months": "{count, plural, one {# maand} other {# maanden}}",
+      "active": "Te koop",
+      "inactive": "Gearchiveerd",
+      "name": "Naam",
+      "description": "Omschrijving",
+      "amounts": "Bedragen",
+      "fixed": "Vaste bedragen",
+      "fixedHint": "Scheid bedragen met een puntkomma, bijvoorbeeld 25; 50; 75. Hoogstens {count}.",
+      "free": "Vrij bedrag",
+      "freeHint": "De koper kiest zelf een bedrag tussen een minimum en een maximum.",
+      "min": "Minimum",
+      "max": "Maximum",
+      "package": "Arrangement",
+      "price": "Prijs",
+      "guests": "Personen",
+      "includes": "Wat is inbegrepen",
+      "type": "Reserveringstype",
+      "typeNone": "Geen",
+      "typeHint": "Wie het arrangement via de boekingspagina boekt, krijgt dit type.",
+      "validity": "Geldigheid",
+      "validityMonths": "Geldig (maanden)",
+      "validityHint": "Je kiest dit zelf; er is geen standaard.",
+      "reminder": "Herinnering voor het verlopen",
+      "reminderHint": "De koper krijgt 30 dagen voor de laatste dag een e-mail met het saldo.",
+      "onSale": "Te koop",
+      "onSaleHint": "Uit: niet meer te verkopen. Verkochte bonnen blijven geldig.",
+      "save": "Opslaan",
+      "saved": "{name} is opgeslagen.",
+      "archive": "Archiveren",
+      "archived": "{name} is gearchiveerd."
+    },
+    "errors": {
+      "GIFT_CARD_NOT_FOUND": "Deze code is hier niet bekend. Controleer de tekens.",
+      "GIFT_CARD_NOT_ACTIVE": "Deze bon is niet meer geldig.",
+      "GIFT_CARD_EXPIRED": "Deze bon is verlopen.",
+      "GIFT_CARD_BALANCE_TOO_LOW": "Het saldo is lager dan dit bedrag.",
+      "GIFT_CARD_PACKAGE_WHOLE": "Een arrangement wordt in zijn geheel ingewisseld.",
+      "GIFT_CARD_ENTRY_NOT_REVERSIBLE": "Deze inwisseling kan niet meer worden teruggedraaid. Na de dag zelf is het recht Cadeaubonnen corrigeren nodig.",
+      "GIFT_CARD_NOT_EXTENDABLE": "Deze bon kan niet worden verlengd.",
+      "GIFT_CARD_EXPIRY_NOT_LATER": "Kies een datum na de huidige einddatum.",
+      "GIFT_CARD_CLAIM_NOT_RESERVED": "Dit arrangement is al ingewisseld of vrijgegeven.",
+      "GIFT_CARD_PRODUCT_INACTIVE": "Dit product wordt niet meer verkocht.",
+      "GIFT_CARD_AMOUNT_NOT_OFFERED": "Dit bedrag wordt bij dit product niet aangeboden.",
+      "GIFT_CARD_OTHER_LOCATION": "Deze bon hoort bij een andere vestiging.",
+      "GIFT_CARD_NO_EMAIL": "Er is geen e-mailadres bij deze bon.",
+      "GIFT_CARD_KIND_FIXED": "Een cadeaubon kan geen arrangement worden, en andersom.",
+      "GIFT_CARD_PRODUCT_LIMIT": "Je hebt het maximale aantal producten bereikt."
+    }
   }
 }

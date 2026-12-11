@@ -23,6 +23,7 @@ import { ALL_SECTIONS, type Section, type SectionKey } from './sections';
 import { StaffPanel } from './StaffPanel';
 import { TagsPanel } from './TagsPanel';
 import { MenusPanel } from './MenusPanel';
+import { ProductsPanel } from '../gift-cards/ProductsPanel';
 import { SetupPanel } from './SetupPanel';
 import { IntegrationsPanel } from './IntegrationsPanel';
 import { ReviewsPanel } from './ReviewsPanel';
@@ -129,6 +130,8 @@ function Screen({ section, readOnly }: { section: Section; readOnly: boolean }) 
       return <BookingExperiencesPanel readOnly={readOnly} />;
     case 'menus':
       return <MenusPanel readOnly={readOnly} />;
+    case 'gcards':
+      return <ProductsPanel readOnly={readOnly} />;
     case 'intg':
       return <IntegrationsPanel />;
     case 'more':

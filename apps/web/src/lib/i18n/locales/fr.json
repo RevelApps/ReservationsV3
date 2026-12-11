@@ -171,6 +171,7 @@
       "results": "{count, plural, one {# page trouvée} other {# pages trouvées}}"
     },
     "nav": {
+      "giftCards": "Bons cadeaux",
       "pages": "Menu des pages",
       "management": "Réglages",
       "reportsModule": "Rapports",
@@ -1040,6 +1041,7 @@
       "start": "Pour commencer"
     },
     "nav": {
+      "gcards": "Bons cadeaux & formules",
       "general": "Informations du restaurant",
       "hours": "Horaires d'ouverture",
       "avail": "Réservabilité",
@@ -1069,6 +1071,7 @@
       "reviews": "Avis"
     },
     "sub": {
+      "gcards": "Ce que vous vendez : montants, formules, validité et présentation.",
       "general": "Informations, liste d'attente, clients sans réservation et argent.",
       "avail": "Quand les clients peuvent réserver et annuler en ligne.",
       "stay": "Combien de temps une table est occupée.",
@@ -5643,5 +5646,242 @@
     "added": "Accord enregistré.",
     "registered": "Enregistré : {label}.",
     "removed": "Accord supprimé."
+  },
+  "gc": {
+    "title": "Bons cadeaux",
+    "sub": "Bons vendus, ce qui reste ouvert et ce qui a été utilisé.",
+    "kind": {
+      "gift_card": "Bon cadeau",
+      "package": "Formule"
+    },
+    "status": {
+      "active": "Valable",
+      "used": "Utilisé",
+      "expired": "Expiré",
+      "cancelled": "Annulé"
+    },
+    "payment": {
+      "till": "Caisse",
+      "card": "Carte",
+      "cash": "Espèces",
+      "invoice": "Facture",
+      "other": "Autre"
+    },
+    "totals": {
+      "sold": "Vendu ce mois-ci",
+      "redeemed": "Utilisé ce mois-ci",
+      "outstanding": "Encore ouvert",
+      "outstandingHint": "Solde de tous les bons valables."
+    },
+    "search": {
+      "label": "Trouver un bon",
+      "placeholder": "4 derniers caractères ou un nom"
+    },
+    "filter": {
+      "label": "Statut",
+      "all": "Tous"
+    },
+    "col": {
+      "card": "Bon",
+      "buyer": "Acheteur",
+      "balance": "Solde",
+      "expires": "Valable jusqu'au",
+      "status": "Statut"
+    },
+    "empty": {
+      "title": "Aucun bon vendu",
+      "body": "Vendez votre premier bon au comptoir avec Vendre un bon.",
+      "searchTitle": "Aucun bon trouvé",
+      "searchBody": "Cherchez les quatre derniers caractères du code, ou le nom de l'acheteur ou du bénéficiaire."
+    },
+    "for": "Pour {name}",
+    "of": "sur {amount}",
+    "more": "Plus de bons",
+    "detail": {
+      "label": "Bon",
+      "balance": "Solde",
+      "package": "Formule",
+      "guests": "{count, plural, one {Pour # personne} other {Pour # personnes}}",
+      "expires": "Valable jusqu'au",
+      "buyer": "Acheteur",
+      "recipient": "Bénéficiaire",
+      "message": "Message",
+      "sold": "Vendu",
+      "soldLine": "{date} · {method}",
+      "pdf": "Télécharger le PDF",
+      "resend": "Renvoyer",
+      "resent": "Le bon a été renvoyé à {to}."
+    },
+    "redeem": {
+      "open": "Utiliser",
+      "title": "Utiliser un bon",
+      "sub": "Scannez ou saisissez le code. Vous voyez aussitôt le solde et ce qui peut être utilisé.",
+      "code": "Code",
+      "codeHint": "Seize caractères ; tirets et espaces acceptés.",
+      "find": "Trouver le bon",
+      "section": "Utiliser",
+      "amount": "Montant utilisé par le client",
+      "amountHint": "Au plus le solde : {balance}.",
+      "tooMuch": "C'est plus que le solde de {balance}.",
+      "packageHint": "{count, plural, one {La formule pour # personne est utilisée en entier.} other {La formule pour # personnes est utilisée en entier.}}",
+      "submit": "Utiliser",
+      "submitPackage": "Utiliser la formule",
+      "done": "{amount} utilisés. Il reste {left}.",
+      "donePackage": "La formule a été utilisée."
+    },
+    "claims": {
+      "title": "Réservations",
+      "sub": "Une formule réservée via la page de réservation, ou un bon qu'un client apporte.",
+      "status": {
+        "reserved": "Réservée pour une réservation",
+        "redeemed": "Utilisée avec une réservation",
+        "released": "Libérée",
+        "noted": "Noté sur une réservation"
+      },
+      "since": "Depuis le {at}",
+      "release": "Libérer",
+      "released": "La formule a été libérée et peut être réservée à nouveau."
+    },
+    "entries": {
+      "title": "Historique",
+      "kind": {
+        "issue": "Vendu",
+        "redeem": "Utilisé",
+        "reverse": "Annulé (correction)",
+        "extend": "Prolongé",
+        "expire": "Expiré",
+        "cancel": "Annulé"
+      },
+      "undone": "annulé",
+      "system": "automatique",
+      "until": "jusqu'au {date}",
+      "undo": "Annuler",
+      "reason": "Motif",
+      "confirmUndo": "Annuler l'utilisation",
+      "reversed": "L'utilisation a été annulée."
+    },
+    "adjust": {
+      "title": "Corriger",
+      "extend": "Prolonger jusqu'au",
+      "extendSubmit": "Prolonger",
+      "extendHint": "Choisissez une date après le dernier jour actuel.",
+      "extended": "Le bon a été prolongé.",
+      "cancel": "Annuler",
+      "cancelReason": "Motif",
+      "cancelSubmit": "Annuler le bon",
+      "cancelHint": "Le solde est perdu et le code ne fonctionne plus. Cette action est définitive.",
+      "cancelled": "Le bon a été annulé."
+    },
+    "sell": {
+      "open": "Vendre un bon",
+      "title": "Vendre un bon",
+      "sub": "Vendez un bon au comptoir. Le client le reçoit par e-mail ou imprimé.",
+      "what": "Que vendez-vous ?",
+      "product": "Produit",
+      "amount": "Montant",
+      "free": "Autre montant",
+      "freeHint": "Entre {min} et {max}.",
+      "packageLine": "{count, plural, one {{price} pour # personne.} other {{price} pour # personnes.}}",
+      "buyer": "Acheteur",
+      "buyerName": "Nom de l'acheteur",
+      "buyerEmail": "Adresse e-mail de l'acheteur",
+      "buyerEmailHint": "Le bon est envoyé à cette adresse. Laissez vide pour seulement l'imprimer.",
+      "recipient": "Pour qui (facultatif)",
+      "message": "Message (facultatif)",
+      "language": "Langue du bon",
+      "languageDefault": "Langue par défaut de l'établissement",
+      "paid": "Payé par",
+      "paidSub": "Une simple note : Guestit ne prend aucun paiement.",
+      "submit": "Vendre",
+      "noProducts": "Rien à vendre pour l'instant",
+      "noProductsBody": "Créez d'abord un bon cadeau ou une formule dans Paramètres › Bons cadeaux & formules."
+    },
+    "sold": {
+      "title": "Bon de {amount} vendu.",
+      "mailed": "Le bon est en route vers {email}.",
+      "noMail": "Aucun e-mail n'a été envoyé ; téléchargez le PDF pour l'imprimer.",
+      "code": "Code",
+      "codeOnce": "Vous ne voyez ce code que maintenant. Il figure aussi sur le bon et dans l'e-mail.",
+      "codeShown": "Cette vente avait déjà été faite ; le code a été affiché à ce moment-là.",
+      "open": "Ouvrir le bon",
+      "done": "Terminé"
+    },
+    "line": {
+      "package": "Formule",
+      "giftCard": "Bon cadeau",
+      "state": "État",
+      "status": {
+        "reserved": "Réservée",
+        "redeemed": "Utilisée",
+        "released": "Libérée",
+        "noted": "Le client vient avec un bon cadeau"
+      },
+      "redeem": "Utiliser"
+    },
+    "products": {
+      "guide": "Chaque produit a sa propre validité. Archivez un produit que vous ne vendez plus : les bons vendus restent valables.",
+      "addGiftCard": "Ajouter un bon cadeau",
+      "addPackage": "Ajouter une formule",
+      "newGiftCard": "Nouveau bon cadeau",
+      "newPackage": "Nouvelle formule",
+      "col": {
+        "name": "Nom",
+        "price": "Montants ou prix",
+        "validity": "Validité",
+        "status": "Statut"
+      },
+      "none": "Aucun produit",
+      "noneBody": "Ajoutez un bon cadeau à montants fixes ou une formule.",
+      "shared": "du siège",
+      "sharedHint": "Le siège a créé ce produit ; il vaut dans chaque établissement. Modifiez-le là-bas.",
+      "freeRange": "{min}–{max}",
+      "months": "{count, plural, one {# mois} other {# mois}}",
+      "active": "En vente",
+      "inactive": "Archivé",
+      "name": "Nom",
+      "description": "Description",
+      "amounts": "Montants",
+      "fixed": "Montants fixes",
+      "fixedHint": "Séparez les montants par un point-virgule, par exemple 25; 50; 75. Au plus {count}.",
+      "free": "Montant libre",
+      "freeHint": "L'acheteur choisit un montant entre un minimum et un maximum.",
+      "min": "Minimum",
+      "max": "Maximum",
+      "package": "Formule",
+      "price": "Prix",
+      "guests": "Personnes",
+      "includes": "Ce qui est compris",
+      "type": "Type de réservation",
+      "typeNone": "Aucun",
+      "typeHint": "Une réservation de la formule via la page de réservation reçoit ce type.",
+      "validity": "Validité",
+      "validityMonths": "Valable (mois)",
+      "validityHint": "Vous la choisissez vous-même ; il n'y a pas de valeur par défaut.",
+      "reminder": "Rappel avant l'expiration",
+      "reminderHint": "L'acheteur reçoit un e-mail avec le solde 30 jours avant le dernier jour.",
+      "onSale": "En vente",
+      "onSaleHint": "Désactivé : plus en vente. Les bons vendus restent valables.",
+      "save": "Enregistrer",
+      "saved": "{name} a été enregistré.",
+      "archive": "Archiver",
+      "archived": "{name} a été archivé."
+    },
+    "errors": {
+      "GIFT_CARD_NOT_FOUND": "Ce code n'est pas connu ici. Vérifiez les caractères.",
+      "GIFT_CARD_NOT_ACTIVE": "Ce bon n'est plus valable.",
+      "GIFT_CARD_EXPIRED": "Ce bon a expiré.",
+      "GIFT_CARD_BALANCE_TOO_LOW": "Le solde est inférieur à ce montant.",
+      "GIFT_CARD_PACKAGE_WHOLE": "Une formule s'utilise en entier.",
+      "GIFT_CARD_ENTRY_NOT_REVERSIBLE": "Cette utilisation ne peut plus être annulée. Après le jour même, le droit Corriger les bons cadeaux est nécessaire.",
+      "GIFT_CARD_NOT_EXTENDABLE": "Ce bon ne peut pas être prolongé.",
+      "GIFT_CARD_EXPIRY_NOT_LATER": "Choisissez une date après le dernier jour actuel.",
+      "GIFT_CARD_CLAIM_NOT_RESERVED": "Cette formule a déjà été utilisée ou libérée.",
+      "GIFT_CARD_PRODUCT_INACTIVE": "Ce produit n'est plus vendu.",
+      "GIFT_CARD_AMOUNT_NOT_OFFERED": "Ce produit ne propose pas ce montant.",
+      "GIFT_CARD_OTHER_LOCATION": "Ce bon appartient à un autre établissement.",
+      "GIFT_CARD_NO_EMAIL": "Ce bon n'a pas d'adresse e-mail.",
+      "GIFT_CARD_KIND_FIXED": "Un bon cadeau ne peut pas devenir une formule, ni l'inverse.",
+      "GIFT_CARD_PRODUCT_LIMIT": "Vous avez atteint le nombre maximal de produits."
+    }
   }
 }
