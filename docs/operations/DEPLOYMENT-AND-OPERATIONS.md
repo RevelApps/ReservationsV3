@@ -118,6 +118,9 @@ in the database, not as environment variables.
 | `EMAIL_PROVIDER`, `EMAIL_PROVIDER_API_KEY`, `EMAIL_FROM_ADDRESS`, `EMAIL_WEBHOOK_SECRET` | worker, api | transactional email (T15). Since block B07 `EMAIL_PROVIDER=smtp` with `SMTP_URL` sends through SMTP (locally the mail catcher); any other value leaves sending off: email jobs retry, are dead-lettered and alert, and nothing is marked sent. The production provider follows when register DR-06 is resolved; block B22b keeps the adapter provider-neutral. Since block B22b guest e-mails go out as `<restaurant> via Guestit` from `EMAIL_FROM_ADDRESS`, with the location's e-mail as Reply-To (register DR-74 h) |
 | `MESSAGING_PROVIDER` | api, worker | the messaging provider (block B36; register DR-06, DR-100 a): `simulated` = SMS go to the simulated provider (nothing leaves the machine) and its webhook is accepted, for local development and the end-to-end tests; refused when `NODE_ENV=production`. Unset (default; production until DR-06) = no SMS is sent — a queued SMS is logged `sms_unavailable` — and the webhook answers `503` |
 | `MESSAGING_WEBHOOK_SECRET` | api | signs the messaging webhook (block B36), at least 32 characters (the api refuses a shorter one); without it the webhook answers `503` |
+| `PAYMENTS_PROVIDER` | api | online payments for the gift card shop (FEAT-025 P2; ADR 0020, **Proposed**; register DR-164, DR-171 b): unset (default) = no online shop; `simulated` = the simulated provider, which never takes money, for local development and the tests — **refused when `NODE_ENV=production`**: the shop stays off and the start-up log says why; `paynl` = PAY. (needs `PAYNL_SERVICE_ID` and `PAYNL_SECRET`; without them the shop stays off). Any other value stops the api at start. No real payment until ADR 0020 is accepted |
+| `PAYNL_SERVICE_ID`, `PAYNL_SECRET` | api | PAY.: the sales location id (`SL-1234-5678`) and its secret, the HTTP Basic credentials of PAY.'s order API (FEAT-025 P2). The secret comes from the secret store and is never logged or answered |
+| `GIFT_CARD_SHOP_LIVE` | api | the production switch of the gift card shop (FEAT-025 P2; ADR 0020): in production guests can buy only when exactly `true` — set it only after ADR 0020 is accepted, the PAY. merchant account and keys exist and the VAT and fee decisions (DR-164) are made. Outside production it is not needed. Each location still switches its own shop on |
 | `SMS_PROVIDER`, `SMS_PROVIDER_API_KEY`, `SMS_SENDER_ID`, `SMS_WEBHOOK_SECRET` | worker, api | SMS (T15); reserved for the real SMS provider once DR-06 chooses it (block B36 uses `MESSAGING_PROVIDER` and `MESSAGING_WEBHOOK_SECRET` for the simulated one, DR-100 interpretation 2) |
 | `CAPTCHA_SITE_KEY`, `CAPTCHA_SECRET_KEY` | web, api | adaptive captcha (decision B10) |
 | `ERROR_MONITORING_DSN` | api, worker | EU-hosted error monitoring over the Sentry protocol (T13; block B26, DR-107 c): Sentry's EU region or a self-hosted GlitchTip. Empty: errors are only logged. A value that is not a DSN stops start-up (decision DR-34). The browser apps learn it from `GET /client-config` and send through the api's relay `POST /monitoring/envelope` (DR-108 c), so the web image needs no setting. Choosing the vendor is a launch step (DR-08, DR-106) |
@@ -187,7 +190,13 @@ in the database, not as environment variables.
   arrived and released when the booking was cancelled (a no-show is left to
   staff); an active card past its last day in the location's business calendar
   gets an `expire` entry; the reminder e-mail is queued 30 days before the last
-  day. Idempotent; logs only when it changed something.
+  day. Idempotent; logs only when it changed something. Every 5 minutes:
+  `gift_card_order.sweep` (FEAT-025 P2; ADR 0020) queues one
+  `gift_card_order.settle` per unfinished shop order older than two minutes
+  (open, or paid without a card); the api runs that job — it asks the payment
+  provider for the status, issues the card at most once, or marks the order
+  cancelled, expired or failed (an unpaid order expires an hour after it was
+  placed, plus 15 minutes of grace). An issued order is never touched.
 
 ## Runbooks (written in block B26)
 

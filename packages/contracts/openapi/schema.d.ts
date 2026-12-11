@@ -4295,6 +4295,126 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/public/shop/{slug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The location’s shop: whether it is open and the products on sale (its own active products and the shared ones) with their amounts. Closed — switched off, not live, no provider, no code key, or a restaurant that takes no online sales — answers `open: false` and no products. */
+        get: operations["getPublicGiftCardShop"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/public/shop/{slug}/orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** A guest orders a gift card or package: the server computes the amount from the product (never from the browser), stores the order (`open`, expiring after 60 minutes) and creates the checkout at the payment provider. Send the guest to `redirectUrl`. The card is issued only once the provider reports the order paid. Audited gift_card_order.create (no buyer contact details). */
+        post: operations["createGiftCardOrder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/public/shop/{slug}/orders/{orderToken}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The return page: the order’s status (open, paid, issued, cancelled, expired, failed). An unfinished order is re-checked with the provider first (idempotent; a card is issued at most once). Never the code. */
+        get: operations["getGiftCardOrder"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/public/shop/{slug}/orders/{orderToken}/simulate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Simulated provider only: the guest’s choice on the fake checkout (paid or cancelled), then the order is settled as after a real exchange call. 404 with any other provider and always in production. */
+        post: operations["simulateGiftCardPayment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/public/payments/paynl/exchange": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** PAY.’s exchange call (server to server). Only an order id is read from it; the order is looked up, the status is asked from PAY. itself, and only then acted on — a forged or repeated call changes nothing it should not. Always answers `TRUE|…` (text) once received, so PAY. stops retrying; an unknown order is answered the same and ignored. No Idempotency-Key (the order’s state makes a repeat harmless). */
+        post: operations["receivePayNlExchange"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/locations/{locationId}/gift-card-shop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The location’s online shop switch, and whether the platform can take online sales at all (giftcard.read). */
+        get: operations["getGiftCardShopSettings"];
+        /** Switches the location’s online shop on or off (giftcard.manage), version-checked (0 = never saved). Guests can buy only while the platform is available too. Audited gift_card_shop.update. */
+        put: operations["updateGiftCardShopSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/locations/{locationId}/gift-cards/{giftCardId}/refund": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Refunds a card bought online (giftcard.adjust): only an active, unused card (balance equal to its value, no redemption, not reserved for a booking) of a paid order, within the withdrawal period of 14 days from the purchase, at the location that sold it. The refund is asked from the provider; on success the card is cancelled (its balance written off) and the order set `refunded` in one transaction. When the provider cannot refund through the API, nothing changes: 409 GIFT_CARD_REFUND_UNAVAILABLE — refund in the provider’s admin, then cancel the card. Audited gift_card.refund. */
+        post: operations["refundGiftCard"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -12524,7 +12644,7 @@ export interface components {
             packageGuests: number | null;
             packageIncludes: string | null;
             /** @enum {string} */
-            paymentMethod: "till" | "card" | "cash" | "invoice" | "other";
+            paymentMethod: "till" | "card" | "cash" | "invoice" | "other" | "online";
             entries: {
                 /** Format: uuid */
                 id: string;
@@ -12656,7 +12776,7 @@ export interface components {
                 packageGuests: number | null;
                 packageIncludes: string | null;
                 /** @enum {string} */
-                paymentMethod: "till" | "card" | "cash" | "invoice" | "other";
+                paymentMethod: "till" | "card" | "cash" | "invoice" | "other" | "online";
                 entries: {
                     /** Format: uuid */
                     id: string;
@@ -12827,6 +12947,110 @@ export interface components {
             /** Format: date */
             expiresOn: string;
         };
+        ShopProduct: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            kind: "gift_card" | "package";
+            name: string;
+            description: string | null;
+            currency: string;
+            amountsCents: number[];
+            customMinCents: number | null;
+            customMaxCents: number | null;
+            priceCents: number | null;
+            guests: number | null;
+            includes: string | null;
+            validityMonths: number;
+            messageEnabled: boolean;
+            designColour: string | null;
+            shared: boolean;
+        };
+        PublicShop: {
+            restaurant: string;
+            open: boolean;
+            simulated: boolean;
+            currency: string;
+            /** @enum {string} */
+            language: "nl" | "en" | "de" | "fr";
+            withdrawalDays: number;
+            products: {
+                /** Format: uuid */
+                id: string;
+                /** @enum {string} */
+                kind: "gift_card" | "package";
+                name: string;
+                description: string | null;
+                currency: string;
+                amountsCents: number[];
+                customMinCents: number | null;
+                customMaxCents: number | null;
+                priceCents: number | null;
+                guests: number | null;
+                includes: string | null;
+                validityMonths: number;
+                messageEnabled: boolean;
+                designColour: string | null;
+                shared: boolean;
+            }[];
+        };
+        CreateGiftCardOrderRequest: {
+            /** Format: uuid */
+            productId: string;
+            amountCents?: number;
+            buyerName: string;
+            /** Format: email */
+            buyerEmail: string;
+            /** @default null */
+            recipientName: string | null;
+            /** @default null */
+            message: string | null;
+            /** @enum {string} */
+            language?: "nl" | "en" | "de" | "fr";
+            /** @constant */
+            termsAccepted: true;
+        };
+        GiftCardCheckout: {
+            orderToken: string;
+            redirectUrl: string;
+            /** @enum {string} */
+            status: "open" | "paid" | "issued" | "cancelled" | "expired" | "failed";
+        };
+        PublicGiftCardOrder: {
+            /** @enum {string} */
+            status: "open" | "paid" | "issued" | "cancelled" | "expired" | "failed";
+            /** @enum {string} */
+            kind: "gift_card" | "package";
+            productName: string;
+            currency: string;
+            amountCents: number;
+            recipientName: string | null;
+            emailMasked: string;
+            simulated: boolean;
+        };
+        SimulateGiftCardPaymentRequest: {
+            /** @enum {string} */
+            outcome: "paid" | "cancelled";
+        };
+        GiftCardShopSettings: {
+            enabled: boolean;
+            version: number;
+            available: boolean;
+            provider: ("simulated" | "paynl") | null;
+            simulated: boolean;
+            shopUrl: string | null;
+        };
+        UpdateGiftCardShopRequest: {
+            enabled: boolean;
+            version: number;
+        };
+        RefundGiftCardRequest: {
+            reason: string;
+            version: number;
+        };
+        PaymentExchangeBody: {
+            [key: string]: unknown;
+        };
     };
     responses: never;
     parameters: {
@@ -12884,6 +13108,8 @@ export interface components {
         GiftCardClaimId: string;
         /** @description The 256-bit token of the public voucher link (base64url, 43 characters); never the code. */
         VoucherToken: string;
+        /** @description The 256-bit token of the order’s return page (base64url, 43 characters); opens the status only. */
+        GiftCardOrderToken: string;
     };
     requestBodies: never;
     headers: {
@@ -36430,6 +36656,565 @@ export interface operations {
             };
             /** @description RATE_LIMITED (per IP, Retry-After) */
             429: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    getPublicGiftCardShop: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: components["parameters"]["PublicSlug"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The shop */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicShop"];
+                };
+            };
+            /** @description Unknown or archived booking page (NOT_FOUND) */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description RATE_LIMITED (per IP; orders also per location), Retry-After */
+            429: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    createGiftCardOrder: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every mutation (400 IDEMPOTENCY_KEY_REQUIRED without it). Since block B15 the first successful answer is stored for 24 hours per caller and key and replayed (header Idempotent-Replayed: true); the same key with another request is 409 IDEMPOTENCY_MISMATCH, a repeat while the first runs 409 IDEMPOTENCY_IN_PROGRESS. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /** @description Only when the API answered 403 CAPTCHA_REQUIRED (abuse signals); never for an ordinary booking. */
+                "X-Captcha-Token"?: components["parameters"]["CaptchaToken"];
+            };
+            path: {
+                slug: components["parameters"]["PublicSlug"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateGiftCardOrderRequest"];
+            };
+        };
+        responses: {
+            /** @description The checkout (a repeat with the same key answers the same order and token) */
+            201: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GiftCardCheckout"];
+                };
+            };
+            /** @description Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED) */
+            400: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description CAPTCHA_REQUIRED (too many orders from one address) */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unknown booking page, or a product not sold here (NOT_FOUND) */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description GIFT_CARD_SHOP_CLOSED, IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS */
+            409: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description VALIDATION_FAILED (termsAccepted must be true), GIFT_CARD_AMOUNT_NOT_OFFERED, GIFT_CARD_PRODUCT_INACTIVE, GIFT_CARD_MESSAGE_OFF */
+            422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description RATE_LIMITED (per IP; orders also per location), Retry-After */
+            429: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description The payment provider did not create the checkout (PAYMENT_PROVIDER_UNAVAILABLE); the order is failed */
+            502: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    getGiftCardOrder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: components["parameters"]["PublicSlug"];
+                /** @description The 256-bit token of the order’s return page (base64url, 43 characters); opens the status only. */
+                orderToken: components["parameters"]["GiftCardOrderToken"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The order */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicGiftCardOrder"];
+                };
+            };
+            /** @description Unknown token, or an order of another booking page (NOT_FOUND) */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description RATE_LIMITED (per IP; orders also per location), Retry-After */
+            429: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    simulateGiftCardPayment: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every mutation (400 IDEMPOTENCY_KEY_REQUIRED without it). Since block B15 the first successful answer is stored for 24 hours per caller and key and replayed (header Idempotent-Replayed: true); the same key with another request is 409 IDEMPOTENCY_MISMATCH, a repeat while the first runs 409 IDEMPOTENCY_IN_PROGRESS. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                slug: components["parameters"]["PublicSlug"];
+                /** @description The 256-bit token of the order’s return page (base64url, 43 characters); opens the status only. */
+                orderToken: components["parameters"]["GiftCardOrderToken"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SimulateGiftCardPaymentRequest"];
+            };
+        };
+        responses: {
+            /** @description The order after the outcome */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicGiftCardOrder"];
+                };
+            };
+            /** @description Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED) */
+            400: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not the simulated provider, production, or an unknown order (NOT_FOUND) */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description VALIDATION_FAILED */
+            422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description RATE_LIMITED (per IP; orders also per location), Retry-After */
+            429: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    receivePayNlExchange: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PaymentExchangeBody"];
+                "application/x-www-form-urlencoded": components["schemas"]["PaymentExchangeBody"];
+            };
+        };
+        responses: {
+            /** @description Received: `TRUE|<what happened>` */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description RATE_LIMITED (per IP; orders also per location), Retry-After */
+            429: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    getGiftCardShopSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orgId: components["parameters"]["OrgId"];
+                locationId: components["parameters"]["LocationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The switch */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GiftCardShopSettings"];
+                };
+            };
+            /** @description No valid session (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description In scope, but without giftcard.read (FORBIDDEN) */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Location or card outside the caller’s scope, or unknown (NOT_FOUND) */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    updateGiftCardShopSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every mutation (400 IDEMPOTENCY_KEY_REQUIRED without it). Since block B15 the first successful answer is stored for 24 hours per caller and key and replayed (header Idempotent-Replayed: true); the same key with another request is 409 IDEMPOTENCY_MISMATCH, a repeat while the first runs 409 IDEMPOTENCY_IN_PROGRESS. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /** @description CSRF token of the session (from the last SessionResponse or the __Host-guestit_csrf cookie). 403 CSRF_INVALID without it. */
+                "X-CSRF-Token": components["parameters"]["CsrfToken"];
+            };
+            path: {
+                orgId: components["parameters"]["OrgId"];
+                locationId: components["parameters"]["LocationId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateGiftCardShopRequest"];
+            };
+        };
+        responses: {
+            /** @description The switch */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GiftCardShopSettings"];
+                };
+            };
+            /** @description Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED) */
+            400: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description No valid session (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description FORBIDDEN (without giftcard.manage), CSRF_INVALID or TRIAL_READ_ONLY */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Location or card outside the caller’s scope, or unknown (NOT_FOUND) */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description STALE_VERSION, IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS */
+            409: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description VALIDATION_FAILED */
+            422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    refundGiftCard: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every mutation (400 IDEMPOTENCY_KEY_REQUIRED without it). Since block B15 the first successful answer is stored for 24 hours per caller and key and replayed (header Idempotent-Replayed: true); the same key with another request is 409 IDEMPOTENCY_MISMATCH, a repeat while the first runs 409 IDEMPOTENCY_IN_PROGRESS. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /** @description CSRF token of the session (from the last SessionResponse or the __Host-guestit_csrf cookie). 403 CSRF_INVALID without it. */
+                "X-CSRF-Token": components["parameters"]["CsrfToken"];
+            };
+            path: {
+                orgId: components["parameters"]["OrgId"];
+                locationId: components["parameters"]["LocationId"];
+                giftCardId: components["parameters"]["GiftCardId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RefundGiftCardRequest"];
+            };
+        };
+        responses: {
+            /** @description The card, cancelled */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GiftCardDetail"];
+                };
+            };
+            /** @description Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED) */
+            400: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description No valid session (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description FORBIDDEN (without giftcard.adjust), CSRF_INVALID or TRIAL_READ_ONLY */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Location or card outside the caller’s scope, or unknown (NOT_FOUND) */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description STALE_VERSION, GIFT_CARD_NOT_ONLINE (not bought online, or sold at another location), GIFT_CARD_NOT_ACTIVE, GIFT_CARD_REFUND_USED (redeemed or reserved), GIFT_CARD_REFUND_PERIOD_OVER, GIFT_CARD_REFUND_UNAVAILABLE (refund in the provider’s admin, then cancel the card), IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS */
+            409: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description VALIDATION_FAILED */
+            422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description The provider refused or failed the refund (GIFT_CARD_REFUND_FAILED); nothing changed */
+            502: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description No payment provider is configured (PAYMENTS_UNAVAILABLE) */
+            503: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
                     [name: string]: unknown;

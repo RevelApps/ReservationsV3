@@ -49,6 +49,14 @@ export type GiftCardStatus = z.infer<typeof GiftCardStatus>;
 export const GiftCardPaymentMethod = z.enum(['till', 'card', 'cash', 'invoice', 'other']);
 export type GiftCardPaymentMethod = z.infer<typeof GiftCardPaymentMethod>;
 
+/**
+ * How a sold card was paid: a counter label, or `online` for a card the
+ * online shop issued after the payment provider reported the order paid
+ * (FEAT-025 P2; ADR 0020, Proposed). Staff never choose `online`.
+ */
+export const GiftCardPaidWith = z.enum([...GiftCardPaymentMethod.options, 'online']);
+export type GiftCardPaidWith = z.infer<typeof GiftCardPaidWith>;
+
 export const GiftCardEntryKind = z.enum(['issue', 'redeem', 'reverse', 'extend', 'expire', 'cancel']);
 export type GiftCardEntryKind = z.infer<typeof GiftCardEntryKind>;
 
@@ -262,7 +270,7 @@ export const GiftCardDetail = GiftCard.extend({
   message: z.string().nullable(),
   packageGuests: z.int().nullable(),
   packageIncludes: z.string().nullable(),
-  paymentMethod: GiftCardPaymentMethod,
+  paymentMethod: GiftCardPaidWith,
   entries: z.array(GiftCardEntry),
   /** Slice 3: the reservations it is reserved for or noted on, at this location. */
   claims: z.array(GiftCardClaim),

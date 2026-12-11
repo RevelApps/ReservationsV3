@@ -15,6 +15,7 @@ import {
   autoCheckout,
   releaseExpiredHolds,
   giftCardSweep,
+  giftCardOrderSweep,
   checkOutDueReservations,
   purgeIdempotency,
   dispatchDueNotifications,
@@ -156,6 +157,7 @@ export async function startTestWorker(
       autoCheckout: () => autoCheckout(db, now(), logger, checkOutDueReservations),
       holdExpiry: () => releaseExpiredHolds(db, now(), logger),
       giftCardSweep: () => giftCardSweep(db, queue, now(), logger),
+      giftCardOrderSweep: () => giftCardOrderSweep(db, queue, now(), logger),
       idempotencyPurge: () => purgeIdempotency(db, { delete: false }, now(), logger),
       notificationSend: (payload, context) =>
         notifications.deliver(context.scope!, payload.notificationId, context.attempt),

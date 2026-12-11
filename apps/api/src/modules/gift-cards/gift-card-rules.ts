@@ -18,6 +18,45 @@ export function checkSaleMessage(messageEnabled: boolean, message: string | null
   );
 }
 
+/** What the value of a sale depends on: the product's kind, amounts, free range and package price. */
+export interface SaleProduct {
+  kind: 'gift_card' | 'package';
+  amountsCents: number[];
+  customMinCents: number | null;
+  customMaxCents: number | null;
+  priceCents: number | null;
+}
+
+/**
+ * The value of a sale, computed by the server from the product (FEAT-025;
+ * the online shop, P2, never trusts a price from the browser): a gift card
+ * amount on offer — fixed or within the free range — or the package price. A
+ * package takes no amount, or exactly its price.
+ */
+export function saleValue(product: SaleProduct, amount: number | undefined): number {
+  const notOffered = () =>
+    new ApiError(
+      HttpStatus.UNPROCESSABLE_ENTITY,
+      'validation',
+      'GIFT_CARD_AMOUNT_NOT_OFFERED',
+      'This amount is not offered for this gift card.',
+      [{ field: 'amountCents', code: 'GIFT_CARD_AMOUNT_NOT_OFFERED' }],
+    );
+  if (product.kind === 'package') {
+    if (amount !== undefined && amount !== product.priceCents) throw notOffered();
+    return product.priceCents!;
+  }
+  if (amount === undefined) throw ApiError.validation([{ field: 'amountCents', code: 'required' }]);
+  const fixed = product.amountsCents.includes(amount);
+  const free =
+    product.customMinCents !== null &&
+    product.customMaxCents !== null &&
+    amount >= product.customMinCents &&
+    amount <= product.customMaxCents;
+  if (!fixed && !free) throw notOffered();
+  return amount;
+}
+
 /** Voucher design (DR-171 e): HQ has no image store, so a shared product (no location) has no image. */
 export function checkSharedImage(locationId: string | null, designImageId: string | null | undefined): void {
   if (locationId !== null || !designImageId) return;

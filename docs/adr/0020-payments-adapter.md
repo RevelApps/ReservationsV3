@@ -1,0 +1,112 @@
+# 0020 — Payments adapter for gift card sales (FEAT-025 P2)
+
+- **Status:** Proposed
+- **Date:** 2026-12-11
+- **Owner:** product owner
+- **Affects:** FEAT-025 P2 (online shop); modules `gift-cards`, new `payments` and `gift-card-shop`; jobs `gift_card_order.sweep` and `gift_card_order.settle`; decision B19
+
+## Context
+Decision B19 keeps real online payments out of V1: the system is deposit-ready
+in its data model, but no money moves through Guestit. FEAT-025 P2 asks for an
+online shop where guests buy a gift card or package and receive it at once
+(DR-164: payments through PAY.). The product owner asked on 2026-12-11 to build
+P2 now (DR-171 b), against a simulated provider, so that only a real merchant
+account and keys remain.
+
+PAY. (connect.pay.nl), as read on developer.pay.nl on 2026-12-11:
+
+- `POST https://connect.pay.nl/v1/orders` creates an order. HTTP Basic
+  authentication with the sales location id (`SL-…`) and its secret (or an
+  `AT-…` token code and API token). Body: `serviceId`, `amount {value (cents),
+  currency}`, `description` (at most 32 characters), `reference`, `returnUrl`,
+  `exchangeUrl`, optional `expire`. Answer: `id`, `orderId`, `status {code,
+  action}`, `links.redirect` (the checkout page) and `links.status`.
+- `GET https://connect.pay.nl/v1/orders/{id}/status` reads the status.
+- PAY. calls the `exchangeUrl` when the status changes. The public
+  documentation does not describe how that call is signed. Historically PAY.
+  stops retrying when the answer body starts with `TRUE`.
+- A refund endpoint for these orders is not described in a way we could rely
+  on.
+
+## Decision
+Decision B19 is lifted **for the sale of gift cards and packages only**, behind an
+adapter and a production switch:
+
+1. **A `PaymentProvider` port** (`createCheckout`, `status`, `refund`) in a new
+   `payments` module, one adapter per provider: `simulated` (development, tests
+   and demonstrations; never takes money) and `paynl` (PAY.'s order API over
+   `fetch`; no new dependency). Only the `payments` and `gift-card-shop`
+   modules may hold payment code; the decision B19 test scans every other module.
+2. **The server decides.** An order is a row (`gift_card_order`) created with
+   the amount the server computes from the product; the browser never sends a
+   price. The card is issued only when the provider reports the order paid —
+   through the one issue path of the gift card module, in one transaction with
+   the `issue` ledger entry, the `gift_card.sell` audit row (system actor,
+   payment label `online`), the voucher e-mail job and the order's change to
+   `issued`, under a row lock on the order (exactly once).
+3. **A callback is a hint, never proof.** The exchange endpoint reads only an
+   order id, looks the order up, asks the provider for the status with the id
+   we stored, and only then acts; it answers `TRUE|received` in every case (no
+   existence leak). The return page settles an unfinished order the same way.
+   A sweep (`gift_card_order.sweep`, every five minutes) queues a settle job
+   (`gift_card_order.settle`, run by the api, which holds the provider) for
+   every unfinished order older than two minutes; an unpaid order expires an
+   hour after it was placed, plus 15 minutes of grace. A later "paid" from the
+   provider still issues the card (the provider is the source of truth for the
+   money).
+4. **Off until accepted.** Guests can buy only when every switch is on: this
+   ADR accepted, `PAYMENTS_PROVIDER=paynl` with `PAYNL_SERVICE_ID` and
+   `PAYNL_SECRET`, `GIFT_CARD_SHOP_LIVE=true` (production), the location's own
+   shop switch (`gift_card_shop.enabled`), the gift card code key and
+   `ENCRYPTION_KEY`, and a restaurant that takes online sales. The simulated
+   provider is refused when `NODE_ENV=production` (by the configuration and by
+   the adapter itself).
+5. **Refunds** within the withdrawal period of 14 days are started by staff
+   (`giftcard.adjust`) on an unused, active card of a paid order of their own
+   location. The provider's refund is asked while the card and the order are
+   locked; on success the card is cancelled through the existing cancel ledger
+   path and the order set `refunded`, in the same transaction. **The PAY.
+   adapter answers "not available"** (no reliable refund endpoint was found):
+   nothing changes, the screen explains `GIFT_CARD_REFUND_UNAVAILABLE` — refund
+   in the PAY. admin, then cancel the card. Nothing is guessed.
+6. **Card data never touches Guestit**: the guest pays on the provider's page.
+   No card number, IBAN or provider token is stored; only the provider's order
+   ids, the amount, the status and timestamps. The return-page token is
+   stored as a SHA-256 hash and sealed under `ENCRYPTION_KEY` (so a repeated
+   request with the same Idempotency-Key answers the same token without the
+   token resting in the idempotency store).
+
+**PAY. status mapping** (by `action`, then by `code`). Confirmed in PAY.'s list
+of statuses: 20, 50 and 90 `PENDING` → open; 100 `PAID` → paid; -80 `EXPIRED`
+→ expired; -90 `CANCEL` → cancelled; -63 `DENIED` and -60 `FAILURE` → failed.
+Mapped by reading, **not confirmed against a live order**: 85 `VERIFY` and 95
+`AUTHORIZE` → open (no money captured yet); -81/-82 `REFUND`, -71
+`CHARGEBACK` → failed for an order that was never issued. Anything unknown
+stays open: it neither issues nor closes an order, and the order's own expiry
+ends it.
+
+## Alternatives considered
+| Alternative | Why not chosen |
+|---|---|
+| Keep decision B19 and sell only at the counter (P1) | The product owner asked for the online shop (DR-164, DR-171 b) |
+| Trust the exchange payload's status | The signing scheme is not documented publicly; re-reading the status costs one call and removes the forgery risk |
+| A provider SDK as dependency | Not needed for two calls over HTTPS; every dependency needs approval |
+| Issue the card at checkout and cancel it if unpaid | A code would exist before payment; issuing on payment keeps the ledger clean |
+| Call PAY.'s older refund API from the adapter | Not documented for these orders in a way we could verify; a wrong call could refund twice or not at all. Revisit with the merchant account |
+| The shop switch as a column on the location or a product | A location row has no gift card settings; a product is the wrong level. A small `gift_card_shop` table, one row per location (no row = off) |
+
+## Consequences
+**Positive:** guests buy and receive vouchers without staff; the adapter is
+ready for deposits later (the post-launch item of decision B19) and for a second provider.
+**Negative or cost:** a payments module to secure and test; a PAY. merchant
+account, keys and a reachable exchange address per environment; VAT on
+vouchers and the Guestit fee (DR-164) are still open and must be settled
+before the first live sale. The provider's refund is asked inside the
+database transaction: if the refund succeeds and the commit then fails, the
+money is back but the card is still active — staff see the card unchanged and
+cancel it by hand (logged). With PAY. this cannot happen yet, because its
+adapter refunds nothing. The simulated provider keeps its outcomes in memory:
+after a restart an unfinished simulated order stays open until it expires.
+**What this blocks or enforces:** no live sale before this ADR is accepted and
+the production switch is set; the simulated provider can never run in
+production; an issued order never changes again through a provider status.

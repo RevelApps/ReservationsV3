@@ -28,6 +28,17 @@ import {
   UpdateReservationRequest,
   voucherTokenFromInput,
 } from './index.ts';
+import { GiftCardPaidWith, GiftCardPaymentMethod } from './gift-cards/gift-cards.ts';
+import {
+  CreateGiftCardOrderRequest,
+  GIFT_CARD_ORDER_TOKEN_PATTERN,
+  GIFT_CARD_SHOP,
+  PublicGiftCardOrder,
+  PublicGiftCardOrderStatus,
+  RefundGiftCardRequest,
+  SimulateGiftCardPaymentRequest,
+  UpdateGiftCardShopRequest,
+} from './gift-cards/shop.ts';
 import { buildOpenApiDocument } from './openapi/registry.ts';
 import { ManageView, PublicLocation } from './public/public-booking.ts';
 import { ReservationQuery } from './reservations/reservation.ts';
@@ -150,6 +161,7 @@ describe('contracts smoke', () => {
       '/orgs/{orgId}/locations/{locationId}/gift-card-products',
       '/orgs/{orgId}/locations/{locationId}/gift-card-products/{productId}',
       '/orgs/{orgId}/locations/{locationId}/gift-card-products/{productId}/archive',
+      '/orgs/{orgId}/locations/{locationId}/gift-card-shop',
       '/orgs/{orgId}/locations/{locationId}/gift-cards',
       '/orgs/{orgId}/locations/{locationId}/gift-cards/lookup',
       '/orgs/{orgId}/locations/{locationId}/gift-cards/{giftCardId}',
@@ -157,6 +169,7 @@ describe('contracts smoke', () => {
       '/orgs/{orgId}/locations/{locationId}/gift-cards/{giftCardId}/claims/{claimId}/release',
       '/orgs/{orgId}/locations/{locationId}/gift-cards/{giftCardId}/extend',
       '/orgs/{orgId}/locations/{locationId}/gift-cards/{giftCardId}/redemptions',
+      '/orgs/{orgId}/locations/{locationId}/gift-cards/{giftCardId}/refund',
       '/orgs/{orgId}/locations/{locationId}/gift-cards/{giftCardId}/reversals',
       '/orgs/{orgId}/locations/{locationId}/gift-cards/{giftCardId}/voucher-email',
       '/orgs/{orgId}/locations/{locationId}/gift-cards/{giftCardId}/voucher.pdf',
@@ -300,6 +313,11 @@ describe('contracts smoke', () => {
       '/public/book/{slug}/menus/{menuId}',
       '/public/book/{slug}/reservations',
       '/public/frame-policy/{slug}',
+      '/public/payments/paynl/exchange',
+      '/public/shop/{slug}',
+      '/public/shop/{slug}/orders',
+      '/public/shop/{slug}/orders/{orderToken}',
+      '/public/shop/{slug}/orders/{orderToken}/simulate',
       '/public/vouchers/{token}',
       '/public/vouchers/{token}/image',
       '/public/vouchers/{token}/qr.png',
@@ -343,12 +361,15 @@ describe('contracts smoke', () => {
         // Auth routes take no Idempotency-Key (register DR-42), nor do the sign-up routes (block B28a; ADR 0017).
         // Nor the signed intakes (blocks B35, B36): the event id makes a repeated delivery harmless.
         // Nor the browser's error relay (block B26, DR-108 c): it changes no data.
+        // Nor the payment provider's exchange call (FEAT-025 P2; ADR 0020): the status is asked from the provider
+        // and the order's state makes a repeat harmless.
         if (
           method !== 'get' &&
           !path.startsWith('/auth/') &&
           !path.startsWith('/onboarding/') &&
           !path.startsWith('/integrations/') &&
-          path !== '/monitoring/envelope'
+          path !== '/monitoring/envelope' &&
+          path !== '/public/payments/paynl/exchange'
         )
           expect(params, `${method} ${path}`).toContain('IdempotencyKey');
         else expect(params, `${method} ${path}`).not.toContain('IdempotencyKey');
@@ -388,6 +409,10 @@ describe('contracts smoke', () => {
       '/integrations/messaging/{provider}/webhook',
       // The browser's error relay (block B26, DR-108 c): public, changes no data.
       '/monitoring/envelope',
+      // The online shop and the payment provider's exchange call (FEAT-025 P2; ADR 0020).
+      '/public/shop/{slug}/orders',
+      '/public/shop/{slug}/orders/{orderToken}/simulate',
+      '/public/payments/paynl/exchange',
     ];
     for (const [path, item] of Object.entries(doc.paths ?? {})) {
       for (const [method, operation] of Object.entries(item as Record<string, Record<string, unknown>>)) {
@@ -722,5 +747,42 @@ describe('contracts smoke', () => {
     expect(voucherTokenFromInput(`https://book.guestit.nl/bon/${token.slice(1)}`)).toBeNull();
     expect(voucherTokenFromInput(`https://book.guestit.nl/manage/${token}`)).toBeNull();
     expect(voucherTokenFromInput('')).toBeNull();
+  });
+
+  it('the online shop: the browser names a choice, never a price; terms are required; the token opens the status only (FEAT-025 P2)', () => {
+    const order = {
+      productId: '0190a0a0-0000-7000-8000-000000000001',
+      amountCents: 2500,
+      buyerName: 'A. Guest',
+      buyerEmail: 'guest@example.com',
+      termsAccepted: true,
+    };
+    expect(CreateGiftCardOrderRequest.parse(order)).toMatchObject({ recipientName: null, message: null });
+    // Server-owned fields and a price are refused (strict body).
+    for (const extra of [{ priceCents: 1 }, { status: 'paid' }, { currency: 'EUR' }, { paymentMethod: 'online' }]) {
+      expect(CreateGiftCardOrderRequest.safeParse({ ...order, ...extra }).success, JSON.stringify(extra)).toBe(false);
+    }
+    expect(CreateGiftCardOrderRequest.safeParse({ ...order, termsAccepted: false }).success).toBe(false);
+    const { termsAccepted: _terms, ...withoutTerms } = order;
+    expect(CreateGiftCardOrderRequest.safeParse(withoutTerms).success).toBe(false);
+    expect(CreateGiftCardOrderRequest.safeParse({ ...order, amountCents: 0 }).success).toBe(false);
+    expect(CreateGiftCardOrderRequest.safeParse({ ...order, buyerEmail: 'not-an-address' }).success).toBe(false);
+
+    expect(GIFT_CARD_ORDER_TOKEN_PATTERN.test('a'.repeat(43))).toBe(true);
+    expect(GIFT_CARD_ORDER_TOKEN_PATTERN.test('a'.repeat(42))).toBe(false);
+    expect(GIFT_CARD_ORDER_TOKEN_PATTERN.test(`${'a'.repeat(42)}+`)).toBe(false);
+    expect(GIFT_CARD_SHOP).toMatchObject({ withdrawalDays: 14, orderMinutes: 60, descriptionMax: 32 });
+
+    // The return page never says refunded, and never carries a code or a full address.
+    expect(PublicGiftCardOrderStatus.options).not.toContain('refunded');
+    expect(Object.keys(PublicGiftCardOrder.shape)).not.toContain('code');
+    expect(Object.keys(PublicGiftCardOrder.shape)).not.toContain('buyerEmail');
+    expect(SimulateGiftCardPaymentRequest.safeParse({ outcome: 'expired' }).success).toBe(false);
+    expect(UpdateGiftCardShopRequest.parse({ enabled: true, version: 0 })).toEqual({ enabled: true, version: 0 });
+    expect(RefundGiftCardRequest.safeParse({ reason: 'withdrawal', version: 0 }).success).toBe(false);
+
+    // Staff never choose online; a card can be labelled online once the shop issued it.
+    expect(GiftCardPaymentMethod.options).not.toContain('online');
+    expect(GiftCardPaidWith.options).toContain('online');
   });
 });

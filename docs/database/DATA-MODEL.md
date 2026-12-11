@@ -1270,6 +1270,24 @@ carry `organisation_id` and row-level security.
   foreign key ON DELETE SET NULL; a check keeps it null on a shared product, `location_id`
   null) and `message_enabled` (default on: whether a sale may carry a message). The design is
   read from the product when a voucher is shown, not frozen on the card.
+- Online shop (migration `20270101010000_gift_card_shop.sql`; FEAT-025 P2, ADR 0020
+  **Proposed**, DR-171 b): `gift_card_shop` — one row per location (`location_id` primary key),
+  `enabled` (default off; no row = off), `version`, `updated_by`; the location's own shop switch
+  (a small table: no gift card settings row exists, and a product is the wrong level).
+  `gift_card_order` — a guest's order: `product_id`, `kind`, `product_name`, `amount_cents`
+  (computed by the server from the product), `currency`, buyer name and e-mail, recipient,
+  message, `language`, `provider` (`simulated | paynl`), `provider_order_id` (unique per
+  provider) and `provider_payment_id` (PAY.'s second reference), `status`
+  (`open | paid | issued | cancelled | expired | failed | refunded`), `gift_card_id` (unique; set
+  exactly when issued or refunded, by a check), `return_token_hash` (SHA-256 of the return
+  page's token, unique) and `return_token_sealed` (AES-256-GCM under `ENCRYPTION_KEY`, bound to
+  the order, for an idempotent repeat), `expires_at` (one hour), `paid_at`, `refunded_at`,
+  `version`. No card number, IBAN or provider token is stored. `gift_card.payment_method` gains
+  `online` (a card the shop issued). `app_resolve_gift_card_order(provider, reference)` and
+  `app_gift_card_orders_due(now)` (SECURITY DEFINER, ids only) serve the exchange call and the
+  order sweep before any tenant context. Both tables: row-level security like the gift card
+  tables, no DELETE grant. `public_request.kind` gains `shop_view`, `shop_order`,
+  `shop_status` and `payment_exchange`.
 
 ### Feature entities (defined in their specifications)
 ReservationType (FEAT-003 P1; built in block B29, above) · ReservationAttachment with scan state and object

@@ -10,6 +10,7 @@ import {
   releaseExpiredHolds,
   checkOutDueReservations,
   giftCardSweep,
+  giftCardOrderSweep,
   guestRetention,
   guestRetentionFromEnv,
   idempotencyPurgeFromEnv,
@@ -132,6 +133,7 @@ export class JobRunner implements OnApplicationBootstrap, OnApplicationShutdown 
       autoCheckout: () => autoCheckout(db, new Date(), this.logger, checkOutDueReservations),
       holdExpiry: () => releaseExpiredHolds(db, new Date(), this.logger),
       giftCardSweep: () => giftCardSweep(db, queue, new Date(), this.logger),
+      giftCardOrderSweep: () => giftCardOrderSweep(db, queue, new Date(), this.logger),
       idempotencyPurge: () => purgeIdempotency(db, idempotencyPurgeConfig, new Date(), this.logger),
       notificationSend: (payload, context) =>
         notifications.deliver(context.scope!, payload.notificationId, context.attempt),

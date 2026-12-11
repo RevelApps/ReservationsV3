@@ -113,6 +113,12 @@ of an import need `import.execute`; a commit that carries out a merge planned
 in the dry run needs `guest.merge` as well (otherwise `403`, nothing starts).
 The rollback needs a reason and reverts only what no person changed since the
 import (ADR 0006).
+*Since FEAT-025 P2 (ADR 0020, Proposed):* the location's online shop switch is
+read with `giftcard.read` and changed with `giftcard.manage`; refunding a card
+bought online is `giftcard.adjust` (like a cancellation). No new permission. The
+public shop routes and the payment provider's exchange call need no session;
+they are scoped by the booking page's slug or by the order the provider names.
+
 *Since FEAT-025 (register DR-164):* gift cards and packages. `giftcard.read`
 shows the sold cards, their balance and ledger; `giftcard.sell` records a sale
 at the counter (no money moves through Guestit, decision B19), and sends the

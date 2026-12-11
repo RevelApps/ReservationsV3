@@ -10,6 +10,7 @@ export * from './links/links.ts';
 export * from './crypto/sealed.ts';
 export * from './gift-cards/voucher.ts';
 export * from './gift-cards/sweep.ts';
+export * from './gift-cards/order-sweep.ts';
 export * from './jobs/catalogue.ts';
 export * from './jobs/boss.ts';
 export * from './jobs/queue.ts';

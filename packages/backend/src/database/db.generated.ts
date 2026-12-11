@@ -424,6 +424,35 @@ export interface GiftCardEntry {
   seq: number;
 }
 
+export interface GiftCardOrder {
+  amount_cents: number;
+  buyer_email: string;
+  buyer_name: string;
+  created_at: Timestamp;
+  currency: string;
+  expires_at: Timestamp;
+  gift_card_id: string | null;
+  id: Generated<string>;
+  kind: string;
+  language: string;
+  location_id: string;
+  message: string | null;
+  organisation_id: string;
+  paid_at: Timestamp | null;
+  product_id: string;
+  product_name: string;
+  provider: string;
+  provider_order_id: string | null;
+  provider_payment_id: string | null;
+  recipient_name: string | null;
+  refunded_at: Timestamp | null;
+  return_token_hash: Buffer;
+  return_token_sealed: string;
+  status: Generated<string>;
+  updated_at: Timestamp;
+  version: Generated<number>;
+}
+
 export interface GiftCardProduct {
   active: Generated<boolean>;
   amounts_cents: Generated<number[]>;
@@ -459,6 +488,16 @@ export interface GiftCardProduct {
   reservation_type_id: string | null;
   updated_at: Generated<Timestamp>;
   validity_months: number;
+  version: Generated<number>;
+}
+
+export interface GiftCardShop {
+  created_at: Timestamp;
+  enabled: Generated<boolean>;
+  location_id: string;
+  organisation_id: string;
+  updated_at: Timestamp;
+  updated_by: string | null;
   version: Generated<number>;
 }
 
@@ -2003,7 +2042,9 @@ export interface DB {
   floor_table: FloorTable;
   gift_card: GiftCard;
   gift_card_entry: GiftCardEntry;
+  gift_card_order: GiftCardOrder;
   gift_card_product: GiftCardProduct;
+  gift_card_shop: GiftCardShop;
   google_integration: GoogleIntegration;
   guest: Guest;
   guest_location_data: GuestLocationData;

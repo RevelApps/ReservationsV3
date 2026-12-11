@@ -34,7 +34,12 @@ export type PublicKind =
   | 'voucher_view'
   /** FEAT-025 slice 3: the widget's code check, and a code that matched nothing (counted per IP). */
   | 'gift_card_check'
-  | 'gift_card_miss';
+  | 'gift_card_miss'
+  /** FEAT-025 P2 (ADR 0020): the online shop page, an order, the return page, and the provider's exchange call. */
+  | 'shop_view'
+  | 'shop_order'
+  | 'shop_status'
+  | 'payment_exchange';
 
 export const PUBLIC_LIMITS = {
   windowMs: 10 * 60_000,
@@ -50,14 +55,22 @@ export const PUBLIC_LIMITS = {
     voucher_view: 60,
     gift_card_check: 20,
     gift_card_miss: 5,
+    shop_view: 120,
+    shop_order: 20,
+    shop_status: 120,
+    payment_exchange: 600,
   } as Record<PublicKind, number>,
-  perLocation: { hold: 600, reservation: 300, gift_card_check: 300 } as Partial<Record<PublicKind, number>>,
+  perLocation: { hold: 600, reservation: 300, gift_card_check: 300, shop_order: 300 } as Partial<
+    Record<PublicKind, number>
+  >,
   /** Holds and bookings from one IP in the window before a captcha is asked. */
   captchaAfter: 5,
   /** Bookings at one location in the window before every booker there is asked. */
   locationCaptchaAfter: 150,
   /** Sign-ups from one IP in the window before a captcha is asked (block B28a; register DR-81). */
   signupCaptchaAfter: 3,
+  /** Shop orders from one IP in the window before a captcha is asked (FEAT-025 P2). */
+  shopOrderCaptchaAfter: 5,
 } as const;
 
 const WRITES: readonly PublicKind[] = ['hold', 'reservation'];
@@ -152,6 +165,8 @@ export class PublicAbuseGuard {
     let suspicious: boolean;
     if (kind === 'signup') {
       suspicious = (await this.count(['signup'], since, { ip })) > PUBLIC_LIMITS.signupCaptchaAfter;
+    } else if (kind === 'shop_order') {
+      suspicious = (await this.count(['shop_order'], since, { ip })) > PUBLIC_LIMITS.shopOrderCaptchaAfter;
     } else {
       if (!WRITES.includes(kind)) return;
       const fromIp = await this.count(WRITES, since, { ip });

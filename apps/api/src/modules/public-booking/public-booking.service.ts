@@ -638,8 +638,11 @@ function publicExperience(reservation: Reservation): PublicExperience | null {
   };
 }
 
-/** Block B28b (DR-83 a): a restaurant whose trial ended its grace period takes no new online bookings. */
-async function bookingClosed(trx: Transaction<DB>, organisationId: string): Promise<boolean> {
+/**
+ * Block B28b (DR-83 a): a restaurant whose trial ended its grace period takes no new online bookings. The
+ * gift card shop (FEAT-025 P2) asks the same before it takes an order.
+ */
+export async function bookingClosed(trx: Transaction<DB>, organisationId: string): Promise<boolean> {
   const { rows } = await sql<{ closed: boolean }>`
     SELECT app_trial_read_only(${organisationId}::uuid) AS closed`.execute(trx);
   return rows[0]?.closed === true;

@@ -119,6 +119,32 @@ export const JOBS = {
     policy: 'stately',
     schedule: '*/10 * * * *',
   }),
+  /**
+   * FEAT-025 P2 (ADR 0020, Proposed): finds the online shop's unfinished orders (open, or paid without a
+   * card) older than two minutes and queues one `gift_card_order.settle` per order, so a missed exchange call
+   * is caught and an unpaid order expires. Never touches an issued order. Idempotent.
+   */
+  giftCardOrderSweep: define({
+    name: 'gift_card_order.sweep',
+    scope: 'platform',
+    payload: z.strictObject({}),
+    retry: { retryLimit: 2, retryDelay: 30, retryDelayMax: 120, expireInSeconds: 240 },
+    policy: 'stately',
+    schedule: '*/5 * * * *',
+  }),
+  /**
+   * FEAT-025 P2: settles one shop order — asks the payment provider for its status and issues the card at most
+   * once, or marks the order cancelled, expired or failed. Runs in the api, which holds the provider and the
+   * one issue path. Singleton per order.
+   */
+  giftCardOrderSettle: define({
+    name: 'gift_card_order.settle',
+    scope: 'tenant',
+    payload: z.strictObject({ orderId: z.uuid() }),
+    retry: { retryLimit: 3, retryDelay: 60, retryDelayMax: 600, expireInSeconds: 120 },
+    policy: 'stately',
+    process: 'api',
+  }),
   /** Keeps audit partitions three months ahead. */
   auditPartitions: define({
     name: 'audit.partitions',

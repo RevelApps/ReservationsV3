@@ -106,6 +106,7 @@ describe('route scan (blocks B04–B16)', () => {
       'GET /orgs/:orgId/locations/:locationId/day-summary',
       'GET /orgs/:orgId/locations/:locationId/floor',
       'GET /orgs/:orgId/locations/:locationId/gift-card-products',
+      'GET /orgs/:orgId/locations/:locationId/gift-card-shop',
       'GET /orgs/:orgId/locations/:locationId/gift-cards',
       'GET /orgs/:orgId/locations/:locationId/gift-cards/:giftCardId',
       'GET /orgs/:orgId/locations/:locationId/gift-cards/:giftCardId/voucher.pdf',
@@ -180,6 +181,8 @@ describe('route scan (blocks B04–B16)', () => {
       'GET /public/book/:slug/images/:assetId',
       'GET /public/book/:slug/menus/:menuId',
       'GET /public/frame-policy/:slug',
+      'GET /public/shop/:slug',
+      'GET /public/shop/:slug/orders/:orderToken',
       'GET /public/vouchers/:token',
       'GET /public/vouchers/:token/image',
       'GET /public/vouchers/:token/qr.png',
@@ -245,6 +248,7 @@ describe('route scan (blocks B04–B16)', () => {
       'POST /orgs/:orgId/locations/:locationId/gift-cards/:giftCardId/claims/:claimId/release',
       'POST /orgs/:orgId/locations/:locationId/gift-cards/:giftCardId/extend',
       'POST /orgs/:orgId/locations/:locationId/gift-cards/:giftCardId/redemptions',
+      'POST /orgs/:orgId/locations/:locationId/gift-cards/:giftCardId/refund',
       'POST /orgs/:orgId/locations/:locationId/gift-cards/:giftCardId/reversals',
       'POST /orgs/:orgId/locations/:locationId/gift-cards/:giftCardId/voucher-email',
       'POST /orgs/:orgId/locations/:locationId/gift-cards/lookup',
@@ -310,6 +314,9 @@ describe('route scan (blocks B04–B16)', () => {
       'POST /public/book/:slug/gift-card-check',
       'POST /public/book/:slug/holds',
       'POST /public/book/:slug/reservations',
+      'POST /public/payments/paynl/exchange',
+      'POST /public/shop/:slug/orders',
+      'POST /public/shop/:slug/orders/:orderToken/simulate',
       'PUT /auth/locale',
       'PUT /auth/password',
       'PUT /auth/pin',
@@ -320,6 +327,7 @@ describe('route scan (blocks B04–B16)', () => {
       'PUT /orgs/:orgId/locations/:locationId/booking-experiences/:experienceId',
       'PUT /orgs/:orgId/locations/:locationId/capacity-settings',
       'PUT /orgs/:orgId/locations/:locationId/gift-card-products/:productId',
+      'PUT /orgs/:orgId/locations/:locationId/gift-card-shop',
       'PUT /orgs/:orgId/locations/:locationId/menus/:menuId',
       'PUT /orgs/:orgId/locations/:locationId/menus/order',
       'PUT /orgs/:orgId/locations/:locationId/notification-templates/:key/:locale',
@@ -360,7 +368,7 @@ describe('route scan (blocks B04–B16)', () => {
     expect(undeclared).toEqual([]);
   });
 
-  it('only health checks, the browser configuration and error relay (block B26), the sign-in routes that precede a session, the public booking and manage routes (with the widget images and the embed frame policy, FEAT-021, and the guest change, FEAT-022; the menu files, FEAT-024) and the sign-up routes are public', async () => {
+  it('only health checks, the browser configuration and error relay (block B26), the sign-in routes that precede a session, the public booking and manage routes (with the widget images and the embed frame policy, FEAT-021, and the guest change, FEAT-022; the menu files, FEAT-024; the gift card shop and the payment provider’s exchange call, FEAT-025 P2) and the sign-up routes are public', async () => {
     const open = (await routes()).filter((r) => r.rule?.kind === 'public').map((r) => r.route);
     expect(open.sort()).toEqual([
       'GET /client-config',
@@ -378,6 +386,8 @@ describe('route scan (blocks B04–B16)', () => {
       'GET /public/book/:slug/images/:assetId',
       'GET /public/book/:slug/menus/:menuId',
       'GET /public/frame-policy/:slug',
+      'GET /public/shop/:slug',
+      'GET /public/shop/:slug/orders/:orderToken',
       'GET /public/vouchers/:token',
       'GET /public/vouchers/:token/image',
       'GET /public/vouchers/:token/qr.png',
@@ -402,6 +412,9 @@ describe('route scan (blocks B04–B16)', () => {
       'POST /public/book/:slug/gift-card-check',
       'POST /public/book/:slug/holds',
       'POST /public/book/:slug/reservations',
+      'POST /public/payments/paynl/exchange',
+      'POST /public/shop/:slug/orders',
+      'POST /public/shop/:slug/orders/:orderToken/simulate',
     ]);
   });
 

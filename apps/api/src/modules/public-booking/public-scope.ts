@@ -214,6 +214,28 @@ export class VoucherTokenGuard extends PublicGuardBase {
   }
 }
 
+/**
+ * The payment provider's exchange call (FEAT-025 P2; ADR 0020): server to
+ * server, no slug and no token. Only rate limited per IP here; the order is
+ * looked up and its status asked from the provider in the service. No
+ * idempotency caller is attached: a repeat is harmless by the order's state.
+ */
+@Injectable()
+export class PaymentExchangeGuard extends PublicGuardBase {
+  constructor(
+    @Inject(Reflector) reflector: Reflector,
+    @Inject(PublicAbuseGuard) abuse: PublicAbuseGuard,
+    @Inject(PublicScopeResolver) resolver: PublicScopeResolver,
+  ) {
+    super(reflector, abuse, resolver);
+  }
+
+  async canActivate(context: ExecutionContext): Promise<boolean> {
+    await this.admit(context, this.kindOf(context), null);
+    return true;
+  }
+}
+
 /** Controller parameter: the scope a public guard resolved. */
 export const PublicScoped = createParamDecorator(
   (_data: unknown, ctx: ExecutionContext): PublicScope | ManageScope | VoucherScope => {

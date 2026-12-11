@@ -13,7 +13,7 @@ import {
   type GiftCardKind,
   type GiftCardList,
   type GiftCardListQuery,
-  type GiftCardPaymentMethod,
+  type GiftCardPaidWith,
   type GiftCardProduct,
   type GiftCardProductList,
   type GiftCardStatus,
@@ -61,6 +61,7 @@ import {
   encodeCursor,
   likePattern,
   monthOf,
+  saleValue,
 } from './gift-card-rules';
 
 export const GIFT_CARD_SALE_REPLAY = 'gift-card-sale';
@@ -69,7 +70,18 @@ export const GIFT_CARD_SALE_REPLAY = 'gift-card-sale';
 type PublicScope = { organisationId: string; locationId: string };
 
 /** A card row with its current balance (the balance_after of its highest seq). */
-type CardRow = Awaited<ReturnType<ReturnType<GiftCardsService['cardRows']>['executeTakeFirstOrThrow']>>;
+export type CardRow = Awaited<ReturnType<ReturnType<GiftCardsService['cardRows']>['executeTakeFirstOrThrow']>>;
+
+/** Who bought a card and how it was paid: what `issueWithin` writes besides the product and the value. */
+export interface IssueSale {
+  buyerName: string;
+  buyerEmail: string | null;
+  recipientName: string | null;
+  message: string | null;
+  paymentMethod: GiftCardPaidWith;
+  /** Left out: the location's default language. */
+  language?: Locale | undefined;
+}
 
 /**
  * Gift cards and packages (FEAT-025 P1; register DR-164). The rules:
@@ -326,83 +338,185 @@ export class GiftCardsService extends ScopedRepository implements IdempotencyRep
   }
 
   sell(scope: TenantContext, body: SellGiftCardRequest, actor: AuditActor): Promise<SoldGiftCard> {
+    this.codesOrUnavailable();
+    return this.inScope(scope, async (trx) => {
+      await ownLocation(trx, scope);
+      const { product, value } = await this.quote(trx, scope, body);
+      return this.issueWithin(
+        trx,
+        scope,
+        product,
+        value,
+        {
+          buyerName: body.buyerName,
+          buyerEmail: body.buyerEmail ?? null,
+          recipientName: body.recipientName ?? null,
+          message: body.message ?? null,
+          paymentMethod: body.paymentMethod,
+          language: body.language,
+        },
+        actor,
+      );
+    });
+  }
+
+  /** Selling and looking up codes work: the code key and the encryption key are configured. */
+  codesAvailable(): boolean {
+    return this.codes !== null;
+  }
+
+  /**
+   * The product on sale here and the value of a sale of it, computed from the
+   * product (never from the caller's price). Shared by the sale at the
+   * counter and the online shop's order (FEAT-025 P2).
+   */
+  async quote(
+    trx: Transaction<DB>,
+    scope: TenantContext,
+    choice: { productId: string; amountCents?: number | undefined; message?: string | null | undefined },
+  ): Promise<{ product: GiftCardProduct; value: number }> {
+    const product = await this.product(trx, scope, choice.productId);
+    if (!product.active) {
+      throw new ApiError(
+        HttpStatus.UNPROCESSABLE_ENTITY,
+        'validation',
+        'GIFT_CARD_PRODUCT_INACTIVE',
+        'This gift card or package is not on sale.',
+        [{ field: 'productId', code: 'GIFT_CARD_PRODUCT_INACTIVE' }],
+      );
+    }
+    const value = saleValue(product, choice.amountCents);
+    checkSaleMessage(product.messageEnabled, choice.message);
+    return { product, value };
+  }
+
+  /**
+   * The product of an order paid online (P2), even when it was archived or
+   * taken off sale after the order: the guest has paid for it.
+   */
+  productForIssue(trx: Transaction<DB>, scope: TenantContext, id: string): Promise<GiftCardProduct> {
+    return this.product(trx, scope, id, { archived: true });
+  }
+
+  /** The selling location's name, currency and default language (404 outside the scope). */
+  sellingLocation(
+    trx: Transaction<DB>,
+    scope: TenantContext,
+  ): Promise<{ zone: string; currency: string; language: Locale; name: string }> {
+    return ownLocation(trx, scope);
+  }
+
+  /** The products on sale at the location: its own active ones and the shared ones (the online shop, P2). */
+  async activeProducts(trx: Transaction<DB>, scope: TenantContext): Promise<GiftCardProduct[]> {
+    const rows = await this.productRows(trx, scope)
+      .where('archived_at', 'is', null)
+      .where('active', '=', true)
+      .execute();
+    return rows.map(toProduct);
+  }
+
+  /**
+   * Whether a card was used (P2's refund rule): redemptions or reversals in its
+   * ledger, and a live claim of a booking at this location.
+   */
+  async usage(
+    trx: Transaction<DB>,
+    scope: TenantContext,
+    cardId: string,
+  ): Promise<{ redemptions: number; reserved: boolean }> {
+    const row = await trx
+      .selectFrom('gift_card_entry')
+      .select(sql<string>`count(*)`.as('n'))
+      .where('organisation_id', '=', scope.organisationId)
+      .where('gift_card_id', '=', cardId)
+      .where('kind', 'in', ['redeem', 'reverse'])
+      .executeTakeFirstOrThrow();
+    const claim = await liveClaim(trx, scope, cardId);
+    return { redemptions: Number(row.n), reserved: claim !== undefined };
+  }
+
+  /**
+   * Issues one card, inside the caller's transaction: the card, its `issue`
+   * entry, the `gift_card.sell` audit row and the voucher e-mail job, all or
+   * nothing (FEAT-025 § 3.3). The one issue path: the sale at the counter and
+   * the online shop (P2, `paymentMethod: online`) both come here. The value
+   * was decided by `quote` (or, for a paid order, when it was ordered).
+   */
+  async issueWithin(
+    trx: Transaction<DB>,
+    scope: TenantContext,
+    product: GiftCardProduct,
+    value: number,
+    sale: IssueSale,
+    actor: AuditActor,
+    auditExtra: Record<string, unknown> = {},
+  ): Promise<SoldGiftCard> {
     const codes = this.codesOrUnavailable();
     const location = locationOf(scope);
-    return this.inScope(scope, async (trx) => {
-      const { zone, language: standard } = await ownLocation(trx, scope);
-      const language = body.language ?? standard;
-      const product = await this.product(trx, scope, body.productId);
-      if (!product.active) {
-        throw new ApiError(
-          HttpStatus.UNPROCESSABLE_ENTITY,
-          'validation',
-          'GIFT_CARD_PRODUCT_INACTIVE',
-          'This gift card or package is not on sale.',
-          [{ field: 'productId', code: 'GIFT_CARD_PRODUCT_INACTIVE' }],
-        );
-      }
-      const value = saleValue(product, body.amountCents);
-      checkSaleMessage(product.messageEnabled, body.message);
-      const now = this.clock.now();
-      const today = await currentBusinessDate(trx, location, zone, now);
-      const code = codes.newCode();
-      // The id is drawn first: the sealed code is bound to it.
-      const { id: cardId } = await sql<{ id: string }>`SELECT app_uuid_v7() AS id`
-        .execute(trx)
-        .then((result) => result.rows[0]!);
-      const token = codes.newToken();
-      const card = await trx
-        .insertInto('gift_card')
-        .values({
-          id: cardId,
-          organisation_id: scope.organisationId,
-          location_id: location,
-          product_id: product.id,
-          kind: product.kind,
-          product_name: product.name,
-          package_guests: product.guests,
-          package_includes: product.includes,
-          currency: product.currency,
-          initial_cents: value,
-          shared: product.shared,
-          code_hmac: codes.hmac(code),
-          code_last4: code.slice(-4),
-          code_sealed: codes.seal(cardId, code),
-          public_token_hash: token.hash,
-          public_token_sealed: codes.seal(voucherLinkBinding(cardId), token.token),
-          language,
-          issued_on: today,
-          expires_on: addMonths(today, product.validityMonths),
-          buyer_name: body.buyerName,
-          buyer_email: body.buyerEmail ?? null,
-          recipient_name: body.recipientName ?? null,
-          message: body.message ?? null,
-          payment_method: body.paymentMethod,
-          created_at: now,
-          created_by: actor.actorId,
-          updated_at: now,
-        })
-        .returning('id')
-        .executeTakeFirstOrThrow();
-      await this.entry(trx, scope, card.id, 1, {
-        kind: 'issue',
-        amount: value,
-        balanceAfter: value,
-        businessDate: today,
-        actor,
-        now,
-      });
-      const detail = await this.detail(trx, scope, await this.card(trx, scope, card.id));
-      await this.write(trx, scope, actor, 'gift_card.sell', 'gift_card', card.id, null, auditView(detail));
-      // FEAT-025 § 3.3: the voucher e-mail, queued in this transaction (notifications never undo a sale).
-      await this.notifications.voucher(
-        trx,
-        { organisationId: scope.organisationId, locationId: location },
-        { giftCardId: card.id, language, email: body.buyerEmail ?? null },
-        now,
-      );
-      return { code: formatGiftCardCode(code), card: detail };
+    const { zone, language: standard } = await ownLocation(trx, scope);
+    const language = sale.language ?? standard;
+    const now = this.clock.now();
+    const today = await currentBusinessDate(trx, location, zone, now);
+    const code = codes.newCode();
+    // The id is drawn first: the sealed code is bound to it.
+    const { id: cardId } = await sql<{ id: string }>`SELECT app_uuid_v7() AS id`
+      .execute(trx)
+      .then((result) => result.rows[0]!);
+    const token = codes.newToken();
+    const card = await trx
+      .insertInto('gift_card')
+      .values({
+        id: cardId,
+        organisation_id: scope.organisationId,
+        location_id: location,
+        product_id: product.id,
+        kind: product.kind,
+        product_name: product.name,
+        package_guests: product.guests,
+        package_includes: product.includes,
+        currency: product.currency,
+        initial_cents: value,
+        shared: product.shared,
+        code_hmac: codes.hmac(code),
+        code_last4: code.slice(-4),
+        code_sealed: codes.seal(cardId, code),
+        public_token_hash: token.hash,
+        public_token_sealed: codes.seal(voucherLinkBinding(cardId), token.token),
+        language,
+        issued_on: today,
+        expires_on: addMonths(today, product.validityMonths),
+        buyer_name: sale.buyerName,
+        buyer_email: sale.buyerEmail,
+        recipient_name: sale.recipientName,
+        message: sale.message,
+        payment_method: sale.paymentMethod,
+        created_at: now,
+        created_by: actor.actorId,
+        updated_at: now,
+      })
+      .returning('id')
+      .executeTakeFirstOrThrow();
+    await this.entry(trx, scope, card.id, 1, {
+      kind: 'issue',
+      amount: value,
+      balanceAfter: value,
+      businessDate: today,
+      actor,
+      now,
     });
+    const detail = await this.detail(trx, scope, await this.card(trx, scope, card.id));
+    await this.write(trx, scope, actor, 'gift_card.sell', 'gift_card', card.id, null, {
+      ...auditView(detail),
+      ...auditExtra,
+    });
+    // FEAT-025 § 3.3: the voucher e-mail, queued in this transaction (notifications never undo a sale).
+    await this.notifications.voucher(
+      trx,
+      { organisationId: scope.organisationId, locationId: location },
+      { giftCardId: card.id, language, email: sale.buyerEmail },
+      now,
+    );
+    return { code: formatGiftCardCode(code), card: detail };
   }
 
   redeem(scope: TenantContext, id: string, body: RedeemGiftCardRequest, actor: AuditActor): Promise<GiftCardDetail> {
@@ -591,32 +705,55 @@ export class GiftCardsService extends ScopedRepository implements IdempotencyRep
   }
 
   cancel(scope: TenantContext, id: string, body: CancelGiftCardRequest, actor: AuditActor): Promise<GiftCardDetail> {
-    const location = locationOf(scope);
     return this.inScope(scope, async (trx) => {
-      const { zone } = await ownLocation(trx, scope);
+      await ownLocation(trx, scope);
       const card = await this.card(trx, scope, id, true);
       if (card.version !== body.version) throw stale('card');
-      if (card.status !== 'active') throw notActive(card.status as GiftCardStatus);
-      const now = this.clock.now();
-      const today = await currentBusinessDate(trx, location, zone, now);
-      const balance = Number(card.balance);
-      await this.entry(trx, scope, id, Number(card.seq) + 1, {
-        kind: 'cancel',
-        amount: -balance,
-        balanceAfter: 0,
-        businessDate: today,
-        reason: body.reason,
-        actor,
-        now,
-      });
-      await this.bump(trx, scope, id, 'cancelled', now);
-      const detail = await this.detail(trx, scope, await this.card(trx, scope, id));
-      await this.write(trx, scope, actor, 'gift_card.cancel', 'gift_card', id, null, {
-        writtenOffCents: balance,
-        reason: body.reason,
-      });
-      return detail;
+      return this.cancelLocked(trx, scope, card, body.reason, actor);
     });
+  }
+
+  /** A card under a row lock, in the caller's transaction (the online refund, P2, checks it before cancelling). */
+  lockedCard(trx: Transaction<DB>, scope: TenantContext, id: string): Promise<CardRow> {
+    return this.card(trx, scope, id, true);
+  }
+
+  /**
+   * Cancels a card the caller has locked: a `cancel` entry writing off the
+   * balance, the status, the audit row. The one cancel path, shared by staff's
+   * cancel and the shop's refund of a card bought online (P2: `gift_card.refund`, with the order).
+   */
+  async cancelLocked(
+    trx: Transaction<DB>,
+    scope: TenantContext,
+    card: CardRow,
+    reason: string,
+    actor: AuditActor,
+    audit: { action: string; extra: Record<string, unknown> } = { action: 'gift_card.cancel', extra: {} },
+  ): Promise<GiftCardDetail> {
+    const location = locationOf(scope);
+    if (card.status !== 'active') throw notActive(card.status as GiftCardStatus);
+    const { zone } = await ownLocation(trx, scope);
+    const now = this.clock.now();
+    const today = await currentBusinessDate(trx, location, zone, now);
+    const balance = Number(card.balance);
+    await this.entry(trx, scope, card.id, Number(card.seq) + 1, {
+      kind: 'cancel',
+      amount: -balance,
+      balanceAfter: 0,
+      businessDate: today,
+      reason,
+      actor,
+      now,
+    });
+    await this.bump(trx, scope, card.id, 'cancelled', now);
+    const detail = await this.detail(trx, scope, await this.card(trx, scope, card.id));
+    await this.write(trx, scope, actor, audit.action, 'gift_card', card.id, null, {
+      writtenOffCents: balance,
+      reason,
+      ...audit.extra,
+    });
+    return detail;
   }
 
   // ── Replay of a sale (IdempotencyReplayer) ───────────────────────────────
@@ -920,7 +1057,7 @@ export class GiftCardsService extends ScopedRepository implements IdempotencyRep
       message: row.message,
       packageGuests: row.package_guests,
       packageIncludes: row.package_includes,
-      paymentMethod: row.payment_method as GiftCardPaymentMethod,
+      paymentMethod: row.payment_method as GiftCardPaidWith,
       claims: await claimsOf(trx, scope, row.id),
       entries: entries.map((e): GiftCardEntry => ({
         id: e.id,
@@ -1292,31 +1429,6 @@ function auditView(card: GiftCardDetail) {
     paymentMethod: card.paymentMethod,
     shared: card.shared,
   };
-}
-
-/** The value of a sale: a gift card amount on offer, or the package price. */
-function saleValue(product: GiftCardProduct, amount: number | undefined): number {
-  const notOffered = () =>
-    new ApiError(
-      HttpStatus.UNPROCESSABLE_ENTITY,
-      'validation',
-      'GIFT_CARD_AMOUNT_NOT_OFFERED',
-      'This amount is not offered for this gift card.',
-      [{ field: 'amountCents', code: 'GIFT_CARD_AMOUNT_NOT_OFFERED' }],
-    );
-  if (product.kind === 'package') {
-    if (amount !== undefined && amount !== product.priceCents) throw notOffered();
-    return product.priceCents!;
-  }
-  if (amount === undefined) throw ApiError.validation([{ field: 'amountCents', code: 'required' }]);
-  const fixed = product.amountsCents.includes(amount);
-  const free =
-    product.customMinCents !== null &&
-    product.customMaxCents !== null &&
-    amount >= product.customMinCents &&
-    amount <= product.customMaxCents;
-  if (!fixed && !free) throw notOffered();
-  return amount;
 }
 
 async function ownLocation(

@@ -356,6 +356,18 @@ import {
   SoldGiftCard,
   UpdateGiftCardProductRequest,
 } from '../gift-cards/gift-cards.ts';
+import {
+  CreateGiftCardOrderRequest,
+  GiftCardCheckout,
+  GiftCardShopSettings,
+  PaymentExchangeBody,
+  PublicGiftCardOrder,
+  PublicShop,
+  RefundGiftCardRequest,
+  ShopProduct,
+  SimulateGiftCardPaymentRequest,
+  UpdateGiftCardShopRequest,
+} from '../gift-cards/shop.ts';
 import { SetupStep, SetupSteps } from '../settings/setup.ts';
 import { ManageReview, ReplyReviewRequest, Review, ReviewList, SubmitReviewRequest } from '../guests/reviews.ts';
 import {
@@ -619,6 +631,7 @@ export function buildRegistry(): OpenAPIRegistry {
   registerAdmin(registry);
   registerOnboarding(registry);
   registerGiftCards(registry);
+  registerGiftCardShop(registry);
   return registry;
 }
 
@@ -6289,6 +6302,222 @@ function registerGiftCards(registry: OpenAPIRegistry): void {
         ),
       },
       ...voucher,
+    } as never,
+  });
+}
+
+/**
+ * The online shop of gift cards and packages (FEAT-025 P2; DR-164, DR-171 b;
+ * ADR 0020, Proposed). Public routes take the slug of the booking page, are
+ * rate limited per IP (and orders per location, with a captcha on abuse) and
+ * take an Idempotency-Key on writes. The provider's exchange call is a hint:
+ * the server asks the provider for the status itself before it acts. Off until
+ * ADR 0020 is accepted and the production switch GIFT_CARD_SHOP_LIVE is set.
+ */
+function registerGiftCardShop(registry: OpenAPIRegistry): void {
+  for (const [name, schema] of Object.entries({
+    ShopProduct,
+    PublicShop,
+    CreateGiftCardOrderRequest,
+    GiftCardCheckout,
+    PublicGiftCardOrder,
+    SimulateGiftCardPaymentRequest,
+    GiftCardShopSettings,
+    UpdateGiftCardShopRequest,
+    RefundGiftCardRequest,
+    PaymentExchangeBody,
+  })) {
+    registry.registerComponent('schemas', name, component(schema));
+  }
+  registry.registerComponent('parameters', 'GiftCardOrderToken', {
+    name: 'orderToken',
+    in: 'path',
+    required: true,
+    description: 'The 256-bit token of the order’s return page (base64url, 43 characters); opens the status only.',
+    schema: { type: 'string', pattern: '^[A-Za-z0-9_-]{43}$' },
+  });
+  const err = (description: string) => withRequestId(description, 'ErrorEnvelope');
+  const params = (...names: string[]) => names.map((name) => ({ $ref: `#/components/parameters/${name}` })) as never;
+  const json = (name: string) => ({ 'application/json': { schema: { $ref: `#/components/schemas/${name}` } } });
+  const tags = ['gift-cards'];
+  const publicTags = ['public'];
+  const shop = '/public/shop/{slug}';
+  const limited = { 429: err('RATE_LIMITED (per IP; orders also per location), Retry-After') };
+
+  registry.registerPath({
+    method: 'get',
+    path: shop,
+    operationId: 'getPublicGiftCardShop',
+    tags: publicTags,
+    summary:
+      'The location’s shop: whether it is open and the products on sale (its own active products and the ' +
+      'shared ones) with their amounts. Closed — switched off, not live, no provider, no code key, or a ' +
+      'restaurant that takes no online sales — answers `open: false` and no products.',
+    parameters: params('PublicSlug'),
+    responses: {
+      200: withRequestId('The shop', 'PublicShop'),
+      404: err('Unknown or archived booking page (NOT_FOUND)'),
+      ...limited,
+    } as never,
+  });
+  registry.registerPath({
+    method: 'post',
+    path: `${shop}/orders`,
+    operationId: 'createGiftCardOrder',
+    tags: publicTags,
+    summary:
+      'A guest orders a gift card or package: the server computes the amount from the product (never from ' +
+      'the browser), stores the order (`open`, expiring after 60 minutes) and creates the checkout at the ' +
+      'payment provider. Send the guest to `redirectUrl`. The card is issued only once the provider reports ' +
+      'the order paid. Audited gift_card_order.create (no buyer contact details).',
+    parameters: params('PublicSlug', 'IdempotencyKey', 'CaptchaToken'),
+    request: { body: { required: true, content: json('CreateGiftCardOrderRequest') } as never },
+    responses: {
+      201: withRequestId(
+        'The checkout (a repeat with the same key answers the same order and token)',
+        'GiftCardCheckout',
+      ),
+      400: err('Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED)'),
+      403: err('CAPTCHA_REQUIRED (too many orders from one address)'),
+      404: err('Unknown booking page, or a product not sold here (NOT_FOUND)'),
+      409: err('GIFT_CARD_SHOP_CLOSED, IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS'),
+      422: err(
+        'VALIDATION_FAILED (termsAccepted must be true), GIFT_CARD_AMOUNT_NOT_OFFERED, GIFT_CARD_PRODUCT_INACTIVE, ' +
+          'GIFT_CARD_MESSAGE_OFF',
+      ),
+      502: err('The payment provider did not create the checkout (PAYMENT_PROVIDER_UNAVAILABLE); the order is failed'),
+      ...limited,
+    } as never,
+  });
+  registry.registerPath({
+    method: 'get',
+    path: `${shop}/orders/{orderToken}`,
+    operationId: 'getGiftCardOrder',
+    tags: publicTags,
+    summary:
+      'The return page: the order’s status (open, paid, issued, cancelled, expired, failed). An unfinished ' +
+      'order is re-checked with the provider first (idempotent; a card is issued at most once). Never the code.',
+    parameters: params('PublicSlug', 'GiftCardOrderToken'),
+    responses: {
+      200: withRequestId('The order', 'PublicGiftCardOrder'),
+      404: err('Unknown token, or an order of another booking page (NOT_FOUND)'),
+      ...limited,
+    } as never,
+  });
+  registry.registerPath({
+    method: 'post',
+    path: `${shop}/orders/{orderToken}/simulate`,
+    operationId: 'simulateGiftCardPayment',
+    tags: publicTags,
+    summary:
+      'Simulated provider only: the guest’s choice on the fake checkout (paid or cancelled), then the order is ' +
+      'settled as after a real exchange call. 404 with any other provider and always in production.',
+    parameters: params('PublicSlug', 'GiftCardOrderToken', 'IdempotencyKey'),
+    request: { body: { required: true, content: json('SimulateGiftCardPaymentRequest') } as never },
+    responses: {
+      200: withRequestId('The order after the outcome', 'PublicGiftCardOrder'),
+      400: err('Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED)'),
+      404: err('Not the simulated provider, production, or an unknown order (NOT_FOUND)'),
+      422: err('VALIDATION_FAILED'),
+      ...limited,
+    } as never,
+  });
+  registry.registerPath({
+    method: 'post',
+    path: '/public/payments/paynl/exchange',
+    operationId: 'receivePayNlExchange',
+    tags: publicTags,
+    summary:
+      'PAY.’s exchange call (server to server). Only an order id is read from it; the order is looked up, the ' +
+      'status is asked from PAY. itself, and only then acted on — a forged or repeated call changes nothing it ' +
+      'should not. Always answers `TRUE|…` (text) once received, so PAY. stops retrying; an unknown order is ' +
+      'answered the same and ignored. No Idempotency-Key (the order’s state makes a repeat harmless).',
+    request: {
+      body: {
+        required: false,
+        content: {
+          'application/json': { schema: { $ref: '#/components/schemas/PaymentExchangeBody' } },
+          'application/x-www-form-urlencoded': { schema: { $ref: '#/components/schemas/PaymentExchangeBody' } },
+        },
+      } as never,
+    },
+    responses: {
+      200: {
+        description: 'Received: `TRUE|<what happened>`',
+        headers: { [REQUEST_ID_HEADER]: { $ref: '#/components/headers/RequestId' } },
+        content: { 'text/plain': { schema: { type: 'string', pattern: '^TRUE\\|' } } },
+      },
+      ...limited,
+    } as never,
+  });
+
+  // Staff: the location's shop switch and the refund of a card bought online.
+  const security = [{ session: [] }];
+  const read = (permission: string) => ({
+    401: err('No valid session (UNAUTHENTICATED)'),
+    403: err(`In scope, but without ${permission} (FORBIDDEN)`),
+    404: err('Location or card outside the caller’s scope, or unknown (NOT_FOUND)'),
+  });
+  const write = (permission: string) => ({
+    ...read(permission),
+    400: err('Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED)'),
+    403: err(`FORBIDDEN (without ${permission}), CSRF_INVALID or TRIAL_READ_ONLY`),
+    422: err('VALIDATION_FAILED'),
+  });
+  const shopSettings = '/orgs/{orgId}/locations/{locationId}/gift-card-shop';
+  registry.registerPath({
+    method: 'get',
+    path: shopSettings,
+    operationId: 'getGiftCardShopSettings',
+    tags,
+    summary:
+      'The location’s online shop switch, and whether the platform can take online sales at all ' + '(giftcard.read).',
+    security,
+    parameters: params('OrgId', 'LocationId'),
+    responses: { 200: withRequestId('The switch', 'GiftCardShopSettings'), ...read('giftcard.read') } as never,
+  });
+  registry.registerPath({
+    method: 'put',
+    path: shopSettings,
+    operationId: 'updateGiftCardShopSettings',
+    tags,
+    summary:
+      'Switches the location’s online shop on or off (giftcard.manage), version-checked (0 = never saved). ' +
+      'Guests can buy only while the platform is available too. Audited gift_card_shop.update.',
+    security,
+    parameters: params('OrgId', 'LocationId', 'IdempotencyKey', 'CsrfToken'),
+    request: { body: { required: true, content: json('UpdateGiftCardShopRequest') } as never },
+    responses: {
+      200: withRequestId('The switch', 'GiftCardShopSettings'),
+      ...write('giftcard.manage'),
+      409: err('STALE_VERSION, IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS'),
+    } as never,
+  });
+  registry.registerPath({
+    method: 'post',
+    path: '/orgs/{orgId}/locations/{locationId}/gift-cards/{giftCardId}/refund',
+    operationId: 'refundGiftCard',
+    tags,
+    summary:
+      'Refunds a card bought online (giftcard.adjust): only an active, unused card (balance equal to its value, ' +
+      'no redemption, not reserved for a booking) of a paid order, within the withdrawal period of 14 days ' +
+      'from the purchase, at the location that sold it. The refund is asked from the provider; on success the ' +
+      'card is cancelled (its balance written off) and the order set `refunded` in one transaction. When the ' +
+      'provider cannot refund through the API, nothing changes: 409 GIFT_CARD_REFUND_UNAVAILABLE — refund in ' +
+      'the provider’s admin, then cancel the card. Audited gift_card.refund.',
+    security,
+    parameters: params('OrgId', 'LocationId', 'GiftCardId', 'IdempotencyKey', 'CsrfToken'),
+    request: { body: { required: true, content: json('RefundGiftCardRequest') } as never },
+    responses: {
+      200: withRequestId('The card, cancelled', 'GiftCardDetail'),
+      ...write('giftcard.adjust'),
+      409: err(
+        'STALE_VERSION, GIFT_CARD_NOT_ONLINE (not bought online, or sold at another location), GIFT_CARD_NOT_ACTIVE, ' +
+          'GIFT_CARD_REFUND_USED (redeemed or reserved), GIFT_CARD_REFUND_PERIOD_OVER, GIFT_CARD_REFUND_UNAVAILABLE ' +
+          '(refund in the provider’s admin, then cancel the card), IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS',
+      ),
+      502: err('The provider refused or failed the refund (GIFT_CARD_REFUND_FAILED); nothing changed'),
+      503: err('No payment provider is configured (PAYMENTS_UNAVAILABLE)'),
     } as never,
   });
 }
