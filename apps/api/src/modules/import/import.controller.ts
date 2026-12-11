@@ -28,6 +28,8 @@ import {
   type ImportJobList,
   ImportUploadQuery,
   MapImportRequest,
+  ExtractImportRequest,
+  CancelImportRequest,
   type ImportTemplate,
   type ImportTemplateList,
   RetireImportTemplateRequest,
@@ -75,7 +77,10 @@ export class ImportController {
     @Query(new ZodBody(ImportUploadQuery)) query: ImportUploadQuery,
     @Req() request: Request,
   ): Promise<ImportJob> {
-    return this.imports.upload(ctx.scope, importBytes(request), query.filename ?? null, ctx.userId);
+    return this.imports.upload(ctx.scope, importBytes(request), query.filename ?? null, ctx.userId, {
+      batchId: query.batchId?.toLowerCase(),
+      group: query.group === 'true',
+    });
   }
 
   @Get()
@@ -117,6 +122,30 @@ export class ImportController {
     @Body(new ZodBody(AnalyzeImportRequest)) body: AnalyzeImportRequest,
   ): Promise<ImportJob> {
     return this.imports.analyze(ctx.scope, idOf(importId), body.version, ctx.userId);
+  }
+
+  /** FEAT-025 (DR-164 b): permission to send this document to the AI layer, once. */
+  @Post(':importId/extract')
+  @HttpCode(HttpStatus.ACCEPTED)
+  @RequirePermission('import.execute')
+  extract(
+    @Ctx() ctx: RequestContext,
+    @Param('importId') importId: string,
+    @Body(new ZodBody(ExtractImportRequest)) body: ExtractImportRequest,
+  ): Promise<ImportJob> {
+    return this.imports.extract(ctx.scope, idOf(importId), body.version, ctx.userId);
+  }
+
+  /** FEAT-025: stop an import before its commit. */
+  @Post(':importId/cancel')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission('import.execute')
+  cancel(
+    @Ctx() ctx: RequestContext,
+    @Param('importId') importId: string,
+    @Body(new ZodBody(CancelImportRequest)) body: CancelImportRequest,
+  ): Promise<ImportJob> {
+    return this.imports.cancel(ctx.scope, idOf(importId), body.version, ctx.userId);
   }
 
   @Post(':importId/map')

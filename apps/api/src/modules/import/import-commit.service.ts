@@ -141,6 +141,8 @@ export class ImportCommitService extends ScopedRepository {
         .select('j.id')
         .where('s.location_id', '=', locationId)
         .where('s.file_hash', '=', job.file_hash)
+        // FEAT-025: another sheet or table of the same file is not the same import.
+        .where((eb) => (job.part === null ? eb('s.part', 'is', null) : eb('s.part', '=', job.part)))
         .where('j.id', '!=', id)
         .where('j.status', 'in', DUPLICATE_STATES)
         .limit(1)
@@ -1052,6 +1054,7 @@ export class ImportCommitService extends ScopedRepository {
         'j.occupancy_choice',
         'j.mapping_version',
         's.file_hash',
+        's.part',
         ...JOB_COMMIT_COLUMNS,
       ])
       .where('j.organisation_id', '=', scope.organisationId)
@@ -1229,6 +1232,7 @@ type JobRow = CommitColumns & {
   occupancy_choice: string | null;
   mapping_version: number;
   file_hash: string;
+  part: string | null;
 };
 
 interface CommitContext {

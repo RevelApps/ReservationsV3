@@ -2,6 +2,8 @@ import { createHash } from 'node:crypto';
 import { HttpStatus, Inject, Injectable } from '@nestjs/common';
 import {
   AiSourceRecognition,
+  IMPORT_LIMITS,
+  ImportNote,
   SOURCE_THRESHOLD,
   type DryRunImportRequest,
   EXCEPTION_CAUSES,
@@ -39,15 +41,19 @@ import {
   planRow,
   type RecordFacts,
   type RowValues,
-  detectFormat,
+  detectUpload,
   evaluateMapping,
+  expandZip,
+  partsOf,
   ImportFileError,
   insertMapping,
   JobQueue,
   type ObjectStore,
-  readSource,
+  loadDocument,
+  NeedsExtractionError,
 } from '@guestit/backend';
 import { sql, type Transaction } from 'kysely';
+import { z } from 'zod';
 import { jsonBuildObject } from 'kysely/helpers/postgres';
 import { ApiError } from '../../common/api-error';
 import { Clock } from '../../common/clock';
@@ -87,85 +93,280 @@ export class ImportService extends ScopedRepository {
     super(database);
   }
 
-  async upload(scope: TenantContext, bytes: Buffer, filename: string | null, userId: string): Promise<ImportJob> {
+  /**
+   * The upload (block B23; FEAT-025 part 4): the bytes decide the format. A
+   * ZIP file's entries, a workbook's sheets with data and the tables of an
+   * HTML, Word or SQL file each become a job of one batch; several files
+   * uploaded together join a batch with `batchId`. Nothing is read further
+   * here: the analysis does that in the worker.
+   */
+  async upload(
+    scope: TenantContext,
+    bytes: Buffer,
+    filename: string | null,
+    userId: string,
+    options: { batchId?: string; group?: boolean } = {},
+  ): Promise<ImportJob> {
     const locationId = locationOf(scope);
     const store = this.storeOrOff();
     if (bytes.length === 0) throw problem(HttpStatus.UNPROCESSABLE_ENTITY, 'IMPORT_EMPTY', 'The file is empty.');
     const name = cleanFilename(filename);
-    const format = detectFormat(bytes, name);
-    if (format === 'xls') {
+    const kind = detectUpload(bytes, name);
+    if (kind === 'doc') {
       throw problem(
         HttpStatus.UNSUPPORTED_MEDIA_TYPE,
-        'IMPORT_XLS',
-        'Old Excel files (.xls) cannot be read; save the file as .xlsx or CSV and upload it again.',
+        'IMPORT_DOC',
+        'Old Word files (.doc) cannot be read; save the file as .docx or PDF and upload it again.',
       );
     }
-    if (format === 'unknown') {
-      throw problem(
-        HttpStatus.UNSUPPORTED_MEDIA_TYPE,
-        'IMPORT_TYPE',
-        'Only CSV, Excel (.xlsx), JSON and XML files can be imported.',
-      );
+    if (kind === 'unknown') {
+      throw problem(HttpStatus.UNSUPPORTED_MEDIA_TYPE, 'IMPORT_TYPE', 'This kind of file cannot be imported.');
     }
-    const sourceType: ImportSourceType = format;
-    const hash = createHash('sha256').update(bytes).digest('hex');
+
+    // The files: the upload itself, or a ZIP file's entries (each judged by its own bytes).
+    let files: { name: string | null; bytes: Buffer; type: ImportSourceType }[];
+    let notes: ImportNote[] = [];
+    if (kind === 'zip') {
+      let expanded;
+      try {
+        expanded = expandZip(bytes);
+      } catch (error) {
+        if (error instanceof ImportFileError) {
+          throw problem(HttpStatus.UNPROCESSABLE_ENTITY, 'IMPORT_ZIP', 'The ZIP file cannot be opened safely.');
+        }
+        throw error;
+      }
+      notes = expanded.notes;
+      let unusable = 0;
+      files = expanded.files.flatMap((file) => {
+        const type = detectUpload(file.bytes, file.name);
+        if (type === 'zip' || type === 'doc' || type === 'unknown') {
+          unusable += 1;
+          return [];
+        }
+        return [{ name: file.name, bytes: file.bytes, type }];
+      });
+      if (unusable > 0) {
+        const skipped = notes.find((note) => note.code === 'zip_entry_skipped');
+        notes = [
+          ...notes.filter((note) => note.code !== 'zip_entry_skipped'),
+          { code: 'zip_entry_skipped', count: (skipped?.count ?? 0) + unusable },
+        ];
+      }
+      if (files.length === 0) {
+        throw problem(HttpStatus.UNPROCESSABLE_ENTITY, 'IMPORT_ZIP_EMPTY', 'The ZIP file holds no file to import.');
+      }
+    } else files = [{ name, bytes, type: kind }];
+
+    // The parts: one job per sheet, table or SQL table (at most IMPORT_LIMITS.parts).
+    const parts: { file: (typeof files)[number]; part: string | null; label: string | null }[] = [];
+    for (const file of files) {
+      const found = await partsOf(file.bytes, file.type).catch(() => null);
+      const inZip = kind === 'zip' ? file.name : null;
+      if (found) for (const part of found) parts.push({ file, part, label: inZip ? `${inZip} › ${part}` : part });
+      else parts.push({ file, part: null, label: inZip });
+    }
+    const jobs = parts.slice(0, IMPORT_LIMITS.parts);
+
     const now = this.clock.now();
-    const id = await this.inScope(scope, async (trx) => {
-      const { rows } = await sql<{ id: string }>`SELECT app_uuid_v7() AS id`.execute(trx);
-      return rows[0]!.id;
-    });
-    const key = `imports/org/${scope.organisationId}/loc/${locationId}/${id}`;
-    await store.put('quarantine', key, bytes, 'application/octet-stream');
+    const grouped = Boolean(options.batchId || options.group) || jobs.length > 1 || kind === 'zip';
+    const stored: string[] = [];
+    let firstId: string | null = null;
     try {
       await this.inScope(scope, async (trx) => {
-        await trx
-          .insertInto('import_job')
-          .values({
-            id,
-            organisation_id: scope.organisationId,
-            location_id: locationId,
-            created_by: userId,
-            source_type: sourceType,
-            filename: name,
-            status: 'uploaded',
-            created_at: now,
-            updated_at: now,
-          })
-          .execute();
-        await trx
-          .insertInto('import_source')
-          .values({
-            organisation_id: scope.organisationId,
-            location_id: locationId,
-            import_job_id: id,
-            source_type: sourceType,
-            file_ref: key,
-            file_hash: hash,
-            size_bytes: bytes.length,
-            created_at: now,
-          })
-          .execute();
-        await this.audit.tenant(
-          trx,
-          {
-            organisationId: scope.organisationId,
-            locationId,
-            actorType: 'staff',
-            actorId: userId,
-            action: 'import.uploaded',
-            entityType: 'import_job',
-            entityId: id,
-            after: { sourceType, sizeBytes: bytes.length, sha256: hash, filename: name },
-          },
-          now,
-        );
+        let batchId: string | null = null;
+        let index = 0;
+        if (options.batchId) {
+          const batch = await trx
+            .selectFrom('import_batch')
+            .select('id')
+            .where('organisation_id', '=', scope.organisationId)
+            .where('location_id', '=', locationId)
+            .where('id', '=', options.batchId)
+            .executeTakeFirst();
+          if (!batch) throw invalid('IMPORT_BATCH', 'batchId', 'This upload does not exist.');
+          batchId = batch.id;
+          const count = await trx
+            .selectFrom('import_job')
+            .select((eb) => eb.fn.countAll<string>().as('n'))
+            .where('batch_id', '=', batchId)
+            .executeTakeFirstOrThrow();
+          index = Number(count.n);
+        } else if (grouped) {
+          const batch = await trx
+            .insertInto('import_batch')
+            .values({
+              organisation_id: scope.organisationId,
+              location_id: locationId,
+              kind: kind === 'zip' ? 'zip' : jobs.length > 1 ? 'parts' : 'files',
+              filename: name,
+              created_by: userId,
+              created_at: now,
+            })
+            .returning('id')
+            .executeTakeFirstOrThrow();
+          batchId = batch.id;
+        }
+        for (const [k, job] of jobs.entries()) {
+          const { rows } = await sql<{ id: string }>`SELECT app_uuid_v7() AS id`.execute(trx);
+          const id = rows[0]!.id;
+          firstId ??= id;
+          const key = `imports/org/${scope.organisationId}/loc/${locationId}/${id}`;
+          await store.put('quarantine', key, job.file.bytes, 'application/octet-stream');
+          stored.push(key);
+          const hash = createHash('sha256').update(job.file.bytes).digest('hex');
+          const part = batchId ? (job.label ?? (options.batchId || options.group ? name : null)) : null;
+          await trx
+            .insertInto('import_job')
+            .values({
+              id,
+              organisation_id: scope.organisationId,
+              location_id: locationId,
+              created_by: userId,
+              source_type: job.file.type,
+              filename: job.file.name ? cleanFilename(job.file.name) : name,
+              status: 'uploaded',
+              batch_id: batchId,
+              batch_part: part ? part.slice(0, 200) : null,
+              batch_index: batchId ? index + k : null,
+              created_at: now,
+              updated_at: now,
+            })
+            .execute();
+          await trx
+            .insertInto('import_source')
+            .values({
+              organisation_id: scope.organisationId,
+              location_id: locationId,
+              import_job_id: id,
+              source_type: job.file.type,
+              file_ref: key,
+              file_hash: hash,
+              size_bytes: job.file.bytes.length,
+              part: job.part,
+              notes_json: JSON.stringify(k === 0 ? notes : []),
+              created_at: now,
+            })
+            .execute();
+          await this.audit.tenant(
+            trx,
+            {
+              organisationId: scope.organisationId,
+              locationId,
+              actorType: 'staff',
+              actorId: userId,
+              action: 'import.uploaded',
+              entityType: 'import_job',
+              entityId: id,
+              after: {
+                sourceType: job.file.type,
+                sizeBytes: job.file.bytes.length,
+                sha256: hash,
+                filename: name,
+                batchId,
+                part: job.part,
+              },
+            },
+            now,
+          );
+        }
       });
     } catch (error) {
       // Never leave a stored file without its job.
-      await store.remove('quarantine', key).catch(() => undefined);
+      for (const key of stored) await store.remove('quarantine', key).catch(() => undefined);
       throw error;
     }
-    return this.get(scope, id);
+    return this.get(scope, firstId!);
+  }
+
+  /**
+   * FEAT-025 (DR-164 b): the person allows this document's original content to
+   * be sent to the AI layer, once, for this import; the analysis runs again.
+   */
+  async extract(scope: TenantContext, id: string, version: number, userId: string): Promise<ImportJob> {
+    const locationId = locationOf(scope);
+    const now = this.clock.now();
+    return this.inScope(scope, async (trx) => {
+      const row = await this.row(trx, scope, id, true);
+      checkVersion(row.version, version);
+      if (row.status !== 'awaiting_consent') {
+        throw ApiError.conflict('IMPORT_STATUS', 'This import is not waiting for permission to read a document.');
+      }
+      await trx
+        .updateTable('import_job')
+        .set({
+          status: 'analyzing',
+          extraction_consent_by: userId,
+          extraction_consent_at: now,
+          updated_at: now,
+          version: row.version + 1,
+        })
+        .where('id', '=', id)
+        .execute();
+      await this.audit.tenant(
+        trx,
+        {
+          organisationId: scope.organisationId,
+          locationId,
+          actorType: 'staff',
+          actorId: userId,
+          action: 'import.extraction_consented',
+          entityType: 'import_job',
+          entityId: id,
+          before: { status: row.status },
+          after: { status: 'analyzing', sourceType: row.source_type },
+        },
+        now,
+      );
+      if (!this.jobs) throw new Error('the job queue is not configured');
+      await this.jobs.enqueue(trx, 'importAnalyze', {
+        scope: { organisationId: scope.organisationId, locationId },
+        payload: { importJobId: id },
+        singletonKey: id,
+      });
+      return this.detail(trx, await this.row(trx, scope, id));
+    });
+  }
+
+  /** FEAT-025: stop an import before its commit; nothing has been written, the history stays. */
+  async cancel(scope: TenantContext, id: string, version: number, userId: string): Promise<ImportJob> {
+    const locationId = locationOf(scope);
+    const now = this.clock.now();
+    return this.inScope(scope, async (trx) => {
+      const row = await this.row(trx, scope, id, true);
+      checkVersion(row.version, version);
+      refuseCommitted(row.status);
+      if (!CANCELLABLE.has(row.status)) {
+        throw ApiError.conflict('IMPORT_STATUS', 'This import can no longer be cancelled.');
+      }
+      await trx
+        .updateTable('import_job')
+        .set({
+          status: 'cancelled',
+          cancelled_by: userId,
+          cancelled_at: now,
+          updated_at: now,
+          version: row.version + 1,
+        })
+        .where('id', '=', id)
+        .execute();
+      await this.audit.tenant(
+        trx,
+        {
+          organisationId: scope.organisationId,
+          locationId,
+          actorType: 'staff',
+          actorId: userId,
+          action: 'import.cancelled',
+          entityType: 'import_job',
+          entityId: id,
+          before: { status: row.status },
+          after: { status: 'cancelled' },
+        },
+        now,
+      );
+      return this.detail(trx, await this.row(trx, scope, id));
+    });
   }
 
   async list(scope: TenantContext): Promise<ImportJobList> {
@@ -177,8 +378,12 @@ export class ImportService extends ScopedRepository {
         .orderBy('j.id', 'desc')
         .limit(LIST_LIMIT)
         .execute();
+      const batches = await this.batchJobs(
+        trx,
+        rows.flatMap((row) => (row.batch_id ? [row.batch_id] : [])),
+      );
       const items: ImportJobSummary[] = [];
-      for (const row of rows) items.push(summaryOf(row, await this.sameFileAs(trx, row)));
+      for (const row of rows) items.push(summaryOf(row, await this.sameFileAs(trx, row), batches));
       return { items };
     });
   }
@@ -297,18 +502,15 @@ export class ImportService extends ScopedRepository {
     }
 
     // The checks on the sample read the stored file again: the same readers as the analysis.
-    const bytes = await store.get('quarantine', before.file_ref);
-    if (!bytes)
-      throw ApiError.conflict('IMPORT_FILE_MISSING', 'The uploaded file is no longer available; upload it again.');
     let document;
     try {
-      document = readSource(bytes, before.source_type as ImportSourceType);
+      document = await loadDocument(store, before);
     } catch (error) {
-      if (error instanceof ImportFileError) {
-        throw ApiError.conflict('IMPORT_FILE_MISSING', 'The uploaded file is no longer available; upload it again.');
-      }
-      throw error;
+      if (error instanceof ImportFileError || error instanceof NeedsExtractionError) document = null;
+      else throw error;
     }
+    if (!document)
+      throw ApiError.conflict('IMPORT_FILE_MISSING', 'The uploaded file is no longer available; upload it again.');
     const nextVersion = before.mapping_version + 1;
     const evaluated = evaluateMapping(document, schema, choices, body.valueMappings, 'manual', {
       country: before.country,
@@ -788,6 +990,14 @@ export class ImportService extends ScopedRepository {
         's.size_bytes',
         's.file_hash',
         's.file_ref',
+        's.part',
+        's.extracted_ref',
+        's.notes_json',
+        'j.batch_id',
+        'j.batch_part',
+        'j.batch_index',
+        'j.extraction_json',
+        'j.extraction_consent_at',
         's.schema_json',
         'o.country',
         'j.source_json',
@@ -840,6 +1050,10 @@ export class ImportService extends ScopedRepository {
       .select('j.id')
       .where('s.location_id', '=', row.location_id)
       .where('s.file_hash', '=', row.file_hash)
+      // FEAT-025: another part of the same upload is not "the same file again".
+      .$if(row.batch_id !== null, (q) =>
+        q.where((eb) => eb.or([eb('j.batch_id', 'is', null), eb('j.batch_id', '!=', row.batch_id!)])),
+      )
       .where('j.created_at', '<', row.created_at)
       .orderBy('j.created_at', 'desc')
       .limit(1)
@@ -847,8 +1061,27 @@ export class ImportService extends ScopedRepository {
     return earlier?.id ?? null;
   }
 
+  /** FEAT-025: the jobs of each batch, in order (one query for a whole list). */
+  private async batchJobs(trx: Transaction<DB>, ids: readonly string[]): Promise<BatchJobs> {
+    const map: BatchJobs = new Map();
+    if (ids.length === 0) return map;
+    const rows = await trx
+      .selectFrom('import_job')
+      .select(['id', 'batch_id', 'batch_part', 'status'])
+      .where('batch_id', 'in', [...new Set(ids)])
+      .orderBy('batch_index')
+      .execute();
+    for (const row of rows) {
+      const list = map.get(row.batch_id!) ?? [];
+      list.push({ id: row.id, part: row.batch_part, status: row.status as ImportJobStatus });
+      map.set(row.batch_id!, list);
+    }
+    return map;
+  }
+
   private async detail(trx: Transaction<DB>, row: JobRow): Promise<ImportJob> {
-    const summary = summaryOf(row, await this.sameFileAs(trx, row));
+    const batches = await this.batchJobs(trx, row.batch_id ? [row.batch_id] : []);
+    const summary = summaryOf(row, await this.sameFileAs(trx, row), batches);
     const schema = row.schema_json ? SourceSchema.parse(row.schema_json) : null;
     let mapping: ImportMapping | null = null;
     if (row.mapping_version > 0) {
@@ -895,6 +1128,17 @@ export class ImportService extends ScopedRepository {
 
 /** States in which the mapping can be saved: after analysis, and again after a dry run (to correct it). */
 const MAPPABLE = new Set(['analyzed', 'mapped', 'validated']);
+/** FEAT-025: an import can be stopped until its commit starts. */
+const CANCELLABLE = new Set([
+  'uploaded',
+  'analyzing',
+  'analyzed',
+  'mapped',
+  'validating',
+  'validated',
+  'awaiting_consent',
+  'failed',
+]);
 
 /** Block B25: once the commit started, the mapping, the dry run and its decisions are fixed. */
 function refuseCommitted(status: string): void {
@@ -905,7 +1149,9 @@ function refuseCommitted(status: string): void {
 
 type JobRow = Awaited<ReturnType<ReturnType<ImportService['rows']>['executeTakeFirstOrThrow']>>;
 
-function summaryOf(row: JobRow, sameFileAs: string | null): ImportJobSummary {
+type BatchJobs = Map<string, { id: string; part: string | null; status: ImportJobStatus }[]>;
+
+function summaryOf(row: JobRow, sameFileAs: string | null, batches: BatchJobs = new Map()): ImportJobSummary {
   return {
     id: row.id,
     organisationId: row.organisation_id,
@@ -931,9 +1177,35 @@ function summaryOf(row: JobRow, sameFileAs: string | null): ImportJobSummary {
     },
     source: sourceOf(row.source_json),
     template: templateOf(row),
+    batch: row.batch_id
+      ? { id: row.batch_id, part: row.batch_part, index: row.batch_index ?? 0, jobs: batches.get(row.batch_id) ?? [] }
+      : null,
+    notes: notesOf(row.notes_json),
+    extraction: extractionOf(row),
     createdAt: row.created_at.toISOString(),
     analyzedAt: row.analyzed_at?.toISOString() ?? null,
     version: row.version,
+  };
+}
+
+function notesOf(json: unknown): ImportNote[] {
+  const parsed = z.array(ImportNote).safeParse(json);
+  return parsed.success ? parsed.data : [];
+}
+
+/** FEAT-025: the document extraction — waiting for consent, consented, or what it found. */
+function extractionOf(row: JobRow): ImportJobSummary['extraction'] {
+  if (!row.extraction_json && !row.extraction_consent_at) return null;
+  const stored = z
+    .object({ pages: z.int().nullable(), records: z.int().nullable(), unsupported: z.array(z.string()) })
+    .partial()
+    .safeParse(row.extraction_json ?? {});
+  const data = stored.success ? stored.data : {};
+  return {
+    consentedAt: row.extraction_consent_at?.toISOString() ?? null,
+    pages: data.pages ?? null,
+    records: data.records ?? null,
+    unsupported: (data.unsupported ?? []).map((text) => text.slice(0, 100)).slice(0, 20),
   };
 }
 

@@ -24,13 +24,13 @@
 | 5 | Token and estimated-cost record per AI call | NEW | migration `import_ai_call` |
 | 6 | Production gate: Claude stays off in production until DR-23 is verified | NEW | `AI_PROVIDER_VERIFIED` |
 | 7 | Source recognition (platform, confidence, evidence, ambiguities, categories) | NEW | part of the mapping answer |
-| 8 | Import batch: several files, sheets, tables or ZIP entries in one upload | NEW | migration `import_batch` |
-| 9 | Relations between files of one batch (guest reference) | NEW | dry run reads the batch's guest job |
-| 10 | Readers: TSV, TXT, XLS, ODS (SheetJS), all XLSX sheets, HTML and DOCX tables, SQL `INSERT` data | NEW | DR-164 c, e |
-| 11 | Document extraction by Claude: PDF, scans, images, unstructured text, with page references | NEW | per-import confirmation; DR-164 b |
+| 8 | Import batch: several files, sheets, tables or ZIP entries in one upload | NEW | migration `import_batch`; built in part 4 (`group`, `batchId`; ZIP entries filtered: folders, hidden files, resource forks, climbing paths; nested archives reported, never opened) |
+| 9 | Relations between files of one batch (guest reference) | NEW | built in part 4: the dry run adds the guest's details from another file of the batch by guest number (`batch-link.ts`); nothing is overwritten |
+| 10 | Readers: TSV, TXT, XLS, ODS (SheetJS), all XLSX sheets, HTML and DOCX tables, SQL `INSERT` data | NEW | DR-164 c, e; built in part 4 (`formats.ts`), also PostgreSQL `COPY` data and PDF text tables read locally; synthetic fixtures only |
+| 11 | Document extraction by Claude: PDF, scans, images, unstructured text, with page references | NEW | per-import confirmation; DR-164 b; built in part 4 (`awaiting_consent`, `POST /extract`, `extraction.ts`; the answer is checked against the allowlist; tokens recorded) |
 | 12 | Learning templates by structure fingerprint, versioned, drift detection | NEW | migration `import_template`; built in part 3 (learned on commit, unlearned on rollback, partial match for a changed structure, list and retire) |
 | 13 | Template sharing with other restaurants only with the organisation's permission, structure only | NEW | organisation setting; part 3 shares within the organisation only — sharing beyond it waits for the confirmation of DR-164 h |
-| 14 | Cancel an analysis or a dry run | NEW | status `cancelled` |
+| 14 | Cancel an analysis or a dry run | NEW | status `cancelled`; built in part 4 (`POST /cancel`) |
 | 15 | Capacity overbooking shown in the preview | MODIFIED | DR-164 d; DR-103 c unchanged |
 | 16 | Import screens: multi-file upload, stages, source card, results, consent, history with tokens and cost | MODIFIED | `ImportPanel.tsx` and `features/import/` |
 | 17 | Guestit Admin: templates, AI usage and cost, failed imports, AI import switch | NEW | admin console |

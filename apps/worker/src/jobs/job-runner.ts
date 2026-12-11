@@ -46,6 +46,7 @@ import {
   estimateCostMicros,
   type AiUsage,
   importAiProvider,
+  documentsAllowedFromEnv,
   dryRunImport,
   sharedPhoneThresholdFromEnv,
 } from '@guestit/backend';
@@ -105,6 +106,8 @@ export class JobRunner implements OnApplicationBootstrap, OnApplicationShutdown 
     const externalProvider = externalProviderFromEnv(env);
     // FEAT-025 (ADR 0020; DR-164 a): off, `simulated` outside production, or Claude (production only once DR-23 is verified).
     const importAi = importAiProvider(importAiFromEnv(env), env);
+    // FEAT-025 (DR-164 b): documents go to the AI layer only with AI_IMPORT_DOCUMENTS and per-import consent.
+    const importDocuments = documentsAllowedFromEnv(env, importAi);
     const importAiCost = (usage: AiUsage) => estimateCostMicros(usage, env);
     const sharedPhoneThreshold = sharedPhoneThresholdFromEnv(env);
     const transport =
@@ -166,7 +169,15 @@ export class JobRunner implements OnApplicationBootstrap, OnApplicationShutdown 
       attachmentPurge: () => purgeAttachments({ db, store, logger: this.logger }, attachmentPurgeConfig, new Date()),
       importAnalyze: (payload, context) =>
         analyzeImport(
-          { db, store, ai: importAi, logger: this.logger, now: () => new Date(), costOf: importAiCost },
+          {
+            db,
+            store,
+            ai: importAi,
+            logger: this.logger,
+            now: () => new Date(),
+            costOf: importAiCost,
+            documents: importDocuments,
+          },
           context.scope!,
           payload.importJobId,
         ),

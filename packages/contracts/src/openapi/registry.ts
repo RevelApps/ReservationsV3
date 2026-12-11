@@ -360,6 +360,8 @@ import {
   ImportTemplate,
   ImportTemplateList,
   RetireImportTemplateRequest,
+  ExtractImportRequest,
+  CancelImportRequest,
   ImportUploadQuery,
   MapImportRequest,
   DryRunImportRequest,
@@ -4292,6 +4294,8 @@ function registerImports(registry: OpenAPIRegistry): void {
     ImportTemplate,
     ImportTemplateList,
     RetireImportTemplateRequest,
+    ExtractImportRequest,
+    CancelImportRequest,
     AnalyzeImportRequest,
     MapImportRequest,
     DryRunImportRequest,
@@ -4340,9 +4344,13 @@ function registerImports(registry: OpenAPIRegistry): void {
     operationId: 'uploadImport',
     tags: ['imports'],
     summary:
-      'Upload an export file (import.execute; AIMIG-001, IMPORT-001): the raw bytes of a CSV, XLSX, JSON or XML ' +
-      'file of at most 10 MB, 100,000 rows and 200 columns. The format is detected from the content; an old ' +
-      'binary .xls is refused (DR-101 c). The same file as an earlier import is accepted and named in `sameFileAs`.',
+      'Upload an export file (import.execute; AIMIG-001, IMPORT-001; FEAT-025): the raw bytes of a CSV, TSV, text, ' +
+      'XLSX, XLS, ODS, JSON, XML, HTML, DOCX, SQL dump, PDF, image or ZIP file of at most 50 MB ' +
+      '(AI_IMPORT_MAX_FILE_SIZE_MB), 100,000 rows and 200 columns per table. The format is detected from the content; ' +
+      'an old Word .doc is refused (IMPORT_DOC). A ZIP file, a workbook with several sheets and a file with several ' +
+      'tables become one job per part in a batch (`batch`); `batchId` adds a file to an earlier batch and ' +
+      '`group=true` starts one. SQL is read as data only, never executed. The response is the first job. The same ' +
+      'file as an earlier import is accepted and named in `sameFileAs`.',
     security,
     parameters: params('OrgId', 'LocationId', 'IdempotencyKey', 'CsrfToken'),
     request: {
@@ -4437,6 +4445,42 @@ function registerImports(registry: OpenAPIRegistry): void {
       ...write,
       409: err('STALE_VERSION, IMPORT_BUSY (being analysed), IMPORT_FAILED (the file cannot be read), IMPORT_STATUS'),
       422: err('VALIDATION_FAILED'),
+    } as never,
+  });
+  registry.registerPath({
+    method: 'post',
+    path: `${base}/{importId}/extract`,
+    operationId: 'extractImport',
+    tags: ['imports'],
+    summary:
+      'Allow this document (a PDF without a text table, a scan, a photo or prose) to be read by the AI layer — once, ' +
+      'for this import only (import.execute; FEAT-025, DR-164 b). Its original content leaves Guestit unmasked; only ' +
+      'while AI_IMPORT_DOCUMENTS is on and, in production, the provider is verified. The analysis runs again.',
+    security,
+    parameters: params('OrgId', 'LocationId', 'ImportId', 'IdempotencyKey', 'CsrfToken'),
+    request: { body: { required: true, content: json('ExtractImportRequest') } as never },
+    responses: {
+      202: withRequestId('Queued', 'ImportJob'),
+      ...write,
+      409: err('STALE_VERSION, IMPORT_STATUS (not waiting for consent)'),
+      422: err('VALIDATION_FAILED (consent must be true)'),
+    } as never,
+  });
+  registry.registerPath({
+    method: 'post',
+    path: `${base}/{importId}/cancel`,
+    operationId: 'cancelImport',
+    tags: ['imports'],
+    summary:
+      'Stop an import before its commit (import.execute; FEAT-025): nothing has been written; the import stays in ' +
+      'the history as cancelled. A running analysis or dry run finishes without effect.',
+    security,
+    parameters: params('OrgId', 'LocationId', 'ImportId', 'IdempotencyKey', 'CsrfToken'),
+    request: { body: { required: true, content: json('CancelImportRequest') } as never },
+    responses: {
+      200: withRequestId('Cancelled', 'ImportJob'),
+      ...write,
+      409: err('STALE_VERSION, IMPORT_COMMITTED, IMPORT_STATUS'),
     } as never,
   });
   registry.registerPath({

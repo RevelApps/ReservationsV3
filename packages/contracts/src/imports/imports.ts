@@ -19,8 +19,12 @@ import { SUPPORTED_LOCALES } from '../common/locale.ts';
  */
 
 export const IMPORT_LIMITS = {
-  /** Bytes per uploaded file. */
-  fileBytes: 10 * 1024 * 1024,
+  /** Bytes per uploaded file by default (FEAT-025: AI_IMPORT_MAX_FILE_SIZE_MB overrides it in the api). */
+  fileBytes: 50 * 1024 * 1024,
+  /** FEAT-025: parts (sheets, tables, ZIP entries) one upload may split into. */
+  parts: 25,
+  /** FEAT-025: pages of a document sent to the AI layer for extraction. */
+  documentPages: 100,
   /** Data rows read from one file. */
   rows: 100_000,
   /** Columns per file. */
@@ -41,7 +45,26 @@ export const IMPORT_LIMITS = {
  */
 export const IMPORT_THRESHOLDS = { high: 0.9, medium: 0.6, mediumSample: 0.95 } as const;
 
-export const ImportSourceType = z.enum(['csv', 'xlsx', 'json', 'xml']);
+/**
+ * The format of one import job's data. FEAT-025 (DR-164 c, e) adds TSV, text,
+ * old Excel, OpenDocument, HTML and Word tables, SQL INSERT data, PDF and
+ * images; a ZIP file is a container whose entries become jobs of these types.
+ */
+export const ImportSourceType = z.enum([
+  'csv',
+  'xlsx',
+  'json',
+  'xml',
+  'tsv',
+  'txt',
+  'xls',
+  'ods',
+  'html',
+  'docx',
+  'sql',
+  'pdf',
+  'image',
+]);
 export type ImportSourceType = z.infer<typeof ImportSourceType>;
 
 /** B23's part of the job's life; validation, dry run and the write follow in B24 and B25. */
@@ -61,6 +84,10 @@ export const ImportJobStatus = z.enum([
   'rolled_back',
   'rollback_incomplete',
   'failed',
+  // FEAT-025: no table in a document — waiting for the person to allow sending it to the AI layer (DR-164 b).
+  'awaiting_consent',
+  // FEAT-025: stopped by a person before the commit; nothing was written.
+  'cancelled',
 ]);
 export type ImportJobStatus = z.infer<typeof ImportJobStatus>;
 
@@ -74,6 +101,12 @@ export const ImportFailure = z.enum([
   'xml_unsafe',
   'zip_unsafe',
   'file_missing',
+  // FEAT-025: a document without a table while document extraction is off (AI_IMPORT_DOCUMENTS, DR-23).
+  'document_ai_off',
+  // FEAT-025: the AI layer could not read the document (refused, failed or nothing found).
+  'extraction_failed',
+  // FEAT-025: a SQL file without a single readable INSERT.
+  'sql_unsupported',
 ]);
 export type ImportFailure = z.infer<typeof ImportFailure>;
 
@@ -692,6 +725,39 @@ export type ImportTemplateList = z.infer<typeof ImportTemplateList>;
 export const RetireImportTemplateRequest = z.strictObject({ rowVersion: z.int().min(0) });
 export type RetireImportTemplateRequest = z.infer<typeof RetireImportTemplateRequest>;
 
+/** FEAT-025: the upload this job is one part of (a ZIP entry, a sheet, a table or one of several files). */
+export const ImportBatchRef = z.object({
+  id: z.uuid(),
+  /** The part: an entry's path, a sheet's or table's name. */
+  part: z.string().nullable(),
+  index: z.int().min(0),
+  /** The batch's jobs, in order. */
+  jobs: z.array(z.object({ id: z.uuid(), part: z.string().nullable(), status: ImportJobStatus })),
+});
+export type ImportBatchRef = z.infer<typeof ImportBatchRef>;
+
+/** FEAT-025: what a reader skipped or noticed — codes and counts, never content. */
+export const ImportNoteCode = z.enum([
+  'sql_statement_skipped',
+  'sql_syntax_unsupported',
+  'zip_entry_skipped',
+  'zip_nested_skipped',
+  'document_pages_cut',
+  'extraction_field_unsupported',
+]);
+export const ImportNote = z.object({ code: ImportNoteCode, count: z.int().min(1) });
+export type ImportNote = z.infer<typeof ImportNote>;
+
+/** FEAT-025: a document read by the AI layer (DR-164 b). */
+export const ImportExtraction = z.object({
+  consentedAt: z.iso.datetime().nullable(),
+  pages: z.int().min(0).nullable(),
+  records: z.int().min(0).nullable(),
+  /** Kinds of information the document held that Guestit does not import (the model's words, shortened). */
+  unsupported: z.array(z.string().max(100)).max(20),
+});
+export type ImportExtraction = z.infer<typeof ImportExtraction>;
+
 export const ImportJob = z.object({
   id: z.uuid(),
   organisationId: z.uuid(),
@@ -717,6 +783,11 @@ export const ImportJob = z.object({
   source: ImportSourceRecognition.nullable(),
   /** FEAT-025: the learned template the analysis used; null when none matched. */
   template: ImportTemplateUse.nullable(),
+  /** FEAT-025: the batch this job belongs to; null for a single file. */
+  batch: ImportBatchRef.nullable(),
+  notes: z.array(ImportNote),
+  /** FEAT-025: set for a document that needs (or had) extraction by the AI layer. */
+  extraction: ImportExtraction.nullable(),
   schema: SourceSchema.nullable(),
   mapping: ImportMapping.nullable(),
   /** The latest dry run's figures (block B24); null before the first one. Current only while `validated`. */
@@ -744,11 +815,28 @@ export type ImportJobSummary = z.infer<typeof ImportJobSummary>;
 export const ImportJobList = z.object({ items: z.array(ImportJobSummary) });
 export type ImportJobList = z.infer<typeof ImportJobList>;
 
-export const ImportUploadQuery = z.strictObject({ filename: z.string().max(255).optional() });
+export const ImportUploadQuery = z.strictObject({
+  filename: z.string().max(255).optional(),
+  /** FEAT-025: add this file to an earlier upload's batch (several files in one import). */
+  batchId: z.uuid().optional(),
+  /** FEAT-025: start a batch even for a single part (the first of several files). */
+  group: z.enum(['true', 'false']).optional(),
+});
 export type ImportUploadQuery = z.infer<typeof ImportUploadQuery>;
 
 export const AnalyzeImportRequest = z.strictObject({ version: z.int().min(0) });
 export type AnalyzeImportRequest = z.infer<typeof AnalyzeImportRequest>;
+
+/**
+ * FEAT-025 (DR-164 b): the person's explicit permission to send this
+ * document's original content to the AI layer — once, for this import only.
+ */
+export const ExtractImportRequest = z.strictObject({ version: z.int().min(0), consent: z.literal(true) });
+export type ExtractImportRequest = z.infer<typeof ExtractImportRequest>;
+
+/** FEAT-025: stop an import before its commit (nothing has been written). */
+export const CancelImportRequest = z.strictObject({ version: z.int().min(0) });
+export type CancelImportRequest = z.infer<typeof CancelImportRequest>;
 
 export const MapImportRequest = z.strictObject({
   version: z.int().min(0),

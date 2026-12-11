@@ -2436,7 +2436,9 @@
         "interrupted": "Unterbrochen",
         "rolling_back": "Wird rückgängig gemacht",
         "rolled_back": "Rückgängig gemacht",
-        "rollback_incomplete": "Rückgängigmachen unvollständig"
+        "rollback_incomplete": "Rückgängigmachen unvollständig",
+        "awaiting_consent": "Wartet auf Zustimmung",
+        "cancelled": "Abgebrochen"
       },
       "found": "{count} Zeilen und {columns} Spalten gefunden ({type})",
       "analyzing": "Die Datei wird analysiert. Das dauert meist nur wenige Sekunden.",
@@ -2449,7 +2451,10 @@
         "no_records": "Die Datei enthält keine Datenzeilen.",
         "xml_unsafe": "Diese XML-Datei enthält Teile, die aus Sicherheitsgründen nicht gelesen werden (eine DTD oder Entitäten).",
         "zip_unsafe": "Diese Excel-Datei ist entpackt ungewöhnlich groß und wird aus Sicherheitsgründen nicht gelesen.",
-        "file_missing": "Die hochgeladene Datei ist nicht mehr verfügbar. Laden Sie sie erneut hoch."
+        "file_missing": "Die hochgeladene Datei ist nicht mehr verfügbar. Laden Sie sie erneut hoch.",
+        "document_ai_off": "Dieses Dokument enthält keine Tabelle und das Lesen von Dokumenten mit KI ist ausgeschaltet. Laden Sie eine Tabelle (CSV, Excel) hoch oder bitten Sie Guestit, es einzuschalten.",
+        "extraction_failed": "Die KI konnte in diesem Dokument keine Gäste oder Reservierungen lesen. Prüfen Sie die Datei oder laden Sie eine Tabelle hoch.",
+        "sql_unsupported": "Diese SQL-Datei enthält keine lesbaren Daten (nur INSERT- und COPY-Daten werden gelesen, nie ausgeführt)."
       },
       "ai": {
         "off": "Es gibt keinen KI-Vorschlag: Ordnen Sie die Spalten selbst zu. Sie können eine Spalte auch überspringen.",

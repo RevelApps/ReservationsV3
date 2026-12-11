@@ -1,4 +1,4 @@
-import { IMPORT_LIMITS, type ImportSourceType } from '@guestit/contracts';
+import { IMPORT_LIMITS, type ImportNote, type ImportSourceType } from '@guestit/contracts';
 import { ImportFileError } from './errors.ts';
 import { child, findAll, localName, parseXml, type XmlElement } from './xml.ts';
 import { readZip } from './zip.ts';
@@ -15,6 +15,8 @@ export interface SourceDocument {
   sheet: string | null;
   header: string[];
   rows: string[][];
+  /** FEAT-025: what the reader skipped (codes and counts). */
+  notes?: ImportNote[];
 }
 
 export type DetectedFormat = ImportSourceType | 'xls' | 'unknown';
@@ -59,7 +61,8 @@ export function decodeText(bytes: Buffer): { text: string; encoding: string } {
   }
 }
 
-export function readSource(bytes: Buffer, sourceType: ImportSourceType): SourceDocument {
+/** The block B23 formats (synchronous). FEAT-025's formats: `readDocument` in formats.ts. */
+export function readSource(bytes: Buffer, sourceType: ImportSourceType, part: string | null = null): SourceDocument {
   switch (sourceType) {
     case 'csv':
       return readCsv(bytes);
@@ -68,7 +71,9 @@ export function readSource(bytes: Buffer, sourceType: ImportSourceType): SourceD
     case 'xml':
       return readXmlRecords(bytes);
     case 'xlsx':
-      return readXlsx(bytes);
+      return readXlsx(bytes, part);
+    default:
+      throw new Error(`readSource: ${sourceType} is read by readDocument`);
   }
 }
 
@@ -88,7 +93,7 @@ export function uniqueHeader(raw: string[]): string[] {
   });
 }
 
-function finish(
+export function finish(
   sourceType: ImportSourceType,
   encoding: string,
   sheet: string | null,
@@ -376,7 +381,15 @@ const textOf = (element: XmlElement): string =>
         .map((t) => t.text)
         .join('');
 
-function readXlsx(bytes: Buffer): SourceDocument {
+/** FEAT-025: the names of an XLSX workbook's sheets, in order. */
+export function xlsxSheetNames(bytes: Buffer): string[] {
+  const entry = readZip(bytes).get('xl/workbook.xml');
+  if (!entry) throw new ImportFileError('unreadable');
+  const workbook = parseXml(new TextDecoder('utf-8').decode(entry.read()).replace(/^\uFEFF/, ''));
+  return findAll(workbook, 'sheet').map((sheet, i) => sheet.attributes.name ?? `Sheet ${i + 1}`);
+}
+
+function readXlsx(bytes: Buffer, sheetName: string | null = null): SourceDocument {
   const zip = readZip(bytes);
   const part = (name: string) => {
     const entry = zip.get(name);
@@ -384,7 +397,9 @@ function readXlsx(bytes: Buffer): SourceDocument {
   };
   const workbook = part('xl/workbook.xml');
   if (!workbook) throw new ImportFileError('unreadable');
-  const firstSheet = findAll(workbook, 'sheet')[0];
+  const sheets = findAll(workbook, 'sheet');
+  // FEAT-025: one named sheet of a workbook split into parts; otherwise the first.
+  const firstSheet = sheetName === null ? sheets[0] : sheets.find((sheet) => sheet.attributes.name === sheetName);
   if (!firstSheet) throw new ImportFileError('no_records');
   const date1904 = ['1', 'true'].includes(findAll(workbook, 'workbookPr')[0]?.attributes.date1904 ?? '');
   const relationId = Object.entries(firstSheet.attributes).find(([key]) => localName(key) === 'id')?.[1];

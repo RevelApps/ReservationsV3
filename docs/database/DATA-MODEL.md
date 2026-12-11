@@ -969,7 +969,8 @@ tenant-scoped with row-level security, the application role cannot delete it.
 by a rollback: the live email and external-id keys ignore archived guests.
 
 *Built in FEAT-025 (migrations `20261231210000_import_ai_usage`,
-`20261231220000_import_templates`; ADR 0020; register DR-164):*
+`20261231220000_import_templates`, `20261231230000_import_formats_batches`;
+ADR 0020; register DR-164):*
 **ImportAiCall** (`import_ai_call`) — append-only, one row per call of an
 import job to the AI provider: `purpose` (`mapping|extraction`), `provider`,
 `model`, `input_tokens`, `output_tokens`, `cache_read_tokens`,
@@ -991,6 +992,24 @@ was learned), `uses`, `last_used_at`, `retired_at`, `retired_by`,
 `row_version`. Never guest data. Learned when an import is committed;
 retired by a rollback of that import or by a person. The application role
 cannot delete templates, nor update or delete `import_ai_call`.
+**ImportBatch** (`import_batch`) — the files of one upload: `kind`
+(`zip|parts|files`), `filename`, `created_by`, `created_at`; location-scoped
+with row-level security, never updated or deleted by the application role.
+`import_job` gains `batch_id`, `batch_part` (the sheet, table or ZIP entry
+name) and `batch_index` (all three set together or all null),
+`extraction_consent_by` / `extraction_consent_at` (the person who allowed a
+document to be read by the AI layer, DR-164 b), `extraction_json` (records
+found, kinds of information without a target field), `cancelled_by` /
+`cancelled_at` (set exactly when `status = cancelled`). Statuses gain
+`awaiting_consent` and `cancelled`; failures gain `document_ai_off`,
+`extraction_failed` and `sql_unsupported`. `import_source` gains `part` (the
+sheet or table this job reads), `notes_json` (what a reader or the ZIP
+expansion skipped, codes and counts only) and `extracted_ref` (the private
+stored table an extraction produced, read by the mapping check and the dry
+run so the model is called once); source types gain `tsv`, `txt`, `xls`,
+`ods`, `html`, `docx`, `sql`, `pdf` and `image`, and a file may be up to
+200 MB (the api's limit, `AI_IMPORT_MAX_FILE_SIZE_MB`, is 50 MB by default).
+The down migration refuses while any of the new values is in use.
 
 ### Optimization entities (`../ai/TABLE-OPTIMIZATION-ARCHITECTURE.md`)
 

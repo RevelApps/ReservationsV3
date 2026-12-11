@@ -2436,7 +2436,9 @@
         "interrupted": "Interrupted",
         "rolling_back": "Being rolled back",
         "rolled_back": "Rolled back",
-        "rollback_incomplete": "Rollback incomplete"
+        "rollback_incomplete": "Rollback incomplete",
+        "awaiting_consent": "Waiting for permission",
+        "cancelled": "Cancelled"
       },
       "found": "{count} rows and {columns} columns found ({type})",
       "analyzing": "The file is being analysed. This usually takes a few seconds.",
@@ -2449,7 +2451,10 @@
         "no_records": "The file has no data rows.",
         "xml_unsafe": "This XML file contains parts that are not read for security reasons (a DTD or entities).",
         "zip_unsafe": "This Excel file is unusually large once unpacked and is not read for security reasons.",
-        "file_missing": "The uploaded file is no longer available. Upload it again."
+        "file_missing": "The uploaded file is no longer available. Upload it again.",
+        "document_ai_off": "This document has no table and reading documents with AI is switched off. Upload a table (CSV, Excel) or ask Guestit to switch it on.",
+        "extraction_failed": "The AI could not read any guests or reservations in this document. Check the file or upload a table.",
+        "sql_unsupported": "This SQL file holds no data that can be read (only INSERT and COPY data is read, never executed)."
       },
       "ai": {
         "off": "There is no AI proposal: map the columns yourself. You can also skip a column.",

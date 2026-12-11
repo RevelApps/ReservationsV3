@@ -18,9 +18,33 @@ const UPLOAD_TYPES = new Set([
   'application/xml',
   'text/xml',
   'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-  // Accepted only to be refused with a helpful message (DR-101 c).
   'application/vnd.ms-excel',
+  // FEAT-025 (DR-164 c, e): the declared type is only a label; the bytes decide.
+  'application/vnd.oasis.opendocument.spreadsheet',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  'application/msword',
+  'text/html',
+  'application/sql',
+  'application/x-sql',
+  'application/pdf',
+  'image/png',
+  'image/jpeg',
+  'image/webp',
+  'image/gif',
+  'application/zip',
+  'application/x-zip-compressed',
 ]);
+
+/** FEAT-025: AI_IMPORT_MAX_FILE_SIZE_MB (1–200; default 50 MB, IMPORT_LIMITS.fileBytes). */
+export function importFileBytes(env: Record<string, string | undefined> = process.env): number {
+  const raw = env.AI_IMPORT_MAX_FILE_SIZE_MB?.trim();
+  if (!raw) return IMPORT_LIMITS.fileBytes;
+  const mb = Number(raw);
+  if (!Number.isInteger(mb) || mb < 1 || mb > 200) {
+    throw new Error('AI_IMPORT_MAX_FILE_SIZE_MB must be a whole number of megabytes between 1 and 200');
+  }
+  return mb * 1024 * 1024;
+}
 
 const IMPORT_UPLOAD = Symbol('guestit.importUpload');
 
@@ -29,7 +53,7 @@ export function importTooLarge(): ApiError {
     HttpStatus.PAYLOAD_TOO_LARGE,
     'validation',
     'IMPORT_TOO_LARGE',
-    `An import file can be at most ${IMPORT_LIMITS.fileBytes / (1024 * 1024)} MB.`,
+    `An import file can be at most ${importFileBytes() / (1024 * 1024)} MB.`,
     [{ field: 'file', code: 'IMPORT_TOO_LARGE' }],
   );
 }
@@ -49,11 +73,11 @@ export class ImportUploadGuard implements CanActivate {
         HttpStatus.UNSUPPORTED_MEDIA_TYPE,
         'validation',
         'IMPORT_TYPE',
-        'Only CSV, Excel (.xlsx), JSON and XML files can be imported.',
+        'This kind of file cannot be imported.',
         [{ field: 'file', code: 'IMPORT_TYPE' }],
       );
     }
-    const bytes = await readBody(request, IMPORT_LIMITS.fileBytes, importTooLarge);
+    const bytes = await readBody(request, importFileBytes(), importTooLarge);
     request[IMPORT_UPLOAD] = bytes;
     request.body = {
       sha256: createHash('sha256').update(bytes).digest('hex'),

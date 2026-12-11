@@ -125,20 +125,25 @@ describe('upload (AIMIG-001, IMPORT-001)', () => {
     expect(ImportJob.parse(res.body).sourceType).toBe('csv');
   });
 
-  it('an old binary .xls is refused with a way out (DR-101 c); other files and empty files too', async () => {
+  // FEAT-025 (DR-164 c, e) supersedes DR-101 c: old Excel files and images are now accepted (an image
+  // goes to the document extraction); an old Word file and unknown binary data are refused.
+  it('old Excel and images are accepted (FEAT-025); an old Word file, unknown data and empty files are refused', async () => {
     const xls = await uploadFile(r.admin, r, fixture('old-format.xls'), { filename: 'export.xls' });
-    expect(xls.status).toBe(415);
-    expect(err(xls).code).toBe('IMPORT_XLS');
-    expect(err(xls).message).toMatch(/\.xlsx or CSV/);
+    expect([xls.status, ImportJob.parse(xls.body).sourceType]).toEqual([201, 'xls']);
     const png = await uploadFile(r.admin, r, Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]));
-    expect([png.status, err(png).code]).toEqual([415, 'IMPORT_TYPE']);
-    const declared = await uploadFile(r.admin, r, fixture('reservations-cp1252.csv'), { type: 'image/png' });
+    expect([png.status, ImportJob.parse(png.body).sourceType]).toEqual([201, 'image']);
+    const doc = await uploadFile(r.admin, r, fixture('old-format.xls'), { filename: 'brief.doc' });
+    expect([doc.status, err(doc).code]).toEqual([415, 'IMPORT_DOC']);
+    expect(err(doc).message).toMatch(/\.docx or PDF/);
+    const binary = await uploadFile(r.admin, r, Buffer.from([0, 1, 2, 3, 0, 0, 7, 9]), { filename: 'x.bin' });
+    expect([binary.status, err(binary).code]).toEqual([415, 'IMPORT_TYPE']);
+    const declared = await uploadFile(r.admin, r, fixture('reservations-cp1252.csv'), { type: 'video/mp4' });
     expect([declared.status, err(declared).code]).toEqual([415, 'IMPORT_TYPE']);
     const empty = await uploadFile(r.admin, r, Buffer.alloc(0));
     expect([empty.status, err(empty).code]).toEqual([422, 'IMPORT_EMPTY']);
   });
 
-  it('over 10 MB is refused before it is stored', async () => {
+  it('over 50 MB (FEAT-025: AI_IMPORT_MAX_FILE_SIZE_MB, default 50) is refused before it is stored', async () => {
     const before = store.objects.size;
     const res = await uploadFile(r.admin, r, Buffer.alloc(IMPORT_LIMITS.fileBytes + 1, 'a'));
     expect([res.status, err(res).code]).toEqual([413, 'IMPORT_TOO_LARGE']);

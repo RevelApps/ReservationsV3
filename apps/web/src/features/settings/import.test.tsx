@@ -67,6 +67,9 @@ function job(overrides: Partial<ImportJob> = {}): ImportJob {
     },
     source: null,
     template: null,
+    batch: null,
+    notes: [],
+    extraction: null,
     schema,
     mapping: {
       version: 1,

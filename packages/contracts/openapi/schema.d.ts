@@ -3277,7 +3277,7 @@ export interface paths {
         /** The location’s latest 50 imports, newest first (import.execute). */
         get: operations["listImports"];
         put?: never;
-        /** Upload an export file (import.execute; AIMIG-001, IMPORT-001): the raw bytes of a CSV, XLSX, JSON or XML file of at most 10 MB, 100,000 rows and 200 columns. The format is detected from the content; an old binary .xls is refused (DR-101 c). The same file as an earlier import is accepted and named in `sameFileAs`. */
+        /** Upload an export file (import.execute; AIMIG-001, IMPORT-001; FEAT-025): the raw bytes of a CSV, TSV, text, XLSX, XLS, ODS, JSON, XML, HTML, DOCX, SQL dump, PDF, image or ZIP file of at most 50 MB (AI_IMPORT_MAX_FILE_SIZE_MB), 100,000 rows and 200 columns per table. The format is detected from the content; an old Word .doc is refused (IMPORT_DOC). A ZIP file, a workbook with several sheets and a file with several tables become one job per part in a batch (`batch`); `batchId` adds a file to an earlier batch and `group=true` starts one. SQL is read as data only, never executed. The response is the first job. The same file as an earlier import is accepted and named in `sameFileAs`. */
         post: operations["uploadImport"];
         delete?: never;
         options?: never;
@@ -3347,6 +3347,40 @@ export interface paths {
         put?: never;
         /** Queue the analysis (import.execute; AIMIG-001, AIMIG-002): schema discovery and, when an AI provider is configured, a masked mapping proposal checked against the allowlist and the sample. Poll the import for `analyzed` or `failed`. */
         post: operations["analyzeImport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/locations/{locationId}/imports/{importId}/extract": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Allow this document (a PDF without a text table, a scan, a photo or prose) to be read by the AI layer — once, for this import only (import.execute; FEAT-025, DR-164 b). Its original content leaves Guestit unmasked; only while AI_IMPORT_DOCUMENTS is on and, in production, the provider is verified. The analysis runs again. */
+        post: operations["extractImport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/locations/{locationId}/imports/{importId}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Stop an import before its commit (import.execute; FEAT-025): nothing has been written; the import stays in the history as cancelled. A running analysis or dry run finishes without effect. */
+        post: operations["cancelImport"];
         delete?: never;
         options?: never;
         head?: never;
@@ -10707,14 +10741,14 @@ export interface components {
             /** Format: uuid */
             locationId: string;
             /** @enum {string} */
-            status: "uploaded" | "analyzing" | "analyzed" | "mapped" | "validating" | "validated" | "committing" | "committed" | "interrupted" | "rolling_back" | "rolled_back" | "rollback_incomplete" | "failed";
+            status: "uploaded" | "analyzing" | "analyzed" | "mapped" | "validating" | "validated" | "committing" | "committed" | "interrupted" | "rolling_back" | "rolled_back" | "rollback_incomplete" | "failed" | "awaiting_consent" | "cancelled";
             filename: string | null;
             /** @enum {string} */
-            sourceType: "csv" | "xlsx" | "json" | "xml";
+            sourceType: "csv" | "xlsx" | "json" | "xml" | "tsv" | "txt" | "xls" | "ods" | "html" | "docx" | "sql" | "pdf" | "image";
             fileSize: number;
             fileHash: string;
             sameFileAs: string | null;
-            failure: ("unreadable" | "empty" | "too_many_rows" | "too_many_columns" | "no_records" | "xml_unsafe" | "zip_unsafe" | "file_missing") | null;
+            failure: ("unreadable" | "empty" | "too_many_rows" | "too_many_columns" | "no_records" | "xml_unsafe" | "zip_unsafe" | "file_missing" | "document_ai_off" | "extraction_failed" | "sql_unsupported") | null;
             ai: {
                 /** @enum {string} */
                 outcome: "off" | "proposed" | "rejected" | "unavailable" | "template";
@@ -10746,9 +10780,33 @@ export interface components {
                 totalColumns: number;
                 platform: string | null;
             } | null;
+            batch: {
+                /** Format: uuid */
+                id: string;
+                part: string | null;
+                index: number;
+                jobs: {
+                    /** Format: uuid */
+                    id: string;
+                    part: string | null;
+                    /** @enum {string} */
+                    status: "uploaded" | "analyzing" | "analyzed" | "mapped" | "validating" | "validated" | "committing" | "committed" | "interrupted" | "rolling_back" | "rolled_back" | "rollback_incomplete" | "failed" | "awaiting_consent" | "cancelled";
+                }[];
+            } | null;
+            notes: {
+                /** @enum {string} */
+                code: "sql_statement_skipped" | "sql_syntax_unsupported" | "zip_entry_skipped" | "zip_nested_skipped" | "document_pages_cut" | "extraction_field_unsupported";
+                count: number;
+            }[];
+            extraction: {
+                consentedAt: string | null;
+                pages: number | null;
+                records: number | null;
+                unsupported: string[];
+            } | null;
             schema: {
                 /** @enum {string} */
-                sourceType: "csv" | "xlsx" | "json" | "xml";
+                sourceType: "csv" | "xlsx" | "json" | "xml" | "tsv" | "txt" | "xls" | "ods" | "html" | "docx" | "sql" | "pdf" | "image";
                 encoding: string;
                 sheet: string | null;
                 recordCount: number;
@@ -10892,14 +10950,14 @@ export interface components {
                 /** Format: uuid */
                 locationId: string;
                 /** @enum {string} */
-                status: "uploaded" | "analyzing" | "analyzed" | "mapped" | "validating" | "validated" | "committing" | "committed" | "interrupted" | "rolling_back" | "rolled_back" | "rollback_incomplete" | "failed";
+                status: "uploaded" | "analyzing" | "analyzed" | "mapped" | "validating" | "validated" | "committing" | "committed" | "interrupted" | "rolling_back" | "rolled_back" | "rollback_incomplete" | "failed" | "awaiting_consent" | "cancelled";
                 filename: string | null;
                 /** @enum {string} */
-                sourceType: "csv" | "xlsx" | "json" | "xml";
+                sourceType: "csv" | "xlsx" | "json" | "xml" | "tsv" | "txt" | "xls" | "ods" | "html" | "docx" | "sql" | "pdf" | "image";
                 fileSize: number;
                 fileHash: string;
                 sameFileAs: string | null;
-                failure: ("unreadable" | "empty" | "too_many_rows" | "too_many_columns" | "no_records" | "xml_unsafe" | "zip_unsafe" | "file_missing") | null;
+                failure: ("unreadable" | "empty" | "too_many_rows" | "too_many_columns" | "no_records" | "xml_unsafe" | "zip_unsafe" | "file_missing" | "document_ai_off" | "extraction_failed" | "sql_unsupported") | null;
                 ai: {
                     /** @enum {string} */
                     outcome: "off" | "proposed" | "rejected" | "unavailable" | "template";
@@ -10930,6 +10988,30 @@ export interface components {
                     matchedColumns: number;
                     totalColumns: number;
                     platform: string | null;
+                } | null;
+                batch: {
+                    /** Format: uuid */
+                    id: string;
+                    part: string | null;
+                    index: number;
+                    jobs: {
+                        /** Format: uuid */
+                        id: string;
+                        part: string | null;
+                        /** @enum {string} */
+                        status: "uploaded" | "analyzing" | "analyzed" | "mapped" | "validating" | "validated" | "committing" | "committed" | "interrupted" | "rolling_back" | "rolled_back" | "rollback_incomplete" | "failed" | "awaiting_consent" | "cancelled";
+                    }[];
+                } | null;
+                notes: {
+                    /** @enum {string} */
+                    code: "sql_statement_skipped" | "sql_syntax_unsupported" | "zip_entry_skipped" | "zip_nested_skipped" | "document_pages_cut" | "extraction_field_unsupported";
+                    count: number;
+                }[];
+                extraction: {
+                    consentedAt: string | null;
+                    pages: number | null;
+                    records: number | null;
+                    unsupported: string[];
                 } | null;
                 /** Format: date-time */
                 createdAt: string;
@@ -10979,6 +11061,14 @@ export interface components {
         };
         RetireImportTemplateRequest: {
             rowVersion: number;
+        };
+        ExtractImportRequest: {
+            version: number;
+            /** @constant */
+            consent: true;
+        };
+        CancelImportRequest: {
+            version: number;
         };
         AnalyzeImportRequest: {
             version: number;
@@ -11095,10 +11185,10 @@ export interface components {
             importId: string;
             filename: string | null;
             /** @enum {string} */
-            sourceType: "csv" | "xlsx" | "json" | "xml";
+            sourceType: "csv" | "xlsx" | "json" | "xml" | "tsv" | "txt" | "xls" | "ods" | "html" | "docx" | "sql" | "pdf" | "image";
             fileHash: string;
             /** @enum {string} */
-            status: "uploaded" | "analyzing" | "analyzed" | "mapped" | "validating" | "validated" | "committing" | "committed" | "interrupted" | "rolling_back" | "rolled_back" | "rollback_incomplete" | "failed";
+            status: "uploaded" | "analyzing" | "analyzed" | "mapped" | "validating" | "validated" | "committing" | "committed" | "interrupted" | "rolling_back" | "rolled_back" | "rollback_incomplete" | "failed" | "awaiting_consent" | "cancelled";
             mapping: {
                 version: number;
                 entries: {
@@ -30303,6 +30393,8 @@ export interface operations {
         parameters: {
             query?: {
                 filename?: string;
+                batchId?: string;
+                group?: "true" | "false";
             };
             header: {
                 /** @description Required on every mutation (400 IDEMPOTENCY_KEY_REQUIRED without it). Since block B15 the first successful answer is stored for 24 hours per caller and key and replayed (header Idempotent-Replayed: true); the same key with another request is 409 IDEMPOTENCY_MISMATCH, a repeat while the first runs 409 IDEMPOTENCY_IN_PROGRESS. */
@@ -30714,6 +30806,184 @@ export interface operations {
             };
             /** @description VALIDATION_FAILED */
             422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    extractImport: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every mutation (400 IDEMPOTENCY_KEY_REQUIRED without it). Since block B15 the first successful answer is stored for 24 hours per caller and key and replayed (header Idempotent-Replayed: true); the same key with another request is 409 IDEMPOTENCY_MISMATCH, a repeat while the first runs 409 IDEMPOTENCY_IN_PROGRESS. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /** @description CSRF token of the session (from the last SessionResponse or the __Host-guestit_csrf cookie). 403 CSRF_INVALID without it. */
+                "X-CSRF-Token": components["parameters"]["CsrfToken"];
+            };
+            path: {
+                orgId: components["parameters"]["OrgId"];
+                locationId: components["parameters"]["LocationId"];
+                importId: components["parameters"]["ImportId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExtractImportRequest"];
+            };
+        };
+        responses: {
+            /** @description Queued */
+            202: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportJob"];
+                };
+            };
+            /** @description Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED) */
+            400: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description No valid session (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description FORBIDDEN or CSRF_INVALID */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Organisation, location or import outside the caller’s scope, or unknown (NOT_FOUND) */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description STALE_VERSION, IMPORT_STATUS (not waiting for consent) */
+            409: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description VALIDATION_FAILED (consent must be true) */
+            422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    cancelImport: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every mutation (400 IDEMPOTENCY_KEY_REQUIRED without it). Since block B15 the first successful answer is stored for 24 hours per caller and key and replayed (header Idempotent-Replayed: true); the same key with another request is 409 IDEMPOTENCY_MISMATCH, a repeat while the first runs 409 IDEMPOTENCY_IN_PROGRESS. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /** @description CSRF token of the session (from the last SessionResponse or the __Host-guestit_csrf cookie). 403 CSRF_INVALID without it. */
+                "X-CSRF-Token": components["parameters"]["CsrfToken"];
+            };
+            path: {
+                orgId: components["parameters"]["OrgId"];
+                locationId: components["parameters"]["LocationId"];
+                importId: components["parameters"]["ImportId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CancelImportRequest"];
+            };
+        };
+        responses: {
+            /** @description Cancelled */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportJob"];
+                };
+            };
+            /** @description Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED) */
+            400: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description No valid session (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description FORBIDDEN or CSRF_INVALID */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Organisation, location or import outside the caller’s scope, or unknown (NOT_FOUND) */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description STALE_VERSION, IMPORT_COMMITTED, IMPORT_STATUS */
+            409: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
                     [name: string]: unknown;

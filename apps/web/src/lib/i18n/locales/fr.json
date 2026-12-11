@@ -2436,7 +2436,9 @@
         "interrupted": "Interrompu",
         "rolling_back": "Annulation en cours",
         "rolled_back": "Annulé",
-        "rollback_incomplete": "Annulation incomplète"
+        "rollback_incomplete": "Annulation incomplète",
+        "awaiting_consent": "En attente d’autorisation",
+        "cancelled": "Annulé"
       },
       "found": "{count} lignes et {columns} colonnes trouvées ({type})",
       "analyzing": "Le fichier est en cours d’analyse. Cela prend généralement quelques secondes.",
@@ -2449,7 +2451,10 @@
         "no_records": "Le fichier ne contient aucune ligne de données.",
         "xml_unsafe": "Ce fichier XML contient des éléments qui ne sont pas lus pour des raisons de sécurité (une DTD ou des entités).",
         "zip_unsafe": "Ce fichier Excel est anormalement volumineux une fois décompressé et n’est pas lu pour des raisons de sécurité.",
-        "file_missing": "Le fichier téléversé n’est plus disponible. Téléversez-le à nouveau."
+        "file_missing": "Le fichier téléversé n’est plus disponible. Téléversez-le à nouveau.",
+        "document_ai_off": "Ce document ne contient pas de tableau et la lecture de documents par l’IA est désactivée. Importez un tableau (CSV, Excel) ou demandez à Guestit de l’activer.",
+        "extraction_failed": "L’IA n’a pu lire aucun client ni aucune réservation dans ce document. Vérifiez le fichier ou importez un tableau.",
+        "sql_unsupported": "Ce fichier SQL ne contient aucune donnée lisible (seules les données INSERT et COPY sont lues, jamais exécutées)."
       },
       "ai": {
         "off": "Il n’y a pas de proposition de l’IA : associez les colonnes vous-même. Vous pouvez aussi ignorer une colonne.",

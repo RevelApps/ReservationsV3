@@ -1,0 +1,4 @@
+Klantnummer	Naam	E-mail	Telefoon	Datum	Tijd	Personen	Status
+K-1001	Fenna Bakker	fenna@example.test	06 11112222	2026-10-14	19:00	2	Bevestigd
+K-1002	Joris Smit	joris@example.test	06 33334444	2026-10-14	19:30	4	Bevestigd
+K-1003	Mila de Wit	mila@example.test		2026-10-15	18:00	3	Geannuleerd

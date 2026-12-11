@@ -37,7 +37,12 @@ export type AiMeter = (usage: AiUsage) => void;
 /** One part of a document for extraction: text (with its page) or an image or a PDF as it is. */
 export type AiExtractionPart =
   | { kind: 'text'; page: number | null; text: string }
-  | { kind: 'image'; page: number | null; mediaType: 'image/png' | 'image/jpeg' | 'image/webp'; data: Buffer }
+  | {
+      kind: 'image';
+      page: number | null;
+      mediaType: 'image/png' | 'image/jpeg' | 'image/webp' | 'image/gif';
+      data: Buffer;
+    }
   | { kind: 'pdf'; data: Buffer };
 
 export interface AiExtractionRequest {

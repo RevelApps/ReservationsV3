@@ -2436,7 +2436,9 @@
         "interrupted": "Onderbroken",
         "rolling_back": "Wordt teruggedraaid",
         "rolled_back": "Teruggedraaid",
-        "rollback_incomplete": "Terugdraaien onvolledig"
+        "rollback_incomplete": "Terugdraaien onvolledig",
+        "awaiting_consent": "Wacht op toestemming",
+        "cancelled": "Geannuleerd"
       },
       "found": "{count} rijen en {columns} kolommen gevonden ({type})",
       "analyzing": "Het bestand wordt geanalyseerd. Dit duurt meestal enkele seconden.",
@@ -2449,7 +2451,10 @@
         "no_records": "Er staan geen gegevensrijen in het bestand.",
         "xml_unsafe": "Dit XML-bestand bevat onderdelen die om veiligheidsredenen niet gelezen worden (een DTD of entiteiten).",
         "zip_unsafe": "Dit Excel-bestand is ongewoon groot na uitpakken en wordt om veiligheidsredenen niet gelezen.",
-        "file_missing": "Het geüploade bestand is niet meer beschikbaar. Upload het opnieuw."
+        "file_missing": "Het geüploade bestand is niet meer beschikbaar. Upload het opnieuw.",
+        "document_ai_off": "Dit document heeft geen tabel en het lezen van documenten met AI staat uit. Upload een tabel (CSV, Excel) of vraag Guestit om dit aan te zetten.",
+        "extraction_failed": "De AI kon geen gasten of reserveringen in dit document lezen. Controleer het bestand of upload een tabel.",
+        "sql_unsupported": "Dit SQL-bestand bevat geen gegevens die gelezen kunnen worden (alleen INSERT- en COPY-gegevens worden gelezen, nooit uitgevoerd)."
       },
       "ai": {
         "off": "Er is geen AI-voorstel: koppel de kolommen zelf. Je kunt een kolom ook overslaan.",

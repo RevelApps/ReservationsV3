@@ -560,12 +560,27 @@ export interface ImportAiCall {
   purpose: string;
 }
 
+export interface ImportBatch {
+  created_at: Timestamp;
+  created_by: string | null;
+  filename: string | null;
+  id: Generated<string>;
+  kind: string;
+  location_id: string;
+  organisation_id: string;
+}
+
 export interface ImportJob {
   ai_enabled: Generated<boolean>;
   ai_outcome: Generated<string>;
   ai_provider: string | null;
   ai_rejection: string | null;
   analyzed_at: Timestamp | null;
+  batch_id: string | null;
+  batch_index: number | null;
+  batch_part: string | null;
+  cancelled_at: Timestamp | null;
+  cancelled_by: string | null;
   commit_finished_at: Timestamp | null;
   commit_run: number | null;
   commit_started_at: Timestamp | null;
@@ -580,6 +595,9 @@ export interface ImportJob {
   dry_run: Generated<number>;
   dry_run_at: Timestamp | null;
   duplicate_confirmed_by: string | null;
+  extraction_consent_at: Timestamp | null;
+  extraction_consent_by: string | null;
+  extraction_json: Json | null;
   failure: string | null;
   filename: string | null;
   id: Generated<string>;
@@ -673,12 +691,15 @@ export interface ImportRecord {
 export interface ImportSource {
   created_at: Timestamp;
   encoding: string | null;
+  extracted_ref: string | null;
   file_hash: string;
   file_ref: string;
   id: Generated<string>;
   import_job_id: string;
   location_id: string;
+  notes_json: Generated<Json>;
   organisation_id: string;
+  part: string | null;
   record_count: number | null;
   schema_json: Json | null;
   sheet: string | null;
@@ -1952,6 +1973,7 @@ export interface DB {
   guest_review: GuestReview;
   idempotency_record: IdempotencyRecord;
   import_ai_call: ImportAiCall;
+  import_batch: ImportBatch;
   import_job: ImportJob;
   import_mapping: ImportMapping;
   import_record: ImportRecord;

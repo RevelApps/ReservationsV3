@@ -45,6 +45,8 @@ const STATUS_TONE: Record<ImportJobStatus, string> = {
   rolled_back: 'neu',
   rollback_incomplete: 'neg',
   failed: 'neg',
+  awaiting_consent: 'cau',
+  cancelled: 'neu',
 };
 /** Work running in the background (block B23–B25): the job is fetched again every second until it is done. */
 const BUSY = new Set<ImportJobStatus>(['analyzing', 'validating', 'committing', 'rolling_back']);

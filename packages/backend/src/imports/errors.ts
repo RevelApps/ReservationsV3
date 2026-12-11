@@ -12,3 +12,14 @@ export class ImportFileError extends Error {
 export class AiRefusedError extends Error {
   override readonly name = 'AiRefusedError';
 }
+
+/**
+ * FEAT-025 (DR-164 b): a document without a table — it can only be read by the
+ * AI layer, with the person's consent. Not a failure of the file.
+ */
+export class NeedsExtractionError extends Error {
+  override readonly name = 'NeedsExtractionError';
+  constructor(readonly reason: 'no_table' | 'image') {
+    super(`import document needs extraction: ${reason}`);
+  }
+}

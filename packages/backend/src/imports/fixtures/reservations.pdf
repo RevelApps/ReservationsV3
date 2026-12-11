@@ -1,0 +1,52 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [3 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>
+endobj
+4 0 obj
+<< /Length 875 >>
+stream
+BT /F1 10 Tf 50 800 Td (Reserveringslijst) Tj ET
+BT /F1 10 Tf 50 760 Td (Klantnummer) Tj ET
+BT /F1 10 Tf 120 760 Td (Naam) Tj ET
+BT /F1 10 Tf 230 760 Td (E-mail) Tj ET
+BT /F1 10 Tf 380 760 Td (Datum) Tj ET
+BT /F1 10 Tf 470 760 Td (Personen) Tj ET
+BT /F1 10 Tf 50 740 Td (K-1001) Tj ET
+BT /F1 10 Tf 120 740 Td (Fenna Bakker) Tj ET
+BT /F1 10 Tf 230 740 Td (fenna@example.test) Tj ET
+BT /F1 10 Tf 380 740 Td (2026-10-14) Tj ET
+BT /F1 10 Tf 470 740 Td (2) Tj ET
+BT /F1 10 Tf 50 720 Td (K-1002) Tj ET
+BT /F1 10 Tf 120 720 Td (Joris Smit) Tj ET
+BT /F1 10 Tf 230 720 Td (joris@example.test) Tj ET
+BT /F1 10 Tf 380 720 Td (2026-10-14) Tj ET
+BT /F1 10 Tf 470 720 Td (4) Tj ET
+BT /F1 10 Tf 50 700 Td (K-1003) Tj ET
+BT /F1 10 Tf 120 700 Td (Mila de Wit) Tj ET
+BT /F1 10 Tf 230 700 Td (mila@example.test) Tj ET
+BT /F1 10 Tf 380 700 Td (2026-10-15) Tj ET
+BT /F1 10 Tf 470 700 Td (3) Tj ET
+endstream
+endobj
+5 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+xref
+0 6
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000115 00000 n 
+0000000241 00000 n 
+0000001167 00000 n 
+trailer
+<< /Size 6 /Root 1 0 R >>
+startxref
+1237
+%%EOF

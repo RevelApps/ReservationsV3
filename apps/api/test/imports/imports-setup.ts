@@ -85,7 +85,14 @@ export function workerLogger(lines: string[]) {
 
 /** Runs the worker's analysis for one job in-process, as the worker would. */
 export function runAnalysis(
-  deps: { db: Database; store: ObjectStore; ai: ImportAiProvider | null; logs?: string[]; now?: () => Date },
+  deps: {
+    db: Database;
+    store: ObjectStore;
+    ai: ImportAiProvider | null;
+    logs?: string[];
+    now?: () => Date;
+    documents?: boolean;
+  },
   r: Restaurant,
   id: string,
 ) {
@@ -96,6 +103,7 @@ export function runAnalysis(
       ai: deps.ai,
       logger: workerLogger(deps.logs ?? []),
       now: deps.now ?? (() => new Date()),
+      documents: deps.documents,
     },
     r.scope,
     id,
