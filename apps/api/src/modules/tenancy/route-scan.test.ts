@@ -107,6 +107,7 @@ describe('route scan (blocks B04–B16)', () => {
       'GET /orgs/:orgId/locations/:locationId/imports',
       'GET /orgs/:orgId/locations/:locationId/imports/:importId',
       'GET /orgs/:orgId/locations/:locationId/imports/:importId/exceptions',
+      'GET /orgs/:orgId/locations/:locationId/imports/:importId/overbooking',
       'GET /orgs/:orgId/locations/:locationId/imports/:importId/report',
       'GET /orgs/:orgId/locations/:locationId/imports/templates',
       'GET /orgs/:orgId/locations/:locationId/integrations/google',

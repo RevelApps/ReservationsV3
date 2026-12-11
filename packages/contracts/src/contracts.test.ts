@@ -149,6 +149,7 @@ describe('contracts smoke', () => {
       '/orgs/{orgId}/locations/{locationId}/imports/{importId}/exceptions',
       '/orgs/{orgId}/locations/{locationId}/imports/{importId}/extract',
       '/orgs/{orgId}/locations/{locationId}/imports/{importId}/map',
+      '/orgs/{orgId}/locations/{locationId}/imports/{importId}/overbooking',
       '/orgs/{orgId}/locations/{locationId}/imports/{importId}/report',
       '/orgs/{orgId}/locations/{locationId}/imports/{importId}/resolve',
       '/orgs/{orgId}/locations/{locationId}/imports/{importId}/resume',

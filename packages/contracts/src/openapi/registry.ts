@@ -362,6 +362,7 @@ import {
   RetireImportTemplateRequest,
   ExtractImportRequest,
   CancelImportRequest,
+  ImportOverbooking,
   ImportUploadQuery,
   MapImportRequest,
   DryRunImportRequest,
@@ -4296,6 +4297,7 @@ function registerImports(registry: OpenAPIRegistry): void {
     RetireImportTemplateRequest,
     ExtractImportRequest,
     CancelImportRequest,
+    ImportOverbooking,
     AnalyzeImportRequest,
     MapImportRequest,
     DryRunImportRequest,
@@ -4464,6 +4466,23 @@ function registerImports(registry: OpenAPIRegistry): void {
       ...write,
       409: err('STALE_VERSION, IMPORT_STATUS (not waiting for consent)'),
       422: err('VALIDATION_FAILED (consent must be true)'),
+    } as never,
+  });
+  registry.registerPath({
+    method: 'get',
+    path: `${base}/{importId}/overbooking`,
+    operationId: 'getImportOverbooking',
+    tags: ['imports'],
+    summary:
+      'The services the import’s new reservations would take over their guest limit (import.execute; FEAT-025, ' +
+      'DR-164 d): after a dry run, before the commit. Informational only — imported reservations are existing ' +
+      'commitments and bypass capacity and pacing (DR-103 c); the same service classification and limit as every booking.',
+    security,
+    parameters: params('OrgId', 'LocationId', 'ImportId'),
+    responses: {
+      200: withRequestId('The overbooking', 'ImportOverbooking'),
+      ...read,
+      409: err('IMPORT_STATUS (no dry run, or already committed)'),
     } as never,
   });
   registry.registerPath({

@@ -41,6 +41,7 @@ import {
   planRow,
   type RecordFacts,
   type RowValues,
+  categoriesOf,
   detectUpload,
   evaluateMapping,
   expandZip,
@@ -1110,7 +1111,16 @@ export class ImportService extends ScopedRepository {
       };
     }
     const preview = row.dry_run > 0 && row.counts_json ? (row.counts_json as unknown as ImportPreview) : null;
-    return { ...summary, schema, mapping, preview, ...(await commitParts(trx, row)) };
+    // FEAT-025 (DR-164 g): what the file holds; configuration is reported, not imported.
+    const categories = schema
+      ? categoriesOf(
+          schema.columns.map((column) => column.name),
+          row.part ?? row.batch_part,
+          mapping?.entries.flatMap((entry) => (entry.targetField ? [entry.targetField] : [])) ?? [],
+          summary.source?.categories ?? [],
+        )
+      : null;
+    return { ...summary, categories, schema, mapping, preview, ...(await commitParts(trx, row)) };
   }
 
   private storeOrOff(): ObjectStore {

@@ -9,6 +9,7 @@ import { API_JOBS_CONFIG, apiJobsConfigFromEnv, ImportJobsRunner } from './impor
 import { ImportController } from './import.controller';
 import { IMPORT_STORE, ImportService } from './import.service';
 import { ImportTemplatesService } from './import-templates.service';
+import { ImportCapacityService } from './import-capacity.service';
 
 /**
  * Import (block B23; ARCHITECTURE.md § modules: import jobs, source files,
@@ -25,6 +26,7 @@ import { ImportTemplatesService } from './import-templates.service';
     ImportService,
     ImportCommitService,
     ImportTemplatesService,
+    ImportCapacityService,
     ImportJobsRunner,
     { provide: API_JOBS_CONFIG, useFactory: () => apiJobsConfigFromEnv(process.env) },
     {

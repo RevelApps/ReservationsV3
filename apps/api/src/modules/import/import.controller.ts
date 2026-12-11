@@ -31,6 +31,7 @@ import {
   ExtractImportRequest,
   CancelImportRequest,
   type ImportTemplate,
+  type ImportOverbooking,
   type ImportTemplateList,
   RetireImportTemplateRequest,
 } from '@guestit/contracts';
@@ -43,6 +44,7 @@ import { importBytes, ImportUploadGuard } from './import-upload.guard';
 import { ImportCommitService } from './import-commit.service';
 import { ImportService } from './import.service';
 import { ImportTemplatesService } from './import-templates.service';
+import { ImportCapacityService } from './import-capacity.service';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const idOf = (value: string) => {
@@ -66,6 +68,7 @@ export class ImportController {
     @Inject(ImportService) private readonly imports: ImportService,
     @Inject(ImportCommitService) private readonly commits: ImportCommitService,
     @Inject(ImportTemplatesService) private readonly templates: ImportTemplatesService,
+    @Inject(ImportCapacityService) private readonly capacity: ImportCapacityService,
   ) {}
 
   @Post()
@@ -105,6 +108,13 @@ export class ImportController {
     @Body(new ZodBody(RetireImportTemplateRequest)) body: RetireImportTemplateRequest,
   ): Promise<ImportTemplate> {
     return this.templates.retire(ctx.scope, idOf(templateId), body.rowVersion, ctx.userId);
+  }
+
+  /** FEAT-025 (DR-164 d): the services the import's new reservations would take over their limit. */
+  @Get(':importId/overbooking')
+  @RequirePermission('import.execute')
+  overbooking(@Ctx() ctx: RequestContext, @Param('importId') importId: string): Promise<ImportOverbooking> {
+    return this.capacity.overbooking(ctx.scope, idOf(importId));
   }
 
   @Get(':importId')

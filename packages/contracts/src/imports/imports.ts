@@ -788,6 +788,13 @@ export const ImportJob = z.object({
   notes: z.array(ImportNote),
   /** FEAT-025: set for a document that needs (or had) extraction by the AI layer. */
   extraction: ImportExtraction.nullable(),
+  /**
+   * FEAT-025 (DR-164 g): the kinds of data found in the file — by its columns
+   * and part name, and by the AI layer's recognition. Restaurant configuration
+   * (tables, zones, opening hours, reservation types) is reported as found but
+   * not imported in this version. Null before the analysis.
+   */
+  categories: z.object({ found: z.array(ImportCategory), notImported: z.array(ImportCategory) }).nullable(),
   schema: SourceSchema.nullable(),
   mapping: ImportMapping.nullable(),
   /** The latest dry run's figures (block B24); null before the first one. Current only while `validated`. */
@@ -803,6 +810,7 @@ export const ImportJob = z.object({
 export type ImportJob = z.infer<typeof ImportJob>;
 
 export const ImportJobSummary = ImportJob.omit({
+  categories: true,
   schema: true,
   mapping: true,
   preview: true,
@@ -831,6 +839,40 @@ export type AnalyzeImportRequest = z.infer<typeof AnalyzeImportRequest>;
  * FEAT-025 (DR-164 b): the person's explicit permission to send this
  * document's original content to the AI layer — once, for this import only.
  */
+/**
+ * FEAT-025 (DR-164 d; DR-103 c unchanged): what the import's new reservations
+ * would do to the service limits — shown before the commit, never blocking it.
+ * Imported reservations are existing commitments and bypass capacity and
+ * pacing; this only makes the overbooking visible.
+ */
+export const ImportOverbookingService = z.object({
+  businessDate: z.iso.date(),
+  serviceId: z.uuid(),
+  serviceName: z.string(),
+  limit: z.int().nonnegative(),
+  /** Guests of live reservations and holds already booked in the service. */
+  existing: z.int().nonnegative(),
+  /** Guests of this import's new reservations in the service. */
+  imported: z.int().nonnegative(),
+  /** existing + imported − limit (> 0). */
+  over: z.int().positive(),
+});
+export type ImportOverbookingService = z.infer<typeof ImportOverbookingService>;
+
+export const ImportOverbooking = z.object({
+  run: z.int().positive(),
+  /** Services checked against a limit (with at least one imported reservation). */
+  servicesChecked: z.int().nonnegative(),
+  /** Over their limit, most over first; at most 200. */
+  services: z.array(ImportOverbookingService).max(200),
+  overbookedServices: z.int().nonnegative(),
+  /** Imported guests in services over their limit. */
+  guestsInOverbookedServices: z.int().nonnegative(),
+  /** New reservations outside every service or in a service without a limit. */
+  unlimited: z.int().nonnegative(),
+});
+export type ImportOverbooking = z.infer<typeof ImportOverbooking>;
+
 export const ExtractImportRequest = z.strictObject({ version: z.int().min(0), consent: z.literal(true) });
 export type ExtractImportRequest = z.infer<typeof ExtractImportRequest>;
 

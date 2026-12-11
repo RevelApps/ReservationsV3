@@ -91,6 +91,7 @@ function job(overrides: Partial<ImportJob> = {}): ImportJob {
     batch: null,
     notes: [],
     extraction: null,
+    categories: null,
     schema: {
       sourceType: 'csv',
       encoding: 'utf-8',

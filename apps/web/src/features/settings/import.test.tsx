@@ -70,6 +70,7 @@ function job(overrides: Partial<ImportJob> = {}): ImportJob {
     batch: null,
     notes: [],
     extraction: null,
+    categories: null,
     schema,
     mapping: {
       version: 1,

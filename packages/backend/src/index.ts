@@ -49,6 +49,7 @@ export * from './imports/formats.ts';
 export * from './imports/extraction.ts';
 export * from './imports/document-store.ts';
 export * from './imports/batch-link.ts';
+export * from './imports/categories.ts';
 export * from './imports/schema.ts';
 export * from './imports/normalise.ts';
 export * from './imports/masking.ts';

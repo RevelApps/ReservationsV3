@@ -1,5 +1,5 @@
 import { minutesOf, weekdayOf } from '@guestit/backend';
-import { serviceAt, serviceKey } from '../services/service-rules';
+import { serviceAt, serviceKey, type WeekService } from '../services/service-rules';
 import type { Candidate, World } from './constraint-engine';
 
 /**
@@ -87,13 +87,7 @@ export function serviceLoad(
 ): { key: string; limit: number; load: number } | null {
   const classification = serviceAt(candidate.date, candidate.time, world.services, world.exceptions);
   if (!classification) return null;
-  const capacityRule = classification.day.service.capacity;
-  const limit =
-    capacityRule.mode === 'own'
-      ? capacityRule.value
-      : capacityRule.mode === 'unlimited'
-        ? null
-        : capacity.settings.serviceCap;
+  const limit = serviceLimit(classification.day.service, capacity.settings);
   if (limit === null) return null;
   const key = serviceKey(classification.day);
   const own = ownIds(candidate);
@@ -101,6 +95,12 @@ export function serviceLoad(
     .filter((booking) => booking.serviceKey === key && !own.has(booking.id))
     .reduce((sum, booking) => sum + booking.partySize, 0);
   return { key, limit, load };
+}
+
+/** The guest limit of one service (CAP-001): its own, none, or the location's (`inherit`); null = no limit. */
+export function serviceLimit(service: Pick<WeekService, 'capacity'>, settings: Pick<CapacitySettings, 'serviceCap'>) {
+  const rule = service.capacity;
+  return rule.mode === 'own' ? rule.value : rule.mode === 'unlimited' ? null : settings.serviceCap;
 }
 
 /**

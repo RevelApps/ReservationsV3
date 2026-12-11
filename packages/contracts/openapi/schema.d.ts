@@ -3370,6 +3370,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/orgs/{orgId}/locations/{locationId}/imports/{importId}/overbooking": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The services the import’s new reservations would take over their guest limit (import.execute; FEAT-025, DR-164 d): after a dry run, before the commit. Informational only — imported reservations are existing commitments and bypass capacity and pacing (DR-103 c); the same service classification and limit as every booking. */
+        get: operations["getImportOverbooking"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/orgs/{orgId}/locations/{locationId}/imports/{importId}/cancel": {
         parameters: {
             query?: never;
@@ -10804,6 +10821,10 @@ export interface components {
                 records: number | null;
                 unsupported: string[];
             } | null;
+            categories: {
+                found: ("guests" | "reservations" | "tables" | "zones" | "opening_hours" | "reservation_types" | "other")[];
+                notImported: ("guests" | "reservations" | "tables" | "zones" | "opening_hours" | "reservation_types" | "other")[];
+            } | null;
             schema: {
                 /** @enum {string} */
                 sourceType: "csv" | "xlsx" | "json" | "xml" | "tsv" | "txt" | "xls" | "ods" | "html" | "docx" | "sql" | "pdf" | "image";
@@ -11069,6 +11090,24 @@ export interface components {
         };
         CancelImportRequest: {
             version: number;
+        };
+        ImportOverbooking: {
+            run: number;
+            servicesChecked: number;
+            services: {
+                /** Format: date */
+                businessDate: string;
+                /** Format: uuid */
+                serviceId: string;
+                serviceName: string;
+                limit: number;
+                existing: number;
+                imported: number;
+                over: number;
+            }[];
+            overbookedServices: number;
+            guestsInOverbookedServices: number;
+            unlimited: number;
         };
         AnalyzeImportRequest: {
             version: number;
@@ -30900,6 +30939,71 @@ export interface operations {
             };
             /** @description VALIDATION_FAILED (consent must be true) */
             422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    getImportOverbooking: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orgId: components["parameters"]["OrgId"];
+                locationId: components["parameters"]["LocationId"];
+                importId: components["parameters"]["ImportId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The overbooking */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportOverbooking"];
+                };
+            };
+            /** @description No valid session (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description In scope, but without import.execute (FORBIDDEN) */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Organisation, location or import outside the caller’s scope, or unknown (NOT_FOUND) */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description IMPORT_STATUS (no dry run, or already committed) */
+            409: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
                     [name: string]: unknown;

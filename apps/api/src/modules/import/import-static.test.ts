@@ -31,6 +31,11 @@ const PURE = [
   'zip.ts',
   'errors.ts',
   'templates.ts',
+  // FEAT-025 part 4–5: the new readers and pure helpers.
+  'formats.ts',
+  'extraction.ts',
+  'batch-link.ts',
+  'categories.ts',
 ];
 /** Ways to turn text into SQL in Kysely or pg. */
 const DYNAMIC_SQL = /sql\.(raw|lit|ref|id|table|join)\b|\.query\(|new Function\(|\beval\(/;

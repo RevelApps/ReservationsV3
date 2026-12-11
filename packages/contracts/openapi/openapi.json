@@ -37646,6 +37646,53 @@
               }
             ]
           },
+          "categories": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "found": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "guests",
+                        "reservations",
+                        "tables",
+                        "zones",
+                        "opening_hours",
+                        "reservation_types",
+                        "other"
+                      ]
+                    }
+                  },
+                  "notImported": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "guests",
+                        "reservations",
+                        "tables",
+                        "zones",
+                        "opening_hours",
+                        "reservation_types",
+                        "other"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "found",
+                  "notImported"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "schema": {
             "anyOf": [
               {
@@ -38584,6 +38631,7 @@
           "batch",
           "notes",
           "extraction",
+          "categories",
           "schema",
           "mapping",
           "preview",
@@ -39473,6 +39521,97 @@
         },
         "required": [
           "version"
+        ],
+        "additionalProperties": false
+      },
+      "ImportOverbooking": {
+        "type": "object",
+        "properties": {
+          "run": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991
+          },
+          "servicesChecked": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "services": {
+            "maxItems": 200,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "businessDate": {
+                  "type": "string",
+                  "format": "date",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                },
+                "serviceId": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                "serviceName": {
+                  "type": "string"
+                },
+                "limit": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "existing": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "imported": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "over": {
+                  "type": "integer",
+                  "exclusiveMinimum": 0,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": [
+                "businessDate",
+                "serviceId",
+                "serviceName",
+                "limit",
+                "existing",
+                "imported",
+                "over"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "overbookedServices": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "guestsInOverbookedServices": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "unlimited": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "run",
+          "servicesChecked",
+          "services",
+          "overbookedServices",
+          "guestsInOverbookedServices",
+          "unlimited"
         ],
         "additionalProperties": false
       },
@@ -75431,6 +75570,108 @@
           },
           "422": {
             "description": "VALIDATION_FAILED (consent must be true)",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/orgs/{orgId}/locations/{locationId}/imports/{importId}/overbooking": {
+      "get": {
+        "operationId": "getImportOverbooking",
+        "tags": [
+          "imports"
+        ],
+        "summary": "The services the import’s new reservations would take over their guest limit (import.execute; FEAT-025, DR-164 d): after a dry run, before the commit. Informational only — imported reservations are existing commitments and bypass capacity and pacing (DR-103 c); the same service classification and limit as every booking.",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/OrgId"
+          },
+          {
+            "$ref": "#/components/parameters/LocationId"
+          },
+          {
+            "$ref": "#/components/parameters/ImportId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The overbooking",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportOverbooking"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session (UNAUTHENTICATED)",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "In scope, but without import.execute (FORBIDDEN)",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Organisation, location or import outside the caller’s scope, or unknown (NOT_FOUND)",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "IMPORT_STATUS (no dry run, or already committed)",
             "headers": {
               "X-Request-Id": {
                 "$ref": "#/components/headers/RequestId"

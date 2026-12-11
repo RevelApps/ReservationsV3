@@ -408,3 +408,17 @@ describe('cancel', () => {
     expect([stale.status, err(stale).code]).toEqual([409, 'STALE_VERSION']);
   });
 });
+
+describe('restaurant configuration (DR-164 g)', () => {
+  it('a list of tables is reported as found but not imported; a reservation list is importable', async () => {
+    const r = await fresh();
+    const tables = await requestAnalysis(
+      r,
+      await upload(r, Buffer.from('Tafel;Zitplaatsen\nK1;4\nK2;2\n'), 'tafels.csv'),
+    );
+    await runAnalysis({ db: worker, store, ai: null }, r, tables.id);
+    expect((await getJob(r, tables.id)).categories).toEqual({ found: ['tables'], notImported: ['tables'] });
+    const list = ImportJobList.parse((await r.admin.send('get', r.path('/imports'))).body);
+    expect(list.items[0]).not.toHaveProperty('categories');
+  });
+});

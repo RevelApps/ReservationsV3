@@ -31,14 +31,14 @@
 | 12 | Learning templates by structure fingerprint, versioned, drift detection | NEW | migration `import_template`; built in part 3 (learned on commit, unlearned on rollback, partial match for a changed structure, list and retire) |
 | 13 | Template sharing with other restaurants only with the organisation's permission, structure only | NEW | organisation setting; part 3 shares within the organisation only — sharing beyond it waits for the confirmation of DR-164 h |
 | 14 | Cancel an analysis or a dry run | NEW | status `cancelled`; built in part 4 (`POST /cancel`) |
-| 15 | Capacity overbooking shown in the preview | MODIFIED | DR-164 d; DR-103 c unchanged |
+| 15 | Capacity overbooking shown in the preview | MODIFIED | DR-164 d; DR-103 c unchanged; built in part 5 (`GET /imports/:id/overbooking`, service limits with the capacity module's own rule) |
 | 16 | Import screens: multi-file upload, stages, source card, results, consent, history with tokens and cost | MODIFIED | `ImportPanel.tsx` and `features/import/` |
 | 17 | Guestit Admin: templates, AI usage and cost, failed imports, AI import switch | NEW | admin console |
 | 18 | Duplicate handling, identity resolution, table-clash choice | EXISTING | B24 |
 | 19 | No guest messages, reminders, payments or rewards on import | UNCHANGED | DR-103 b |
 | 20 | Allergy and dietary data permission | UNCHANGED | DR-102 |
 | 21 | Old binary Word `.doc` | REFUSED | advice to save as `.docx`; DR-164 c |
-| 22 | Importing restaurant configuration (tables, zones, hours, types) | DEFERRED | reported as found but not imported; DR-164 g |
+| 22 | Importing restaurant configuration (tables, zones, hours, types) | DEFERRED | reported as found but not imported; DR-164 g; built in part 5 (`categories.found` / `notImported` from the columns, the part name and the AI recognition) |
 
 ## 2. External dependencies
 
