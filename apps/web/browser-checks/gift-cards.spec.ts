@@ -204,7 +204,7 @@ async function noOverflow(page: Page) {
 }
 
 // A phone offers Today, Bookings, Messages and Reports only (register DR-142): the gift card
-// screens are checked on desktop and tablet; whether a phone gets them is an open point (DR-170).
+// screens are checked on desktop and tablet; the product owner kept DR-142 (DR-170 point 10).
 for (const width of [1440, 1024, 768]) {
   test(`Gift cards ${width}: list, card, sell and products`, async ({ page }, info) => {
     await page.setViewportSize({ width, height: width > 1000 ? 900 : 844 });
