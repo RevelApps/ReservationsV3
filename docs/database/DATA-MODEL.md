@@ -574,7 +574,8 @@ an optional `email` (for the e-mail when a table is offered) and the guest's
 
 ### PublicRequest (block B15; register DR-67)
 The abuse-protection counter of the public routes: `kind` (`availability`,
-`hold`, `reservation`, `manage_view`, `manage_cancel`), `ip`, `location_id`
+`hold`, `reservation`, `manage_view`, `manage_cancel`; later also the sign-up kinds,
+`experience_event` and, since FEAT-025, `voucher_view`), `ip`, `location_id`
 (null when not yet known), `occurred_at`. Not tenant-scoped (recorded before a
 slug or token names a tenant; IPs only, like `auth_attempt`); listed in
 `scripts/check_tenancy.py`. The application role cannot update it. The public
@@ -1235,7 +1236,10 @@ carry `organisation_id` and row-level security.
   `payment_method` (a label: no money moves through Guestit, decision B19), `shared`, `version`.
   The code is looked up by `code_hmac` (HMAC-SHA-256 under `GIFT_CARD_CODE_SECRET`, unique)
   and shown as `code_last4`; `code_sealed` keeps it encrypted (AES-256-GCM under
-  `ENCRYPTION_KEY`, bound to the card id) only for the voucher e-mail and PDF (DR-168); the public link as `public_token_hash`. `location_id` is where it was
+  `ENCRYPTION_KEY`, bound to the card id) only for the voucher e-mail and PDF (DR-168). The public
+  link token is looked up by `public_token_hash` (SHA-256) and kept as `public_token_sealed`
+  (bound to `<card id>/link`, so the two sealed values cannot be swapped) for the same voucher.
+  `language` (`nl | en | de | fr`) is the voucher's language. `location_id` is where it was
   sold; a shared card is visible in every location of its organisation.
 - `gift_card_entry`: the ledger, numbered per card (`seq`, unique with the card): `kind`
   (`issue | redeem | reverse | extend | expire | cancel`), `amount_cents` (sign fixed per
@@ -1244,6 +1248,11 @@ carry `organisation_id` and row-level security.
   once), `reason`, `expires_on` (extend), `actor_user_id`, `occurred_at`. The balance of a
   card is the `balance_after_cents` of its highest `seq`, written under a row lock on the
   card. Append-only: no UPDATE or DELETE grant, and a trigger refuses both for every role.
+- P1 slice 2 (migration `20261231220000_gift_card_vouchers.sql`): `notification.gift_card_id`
+  makes the voucher e-mail a notification of its own kind (`gift_card_voucher`; exactly one
+  subject per notification: reservation, waitlist entry or gift card); the row holds the masked
+  address only. `app_resolve_gift_card_token(hash)` (SECURITY DEFINER, ids only) resolves the
+  public voucher page before any tenant context; a cancelled card is not found.
 
 ### Feature entities (defined in their specifications)
 ReservationType (FEAT-003 P1; built in block B29, above) · ReservationAttachment with scan state and object

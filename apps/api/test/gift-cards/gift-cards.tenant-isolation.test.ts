@@ -124,6 +124,42 @@ describe('gift cards across tenants (FEAT-025 AC-8)', () => {
     ).toBe(404);
   });
 
+  it('the voucher (slice 2): 404 in another organisation; a shared card is sent and printed only where it was sold', async () => {
+    const product = await createProduct(a, { ...giftCardProduct, name: 'Bon voor de mail' });
+    const sold = await sell(a, product.id, { amountCents: 2500 });
+    expect(
+      (await b.admin.send('post', b.path(`/gift-cards/${sold.card.id}/voucher-email`), {}, { headers: idempotency() }))
+        .status,
+    ).toBe(404);
+    expect((await b.admin.send('get', b.path(`/gift-cards/${sold.card.id}/voucher.pdf`))).status).toBe(404);
+
+    const { rows } = await owner.query<{ id: string }>(
+      `INSERT INTO gift_card_product (organisation_id, location_id, kind, name, amounts_cents, validity_months)
+       VALUES ($1, NULL, 'gift_card', 'Groepsbon voor de mail', '{5000}', 24) RETURNING id`,
+      [a.scope.organisationId],
+    );
+    const shared = await sell(a, rows[0]!.id, { amountCents: 5000 });
+    const elsewhere = await a.admin.send(
+      'post',
+      a.path(`/gift-cards/${shared.card.id}/voucher-email`, secondA),
+      {},
+      { headers: idempotency() },
+    );
+    expect(elsewhere.status).toBe(409);
+    expect((elsewhere.body as { error: { code: string } }).error.code).toBe('GIFT_CARD_OTHER_LOCATION');
+    expect((await a.admin.send('get', a.path(`/gift-cards/${shared.card.id}/voucher.pdf`, secondA))).status).toBe(409);
+    expect(
+      (
+        await a.admin.send(
+          'post',
+          a.path(`/gift-cards/${shared.card.id}/voucher-email`),
+          {},
+          { headers: idempotency() },
+        )
+      ).status,
+    ).toBe(202);
+  });
+
   it('row-level security alone hides another organisation’s cards and entries', async () => {
     const product = await createProduct(b, giftCardProduct);
     await sell(b, product.id, { amountCents: 2500 });

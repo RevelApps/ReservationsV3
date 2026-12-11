@@ -387,6 +387,7 @@ export interface GiftCard {
   initial_cents: number;
   issued_on: Timestamp;
   kind: string;
+  language: string;
   location_id: string;
   message: string | null;
   organisation_id: string;
@@ -396,6 +397,7 @@ export interface GiftCard {
   product_id: string;
   product_name: string;
   public_token_hash: Buffer;
+  public_token_sealed: string;
   recipient_name: string | null;
   shared: Generated<boolean>;
   status: Generated<string>;
@@ -971,6 +973,7 @@ export interface Notification {
    */
   enqueued_at: Timestamp | null;
   error_code: string | null;
+  gift_card_id: string | null;
   id: Generated<string>;
   language: string;
   last_attempt_at: Timestamp | null;

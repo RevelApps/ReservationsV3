@@ -1,4 +1,5 @@
 import {
+  formatGiftCardCode,
   rewardCount,
   rewardTotal,
   type JobScope,
@@ -27,6 +28,14 @@ import {
 import { REMINDER_LEAD_MS } from './intents.ts';
 import { hasSms, renderMessage, renderReplySms, renderSms, type MessageValues } from './render.ts';
 import { effectiveTemplate } from './templates.ts';
+import { openValue } from '../crypto/sealed.ts';
+import {
+  voucherLinkBinding,
+  voucherMessage,
+  voucherPageUrl,
+  voucherQrUrl,
+  type VoucherKind,
+} from '../gift-cards/voucher.ts';
 
 export interface NotificationSenderOptions {
   /** PUBLIC_BOOKING_BASE_URL: where the guest's manage link leads. */
@@ -34,6 +43,12 @@ export interface NotificationSenderOptions {
   now: () => Date;
   /** Block B36: the SMS provider; without one every SMS is logged as `sms_unavailable`. */
   sms?: SmsTransport;
+  /**
+   * FEAT-025 (DR-168): the key derived from ENCRYPTION_KEY that opens the
+   * sealed gift card codes and voucher links; without it a voucher e-mail is
+   * skipped (`code_unavailable`) and staff can resend it once it is set.
+   */
+  encryptionKey?: Buffer | null;
 }
 
 export type SendOutcome = 'sent' | 'skipped' | 'already_done';
@@ -134,6 +149,8 @@ export class NotificationSender {
     const locale = row.language as NotificationLocale;
     // FEAT-017 (DR-155): a staff reply carries staff's own text, not a template.
     if (row.template === 'staff_reply') return this.sendReply(trx, tenant, id, locale, smsTransport, now);
+    // FEAT-025 (DR-168): the voucher e-mail of a gift card, with its code opened from the sealed copy.
+    if (row.template === 'gift_card_voucher') return this.sendVoucher(trx, tenant, id, row.gift_card_id!, locale, now);
     const template = row.template as NotificationTemplateKey;
     const prepared = row.reservation_id
       ? await this.forReservation(
@@ -264,6 +281,99 @@ export class NotificationSender {
     }
     const sent = await transport.send({ to: message.address, text: renderReplySms(locale, message.body) });
     await this.markSent(trx, tenant.locationId, id, now, transport.provider, sent.messageId);
+    return 'sent';
+  }
+
+  /**
+   * FEAT-025 (DR-164, DR-168): the voucher e-mail. Sent only while the card is
+   * active and has a buyer address; the code and the page token are opened
+   * from their sealed copies here and exist only in the message itself.
+   */
+  private async sendVoucher(
+    trx: Transaction<DB>,
+    tenant: { organisationId: string; locationId: string },
+    id: string,
+    giftCardId: string,
+    locale: NotificationLocale,
+    now: Date,
+  ): Promise<SendOutcome> {
+    const card = await trx
+      .selectFrom('gift_card as c')
+      .innerJoin('location as l', 'l.id', 'c.location_id')
+      .select([
+        'c.id',
+        'c.kind',
+        'c.status',
+        'c.product_name',
+        'c.package_guests',
+        'c.package_includes',
+        'c.currency',
+        'c.initial_cents',
+        sql<string>`to_char(c.expires_on, 'YYYY-MM-DD')`.as('expires_on'),
+        'c.buyer_name',
+        'c.buyer_email',
+        'c.recipient_name',
+        'c.message',
+        'c.code_sealed',
+        'c.public_token_sealed',
+        'l.name as restaurant',
+      ])
+      .where('c.location_id', '=', tenant.locationId)
+      .where('c.id', '=', giftCardId)
+      .executeTakeFirst();
+    if (!card || card.status !== 'active') {
+      await this.mark(trx, tenant.locationId, id, { status: 'skipped', skip_reason: 'stale' });
+      return 'skipped';
+    }
+    if (!card.buyer_email) {
+      await this.mark(trx, tenant.locationId, id, { status: 'skipped', skip_reason: 'no_address' });
+      return 'skipped';
+    }
+    const key = this.options.encryptionKey ?? null;
+    const code = key ? openValue(key, card.id, card.code_sealed) : null;
+    const token = key ? openValue(key, voucherLinkBinding(card.id), card.public_token_sealed) : null;
+    if (!code || !token) {
+      await this.mark(trx, tenant.locationId, id, { status: 'skipped', skip_reason: 'code_unavailable' });
+      return 'skipped';
+    }
+    if (!this.transport) throw new EmailDeliveryOffError();
+    const base = this.options.publicBaseUrl.replace(/\/+$/, '');
+    const voucher = voucherMessage(
+      {
+        locale,
+        restaurant: card.restaurant,
+        kind: card.kind as VoucherKind,
+        productName: card.product_name,
+        packageGuests: card.package_guests,
+        packageIncludes: card.package_includes,
+        currency: card.currency,
+        initialCents: card.initial_cents,
+        expiresOn: card.expires_on,
+        recipientName: card.recipient_name,
+        message: card.message,
+        code: formatGiftCardCode(code),
+        pageUrl: voucherPageUrl(base, token),
+      },
+      card.buyer_name,
+      voucherQrUrl(base, token),
+    );
+    const published = await publishedEmailDesign(trx, tenant.locationId);
+    const layout = emailLayout({
+      design: published.design,
+      locale,
+      template: 'gift_card_voucher',
+      imageUrl: (assetId) => publicImageUrl(this.options.publicBaseUrl, published.slug, assetId),
+      manageLink: null,
+    });
+    const rendered = renderMessage(locale, voucher.text, voucher.values, { ...layout, voucher: voucher.block });
+    const sent = await this.transport.send({
+      to: card.buyer_email,
+      subject: rendered.subject,
+      text: rendered.text,
+      html: rendered.html,
+      fromName: rendered.fromName,
+    });
+    await this.markSent(trx, tenant.locationId, id, now, this.transport.provider ?? 'smtp', sent?.messageId ?? null);
     return 'sent';
   }
 

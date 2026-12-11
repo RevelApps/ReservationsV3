@@ -331,6 +331,9 @@ import {
 import {
   ArchiveGiftCardProductRequest,
   CancelGiftCardRequest,
+  GiftCardVoucherQueued,
+  PublicVoucher,
+  ResendGiftCardVoucherRequest,
   CreateGiftCardProductRequest,
   ExtendGiftCardRequest,
   GiftCard,
@@ -5764,6 +5767,9 @@ function registerGiftCards(registry: OpenAPIRegistry): void {
     ReverseGiftCardEntryRequest,
     ExtendGiftCardRequest,
     CancelGiftCardRequest,
+    ResendGiftCardVoucherRequest,
+    GiftCardVoucherQueued,
+    PublicVoucher,
   })) {
     registry.registerComponent('schemas', name, component(schema));
   }
@@ -5778,6 +5784,13 @@ function registerGiftCards(registry: OpenAPIRegistry): void {
       schema: { type: 'string', format: 'uuid' },
     });
   }
+  registry.registerComponent('parameters', 'VoucherToken', {
+    name: 'token',
+    in: 'path',
+    required: true,
+    description: 'The 256-bit token of the public voucher link (base64url, 43 characters); never the code.',
+    schema: { type: 'string', pattern: '^[A-Za-z0-9_-]{43}$' },
+  });
   const err = (description: string) => withRequestId(description, 'ErrorEnvelope');
   const params = (...names: string[]) => names.map((name) => ({ $ref: `#/components/parameters/${name}` })) as never;
   const json = (name: string) => ({ 'application/json': { schema: { $ref: `#/components/schemas/${name}` } } });
@@ -5997,4 +6010,75 @@ function registerGiftCards(registry: OpenAPIRegistry): void {
       'buyer happens at the restaurant’s till. Audited gift_card.cancel.',
     'GIFT_CARD_NOT_ACTIVE',
   );
+  // FEAT-025 P1 slice 2 (DR-168): the voucher.
+  registry.registerPath({
+    method: 'post',
+    path: `${cards}/{giftCardId}/voucher-email`,
+    operationId: 'resendGiftCardVoucher',
+    tags,
+    summary:
+      'Queues the voucher e-mail to the buyer once more (giftcard.sell), with the code opened from its ' +
+      'sealed copy by the worker. Only an active card with a buyer e-mail address. Audited gift_card.voucher_resend.',
+    security,
+    parameters: oneCard,
+    request: { body: { required: true, content: json('ResendGiftCardVoucherRequest') } as never },
+    responses: {
+      200: withRequestId('Queued again (a repeat with the same key)', 'GiftCardVoucherQueued'),
+      202: withRequestId('Queued', 'GiftCardVoucherQueued'),
+      ...write('giftcard.sell'),
+      409: err('GIFT_CARD_NOT_ACTIVE, IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS'),
+      422: err('GIFT_CARD_NO_EMAIL (the card has no buyer e-mail address)'),
+      503: err('No code or encryption key is configured (GIFT_CARDS_UNAVAILABLE)'),
+    } as never,
+  });
+  registry.registerPath({
+    method: 'get',
+    path: `${cards}/{giftCardId}/voucher.pdf`,
+    operationId: 'getGiftCardVoucherPdf',
+    tags,
+    summary:
+      'The printable voucher with the code and the QR of the public page (giftcard.sell: it shows the code). ' +
+      'Only an active card. Audited gift_card.voucher_pdf; never cached.',
+    security,
+    parameters: params('OrgId', 'LocationId', 'GiftCardId'),
+    responses: {
+      200: {
+        description: 'The PDF',
+        headers: { [REQUEST_ID_HEADER]: { $ref: '#/components/headers/RequestId' } },
+        content: { 'application/pdf': { schema: { type: 'string', format: 'binary' } } },
+      },
+      ...read('giftcard.sell'),
+      409: err('GIFT_CARD_NOT_ACTIVE'),
+      503: err('No code or encryption key is configured (GIFT_CARDS_UNAVAILABLE)'),
+    } as never,
+  });
+  const voucher = {
+    404: err('Unknown or cancelled (NOT_FOUND)'),
+    429: err('RATE_LIMITED (per IP, Retry-After)'),
+  };
+  registry.registerPath({
+    method: 'get',
+    path: '/public/vouchers/{token}',
+    operationId: 'getPublicVoucher',
+    tags: ['public'],
+    summary: 'The public voucher page: product, balance and expiry; never the code or the buyer.',
+    parameters: params('VoucherToken'),
+    responses: { 200: withRequestId('The voucher', 'PublicVoucher'), ...voucher } as never,
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/public/vouchers/{token}/qr.png',
+    operationId: 'getPublicVoucherQr',
+    tags: ['public'],
+    summary: 'The QR image of the public voucher page, for the voucher e-mail.',
+    parameters: params('VoucherToken'),
+    responses: {
+      200: {
+        description: 'The QR code (PNG)',
+        headers: { [REQUEST_ID_HEADER]: { $ref: '#/components/headers/RequestId' } },
+        content: { 'image/png': { schema: { type: 'string', format: 'binary' } } },
+      },
+      ...voucher,
+    } as never,
+  });
 }

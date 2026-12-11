@@ -116,6 +116,21 @@ export interface EmailLayout {
   actions: { change: string; cancel: string } | null;
   /** FEAT-024 P10 (DR-161 af): the review request's "Rate your visit" button (the guest's review page). */
   rate?: string | null;
+  /**
+   * FEAT-025 (DR-168): the voucher card of a gift card e-mail — title, value
+   * or package, details, the code, its QR image and the button to the public
+   * voucher page. Every text is escaped; the image and the button only with
+   * an http(s) address.
+   */
+  voucher?: {
+    title: string;
+    headline: string;
+    lines: string[];
+    codeLabel: string;
+    code: string;
+    qrUrl: string;
+    button: { label: string; url: string };
+  } | null;
 }
 
 /** Cancel is always red with white text (FEAT-022 behaviour 4); 5.9:1. */
@@ -192,6 +207,22 @@ export function renderMessage(
     extra?.rate && safeUrl(extra.rate)
       ? `<div style="margin:8px 0 20px">${button(extra.rate, strings.rate, look.button, look.buttonInk, corners)}</div>`
       : '';
+  const card = extra?.voucher ?? null;
+  const voucher = card
+    ? `<div style="margin:4px 0 20px;border:2px solid ${look.accent};border-radius:${corners}px;padding:20px">` +
+      `<div style="font-size:13px;text-transform:uppercase;letter-spacing:1px;color:${look.accent};margin:0 0 6px">${escapeHtml(card.title)}</div>` +
+      `<div style="font-size:24px;font-weight:bold;line-height:1.25;margin:0 0 10px;color:${look.heading}">${escapeHtml(card.headline)}</div>` +
+      card.lines.map((line) => `<div style="margin:0 0 4px">${escapeHtml(line)}</div>`).join('') +
+      `<div style="margin:16px 0 4px;font-size:13px">${escapeHtml(card.codeLabel)}</div>` +
+      `<div style="font-family:'Courier New',Courier,monospace;font-size:22px;font-weight:bold;letter-spacing:2px;margin:0 0 16px">${escapeHtml(card.code)}</div>` +
+      (safeUrl(card.qrUrl)
+        ? `<img src="${escapeHtml(card.qrUrl)}" alt="QR" width="160" height="160" style="display:block;width:160px;height:160px;border:0;margin:0 0 16px">`
+        : '') +
+      (safeUrl(card.button.url)
+        ? button(card.button.url, card.button.label, look.button, look.buttonInk, corners)
+        : '') +
+      '</div>'
+    : '';
   const promo = extra?.promotion && safeUrl(extra.promotion.url) ? extra.promotion : null;
   const promotion = promo
     ? `<div style="margin:4px 0 20px;border:1px solid ${look.accent};border-radius:${corners}px;overflow:hidden">` +
@@ -212,6 +243,7 @@ export function renderMessage(
     heading +
     intro +
     `<div style="font-size:15px;line-height:1.5">${paragraphs}</div>` +
+    voucher +
     actions +
     rate +
     promotion +
@@ -222,10 +254,13 @@ export function renderMessage(
     ? `\n\n${strings.change}: ${extra.actions.change}\n${strings.cancel}: ${extra.actions.cancel}`
     : '';
   const textRate = extra?.rate ? `\n\n${strings.rate}: ${extra.rate}` : '';
+  const textVoucher = card
+    ? `\n\n${card.title}: ${card.headline}\n${card.lines.join('\n')}\n${card.codeLabel}: ${card.code}\n${card.button.label}: ${card.button.url}`
+    : '';
   const textPromotion = promo ? `\n\n${promo.title}${promo.text ? `\n${promo.text}` : ''}\n${promo.url}` : '';
   return {
     subject,
-    text: `${extra?.heading ? `${extra.heading}\n\n` : ''}${extra?.intro ? `${extra.intro}\n\n` : ''}${fill(template.body, values)}${textActions}${textRate}${textPromotion}\n\n-- \n${footer}\n`,
+    text: `${extra?.heading ? `${extra.heading}\n\n` : ''}${extra?.intro ? `${extra.intro}\n\n` : ''}${fill(template.body, values)}${textVoucher}${textActions}${textRate}${textPromotion}\n\n-- \n${footer}\n`,
     html,
     fromName: fill(layout.from, values).replace(/["\r\n<>]/g, ''),
   };

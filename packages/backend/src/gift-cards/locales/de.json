@@ -1,0 +1,22 @@
+{
+  "subject": {
+    "gift_card": "Ihr Gutschein von {restaurant}",
+    "package": "Ihr Arrangement bei {restaurant}"
+  },
+  "body": {
+    "gift_card": "Hallo {name},\n\nhier ist Ihr Gutschein von {restaurant} im Wert von {value}. Er ist gültig bis einschließlich {expires}.\nFür: {recipient}\n\n{message}\n\nZeigen Sie den Code unten bei Ihrem Besuch vor. Sie können den Gutschein auch weiterleiten oder ausdrucken.",
+    "package": "Hallo {name},\n\nhier ist Ihr Arrangement bei {restaurant}: {product}, für {guests} Personen. Es ist gültig bis einschließlich {expires}.\nFür: {recipient}\n\n{message}\n\nReservieren Sie Ihren Tisch und nennen Sie dabei den Code unten. Sie können den Gutschein auch weiterleiten oder ausdrucken."
+  },
+  "title": {
+    "gift_card": "Gutschein",
+    "package": "Arrangement"
+  },
+  "codeLabel": "Ihr Code",
+  "show": "Gutschein ansehen",
+  "forGuests": "Für {guests} Personen",
+  "validUntil": "Gültig bis einschließlich {date}",
+  "forRecipient": "Für {recipient}",
+  "instruction": "Zeigen Sie diesen Code bei Ihrem Besuch vor.",
+  "scan": "Scannen für Guthaben und Gültigkeit.",
+  "issuedBy": "Ausgestellt von {restaurant} über Guestit."
+}

@@ -146,6 +146,8 @@ describe('contracts smoke', () => {
       '/orgs/{orgId}/locations/{locationId}/gift-cards/{giftCardId}/extend',
       '/orgs/{orgId}/locations/{locationId}/gift-cards/{giftCardId}/redemptions',
       '/orgs/{orgId}/locations/{locationId}/gift-cards/{giftCardId}/reversals',
+      '/orgs/{orgId}/locations/{locationId}/gift-cards/{giftCardId}/voucher-email',
+      '/orgs/{orgId}/locations/{locationId}/gift-cards/{giftCardId}/voucher.pdf',
       '/orgs/{orgId}/locations/{locationId}/holds',
       '/orgs/{orgId}/locations/{locationId}/holds/{holdId}',
       '/orgs/{orgId}/locations/{locationId}/imports',
@@ -282,6 +284,8 @@ describe('contracts smoke', () => {
       '/public/book/{slug}/menus/{menuId}',
       '/public/book/{slug}/reservations',
       '/public/frame-policy/{slug}',
+      '/public/vouchers/{token}',
+      '/public/vouchers/{token}/qr.png',
     ]);
     expect(doc.paths?.['/health/ready']?.get?.responses).toHaveProperty('503');
   });

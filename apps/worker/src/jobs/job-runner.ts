@@ -1,5 +1,6 @@
 import { Injectable, type OnApplicationBootstrap, type OnApplicationShutdown } from '@nestjs/common';
 import {
+  encryptionKeyFromEnv,
   autoCheckout,
   createBoss,
   createDatabase,
@@ -117,6 +118,8 @@ export class JobRunner implements OnApplicationBootstrap, OnApplicationShutdown 
       publicBaseUrl: env.PUBLIC_BOOKING_BASE_URL ?? '',
       now: () => new Date(),
       sms: smsTransportFor(messaging),
+      // FEAT-025 (DR-168): opens the sealed gift card codes for the voucher e-mail.
+      encryptionKey: encryptionKeyFromEnv(env),
     });
     const boss = createBoss({ connectionString: env.DATABASE_URL, role: 'consumer' });
     const queue = new JobQueue(boss);

@@ -119,6 +119,8 @@ CREATE TABLE gift_card (
   code_last4 text NOT NULL,
   code_sealed text NOT NULL,
   public_token_hash bytea NOT NULL,
+  public_token_sealed text NOT NULL,
+  language text NOT NULL,
   status text NOT NULL DEFAULT 'active',
   issued_on date NOT NULL,
   expires_on date NOT NULL,
@@ -145,6 +147,8 @@ CREATE TABLE gift_card (
   CONSTRAINT gift_card_token_hash_check CHECK (octet_length(public_token_hash) = 32),
   CONSTRAINT gift_card_last4_check CHECK (code_last4 ~ '^[A-Z2-9]{4}$'),
   CONSTRAINT gift_card_sealed_check CHECK (code_sealed ~ '^v1\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$'),
+  CONSTRAINT gift_card_token_sealed_check CHECK (public_token_sealed ~ '^v1\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$'),
+  CONSTRAINT gift_card_language_check CHECK (language IN ('nl', 'en', 'de', 'fr')),
   CONSTRAINT gift_card_status_check CHECK (status IN ('active', 'used', 'expired', 'cancelled')),
   CONSTRAINT gift_card_dates_check CHECK (expires_on > issued_on),
   CONSTRAINT gift_card_buyer_check CHECK (char_length(buyer_name) BETWEEN 1 AND 120),
@@ -155,7 +159,7 @@ CREATE TABLE gift_card (
   CONSTRAINT gift_card_version_check CHECK (version >= 1)
 );
 COMMENT ON TABLE gift_card IS
-  'FEAT-025: a sold gift card or package with a frozen product snapshot; code as HMAC for lookup and sealed (AES-256-GCM) for the voucher only, link token as a hash (DR-168); location_id is where it was sold, shared cards are valid in the whole organisation (DR-164). Scope: organisation_id, location_id.';
+  'FEAT-025: a sold gift card or package with a frozen product snapshot; code as HMAC for lookup and sealed (AES-256-GCM) for the voucher only, link token as a hash for lookup and sealed for the voucher (DR-168); language = the voucher''s language; location_id is where it was sold, shared cards are valid in the whole organisation (DR-164). Scope: organisation_id, location_id.';
 CREATE INDEX gift_card_location_idx ON gift_card (location_id, created_at DESC);
 CREATE INDEX gift_card_organisation_idx ON gift_card (organisation_id);
 CREATE INDEX gift_card_product_idx ON gift_card (product_id);

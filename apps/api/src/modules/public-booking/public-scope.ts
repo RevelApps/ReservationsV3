@@ -8,7 +8,13 @@ import {
   SetMetadata,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import { CAPTCHA_HEADER, IdempotencyKey, IDEMPOTENCY_KEY_HEADER, PublicSlug } from '@guestit/contracts';
+import {
+  CAPTCHA_HEADER,
+  IdempotencyKey,
+  IDEMPOTENCY_KEY_HEADER,
+  PublicSlug,
+  VOUCHER_TOKEN_PATTERN,
+} from '@guestit/contracts';
 import { sha256 } from '@guestit/backend';
 import type { Request, Response } from 'express';
 import { sql } from 'kysely';
@@ -37,10 +43,15 @@ export interface ManageScope extends PublicScope {
   reservationId: string;
 }
 
+/** FEAT-025: the public voucher page, resolved from its link token. */
+export interface VoucherScope extends PublicScope {
+  giftCardId: string;
+}
+
 const MUTATIONS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 const TOKEN = /^[A-Za-z0-9_-]{22}$/;
 const SCOPE = Symbol('guestit.publicScope');
-type WithScope = Request & { [SCOPE]?: PublicScope | ManageScope };
+type WithScope = Request & { [SCOPE]?: PublicScope | ManageScope | VoucherScope };
 
 export const PUBLIC_KIND = 'guestit:public-kind';
 /** The rate-limit kind of a public route; the guard refuses a route without one. */
@@ -60,6 +71,17 @@ export class PublicScopeResolver {
       SELECT organisation_id, location_id FROM app_resolve_public_location(${slug})`.execute(this.db);
     const row = found.rows[0];
     return row ? { organisationId: row.organisation_id, locationId: row.location_id } : null;
+  }
+
+  async voucher(token: string): Promise<VoucherScope | null> {
+    const found = await sql<{ organisation_id: string; location_id: string; gift_card_id: string }>`
+      SELECT organisation_id, location_id, gift_card_id FROM app_resolve_gift_card_token(${sha256(token)})`.execute(
+      this.db,
+    );
+    const row = found.rows[0];
+    return row
+      ? { organisationId: row.organisation_id, locationId: row.location_id, giftCardId: row.gift_card_id }
+      : null;
   }
 
   async manage(token: string): Promise<(ManageScope & { expiresAt: Date }) | null> {
@@ -168,9 +190,35 @@ export class ManageTokenGuard extends PublicGuardBase {
   }
 }
 
+/** /public/vouchers/:token routes (FEAT-025): read-only, rate limited before the lookup; unknown or cancelled = 404. */
+@Injectable()
+export class VoucherTokenGuard extends PublicGuardBase {
+  constructor(
+    @Inject(Reflector) reflector: Reflector,
+    @Inject(PublicAbuseGuard) abuse: PublicAbuseGuard,
+    @Inject(PublicScopeResolver) resolver: PublicScopeResolver,
+  ) {
+    super(reflector, abuse, resolver);
+  }
+
+  async canActivate(context: ExecutionContext): Promise<boolean> {
+    const kind = this.kindOf(context);
+    const request = context.switchToHttp().getRequest<Request>();
+    const token = (request.params as { token?: string }).token;
+    const scope = token && VOUCHER_TOKEN_PATTERN.test(token) ? await this.resolver.voucher(token) : null;
+    await this.admit(context, kind, scope?.locationId ?? null);
+    if (!scope) throw ApiError.notFound();
+    if (request.method !== 'GET') throw ApiError.notFound();
+    (request as WithScope)[SCOPE] = Object.freeze(scope);
+    return true;
+  }
+}
+
 /** Controller parameter: the scope a public guard resolved. */
-export const PublicScoped = createParamDecorator((_data: unknown, ctx: ExecutionContext): PublicScope | ManageScope => {
-  const scope = (ctx.switchToHttp().getRequest<Request>() as WithScope)[SCOPE];
-  if (!scope) throw new Error('no public scope: the route has no public guard');
-  return scope;
-});
+export const PublicScoped = createParamDecorator(
+  (_data: unknown, ctx: ExecutionContext): PublicScope | ManageScope | VoucherScope => {
+    const scope = (ctx.switchToHttp().getRequest<Request>() as WithScope)[SCOPE];
+    if (!scope) throw new Error('no public scope: the route has no public guard');
+    return scope;
+  },
+);

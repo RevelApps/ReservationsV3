@@ -44888,6 +44888,15 @@
               "null"
             ]
           },
+          "language": {
+            "type": "string",
+            "enum": [
+              "nl",
+              "en",
+              "de",
+              "fr"
+            ]
+          },
           "shared": {
             "type": "boolean"
           },
@@ -44921,6 +44930,7 @@
           "expiresOn",
           "buyerName",
           "recipientName",
+          "language",
           "shared",
           "locationId",
           "version",
@@ -44993,6 +45003,15 @@
             "type": [
               "string",
               "null"
+            ]
+          },
+          "language": {
+            "type": "string",
+            "enum": [
+              "nl",
+              "en",
+              "de",
+              "fr"
             ]
           },
           "shared": {
@@ -45206,6 +45225,7 @@
           "expiresOn",
           "buyerName",
           "recipientName",
+          "language",
           "shared",
           "locationId",
           "version",
@@ -45321,6 +45341,15 @@
                     "null"
                   ]
                 },
+                "language": {
+                  "type": "string",
+                  "enum": [
+                    "nl",
+                    "en",
+                    "de",
+                    "fr"
+                  ]
+                },
                 "shared": {
                   "type": "boolean"
                 },
@@ -45354,6 +45383,7 @@
                 "expiresOn",
                 "buyerName",
                 "recipientName",
+                "language",
                 "shared",
                 "locationId",
                 "version",
@@ -45473,6 +45503,15 @@
               "invoice",
               "other"
             ]
+          },
+          "language": {
+            "type": "string",
+            "enum": [
+              "nl",
+              "en",
+              "de",
+              "fr"
+            ]
           }
         },
         "required": [
@@ -45559,6 +45598,15 @@
                 "type": [
                   "string",
                   "null"
+                ]
+              },
+              "language": {
+                "type": "string",
+                "enum": [
+                  "nl",
+                  "en",
+                  "de",
+                  "fr"
                 ]
               },
               "shared": {
@@ -45772,6 +45820,7 @@
               "expiresOn",
               "buyerName",
               "recipientName",
+              "language",
               "shared",
               "locationId",
               "version",
@@ -45917,6 +45966,130 @@
         "required": [
           "reason",
           "version"
+        ],
+        "additionalProperties": false
+      },
+      "ResendGiftCardVoucherRequest": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "GiftCardVoucherQueued": {
+        "type": "object",
+        "properties": {
+          "toMasked": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "toMasked"
+        ],
+        "additionalProperties": false
+      },
+      "PublicVoucher": {
+        "type": "object",
+        "properties": {
+          "restaurant": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "gift_card",
+              "package"
+            ]
+          },
+          "productName": {
+            "type": "string"
+          },
+          "packageGuests": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "packageIncludes": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "currency": {
+            "type": "string"
+          },
+          "initialCents": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "balanceCents": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "used",
+              "expired",
+              "cancelled"
+            ]
+          },
+          "expiresOn": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          },
+          "recipientName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "message": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "language": {
+            "type": "string",
+            "enum": [
+              "nl",
+              "en",
+              "de",
+              "fr"
+            ]
+          },
+          "bookingUrl": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "restaurant",
+          "kind",
+          "productName",
+          "packageGuests",
+          "packageIncludes",
+          "currency",
+          "initialCents",
+          "balanceCents",
+          "status",
+          "expiresOn",
+          "recipientName",
+          "message",
+          "language",
+          "bookingUrl"
         ],
         "additionalProperties": false
       }
@@ -46336,6 +46509,16 @@
         "schema": {
           "type": "string",
           "format": "uuid"
+        }
+      },
+      "VoucherToken": {
+        "name": "token",
+        "in": "path",
+        "required": true,
+        "description": "The 256-bit token of the public voucher link (base64url, 43 characters); never the code.",
+        "schema": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{43}$"
         }
       }
     },
@@ -82058,6 +82241,425 @@
           },
           "422": {
             "description": "VALIDATION_FAILED",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/orgs/{orgId}/locations/{locationId}/gift-cards/{giftCardId}/voucher-email": {
+      "post": {
+        "operationId": "resendGiftCardVoucher",
+        "tags": [
+          "gift-cards"
+        ],
+        "summary": "Queues the voucher e-mail to the buyer once more (giftcard.sell), with the code opened from its sealed copy by the worker. Only an active card with a buyer e-mail address. Audited gift_card.voucher_resend.",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/OrgId"
+          },
+          {
+            "$ref": "#/components/parameters/LocationId"
+          },
+          {
+            "$ref": "#/components/parameters/GiftCardId"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          },
+          {
+            "$ref": "#/components/parameters/CsrfToken"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResendGiftCardVoucherRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Queued again (a repeat with the same key)",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GiftCardVoucherQueued"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "Queued",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GiftCardVoucherQueued"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED)",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session (UNAUTHENTICATED)",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (without giftcard.sell), CSRF_INVALID or TRIAL_READ_ONLY",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Location, product or card outside the caller’s scope, or unknown (NOT_FOUND)",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "GIFT_CARD_NOT_ACTIVE, IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "GIFT_CARD_NO_EMAIL (the card has no buyer e-mail address)",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "No code or encryption key is configured (GIFT_CARDS_UNAVAILABLE)",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/orgs/{orgId}/locations/{locationId}/gift-cards/{giftCardId}/voucher.pdf": {
+      "get": {
+        "operationId": "getGiftCardVoucherPdf",
+        "tags": [
+          "gift-cards"
+        ],
+        "summary": "The printable voucher with the code and the QR of the public page (giftcard.sell: it shows the code). Only an active card. Audited gift_card.voucher_pdf; never cached.",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/OrgId"
+          },
+          {
+            "$ref": "#/components/parameters/LocationId"
+          },
+          {
+            "$ref": "#/components/parameters/GiftCardId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The PDF",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session (UNAUTHENTICATED)",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "In scope, but without giftcard.sell (FORBIDDEN)",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Location, product or card outside the caller’s scope, or unknown (NOT_FOUND)",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "GIFT_CARD_NOT_ACTIVE",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "No code or encryption key is configured (GIFT_CARDS_UNAVAILABLE)",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/public/vouchers/{token}": {
+      "get": {
+        "operationId": "getPublicVoucher",
+        "tags": [
+          "public"
+        ],
+        "summary": "The public voucher page: product, balance and expiry; never the code or the buyer.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/VoucherToken"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The voucher",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicVoucher"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown or cancelled (NOT_FOUND)",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED (per IP, Retry-After)",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/public/vouchers/{token}/qr.png": {
+      "get": {
+        "operationId": "getPublicVoucherQr",
+        "tags": [
+          "public"
+        ],
+        "summary": "The QR image of the public voucher page, for the voucher e-mail.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/VoucherToken"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The QR code (PNG)",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown or cancelled (NOT_FOUND)",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED (per IP, Retry-After)",
             "headers": {
               "X-Request-Id": {
                 "$ref": "#/components/headers/RequestId"

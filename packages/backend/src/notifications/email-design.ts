@@ -39,7 +39,8 @@ export interface EmailLayoutInput {
   /** The design to show: the published one (or the draft, in the editor's preview); null = the standard look. */
   design: WidgetDesign | null;
   locale: NotificationLocale;
-  template: NotificationTemplateKey;
+  /** FEAT-025: the voucher e-mail has the design's look and logo, no heading or buttons. */
+  template: NotificationTemplateKey | 'gift_card_voucher';
   /** The address of an image of the design. */
   imageUrl: (assetId: string) => string;
   /** The message's manage link; null when it has none. */
@@ -49,7 +50,7 @@ export interface EmailLayoutInput {
 export function emailLayout(input: EmailLayoutInput): EmailLayout {
   const { design, locale, template } = input;
   const actions =
-    input.manageLink && MESSAGES_WITH_ACTIONS.includes(template)
+    input.manageLink && (MESSAGES_WITH_ACTIONS as readonly string[]).includes(template)
       ? { change: `${input.manageLink}#change`, cancel: `${input.manageLink}#cancel` }
       : null;
   // FEAT-024 P10 (DR-161 af): the review request leads to the guest's own review page.

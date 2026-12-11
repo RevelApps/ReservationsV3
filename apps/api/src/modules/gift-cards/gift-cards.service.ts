@@ -17,6 +17,9 @@ import {
   type GiftCardProduct,
   type GiftCardProductList,
   type GiftCardStatus,
+  type GiftCardVoucherQueued,
+  type Locale,
+  type PublicVoucher,
   type LookupGiftCardRequest,
   type RedeemGiftCardRequest,
   type ReverseGiftCardEntryRequest,
@@ -24,7 +27,13 @@ import {
   type SoldGiftCard,
   type UpdateGiftCardProductRequest,
 } from '@guestit/contracts';
-import { currentBusinessDate } from '@guestit/backend';
+import {
+  currentBusinessDate,
+  NotificationPlanner,
+  voucherLinkBinding,
+  voucherPageUrl,
+  voucherPdf,
+} from '@guestit/backend';
 import { type Selectable, sql, type Transaction } from 'kysely';
 import { ApiError } from '../../common/api-error';
 import { Clock } from '../../common/clock';
@@ -66,6 +75,7 @@ export class GiftCardsService extends ScopedRepository implements IdempotencyRep
     @Inject(PermissionChecker) private readonly permissions: PermissionChecker,
     @Inject(GiftCardCodes) private readonly codes: GiftCardCodes | null,
     @Inject(IdempotencyReplayers) replayers: IdempotencyReplayers,
+    @Inject(NotificationPlanner) private readonly notifications: NotificationPlanner,
   ) {
     super(database);
     replayers.register(GIFT_CARD_SALE_REPLAY, this);
@@ -272,7 +282,8 @@ export class GiftCardsService extends ScopedRepository implements IdempotencyRep
     const codes = this.codesOrUnavailable();
     const location = locationOf(scope);
     return this.inScope(scope, async (trx) => {
-      const { zone } = await ownLocation(trx, scope);
+      const { zone, language: standard } = await ownLocation(trx, scope);
+      const language = body.language ?? standard;
       const product = await this.product(trx, scope, body.productId);
       if (!product.active) {
         throw new ApiError(
@@ -310,6 +321,8 @@ export class GiftCardsService extends ScopedRepository implements IdempotencyRep
           code_last4: code.slice(-4),
           code_sealed: codes.seal(cardId, code),
           public_token_hash: token.hash,
+          public_token_sealed: codes.seal(voucherLinkBinding(cardId), token.token),
+          language,
           issued_on: today,
           expires_on: addMonths(today, product.validityMonths),
           buyer_name: body.buyerName,
@@ -333,7 +346,13 @@ export class GiftCardsService extends ScopedRepository implements IdempotencyRep
       });
       const detail = await this.detail(trx, scope, await this.card(trx, scope, card.id));
       await this.write(trx, scope, actor, 'gift_card.sell', 'gift_card', card.id, null, auditView(detail));
-      // P1 slice 2: the voucher e-mail is enqueued here, in the same transaction.
+      // FEAT-025 § 3.3: the voucher e-mail, queued in this transaction (notifications never undo a sale).
+      await this.notifications.voucher(
+        trx,
+        { organisationId: scope.organisationId, locationId: location },
+        { giftCardId: card.id, language, email: body.buyerEmail ?? null },
+        now,
+      );
       return { code: formatGiftCardCode(code), card: detail };
     });
   }
@@ -545,6 +564,114 @@ export class GiftCardsService extends ScopedRepository implements IdempotencyRep
   // ── Replay of a sale (IdempotencyReplayer) ───────────────────────────────
 
   /** The stored answer never holds the code. */
+  // ── The voucher (P1 slice 2; DR-168) ─────────────────────────────────────
+
+  /**
+   * "Resend": the voucher e-mail once more to the buyer's address. Only an
+   * active card with an address, at the location that sold it (another
+   * location of a shared card cannot show the seller's name and design).
+   */
+  resendVoucher(scope: TenantContext, id: string, actor: AuditActor): Promise<GiftCardVoucherQueued> {
+    this.codesOrUnavailable();
+    return this.inScope(scope, async (trx) => {
+      const row = await this.card(trx, scope, id);
+      soldHere(row, scope);
+      if (row.status !== 'active') throw notActive(row.status as GiftCardStatus);
+      if (!row.buyer_email) {
+        throw new ApiError(
+          HttpStatus.UNPROCESSABLE_ENTITY,
+          'validation',
+          'GIFT_CARD_NO_EMAIL',
+          'This card has no e-mail address to send the voucher to.',
+        );
+      }
+      const queued = await this.notifications.voucher(
+        trx,
+        { organisationId: scope.organisationId, locationId: row.location_id },
+        { giftCardId: row.id, language: row.language as Locale, email: row.buyer_email },
+        this.clock.now(),
+      );
+      // No address, masked or not, in the audit (FEAT-025 § 7).
+      await this.write(trx, scope, actor, 'gift_card.voucher_resend', 'gift_card', row.id, null, {
+        notificationId: queued.notificationId,
+      });
+      return { toMasked: queued.toMasked ?? '' };
+    });
+  }
+
+  /** The printable voucher: shows the code, so giftcard.sell, an active card, at the location that sold it; audited. */
+  voucherPdf(scope: TenantContext, id: string, actor: AuditActor): Promise<{ bytes: Buffer; name: string }> {
+    const codes = this.codesOrUnavailable();
+    return this.inScope(scope, async (trx) => {
+      const row = await this.card(trx, scope, id);
+      soldHere(row, scope);
+      if (row.status !== 'active') throw notActive(row.status as GiftCardStatus);
+      const sealed = await trx
+        .selectFrom('gift_card')
+        .select(['code_sealed', 'public_token_sealed'])
+        .where('id', '=', row.id)
+        .executeTakeFirstOrThrow();
+      const code = codes.open(row.id, sealed.code_sealed);
+      const token = codes.open(voucherLinkBinding(row.id), sealed.public_token_sealed);
+      // Another ENCRYPTION_KEY than at the sale: the card still works, its voucher cannot be shown.
+      if (!code || !token) throw unavailable();
+      const { name } = await ownLocation(trx, scope);
+      const bytes = voucherPdf({
+        locale: row.language as Locale,
+        restaurant: name,
+        kind: row.kind as GiftCardKind,
+        productName: row.product_name,
+        packageGuests: row.package_guests,
+        packageIncludes: row.package_includes,
+        currency: row.currency,
+        initialCents: row.initial_cents,
+        expiresOn: row.expires_on,
+        recipientName: row.recipient_name,
+        message: row.message,
+        code: formatGiftCardCode(code),
+        pageUrl: voucherPageUrl(process.env.PUBLIC_BOOKING_BASE_URL ?? '', token),
+      });
+      await this.write(trx, scope, actor, 'gift_card.voucher_pdf', 'gift_card', row.id, null, {});
+      return { bytes, name: `voucher-${row.code_last4}.pdf` };
+    });
+  }
+
+  /**
+   * The public voucher page (`/bon/<token>`): resolved from the link token by
+   * the public guard, in the tenant context of the location that sold it.
+   * Never the code, the buyer or the ledger. An active card past its last day
+   * shows as expired, as the till would refuse it.
+   */
+  publicVoucher(scope: { organisationId: string; locationId: string }, id: string): Promise<PublicVoucher> {
+    return this.inScope(scope as TenantContext, async (trx) => {
+      const row = await this.card(trx, scope as TenantContext, id);
+      const location = await trx
+        .selectFrom('location')
+        .select(['name', 'public_slug', 'timezone'])
+        .where('id', '=', scope.locationId)
+        .executeTakeFirstOrThrow();
+      const today = await currentBusinessDate(trx, scope.locationId, location.timezone, this.clock.now());
+      const expired = row.status === 'active' && row.expires_on < today;
+      const base = (process.env.PUBLIC_BOOKING_BASE_URL ?? '').replace(/\/+$/, '');
+      return {
+        restaurant: location.name,
+        kind: row.kind as GiftCardKind,
+        productName: row.product_name,
+        packageGuests: row.package_guests,
+        packageIncludes: row.package_includes,
+        currency: row.currency,
+        initialCents: row.initial_cents,
+        balanceCents: expired ? 0 : Number(row.balance),
+        status: expired ? 'expired' : (row.status as GiftCardStatus),
+        expiresOn: localDate(row.expires_on),
+        recipientName: row.recipient_name,
+        message: row.message,
+        language: row.language as Locale,
+        bookingUrl: base ? `${base}/book/${location.public_slug}` : null,
+      };
+    });
+  }
+
   strip(body: unknown): unknown {
     return { ...(body as SoldGiftCard), code: null };
   }
@@ -556,14 +683,7 @@ export class GiftCardsService extends ScopedRepository implements IdempotencyRep
   // ── Reading ───────────────────────────────────────────────────────────────
 
   private codesOrUnavailable(): GiftCardCodes {
-    if (!this.codes) {
-      throw new ApiError(
-        HttpStatus.SERVICE_UNAVAILABLE,
-        'server',
-        'GIFT_CARDS_UNAVAILABLE',
-        'Gift cards are not available at the moment.',
-      );
-    }
+    if (!this.codes) throw unavailable();
     return this.codes;
   }
 
@@ -620,6 +740,7 @@ export class GiftCardsService extends ScopedRepository implements IdempotencyRep
         'c.recipient_name',
         'c.message',
         'c.payment_method',
+        'c.language',
         'c.version',
         'c.created_at',
         balanceOf().as('balance'),
@@ -830,6 +951,7 @@ function toCard(row: CardRow): GiftCard {
     expiresOn: localDate(row.expires_on),
     buyerName: row.buyer_name,
     recipientName: row.recipient_name,
+    language: row.language as Locale,
     shared: row.shared,
     locationId: row.location_id,
     version: row.version,
@@ -878,16 +1000,24 @@ function saleValue(product: GiftCardProduct, amount: number | undefined): number
   return amount;
 }
 
-async function ownLocation(trx: Transaction<DB>, scope: TenantContext): Promise<{ zone: string; currency: string }> {
+async function ownLocation(
+  trx: Transaction<DB>,
+  scope: TenantContext,
+): Promise<{ zone: string; currency: string; language: Locale; name: string }> {
   const location = await trx
     .selectFrom('location')
-    .select(['timezone'])
+    .select(['timezone', 'default_language', 'name'])
     .where('organisation_id', '=', scope.organisationId)
     .where('id', '=', locationOf(scope))
     .executeTakeFirst();
   if (!location) throw ApiError.notFound();
   // P1: euro only (Guestit's markets); the column keeps room for more.
-  return { zone: location.timezone, currency: 'EUR' };
+  return {
+    zone: location.timezone,
+    currency: 'EUR',
+    language: location.default_language as Locale,
+    name: location.name,
+  };
 }
 
 async function ownReservation(trx: Transaction<DB>, scope: TenantContext, id: string): Promise<void> {
@@ -913,6 +1043,24 @@ function localDate(value: string): string {
 
 function stale(what: 'card' | 'product'): ApiError {
   return ApiError.conflict('STALE_VERSION', `The ${what} was changed by someone else; reload and try again.`);
+}
+
+function unavailable(): ApiError {
+  return new ApiError(
+    HttpStatus.SERVICE_UNAVAILABLE,
+    'server',
+    'GIFT_CARDS_UNAVAILABLE',
+    'Gift cards are not available at the moment.',
+  );
+}
+
+/** Resend and print belong to the location that sold the card (a shared card is visible elsewhere too). */
+function soldHere(row: CardRow, scope: TenantContext): void {
+  if (row.location_id === locationOf(scope)) return;
+  throw ApiError.conflict(
+    'GIFT_CARD_OTHER_LOCATION',
+    'This voucher can be sent or printed only at the location that sold it.',
+  );
 }
 
 function notActive(status: GiftCardStatus): ApiError {

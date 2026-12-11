@@ -115,7 +115,9 @@ The rollback needs a reason and reverts only what no person changed since the
 import (ADR 0006).
 *Since FEAT-025 (register DR-164):* gift cards and packages. `giftcard.read`
 shows the sold cards, their balance and ledger; `giftcard.sell` records a sale
-at the counter (no money moves through Guestit, decision B19);
+at the counter (no money moves through Guestit, decision B19), and sends the
+voucher e-mail again or downloads the voucher PDF — both show the code, so
+reading is not enough (P1 slice 2, DR-169);
 `giftcard.redeem` takes an amount off a card or uses a package, and reverses
 such a redemption on the same business day; `giftcard.adjust` extends,
 cancels or corrects later; `giftcard.manage` sets up the products. Guestit

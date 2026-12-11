@@ -29,7 +29,9 @@ export type PublicKind =
   | 'signup'
   | 'signup_verify'
   /** Block B32 (FEAT-007 P13): the booking page's "shown" and "selected" signals. */
-  | 'experience_event';
+  | 'experience_event'
+  /** FEAT-025: the public voucher page and its QR image. */
+  | 'voucher_view';
 
 export const PUBLIC_LIMITS = {
   windowMs: 10 * 60_000,
@@ -42,6 +44,7 @@ export const PUBLIC_LIMITS = {
     signup: 20,
     signup_verify: 30,
     experience_event: 120,
+    voucher_view: 60,
   } as Record<PublicKind, number>,
   perLocation: { hold: 600, reservation: 300 } as Partial<Record<PublicKind, number>>,
   /** Holds and bookings from one IP in the window before a captcha is asked. */

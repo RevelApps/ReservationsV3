@@ -98,6 +98,8 @@ export function reminderDue(startAt: Date, bookedAt: Date, minDays: number): Dat
 interface Subject {
   reservationId?: string;
   waitlistEntryId?: string;
+  /** FEAT-025: the gift card of a voucher e-mail. */
+  giftCardId?: string;
   language: Locale;
   email: string | null;
   phone: string | null;
@@ -134,6 +136,34 @@ export class NotificationPlanner {
       { toMasked: maskPhone(subject.phone), skip },
     );
     return { notificationId: id, skipped: skip !== null };
+  }
+
+  /**
+   * FEAT-025 (DR-164, DR-168): the voucher e-mail of a gift card, sent at
+   * once by the one sender as notification `gift_card_voucher`, queued in the
+   * caller's transaction (the sale, or "resend"). The row holds the masked
+   * address only; the worker reads the address and opens the sealed code when
+   * it sends. Without an address it is recorded as skipped (`no_address`).
+   */
+  async voucher(
+    trx: Transaction<DB>,
+    scope: IntentScope,
+    subject: { giftCardId: string; language: Locale; email: string | null },
+    now: Date,
+  ): Promise<{ notificationId: string; toMasked: string | null; skipped: boolean }> {
+    const toMasked = subject.email ? maskEmail(subject.email) : null;
+    const skip = subject.email ? null : 'no_address';
+    const id = await this.row(
+      trx,
+      scope,
+      { giftCardId: subject.giftCardId, language: subject.language, email: subject.email, phone: null },
+      'gift_card_voucher',
+      'email',
+      now,
+      now,
+      { toMasked, skip },
+    );
+    return { notificationId: id, toMasked, skipped: skip !== null };
   }
 
   async plan(trx: Transaction<DB>, scope: IntentScope, intent: NotificationIntent, now: Date): Promise<void> {
@@ -303,7 +333,7 @@ export class NotificationPlanner {
     trx: Transaction<DB>,
     scope: IntentScope,
     subject: Subject,
-    template: NotificationTemplateKey | 'staff_reply',
+    template: NotificationTemplateKey | 'staff_reply' | 'gift_card_voucher',
     channel: 'email' | 'sms',
     dueAt: Date,
     now: Date,
@@ -318,6 +348,7 @@ export class NotificationPlanner {
         location_id: scope.locationId,
         reservation_id: subject.reservationId ?? null,
         waitlist_entry_id: subject.waitlistEntryId ?? null,
+        gift_card_id: subject.giftCardId ?? null,
         channel,
         template,
         language: subject.language,

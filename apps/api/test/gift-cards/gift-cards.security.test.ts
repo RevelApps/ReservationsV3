@@ -48,12 +48,18 @@ describe('the code is a bearer secret (FEAT-025 AC-6)', () => {
     const plain = normaliseGiftCardCode(sold.code);
     await r.admin.send('post', r.path('/gift-cards/lookup'), { code: sold.code }, { headers: idempotency() });
     await redeem(r, sold.card, 1000);
+    // Slice 2 (DR-168): the voucher is opened for the e-mail and the PDF, still never logged or audited.
+    expect(
+      (await r.admin.send('post', r.path(`/gift-cards/${sold.card.id}/voucher-email`), {}, { headers: idempotency() }))
+        .status,
+    ).toBe(202);
+    expect((await r.admin.send('get', r.path(`/gift-cards/${sold.card.id}/voucher.pdf`))).status).toBe(200);
 
     for (const form of [plain, sold.code]) {
       expect(logs.filter((line) => line.includes(form))).toEqual([]);
     }
     const audit = await owner.query(
-      `SELECT before::text AS b, after::text AS a FROM audit_event WHERE entity_id = $1`,
+      `SELECT before_json::text AS b, after_json::text AS a FROM audit_event WHERE entity_id = $1`,
       [sold.card.id],
     );
     expect(audit.rows.length).toBeGreaterThan(0);
@@ -71,6 +77,11 @@ describe('the code is a bearer secret (FEAT-025 AC-6)', () => {
     }
     const card = await owner.query(`SELECT row_to_json(c)::text AS row FROM gift_card c WHERE id = $1`, [sold.card.id]);
     expect(card.rows[0].row).not.toContain(plain);
+    const mails = await owner.query(`SELECT row_to_json(n)::text AS row FROM notification n WHERE gift_card_id = $1`, [
+      sold.card.id,
+    ]);
+    expect(mails.rows).toHaveLength(2);
+    for (const row of mails.rows) expect(row.row).not.toContain(plain);
     // DR-168: the sealed copy opens to the code with the app's key, bound to this card only.
     const sealed = await owner.query(`SELECT code_sealed FROM gift_card WHERE id = $1`, [sold.card.id]);
     const codes = app.get(GiftCardCodes);

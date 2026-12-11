@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { Locale } from '../common/locale.ts';
 
 /**
  * Gift cards and packages (FEAT-025 P1; register DR-164). A location sells a
@@ -189,6 +190,8 @@ export const GiftCard = z.object({
   expiresOn: LocalDate,
   buyerName: z.string(),
   recipientName: z.string().nullable(),
+  /** The language of the voucher e-mail, the PDF and the public page. */
+  language: Locale,
   shared: z.boolean(),
   /** The location that sold it. */
   locationId: z.uuid(),
@@ -245,6 +248,8 @@ export const SellGiftCardRequest = z.strictObject({
   recipientName: PersonName.nullable().default(null),
   message: z.string().trim().min(1).max(500).nullable().default(null),
   paymentMethod: GiftCardPaymentMethod,
+  /** The voucher's language; left out = the location's default language. */
+  language: Locale.optional(),
 });
 export type SellGiftCardRequest = z.input<typeof SellGiftCardRequest>;
 
@@ -298,3 +303,41 @@ export type ExtendGiftCardRequest = z.input<typeof ExtendGiftCardRequest>;
 
 export const CancelGiftCardRequest = z.strictObject({ reason: Reason, version: z.int().min(1) });
 export type CancelGiftCardRequest = z.infer<typeof CancelGiftCardRequest>;
+
+/**
+ * FEAT-025 P1 slice 2: the voucher. "Resend" queues the voucher e-mail to the
+ * buyer's address once more (giftcard.sell); the body is empty, the
+ * Idempotency-Key makes a double click one e-mail.
+ */
+export const ResendGiftCardVoucherRequest = z.strictObject({});
+export type ResendGiftCardVoucherRequest = z.infer<typeof ResendGiftCardVoucherRequest>;
+
+/** The queued e-mail: where it goes, masked. */
+export const GiftCardVoucherQueued = z.object({ toMasked: z.string() });
+export type GiftCardVoucherQueued = z.infer<typeof GiftCardVoucherQueued>;
+
+/** The link token of the public voucher page: 256 bits, base64url (43 characters). */
+export const VOUCHER_TOKEN_PATTERN = /^[A-Za-z0-9_-]{43}$/;
+
+/**
+ * The public voucher page `/bon/<token>`: what the holder may see. Never the
+ * code, the buyer or the ledger; a cancelled card is 404.
+ */
+export const PublicVoucher = z.object({
+  restaurant: z.string(),
+  kind: GiftCardKind,
+  productName: z.string(),
+  packageGuests: z.int().nullable(),
+  packageIncludes: z.string().nullable(),
+  currency: z.string(),
+  initialCents: z.int(),
+  balanceCents: z.int(),
+  status: GiftCardStatus,
+  expiresOn: LocalDate,
+  recipientName: z.string().nullable(),
+  message: z.string().nullable(),
+  language: Locale,
+  /** The booking page of the location that sold it; null when it has none. */
+  bookingUrl: z.string().nullable(),
+});
+export type PublicVoucher = z.infer<typeof PublicVoucher>;

@@ -41,6 +41,7 @@ import {
 } from '@guestit/backend';
 import { createLogger } from '@guestit/observability/node';
 import { vi } from 'vitest';
+import { TEST_ENCRYPTION_KEY } from './test-keys';
 
 /** Captures emails instead of sending them; can refuse chosen recipients (SMTP failure). */
 export class FakeMailTransport implements MailTransport {
@@ -140,6 +141,7 @@ export async function startTestWorker(
   const notifications = new NotificationSender(db, transport, {
     publicBaseUrl: PUBLIC_BASE_URL,
     now,
+    encryptionKey: TEST_ENCRYPTION_KEY,
     ...(options.sms ? { sms: options.sms } : {}),
   });
   const queue = new JobQueue(boss);

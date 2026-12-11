@@ -10,6 +10,8 @@ import {
   Post,
   Put,
   Query,
+  Res,
+  StreamableFile,
 } from '@nestjs/common';
 import {
   ArchiveGiftCardProductRequest,
@@ -21,13 +23,16 @@ import {
   GiftCardListQuery,
   type GiftCardProduct,
   type GiftCardProductList,
+  type GiftCardVoucherQueued,
   LookupGiftCardRequest,
   RedeemGiftCardRequest,
+  ResendGiftCardVoucherRequest,
   ReverseGiftCardEntryRequest,
   SellGiftCardRequest,
   type SoldGiftCard,
   UpdateGiftCardProductRequest,
 } from '@guestit/contracts';
+import type { Response } from 'express';
 import type { z } from 'zod';
 import { ZodBody } from '../../common/zod-body';
 import type { AuditActor } from '../audit/audit-writer';
@@ -164,5 +169,33 @@ export class GiftCardsController {
     @Body(new ZodBody(CancelGiftCardRequest)) body: CancelGiftCardRequest,
   ): Promise<GiftCardDetail> {
     return this.giftCards.cancel(ctx.scope, id, body, staff(ctx));
+  }
+
+  // FEAT-025 P1 slice 2 (DR-168): the voucher.
+  @Post(':giftCardId/voucher-email')
+  @HttpCode(HttpStatus.ACCEPTED)
+  @RequirePermission('giftcard.sell')
+  resendVoucher(
+    @Ctx() ctx: RequestContext,
+    @Param('giftCardId', uuid) id: string,
+    @Body(new ZodBody(ResendGiftCardVoucherRequest)) _body: ResendGiftCardVoucherRequest,
+  ): Promise<GiftCardVoucherQueued> {
+    return this.giftCards.resendVoucher(ctx.scope, id, staff(ctx));
+  }
+
+  @Get(':giftCardId/voucher.pdf')
+  @RequirePermission('giftcard.sell')
+  async voucherPdf(
+    @Ctx() ctx: RequestContext,
+    @Param('giftCardId', uuid) id: string,
+    @Res({ passthrough: true }) response: Response,
+  ): Promise<StreamableFile> {
+    const pdf = await this.giftCards.voucherPdf(ctx.scope, id, staff(ctx));
+    // It shows a bearer code: never cached, never sniffed, a download.
+    response.setHeader('Cache-Control', 'no-store');
+    response.setHeader('X-Content-Type-Options', 'nosniff');
+    response.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
+    response.setHeader('Content-Disposition', `attachment; filename="${pdf.name}"`);
+    return new StreamableFile(pdf.bytes, { type: 'application/pdf', length: pdf.bytes.length });
   }
 }

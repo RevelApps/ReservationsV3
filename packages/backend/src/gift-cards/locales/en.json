@@ -1,0 +1,22 @@
+{
+  "subject": {
+    "gift_card": "Your gift card from {restaurant}",
+    "package": "Your package at {restaurant}"
+  },
+  "body": {
+    "gift_card": "Dear {name},\n\nHere is your gift card from {restaurant}, worth {value}. It is valid until and including {expires}.\nFor: {recipient}\n\n{message}\n\nShow the code below when you visit. You may also forward or print this voucher.",
+    "package": "Dear {name},\n\nHere is your package at {restaurant}: {product}, for {guests} people. It is valid until and including {expires}.\nFor: {recipient}\n\n{message}\n\nBook your table and mention the code below. You may also forward or print this voucher."
+  },
+  "title": {
+    "gift_card": "Gift card",
+    "package": "Package"
+  },
+  "codeLabel": "Your code",
+  "show": "View your voucher",
+  "forGuests": "For {guests} people",
+  "validUntil": "Valid until and including {date}",
+  "forRecipient": "For {recipient}",
+  "instruction": "Show this code when you visit.",
+  "scan": "Scan for the balance and validity.",
+  "issuedBy": "Issued by {restaurant} via Guestit."
+}
