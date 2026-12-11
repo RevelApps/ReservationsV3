@@ -42,6 +42,11 @@ describe('staff headers', () => {
       expect(block(path), path).not.toBe('');
       expect(block(path), path).not.toContain('staff-headers.conf');
     }
+    // try_files falls back to /book.html by an internal redirect, which nginx matches again: that
+    // document needs its own block with the plain policy, or the public pages get the staff headers.
+    const entry = /location = \/book\.html \{([^}]*)\}/.exec(nginx)?.[1] ?? '';
+    expect(entry).toContain('include /etc/nginx/guestit/security-headers.conf;');
+    expect(entry).not.toContain('staff-headers.conf');
     // The server level, which the public pages inherit, is the plain policy.
     const start = nginx.indexOf('server {');
     const server = nginx.slice(start, nginx.indexOf('  location ', start));
