@@ -4512,7 +4512,8 @@
       "pos": "POS connections",
       "support": "Support access",
       "workspace": "To the workspace",
-      "sms": "SMS usage"
+      "sms": "SMS usage",
+      "imports": "AI import"
     },
     "orgs": {
       "title": "Organisations",
@@ -4776,6 +4777,65 @@
       "noAccess": "You have no access to the SMS usage.",
       "openNote": "This month is still open: late provider reports still count in it.",
       "closedNote": "This month was closed on {at}. Late reports count in the current month."
+    },
+    "imports": {
+      "title": "AI import",
+      "sub": "The AI layer of the data import for every restaurant: the switch, usage and cost, failed imports and learned templates. Counts and codes only — never a file name or a guest.",
+      "noAccess": "Only a Guestit platform administrator sees the AI import.",
+      "organisation": "Organisation",
+      "restaurant": "Restaurant",
+      "switch": {
+        "title": "AI switch",
+        "meta": "Turns the AI layer off or on for every import at once.",
+        "on": "AI on",
+        "off": "AI off",
+        "turnOff": "Turn AI off",
+        "turnOn": "Turn AI on",
+        "turnedOff": "The AI import is off. New analyses map by hand.",
+        "turnedOn": "The AI import is on again.",
+        "stale": "Someone else changed the switch. The current state is shown again.",
+        "changed": "Last changed {at}",
+        "note": "Off: no file goes to an AI provider; restaurants map columns by hand and documents without a table are not read. The switch never turns on a provider that is not configured or verified (DR-23)."
+      },
+      "usage": {
+        "title": "Usage and cost",
+        "meta": "Imports, AI calls, tokens and the estimated cost per organisation.",
+        "period": "Period",
+        "days": "Last {count} days",
+        "imports": "Imports",
+        "failed": "Failed",
+        "calls": "AI calls",
+        "tokens": "Tokens",
+        "cost": "Estimated cost",
+        "unpriced": "(+{count} without price)",
+        "total": "Total",
+        "empty": "No imports in this period.",
+        "estimate": "The cost is an estimate from the stored token counts and the price table; the provider’s invoice decides."
+      },
+      "failed": {
+        "title": "Failed imports",
+        "meta": "The latest 200 failed imports of every restaurant.",
+        "type": "Type",
+        "reason": "Reason",
+        "at": "When",
+        "unknown": "Unknown",
+        "empty": "No failed imports."
+      },
+      "templates": {
+        "title": "Learned templates",
+        "meta": "Approved column mappings per organisation — structure only, no guest data.",
+        "platform": "Platform",
+        "columns": "Columns mapped",
+        "uses": "Uses",
+        "status": "Status",
+        "lastUsed": "Last used",
+        "version": "Version {version}",
+        "noPlatform": "Unknown",
+        "mapped": "{mapped} of {total}",
+        "active": "Active",
+        "retired": "Retired",
+        "empty": "No learned templates yet."
+      }
     }
   },
   "signup": {

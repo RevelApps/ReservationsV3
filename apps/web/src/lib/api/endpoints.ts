@@ -24,6 +24,10 @@ import {
   AdminLocationList,
   AdminOrganisationList,
   AdminPosConnectionList,
+  AdminFailedImportList,
+  AdminImportTemplateList,
+  AdminImportUsageList,
+  ImportAiSetting,
   SmsUsageReport,
   type CloseExternalLinkRequest,
   type CreateAdminOrganisationRequest,
@@ -314,6 +318,14 @@ export const api = {
   createOrganisationFromExternal: (body: CreateOrganisationFromExternalRequest, keyed: Keyed = {}) =>
     apiRequest('POST', '/admin/organisations/from-external', { body, schema: CreatedAdminOrganisation, ...keyed }),
   adminPosConnections: () => apiRequest('GET', '/admin/pos-connections', { schema: AdminPosConnectionList }),
+  // FEAT-025 part 7: the AI import in the console.
+  adminImportUsage: (days: number) =>
+    apiRequest('GET', `/admin/imports/usage?days=${days}`, { schema: AdminImportUsageList }),
+  adminFailedImports: () => apiRequest('GET', '/admin/imports/failed', { schema: AdminFailedImportList }),
+  adminImportTemplates: () => apiRequest('GET', '/admin/imports/templates', { schema: AdminImportTemplateList }),
+  importAiSetting: () => apiRequest('GET', '/admin/imports/settings', { schema: ImportAiSetting }),
+  updateImportAiSetting: (aiEnabled: boolean, version: number, keyed: Keyed = {}) =>
+    apiRequest('PUT', '/admin/imports/settings', { body: { aiEnabled, version }, schema: ImportAiSetting, ...keyed }),
   // Block B36 (SYS-005): the monthly SMS usage report.
   smsUsage: (month?: string) =>
     apiRequest('GET', `/admin/sms-usage${month ? `?month=${encodeURIComponent(month)}` : ''}`, {

@@ -4512,7 +4512,8 @@
       "pos": "Connexions POS",
       "support": "Accès support",
       "workspace": "Vers l’espace de travail",
-      "sms": "Utilisation des SMS"
+      "sms": "Utilisation des SMS",
+      "imports": "Import IA"
     },
     "orgs": {
       "title": "Organisations",
@@ -4776,6 +4777,65 @@
       "noAccess": "Vous n'avez pas accès à l'utilisation des SMS.",
       "openNote": "Ce mois est encore ouvert : les déclarations tardives du fournisseur y sont encore comptées.",
       "closedNote": "Ce mois a été clôturé le {at}. Les déclarations tardives comptent dans le mois en cours."
+    },
+    "imports": {
+      "title": "Import IA",
+      "sub": "La couche IA de l’import de données pour tous les restaurants : l’interrupteur, l’utilisation et le coût, les imports échoués et les modèles appris. Uniquement des chiffres et des codes — jamais un nom de fichier ni un client.",
+      "noAccess": "Seule une administration de la plateforme Guestit voit l’import IA.",
+      "organisation": "Organisation",
+      "restaurant": "Restaurant",
+      "switch": {
+        "title": "Interrupteur IA",
+        "meta": "Désactive ou active la couche IA pour tous les imports à la fois.",
+        "on": "IA activée",
+        "off": "IA désactivée",
+        "turnOff": "Désactiver l’IA",
+        "turnOn": "Activer l’IA",
+        "turnedOff": "L’import IA est désactivé. Les nouvelles analyses se font à la main.",
+        "turnedOn": "L’import IA est de nouveau activé.",
+        "stale": "Quelqu’un d’autre a modifié l’interrupteur. L’état actuel est de nouveau affiché.",
+        "changed": "Dernière modification {at}",
+        "note": "Désactivé : aucun fichier n’est envoyé à un fournisseur d’IA ; les restaurants associent les colonnes à la main et les documents sans tableau ne sont pas lus. L’interrupteur n’active jamais un fournisseur non configuré ou non vérifié (DR-23)."
+      },
+      "usage": {
+        "title": "Utilisation et coût",
+        "meta": "Imports, appels IA, tokens et coût estimé par organisation.",
+        "period": "Période",
+        "days": "{count} derniers jours",
+        "imports": "Imports",
+        "failed": "Échoués",
+        "calls": "Appels IA",
+        "tokens": "Tokens",
+        "cost": "Coût estimé",
+        "unpriced": "(+{count} sans prix)",
+        "total": "Total",
+        "empty": "Aucun import sur cette période.",
+        "estimate": "Le coût est une estimation à partir des tokens enregistrés et de la grille tarifaire ; la facture du fournisseur fait foi."
+      },
+      "failed": {
+        "title": "Imports échoués",
+        "meta": "Les 200 derniers imports échoués de tous les restaurants.",
+        "type": "Type",
+        "reason": "Motif",
+        "at": "Quand",
+        "unknown": "Inconnu",
+        "empty": "Aucun import échoué."
+      },
+      "templates": {
+        "title": "Modèles appris",
+        "meta": "Associations de colonnes approuvées par organisation — structure uniquement, aucune donnée client.",
+        "platform": "Plateforme",
+        "columns": "Colonnes associées",
+        "uses": "Utilisations",
+        "status": "Statut",
+        "lastUsed": "Dernière utilisation",
+        "version": "Version {version}",
+        "noPlatform": "Inconnue",
+        "mapped": "{mapped} sur {total}",
+        "active": "Actif",
+        "retired": "Retiré",
+        "empty": "Aucun modèle appris pour l’instant."
+      }
     }
   },
   "signup": {

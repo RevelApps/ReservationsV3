@@ -20,6 +20,7 @@ import type { ObjectStore } from '../files/object-store.ts';
 import type { AiUsage, ImportAiProvider } from './ai.ts';
 import { estimateCostMicros } from './anthropic.ts';
 import { ImportFileError, NeedsExtractionError } from './errors.ts';
+import { importAiSwitchOn } from './ai-switch.ts';
 import { type ColumnChoice, evaluateMapping, validateProposal } from './mapping.ts';
 import { assertMasked, buildAiRequest } from './masking.ts';
 import { discoverSchema } from './schema.ts';
@@ -55,10 +56,11 @@ export interface ImportAnalysisDeps {
 export type ImportAnalysisOutcome = 'analyzed' | 'failed' | 'skipped';
 
 export async function analyzeImport(
-  deps: ImportAnalysisDeps,
+  given: ImportAnalysisDeps,
   scope: JobScope,
   importJobId: string,
 ): Promise<ImportAnalysisOutcome> {
+  let deps = given;
   const { db, logger } = deps;
   const fields = { importJobId, organisationId: scope.organisationId };
   const job = await withTenantContext(db, scope, (trx) =>
@@ -89,6 +91,11 @@ export async function analyzeImport(
       status: job?.status ?? null,
     });
     return 'skipped';
+  }
+  // FEAT-025 part 7: the platform's AI import switch — off means no AI call at all.
+  if ((deps.ai || deps.documents) && !(await importAiSwitchOn(db))) {
+    logger.info('import AI switched off by Guestit: the mapping is manual', fields);
+    deps = { ...deps, ai: null, documents: false };
   }
   if (!deps.store) throw new Error('import analysis needs object storage (OBJECT_STORAGE_*)');
   const usages: AiUsage[] = [];

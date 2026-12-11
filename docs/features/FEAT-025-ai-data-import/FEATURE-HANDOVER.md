@@ -33,7 +33,7 @@
 | 14 | Cancel an analysis or a dry run | NEW | status `cancelled`; built in part 4 (`POST /cancel`) |
 | 15 | Capacity overbooking shown in the preview | MODIFIED | DR-164 d; DR-103 c unchanged; built in part 5 (`GET /imports/:id/overbooking`, service limits with the capacity module's own rule) |
 | 16 | Import screens: multi-file upload, stages, source card, results, consent, history with tokens and cost | MODIFIED | `ImportPanel.tsx` and `features/import/`; built in part 6 (`Wizard.tsx`: drop zone for several files, stages, batch parts, consent card, cancel, findings, overbooking, AI cost; texts in all four languages) |
-| 17 | Guestit Admin: templates, AI usage and cost, failed imports, AI import switch | NEW | admin console |
+| 17 | Guestit Admin: templates, AI usage and cost, failed imports, AI import switch | NEW | admin console; built in part 7 (`/admin/imports`: migration `platform_setting` and three SECURITY DEFINER reads; `import.execute` on a Guestit role; the switch needs step-up, is version-checked and audited, and the worker reads it before every analysis) |
 | 18 | Duplicate handling, identity resolution, table-clash choice | EXISTING | B24 |
 | 19 | No guest messages, reminders, payments or rewards on import | UNCHANGED | DR-103 b |
 | 20 | Allergy and dietary data permission | UNCHANGED | DR-102 |

@@ -222,6 +222,16 @@ import {
   VerifyExternalLinkRequest,
 } from '../admin/admin.ts';
 import {
+  AdminFailedImport,
+  AdminFailedImportList,
+  AdminImportTemplate,
+  AdminImportTemplateList,
+  AdminImportUsage,
+  AdminImportUsageList,
+  ImportAiSetting,
+  UpdateImportAiSettingRequest,
+} from '../admin/imports.ts';
+import {
   NotificationLog,
   NotificationLogEntry,
   NotificationLogQuery,
@@ -4706,6 +4716,14 @@ function registerAdmin(registry: OpenAPIRegistry): void {
     PosConnectionList,
     AdminPosConnection,
     AdminPosConnectionList,
+    AdminImportUsage,
+    AdminImportUsageList,
+    AdminFailedImport,
+    AdminFailedImportList,
+    AdminImportTemplate,
+    AdminImportTemplateList,
+    ImportAiSetting,
+    UpdateImportAiSettingRequest,
     PosEventStatus,
     PosEventReason,
     PosEventResult,
@@ -4775,7 +4793,7 @@ function registerAdmin(registry: OpenAPIRegistry): void {
   };
   const change = (...names: string[]) => params(...names, 'IdempotencyKey', 'CsrfToken');
   const path = (
-    method: 'get' | 'post' | 'delete',
+    method: 'get' | 'post' | 'put' | 'delete',
     url: string,
     operationId: string,
     summary: string,
@@ -4994,6 +5012,61 @@ function registerAdmin(registry: OpenAPIRegistry): void {
     params(),
     null,
     { 200: withRequestId('The connections', 'AdminPosConnectionList'), ...read },
+  );
+  // FEAT-025 part 7: the AI import in the console (import.execute on a Guestit role: platform_admin).
+  path(
+    'get',
+    '/admin/imports/usage',
+    'getAdminImportUsage',
+    'Imports, AI calls, tokens and the estimated cost per organisation over the last `days` (1–366, default 30), ' +
+      'most expensive first, at most 500 (import.execute on a Guestit role; FEAT-025). Never content of a file.',
+    [{ name: 'days', in: 'query', required: false, schema: { type: 'integer', minimum: 1, maximum: 366 } }] as never,
+    null,
+    { 200: withRequestId('The usage', 'AdminImportUsageList'), ...read, 422: err('VALIDATION_FAILED (days)') },
+  );
+  path(
+    'get',
+    '/admin/imports/failed',
+    'listAdminFailedImports',
+    'The latest 200 failed imports of every organisation: source type, failure code, AI outcome — no file name ' +
+      '(import.execute on a Guestit role; FEAT-025).',
+    params(),
+    null,
+    { 200: withRequestId('The failed imports', 'AdminFailedImportList'), ...read },
+  );
+  path(
+    'get',
+    '/admin/imports/templates',
+    'listAdminImportTemplates',
+    'Learned mapping templates of every organisation — structure only: version, status, platform, column counts, ' +
+      'uses (import.execute on a Guestit role; FEAT-025).',
+    params(),
+    null,
+    { 200: withRequestId('The templates', 'AdminImportTemplateList'), ...read },
+  );
+  path(
+    'get',
+    '/admin/imports/settings',
+    'getImportAiSetting',
+    'The AI import switch (import.execute on a Guestit role; FEAT-025).',
+    params(),
+    null,
+    { 200: withRequestId('The switch', 'ImportAiSetting'), ...read },
+  );
+  path(
+    'put',
+    '/admin/imports/settings',
+    'updateImportAiSetting',
+    'Turn the AI import off or on for every organisation (import.execute on a Guestit role, step-up; FEAT-025): ' +
+      'off = no AI call for any import (mapping by hand, no document extraction), effective at the next analysis; ' +
+      'it never turns on a provider the worker does not have. Version-checked, audited in the platform audit.',
+    change(),
+    'UpdateImportAiSettingRequest',
+    {
+      200: withRequestId('The switch', 'ImportAiSetting'),
+      ...write,
+      409: err('STALE_VERSION'),
+    },
   );
   const tenant = (...names: string[]) => params('OrgId', 'LocationId', ...names);
   const tenantChange = (...names: string[]) => tenant(...names, 'IdempotencyKey', 'CsrfToken');

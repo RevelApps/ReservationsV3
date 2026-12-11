@@ -89,6 +89,14 @@ export function AdminLayout() {
                 </NavLink>
               </li>
             ) : null}
+            {rights.imports ? (
+              <li>
+                <NavLink className="gnav-item" to="/admin/imports">
+                  <Icon name="upload" />
+                  <span className="lbl">{t('admin.nav.imports')}</span>
+                </NavLink>
+              </li>
+            ) : null}
             {rights.access || rights.manage ? (
               <li>
                 <NavLink className="gnav-item" to="/admin/support">

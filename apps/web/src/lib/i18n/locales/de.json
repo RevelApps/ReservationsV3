@@ -4512,7 +4512,8 @@
       "pos": "POS-Verbindungen",
       "support": "Support-Zugang",
       "workspace": "Zum Arbeitsbereich",
-      "sms": "SMS-Nutzung"
+      "sms": "SMS-Nutzung",
+      "imports": "KI-Import"
     },
     "orgs": {
       "title": "Organisationen",
@@ -4776,6 +4777,65 @@
       "noAccess": "Sie haben keinen Zugriff auf die SMS-Nutzung.",
       "openNote": "Dieser Monat ist noch offen: verspätete Meldungen des Anbieters zählen noch dazu.",
       "closedNote": "Dieser Monat wurde am {at} abgeschlossen. Verspätete Meldungen zählen zum aktuellen Monat."
+    },
+    "imports": {
+      "title": "KI-Import",
+      "sub": "Die KI-Schicht des Datenimports für alle Restaurants: Schalter, Nutzung und Kosten, fehlgeschlagene Importe und gelernte Vorlagen. Nur Zahlen und Codes — nie ein Dateiname oder Gast.",
+      "noAccess": "Nur eine Plattform-Administration von Guestit sieht den KI-Import.",
+      "organisation": "Organisation",
+      "restaurant": "Restaurant",
+      "switch": {
+        "title": "KI-Schalter",
+        "meta": "Schaltet die KI-Schicht für alle Importe auf einmal aus oder ein.",
+        "on": "KI an",
+        "off": "KI aus",
+        "turnOff": "KI ausschalten",
+        "turnOn": "KI einschalten",
+        "turnedOff": "Der KI-Import ist aus. Neue Analysen werden manuell zugeordnet.",
+        "turnedOn": "Der KI-Import ist wieder an.",
+        "stale": "Jemand anderes hat den Schalter geändert. Der aktuelle Stand wird erneut angezeigt.",
+        "changed": "Zuletzt geändert {at}",
+        "note": "Aus: Keine Datei geht an einen KI-Anbieter; Restaurants ordnen Spalten manuell zu und Dokumente ohne Tabelle werden nicht gelesen. Der Schalter schaltet nie einen Anbieter ein, der nicht eingerichtet oder verifiziert ist (DR-23)."
+      },
+      "usage": {
+        "title": "Nutzung und Kosten",
+        "meta": "Importe, KI-Aufrufe, Tokens und die geschätzten Kosten je Organisation.",
+        "period": "Zeitraum",
+        "days": "Letzte {count} Tage",
+        "imports": "Importe",
+        "failed": "Fehlgeschlagen",
+        "calls": "KI-Aufrufe",
+        "tokens": "Tokens",
+        "cost": "Geschätzte Kosten",
+        "unpriced": "(+{count} ohne Preis)",
+        "total": "Gesamt",
+        "empty": "Keine Importe in diesem Zeitraum.",
+        "estimate": "Die Kosten sind eine Schätzung aus den gespeicherten Tokens und der Preistabelle; maßgeblich ist die Rechnung des Anbieters."
+      },
+      "failed": {
+        "title": "Fehlgeschlagene Importe",
+        "meta": "Die letzten 200 fehlgeschlagenen Importe aller Restaurants.",
+        "type": "Typ",
+        "reason": "Grund",
+        "at": "Wann",
+        "unknown": "Unbekannt",
+        "empty": "Keine fehlgeschlagenen Importe."
+      },
+      "templates": {
+        "title": "Gelernte Vorlagen",
+        "meta": "Freigegebene Spaltenzuordnungen je Organisation — nur die Struktur, keine Gästedaten.",
+        "platform": "Plattform",
+        "columns": "Spalten zugeordnet",
+        "uses": "Verwendet",
+        "status": "Status",
+        "lastUsed": "Zuletzt verwendet",
+        "version": "Version {version}",
+        "noPlatform": "Unbekannt",
+        "mapped": "{mapped} von {total}",
+        "active": "Aktiv",
+        "retired": "Außer Betrieb",
+        "empty": "Noch keine gelernten Vorlagen."
+      }
     }
   },
   "signup": {

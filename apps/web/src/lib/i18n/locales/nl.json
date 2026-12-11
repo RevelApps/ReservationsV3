@@ -4512,7 +4512,8 @@
       "pos": "Kassakoppelingen",
       "support": "Supporttoegang",
       "workspace": "Naar de werkplek",
-      "sms": "Sms-verbruik"
+      "sms": "Sms-verbruik",
+      "imports": "AI-import"
     },
     "orgs": {
       "title": "Organisaties",
@@ -4776,6 +4777,65 @@
       "noAccess": "Je hebt geen toegang tot het sms-verbruik.",
       "openNote": "Deze maand is nog open: late meldingen van de provider tellen nog mee.",
       "closedNote": "Deze maand is afgesloten op {at}. Late meldingen tellen mee in de lopende maand."
+    },
+    "imports": {
+      "title": "AI-import",
+      "sub": "De AI-laag van de gegevensimport voor alle restaurants: de schakelaar, gebruik en kosten, mislukte imports en geleerde sjablonen. Alleen aantallen en codes — nooit een bestandsnaam of gast.",
+      "noAccess": "Alleen een platformbeheerder van Guestit ziet de AI-import.",
+      "organisation": "Organisatie",
+      "restaurant": "Restaurant",
+      "switch": {
+        "title": "AI-schakelaar",
+        "meta": "Zet de AI-laag voor alle imports tegelijk uit of aan.",
+        "on": "AI aan",
+        "off": "AI uit",
+        "turnOff": "AI uitzetten",
+        "turnOn": "AI aanzetten",
+        "turnedOff": "De AI-import staat uit. Nieuwe analyses koppelen handmatig.",
+        "turnedOn": "De AI-import staat weer aan.",
+        "stale": "Iemand anders heeft de schakelaar gewijzigd. De actuele stand wordt opnieuw getoond.",
+        "changed": "Laatst gewijzigd {at}",
+        "note": "Uit: geen bestand gaat naar een AI-aanbieder; restaurants koppelen kolommen handmatig en documenten zonder tabel worden niet gelezen. De schakelaar zet nooit een aanbieder aan die niet is ingesteld of geverifieerd (DR-23)."
+      },
+      "usage": {
+        "title": "Gebruik en kosten",
+        "meta": "Imports, AI-aanroepen, tokens en de geschatte kosten per organisatie.",
+        "period": "Periode",
+        "days": "Laatste {count} dagen",
+        "imports": "Imports",
+        "failed": "Mislukt",
+        "calls": "AI-aanroepen",
+        "tokens": "Tokens",
+        "cost": "Geschatte kosten",
+        "unpriced": "(+{count} zonder prijs)",
+        "total": "Totaal",
+        "empty": "Geen imports in deze periode.",
+        "estimate": "De kosten zijn een schatting op basis van de opgeslagen tokens en de prijstabel; de factuur van de aanbieder is leidend."
+      },
+      "failed": {
+        "title": "Mislukte imports",
+        "meta": "De laatste 200 mislukte imports van alle restaurants.",
+        "type": "Type",
+        "reason": "Reden",
+        "at": "Wanneer",
+        "unknown": "Onbekend",
+        "empty": "Geen mislukte imports."
+      },
+      "templates": {
+        "title": "Geleerde sjablonen",
+        "meta": "Goedgekeurde kolomkoppelingen per organisatie — alleen de structuur, geen gastgegevens.",
+        "platform": "Platform",
+        "columns": "Kolommen gekoppeld",
+        "uses": "Gebruikt",
+        "status": "Status",
+        "lastUsed": "Laatst gebruikt",
+        "version": "Versie {version}",
+        "noPlatform": "Onbekend",
+        "mapped": "{mapped} van {total}",
+        "active": "Actief",
+        "retired": "Buiten gebruik",
+        "empty": "Nog geen geleerde sjablonen."
+      }
     }
   },
   "signup": {

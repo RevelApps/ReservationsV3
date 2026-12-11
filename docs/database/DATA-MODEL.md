@@ -1010,6 +1010,17 @@ run so the model is called once); source types gain `tsv`, `txt`, `xls`,
 `ods`, `html`, `docx`, `sql`, `pdf` and `image`, and a file may be up to
 200 MB (the api's limit, `AI_IMPORT_MAX_FILE_SIZE_MB`, is 50 MB by default).
 The down migration refuses while any of the new values is in use.
+**PlatformSetting** (`platform_setting`, FEAT-025 part 7) — Guestit-wide
+switches without an organisation (listed in `UNSCOPED_TABLES`): `key` (only
+`import.ai_enabled`, the AI import kill switch), `value_json` (a JSON
+boolean), `version`, `updated_by`, `updated_at`. Seeded by the migration; the
+application role may read and update it, never insert or delete. Changed by a
+platform_admin with step-up, audited in `platform_audit_event`; read by the
+worker before every analysis. The console's cross-tenant reads are the
+SECURITY DEFINER functions `app_admin_import_usage(since)`,
+`app_admin_failed_imports()` and `app_admin_import_templates()`, which return
+counts, codes and template structure only — never a file name, a value or a
+guest.
 
 ### Optimization entities (`../ai/TABLE-OPTIMIZATION-ARCHITECTURE.md`)
 

@@ -107,13 +107,11 @@ test('nonsense is Low, an old .doc is refused, an unsafe XML file is not read', 
   await expect(party.getByText('soort waarde past niet · voorbeeldrijen kloppen niet')).toBeVisible();
   await shot(page, '04-nonsense-low', detail);
 
-  await page
-    .getByTestId('import-file')
-    .setInputFiles({
-      name: 'brief.doc',
-      mimeType: 'application/msword',
-      buffer: readFileSync(resolve(FIXTURES, 'old-format.xls')),
-    });
+  await page.getByTestId('import-file').setInputFiles({
+    name: 'brief.doc',
+    mimeType: 'application/msword',
+    buffer: readFileSync(resolve(FIXTURES, 'old-format.xls')),
+  });
   await expect(page.getByText(/Sla het bestand op als \.docx of PDF/)).toBeVisible();
   await shot(page, '05-doc-refused');
 

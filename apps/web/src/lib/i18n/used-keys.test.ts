@@ -208,6 +208,9 @@ const DYNAMIC = [
   ...['awaiting_consent', 'cancelled', 'validating', 'validated'].map((k) => `settings.import.status.${k}`),
   ...['document_ai_off', 'extraction_failed', 'sql_unsupported'].map((k) => `settings.import.failure.${k}`),
   ...['upload', 'analyse', 'map', 'check', 'import'].map((k) => `settings.import.stages.${k}`),
+  // FEAT-025 part 7: the console's AI import (switch state, template status)
+  ...['on', 'off', 'turnOn', 'turnOff', 'turnedOn', 'turnedOff'].map((k) => `admin.imports.switch.${k}`),
+  ...['active', 'retired'].map((k) => `admin.imports.templates.${k}`),
   ...[
     'sql_statement_skipped',
     'sql_syntax_unsupported',

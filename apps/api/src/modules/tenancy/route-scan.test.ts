@@ -67,6 +67,10 @@ describe('route scan (blocks B04–B16)', () => {
       'DELETE /orgs/:orgId/offers/:offerId',
       'GET /admin/external-links',
       'GET /admin/external-records',
+      'GET /admin/imports/failed',
+      'GET /admin/imports/settings',
+      'GET /admin/imports/templates',
+      'GET /admin/imports/usage',
       'GET /admin/locations',
       'GET /admin/organisations',
       'GET /admin/pos-connections',
@@ -291,6 +295,7 @@ describe('route scan (blocks B04–B16)', () => {
       'POST /public/book/:slug/experience-events',
       'POST /public/book/:slug/holds',
       'POST /public/book/:slug/reservations',
+      'PUT /admin/imports/settings',
       'PUT /auth/locale',
       'PUT /auth/password',
       'PUT /auth/pin',
@@ -412,7 +417,8 @@ describe('route scan (blocks B04–B16)', () => {
 
   it('console routes (blocks B27a, B27b, B28a, B34, B36) are platform routes under /admin; every write demands a step-up', async () => {
     const admin = (await routes()).filter((r) => r.route.includes(' /admin/'));
-    expect(admin.length).toBe(18);
+    // FEAT-025 part 7 adds the five AI import routes.
+    expect(admin.length).toBe(23);
     for (const r of admin) {
       expect(r.rule, r.route).toMatchObject({ kind: 'permission', platform: true });
       if (!r.route.startsWith('GET ')) expect(r.rule, r.route).toMatchObject({ stepUp: true });
@@ -422,6 +428,23 @@ describe('route scan (blocks B04–B16)', () => {
     )) {
       expect(r.route, r.route).toMatch(/^[A-Z]+ \/admin\//);
     }
+  });
+
+  it('the AI import console (FEAT-025) needs import.execute on a Guestit role; the switch needs step-up', async () => {
+    const byRoute = new Map((await routes()).map((r) => [r.route, r.rule]));
+    for (const route of ['usage', 'failed', 'templates', 'settings']) {
+      expect(byRoute.get(`GET /admin/imports/${route}`)).toEqual({
+        kind: 'permission',
+        permission: 'import.execute',
+        platform: true,
+      });
+    }
+    expect(byRoute.get('PUT /admin/imports/settings')).toEqual({
+      kind: 'permission',
+      permission: 'import.execute',
+      platform: true,
+      stepUp: true,
+    });
   });
 
   it('the SMS usage report (block B36) is a platform read with trial.convert, held only by platform_admin', async () => {

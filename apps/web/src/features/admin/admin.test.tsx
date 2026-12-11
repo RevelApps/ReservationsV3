@@ -40,6 +40,7 @@ function platformMe(role: 'support' | 'platform_admin') {
                 'external_link.verify',
                 'integration.manage',
                 'trial.convert',
+                'import.execute',
               ],
       },
     ],
@@ -106,6 +107,8 @@ describe('model', () => {
       convert: true,
       // Block B36: the SMS usage report.
       usage: true,
+      // FEAT-025 part 7: the AI import page.
+      imports: true,
     });
     const support = consoleRights(platformMe('support') as never);
     expect(support).toMatchObject({
@@ -115,6 +118,7 @@ describe('model', () => {
       integrations: false,
       convert: false,
       usage: false,
+      imports: false,
     });
     const staff = consoleRights(me({ permissions: ['organisation.read'] }) as never);
     expect(staff.member).toBe(false);

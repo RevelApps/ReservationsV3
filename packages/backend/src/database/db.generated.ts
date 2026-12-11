@@ -1158,6 +1158,14 @@ export interface PlatformMembership {
   user_id: string;
 }
 
+export interface PlatformSetting {
+  key: string;
+  updated_at: Generated<Timestamp>;
+  updated_by: string | null;
+  value_json: Json;
+  version: Generated<number>;
+}
+
 export interface PosConnection {
   created_at: Generated<Timestamp>;
   created_by: string;
@@ -2003,6 +2011,7 @@ export interface DB {
   pin_failure: PinFailure;
   platform_audit_event: PlatformAuditEvent;
   platform_membership: PlatformMembership;
+  platform_setting: PlatformSetting;
   pos_connection: PosConnection;
   pos_event: PosEvent;
   prediction: Prediction;

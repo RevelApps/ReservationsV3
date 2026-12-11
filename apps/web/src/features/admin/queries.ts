@@ -23,6 +23,16 @@ export const useExternalLinks = (enabled: boolean) =>
 export const useAdminPosConnections = (enabled: boolean) =>
   useQuery({ queryKey: [...ADMIN_KEY, 'pos'], queryFn: api.adminPosConnections, enabled });
 
+// FEAT-025 part 7: the AI import (import.execute on a Guestit role).
+export const useAdminImportUsage = (days: number, enabled: boolean) =>
+  useQuery({ queryKey: [...ADMIN_KEY, 'imports', 'usage', days], queryFn: () => api.adminImportUsage(days), enabled });
+export const useAdminFailedImports = (enabled: boolean) =>
+  useQuery({ queryKey: [...ADMIN_KEY, 'imports', 'failed'], queryFn: api.adminFailedImports, enabled });
+export const useAdminImportTemplates = (enabled: boolean) =>
+  useQuery({ queryKey: [...ADMIN_KEY, 'imports', 'templates'], queryFn: api.adminImportTemplates, enabled });
+export const useImportAiSetting = (enabled: boolean) =>
+  useQuery({ queryKey: [...ADMIN_KEY, 'imports', 'setting'], queryFn: api.importAiSetting, enabled });
+
 // Block B36: the SMS usage of one month (the current month when none is given).
 export const useSmsUsage = (month: string | undefined, enabled: boolean) =>
   useQuery({ queryKey: [...ADMIN_KEY, 'sms-usage', month ?? 'current'], queryFn: () => api.smsUsage(month), enabled });

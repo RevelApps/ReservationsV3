@@ -4,11 +4,12 @@ import { ExternalRestaurantModule } from '../integrations/external-restaurant/ex
 import { OnboardingModule } from '../onboarding/onboarding.module';
 import { AdminController } from './admin.controller';
 import { AdminService } from './admin.service';
+import { AdminImportsService } from './admin-imports.service';
 
 /** The Guestit Admin console (block B27a; ADM-001; register DR-79). */
 @Module({
   imports: [AuthorizationModule, OnboardingModule, ExternalRestaurantModule],
   controllers: [AdminController],
-  providers: [AdminService],
+  providers: [AdminService, AdminImportsService],
 })
 export class AdminModule {}

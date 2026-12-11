@@ -66,6 +66,8 @@ async function scoped<T = Record<string, unknown>>(
  * (block B28a; ADR 0017) is a sign-up before any tenant exists: the
  * organisation is created only when its link is verified. email_code_challenge
  * (FEAT-012, DR-119) is browser-bound email proof before a tenant is chosen.
+ * platform_setting (FEAT-025 part 7) holds Guestit-wide switches — the AI
+ * import kill switch — with no tenant or guest data.
  */
 const GLOBAL_TABLES = [
   'auth_attempt',
@@ -77,6 +79,7 @@ const GLOBAL_TABLES = [
   'pin_failure',
   'platform_audit_event',
   'platform_membership',
+  'platform_setting',
   'public_request',
   'registration',
   'role',
