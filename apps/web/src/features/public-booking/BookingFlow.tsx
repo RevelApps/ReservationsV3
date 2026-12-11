@@ -19,6 +19,7 @@ import { LoadingState } from '../../ui/States';
 import { publicApi } from './api';
 import { CaptchaChallenge } from './CaptchaChallenge';
 import { DetailsForm, type GuestDetails } from './DetailsForm';
+import { type AppliedGiftCard, GiftCardCode } from './GiftCardCode';
 import { AgreedExperience, ExperienceCard, useRewardPhrase } from './ExperienceCard';
 import { useWidgetImages } from './widget-images';
 
@@ -112,6 +113,10 @@ export function BookingFlow({
     name: translated(type.name, type.translations, lang, 'name'),
   }));
   const [typeId, setTypeId] = useState<string | null>(null);
+  // FEAT-025 § 3.4 (slice 3c): a code the server accepted. A package books with its own type, until its last day.
+  const [giftCard, setGiftCard] = useState<AppliedGiftCard | null>(null);
+  const packageCheck = giftCard?.check.kind === 'package' ? giftCard.check : null;
+  const packageType = packageCheck?.reservationTypeId ?? null;
   const [hold, setHold] = useState<PublicHold | null>(null);
   const [result, setResult] = useState<PublicReservation | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
@@ -131,12 +136,12 @@ export function BookingFlow({
   // The dates the list offers: today to the end of the horizon (at most MAX_DATES), with each month's status.
   const lastDate = addDays(today, Math.min(location.horizonDays, MAX_DATES));
   const dates: string[] = [];
-  for (let d = today; d <= lastDate; d = addDays(d, 1)) dates.push(d);
+  for (let d = today; d <= lastDate && (!packageCheck || d <= packageCheck.expiresOn); d = addDays(d, 1)) dates.push(d);
   const months = [...new Set(dates.map(monthOf))];
   const monthQueries = useQueries({
     queries: months.map((month) => ({
-      queryKey: ['pub', 'month', slug, month, pax, typeId],
-      queryFn: () => publicApi.month(slug, month, pax, typeId),
+      queryKey: ['pub', 'month', slug, month, pax, packageType ?? typeId],
+      queryFn: () => publicApi.month(slug, month, pax, packageType ?? typeId),
       enabled: step === 'choose',
     })),
   });
@@ -158,11 +163,13 @@ export function BookingFlow({
     ? types.filter((type) => type.weekdays.length === 0 || type.weekdays.includes(weekdayOf(date)))
     : types;
   const chosenType = typesOfDay.some((type) => type.id === typeId) ? typeId : null;
-  const typeMissing = types.length > 0 && chosenType === null;
-  const noTypeThisDay = types.length > 0 && typesOfDay.length === 0;
+  // A package with a type replaces the guest's choice (the server enforces it): no question, no missing type.
+  const bookedType = packageType ?? chosenType;
+  const typeMissing = !packageType && types.length > 0 && chosenType === null;
+  const noTypeThisDay = !packageType && types.length > 0 && typesOfDay.length === 0;
   const dayQuery = useQuery({
-    queryKey: ['pub', 'day', slug, date, pax, chosenType],
-    queryFn: () => publicApi.day(slug, date!, pax, chosenType),
+    queryKey: ['pub', 'day', slug, date, pax, bookedType],
+    queryFn: () => publicApi.day(slug, date!, pax, bookedType),
     enabled: step === 'choose' && date !== null && route !== 'too-large',
     staleTime: 0,
   });
@@ -263,7 +270,7 @@ export function BookingFlow({
         time,
         occurrence,
         partySize: pax,
-        ...(chosenType ? { reservationTypeId: chosenType } : {}),
+        ...(bookedType ? { reservationTypeId: bookedType } : {}),
         ...extra,
       },
       { idempotencyKey: holdKey.current(), ...(captchaToken ? { captchaToken } : {}) },
@@ -367,7 +374,7 @@ export function BookingFlow({
           time: own.time,
           occurrence: own.occurrence,
           partySize: pax,
-          ...(chosenType ? { reservationTypeId: chosenType } : {}),
+          ...(bookedType ? { reservationTypeId: bookedType } : {}),
         },
         { idempotencyKey: newIdempotencyKey() },
       );
@@ -408,7 +415,7 @@ export function BookingFlow({
     const maxPax = location.groupRequestsEnabled
       ? Math.max(20, location.onlineMaxParty)
       : Math.max(12, location.onlineMaxParty);
-    const typeName = types.find((type) => type.id === chosenType)?.name;
+    const typeName = packageCheck?.productName ?? types.find((type) => type.id === chosenType)?.name;
     const tooLarge = route === 'too-large';
     body = (
       <>
@@ -454,6 +461,24 @@ export function BookingFlow({
             </select>
           </label>
         </div>
+        <GiftCardCode
+          slug={slug}
+          preview={preview}
+          applied={giftCard}
+          onApply={(applied) => {
+            setGiftCard(applied);
+            setSelected(null);
+            setOffers(null);
+            // A package suggests its guests; the guest may still change the party.
+            const guestsOfPackage = applied.check.kind === 'package' ? applied.check.packageGuests : null;
+            if (guestsOfPackage && guestsOfPackage <= maxPax) setPax(guestsOfPackage);
+          }}
+          onRemove={() => {
+            setGiftCard(null);
+            setSelected(null);
+            setOffers(null);
+          }}
+        />
         {route === 'request' ? (
           <p className="pub-note">{t('pub.party.request', { max: location.onlineMaxParty })}</p>
         ) : null}
@@ -489,7 +514,7 @@ export function BookingFlow({
                 {t('pub.type.noneThisDay')}
               </p>
             ) : null}
-            {typesOfDay.length ? (
+            {typesOfDay.length && !packageType ? (
               <>
                 <h2 className="pub-h" id="pub-types-h">
                   {own('packageQuestion', t('pub.type.label'))}
@@ -712,7 +737,8 @@ export function BookingFlow({
                   ...(details.occasion ? { occasion: details.occasion } : {}),
                   ...(details.note ? { note: details.note } : {}),
                   ...(details.offerId ? { offerId: details.offerId } : {}),
-                  ...(chosenType ? { reservationTypeId: chosenType } : {}),
+                  ...(chosenType && !packageType ? { reservationTypeId: chosenType } : {}),
+                  ...(giftCard ? { giftCardCode: giftCard.code } : {}),
                   ...(experience
                     ? { experience: { id: experience.offer.experienceId, originalTime: experience.own.time } }
                     : {}),
@@ -735,7 +761,7 @@ export function BookingFlow({
       <Done
         result={result!}
         location={location}
-        typeName={types.find((x) => x.id === chosenType)?.name ?? null}
+        typeName={packageCheck?.productName ?? types.find((x) => x.id === chosenType)?.name ?? null}
         onAgain={reset}
         heading={heading}
       />

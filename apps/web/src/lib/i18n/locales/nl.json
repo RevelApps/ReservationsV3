@@ -4209,6 +4209,52 @@
     }
   },
   "pub": {
+    "voucher": {
+      "documentTitle": "Je cadeaubon",
+      "loading": "Je bon wordt geladen…",
+      "invalid": {
+        "title": "Deze bon kennen we niet",
+        "body": "De link is niet (meer) geldig. Neem contact op met het restaurant als je denkt dat dit niet klopt."
+      },
+      "title": "Je cadeaubon van {restaurant}",
+      "sub": "Toon deze code bij je bezoek.",
+      "giftCard": "Cadeaubon",
+      "package": "Arrangement",
+      "guests": "{count, plural, one {Voor # persoon} other {Voor # personen}}",
+      "of": "Nog over van {amount}",
+      "for": "Voor {name}",
+      "status": "Status",
+      "statuses": {
+        "active": "Geldig",
+        "used": "Gebruikt",
+        "expired": "Verlopen",
+        "cancelled": "Niet meer geldig"
+      },
+      "until": "Geldig tot en met",
+      "qr": "QR-code van je bon",
+      "show": "Laat deze QR-code of de code uit je e-mail zien bij je bezoek.",
+      "book": "Reserveer",
+      "bookHint": "Vul bij het reserveren de code van je arrangement in.",
+      "notUsable": {
+        "used": "Deze bon is helemaal gebruikt.",
+        "expired": "Deze bon is verlopen.",
+        "cancelled": "Deze bon is niet meer geldig."
+      }
+    },
+    "giftCard": {
+      "open": "Ik heb een cadeaubon of arrangement",
+      "label": "Code van je cadeaubon of arrangement",
+      "hint": "Zestien tekens, zoals op je bon. Streepjes en spaties mogen.",
+      "preview": "In het voorbeeld wordt geen code gecontroleerd.",
+      "apply": "Toepassen",
+      "unknown": "Deze code kennen we niet, of hij is niet meer te gebruiken. Controleer de tekens.",
+      "tooMany": "Te veel pogingen. Wacht even en probeer het dan opnieuw.",
+      "package": "{count, plural, one {Arrangement: {name} voor # persoon.} other {Arrangement: {name} voor # personen.}}",
+      "packageUntil": "Te boeken tot en met {date}.",
+      "giftCard": "Cadeaubon met {amount} saldo.",
+      "giftCardNoted": "We laten het restaurant weten dat je hem meeneemt; je gebruikt hem bij je bezoek.",
+      "remove": "Weghalen"
+    },
     "documentTitle": "Reserveer je tafel · {name}",
     "loading": "De reserveringspagina wordt geladen…",
     "loadFailed": "De reserveringspagina kon niet worden geladen.",
@@ -4301,6 +4347,7 @@
       "invalidPhone": "Vul een geldig telefoonnummer in.",
       "fixFields": "Controleer de gemarkeerde velden.",
       "errors": {
+        "GIFT_CARD_NOT_FOUND": "Deze code kan niet (meer) worden gebruikt. Er is niets geboekt; haal de code weg of probeer een andere.",
         "DUPLICATE_RESERVATION": "Je hebt al een reservering op dit tijdstip.",
         "RATE_LIMITED": "Te veel pogingen. Probeer het later opnieuw.",
         "NETWORK": "Geen verbinding. Controleer je internetverbinding en probeer het opnieuw.",

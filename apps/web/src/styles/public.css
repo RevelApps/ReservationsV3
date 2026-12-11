@@ -1804,3 +1804,73 @@
   background-image: radial-gradient(rgb(0 0 0 / 9%) 1px, transparent 1.2px);
   background-size: 18px 18px;
 }
+
+/* FEAT-025 P1 slice 3c: the gift card or package code on the booking page. */
+.pub-giftcard-open {
+  margin: 12px 0 0;
+}
+.pub-giftcard-form {
+  margin-top: 14px;
+}
+.pub-giftcard-form .pub-row {
+  grid-template-columns: minmax(0, 1fr) auto;
+  margin-top: 10px;
+}
+.pub-giftcard-form input {
+  width: 100%;
+  min-height: 48px;
+  border: 1px solid var(--pub-line);
+  border-radius: var(--pub-radius);
+  background: var(--pub-field);
+  color: inherit;
+  font: inherit;
+  letter-spacing: 0.06em;
+  padding: 0 12px;
+  text-transform: uppercase;
+}
+.pub-cta.pub-cta-small {
+  width: auto;
+  margin-top: 0;
+  padding: 0 18px;
+}
+
+/* FEAT-025 P1 slice 3c: the public voucher page /bon/<token>. */
+.pub-voucher-card {
+  margin: 16px 0;
+  padding: 18px;
+  border-radius: var(--pub-radius);
+  background: var(--pub-accent);
+  color: #fff;
+}
+.pub-voucher-card p {
+  margin: 0 0 4px;
+}
+.pub-voucher-kind {
+  font-size: 13px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  opacity: 0.85;
+}
+.pub-voucher-amount {
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+.pub-voucher-message {
+  white-space: pre-line;
+  font-style: italic;
+}
+.pub-voucher-qr {
+  display: block;
+  margin: 16px auto 4px;
+  background: #fff;
+  border-radius: 8px;
+}
+.pub-voucher .pub-hint {
+  text-align: center;
+}
+.pub-voucher-book {
+  text-align: center;
+  line-height: 48px;
+  text-decoration: none;
+}

@@ -4209,6 +4209,52 @@
     }
   },
   "pub": {
+    "voucher": {
+      "documentTitle": "Your gift card",
+      "loading": "Loading your voucher…",
+      "invalid": {
+        "title": "We do not know this voucher",
+        "body": "The link is not (or no longer) valid. Contact the restaurant if you think this is wrong."
+      },
+      "title": "Your gift card from {restaurant}",
+      "sub": "Show this code at your visit.",
+      "giftCard": "Gift card",
+      "package": "Package",
+      "guests": "{count, plural, one {For # guest} other {For # guests}}",
+      "of": "Left of {amount}",
+      "for": "For {name}",
+      "status": "Status",
+      "statuses": {
+        "active": "Valid",
+        "used": "Used",
+        "expired": "Expired",
+        "cancelled": "No longer valid"
+      },
+      "until": "Valid up to and including",
+      "qr": "QR code of your voucher",
+      "show": "Show this QR code or the code from your e-mail at your visit.",
+      "book": "Book a table",
+      "bookHint": "Enter your package's code when you book.",
+      "notUsable": {
+        "used": "This voucher has been used in full.",
+        "expired": "This voucher has expired.",
+        "cancelled": "This voucher is no longer valid."
+      }
+    },
+    "giftCard": {
+      "open": "I have a gift card or package",
+      "label": "Code of your gift card or package",
+      "hint": "Sixteen characters, as on your voucher. Dashes and spaces are fine.",
+      "preview": "The preview does not check codes.",
+      "apply": "Apply",
+      "unknown": "We do not know this code, or it can no longer be used. Check the characters.",
+      "tooMany": "Too many tries. Wait a moment and try again.",
+      "package": "{count, plural, one {Package: {name} for # guest.} other {Package: {name} for # guests.}}",
+      "packageUntil": "Bookable up to and including {date}.",
+      "giftCard": "Gift card with {amount} balance.",
+      "giftCardNoted": "We let the restaurant know you are bringing it; you use it at your visit.",
+      "remove": "Remove"
+    },
     "documentTitle": "Reserve your table · {name}",
     "loading": "Loading the booking page…",
     "loadFailed": "The booking page could not be loaded.",
@@ -4301,6 +4347,7 @@
       "invalidPhone": "Enter a valid phone number.",
       "fixFields": "Please check the fields marked.",
       "errors": {
+        "GIFT_CARD_NOT_FOUND": "This code cannot be used (any more). Nothing was booked; remove the code or try another.",
         "DUPLICATE_RESERVATION": "You already have a reservation at this time.",
         "RATE_LIMITED": "Too many attempts. Please try again later.",
         "NETWORK": "No connection. Check your internet connection and try again.",

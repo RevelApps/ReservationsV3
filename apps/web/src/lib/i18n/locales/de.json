@@ -4209,6 +4209,52 @@
     }
   },
   "pub": {
+    "voucher": {
+      "documentTitle": "Ihr Gutschein",
+      "loading": "Ihr Gutschein wird geladen…",
+      "invalid": {
+        "title": "Diesen Gutschein kennen wir nicht",
+        "body": "Der Link ist nicht (mehr) gültig. Wenden Sie sich an das Restaurant, wenn Sie glauben, dass dies nicht stimmt."
+      },
+      "title": "Ihr Gutschein von {restaurant}",
+      "sub": "Zeigen Sie diesen Code bei Ihrem Besuch.",
+      "giftCard": "Gutschein",
+      "package": "Arrangement",
+      "guests": "{count, plural, one {Für # Person} other {Für # Personen}}",
+      "of": "Übrig von {amount}",
+      "for": "Für {name}",
+      "status": "Status",
+      "statuses": {
+        "active": "Gültig",
+        "used": "Verbraucht",
+        "expired": "Abgelaufen",
+        "cancelled": "Nicht mehr gültig"
+      },
+      "until": "Gültig bis einschließlich",
+      "qr": "QR-Code Ihres Gutscheins",
+      "show": "Zeigen Sie diesen QR-Code oder den Code aus Ihrer E-Mail bei Ihrem Besuch.",
+      "book": "Reservieren",
+      "bookHint": "Geben Sie beim Reservieren den Code Ihres Arrangements ein.",
+      "notUsable": {
+        "used": "Dieser Gutschein ist vollständig verbraucht.",
+        "expired": "Dieser Gutschein ist abgelaufen.",
+        "cancelled": "Dieser Gutschein ist nicht mehr gültig."
+      }
+    },
+    "giftCard": {
+      "open": "Ich habe einen Gutschein oder ein Arrangement",
+      "label": "Code Ihres Gutscheins oder Arrangements",
+      "hint": "Sechzehn Zeichen, wie auf Ihrem Gutschein. Bindestriche und Leerzeichen sind erlaubt.",
+      "preview": "In der Vorschau werden keine Codes geprüft.",
+      "apply": "Anwenden",
+      "unknown": "Diesen Code kennen wir nicht, oder er kann nicht mehr verwendet werden. Prüfen Sie die Zeichen.",
+      "tooMany": "Zu viele Versuche. Warten Sie kurz und versuchen Sie es dann erneut.",
+      "package": "{count, plural, one {Arrangement: {name} für # Person.} other {Arrangement: {name} für # Personen.}}",
+      "packageUntil": "Buchbar bis einschließlich {date}.",
+      "giftCard": "Gutschein mit {amount} Guthaben.",
+      "giftCardNoted": "Wir teilen dem Restaurant mit, dass Sie ihn mitbringen; Sie lösen ihn bei Ihrem Besuch ein.",
+      "remove": "Entfernen"
+    },
     "documentTitle": "Tisch reservieren · {name}",
     "loading": "Buchungsseite wird geladen…",
     "loadFailed": "Die Buchungsseite konnte nicht geladen werden.",
@@ -4301,6 +4347,7 @@
       "invalidPhone": "Geben Sie eine gültige Telefonnummer ein.",
       "fixFields": "Bitte prüfen Sie die markierten Felder.",
       "errors": {
+        "GIFT_CARD_NOT_FOUND": "Dieser Code kann nicht (mehr) verwendet werden. Es wurde nichts gebucht; entfernen Sie den Code oder versuchen Sie einen anderen.",
         "DUPLICATE_RESERVATION": "Sie haben zu dieser Zeit bereits eine Reservierung.",
         "RATE_LIMITED": "Zu viele Versuche. Bitte versuchen Sie es später erneut.",
         "NETWORK": "Keine Verbindung. Prüfen Sie Ihre Internetverbindung und versuchen Sie es erneut.",

@@ -16,12 +16,12 @@ const apiProxy: Record<string, ProxyOptions> = {
 };
 
 /**
- * Serves book.html for /book/*, /manage/* and /embed/* (FEAT-021) in dev and
+ * Serves book.html for /book/*, /manage/*, /embed/* (FEAT-021) and /bon/* (FEAT-025) in dev and
  * preview, like the production web server (DR-30; ADR 0012).
  */
 function publicEntry(): Plugin {
   const rewrite = (req: { url?: string }, _res: unknown, next: () => void) => {
-    if (req.url && /^\/(book|manage|embed)(\/|$)/.test(req.url) && !req.url.split('?')[0]!.includes('.'))
+    if (req.url && /^\/(book|manage|embed|bon)(\/|$)/.test(req.url) && !req.url.split('?')[0]!.includes('.'))
       req.url = '/book.html';
     next();
   };

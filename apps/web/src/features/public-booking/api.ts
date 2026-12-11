@@ -9,7 +9,9 @@ import {
   MonthAvailability,
   PublicHold,
   type PublicHoldRequest,
+  PublicGiftCardCheck,
   PublicLocation,
+  PublicVoucher,
   type PublicReservationRequest,
   PublicReservationResult,
   type SubmitReviewRequest,
@@ -60,6 +62,16 @@ export const publicApi = {
       idempotencyKey: write.idempotencyKey,
       headers: captcha(write.captchaToken),
     }),
+  /** FEAT-025 § 3.4: what a code is worth here; one 404 for every reason it cannot be used. A POST: never in a URL. */
+  giftCardCheck: (slug: string, code: string) =>
+    apiRequest('POST', book(slug, '/gift-card-check'), {
+      body: { code },
+      schema: PublicGiftCardCheck,
+      anonymous: true,
+    }),
+  /** FEAT-025 slice 2: the public voucher page's data, by the token in its link. */
+  voucher: (token: string) =>
+    apiRequest('GET', `/public/vouchers/${encodeURIComponent(token)}`, { schema: PublicVoucher, anonymous: true }),
   /** Block B32 (FEAT-007 P3): up to two Booking Experience offers for the chosen time; indicative. */
   experiences: (slug: string, date: string, time: string, pax: number) =>
     apiRequest('GET', book(slug, `/experiences?date=${date}&time=${time}&pax=${pax}`), {

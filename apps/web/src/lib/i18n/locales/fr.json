@@ -4209,6 +4209,52 @@
     }
   },
   "pub": {
+    "voucher": {
+      "documentTitle": "Votre bon cadeau",
+      "loading": "Chargement de votre bon…",
+      "invalid": {
+        "title": "Nous ne connaissons pas ce bon",
+        "body": "Le lien n'est pas (ou plus) valable. Contactez le restaurant si vous pensez que c'est une erreur."
+      },
+      "title": "Votre bon cadeau de {restaurant}",
+      "sub": "Présentez ce code lors de votre visite.",
+      "giftCard": "Bon cadeau",
+      "package": "Formule",
+      "guests": "{count, plural, one {Pour # personne} other {Pour # personnes}}",
+      "of": "Reste sur {amount}",
+      "for": "Pour {name}",
+      "status": "Statut",
+      "statuses": {
+        "active": "Valable",
+        "used": "Utilisé",
+        "expired": "Expiré",
+        "cancelled": "Plus valable"
+      },
+      "until": "Valable jusqu'au",
+      "qr": "Code QR de votre bon",
+      "show": "Présentez ce code QR ou le code de votre e-mail lors de votre visite.",
+      "book": "Réserver",
+      "bookHint": "Saisissez le code de votre formule lors de la réservation.",
+      "notUsable": {
+        "used": "Ce bon a été entièrement utilisé.",
+        "expired": "Ce bon a expiré.",
+        "cancelled": "Ce bon n'est plus valable."
+      }
+    },
+    "giftCard": {
+      "open": "J'ai un bon cadeau ou une formule",
+      "label": "Code de votre bon cadeau ou de votre formule",
+      "hint": "Seize caractères, comme sur votre bon. Tirets et espaces acceptés.",
+      "preview": "L'aperçu ne vérifie aucun code.",
+      "apply": "Appliquer",
+      "unknown": "Nous ne connaissons pas ce code, ou il ne peut plus être utilisé. Vérifiez les caractères.",
+      "tooMany": "Trop d'essais. Patientez un instant puis réessayez.",
+      "package": "{count, plural, one {Formule : {name} pour # personne.} other {Formule : {name} pour # personnes.}}",
+      "packageUntil": "Réservable jusqu'au {date} inclus.",
+      "giftCard": "Bon cadeau avec un solde de {amount}.",
+      "giftCardNoted": "Nous prévenons le restaurant que vous l'apportez ; vous l'utilisez lors de votre visite.",
+      "remove": "Retirer"
+    },
     "documentTitle": "Réservez votre table · {name}",
     "loading": "Chargement de la page de réservation…",
     "loadFailed": "La page de réservation n’a pas pu être chargée.",
@@ -4301,6 +4347,7 @@
       "invalidPhone": "Saisissez un numéro de téléphone valide.",
       "fixFields": "Veuillez vérifier les champs signalés.",
       "errors": {
+        "GIFT_CARD_NOT_FOUND": "Ce code ne peut pas (ou plus) être utilisé. Rien n'a été réservé ; retirez le code ou essayez-en un autre.",
         "DUPLICATE_RESERVATION": "Vous avez déjà une réservation à cet horaire.",
         "RATE_LIMITED": "Trop de tentatives. Veuillez réessayer plus tard.",
         "NETWORK": "Pas de connexion. Vérifiez votre connexion internet et réessayez.",
