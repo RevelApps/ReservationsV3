@@ -186,7 +186,10 @@ const DYNAMIC = [
     (k) => `settings.import.type.${k}`,
   ),
   ...[
-    'IMPORT_XLS',
+    'IMPORT_DOC',
+    'IMPORT_ZIP',
+    'IMPORT_ZIP_EMPTY',
+    'IMPORT_BATCH',
     'IMPORT_TYPE',
     'IMPORT_TOO_LARGE',
     'IMPORT_EMPTY',
@@ -201,6 +204,23 @@ const DYNAMIC = [
     'IMPORT_FAILED',
   ].map((k) => `settings.import.errors.${k}`),
   ...TARGET_FIELD_KEYS.map((k) => `settings.import.fields.${k.replace('.', '_')}`),
+  // FEAT-025: statuses, failures, stages, notes, categories and the template match chosen at runtime
+  ...['awaiting_consent', 'cancelled', 'validating', 'validated'].map((k) => `settings.import.status.${k}`),
+  ...['document_ai_off', 'extraction_failed', 'sql_unsupported'].map((k) => `settings.import.failure.${k}`),
+  ...['upload', 'analyse', 'map', 'check', 'import'].map((k) => `settings.import.stages.${k}`),
+  ...[
+    'sql_statement_skipped',
+    'sql_syntax_unsupported',
+    'zip_entry_skipped',
+    'zip_nested_skipped',
+    'document_pages_cut',
+    'extraction_field_unsupported',
+  ].map((k) => `settings.import.notes.${k}`),
+  ...['guests', 'reservations', 'tables', 'zones', 'opening_hours', 'reservation_types', 'other'].map(
+    (k) => `settings.import.categories.${k}`,
+  ),
+  ...['exact', 'partial'].map((k) => `settings.import.template.${k}`),
+  'settings.import.ai.template',
   // block B33: Google Reservations (FEAT-009)
   'settings.nav.google',
   'settings.sub.google',

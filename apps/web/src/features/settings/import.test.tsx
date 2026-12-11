@@ -187,11 +187,12 @@ describe('data import (block B23; AIMIG-001..004)', () => {
     await waitFor(() => expect(screen.getAllByTestId('import-column')).toHaveLength(3), { timeout: 4000 });
   });
 
-  it('explains a refused old Excel file', async () => {
-    setup({ [`POST ${BASE}/imports`]: () => error(415, 'IMPORT_XLS') });
+  // FEAT-025 (DR-164 c supersedes DR-101 c): old Excel is read now; an old Word file is refused with a way out.
+  it('explains a refused old Word file', async () => {
+    setup({ [`POST ${BASE}/imports`]: () => error(415, 'IMPORT_DOC') });
     await open();
-    choose(new File(['x'], 'oud.xls', { type: 'application/vnd.ms-excel' }));
-    expect(await screen.findByText(/Sla het bestand op als \.xlsx of CSV/)).toBeVisible();
+    choose(new File(['x'], 'brief.doc', { type: 'application/msword' }));
+    expect(await screen.findByText(/Sla het bestand op als \.docx of PDF/)).toBeVisible();
   });
 
   it('shows each column with its proposal, confidence and level; nonsense is Low with the reason', async () => {

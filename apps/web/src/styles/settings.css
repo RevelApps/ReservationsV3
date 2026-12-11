@@ -1037,6 +1037,87 @@ input[type='file']:focus-visible + .impdrop,
   outline: 2px solid var(--color-brand-primary);
   outline-offset: 2px;
 }
+/* FEAT-025 part 6: stages, batch parts, document consent, findings, overbooking. */
+.impdrop.drag {
+  border-color: var(--color-brand-primary);
+  background: var(--color-brand-tint);
+  color: var(--ink);
+}
+.impstages {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+  font-size: var(--fs-sm, 12px);
+  color: var(--ink-3);
+}
+.impstages li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.impstages .num {
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 1px solid var(--hairline);
+  font-variant-numeric: tabular-nums;
+}
+.impstages li.done {
+  color: var(--ink-2);
+}
+.impstages li.done .num {
+  border-color: var(--ink-3);
+  background: var(--surface-0);
+}
+.impstages li.now {
+  color: var(--ink);
+  font-weight: 600;
+}
+.impstages li.now .num {
+  border-color: var(--color-brand-primary);
+  background: var(--color-brand-tint);
+}
+.impbatch {
+  margin: 0 0 12px;
+}
+.impbatch ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 6px 0;
+  padding: 0;
+  list-style: none;
+}
+.impconsent,
+.impover,
+.impfindings {
+  display: grid;
+  gap: 8px;
+  margin: 0 0 12px;
+}
+.impconsent {
+  padding: 12px 14px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-input);
+  background: var(--surface-0);
+}
+.impconsent h3 {
+  margin: 0;
+  font-size: var(--fs-ui);
+}
+.impconsent ul,
+.impover ul {
+  margin: 0;
+  padding-left: 18px;
+}
+.impfindings p {
+  margin: 0;
+}
 .impdetailhead {
   display: flex;
   flex-wrap: wrap;

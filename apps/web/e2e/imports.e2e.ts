@@ -1,4 +1,4 @@
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { type Browser, expect, type Locator, type Page, test } from '@playwright/test';
 import { signIn, chooseLanguage } from './support/actions';
@@ -96,7 +96,8 @@ test('the admin uploads an export, reviews the proposed mapping, corrects a colu
   await shot(page, '03-mapping-saved', detail);
 });
 
-test('nonsense is Low, an old .xls is refused, an unsafe XML file is not read', async ({ browser }) => {
+// FEAT-025 (DR-164 c supersedes DR-101 c): an old .xls is read now; an old Word .doc is refused with a way out.
+test('nonsense is Low, an old .doc is refused, an unsafe XML file is not read', async ({ browser }) => {
   const page = await open(browser);
   await page.goto(`/l/${AMERSFOORT}/settings/import`);
   await upload(page, 'reservations-nonsense.csv');
@@ -106,9 +107,15 @@ test('nonsense is Low, an old .xls is refused, an unsafe XML file is not read', 
   await expect(party.getByText('soort waarde past niet · voorbeeldrijen kloppen niet')).toBeVisible();
   await shot(page, '04-nonsense-low', detail);
 
-  await upload(page, 'old-format.xls');
-  await expect(page.getByText(/Sla het bestand op als \.xlsx of CSV/)).toBeVisible();
-  await shot(page, '05-xls-refused');
+  await page
+    .getByTestId('import-file')
+    .setInputFiles({
+      name: 'brief.doc',
+      mimeType: 'application/msword',
+      buffer: readFileSync(resolve(FIXTURES, 'old-format.xls')),
+    });
+  await expect(page.getByText(/Sla het bestand op als \.docx of PDF/)).toBeVisible();
+  await shot(page, '05-doc-refused');
 
   await upload(page, 'xxe.xml');
   await expect(page.getByTestId('import-detail').getByRole('alert')).toContainText(

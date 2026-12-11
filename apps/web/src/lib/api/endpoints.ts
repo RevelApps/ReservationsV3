@@ -183,6 +183,7 @@ import {
   ImportExceptions,
   type ExceptionCause,
   ImportJob,
+  ImportOverbooking,
   ImportJobList,
   type OccupancyChoice,
   type ResolveImportRequest,
@@ -875,8 +876,29 @@ export const api = {
   importJob: (scope: Scope, id: string) =>
     apiRequest('GET', at(scope, `/imports/${encodeURIComponent(id)}`), { schema: ImportJob }),
   /** Every file goes as octet-stream: the server decides the format by its bytes. */
-  uploadImport: (scope: Scope, file: Blob, filename?: string) =>
-    apiUpload(at(scope, `/imports${query({ filename })}`), file, ImportJob),
+  uploadImport: (scope: Scope, file: Blob, filename?: string, batch: { batchId?: string; group?: boolean } = {}) =>
+    apiUpload(
+      at(scope, `/imports${query({ filename, batchId: batch.batchId, group: batch.group ? 'true' : undefined })}`),
+      file,
+      ImportJob,
+    ),
+  /** FEAT-025 (DR-164 b): the person allows this document to be read by the AI layer, once. */
+  extractImport: (scope: Scope, id: string, version: number, keyed: Keyed = {}) =>
+    apiRequest('POST', at(scope, `/imports/${encodeURIComponent(id)}/extract`), {
+      body: { version, consent: true },
+      schema: ImportJob,
+      ...keyed,
+    }),
+  /** FEAT-025: stop an import before its commit. */
+  cancelImport: (scope: Scope, id: string, version: number, keyed: Keyed = {}) =>
+    apiRequest('POST', at(scope, `/imports/${encodeURIComponent(id)}/cancel`), {
+      body: { version },
+      schema: ImportJob,
+      ...keyed,
+    }),
+  /** FEAT-025 (DR-164 d): the services the import would take over their limit. */
+  importOverbooking: (scope: Scope, id: string) =>
+    apiRequest('GET', at(scope, `/imports/${encodeURIComponent(id)}/overbooking`), { schema: ImportOverbooking }),
   analyzeImport: (scope: Scope, id: string, version: number, keyed: Keyed = {}) =>
     apiRequest('POST', at(scope, `/imports/${encodeURIComponent(id)}/analyze`), {
       body: { version },

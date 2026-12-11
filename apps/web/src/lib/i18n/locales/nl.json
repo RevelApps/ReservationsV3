@@ -2405,10 +2405,9 @@
       "sub": "Haal gasten en reserveringen uit je vorige systeem.",
       "note": "Upload een export, koppel de kolommen aan de velden van Guestit en start een proefimport om precies te zien wat er geïmporteerd wordt. Er wordt niets geïmporteerd voordat je de proefimport hebt bekeken en op Import starten klikt; een import kun je terugdraaien.",
       "upload": "Bestand uploaden",
-      "formats": "CSV, Excel (.xlsx), JSON of XML, tot {mb} MB.",
-      "choose": "Kies een exportbestand of sleep het hierheen",
+      "formats": "CSV, Excel (.xlsx, .xls), OpenDocument, JSON, XML, HTML, Word (.docx), SQL, PDF, foto’s of ZIP, tot {mb} MB. Meerdere bestanden tegelijk vormen één upload.",
+      "choose": "Kies exportbestanden of sleep ze hierheen",
       "uploading": "Uploaden en analyseren…",
-      "xlsHint": "Een oud Excel-bestand (.xls)? Sla het eerst op als .xlsx of CSV.",
       "history": "Eerdere imports",
       "empty": "Nog geen imports.",
       "noName": "Bestand zonder naam",
@@ -2421,7 +2420,8 @@
         "column": "Kolom in het bestand",
         "field": "Veld in Guestit",
         "confidence": "Zekerheid",
-        "check": "Controle"
+        "check": "Controle",
+        "ai": "AI"
       },
       "status": {
         "uploaded": "Geüpload",
@@ -2498,9 +2498,8 @@
       "saved": "Koppeling opgeslagen.",
       "nextStep": "Start daarna hieronder de proefimport.",
       "errors": {
-        "IMPORT_XLS": "Oude Excel-bestanden (.xls) kunnen niet gelezen worden. Sla het bestand op als .xlsx of CSV en upload het opnieuw.",
-        "IMPORT_TYPE": "Alleen CSV-, Excel- (.xlsx), JSON- en XML-bestanden kunnen geïmporteerd worden.",
-        "IMPORT_TOO_LARGE": "Het bestand is groter dan 10 MB.",
+        "IMPORT_TYPE": "Dit soort bestand kan niet geïmporteerd worden.",
+        "IMPORT_TOO_LARGE": "Het bestand is te groot.",
         "IMPORT_EMPTY": "Het bestand is leeg.",
         "IMPORT_UNAVAILABLE": "Importeren is nu niet beschikbaar.",
         "STALE_VERSION": "De import is intussen gewijzigd. Laad opnieuw en probeer het nog eens.",
@@ -2510,7 +2509,11 @@
         "IMPORT_NOT_ANALYZED": "Het bestand is nog niet geanalyseerd.",
         "IMPORT_FILE_MISSING": "Het geüploade bestand is niet meer beschikbaar. Upload het opnieuw.",
         "IMPORT_BUSY": "Het bestand wordt nog geanalyseerd.",
-        "IMPORT_FAILED": "Dit bestand kon niet gelezen worden. Upload een verbeterd bestand."
+        "IMPORT_FAILED": "Dit bestand kon niet gelezen worden. Upload een verbeterd bestand.",
+        "IMPORT_DOC": "Oude Word-bestanden (.doc) kunnen niet gelezen worden. Sla het bestand op als .docx of PDF en upload het opnieuw.",
+        "IMPORT_ZIP": "Het ZIP-bestand kan niet veilig geopend worden.",
+        "IMPORT_ZIP_EMPTY": "Het ZIP-bestand bevat geen bestand om te importeren.",
+        "IMPORT_BATCH": "Deze upload bestaat niet meer. Begin opnieuw."
       },
       "fields": {
         "guest_externalId": "Gast-ID uit het oude systeem",
@@ -2750,6 +2753,67 @@
         "recognised": "Herkende bron: {platform} ({confidence}% zeker)",
         "unknown": "Bron niet herkend. Dat is geen probleem: de kolommen worden gewoon gekoppeld.",
         "note": "Herkenning is een inschatting, geen gegarandeerde compatibiliteit."
+      },
+      "docHint": "Een oud Word-bestand (.doc)? Sla het eerst op als .docx of PDF.",
+      "stages": {
+        "label": "Stappen van de import",
+        "upload": "Uploaden",
+        "analyse": "Analyseren",
+        "map": "Koppelen",
+        "check": "Proefimport",
+        "import": "Importeren"
+      },
+      "batch": {
+        "title": "Onderdelen in deze upload: {count}",
+        "note": "Elk onderdeel wordt apart gecontroleerd en geïmporteerd. Klantnummers koppelen de onderdelen tijdens de proefimport."
+      },
+      "consent": {
+        "title": "Dit document met AI laten lezen?",
+        "body": "Dit bestand heeft geen tabel die Guestit zelf kan lezen (bijvoorbeeld een scan, foto of brief). De AI-dienst kan de gasten en reserveringen eruit halen.",
+        "what": "De inhoud van het document wordt zonder maskering naar de AI-dienst gestuurd, inclusief namen en contactgegevens.",
+        "once": "Alleen voor deze import, één keer. Er wordt niets van geleerd voor andere restaurants.",
+        "review": "U controleert alles wat gevonden is voordat er iets geïmporteerd wordt.",
+        "agree": "Ik geef toestemming om dit document met AI te laten lezen.",
+        "allow": "Toestaan en lezen"
+      },
+      "cancel": {
+        "button": "Import annuleren",
+        "confirm": "Deze import stoppen? Er is nog niets geïmporteerd.",
+        "yes": "Ja, annuleren",
+        "no": "Nee",
+        "done": "De import is geannuleerd."
+      },
+      "cancelledNote": "Deze import is geannuleerd. Er is niets geïmporteerd.",
+      "findings": {
+        "extracted": "Door AI uit het document gelezen records: {count}. Controleer ze hieronder.",
+        "unsupported": "Gevonden maar niet geïmporteerd (geen passend veld): {list}.",
+        "configuration": "Dit bestand bevat ook: {list}. Restaurantinstellingen worden in deze versie niet geïmporteerd; stel ze in bij Instellingen."
+      },
+      "notes": {
+        "sql_statement_skipped": "Overgeslagen SQL-opdrachten: {count} (alleen gegevens worden gelezen, niets wordt uitgevoerd).",
+        "sql_syntax_unsupported": "SQL-opdrachten die niet gelezen konden worden: {count}.",
+        "zip_entry_skipped": "Overgeslagen bestanden in de ZIP: {count} (mappen, verborgen of niet-ondersteunde bestanden).",
+        "zip_nested_skipped": "ZIP-bestanden in de ZIP die niet geopend zijn: {count}.",
+        "document_pages_cut": "Niet gelezen pagina’s: {count}.",
+        "extraction_field_unsupported": "Soorten gegevens die niet gelezen zijn (geen passend veld): {count}."
+      },
+      "categories": {
+        "guests": "gasten",
+        "reservations": "reserveringen",
+        "tables": "tafels",
+        "zones": "zones",
+        "opening_hours": "openingstijden",
+        "reservation_types": "reserveringstypes",
+        "other": "overige gegevens"
+      },
+      "overbooking": {
+        "summary": "Diensten boven hun gastenlimiet door deze import: {count} ({guests} geïmporteerde gasten).",
+        "line": "{date} · {service}: {total} gasten, limiet {limit} (+{over})",
+        "note": "Geïmporteerde reserveringen zijn bestaande afspraken en worden toch geïmporteerd. Kijk of u extra personeel of plaatsen nodig heeft."
+      },
+      "usage": {
+        "tokens": "AI: {tokens} tokens",
+        "cost": "AI: {tokens} tokens, ongeveer ${cost}"
       }
     },
     "translations": {

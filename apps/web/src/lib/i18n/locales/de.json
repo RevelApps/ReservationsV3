@@ -2405,10 +2405,9 @@
       "sub": "Übernehmen Sie Gäste und Buchungen aus Ihrem bisherigen System.",
       "note": "Laden Sie einen Export hoch, ordnen Sie seine Spalten den Guestit-Feldern zu und führen Sie einen Probeimport durch, um genau zu sehen, was importiert wird. Es wird nichts importiert, bevor Sie den Probeimport geprüft und „Import starten“ gewählt haben; ein Import kann rückgängig gemacht werden.",
       "upload": "Datei hochladen",
-      "formats": "CSV, Excel (.xlsx), JSON oder XML, bis {mb} MB.",
-      "choose": "Wählen Sie eine Exportdatei oder legen Sie sie hier ab",
+      "formats": "CSV, Excel (.xlsx, .xls), OpenDocument, JSON, XML, HTML, Word (.docx), SQL, PDF, Fotos oder ZIP, bis {mb} MB. Mehrere Dateien zugleich bilden einen Upload.",
+      "choose": "Exportdateien auswählen oder hierher ziehen",
       "uploading": "Wird hochgeladen und analysiert…",
-      "xlsHint": "Eine alte Excel-Datei (.xls)? Speichern Sie sie zuerst als .xlsx oder CSV.",
       "history": "Frühere Importe",
       "empty": "Noch keine Importe.",
       "noName": "Unbenannte Datei",
@@ -2421,7 +2420,8 @@
         "column": "Spalte in der Datei",
         "field": "Feld in Guestit",
         "confidence": "Sicherheit",
-        "check": "Prüfung"
+        "check": "Prüfung",
+        "ai": "KI"
       },
       "status": {
         "uploaded": "Hochgeladen",
@@ -2498,9 +2498,8 @@
       "saved": "Zuordnung gespeichert.",
       "nextStep": "Führen Sie dann unten den Probeimport durch.",
       "errors": {
-        "IMPORT_XLS": "Alte Excel-Dateien (.xls) können nicht gelesen werden. Speichern Sie die Datei als .xlsx oder CSV und laden Sie sie erneut hoch.",
-        "IMPORT_TYPE": "Es können nur CSV-, Excel- (.xlsx), JSON- und XML-Dateien importiert werden.",
-        "IMPORT_TOO_LARGE": "Die Datei ist größer als 10 MB.",
+        "IMPORT_TYPE": "Diese Art von Datei kann nicht importiert werden.",
+        "IMPORT_TOO_LARGE": "Die Datei ist zu groß.",
         "IMPORT_EMPTY": "Die Datei ist leer.",
         "IMPORT_UNAVAILABLE": "Der Import ist gerade nicht verfügbar.",
         "STALE_VERSION": "Der Import wurde inzwischen geändert. Laden Sie neu und versuchen Sie es erneut.",
@@ -2510,7 +2509,11 @@
         "IMPORT_NOT_ANALYZED": "Die Datei wurde noch nicht analysiert.",
         "IMPORT_FILE_MISSING": "Die hochgeladene Datei ist nicht mehr verfügbar. Laden Sie sie erneut hoch.",
         "IMPORT_BUSY": "Die Datei wird noch analysiert.",
-        "IMPORT_FAILED": "Diese Datei konnte nicht gelesen werden. Laden Sie eine korrigierte Datei hoch."
+        "IMPORT_FAILED": "Diese Datei konnte nicht gelesen werden. Laden Sie eine korrigierte Datei hoch.",
+        "IMPORT_DOC": "Alte Word-Dateien (.doc) können nicht gelesen werden. Speichern Sie die Datei als .docx oder PDF und laden Sie sie erneut hoch.",
+        "IMPORT_ZIP": "Die ZIP-Datei kann nicht sicher geöffnet werden.",
+        "IMPORT_ZIP_EMPTY": "Die ZIP-Datei enthält keine Datei zum Importieren.",
+        "IMPORT_BATCH": "Dieser Upload existiert nicht mehr. Beginnen Sie neu."
       },
       "fields": {
         "guest_externalId": "Gast-ID aus dem alten System",
@@ -2750,6 +2753,67 @@
         "recognised": "Erkannte Quelle: {platform} ({confidence} % sicher)",
         "unknown": "Quelle nicht erkannt. Das ist kein Problem: Die Spalten werden trotzdem zugeordnet.",
         "note": "Die Erkennung ist eine Schätzung, keine garantierte Kompatibilität."
+      },
+      "docHint": "Eine alte Word-Datei (.doc)? Speichern Sie sie zuerst als .docx oder PDF.",
+      "stages": {
+        "label": "Schritte des Imports",
+        "upload": "Hochladen",
+        "analyse": "Analysieren",
+        "map": "Zuordnen",
+        "check": "Probelauf",
+        "import": "Importieren"
+      },
+      "batch": {
+        "title": "Teile dieses Uploads: {count}",
+        "note": "Jeder Teil wird einzeln geprüft und importiert. Kundennummern verknüpfen die Teile beim Probelauf."
+      },
+      "consent": {
+        "title": "Dieses Dokument von der KI lesen lassen?",
+        "body": "Diese Datei enthält keine Tabelle, die Guestit selbst lesen kann (zum Beispiel ein Scan, Foto oder Brief). Der KI-Dienst kann die Gäste und Reservierungen herauslesen.",
+        "what": "Der Inhalt des Dokuments wird ohne Maskierung an den KI-Dienst gesendet, einschließlich Namen und Kontaktdaten.",
+        "once": "Nur für diesen Import, einmal. Nichts davon wird für andere Restaurants gelernt.",
+        "review": "Sie prüfen alles Gefundene, bevor etwas importiert wird.",
+        "agree": "Ich erlaube, dass dieses Dokument von der KI gelesen wird.",
+        "allow": "Erlauben und lesen"
+      },
+      "cancel": {
+        "button": "Import abbrechen",
+        "confirm": "Diesen Import stoppen? Es wurde noch nichts importiert.",
+        "yes": "Ja, abbrechen",
+        "no": "Nein",
+        "done": "Der Import wurde abgebrochen."
+      },
+      "cancelledNote": "Dieser Import wurde abgebrochen. Es wurde nichts importiert.",
+      "findings": {
+        "extracted": "Von der KI aus dem Dokument gelesene Datensätze: {count}. Prüfen Sie sie unten.",
+        "unsupported": "Gefunden, aber nicht importiert (kein passendes Feld): {list}.",
+        "configuration": "Diese Datei enthält auch: {list}. Restauranteinstellungen werden in dieser Version nicht importiert; richten Sie sie in den Einstellungen ein."
+      },
+      "notes": {
+        "sql_statement_skipped": "Übersprungene SQL-Anweisungen: {count} (nur Daten werden gelesen, nichts wird ausgeführt).",
+        "sql_syntax_unsupported": "SQL-Anweisungen, die nicht gelesen werden konnten: {count}.",
+        "zip_entry_skipped": "Übersprungene Dateien im ZIP: {count} (Ordner, versteckte oder nicht unterstützte Dateien).",
+        "zip_nested_skipped": "Nicht geöffnete ZIP-Dateien im ZIP: {count}.",
+        "document_pages_cut": "Nicht gelesene Seiten: {count}.",
+        "extraction_field_unsupported": "Nicht gelesene Datenarten (kein passendes Feld): {count}."
+      },
+      "categories": {
+        "guests": "Gäste",
+        "reservations": "Reservierungen",
+        "tables": "Tische",
+        "zones": "Bereiche",
+        "opening_hours": "Öffnungszeiten",
+        "reservation_types": "Reservierungsarten",
+        "other": "sonstige Daten"
+      },
+      "overbooking": {
+        "summary": "Services über ihrem Gästelimit durch diesen Import: {count} ({guests} importierte Gäste).",
+        "line": "{date} · {service}: {total} Gäste, Limit {limit} (+{over})",
+        "note": "Importierte Reservierungen sind bestehende Zusagen und werden trotzdem importiert. Prüfen Sie, ob Sie zusätzliches Personal oder Plätze brauchen."
+      },
+      "usage": {
+        "tokens": "KI: {tokens} Tokens",
+        "cost": "KI: {tokens} Tokens, etwa ${cost}"
       }
     },
     "translations": {

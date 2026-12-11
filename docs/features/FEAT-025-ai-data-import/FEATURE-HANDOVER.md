@@ -32,7 +32,7 @@
 | 13 | Template sharing with other restaurants only with the organisation's permission, structure only | NEW | organisation setting; part 3 shares within the organisation only — sharing beyond it waits for the confirmation of DR-164 h |
 | 14 | Cancel an analysis or a dry run | NEW | status `cancelled`; built in part 4 (`POST /cancel`) |
 | 15 | Capacity overbooking shown in the preview | MODIFIED | DR-164 d; DR-103 c unchanged; built in part 5 (`GET /imports/:id/overbooking`, service limits with the capacity module's own rule) |
-| 16 | Import screens: multi-file upload, stages, source card, results, consent, history with tokens and cost | MODIFIED | `ImportPanel.tsx` and `features/import/` |
+| 16 | Import screens: multi-file upload, stages, source card, results, consent, history with tokens and cost | MODIFIED | `ImportPanel.tsx` and `features/import/`; built in part 6 (`Wizard.tsx`: drop zone for several files, stages, batch parts, consent card, cancel, findings, overbooking, AI cost; texts in all four languages) |
 | 17 | Guestit Admin: templates, AI usage and cost, failed imports, AI import switch | NEW | admin console |
 | 18 | Duplicate handling, identity resolution, table-clash choice | EXISTING | B24 |
 | 19 | No guest messages, reminders, payments or rewards on import | UNCHANGED | DR-103 b |
