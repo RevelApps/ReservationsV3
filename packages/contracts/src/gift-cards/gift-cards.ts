@@ -432,6 +432,17 @@ export const PublicVoucher = z.object({
   designColour: z.string().nullable(),
   /** The product has a clean design image, served at /public/vouchers/<token>/image. */
   hasImage: z.boolean(),
+  /**
+   * What the page needs for the generated terms (`giftCardTerms`; DR-174 e):
+   * the product's validity in months as it stands now, whether the card is
+   * valid in every location of the organisation, and whether it was bought
+   * online (withdrawal period and e-mail line).
+   */
+  validityMonths: z.int().nullable(),
+  shared: z.boolean(),
+  paidOnline: z.boolean(),
+  /** The selling location's own terms text, shown after the generated terms; null = none. */
+  termsExtra: z.string().nullable(),
 });
 export type PublicVoucher = z.infer<typeof PublicVoucher>;
 

@@ -15,6 +15,7 @@ import {
   type SettleOrder,
   shopOpen,
   shopPageUrl,
+  termsExtraOf,
 } from './shop-rules';
 
 const NOW = new Date('2026-12-11T12:00:00Z');
@@ -207,5 +208,15 @@ describe('checkout texts and addresses', () => {
     expect(payNlExchangeUrl('https://book.example.com//')).toBe(
       'https://book.example.com/api/public/payments/paynl/exchange',
     );
+  });
+});
+
+describe('the location’s own terms text (DR-174 e)', () => {
+  it('is stored trimmed; empty, only spaces or null means none', () => {
+    expect(termsExtraOf('  Geen restitutie in contanten.\n')).toBe('Geen restitutie in contanten.');
+    expect(termsExtraOf('Regel 1\nRegel 2')).toBe('Regel 1\nRegel 2');
+    expect(termsExtraOf('')).toBeNull();
+    expect(termsExtraOf('   \n ')).toBeNull();
+    expect(termsExtraOf(null)).toBeNull();
   });
 });

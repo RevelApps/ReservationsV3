@@ -49,6 +49,7 @@ import {
   type SettleOrder,
   shopOpen,
   shopPageUrl,
+  termsExtraOf,
 } from './shop-rules';
 
 export const GIFT_CARD_ORDER_REPLAY = 'gift-card-order';
@@ -108,6 +109,7 @@ export class GiftCardShopService extends ScopedRepository implements Idempotency
       const location = await this.giftCards.sellingLocation(trx, scope);
       const open = await this.isOpen(trx, scope);
       const products = open ? await this.giftCards.activeProducts(trx, scope) : [];
+      const row = await this.shopRow(trx, scope, scope.locationId);
       return {
         restaurant: location.name,
         open,
@@ -116,6 +118,8 @@ export class GiftCardShopService extends ScopedRepository implements Idempotency
         language: location.language,
         withdrawalDays: GIFT_CARD_SHOP.withdrawalDays,
         products: products.map(toShopProduct),
+        // The page generates the terms from the products and adds this text (DR-174 e).
+        termsExtra: row?.terms_extra ?? null,
       };
     });
   }
@@ -400,11 +404,15 @@ export class GiftCardShopService extends ScopedRepository implements Idempotency
         throw ApiError.conflict('STALE_VERSION', 'The shop switch was changed by someone else; reload and try again.');
       }
       const now = this.clock.now();
+      // The location's own terms text (DR-174 e): left out = unchanged.
+      const termsBefore = row?.terms_extra ?? null;
+      const termsExtra = body.termsExtra === undefined ? termsBefore : termsExtraOf(body.termsExtra);
       if (row) {
         await trx
           .updateTable('gift_card_shop')
           .set((eb) => ({
             enabled: body.enabled,
+            terms_extra: termsExtra,
             version: eb('version', '+', 1),
             updated_at: now,
             updated_by: actor.actorId,
@@ -419,6 +427,7 @@ export class GiftCardShopService extends ScopedRepository implements Idempotency
             location_id: location,
             organisation_id: scope.organisationId,
             enabled: body.enabled,
+            terms_extra: termsExtra,
             created_at: now,
             updated_at: now,
             updated_by: actor.actorId,
@@ -434,8 +443,8 @@ export class GiftCardShopService extends ScopedRepository implements Idempotency
           action: 'gift_card_shop.update',
           entityType: 'gift_card_shop',
           entityId: location,
-          before: { enabled: row?.enabled ?? false },
-          after: { enabled: body.enabled },
+          before: { enabled: row?.enabled ?? false, termsExtra: termsBefore },
+          after: { enabled: body.enabled, termsExtra },
         },
         now,
       );
@@ -610,6 +619,7 @@ export class GiftCardShopService extends ScopedRepository implements Idempotency
       provider: this.setup.provider,
       simulated: this.setup.provider === 'simulated',
       shopUrl: base && location ? shopPageUrl(base, location.public_slug) : null,
+      termsExtra: row?.terms_extra ?? null,
     };
   }
 

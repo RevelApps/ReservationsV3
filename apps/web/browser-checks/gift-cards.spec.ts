@@ -193,6 +193,7 @@ async function scenario(page: Page) {
         provider: 'simulated',
         simulated: true,
         shopUrl: 'https://book.example.test/shop/demo-haven',
+        termsExtra: 'Niet inwisselbaar voor contant geld.',
       };
     else if (/\/(reservation-types)$/.test(path)) body = { items: [] };
     else {
@@ -252,6 +253,11 @@ for (const width of [1440, 1024, 768]) {
     await expect(page.getByRole('heading', { name: 'Cadeaubonnen & arrangementen', level: 1 })).toBeVisible();
     await expect(page.getByText('Chef’s menu met wijn')).toBeVisible();
     await expect(page.getByRole('switch', { name: 'Webshop aan' })).toHaveAttribute('aria-checked', 'true');
+    // DR-174 (e): the own terms text and its preview after the generated terms.
+    await expect(page.getByLabel('Aanvullende voorwaarden')).toHaveValue('Niet inwisselbaar voor contant geld.');
+    await expect(page.getByTestId('gc-shop-terms').getByTestId('gc-terms-extra')).toHaveText(
+      'Niet inwisselbaar voor contant geld.',
+    );
     await noOverflow(page);
     await page.screenshot({ path: info.outputPath(`products-${width}.png`), fullPage: true });
     api.check();

@@ -189,7 +189,8 @@ for (const width of WIDTHS) {
       await page.getByLabel('Omschrijving').fill('Voor een avond aan de gracht');
       await settled(page);
       await page.screenshot({ path: `${SHOTS}/product-editor-${width}.png` });
-      await page.getByRole('button', { name: 'Opslaan' }).click();
+      // Exact: the Webshop card's "Voorwaarden opslaan" (DR-174 e) is on the same page.
+      await page.getByRole('button', { name: 'Opslaan', exact: true }).click();
       await expect(page.getByText('Cadeaubon is opgeslagen.')).toBeVisible();
       // The made-up data lives in sessionStorage, so a reload keeps the change.
       await page.reload();
@@ -252,7 +253,12 @@ for (const width of WIDTHS) {
       await page.goto('/shop/de-gouden-lepel');
       await expect(page.getByRole('heading', { name: 'Cadeaubonnen van De Gouden Lepel' })).toBeVisible();
       await expect(page.getByRole('note')).toHaveText('Testomgeving — er wordt niet echt betaald.');
-      await expect(page.getByText('Groepsbon alle vestigingen')).toBeVisible();
+      // The product by its radio: the generated terms (DR-174 e) name it too.
+      await expect(page.getByRole('radio', { name: /Groepsbon alle vestigingen/ })).toBeVisible();
+      await expect(
+        page.getByTestId('gc-terms').getByText(/Groepsbon alle vestigingen: te gebruiken in al onze vestigingen/),
+      ).toBeVisible();
+      await expect(page.getByTestId('gc-terms-extra')).toHaveText('Niet inwisselbaar voor contant geld.');
       await page
         .getByRole('radio', { name: /Cadeaubon/ })
         .first()

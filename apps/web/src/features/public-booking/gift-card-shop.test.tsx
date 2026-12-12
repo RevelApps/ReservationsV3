@@ -61,6 +61,7 @@ const shop = (overrides: Record<string, unknown> = {}) => ({
   language: 'nl',
   withdrawalDays: 14,
   products: [giftCard, pkg],
+  termsExtra: null,
   ...overrides,
 });
 const order = (overrides: Record<string, unknown> = {}) => ({
@@ -194,6 +195,43 @@ describe('the shop page (FEAT-025 P2)', () => {
     expect(await screen.findByRole('heading', { name: 'De webshop is nu niet beschikbaar', level: 1 })).toBeVisible();
     expect(screen.getByRole('link', { name: 'Naar de reserveringspagina' })).toHaveAttribute('href', `/book/${SLUG}`);
     expect(screen.queryByRole('button', { name: 'Betalen' })).toBeNull();
+  });
+
+  it('shows the generated terms and the location’s own text above the terms box (DR-174 e)', async () => {
+    api({
+      [`GET ${SHOP}`]: () =>
+        ok(shop({ termsExtra: 'Niet inwisselbaar voor contant geld.\nGeen restitutie na gebruik.' })),
+    });
+    renderPublic(`/shop/${SLUG}`);
+    const terms = within(await screen.findByTestId('gc-terms'));
+    expect(terms.getByRole('heading', { name: 'Voorwaarden', level: 2 })).toBeVisible();
+    // Before a product is chosen: every product (different validity, so one line each; both kinds).
+    expect(terms.getByText('Cadeaubon: geldig tot 12 maanden na aankoop.')).toBeVisible();
+    expect(terms.getByText('Chef’s menu: geldig tot 6 maanden na aankoop.')).toBeVisible();
+    expect(terms.getByText('Te gebruiken bij De Gouden Lepel.')).toBeVisible();
+    expect(terms.getByText(/het resterende saldo blijft op de bon staan/)).toBeVisible();
+    expect(terms.getByText(/Chef’s menu: voor 2 personen\. Reserveer vooraf een tafel/)).toBeVisible();
+    expect(terms.getByText('De bon wordt na de betaling per e-mail verstuurd.')).toBeVisible();
+    expect(terms.getByText(/binnen 14 dagen na de aankoop kosteloos laten terugbetalen/)).toBeVisible();
+    expect(terms.getByTestId('gc-terms-extra')).toHaveTextContent(
+      'Niet inwisselbaar voor contant geld. Geen restitutie na gebruik.',
+    );
+    // The terms come before the box that accepts them.
+    const box = screen.getByRole('checkbox', { name: 'Ik ga akkoord met de voorwaarden hierboven.' });
+    expect(screen.getByTestId('gc-terms').compareDocumentPosition(box) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+    // A chosen gift card: its own validity in one line, no package line.
+    fireEvent.click(screen.getByRole('radio', { name: /Cadeaubon/ }));
+    expect(terms.getByText('Geldig tot 12 maanden na aankoop.')).toBeVisible();
+    expect(terms.queryByText(/Chef’s menu/)).toBeNull();
+  });
+
+  it('a shop of shared products says they are valid in every location; no own text, no extra paragraph', async () => {
+    api({ [`GET ${SHOP}`]: () => ok(shop({ products: [{ ...giftCard, shared: true }] })) });
+    renderPublic(`/shop/${SLUG}`);
+    const terms = within(await screen.findByTestId('gc-terms'));
+    expect(terms.getByText('Te gebruiken in al onze vestigingen.')).toBeVisible();
+    expect(terms.queryByTestId('gc-terms-extra')).toBeNull();
   });
 
   it('an unknown slug is the neutral not-found page', async () => {

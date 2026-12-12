@@ -577,6 +577,10 @@ export const api = {
   widgetAssets: (scope: Scope) => apiRequest('GET', at(scope, '/widget-assets'), { schema: WidgetAssetList }),
   uploadWidgetAsset: (scope: Scope, file: Blob) =>
     apiUpload(at(scope, '/widget-assets'), file, WidgetAssetUploadResult),
+  // FEAT-025 (DR-174 a): the same images for the gift card product editor, with giftcard.manage.
+  giftCardImages: (scope: Scope) => apiRequest('GET', at(scope, '/gift-card-images'), { schema: WidgetAssetList }),
+  uploadGiftCardImage: (scope: Scope, file: Blob) =>
+    apiUpload(at(scope, '/gift-card-images'), file, WidgetAssetUploadResult),
   // ---- FEAT-024 P9: menu cards as PDF (register DR-161 ab) ----
   menus: (scope: Scope) => apiRequest('GET', at(scope, '/menus'), { schema: MenuList }),
   /** FEAT-024 P10 (DR-161 ad): the five setup steps, and marking the widget or e-mail step. */
@@ -797,7 +801,7 @@ export const api = {
       answers: GIFT_CARD_ANSWERS,
       ...keyed,
     }),
-  /** P2: the location's online shop switch, and whether the platform can take online sales at all. */
+  /** P2: the location's online shop switch and own terms text, and whether the platform can take online sales at all. */
   giftCardShop: (scope: Scope) => apiRequest('GET', at(scope, '/gift-card-shop'), { schema: GiftCardShopSettings }),
   updateGiftCardShop: (scope: Scope, body: UpdateGiftCardShopRequest) =>
     apiRequest('PUT', at(scope, '/gift-card-shop'), { body, schema: GiftCardShopSettings }),

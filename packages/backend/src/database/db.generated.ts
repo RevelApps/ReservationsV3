@@ -496,6 +496,7 @@ export interface GiftCardShop {
   enabled: Generated<boolean>;
   location_id: string;
   organisation_id: string;
+  terms_extra: string | null;
   updated_at: Timestamp;
   updated_by: string | null;
   version: Generated<number>;

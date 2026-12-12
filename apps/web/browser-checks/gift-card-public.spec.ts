@@ -90,6 +90,11 @@ const voucher = {
   // The voucher design (DR-171 e): the product's colour and image.
   designColour: '#8C2F39',
   hasImage: true,
+  // DR-174 (e): what the page's terms are generated from.
+  validityMonths: 12,
+  shared: false,
+  paidOnline: true,
+  termsExtra: 'Niet inwisselbaar voor contant geld.',
 };
 // A 1×1 PNG stands in for the QR image.
 const PNG = Buffer.from(
@@ -190,6 +195,9 @@ for (const width of [390, 768]) {
     await expect(card).toHaveCSS('background-color', 'rgb(140, 47, 57)');
     await expect(card).toHaveCSS('color', 'rgb(255, 255, 255)');
     await expect(page.getByRole('link', { name: 'Reserveer' })).toBeVisible();
+    // DR-174 (e): the terms of the card's product, and the seller's own text.
+    await expect(page.getByTestId('gc-terms').getByText(/Chef’s menu met wijn: voor 2 personen/)).toBeVisible();
+    await expect(page.getByTestId('gc-terms-extra')).toHaveText('Niet inwisselbaar voor contant geld.');
     await noSidewaysScroll(page);
     await page.screenshot({ path: `test-results/cms-ui/gift-card-public/voucher-${width}.png`, fullPage: true });
 

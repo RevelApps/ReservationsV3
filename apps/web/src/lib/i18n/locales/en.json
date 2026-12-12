@@ -4528,7 +4528,7 @@
       "messageHint": "Printed on the voucher. At most 500 characters.",
       "language": "Language of the voucher",
       "total": "To pay",
-      "terms": "I accept the terms. I can have an unused voucher refunded within {days, plural, one {# day} other {# days}} of the purchase.",
+      "terms": "I accept the terms above.",
       "termsRequired": "Accept the terms to pay.",
       "mailNote": "After the payment we send the voucher by e-mail.",
       "pay": "Pay",
@@ -5223,7 +5223,7 @@
       },
       "shared": "all locations",
       "packages": "Packages booked online: {booked} · redeemed: {redeemed}",
-      "vat": "VAT is not calculated here. The figures show sales and redemptions so your bookkeeper can account for VAT.",
+      "vat": "VAT is not calculated here. A gift card is a means of payment: no VAT at the sale; VAT falls on the normal revenue when it is redeemed. For packages, ask your accountant.",
       "csv": {
         "currency": "Currency",
         "soldCards": "Gift cards sold",
@@ -6147,7 +6147,14 @@
       "copy": "Copy link",
       "copied": "The link has been copied.",
       "copyFailed": "Copying did not work. Select the link and copy it yourself.",
-      "noLink": "The link appears once the public address is configured."
+      "noLink": "The link appears once the public address is configured.",
+      "terms": {
+        "extra": "Additional terms",
+        "hint": "Shown after the terms Guestit makes from your settings (validity, withdrawal period, use and packages), which cannot be removed. At most {max} characters.",
+        "preview": "This is how guests see the terms in the shop:",
+        "save": "Save terms",
+        "saved": "The terms have been saved."
+      }
     },
     "refund": {
       "title": "Refund",
@@ -6156,5 +6163,20 @@
       "submit": "Refund",
       "done": "The card has been refunded and cancelled."
     }
+  },
+  "giftCardTerms": {
+    "title": "Terms",
+    "validity": "{count, plural, one {Valid for # month after purchase.} other {Valid for # months after purchase.}}",
+    "validityProduct": "{name}: {count, plural, one {valid for # month after purchase.} other {valid for # months after purchase.}}",
+    "validityNone": "Valid with no end date.",
+    "validityNoneProduct": "{name}: valid with no end date.",
+    "whereHere": "Can be used at {restaurant}.",
+    "whereAll": "Can be used at all our locations.",
+    "whereMixed": "{names}: can be used at all our locations. The other vouchers only at {restaurant}.",
+    "partial": "You do not have to use the gift card all at once: the remaining balance stays on the voucher.",
+    "package": "{name}: {count, plural, one {for # person} other {for # people}}. Book a table in advance with the code on the voucher.",
+    "packageNoGuests": "{name}: book a table in advance with the code on the voucher.",
+    "email": "The voucher is sent by e-mail after the payment.",
+    "withdrawal": "A voucher bought online that you have not used can be refunded free of charge within {days, plural, one {# day} other {# days}} of the purchase."
   }
 }

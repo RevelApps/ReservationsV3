@@ -163,7 +163,8 @@ function setup(handlers: Record<string, Handler> = {}, permissions = OWNER) {
     [`GET ${BASE}/gift-cards`]: () => ok(list([card()])),
     [`GET ${BASE}/gift-card-products`]: () => ok({ items: [product(), pkg] }),
     [`GET ${BASE}/gift-cards/${CARD_ID}`]: () => ok(detail()),
-    [`GET ${BASE}/widget-assets`]: () => ok({ items: [asset(IMAGE_ID), asset(OTHER_IMAGE_ID)] }),
+    // The product editor reads the location's images through the gift card route (DR-174 a).
+    [`GET ${BASE}/gift-card-images`]: () => ok({ items: [asset(IMAGE_ID), asset(OTHER_IMAGE_ID)] }),
     [`GET ${BASE}/reservation-types`]: () =>
       ok({
         items: [
@@ -575,6 +576,39 @@ describe('Settings → Gift cards & packages', () => {
     });
   });
 
+  it('a gift card manager without settings.modify picks and uploads a voucher image through the gift card routes (DR-174 a)', async () => {
+    const NEW_IMAGE = '00000000-0000-7000-8000-0000000aa003';
+    const api = setup(
+      {
+        [`POST ${BASE}/gift-card-images`]: () => ok({ asset: asset(NEW_IMAGE), duplicate: false }),
+        [`PUT ${BASE}/gift-card-products/${PRODUCT_ID}`]: (body) => ok(product({ ...(body as object), version: 2 })),
+      },
+      [...ALL_PERMISSIONS, ...GC],
+    );
+    renderApp(`/l/${LOC_A}/settings/gcards`);
+    fireEvent.click(await screen.findByRole('button', { name: 'Cadeaubon' }));
+    const editor = await screen.findByRole('dialog', { name: 'Cadeaubon' });
+    // The choice of the location's images is there, read through the gift card route.
+    const thumb = await within(editor).findByRole('button', { name: 'Afbeelding 1 kiezen' });
+    expect(thumb.querySelector('img')).toHaveAttribute('src', `/api${BASE}/gift-card-images/${IMAGE_ID}/content`);
+    // A new upload goes to the gift card route, never to the widget editor's.
+    const field = within(editor).getByRole('group', { name: 'Afbeelding' });
+    fireEvent.change(within(field).getByLabelText('Uploaden'), {
+      target: { files: [new File([new Uint8Array([137, 80, 78, 71])], 'bon.png', { type: 'image/png' })] },
+    });
+    // Once uploaded the field holds the new image: it offers to replace it.
+    expect(await within(field).findByRole('button', { name: 'Vervangen' })).toBeVisible();
+    expect(api.count(`POST ${BASE}/gift-card-images`)).toBe(1);
+    expect(api.calls.find((c) => c.key === `POST ${BASE}/gift-card-images`)?.headers['Idempotency-Key']).toBeTruthy();
+    fireEvent.click(within(editor).getByRole('button', { name: 'Opslaan' }));
+    await screen.findByText('Cadeaubon is opgeslagen.');
+    expect(api.calls.find((c) => c.key === `PUT ${BASE}/gift-card-products/${PRODUCT_ID}`)?.body).toMatchObject({
+      designImageId: NEW_IMAGE,
+    });
+    expect(api.count(`GET ${BASE}/widget-assets`)).toBe(0);
+    expect(api.count(`POST ${BASE}/widget-assets`)).toBe(0);
+  });
+
   it('HQ makes a package for all locations, without a reservation type (DR-171 d)', async () => {
     const SHARED = `/orgs/${ORG}/gift-card-products`;
     const api = fakeApi({
@@ -629,6 +663,7 @@ describe('Settings → Gift cards & packages', () => {
     expect(api.count(`GET ${BASE}/reservation-types`)).toBe(0);
     // Head office has no image store (DR-171 e): no widget images read.
     expect(api.count(`GET ${BASE}/widget-assets`)).toBe(0);
+    expect(api.count(`GET ${BASE}/gift-card-images`)).toBe(0);
   });
 
   it('is not in the menu without giftcard.manage', async () => {
@@ -688,6 +723,7 @@ describe('the online shop: switch and refund (FEAT-025 P2; ADR 0020, Proposed)',
     provider: 'simulated',
     simulated: true,
     shopUrl: 'https://book.example.test/shop/noord-utrecht-pub',
+    termsExtra: null,
     ...overrides,
   });
   const online = detail({ paymentMethod: 'online', balanceCents: 5000, entries: detail().entries.slice(0, 1) });
@@ -718,6 +754,43 @@ describe('the online shop: switch and refund (FEAT-025 P2; ADR 0020, Proposed)',
     await screen.findByText('De link is gekopieerd.');
     expect(writeText).toHaveBeenCalledWith('https://book.example.test/shop/noord-utrecht-pub');
     vi.unstubAllGlobals();
+  });
+
+  it('adds the location’s own terms after the generated ones, with a live preview, saved with the version (DR-174 e)', async () => {
+    const api = setup({
+      [`GET ${SHOP}`]: () => ok(settings({ enabled: true, version: 3 })),
+      [`PUT ${SHOP}`]: (body) => ok(settings({ ...(body as object), version: 4 })),
+    });
+    renderApp(`/l/${LOC_A}/settings/gcards`);
+    const card = within(await screen.findByTestId('gc-webshop'));
+    const preview = within(await card.findByTestId('gc-terms'));
+    // Generated from the products on sale: the gift card and the package, both 12 months.
+    expect(await preview.findByText('Te gebruiken bij Noord Utrecht.')).toBeVisible();
+    expect(preview.getByText('Geldig tot 12 maanden na aankoop.')).toBeVisible();
+    expect(preview.getByText(/Chef’s menu: voor 2 personen\. Reserveer vooraf een tafel/)).toBeVisible();
+    expect(preview.getByText(/het resterende saldo blijft op de bon staan/)).toBeVisible();
+    expect(preview.getByText(/binnen 14 dagen na de aankoop kosteloos laten terugbetalen/)).toBeVisible();
+    expect(preview.queryByTestId('gc-terms-extra')).toBeNull();
+    const save = card.getByRole('button', { name: 'Voorwaarden opslaan' });
+    expect(save).toBeDisabled();
+
+    const text = card.getByLabelText('Aanvullende voorwaarden');
+    expect(text).toHaveAttribute('maxLength', '2000');
+    fireEvent.change(text, { target: { value: '  Niet inwisselbaar voor contant geld.  ' } });
+    expect(preview.getByTestId('gc-terms-extra')).toHaveTextContent('Niet inwisselbaar voor contant geld.');
+    fireEvent.click(save);
+    await screen.findByText('De voorwaarden zijn opgeslagen.');
+    const call = api.calls.find((c) => c.key === `PUT ${SHOP}`)!;
+    expect(call.body).toEqual({ enabled: true, version: 3, termsExtra: 'Niet inwisselbaar voor contant geld.' });
+    expect(call.headers['Idempotency-Key']).toBeTruthy();
+  });
+
+  it('shows the saved own text in the field and after the generated terms', async () => {
+    setup({ [`GET ${SHOP}`]: () => ok(settings({ termsExtra: 'Eigen tekst' })) });
+    renderApp(`/l/${LOC_A}/settings/gcards`);
+    const card = within(await screen.findByTestId('gc-webshop'));
+    expect(await card.findByTestId('gc-terms-extra')).toHaveTextContent('Eigen tekst');
+    expect(card.getByLabelText('Aanvullende voorwaarden')).toHaveValue('Eigen tekst');
   });
 
   it('explains why the shop cannot open without a payment provider', async () => {

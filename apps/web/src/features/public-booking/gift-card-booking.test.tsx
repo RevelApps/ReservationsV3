@@ -188,7 +188,47 @@ describe('the public voucher page /bon/<token> (FEAT-025 § 4)', () => {
     bookingUrl: 'https://reserve.example.test/book/de-gouden-lepel',
     designColour: null,
     hasImage: false,
+    validityMonths: 12,
+    shared: false,
+    paidOnline: false,
+    termsExtra: null,
     ...overrides,
+  });
+
+  it('shows the terms generated for the card’s product, and the seller’s own text (DR-174 e)', async () => {
+    fakeApi({ [VOUCHER]: () => ok(voucher()) });
+    const { unmount } = renderPublic(`/bon/${TOKEN}`);
+    const terms = within(await screen.findByTestId('gc-terms'));
+    expect(terms.getByRole('heading', { name: 'Voorwaarden' })).toBeVisible();
+    expect(terms.getByText('Geldig tot 12 maanden na aankoop.')).toBeVisible();
+    expect(terms.getByText('Te gebruiken bij De Gouden Lepel.')).toBeVisible();
+    expect(terms.getByText(/het resterende saldo blijft op de bon staan/)).toBeVisible();
+    // Sold at the counter: no e-mail and no withdrawal line.
+    expect(terms.queryByText(/per e-mail verstuurd/)).toBeNull();
+    expect(terms.queryByText(/kosteloos laten terugbetalen/)).toBeNull();
+    unmount();
+
+    fakeApi({
+      [VOUCHER]: () =>
+        ok(
+          voucher({
+            kind: 'package',
+            productName: 'Chef’s menu',
+            packageGuests: 2,
+            shared: true,
+            paidOnline: true,
+            termsExtra: 'Niet inwisselbaar voor contant geld.',
+          }),
+        ),
+    });
+    renderPublic(`/bon/${TOKEN}`);
+    const online = within(await screen.findByTestId('gc-terms'));
+    expect(online.getByText('Te gebruiken in al onze vestigingen.')).toBeVisible();
+    expect(online.getByText(/Chef’s menu: voor 2 personen\. Reserveer vooraf een tafel/)).toBeVisible();
+    expect(online.queryByText(/resterende saldo/)).toBeNull();
+    expect(online.getByText('De bon wordt na de betaling per e-mail verstuurd.')).toBeVisible();
+    expect(online.getByText(/binnen 14 dagen na de aankoop kosteloos laten terugbetalen/)).toBeVisible();
+    expect(online.getByTestId('gc-terms-extra')).toHaveTextContent('Niet inwisselbaar voor contant geld.');
   });
 
   it('shows the product’s image on top of the card and its colour with readable text (DR-171 e)', async () => {

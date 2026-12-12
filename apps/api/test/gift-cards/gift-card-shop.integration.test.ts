@@ -12,7 +12,8 @@ import { Client } from 'pg';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { restaurant, type Restaurant } from '../capacity/capacity-setup';
-import { idempotency } from '../support/authz';
+import { createStaff } from '../support/auth-client';
+import { grant, idempotency, signIn } from '../support/authz';
 import { FakeClock, startTestApp } from '../support/test-app';
 import { startTestDatabase, type TestDatabase } from '../support/test-database';
 import { eventually, PUBLIC_BASE_URL, startTestWorker } from '../support/test-worker';
@@ -184,6 +185,54 @@ describe('the shop switch', () => {
       [r.scope.organisationId],
     );
     expect(rows[0].n).toBe(1);
+  });
+
+  it('keeps the location’s own terms text: trimmed, left out = unchanged, empty = none, shown in the shop (DR-174 e)', async () => {
+    const put = (body: object) => r.admin.send('put', r.path('/gift-card-shop'), body, { headers: idempotency() });
+    const read = async () => GiftCardShopSettings.parse((await r.admin.send('get', r.path('/gift-card-shop'))).body);
+    const start = await read();
+    expect(start.termsExtra).toBeNull();
+
+    const saved = await put({
+      enabled: true,
+      version: start.version,
+      termsExtra: '  Niet inwisselbaar voor contant geld.\n',
+    });
+    expect(saved.status, JSON.stringify(saved.body)).toBe(200);
+    expect(GiftCardShopSettings.parse(saved.body)).toMatchObject({
+      enabled: true,
+      version: start.version + 1,
+      termsExtra: 'Niet inwisselbaar voor contant geld.',
+    });
+    expect(PublicShop.parse((await guest().get()).body).termsExtra).toBe('Niet inwisselbaar voor contant geld.');
+
+    // The switch alone leaves the text as it is.
+    const switched = await put({ enabled: true, version: start.version + 1 });
+    expect(GiftCardShopSettings.parse(switched.body).termsExtra).toBe('Niet inwisselbaar voor contant geld.');
+    const { rows } = await owner.query(
+      `SELECT before_json, after_json FROM audit_event WHERE action = 'gift_card_shop.update' AND organisation_id = $1
+       ORDER BY occurred_at DESC, id DESC LIMIT 1`,
+      [r.scope.organisationId],
+    );
+    expect(rows[0].after_json).toMatchObject({ termsExtra: 'Niet inwisselbaar voor contant geld.' });
+
+    const tooLong = await put({ enabled: true, version: start.version + 2, termsExtra: 'x'.repeat(2001) });
+    expect(tooLong.status).toBe(422);
+    const cleared = await put({ enabled: true, version: start.version + 2, termsExtra: '   ' });
+    expect(GiftCardShopSettings.parse(cleared.body).termsExtra).toBeNull();
+    expect(PublicShop.parse((await guest().get()).body).termsExtra).toBeNull();
+
+    // Without giftcard.manage the text cannot be changed.
+    const user = await createStaff(app);
+    await grant(app, user.id, r.scope, 'host');
+    const host = await signIn(app, user.email);
+    const refused = await host.send(
+      'put',
+      r.path('/gift-card-shop'),
+      { enabled: true, version: start.version + 3, termsExtra: 'Mijn tekst' },
+      { headers: idempotency() },
+    );
+    expect(refused.status).toBe(403);
   });
 });
 

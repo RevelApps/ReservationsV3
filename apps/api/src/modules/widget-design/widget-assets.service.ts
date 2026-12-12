@@ -154,7 +154,11 @@ export class WidgetAssetsService extends ScopedRepository {
     return { status: HttpStatus.CREATED, result: { asset: outcome.created, duplicate: false } };
   }
 
-  /** A clean image for the editor's preview (settings.modify, checked by the route), published or not. */
+  /**
+   * A clean image for the editor's preview, published or not (checked by the
+   * route: settings.modify for the widget editor, giftcard.manage for the
+   * gift card product editor, DR-174 a).
+   */
   async content(scope: TenantContext, assetId: string): Promise<{ bytes: Buffer; contentType: ImageType }> {
     const row = await this.inScope(scope, async (trx) => {
       await ownLocation(trx, scope);

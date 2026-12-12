@@ -4,15 +4,16 @@ import { GIFT_CARD_LIMITS, GiftCardKind } from './gift-cards.ts';
 
 /**
  * The online shop of gift cards and packages (FEAT-025 P2; registers DR-164,
- * DR-171 b; ADR 0020 "Payments adapter", **Proposed**). A guest picks a
+ * DR-171 b; ADR 0020 "Payments adapter", accepted in principle). A guest picks a
  * product on the location's public shop page and pays on the payment
  * provider's own page; the card is issued only when the provider reports the
  * order paid. The browser never sends a price: the server computes the amount
  * from the product. Nothing here carries a card number, an IBAN or the
  * voucher code.
  *
- * Until ADR 0020 is accepted and the production switch is set, the shop runs
- * only against the simulated provider, which never takes money.
+ * ADR 0020 is accepted in principle (DR-174 f); until the production switch
+ * is set, the shop runs only against the simulated provider, which never
+ * takes money.
  */
 
 export const GIFT_CARD_SHOP = {
@@ -22,7 +23,12 @@ export const GIFT_CARD_SHOP = {
   orderMinutes: 60,
   /** PAY. accepts a description of at most 32 characters. */
   descriptionMax: 32,
+  /** The longest text a location may add to the generated terms (DR-174 e). */
+  termsExtraMax: 2000,
 } as const;
+
+/** The location's own text after the generated terms (DR-174 e); null = none. */
+const TermsExtra = z.string().max(GIFT_CARD_SHOP.termsExtraMax).nullable();
 
 /** The return-page token of an order: 256 random bits, base64url (43 characters); stored as a hash. */
 export const GIFT_CARD_ORDER_TOKEN_PATTERN = /^[A-Za-z0-9_-]{43}$/;
@@ -78,6 +84,11 @@ export const PublicShop = z.object({
   language: Locale,
   withdrawalDays: z.int(),
   products: z.array(ShopProduct),
+  /**
+   * The location's own text, shown after the generated terms (`giftCardTerms`,
+   * built from the products by the page); null = none (DR-174 e).
+   */
+  termsExtra: TermsExtra,
 });
 export type PublicShop = z.infer<typeof PublicShop>;
 
@@ -134,9 +145,9 @@ export const SimulateGiftCardPaymentRequest = z.strictObject({ outcome: z.enum([
 export type SimulateGiftCardPaymentRequest = z.infer<typeof SimulateGiftCardPaymentRequest>;
 
 /**
- * The location's shop switch (staff). `available` = the platform can take
- * online sales at all (a provider is configured, live in production, the code
- * key is set); `version: 0` = never saved (off).
+ * The location's shop switch and terms (staff). `available` = the platform can
+ * take online sales at all (a provider is configured, live in production, the
+ * code key is set); `version: 0` = never saved (off, no own terms).
  */
 export const GiftCardShopSettings = z.object({
   enabled: z.boolean(),
@@ -146,6 +157,8 @@ export const GiftCardShopSettings = z.object({
   simulated: z.boolean(),
   /** The public shop page, when the public address is configured. */
   shopUrl: z.string().nullable(),
+  /** The location's own text after the generated terms (DR-174 e); null = none. */
+  termsExtra: TermsExtra,
 });
 export type GiftCardShopSettings = z.infer<typeof GiftCardShopSettings>;
 
@@ -153,6 +166,11 @@ export const UpdateGiftCardShopRequest = z.strictObject({
   enabled: z.boolean(),
   /** The version read; 0 when the switch was never saved. */
   version: z.int().min(0),
+  /**
+   * The location's own terms text (DR-174 e): trimmed by the server, empty or
+   * null = none; left out = unchanged.
+   */
+  termsExtra: TermsExtra.optional(),
 });
 export type UpdateGiftCardShopRequest = z.infer<typeof UpdateGiftCardShopRequest>;
 

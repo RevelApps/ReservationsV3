@@ -1025,6 +1025,9 @@ export function claimForBooking(code: string, reservationId: string): void {
 /** The first voucher token, for the banner's "voucher page" link. */
 export const demoVoucherToken = () => state.cards.find((c) => c.detail.id === demoId(0xc0, 10))?.token ?? tokenOf(10);
 
+/** The seller's own terms text, filled in by ./shop.ts (which imports this file). */
+export const voucherTerms = { extraOf: (_locationId: string): string | null => null };
+
 function voucher(token: string): Answer {
   const card = state.cards.find((c) => c.token === token);
   if (!card || card.detail.status === 'cancelled') return error(404, 'NOT_FOUND');
@@ -1047,6 +1050,11 @@ function voucher(token: string): Answer {
     bookingUrl: `${location.origin}/book/${slug}`,
     designColour: card.designColour,
     hasImage: card.hasImage,
+    // DR-174 (e): what the voucher page's terms are generated from.
+    validityMonths: state.products.find((p) => p.product.id === d.productId)?.product.validityMonths ?? null,
+    shared: state.products.find((p) => p.product.id === d.productId)?.product.shared ?? false,
+    paidOnline: d.paymentMethod === 'online',
+    termsExtra: voucherTerms.extraOf(d.locationId),
   });
 }
 
@@ -1126,6 +1134,19 @@ export const giftCardRoutes: Route[] = [
   ),
   route('POST', `${LOC}/widget-assets`, upload, WidgetAssetUploadResult),
   route('GET', `${LOC}/widget-assets/${SEG}/content`, () => ({
+    status: 200,
+    raw: bytes(PHOTO_PNG),
+    contentType: 'image/png',
+  })),
+  // DR-174 (a): the product editor reads and uploads the same images through the gift card routes.
+  route(
+    'GET',
+    `${LOC}/gift-card-images`,
+    () => ok({ items: state.assets.map((a) => ({ ...a, scanStatus: 'clean' })) }),
+    WidgetAssetList,
+  ),
+  route('POST', `${LOC}/gift-card-images`, upload, WidgetAssetUploadResult),
+  route('GET', `${LOC}/gift-card-images/${SEG}/content`, () => ({
     status: 200,
     raw: bytes(PHOTO_PNG),
     contentType: 'image/png',

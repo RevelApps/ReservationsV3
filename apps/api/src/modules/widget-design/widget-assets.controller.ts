@@ -83,3 +83,47 @@ export class WidgetAssetsController {
     return this.embed.save(ctx.scope, body.version, body.domains, { actorType: 'staff', actorId: ctx.userId });
   }
 }
+
+/**
+ * The same image store for the gift card product editor (FEAT-025; register
+ * DR-174 a): a gift card manager uploads and picks the voucher image of a
+ * product without the widget editor's settings.modify. List, upload and the
+ * editor's preview only, served by the one WidgetAssetsService (same rules,
+ * scan, limit, audit and row-level security); the widget design, its
+ * publishing and the embed list stay settings.modify.
+ */
+@Controller('orgs/:orgId/locations/:locationId/gift-card-images')
+export class GiftCardImagesController {
+  constructor(@Inject(WidgetAssetsService) private readonly assets: WidgetAssetsService) {}
+
+  @Get()
+  @RequirePermission('giftcard.manage')
+  list(@Ctx() ctx: RequestContext): Promise<WidgetAssetList> {
+    return this.assets.list(ctx.scope);
+  }
+
+  @Post()
+  @RequirePermission('giftcard.manage')
+  @UseGuards(RawUploadGuard)
+  async upload(
+    @Ctx() ctx: RequestContext,
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+  ): Promise<WidgetAssetUploadResult> {
+    const { status, result } = await this.assets.upload(ctx.scope, uploadedBytes(request), ctx.userId);
+    response.status(status);
+    return result;
+  }
+
+  @Get(':assetId/content')
+  @RequirePermission('giftcard.manage')
+  async content(
+    @Ctx() ctx: RequestContext,
+    @Param('assetId') assetId: string,
+    @Res({ passthrough: true }) response: Response,
+  ): Promise<StreamableFile> {
+    const file = await this.assets.content(ctx.scope, assetIdOf(assetId));
+    imageHeaders(response, 'private, no-store');
+    return new StreamableFile(file.bytes, { type: file.contentType, length: file.bytes.length });
+  }
+}

@@ -105,6 +105,8 @@ describe('route scan (blocks B04–B16)', () => {
       'GET /orgs/:orgId/locations/:locationId/day-strip',
       'GET /orgs/:orgId/locations/:locationId/day-summary',
       'GET /orgs/:orgId/locations/:locationId/floor',
+      'GET /orgs/:orgId/locations/:locationId/gift-card-images',
+      'GET /orgs/:orgId/locations/:locationId/gift-card-images/:assetId/content',
       'GET /orgs/:orgId/locations/:locationId/gift-card-products',
       'GET /orgs/:orgId/locations/:locationId/gift-card-shop',
       'GET /orgs/:orgId/locations/:locationId/gift-cards',
@@ -241,6 +243,7 @@ describe('route scan (blocks B04–B16)', () => {
       'POST /orgs/:orgId/locations/:locationId/booking-experiences',
       'POST /orgs/:orgId/locations/:locationId/booking-experiences/:experienceId/activate',
       'POST /orgs/:orgId/locations/:locationId/booking-experiences/:experienceId/pause',
+      'POST /orgs/:orgId/locations/:locationId/gift-card-images',
       'POST /orgs/:orgId/locations/:locationId/gift-card-products',
       'POST /orgs/:orgId/locations/:locationId/gift-card-products/:productId/archive',
       'POST /orgs/:orgId/locations/:locationId/gift-cards',
@@ -536,6 +539,24 @@ describe('route scan (blocks B04–B16)', () => {
     ]);
     // No perLocation: a location grant does not reach an organisation route.
     for (const r of shared) expect(r.rule, r.route).toEqual({ kind: 'permission', permission: 'giftcard.manage' });
+  });
+
+  it('gift card images (FEAT-025, DR-174 a) need giftcard.manage; the widget images and design keep settings.modify', async () => {
+    const all = await routes();
+    const images = all.filter((r) =>
+      r.route.split(' ')[1]!.startsWith('/orgs/:orgId/locations/:locationId/gift-card-images'),
+    );
+    expect(images.map((r) => r.route).sort()).toEqual([
+      'GET /orgs/:orgId/locations/:locationId/gift-card-images',
+      'GET /orgs/:orgId/locations/:locationId/gift-card-images/:assetId/content',
+      'POST /orgs/:orgId/locations/:locationId/gift-card-images',
+    ]);
+    for (const r of images) expect(r.rule, r.route).toEqual({ kind: 'permission', permission: 'giftcard.manage' });
+    // settings.modify is not widened: the widget's own routes still need it, and nothing else.
+    const widget = all.filter((r) => /^\/orgs\/:orgId\/locations\/:locationId\/widget-/.test(r.route.split(' ')[1]!));
+    expect(widget.length).toBeGreaterThan(0);
+    for (const r of widget)
+      expect(r.rule, r.route).toMatchObject({ kind: 'permission', permission: 'settings.modify' });
   });
 
   it('inviting and revoking need user.manage and a step-up (block B06)', async () => {

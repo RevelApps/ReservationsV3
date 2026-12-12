@@ -1271,9 +1271,12 @@ carry `organisation_id` and row-level security.
   null) and `message_enabled` (default on: whether a sale may carry a message). The design is
   read from the product when a voucher is shown, not frozen on the card.
 - Online shop (migration `20270101010000_gift_card_shop.sql`; FEAT-025 P2, ADR 0020
-  **Proposed**, DR-171 b): `gift_card_shop` — one row per location (`location_id` primary key),
+  accepted in principle, DR-171 b, DR-174 f): `gift_card_shop` — one row per location (`location_id` primary key),
   `enabled` (default off; no row = off), `version`, `updated_by`; the location's own shop switch
   (a small table: no gift card settings row exists, and a product is the wrong level).
+  `terms_extra` (migration `20270101020000_gift_card_shop_terms.sql`, DR-174 e): the location's
+  own terms text, shown after the terms generated from the products; null or 1–2000 characters
+  (check `gift_card_shop_terms_extra_check`); the generated part is not stored.
   `gift_card_order` — a guest's order: `product_id`, `kind`, `product_name`, `amount_cents`
   (computed by the server from the product), `currency`, buyer name and e-mail, recipient,
   message, `language`, `provider` (`simulated | paynl`), `provider_order_id` (unique per

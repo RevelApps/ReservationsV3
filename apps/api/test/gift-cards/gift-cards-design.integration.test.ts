@@ -1,11 +1,19 @@
 import type { INestApplication } from '@nestjs/common';
-import { ErrorEnvelope, GiftCardProduct, PublicVoucher, SoldGiftCard } from '@guestit/contracts';
+import {
+  ErrorEnvelope,
+  GiftCardProduct,
+  PublicVoucher,
+  SoldGiftCard,
+  WidgetAssetList,
+  WidgetAssetUploadResult,
+} from '@guestit/contracts';
 import { memoryObjectStore, widgetAssetKey } from '@guestit/backend';
 import { Client } from 'pg';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { png } from '../../src/modules/files/test-files';
-import { idempotency } from '../support/authz';
+import { createStaff } from '../support/auth-client';
+import { grant, idempotency, signIn } from '../support/authz';
 import { FakeClock, startTestApp } from '../support/test-app';
 import { startTestDatabase, type TestDatabase } from '../support/test-database';
 import { eventually, PUBLIC_BASE_URL, startTestWorker } from '../support/test-worker';
@@ -195,6 +203,18 @@ describe('selling with the message switch (DR-171 e)', () => {
   });
 });
 
+const packageProductForTerms = {
+  kind: 'package' as const,
+  name: 'Proeverij',
+  description: null,
+  amountsCents: [],
+  customMinCents: null,
+  customMaxCents: null,
+  priceCents: 6500,
+  guests: 2,
+  includes: null,
+};
+
 describe('the design for guests (DR-171 e)', () => {
   it('the page answers the colour and the image; the image route serves it; the e-mail shows both', async () => {
     const image = await asset(r.scope.locationId, 'clean', 6);
@@ -240,5 +260,114 @@ describe('the design for guests (DR-171 e)', () => {
     await owner.query(`UPDATE widget_asset SET scan_status = 'infected' WHERE id = $1`, [scanning.id]);
     expect((await guest(`/public/vouchers/${held.token}/image`)).status).toBe(404);
     expect((await guest(`/public/vouchers/${'x'.repeat(43)}/image`)).status).toBe(404);
+  });
+
+  it('answers what the page needs for the generated terms, and the seller’s own text (DR-174 e)', async () => {
+    const pkg = await createProduct(r, { ...packageProductForTerms, validityMonths: 9 });
+    const res = await r.admin.send(
+      'post',
+      r.path('/gift-cards'),
+      { productId: pkg.id, buyerName: 'Bas', buyerEmail: 'terms@example.test', paymentMethod: 'cash' },
+      { headers: idempotency() },
+    );
+    expect(res.status, JSON.stringify(res.body)).toBe(201);
+    const [mail] = await eventually(() => {
+      const mails = worker.transport.to('terms@example.test');
+      expect(mails).toHaveLength(1);
+      return mails;
+    });
+    const token = linkToken(mail!.text)!;
+    expect(PublicVoucher.parse((await guest(`/public/vouchers/${token}`)).body)).toMatchObject({
+      validityMonths: 9,
+      shared: false,
+      paidOnline: false,
+      termsExtra: null,
+    });
+    const shop = await r.admin.send('get', r.path('/gift-card-shop'));
+    const saved = await r.admin.send(
+      'put',
+      r.path('/gift-card-shop'),
+      { enabled: false, version: shop.body.version, termsExtra: 'Niet inwisselbaar voor contant geld.' },
+      { headers: idempotency() },
+    );
+    expect(saved.status, JSON.stringify(saved.body)).toBe(200);
+    expect(PublicVoucher.parse((await guest(`/public/vouchers/${token}`)).body).termsExtra).toBe(
+      'Niet inwisselbaar voor contant geld.',
+    );
+  });
+});
+
+describe('voucher images for gift card managers (DR-174 a)', () => {
+  /** A location manager whose settings.modify is taken away by a FEAT-015 override: giftcard.manage only. */
+  async function giftCardManagerOnly() {
+    const user = await createStaff(app);
+    const membershipId = await grant(app, user.id, r.scope, 'location_manager');
+    await owner.query(
+      `INSERT INTO staff_permission_override (organisation_id, membership_id, permission_key, granted)
+       VALUES ($1, $2, 'settings.modify', false)`,
+      [r.scope.organisationId, membershipId],
+    );
+    return signIn(app, user.email);
+  }
+  const uploadAs = (client: Awaited<ReturnType<typeof signIn>>, path: string, bytes: Buffer) =>
+    client.send('post', r.path(path), bytes, {
+      headers: { ...idempotency(), 'Content-Type': 'application/octet-stream' },
+    });
+
+  it('upload, list and preview through gift-card-images, without settings.modify; the widget routes stay closed', async () => {
+    const manager = await giftCardManagerOnly();
+    // The widget editor's own routes still need settings.modify.
+    expect((await manager.send('get', r.path('/widget-assets'))).status).toBe(403);
+    expect((await uploadAs(manager, '/widget-assets', png(40))).status).toBe(403);
+    expect((await manager.send('get', r.path('/widget-design'))).status).toBe(403);
+
+    const created = await uploadAs(manager, '/gift-card-images', png(41));
+    expect(created.status, JSON.stringify(created.body)).toBe(201);
+    const uploaded = WidgetAssetUploadResult.parse(created.body);
+    expect(uploaded).toMatchObject({ duplicate: false, asset: { scanStatus: 'quarantined' } });
+    // The same store: the image is a widget image of the location, audited and queued for the scan.
+    const { rows } = await owner.query<{ action: string; location_id: string }>(
+      `SELECT action, location_id FROM audit_event WHERE entity_id = $1`,
+      [uploaded.asset.id],
+    );
+    expect(rows).toEqual([{ action: 'widget.image_uploaded', location_id: r.scope.locationId }]);
+    const again = await uploadAs(manager, '/gift-card-images', png(41));
+    expect(again.status).toBe(200);
+    expect(WidgetAssetUploadResult.parse(again.body).duplicate).toBe(true);
+
+    const list = WidgetAssetList.parse((await manager.send('get', r.path('/gift-card-images'))).body);
+    expect(list.items.map((i) => i.id)).toContain(uploaded.asset.id);
+    // Not clean yet: the preview says it is being checked.
+    expect((await manager.send('get', r.path(`/gift-card-images/${uploaded.asset.id}/content`))).status).toBe(409);
+    const clean = await asset(r.scope.locationId, 'clean', 42);
+    const preview = await manager.send('get', r.path(`/gift-card-images/${clean.id}/content`));
+    expect(preview.status).toBe(200);
+    expect(preview.headers['cache-control']).toBe('private, no-store');
+    expect(preview.headers['x-content-type-options']).toBe('nosniff');
+
+    // And they can use it on a product of their location.
+    const product = await createProduct(r, { ...giftCardProduct, designImageId: clean.id }, manager);
+    expect(product.designImageId).toBe(clean.id);
+  });
+
+  it('without giftcard.manage it is 403; another location’s or organisation’s image is 404', async () => {
+    const host = await r.staff('host');
+    expect((await host.send('get', r.path('/gift-card-images'))).status).toBe(403);
+    expect((await uploadAs(host, '/gift-card-images', png(43))).status).toBe(403);
+
+    const elsewhere = await asset(second, 'clean', 44);
+    expect((await r.admin.send('get', r.path(`/gift-card-images/${elsewhere.id}/content`))).status).toBe(404);
+    expect((await r.admin.send('get', r.path('/gift-card-images/not-a-uuid/content'))).status).toBe(404);
+    const other = await giftCardRestaurant(app, 'gc-dsg-other');
+    expect(
+      (
+        await r.admin.send(
+          'get',
+          `/orgs/${other.scope.organisationId}/locations/${other.scope.locationId}/gift-card-images`,
+        )
+      ).status,
+    ).toBe(404);
+    const theirs = WidgetAssetList.parse((await r.admin.send('get', r.path('/gift-card-images'))).body);
+    expect(theirs.items.map((i) => i.id)).not.toContain(elsewhere.id);
   });
 });

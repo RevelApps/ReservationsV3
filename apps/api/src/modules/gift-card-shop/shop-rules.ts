@@ -159,3 +159,9 @@ export function shopPageUrl(publicBaseUrl: string, slug: string): string {
 export function payNlExchangeUrl(publicBaseUrl: string): string {
   return `${publicBaseUrl.replace(/\/+$/, '')}/api/public/payments/paynl/exchange`;
 }
+
+/** The location's own terms text as stored (DR-174 e): trimmed; empty or only spaces = none (null). */
+export function termsExtraOf(text: string | null): string | null {
+  const trimmed = text?.trim() ?? '';
+  return trimmed === '' ? null : trimmed;
+}

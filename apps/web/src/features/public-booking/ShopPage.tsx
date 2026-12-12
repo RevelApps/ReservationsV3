@@ -1,6 +1,7 @@
 import {
   type CaptchaProvider,
   type CreateGiftCardOrderRequest,
+  giftCardTerms,
   type Locale,
   type PublicShop,
   type ShopProduct,
@@ -19,6 +20,7 @@ import { LoadingState } from '../../ui/States';
 import { publicApi } from './api';
 import { PublicNotFound } from './BookingPage';
 import { CaptchaChallenge } from './CaptchaChallenge';
+import { GiftCardTerms } from './GiftCardTerms';
 import { PublicShell } from './PublicShell';
 import { publicImageUrl, WidgetImages } from './widget-images';
 
@@ -164,6 +166,11 @@ function ShopForm({
   const free = product?.customMinCents != null && product.customMaxCents != null;
   const otherCents = choice === 'other' ? cents(other) : null;
   const amount = product?.kind === 'package' ? product.priceCents : choice === 'other' ? otherCents : choice;
+  // The terms (DR-174 e): generated from the chosen product, or from every product before one is chosen.
+  const termLines = useMemo(
+    () => giftCardTerms({ products: product ? [product] : shop.products, restaurant: shop.restaurant, online: true }),
+    [product, shop.products, shop.restaurant],
+  );
 
   const validate = (next = { values, terms, choice, other }): Partial<Record<Field, string>> => {
     const found: Partial<Record<Field, string>> = {};
@@ -431,6 +438,7 @@ function ShopForm({
           <b>{money(amount)}</b>
         </div>
       ) : null}
+      <GiftCardTerms lines={termLines} extra={shop.termsExtra} className="pub-terms" />
       <label className="pub-check">
         <input
           type="checkbox"
@@ -441,7 +449,7 @@ function ShopForm({
             recheck({ values, terms: event.target.checked, choice, other });
           }}
         />
-        <span>{t('pub.shop.terms', { days: shop.withdrawalDays })}</span>
+        <span>{t('pub.shop.terms')}</span>
       </label>
       {errors.terms ? (
         <p className="pub-hint pub-shop-error" role="alert">

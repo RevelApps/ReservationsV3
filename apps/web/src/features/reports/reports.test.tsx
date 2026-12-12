@@ -482,6 +482,9 @@ describe('gift cards in the reports (FEAT-025 item 12; DR-171 g)', () => {
     expect(within(series).getAllByRole('row')[1]).toHaveTextContent(/sep.*2026.*€\s?354,00.*€\s?15,00.*€\s?244,00/);
     expect(within(card).getByText('Arrangementen geboekt via de website: 2 · ingewisseld: 1')).toBeVisible();
     expect(within(card).getByRole('note')).toHaveTextContent(/Btw wordt hier niet berekend/);
+    // DR-174 (d): a gift card is a means of payment; packages are left to the accountant.
+    expect(within(card).getByRole('note')).toHaveTextContent(/bij de verkoop geen btw/);
+    expect(within(card).getByRole('note')).toHaveTextContent(/Voor arrangementen: vraag het je boekhouder/);
   });
 
   it('exports the gift card figures as CSV, amounts in euros', async () => {
@@ -612,5 +615,8 @@ describe('gift cards in the reports (FEAT-025 item 12; DR-171 g)', () => {
     expect(await screen.findByRole('heading', { name: 'Gift cards and packages', level: 2 })).toBeInTheDocument();
     expect(screen.getByRole('table', { name: 'Outstanding liability' })).toBeInTheDocument();
     expect(screen.getByText(/VAT is not calculated here/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/no VAT at the sale; VAT falls on the normal revenue when it is redeemed/),
+    ).toBeInTheDocument();
   });
 });

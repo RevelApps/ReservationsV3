@@ -1,4 +1,4 @@
-import { buttonTextColour, type Locale, type WidgetDesign } from '@guestit/contracts';
+import { buttonTextColour, giftCardTerms, type Locale, type WidgetDesign } from '@guestit/contracts';
 import { useQuery } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -8,6 +8,7 @@ import { formatBusinessDate, formatMoney } from '../../lib/i18n';
 import { uiLocale } from '../../lib/session/browser-memory';
 import { LoadingState } from '../../ui/States';
 import { publicApi } from './api';
+import { GiftCardTerms } from './GiftCardTerms';
 import { PublicShell } from './PublicShell';
 
 /**
@@ -16,7 +17,8 @@ import { PublicShell } from './PublicShell';
  * day and a button to the booking page, with the QR to show at the visit.
  * Never the code itself, the buyer or the history; the token in the path is
  * the only key and is not stored by the page. A cancelled or unknown card
- * reads as not found.
+ * reads as not found. Below, the terms generated for the card's product and
+ * the selling location's own text (DR-174 e).
  */
 export function VoucherPage() {
   const { t, i18n } = useTranslation();
@@ -138,6 +140,23 @@ export function VoucherPage() {
         ) : (
           <p className="pub-note pub-warn">{t(`pub.voucher.notUsable.${v.status}`)}</p>
         )}
+        <GiftCardTerms
+          className="pub-terms"
+          extra={v.termsExtra}
+          lines={giftCardTerms({
+            products: [
+              {
+                kind: v.kind,
+                name: v.productName,
+                validityMonths: v.validityMonths,
+                guests: v.packageGuests,
+                shared: v.shared,
+              },
+            ],
+            restaurant: v.restaurant,
+            online: v.paidOnline,
+          })}
+        />
       </div>
     </PublicShell>
   );

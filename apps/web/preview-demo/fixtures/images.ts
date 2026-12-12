@@ -30,6 +30,7 @@ export function imageForPath(path: string): 'photo' | 'qr' | null {
   if (clean.endsWith('/qr.png')) return 'qr';
   if (/\/public\/vouchers\/[^/]+\/image$/.test(clean)) return 'photo';
   if (/\/widget-assets\/[^/]+\/content$/.test(clean)) return 'photo';
+  if (/\/gift-card-images\/[^/]+\/content$/.test(clean)) return 'photo';
   if (/\/public\/book\/[^/]+\/images\/[^/]+$/.test(clean)) return 'photo';
   return null;
 }

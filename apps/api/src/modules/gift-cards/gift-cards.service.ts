@@ -852,6 +852,19 @@ export class GiftCardsService extends ScopedRepository implements IdempotencyRep
       const expired = row.status === 'active' && row.expires_on < today;
       const base = (process.env.PUBLIC_BOOKING_BASE_URL ?? '').replace(/\/+$/, '');
       const design = await this.voucherDesign(trx, scope as TenantContext, row.product_id);
+      // The generated terms (DR-174 e): the product's validity as it stands, and the seller's own text.
+      const product = await trx
+        .selectFrom('gift_card_product')
+        .select('validity_months')
+        .where('organisation_id', '=', scope.organisationId)
+        .where('id', '=', row.product_id)
+        .executeTakeFirst();
+      const shop = await trx
+        .selectFrom('gift_card_shop')
+        .select('terms_extra')
+        .where('organisation_id', '=', scope.organisationId)
+        .where('location_id', '=', scope.locationId)
+        .executeTakeFirst();
       return {
         restaurant: location.name,
         kind: row.kind as GiftCardKind,
@@ -869,6 +882,10 @@ export class GiftCardsService extends ScopedRepository implements IdempotencyRep
         bookingUrl: base ? `${base}/book/${location.public_slug}` : null,
         designColour: design.colour,
         hasImage: design.imageId !== null,
+        validityMonths: product?.validity_months ?? null,
+        shared: row.shared,
+        paidOnline: row.payment_method === 'online',
+        termsExtra: shop?.terms_extra ?? null,
       };
     });
   }

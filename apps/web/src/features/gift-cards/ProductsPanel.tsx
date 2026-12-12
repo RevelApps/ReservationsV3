@@ -1,6 +1,13 @@
-import { GIFT_CARD_LIMITS, type GiftCardKind, type GiftCardProduct } from '@guestit/contracts';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useId, useState } from 'react';
+import {
+  GIFT_CARD_LIMITS,
+  GIFT_CARD_SHOP,
+  type GiftCardKind,
+  type GiftCardProduct,
+  type GiftCardShopSettings,
+  giftCardTerms,
+} from '@guestit/contracts';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useId, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api } from '../../lib/api/endpoints';
 import { useSubmitKey } from '../../lib/api/submit-key';
@@ -8,6 +15,7 @@ import { Icon } from '../../ui/Icon';
 import { SlideOver } from '../../ui/SlideOver';
 import { ErrorState, LoadingState } from '../../ui/States';
 import { useToast } from '../../ui/Toast';
+import { GiftCardTerms } from '../public-booking/GiftCardTerms';
 import { useScope } from '../reservations/queries';
 import { SettingRow, Switch } from '../settings/controls';
 import { useReservationTypes } from '../settings/queries';
@@ -136,7 +144,7 @@ export function ProductsPanel({ readOnly, target = 'location' }: { readOnly: boo
           </tbody>
         </table>
       </div>
-      {hq ? null : <WebshopCard readOnly={readOnly} />}
+      {hq ? null : <WebshopCard readOnly={readOnly} products={products} />}
       {editing ? (
         <SlideOver
           label={
@@ -166,7 +174,7 @@ export function ProductsPanel({ readOnly, target = 'location' }: { readOnly: boo
  * — or the simulated one, which never does — why the shop cannot open when the
  * platform is not ready, and the shop's public link to share.
  */
-function WebshopCard({ readOnly }: { readOnly: boolean }) {
+function WebshopCard({ readOnly, products }: { readOnly: boolean; products: GiftCardProduct[] }) {
   const { t } = useTranslation();
   const scope = useScope();
   const toast = useToast();
@@ -238,7 +246,97 @@ function WebshopCard({ readOnly }: { readOnly: boolean }) {
               <span className="t-sm ink3">{t('gc.shop.noLink')}</span>
             )}
           </div>
+          <ShopTerms settings={query.data} products={products} readOnly={readOnly} />
         </>
+      )}
+    </div>
+  );
+}
+
+/**
+ * The shop's terms (DR-174 e): the location's own text, added after the
+ * terms the system generates from the products on sale, with a live preview
+ * of the whole as guests see it. Saved with the version read (the same PUT as
+ * the switch); the generated part cannot be removed.
+ */
+function ShopTerms({
+  settings,
+  products,
+  readOnly,
+}: {
+  settings: GiftCardShopSettings;
+  products: GiftCardProduct[];
+  readOnly: boolean;
+}) {
+  const { t } = useTranslation();
+  const scope = useScope();
+  const toast = useToast();
+  const id = useId();
+  const queryClient = useQueryClient();
+  const shopKey = useGiftCardsKey('shop');
+  const [extra, setExtra] = useState(settings.termsExtra ?? '');
+  const [problem, setProblem] = useState<string | null>(null);
+  const locations = useQuery({
+    queryKey: ['locations', scope.organisationId],
+    queryFn: () => api.locations(scope.organisationId),
+    staleTime: 60_000,
+  });
+  const restaurant = locations.data?.items.find((l) => l.id === scope.locationId)?.name ?? '';
+  const lines = useMemo(
+    () => giftCardTerms({ products: products.filter((p) => p.active), restaurant, online: true }),
+    [products, restaurant],
+  );
+  const text = extra.trim() === '' ? null : extra.trim();
+  const save = useMutation({
+    mutationFn: () =>
+      api.updateGiftCardShop(scope, { enabled: settings.enabled, version: settings.version, termsExtra: text }),
+    onSuccess: (after) => {
+      setProblem(null);
+      queryClient.setQueryData(shopKey, after);
+      toast.show(t('gc.shop.terms.saved'));
+    },
+    onError: (error) => {
+      setProblem(giftCardProblem(error, t));
+      void queryClient.invalidateQueries({ queryKey: shopKey });
+    },
+  });
+  return (
+    <div className="edsec" data-testid="gc-shop-terms" style={{ marginTop: 14 }}>
+      <div className="field">
+        <label htmlFor={`${id}-extra`}>{t('gc.shop.terms.extra')}</label>
+        <textarea
+          id={`${id}-extra`}
+          rows={4}
+          maxLength={GIFT_CARD_SHOP.termsExtraMax}
+          value={extra}
+          disabled={readOnly}
+          aria-describedby={`${id}-hint`}
+          onChange={(e) => setExtra(e.target.value)}
+        />
+        <span id={`${id}-hint`} className="hint">
+          {t('gc.shop.terms.hint', { max: GIFT_CARD_SHOP.termsExtraMax })}
+        </span>
+      </div>
+      <p className="t-sm ink3" style={{ margin: '8px 0 0' }}>
+        {t('gc.shop.terms.preview')}
+      </p>
+      <GiftCardTerms lines={lines} extra={text} className="gc-terms-preview" />
+      {problem ? (
+        <p className="field-error" role="alert">
+          {problem}
+        </p>
+      ) : null}
+      {readOnly ? null : (
+        <div className="rowflex" style={{ marginTop: 10 }}>
+          <button
+            type="button"
+            className="btn-secondary"
+            disabled={save.isPending || text === (settings.termsExtra ?? null)}
+            onClick={() => save.mutate()}
+          >
+            {t('gc.shop.terms.save')}
+          </button>
+        </div>
       )}
     </div>
   );
@@ -580,6 +678,8 @@ export function ProductEditor({
  * The voucher image (DR-171 e): one of the location's widget images, or a new
  * upload through the same flow as the widget editor (scanned before guests
  * see it). Only for a location's own products; head office has no images.
+ * Read and uploaded through the gift card image routes, so `giftcard.manage`
+ * is enough — no `settings.modify` (DR-174 a).
  */
 function ProductImageField({
   value,
@@ -591,7 +691,7 @@ function ProductImageField({
   disabled: boolean;
 }) {
   const { t } = useTranslation();
-  const assets = useWidgetAssets();
+  const assets = useWidgetAssets('giftCard');
   const choices = (assets.query.data?.items ?? []).filter((a) => a.scanStatus === 'clean' && a.id !== value);
   return (
     <>

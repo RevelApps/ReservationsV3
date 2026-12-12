@@ -6,7 +6,7 @@
  *   POST /public/shop/:slug/orders                  a new order; the price comes from the product
  *   GET  /public/shop/:slug/orders/:token           the return page's status
  *   POST /public/shop/:slug/orders/:token/simulate  the test checkout: paid → a card is issued
- *   GET/PUT /orgs/:o/locations/:l/gift-card-shop    the staff switch
+ *   GET/PUT /orgs/:o/locations/:l/gift-card-shop    the staff switch and the own terms text (DR-174 e)
  *
  * A paid order issues a card with paymentMethod `online`, which then shows in
  * the staff list. The refund of such a card lives with the other card actions
@@ -28,7 +28,7 @@ import {
 } from '@guestit/contracts';
 import { type Answer, type Ctx, error, ok, route, SEG, type Route } from '../router';
 import { persisted } from '../store';
-import { cardStatus, issueOnlineCard, shopProductsAt } from './gift-cards';
+import { cardStatus, issueOnlineCard, shopProductsAt, voucherTerms } from './gift-cards';
 import { LOC_AMERSFOORT, LOC_UTRECHT, nowIso, SLUG_AMERSFOORT, SLUG_UTRECHT } from './ids';
 
 interface Order {
@@ -51,7 +51,7 @@ interface Order {
 
 interface ShopState {
   /** The staff switch per location (version 0 = never saved). */
-  switches: Record<string, { enabled: boolean; version: number }>;
+  switches: Record<string, { enabled: boolean; version: number; termsExtra?: string | null }>;
   orders: Order[];
   /** Idempotency-Key → order token: a repeated Pay answers the same order. */
   keys: Record<string, string>;
@@ -59,7 +59,7 @@ interface ShopState {
 
 const state = persisted<ShopState>('shop', () => ({
   switches: {
-    [LOC_UTRECHT]: { enabled: true, version: 1 },
+    [LOC_UTRECHT]: { enabled: true, version: 1, termsExtra: 'Niet inwisselbaar voor contant geld.' },
     [LOC_AMERSFOORT]: { enabled: true, version: 1 },
   },
   orders: [],
@@ -110,6 +110,7 @@ function publicShop(ctx: Ctx): Answer {
     language: 'nl',
     withdrawalDays: GIFT_CARD_SHOP.withdrawalDays,
     products: open ? shopProductsAt(locationId).map(shopProduct) : [],
+    termsExtra: termsOf(locationId),
   });
 }
 
@@ -225,6 +226,10 @@ function simulate(ctx: Ctx): Answer {
   return ok(publicOrder(order));
 }
 
+/** The location's own terms text (DR-174 e); older saved demo state has none. */
+const termsOf = (locationId: string) => state.switches[locationId]?.termsExtra ?? null;
+voucherTerms.extraOf = termsOf;
+
 function settings(locationId: string) {
   const own = state.switches[locationId] ?? { enabled: false, version: 0 };
   return {
@@ -234,6 +239,7 @@ function settings(locationId: string) {
     provider: 'simulated' as const,
     simulated: true,
     shopUrl: `${location.origin}/shop/${slugOf(locationId)}`,
+    termsExtra: termsOf(locationId),
   };
 }
 
@@ -263,7 +269,14 @@ export const shopRoutes: Route[] = [
       if (!parsed.success) return validation(parsed.error.issues);
       const own = state.switches[locationId] ?? { enabled: false, version: 0 };
       if (parsed.data.version !== own.version) return error(409, 'STALE_VERSION');
-      state.switches[locationId] = { enabled: parsed.data.enabled, version: own.version + 1 };
+      // Left out = unchanged; trimmed, empty is none (the backend's termsExtraOf).
+      const text =
+        parsed.data.termsExtra === undefined ? (own.termsExtra ?? null) : (parsed.data.termsExtra?.trim() ?? '');
+      state.switches[locationId] = {
+        enabled: parsed.data.enabled,
+        version: own.version + 1,
+        termsExtra: text === null || text === '' ? null : text,
+      };
       return ok(settings(locationId));
     },
     GiftCardShopSettings,

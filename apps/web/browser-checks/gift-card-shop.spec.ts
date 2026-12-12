@@ -90,6 +90,8 @@ const shop = {
       messageEnabled: false,
     },
   ],
+  // DR-174 (e): the location's own text after the generated terms.
+  termsExtra: 'Niet inwisselbaar voor contant geld. Bij verlies of diefstal kunnen we de bon niet vervangen.',
 };
 const order = (status: string) => ({
   status,
@@ -147,6 +149,8 @@ for (const width of [390, 768]) {
     await page.getByLabel('Je e-mailadres').fill('anna@example.test');
     await page.getByLabel('Voor wie (optioneel)').fill('Sanne Vermeer');
     await page.getByLabel('Persoonlijke boodschap (optioneel)').fill('Gefeliciteerd!');
+    await expect(page.getByTestId('gc-terms').getByText('Geldig tot 12 maanden na aankoop.')).toBeVisible();
+    await expect(page.getByTestId('gc-terms-extra')).toContainText('Niet inwisselbaar voor contant geld.');
     await page.getByRole('checkbox', { name: /Ik ga akkoord met de voorwaarden/ }).check();
     await noSidewaysScroll(page);
     await page.screenshot({ path: `${shots}/shop-${width}.png`, fullPage: true });

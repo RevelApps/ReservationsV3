@@ -3128,3 +3128,24 @@ button.svc:hover {
   flex-direction: row;
   align-items: center;
 }
+/* FEAT-025 (DR-174 e): the preview of the shop terms in the Webshop card. */
+.gc-terms-preview {
+  margin-top: 8px;
+  padding: 12px 14px;
+  border: 1px solid var(--hairline);
+  border-radius: 8px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.gc-terms-preview .gc-terms-title {
+  font-size: 14px;
+  margin: 0 0 6px;
+}
+.gc-terms-preview .gc-terms-list {
+  margin: 0;
+  padding-left: 18px;
+}
+.gc-terms-preview .gc-terms-extra {
+  margin: 8px 0 0;
+  white-space: pre-line;
+}

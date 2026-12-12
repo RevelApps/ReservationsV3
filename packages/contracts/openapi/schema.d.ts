@@ -3006,6 +3006,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/orgs/{orgId}/locations/{locationId}/gift-card-images": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The location’s widget images for the voucher design of a gift card product (giftcard.manage; DR-174 a): the same list as widget-assets, without the widget editor’s settings.modify. */
+        get: operations["listGiftCardImages"];
+        put?: never;
+        /** Upload an image for a gift card product’s voucher design (giftcard.manage; DR-174 a). Stored as a widget image of the location, with the same rules as widget-assets: JPEG, PNG or WebP of at most 10 MB, detected by content, metadata removed, quarantined until the malware scan; the same bytes again answer 200 with `duplicate`. Audited widget.image_uploaded. */
+        post: operations["uploadGiftCardImage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/locations/{locationId}/gift-card-images/{assetId}/content": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A clean widget image for the gift card product editor (giftcard.manage; DR-174 a); private, no-store, nosniff, sandboxed. */
+        get: operations["getGiftCardImageContent"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/orgs/{orgId}/locations/{locationId}/widget-embed": {
         parameters: {
             query?: never;
@@ -4200,7 +4235,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The public voucher page: product, balance and expiry; never the code or the buyer. */
+        /** The public voucher page: product, balance and expiry, and what the page needs for the generated terms plus the selling location’s own terms text (DR-174 e); never the code or the buyer. */
         get: operations["getPublicVoucher"];
         put?: never;
         post?: never;
@@ -4302,7 +4337,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The location’s shop: whether it is open and the products on sale (its own active products and the shared ones) with their amounts. Closed — switched off, not live, no provider, no code key, or a restaurant that takes no online sales — answers `open: false` and no products. */
+        /** The location’s shop: whether it is open and the products on sale (its own active products and the shared ones) with their amounts. Closed — switched off, not live, no provider, no code key, or a restaurant that takes no online sales — answers `open: false` and no products. `termsExtra` is the location’s own text after the terms the page generates from the products (DR-174 e). */
         get: operations["getPublicGiftCardShop"];
         put?: never;
         post?: never;
@@ -4389,7 +4424,7 @@ export interface paths {
         };
         /** The location’s online shop switch, and whether the platform can take online sales at all (giftcard.read). */
         get: operations["getGiftCardShopSettings"];
-        /** Switches the location’s online shop on or off (giftcard.manage), version-checked (0 = never saved). Guests can buy only while the platform is available too. Audited gift_card_shop.update. */
+        /** Switches the location’s online shop on or off and sets its own terms text (giftcard.manage), version-checked (0 = never saved). `termsExtra` is added after the generated terms (DR-174 e): trimmed, empty or null = none, left out = unchanged, at most 2000 characters. Guests can buy only while the platform is available too. Audited gift_card_shop.update. */
         put: operations["updateGiftCardShopSettings"];
         post?: never;
         delete?: never;
@@ -12867,6 +12902,10 @@ export interface components {
             bookingUrl: string | null;
             designColour: string | null;
             hasImage: boolean;
+            validityMonths: number | null;
+            shared: boolean;
+            paidOnline: boolean;
+            termsExtra: string | null;
         };
         GiftCardClaim: {
             /** Format: uuid */
@@ -12993,6 +13032,7 @@ export interface components {
                 designColour: string | null;
                 shared: boolean;
             }[];
+            termsExtra: string | null;
         };
         CreateGiftCardOrderRequest: {
             /** Format: uuid */
@@ -13039,10 +13079,12 @@ export interface components {
             provider: ("simulated" | "paynl") | null;
             simulated: boolean;
             shopUrl: string | null;
+            termsExtra: string | null;
         };
         UpdateGiftCardShopRequest: {
             enabled: boolean;
             version: number;
+            termsExtra?: string | null;
         };
         RefundGiftCardRequest: {
             reason: string;
@@ -29627,6 +29669,263 @@ export interface operations {
         };
     };
     getWidgetAssetContent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orgId: components["parameters"]["OrgId"];
+                locationId: components["parameters"]["LocationId"];
+                assetId: components["parameters"]["WidgetAssetId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The image */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": string;
+                    "image/png": string;
+                    "image/webp": string;
+                };
+            };
+            /** @description No valid session (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description In scope, but without settings.modify (FORBIDDEN) */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Location or image outside the caller’s scope, or unknown (NOT_FOUND) */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not (yet) clean: ATTACHMENT_SCANNING while it is checked, ATTACHMENT_BLOCKED when refused */
+            409: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    listGiftCardImages: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orgId: components["parameters"]["OrgId"];
+                locationId: components["parameters"]["LocationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The images */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WidgetAssetList"];
+                };
+            };
+            /** @description No valid session (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description In scope, but without settings.modify (FORBIDDEN) */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Location or image outside the caller’s scope, or unknown (NOT_FOUND) */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    uploadGiftCardImage: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every mutation (400 IDEMPOTENCY_KEY_REQUIRED without it). Since block B15 the first successful answer is stored for 24 hours per caller and key and replayed (header Idempotent-Replayed: true); the same key with another request is 409 IDEMPOTENCY_MISMATCH, a repeat while the first runs 409 IDEMPOTENCY_IN_PROGRESS. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /** @description CSRF token of the session (from the last SessionResponse or the __Host-guestit_csrf cookie). 403 CSRF_INVALID without it. */
+                "X-CSRF-Token": components["parameters"]["CsrfToken"];
+            };
+            path: {
+                orgId: components["parameters"]["OrgId"];
+                locationId: components["parameters"]["LocationId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/octet-stream": string;
+                "image/jpeg": string;
+                "image/png": string;
+                "image/webp": string;
+            };
+        };
+        responses: {
+            /** @description The location already has this image (duplicate) */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WidgetAssetUploadResult"];
+                };
+            };
+            /** @description Uploaded; quarantined until the scan */
+            201: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WidgetAssetUploadResult"];
+                };
+            };
+            /** @description Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED) */
+            400: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description No valid session (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description FORBIDDEN or CSRF_INVALID */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Location or image outside the caller’s scope, or unknown (NOT_FOUND) */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS */
+            409: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Over 10 MB (ATTACHMENT_TOO_LARGE) */
+            413: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not a JPEG, PNG or WebP (WIDGET_IMAGE_TYPE) */
+            415: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description ATTACHMENT_EMPTY, ATTACHMENT_MALFORMED, WIDGET_IMAGE_LIMIT (200 images) */
+            422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Storage is not configured (ATTACHMENTS_UNAVAILABLE) */
+            503: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    getGiftCardImageContent: {
         parameters: {
             query?: never;
             header?: never;

@@ -4528,7 +4528,7 @@
       "messageHint": "Komt op de bon. Hoogstens 500 tekens.",
       "language": "Taal van de bon",
       "total": "Te betalen",
-      "terms": "Ik ga akkoord met de voorwaarden. Een ongebruikte bon kan ik binnen {days, plural, one {# dag} other {# dagen}} na de aankoop laten terugbetalen.",
+      "terms": "Ik ga akkoord met de voorwaarden hierboven.",
       "termsRequired": "Ga akkoord met de voorwaarden om te betalen.",
       "mailNote": "Na de betaling sturen we de bon per e-mail.",
       "pay": "Betalen",
@@ -5223,7 +5223,7 @@
       },
       "shared": "alle vestigingen",
       "packages": "Arrangementen geboekt via de website: {booked} · ingewisseld: {redeemed}",
-      "vat": "Btw wordt hier niet berekend. De cijfers tonen verkoop en inwisseling, zodat je boekhouder de btw kan verwerken.",
+      "vat": "Btw wordt hier niet berekend. Een cadeaubon is een betaalmiddel: bij de verkoop geen btw, de btw valt bij het inwisselen op de gewone omzet. Voor arrangementen: vraag het je boekhouder.",
       "csv": {
         "currency": "Valuta",
         "soldCards": "Verkochte cadeaubonnen",
@@ -6147,7 +6147,14 @@
       "copy": "Kopieer link",
       "copied": "De link is gekopieerd.",
       "copyFailed": "Kopiëren lukte niet. Selecteer de link en kopieer hem zelf.",
-      "noLink": "De link verschijnt zodra het publieke adres is ingesteld."
+      "noLink": "De link verschijnt zodra het publieke adres is ingesteld.",
+      "terms": {
+        "extra": "Aanvullende voorwaarden",
+        "hint": "Komt na de voorwaarden die Guestit uit je instellingen maakt (geldigheid, bedenktijd, gebruik en arrangementen). Die kun je niet weghalen. Hoogstens {max} tekens.",
+        "preview": "Zo zien gasten de voorwaarden in de webshop:",
+        "save": "Voorwaarden opslaan",
+        "saved": "De voorwaarden zijn opgeslagen."
+      }
     },
     "refund": {
       "title": "Terugbetalen",
@@ -6156,5 +6163,20 @@
       "submit": "Terugbetalen",
       "done": "De bon is terugbetaald en geannuleerd."
     }
+  },
+  "giftCardTerms": {
+    "title": "Voorwaarden",
+    "validity": "{count, plural, one {Geldig tot # maand na aankoop.} other {Geldig tot # maanden na aankoop.}}",
+    "validityProduct": "{name}: {count, plural, one {geldig tot # maand na aankoop.} other {geldig tot # maanden na aankoop.}}",
+    "validityNone": "Geldig zonder einddatum.",
+    "validityNoneProduct": "{name}: geldig zonder einddatum.",
+    "whereHere": "Te gebruiken bij {restaurant}.",
+    "whereAll": "Te gebruiken in al onze vestigingen.",
+    "whereMixed": "{names}: te gebruiken in al onze vestigingen. De andere bonnen alleen bij {restaurant}.",
+    "partial": "Je hoeft de cadeaubon niet in één keer te gebruiken: het resterende saldo blijft op de bon staan.",
+    "package": "{name}: {count, plural, one {voor # persoon} other {voor # personen}}. Reserveer vooraf een tafel met de code op de bon.",
+    "packageNoGuests": "{name}: reserveer vooraf een tafel met de code op de bon.",
+    "email": "De bon wordt na de betaling per e-mail verstuurd.",
+    "withdrawal": "Een online gekochte bon die je nog niet hebt gebruikt, kun je binnen {days, plural, one {# dag} other {# dagen}} na de aankoop kosteloos laten terugbetalen."
   }
 }

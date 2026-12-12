@@ -113,7 +113,8 @@ of an import need `import.execute`; a commit that carries out a merge planned
 in the dry run needs `guest.merge` as well (otherwise `403`, nothing starts).
 The rollback needs a reason and reverts only what no person changed since the
 import (ADR 0006).
-*Since FEAT-025 P2 (ADR 0020, Proposed):* the location's online shop switch is
+*Since FEAT-025 P2 (ADR 0020, accepted in principle, DR-174 f):* the location's online shop switch
+and its own terms text (DR-174 e) are
 read with `giftcard.read` and changed with `giftcard.manage`; refunding a card
 bought online is `giftcard.adjust` (like a cancellation). No new permission. The
 public shop routes and the payment provider's exchange call need no session;
@@ -132,6 +133,13 @@ cancels or corrects later; `giftcard.manage` sets up the products. Guestit
 roles only read: selling and redeeming are the restaurant's own acts. The
 code of a card is never shown again after the sale, never logged and never
 part of a URL.
+*Since FEAT-025 voucher images (register DR-174 a):* the gift card product
+editor lists, uploads and shows the location's images through
+`/orgs/:o/locations/:l/gift-card-images` with `giftcard.manage`; the widget
+editor's own image routes (`widget-assets`) keep `settings.modify`, which is not
+widened. Both reach the same image store, so a gift card manager can add an image
+that the widget editor can then choose; the standard roles hold both permissions
+alike, so the split matters only for per-person overrides (FEAT-015).
 *Since FEAT-025 shared products (register DR-171 d):* the products shared with
 every location (`GET · POST /orgs/:o/gift-card-products`, `PUT …/:productId`,
 `POST …/:productId/archive`) need `giftcard.manage` held for the whole

@@ -4528,7 +4528,7 @@
       "messageHint": "Steht auf dem Gutschein. Höchstens 500 Zeichen.",
       "language": "Sprache des Gutscheins",
       "total": "Zu bezahlen",
-      "terms": "Ich akzeptiere die Bedingungen. Einen unbenutzten Gutschein kann ich innerhalb von {days, plural, one {# Tag} other {# Tagen}} nach dem Kauf erstatten lassen.",
+      "terms": "Ich akzeptiere die obigen Bedingungen.",
       "termsRequired": "Akzeptiere die Bedingungen, um zu bezahlen.",
       "mailNote": "Nach der Zahlung schicken wir den Gutschein per E-Mail.",
       "pay": "Bezahlen",
@@ -5223,7 +5223,7 @@
       },
       "shared": "alle Standorte",
       "packages": "Online gebuchte Arrangements: {booked} · eingelöst: {redeemed}",
-      "vat": "Die Mehrwertsteuer wird hier nicht berechnet. Die Zahlen zeigen Verkauf und Einlösung, damit Ihre Buchhaltung die Mehrwertsteuer verbuchen kann.",
+      "vat": "Die Mehrwertsteuer wird hier nicht berechnet. Ein Geschenkgutschein ist ein Zahlungsmittel: Beim Verkauf fällt keine Mehrwertsteuer an, sie fällt beim Einlösen auf den normalen Umsatz an. Für Arrangements fragen Sie Ihre Buchhaltung.",
       "csv": {
         "currency": "Währung",
         "soldCards": "Verkaufte Gutscheine",
@@ -6147,7 +6147,14 @@
       "copy": "Link kopieren",
       "copied": "Der Link wurde kopiert.",
       "copyFailed": "Kopieren hat nicht geklappt. Markiere den Link und kopiere ihn selbst.",
-      "noLink": "Der Link erscheint, sobald die öffentliche Adresse eingerichtet ist."
+      "noLink": "Der Link erscheint, sobald die öffentliche Adresse eingerichtet ist.",
+      "terms": {
+        "extra": "Zusätzliche Bedingungen",
+        "hint": "Erscheint nach den Bedingungen, die Guestit aus Ihren Einstellungen erstellt (Gültigkeit, Widerrufsfrist, Einlösung und Arrangements); diese können nicht entfernt werden. Höchstens {max} Zeichen.",
+        "preview": "So sehen Gäste die Bedingungen im Webshop:",
+        "save": "Bedingungen speichern",
+        "saved": "Die Bedingungen wurden gespeichert."
+      }
     },
     "refund": {
       "title": "Erstatten",
@@ -6156,5 +6163,20 @@
       "submit": "Erstatten",
       "done": "Der Gutschein wurde erstattet und storniert."
     }
+  },
+  "giftCardTerms": {
+    "title": "Bedingungen",
+    "validity": "{count, plural, one {Gültig bis # Monat nach dem Kauf.} other {Gültig bis # Monate nach dem Kauf.}}",
+    "validityProduct": "{name}: {count, plural, one {gültig bis # Monat nach dem Kauf.} other {gültig bis # Monate nach dem Kauf.}}",
+    "validityNone": "Ohne Enddatum gültig.",
+    "validityNoneProduct": "{name}: ohne Enddatum gültig.",
+    "whereHere": "Einlösbar bei {restaurant}.",
+    "whereAll": "Einlösbar in allen unseren Standorten.",
+    "whereMixed": "{names}: einlösbar in allen unseren Standorten. Die anderen Gutscheine nur bei {restaurant}.",
+    "partial": "Sie müssen den Geschenkgutschein nicht auf einmal einlösen: Das Restguthaben bleibt auf dem Gutschein.",
+    "package": "{name}: {count, plural, one {für # Person} other {für # Personen}}. Reservieren Sie vorab einen Tisch mit dem Code auf dem Gutschein.",
+    "packageNoGuests": "{name}: Reservieren Sie vorab einen Tisch mit dem Code auf dem Gutschein.",
+    "email": "Der Gutschein wird nach der Zahlung per E-Mail verschickt.",
+    "withdrawal": "Einen online gekauften, unbenutzten Gutschein können Sie innerhalb von {days, plural, one {# Tag} other {# Tagen}} nach dem Kauf kostenlos erstatten lassen."
   }
 }

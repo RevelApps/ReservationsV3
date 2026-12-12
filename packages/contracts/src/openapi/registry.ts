@@ -5419,6 +5419,63 @@ function registerWidgetAssetsAndEmbed(registry: OpenAPIRegistry): void {
       409: err('Not (yet) clean: ATTACHMENT_SCANNING while it is checked, ATTACHMENT_BLOCKED when refused'),
     } as never,
   });
+  // The same image store for the gift card product editor (FEAT-025, DR-174 a): giftcard.manage, not settings.modify.
+  registry.registerPath({
+    method: 'get',
+    path: `${base}/gift-card-images`,
+    operationId: 'listGiftCardImages',
+    tags: ['gift-cards'],
+    summary:
+      'The location’s widget images for the voucher design of a gift card product (giftcard.manage; DR-174 a): ' +
+      'the same list as widget-assets, without the widget editor’s settings.modify.',
+    security,
+    parameters: params('OrgId', 'LocationId'),
+    responses: { 200: withRequestId('The images', 'WidgetAssetList'), ...read } as never,
+  });
+  registry.registerPath({
+    method: 'post',
+    path: `${base}/gift-card-images`,
+    operationId: 'uploadGiftCardImage',
+    tags: ['gift-cards'],
+    summary:
+      'Upload an image for a gift card product’s voucher design (giftcard.manage; DR-174 a). Stored as a ' +
+      'widget image of the location, with the same rules as widget-assets: JPEG, PNG or WebP of at most ' +
+      '10 MB, detected by content, metadata removed, quarantined until the malware scan; the same bytes again ' +
+      'answer 200 with `duplicate`. Audited widget.image_uploaded.',
+    security,
+    parameters: params('OrgId', 'LocationId', 'IdempotencyKey', 'CsrfToken'),
+    request: {
+      body: { required: true, content: { 'application/octet-stream': binary, ...image } } as never,
+    },
+    responses: {
+      201: withRequestId('Uploaded; quarantined until the scan', 'WidgetAssetUploadResult'),
+      200: withRequestId('The location already has this image (duplicate)', 'WidgetAssetUploadResult'),
+      ...read,
+      400: err('Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED)'),
+      403: err('FORBIDDEN or CSRF_INVALID'),
+      409: err('IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS'),
+      413: err('Over 10 MB (ATTACHMENT_TOO_LARGE)'),
+      415: err('Not a JPEG, PNG or WebP (WIDGET_IMAGE_TYPE)'),
+      422: err('ATTACHMENT_EMPTY, ATTACHMENT_MALFORMED, WIDGET_IMAGE_LIMIT (200 images)'),
+      503: err('Storage is not configured (ATTACHMENTS_UNAVAILABLE)'),
+    } as never,
+  });
+  registry.registerPath({
+    method: 'get',
+    path: `${base}/gift-card-images/{assetId}/content`,
+    operationId: 'getGiftCardImageContent',
+    tags: ['gift-cards'],
+    summary:
+      'A clean widget image for the gift card product editor (giftcard.manage; DR-174 a); private, no-store, ' +
+      'nosniff, sandboxed.',
+    security,
+    parameters: params('OrgId', 'LocationId', 'WidgetAssetId'),
+    responses: {
+      200: file('The image'),
+      ...read,
+      409: err('Not (yet) clean: ATTACHMENT_SCANNING while it is checked, ATTACHMENT_BLOCKED when refused'),
+    } as never,
+  });
   registry.registerPath({
     method: 'get',
     path: `${base}/widget-embed`,
@@ -6211,7 +6268,9 @@ function registerGiftCards(registry: OpenAPIRegistry): void {
     path: '/public/vouchers/{token}',
     operationId: 'getPublicVoucher',
     tags: ['public'],
-    summary: 'The public voucher page: product, balance and expiry; never the code or the buyer.',
+    summary:
+      'The public voucher page: product, balance and expiry, and what the page needs for the generated terms ' +
+      'plus the selling location’s own terms text (DR-174 e); never the code or the buyer.',
     parameters: params('VoucherToken'),
     responses: { 200: withRequestId('The voucher', 'PublicVoucher'), ...voucher } as never,
   });
@@ -6352,7 +6411,8 @@ function registerGiftCardShop(registry: OpenAPIRegistry): void {
     summary:
       'The location’s shop: whether it is open and the products on sale (its own active products and the ' +
       'shared ones) with their amounts. Closed — switched off, not live, no provider, no code key, or a ' +
-      'restaurant that takes no online sales — answers `open: false` and no products.',
+      'restaurant that takes no online sales — answers `open: false` and no products. `termsExtra` is the ' +
+      'location’s own text after the terms the page generates from the products (DR-174 e).',
     parameters: params('PublicSlug'),
     responses: {
       200: withRequestId('The shop', 'PublicShop'),
@@ -6482,8 +6542,10 @@ function registerGiftCardShop(registry: OpenAPIRegistry): void {
     operationId: 'updateGiftCardShopSettings',
     tags,
     summary:
-      'Switches the location’s online shop on or off (giftcard.manage), version-checked (0 = never saved). ' +
-      'Guests can buy only while the platform is available too. Audited gift_card_shop.update.',
+      'Switches the location’s online shop on or off and sets its own terms text (giftcard.manage), ' +
+      'version-checked (0 = never saved). `termsExtra` is added after the generated terms (DR-174 e): trimmed, ' +
+      'empty or null = none, left out = unchanged, at most 2000 characters. Guests can buy only while the ' +
+      'platform is available too. Audited gift_card_shop.update.',
     security,
     parameters: params('OrgId', 'LocationId', 'IdempotencyKey', 'CsrfToken'),
     request: { body: { required: true, content: json('UpdateGiftCardShopRequest') } as never },

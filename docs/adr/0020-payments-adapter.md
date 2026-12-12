@@ -1,8 +1,9 @@
 # 0020 — Payments adapter for gift card sales (FEAT-025 P2)
 
 - **Status:** Accepted (in principle, product owner 2026-12-12, register DR-174 f). The shop stays off in
-  production until the open items of DR-174 (g) are settled — a PAY. merchant or service id per restaurant
-  under the Guestit partner account, and who bears the €0.29 per transaction and any Guestit fee — and
+  production until the open items of DR-174 (g) are settled — whether the partner API token may create
+  orders on each restaurant's own sales location (sub-merchant, SL code; to be confirmed with PAY. support)
+  and any Guestit fee (O6); the restaurant bears the €0.29 per transaction — and
   `GIFT_CARD_SHOP_LIVE=true` is set
 - **Date:** 2026-12-11 (proposed), 2026-12-12 (accepted)
 - **Owner:** product owner
@@ -103,8 +104,9 @@ ends it.
 ready for deposits later (the post-launch item of decision B19) and for a second provider.
 **Negative or cost:** a payments module to secure and test; a PAY. merchant
 account, keys and a reachable exchange address per environment; the VAT on
-packages (O4), the Guestit fee (DR-164) and the per-restaurant PAY. merchant
-or service id with the bearer of the €0.29 transaction cost (DR-174 g) are
+packages (O4), the Guestit fee (DR-164) and orders on each restaurant's own
+PAY. sales location under the partner account (DR-174 g; the restaurant bears
+the €0.29 transaction cost, and PAY.'s refund API is the next step) are
 still open and must be settled before the first live sale (the VAT on gift
 cards was answered in DR-174 d: none at the sale, VAT at redemption). The provider's refund is asked inside the
 database transaction: if the refund succeeds and the commit then fails, the
