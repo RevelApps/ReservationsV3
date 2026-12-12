@@ -22,7 +22,7 @@ its own** next to reservations, without rebuilding anything that exists.
 | O1 menu name | **One menu item "Cadeaubonnen" with two tabs**: Cadeaubonnen and Arrangementen |
 | O2 payment provider for P2 | **PAY.** — the P2 payments adapter is built for PAY. first (provider-neutral interface, one implementation) |
 | O3 validity | **Set by the location** per product: a required field without a preset value (no system default of 24 months); the legal check of DR-09 still applies before the first sale |
-| O4 VAT | **Open** — to confirm with an accountant; does not block building P1 |
+| O4 VAT | **Gift cards answered 2026-12-12 (DR-174 d):** a gift card is a means of payment — no VAT at the sale (0 %), VAT falls on the normal revenue at redemption. **Packages still open:** a package for one specific menu may be a single-purpose voucher with VAT at the sale; the accountant confirms. Guestit computes no VAT |
 | O5 packages without buying | **No** — a package is always bought first; booking without paying stays an offer (SET-004) |
 | O6 Guestit fee on sales | **Open** — commercial decision; does not block building P1 |
 
@@ -159,6 +159,11 @@ at sale. A package with fixed contents at known VAT rates can be a
 kind and the VAT split of a package; it does not file VAT. The report shows
 sales and redemptions so the bookkeeper can account for them.
 
+*Product owner, 2026-12-12 (DR-174 d):* a gift card is a means of payment —
+no VAT at the sale (0 %), VAT falls on the normal revenue when it is redeemed.
+The report's note says so. Packages are not covered: VAT on packages stays
+open under O4 until the accountant confirms.
+
 ## 4. Screens
 
 | Where | What |
@@ -237,7 +242,8 @@ assignment path or the existing offers (SET-004) and Booking Experiences
 - **O3** Default validity: 24 months proposed; legal check on Dutch rules for
   voucher expiry (register DR-09 legal review).
 - **O4** VAT treatment of value cards and packages: confirm with an
-  accountant (§ 3.6).
+  accountant (§ 3.6). *Gift cards answered 2026-12-12 (DR-174 d): no VAT at
+  the sale, VAT at redemption. Packages still open.*
 - **O5** Should packages be bookable without buying first (pay at the
   restaurant)? That is an offer (SET-004), not a voucher — proposed: no.
 - **O6** Guestit fee on gift card sales (Zenchef charges none on sales but

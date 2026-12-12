@@ -44,4 +44,4 @@ consequences for other modules.
 | 0017 | Public tenant provisioning (self-registration) | Accepted |
 | 0018 | File storage and malware scanning (block B30) | Accepted |
 | 0019 | Jobs processed by the api process (block B25; review #4) | Accepted |
-| 0020 | Payments adapter for gift card sales (FEAT-025 P2; lifts B19 for gift card sales only) | Proposed |
+| 0020 | Payments adapter for gift card sales (FEAT-025 P2; lifts B19 for gift card sales only) | Accepted (in principle, DR-174; the shop stays off in production until DR-174 g is settled) |

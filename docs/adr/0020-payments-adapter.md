@@ -1,7 +1,10 @@
 # 0020 — Payments adapter for gift card sales (FEAT-025 P2)
 
-- **Status:** Proposed
-- **Date:** 2026-12-11
+- **Status:** Accepted (in principle, product owner 2026-12-12, register DR-174 f). The shop stays off in
+  production until the open items of DR-174 (g) are settled — a PAY. merchant or service id per restaurant
+  under the Guestit partner account, and who bears the €0.29 per transaction and any Guestit fee — and
+  `GIFT_CARD_SHOP_LIVE=true` is set
+- **Date:** 2026-12-11 (proposed), 2026-12-12 (accepted)
 - **Owner:** product owner
 - **Affects:** FEAT-025 P2 (online shop); modules `gift-cards`, new `payments` and `gift-card-shop`; jobs `gift_card_order.sweep` and `gift_card_order.settle`; decision B19
 
@@ -99,9 +102,11 @@ ends it.
 **Positive:** guests buy and receive vouchers without staff; the adapter is
 ready for deposits later (the post-launch item of decision B19) and for a second provider.
 **Negative or cost:** a payments module to secure and test; a PAY. merchant
-account, keys and a reachable exchange address per environment; VAT on
-vouchers and the Guestit fee (DR-164) are still open and must be settled
-before the first live sale. The provider's refund is asked inside the
+account, keys and a reachable exchange address per environment; the VAT on
+packages (O4), the Guestit fee (DR-164) and the per-restaurant PAY. merchant
+or service id with the bearer of the €0.29 transaction cost (DR-174 g) are
+still open and must be settled before the first live sale (the VAT on gift
+cards was answered in DR-174 d: none at the sale, VAT at redemption). The provider's refund is asked inside the
 database transaction: if the refund succeeds and the commit then fails, the
 money is back but the card is still active — staff see the card unchanged and
 cancel it by hand (logged). With PAY. this cannot happen yet, because its

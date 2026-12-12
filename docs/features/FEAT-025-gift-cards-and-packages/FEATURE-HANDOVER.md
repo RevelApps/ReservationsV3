@@ -6,7 +6,7 @@
 
 | | |
 |---|---|
-| Specification status | **Approved** — product owner 2026-12-10 (O1, O2 PAY., O3 set by the location, O5 answered; O4 VAT and O6 fee open, not blocking) |
+| Specification status | **Approved** — product owner 2026-12-10 (O1, O2 PAY., O3 set by the location, O5 answered; O4 VAT and O6 fee open, not blocking). 2026-12-12 (DR-174): image access for `giftcard.manage`, the shop terms, ADR 0020 accepted in principle; O4 answered for gift cards (no VAT at the sale), still open for packages; the per-restaurant PAY. id and the €0.29 bearer open |
 | Handover status | Handed over 2026-12-10 (product owner in chat: "Ja, begin fase 1") |
 | Implementation status | P1 in progress (`feature/FEAT-025-gift-cards`): slice 1 (data, permissions, core API, tests) committed, not merged; integration suites not yet run; DR-168 resolved (code also stored encrypted); slice 2 (voucher e-mail, resend, PDF, public voucher API; DR-169) committed, not merged; slice 3 backend (package booking with a code, the gift card sweep: claims, expiry, reminder; DR-170 resolved, DR-142 kept: no gift card screens on a phone) committed, not merged; slice 3 staff screens (Gift cards list and totals, sell, redeem, card panel with corrections, Settings › Gift cards & packages, the reservation editor line) committed, not merged; slice 3 guest side (the code on the booking page, the public voucher page `/bon/<token>`) committed, not merged; DR-170 point 11 items committed, not merged: shared products and list tabs, voucher design, QR camera (DR-171 d–f), and item 12 gift card reports with the outstanding liability (DR-171 g; `GET …/reports/gift-cards` at location and organisation scope, a section in Reports and the HQ report). **P1 complete in code, not merged**. P2 (item 15) built against the simulated provider, committed, not merged, **not live** (ADR 0020 Proposed): backend (DR-171 h) and screens (DR-171 i). The integration, tenant-isolation, security and concurrency suites of FEAT-025 are written but NOT RUN (no PostgreSQL on the build machine) |
 | Register | DR-164 (scope, phasing and payments for P2) |
@@ -30,7 +30,7 @@
 | 12 | Gift card reports and outstanding liability | NEW | reporting module |
 | 13 | Permissions `giftcard.*` | NEW | FEAT-015 overrides apply |
 | 14 | Shared (organisation-wide) products | NEW | HQ inheritance as in `MULTI-TENANT-ARCHITECTURE.md` |
-| 15 | Online shop with payment | NEW — **P2**, built against the simulated provider, **not live** (ADR 0020 Proposed; no real payment can be taken) | DR-164 (b) provider, ADR 0020 "Payments adapter"; backend DR-171 (h), screens DR-171 (i): `/shop/:slug`, the return page `/shop/:slug/order/:token` with the simulated test checkout, the staff shop switch and the refund; live sale needs ADR 0020 accepted, a PAY. account and keys, and the VAT and fee decisions |
+| 15 | Online shop with payment | NEW — **P2**, built against the simulated provider, **not live** (ADR 0020 accepted in principle 2026-12-12, DR-174 f; no real payment can be taken) | DR-164 (b) provider, ADR 0020 "Payments adapter"; backend DR-171 (h), screens DR-171 (i): `/shop/:slug`, the return page `/shop/:slug/order/:token` with the simulated test checkout, the staff shop switch and the refund; live sale needs the per-restaurant PAY. merchant or service id and the bearer of the €0.29 per transaction (DR-174 g), keys, the VAT on packages (O4) and the fee decision (O6), then `GIFT_CARD_SHOP_LIVE=true` |
 | 16 | POS redemption | NEW — **P3**, blocked | FEAT-008 POS-facing API |
 | 17 | Capacity, table assignment, offers, Booking Experiences | UNCHANGED | read only |
 
@@ -53,4 +53,5 @@
 - **Money without payments**: P1 records "paid at the restaurant"; a sold card
   that was never paid is the restaurant's risk, shown in the audit.
 - **Legal and VAT**: validity and VAT treatment need confirmation (O3, O4)
-  before the first restaurant sells.
+  before the first restaurant sells. Gift cards answered 2026-12-12 (DR-174 d:
+  no VAT at the sale, VAT at redemption); packages still open.
