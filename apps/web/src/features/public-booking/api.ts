@@ -15,6 +15,7 @@ import {
   PublicGiftCardOrder,
   PublicLocation,
   PublicShop,
+  PublicUnsubscribe,
   PublicVoucher,
   type PublicReservationRequest,
   PublicReservationResult,
@@ -72,6 +73,18 @@ export const publicApi = {
     apiRequest('POST', book(slug, '/gift-card-check'), {
       body: { code },
       schema: PublicGiftCardCheck,
+      anonymous: true,
+    }),
+  /** FEAT-026: the unsubscribe page's state, by the token in the campaign e-mail's link. */
+  unsubscribeState: (token: string) =>
+    apiRequest('GET', `/public/unsubscribe/${encodeURIComponent(token)}`, {
+      schema: PublicUnsubscribe,
+      anonymous: true,
+    }),
+  /** FEAT-026: unsubscribe (the same route mail clients post to, RFC 8058); repeating it changes nothing. */
+  unsubscribe: (token: string) =>
+    apiRequest('POST', `/public/unsubscribe/${encodeURIComponent(token)}`, {
+      schema: PublicUnsubscribe,
       anonymous: true,
     }),
   /** FEAT-025 slice 2: the public voucher page's data, by the token in its link. */

@@ -16,12 +16,16 @@ const apiProxy: Record<string, ProxyOptions> = {
 };
 
 /**
- * Serves book.html for /book/*, /manage/*, /embed/* (FEAT-021), /bon/* and /shop/* (FEAT-025) in
+ * Serves book.html for /book/*, /manage/*, /embed/* (FEAT-021), /bon/*, /shop/* (FEAT-025) and /unsubscribe/* (FEAT-026) in
  * dev and preview, like the production web server (DR-30; ADR 0012).
  */
 function publicEntry(): Plugin {
   const rewrite = (req: { url?: string }, _res: unknown, next: () => void) => {
-    if (req.url && /^\/(book|manage|embed|bon|shop)(\/|$)/.test(req.url) && !req.url.split('?')[0]!.includes('.'))
+    if (
+      req.url &&
+      /^\/(book|manage|embed|bon|shop|unsubscribe)(\/|$)/.test(req.url) &&
+      !req.url.split('?')[0]!.includes('.')
+    )
       req.url = '/book.html';
     next();
   };
@@ -109,7 +113,7 @@ function previewSecurityHeaders(): Plugin {
         const path = (req as { originalUrl?: string }).originalUrl ?? req.url ?? '';
         const slug = /^\/embed\/([a-z0-9-]{1,63})(?:[/?#]|$)/.exec(path)?.[1];
         if (!path.startsWith('/embed/')) {
-          const page = /^\/(book|manage|bon|shop)\//.test(path) ? headers : staff;
+          const page = /^\/(book|manage|bon|shop|unsubscribe)\//.test(path) ? headers : staff;
           for (const [name, value] of page) res.setHeader(name, value);
           next();
           return;

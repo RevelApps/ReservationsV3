@@ -114,6 +114,9 @@ const DYNAMIC = [
   'settings.nav.messages',
   'settings.sub.emails',
   'settings.sub.messages',
+  // FEAT-026 (DR-175): Settings → Marketing sender.
+  'settings.nav.mkt',
+  'settings.sub.mkt',
   'res.editor.tab.messages',
   ...['reminderEnabled', 'cancellationEmailEnabled', 'waitlistOfferEmailEnabled', 'smsEnabled'].flatMap((k) => [
     `settings.emails.${k}.title`,

@@ -109,6 +109,15 @@ describe('marketing campaigns (FEAT-026 P1)', () => {
     expect(preview.html).toContain(`ref=campaign&amp;cid=${campaign.id}`);
     expect(preview.html).not.toContain('<script');
     expect(preview.sender.warning).toBe('no_reply');
+
+    // The composer's frame loads the same e-mail as a page of its own: sandboxed, no script, no-store.
+    const page = await r.admin.send('get', r.path(`/marketing/campaigns/${campaign.id}/preview/page?language=nl`));
+    expect(page.status).toBe(200);
+    expect(page.headers['content-type']).toContain('text/html');
+    expect(page.headers['content-security-policy']).toContain('sandbox');
+    expect(page.headers['content-security-policy']).toContain("frame-ancestors 'self'");
+    expect(page.headers['cache-control']).toBe('private, no-store');
+    expect(page.text).toContain(`ref=campaign&amp;cid=${campaign.id}`);
   });
 
   it('a test goes to the staff member’s own address, marked [TEST], and is not a recipient in the results', async () => {

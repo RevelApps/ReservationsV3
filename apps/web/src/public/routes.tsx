@@ -4,6 +4,7 @@ import { ReviewPage } from '../features/manage/ReviewPage';
 import { BookingPage, PublicNotFound } from '../features/public-booking/BookingPage';
 import { ShopOrderPage } from '../features/public-booking/ShopOrderPage';
 import { ShopPage } from '../features/public-booking/ShopPage';
+import { UnsubscribePage } from '../features/public-booking/UnsubscribePage';
 import { VoucherPage } from '../features/public-booking/VoucherPage';
 
 /** The routes of the public entry point (block B37; ADR 0012). */
@@ -19,5 +20,7 @@ export const publicRoutes: RouteObject[] = [
   // FEAT-025 P2 (ADR 0020, Proposed): the online shop and the return page the payment provider sends back to.
   { path: '/shop/:slug', element: <ShopPage /> },
   { path: '/shop/:slug/order/:token', element: <ShopOrderPage /> },
+  // FEAT-026 (DR-166): the unsubscribe link of every campaign e-mail; one click unsubscribes.
+  { path: '/unsubscribe/:token', element: <UnsubscribePage /> },
   { path: '*', element: <PublicNotFound /> },
 ];

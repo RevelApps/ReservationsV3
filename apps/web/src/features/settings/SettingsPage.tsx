@@ -22,6 +22,7 @@ import { useCanChangeHq, useFirstSection } from './queries';
 import { ALL_SECTIONS, type Section, type SectionKey } from './sections';
 import { StaffPanel } from './StaffPanel';
 import { TagsPanel } from './TagsPanel';
+import { MarketingSenderPanel } from './MarketingSenderPanel';
 import { MenusPanel } from './MenusPanel';
 import { ProductsPanel } from '../gift-cards/ProductsPanel';
 import { SetupPanel } from './SetupPanel';
@@ -156,6 +157,8 @@ function Screen({ section, readOnly }: { section: Section; readOnly: boolean }) 
       return <ImportPanel />;
     case 'staff':
       return <StaffPanel readOnly={readOnly} />;
+    case 'mkt':
+      return <MarketingSenderPanel readOnly={readOnly} />;
     case 'hq':
       return <HqPanel />;
   }

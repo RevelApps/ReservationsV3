@@ -2,6 +2,7 @@ import { TodayPage } from '../features/today/TodayPage';
 import { GuestsPage } from '../features/guests/GuestsPage';
 import { MessagesPage } from '../features/messages/MessagesPage';
 import { GiftCardsPage } from '../features/gift-cards/GiftCardsPage';
+import { MarketingPage } from '../features/marketing/MarketingPage';
 import { Navigate, Outlet, type RouteObject } from 'react-router';
 import { AccountPage } from '../features/account/AccountPage';
 import { AdminLayout } from '../features/admin/AdminLayout';
@@ -74,6 +75,8 @@ export const routes: RouteObject[] = [
           { path: 'messages', element: <MessagesPage /> },
           // FEAT-025 P1 slice 3b: gift cards and packages (giftcard.read).
           { path: 'gift-cards', element: <GiftCardsPage /> },
+          // FEAT-026 P1: campaigns, audiences (and automations with P3).
+          { path: 'marketing', element: <MarketingPage /> },
           { path: 'reservations', element: <BookingsRoute /> },
           { path: 'assign', element: <AssignPage /> },
           { path: 'floor', element: <FloorPage /> },

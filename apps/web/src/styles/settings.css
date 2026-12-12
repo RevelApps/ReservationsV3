@@ -3149,3 +3149,80 @@ button.svc:hover {
   margin: 8px 0 0;
   white-space: pre-line;
 }
+
+/* FEAT-026: marketing campaigns — the sender notice (DR-175), the composer and the results. */
+.alert.mkt-sender[data-warning='no_reply'] {
+  /* A caution, not an error: the staff theme's warning colours where they exist. */
+  background: var(--status-warning-bg, var(--caution-soft));
+  color: var(--status-warning-text, var(--caution-ink));
+}
+.mkt-sender p + p {
+  margin-top: 4px;
+}
+.mkt-thumb {
+  display: grid;
+  place-items: center;
+  width: 72px;
+  height: 48px;
+  padding: 0;
+  border-radius: 6px;
+  overflow: hidden;
+  background: var(--surface-0);
+  border: 2px solid var(--hairline);
+  cursor: pointer;
+}
+.mkt-thumb.on {
+  border-color: var(--signal);
+}
+.mkt-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.mkt-envelope {
+  display: grid;
+  gap: 6px;
+  margin: 0 0 10px;
+}
+.mkt-envelope > div {
+  display: grid;
+  grid-template-columns: minmax(90px, 30%) 1fr;
+  gap: 8px;
+}
+.mkt-envelope dt {
+  color: var(--ink-2, var(--color-text-secondary));
+}
+.mkt-envelope dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.mkt-preview {
+  display: block;
+  width: 100%;
+  min-height: 520px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-card);
+  background: #fff;
+}
+.mkt-leftout {
+  margin: 6px 0 0;
+  padding-left: 18px;
+}
+.mkt-results .reportgrid {
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+}
+.mkt-settings {
+  display: grid;
+  gap: 14px;
+  max-width: 860px;
+}
+.mkt-settings .card.edsec {
+  padding: 16px;
+}
+.mkt-domain {
+  margin: 4px 0 14px;
+}
+.mkt-break {
+  overflow-wrap: anywhere;
+  word-break: break-all;
+}

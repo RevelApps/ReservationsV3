@@ -194,7 +194,9 @@
       "today": "Aujourd’hui",
       "messages": "Messages",
       "guests": "Clients",
-      "waitingCount": "{count, plural, one {# client attend} other {# clients attendent}}"
+      "waitingCount": "{count, plural, one {# client attend} other {# clients attendent}}",
+      "marketing": "Marketing",
+      "campaigns": "Campagnes"
     },
     "location": {
       "label": "Établissement",
@@ -1068,7 +1070,8 @@
       "setup": "Étapes de configuration",
       "intg": "Intégrations",
       "more": "Plus avec Guestit",
-      "reviews": "Avis"
+      "reviews": "Avis",
+      "mkt": "Expéditeur marketing"
     },
     "sub": {
       "gcards": "Ce que vous vendez : montants, formules, validité et présentation.",
@@ -1086,7 +1089,8 @@
       "google": "Réservations via Google Recherche et Maps.",
       "pos": "Clients sans réservation depuis votre caisse.",
       "staff": "Qui travaille ici, avec fonction et droits.",
-      "wed": "Ajustez votre design. Voyez tout de suite ce que voit votre client."
+      "wed": "Ajustez votre design. Voyez tout de suite ce que voit votre client.",
+      "mkt": "De qui viennent les e-mails de campagne, où vont les réponses, heures calmes et fréquence d’envoi par client."
     },
     "inherit": {
       "own": "Valeur propre",
@@ -4605,6 +4609,18 @@
           "failed": "Cela n’a pas fonctionné. Veuillez réessayer."
         }
       }
+    },
+    "unsubscribe": {
+      "documentTitle": "Désinscription",
+      "working": "Désinscription en cours…",
+      "title": "Vous êtes désinscrit",
+      "body": "Vous ne recevrez plus d’actualités ni d’offres par e-mail de {restaurant}.",
+      "bookings": "Les e-mails concernant vos propres réservations continuent.",
+      "again": "Vous changez d’avis ? Dites-le à {restaurant} lors de votre prochaine visite.",
+      "invalid": {
+        "title": "Ce lien ne fonctionne pas",
+        "body": "Le lien de désinscription est inconnu ou incomplet. Utilisez le lien du dernier e-mail."
+      }
     }
   },
   "admin": {
@@ -6232,5 +6248,245 @@
     "packageNoGuests": "{name} : réservez une table à l’avance avec le code du bon.",
     "email": "Le bon est envoyé par e-mail après le paiement.",
     "withdrawal": "Un bon acheté en ligne et non utilisé peut être remboursé sans frais dans les {days, plural, one {# jour} other {# jours}} suivant l’achat."
+  },
+  "mkt": {
+    "title": "Marketing",
+    "sub": "Campagnes e-mail vers les clients qui ont donné leur accord.",
+    "newCampaign": "Nouvelle campagne",
+    "newAudience": "Nouvelle audience",
+    "tabs": {
+      "label": "Marketing",
+      "campaigns": "Campagnes",
+      "audiences": "Audiences",
+      "automations": "Automatique"
+    },
+    "empty": {
+      "title": "Pas encore de campagnes",
+      "body": "Écrivez à vos clients : choisissez une audience, rédigez le texte et envoyez maintenant ou plus tard."
+    },
+    "audiences": {
+      "emptyTitle": "Pas encore d’audiences",
+      "emptyBody": "Sans audience, une campagne va à chaque client qui peut recevoir des e-mails."
+    },
+    "automations": {
+      "title": "Les e-mails automatiques arrivent plus tard",
+      "body": "Les e-mails d’anniversaire et de reconquête qui partent seuls arrivent dans une prochaine phase."
+    },
+    "col": {
+      "campaign": "Campagne",
+      "audience": "Audience",
+      "when": "Quand",
+      "recipients": "Destinataires",
+      "status": "Statut",
+      "updated": "Modifié"
+    },
+    "status": {
+      "draft": "Brouillon",
+      "awaiting_approval": "En attente d’approbation",
+      "scheduled": "Planifiée",
+      "sending": "En cours d’envoi",
+      "sent": "Envoyée",
+      "cancelled": "Annulée"
+    },
+    "panel": {
+      "label": "Campagne",
+      "new": "Nouvelle campagne",
+      "newSub": "Enregistrez d’abord un brouillon ; ensuite aperçu, test et envoi.",
+      "tabs": "Étapes de la campagne",
+      "tab": {
+        "compose": "Rédiger",
+        "preview": "Aperçu et test",
+        "send": "Envoyer",
+        "results": "Résultats"
+      }
+    },
+    "composer": {
+      "basics": "Campagne",
+      "name": "Nom",
+      "nameHint": "Pour vous seulement ; les clients ne le voient pas.",
+      "audience": "Audience",
+      "everyone": "Chaque client qui peut recevoir des e-mails",
+      "content": "Texte",
+      "languages": "Langues",
+      "subject": "Objet",
+      "previewText": "Texte d’aperçu",
+      "previewTextHint": "Affiché après l’objet dans la plupart des boîtes de réception.",
+      "heading": "Titre",
+      "body": "Message",
+      "placeholders": "Texte simple, sans HTML. Vous pouvez utiliser {list}.",
+      "buttonLabel": "Texte du bouton",
+      "makeDefault": "En faire la langue principale",
+      "removeLanguage": "Retirer cette langue",
+      "defaultLanguage": "Langue principale",
+      "noText": "Pas de texte dans cette langue",
+      "noTextBody": "Les clients de cette langue reçoivent la langue principale.",
+      "addLanguage": "Ajouter cette langue",
+      "create": "Enregistrer le brouillon",
+      "save": "Enregistrer les modifications"
+    },
+    "count": {
+      "line": "{reachable} sur {matched} clients correspondants peuvent recevoir l’e-mail",
+      "loading": "Comptage…",
+      "reachable": "Peuvent recevoir l’e-mail",
+      "noConsent": "{count, plural, one {# sans accord} other {# sans accord}}",
+      "unsubscribed": "{count, plural, one {# désinscrit} other {# désinscrits}}",
+      "noAddress": "{count, plural, one {# sans adresse e-mail} other {# sans adresse e-mail}}",
+      "blocked": "{count, plural, one {# bloqué} other {# bloqués}}",
+      "consentAlways": "L’accord s’applique toujours : un client qui n’a pas accepté ne reçoit jamais d’e-mail."
+    },
+    "image": {
+      "title": "Image",
+      "sub": "Une image en haut de l’e-mail (JPEG, PNG ou WebP).",
+      "none": "Pas d’image",
+      "option": "Image {n}",
+      "upload": "Téléverser une image"
+    },
+    "cta": {
+      "title": "Bouton",
+      "sub": "Le bouton ouvre votre page de réservation ; la réservation compte pour cette campagne.",
+      "kind": "Mène à",
+      "booking": "La page de réservation",
+      "offer": "Une offre",
+      "experience": "Une Booking Experience",
+      "gift_card": "Un bon cadeau",
+      "item": "Lequel",
+      "choose": "Choisir…"
+    },
+    "sender": {
+      "from": "Envoyé en tant que {from}",
+      "noReply": "Ceci est une adresse no-reply : les réponses des clients à {address} ne sont pas lues. Définissez une adresse de réponse dans Paramètres → Expéditeur marketing.",
+      "repliesTo": "Les réponses des clients vont à {replyTo}.",
+      "own": "Envoyé depuis votre propre adresse vérifiée ; les réponses vous parviennent."
+    },
+    "preview": {
+      "frame": "Aperçu de l’e-mail"
+    },
+    "test": {
+      "title": "E-mail de test",
+      "sub": "Envoie cette langue à votre propre adresse e-mail, exactement comme les clients la reçoivent.",
+      "send": "M’envoyer un test",
+      "sent": "E-mail de test envoyé à {to}."
+    },
+    "send": {
+      "title": "Envoyer",
+      "sub": "Les heures calmes et le maximum par client s’appliquent ; les clients sans accord ne la reçoivent jamais.",
+      "subApproval": "Vous ne pouvez pas envoyer de campagnes vous-même : elle part pour approbation à un collègue.",
+      "now": "Maintenant",
+      "later": "Plus tard",
+      "date": "Date",
+      "time": "Heure",
+      "zone": "Heure du restaurant ({zone}).",
+      "occurrence": "Quelle heure",
+      "ambiguous": "Cette heure existe deux fois cette nuit-là (on recule l’horloge). Choisissez laquelle.",
+      "first": "La première (heure d’été)",
+      "second": "La seconde (heure d’hiver)",
+      "rules": "L’envoi se fait par lots ; les e-mails prévus pendant les heures calmes partent ensuite.",
+      "submitNow": "Envoyer maintenant",
+      "submitLater": "Planifier",
+      "submitApproval": "Soumettre pour approbation",
+      "state": "Statut",
+      "submittedAt": "Soumise",
+      "scheduledAt": "Prévue le",
+      "startedAt": "Commencée",
+      "finishedAt": "Terminée",
+      "cancelledAt": "Annulée",
+      "approve": "Approuver et envoyer",
+      "cancel": "Annuler la campagne"
+    },
+    "results": {
+      "notYet": "Les résultats apparaissent une fois la campagne envoyée.",
+      "recipients": "Destinataires",
+      "sent": "Envoyés",
+      "delivered": "Délivrés",
+      "bounced": "Non délivrés",
+      "unsubscribed": "Désinscrits",
+      "clicked": "Cliqués",
+      "reservations": "Réservations",
+      "guests": "Clients",
+      "window": "{count, plural, one {sous # jour} other {sous # jours}}",
+      "noOpens": "Nous ne comptons pas les ouvertures : beaucoup d’applis chargent les images automatiquement, le chiffre ne serait pas fiable.",
+      "leftOut": "Non envoyé à"
+    },
+    "leftOut": {
+      "no_consent": "Pas d’accord",
+      "unsubscribed": "Désinscrit",
+      "no_address": "Pas d’adresse e-mail",
+      "merged": "Client fusionné",
+      "anonymised": "Client anonymisé",
+      "blocked": "Bloqué",
+      "frequency_cap": "Maximum par client atteint",
+      "cancelled": "Campagne annulée"
+    },
+    "audience": {
+      "label": "Audience",
+      "new": "Nouvelle audience",
+      "sub": "Filtres sur vos clients ; l’accord s’applique toujours en plus.",
+      "name": "Nom",
+      "minVisits": "Au moins autant de visites",
+      "maxVisits": "Au plus autant de visites",
+      "lastVisitWithinDays": "Venu dans les … derniers jours",
+      "noVisitForDays": "Pas venu depuis … jours",
+      "languages": "Langue",
+      "tags": "Étiquettes",
+      "rangeBad": "Le nombre minimum de visites dépasse le maximum.",
+      "save": "Enregistrer l’audience",
+      "archive": "Archiver"
+    },
+    "domain": {
+      "none": "Non connecté",
+      "pending": "Pas encore vérifié",
+      "verified": "Vérifié",
+      "failed": "Introuvable"
+    },
+    "dns": {
+      "title": "Enregistrements DNS",
+      "sub": "Ajoutez ces enregistrements chez le gestionnaire de votre domaine, puis appuyez sur Vérifier. D’ici là, les campagnes partent de l’adresse Guestit.",
+      "purpose": "Rôle",
+      "type": "Type",
+      "host": "Nom",
+      "value": "Valeur",
+      "spf": "SPF",
+      "dkim": "DKIM",
+      "return_path": "Chemin de retour",
+      "dmarc": "DMARC",
+      "advice": "Conseillé",
+      "verify": "Vérifier",
+      "unavailable": "La vérification n’est pas encore disponible dans cet environnement."
+    },
+    "settings": {
+      "sender": "Expéditeur",
+      "senderSub": "Par défaut, les campagnes viennent de {address}, une adresse no-reply, avec le nom de votre restaurant comme expéditeur.",
+      "replyTo": "Adresse de réponse",
+      "replyToHint": "Où vont les réponses des clients. Sans elle, elles sont perdues.",
+      "own": "Votre propre adresse d’expéditeur",
+      "ownHint": "Une adresse de votre propre domaine (pas Gmail, Hotmail, etc.). Utilisée seulement après vérification.",
+      "footer": "Adresse en pied de page",
+      "footerHint": "L’adresse postale en bas de chaque e-mail de campagne.",
+      "rules": "Règles d’envoi",
+      "quietStart": "Calme à partir de",
+      "quietEnd": "Calme jusqu’à",
+      "cap": "Au plus autant de campagnes par client",
+      "capDays": "Sous … jours",
+      "attribution": "Compter les réservations sous … jours",
+      "rate": "{count, plural, one {Envoie au plus # e-mail par minute.} other {Envoie au plus # e-mails par minute.}}",
+      "approval": "Un collègue avec droit d’envoi approuve chaque campagne",
+      "softOptIn": "Écrire aussi aux clients venus qui n’ont jamais répondu (soft opt-in)",
+      "softOptInHint": "Seulement pour les clients venus dans les 24 derniers mois et informés qu’ils pouvaient refuser. Désactivé, sauf si vous êtes sûr que cela s’applique.",
+      "save": "Enregistrer",
+      "saved": "Enregistré."
+    },
+    "errors": {
+      "notDraft": "Cette campagne n’est plus un brouillon ; elle ne peut plus être modifiée.",
+      "notAwaiting": "Cette campagne n’attend plus d’approbation.",
+      "notCancellable": "Une campagne envoyée ou annulée ne peut pas être annulée.",
+      "audienceLimit": "Vous avez atteint le nombre maximum d’audiences. Archivez-en une d’abord.",
+      "noOwnAddress": "Saisissez d’abord votre propre adresse d’expéditeur.",
+      "verificationUnavailable": "La vérification est impossible pour le moment. Réessayez plus tard.",
+      "freemail": "Une adresse d’un service e-mail gratuit ne peut pas être utilisée ; utilisez une adresse de votre domaine.",
+      "guestitAddress": "Une adresse Guestit ne peut pas servir comme la vôtre.",
+      "timePast": "Cette heure est déjà passée.",
+      "languageMissing": "Cette langue n’a pas encore de texte.",
+      "nonexistentTime": "Cette heure n’existe pas à cette date (on avance l’horloge). Choisissez une autre heure."
+    }
   }
 }

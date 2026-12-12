@@ -1,4 +1,22 @@
 import {
+  type CreateMarketingAudienceRequest,
+  type CreateMarketingCampaignRequest,
+  MarketingAudience,
+  type MarketingAudienceFilters,
+  MarketingAudienceList,
+  MarketingAudiencePreview,
+  MarketingCampaign,
+  MarketingCampaignList,
+  MarketingPreview,
+  MarketingResults,
+  type MarketingScheduleRequest,
+  MarketingSettings,
+  MarketingTestQueued,
+  type UpdateMarketingAudienceRequest,
+  type UpdateMarketingCampaignRequest,
+  type UpdateMarketingSettingsRequest,
+} from '@guestit/contracts';
+import {
   type CancelGiftCardRequest,
   type CreateGiftCardProductRequest,
   type ExtendGiftCardRequest,
@@ -278,6 +296,15 @@ export const GIFT_CARD_ANSWERS = [
   'GIFT_CARD_REFUND_UNAVAILABLE',
   // DR-171 j: PAY. asks to wait before the refund (PAY-3000 or a rate limit).
   'GIFT_CARD_REFUND_RETRY_LATER',
+] as const;
+
+/** FEAT-026: the campaign answers its screens explain themselves. */
+export const MARKETING_ANSWERS = [
+  'MARKETING_CAMPAIGN_NOT_DRAFT',
+  'MARKETING_NOT_AWAITING_APPROVAL',
+  'MARKETING_NOT_CANCELLABLE',
+  'MARKETING_AUDIENCE_LIMIT',
+  'MARKETING_NO_OWN_ADDRESS',
 ] as const;
 
 /** One function per API route the staff app uses (blocks B05, B06, B16). */
@@ -1136,5 +1163,99 @@ export const api = {
   /** The report as CSV (every row, codes only). */
   importReportCsv: (scope: Scope, id: string) =>
     apiDownload(at(scope, `/imports/${encodeURIComponent(id)}/report${query({ format: 'csv' })}`)),
+  // ---- FEAT-026 P1: e-mail campaigns (DR-165, DR-166, DR-175) ----
+  marketingAudiences: (scope: Scope) =>
+    apiRequest('GET', at(scope, '/marketing/audiences'), { schema: MarketingAudienceList }),
+  createMarketingAudience: (scope: Scope, body: CreateMarketingAudienceRequest, keyed: Keyed = {}) =>
+    apiRequest('POST', at(scope, '/marketing/audiences'), {
+      body,
+      schema: MarketingAudience,
+      answers: MARKETING_ANSWERS,
+      ...keyed,
+    }),
+  updateMarketingAudience: (scope: Scope, id: string, body: UpdateMarketingAudienceRequest, keyed: Keyed = {}) =>
+    apiRequest('PUT', at(scope, `/marketing/audiences/${encodeURIComponent(id)}`), {
+      body,
+      schema: MarketingAudience,
+      ...keyed,
+    }),
+  archiveMarketingAudience: (scope: Scope, id: string, version: number) =>
+    apiRequest('POST', at(scope, `/marketing/audiences/${encodeURIComponent(id)}/archive`), {
+      body: { version },
+      schema: MarketingAudience,
+    }),
+  /** The live count; a POST because the filters are a body, but it changes nothing. */
+  previewMarketingAudience: (scope: Scope, filters: MarketingAudienceFilters) =>
+    apiRequest('POST', at(scope, '/marketing/audiences/preview'), {
+      body: { filters },
+      schema: MarketingAudiencePreview,
+    }),
+  marketingCampaigns: (scope: Scope) =>
+    apiRequest('GET', at(scope, '/marketing/campaigns'), { schema: MarketingCampaignList }),
+  marketingCampaign: (scope: Scope, id: string) =>
+    apiRequest('GET', at(scope, `/marketing/campaigns/${encodeURIComponent(id)}`), { schema: MarketingCampaign }),
+  createMarketingCampaign: (scope: Scope, body: CreateMarketingCampaignRequest, keyed: Keyed = {}) =>
+    apiRequest('POST', at(scope, '/marketing/campaigns'), { body, schema: MarketingCampaign, ...keyed }),
+  updateMarketingCampaign: (scope: Scope, id: string, body: UpdateMarketingCampaignRequest, keyed: Keyed = {}) =>
+    apiRequest('PUT', at(scope, `/marketing/campaigns/${encodeURIComponent(id)}`), {
+      body,
+      schema: MarketingCampaign,
+      answers: MARKETING_ANSWERS,
+      ...keyed,
+    }),
+  marketingPreview: (scope: Scope, id: string, language?: string) =>
+    apiRequest('GET', at(scope, `/marketing/campaigns/${encodeURIComponent(id)}/preview${query({ language })}`), {
+      schema: MarketingPreview,
+    }),
+  testMarketingCampaign: (scope: Scope, id: string, language: string) =>
+    apiRequest('POST', at(scope, `/marketing/campaigns/${encodeURIComponent(id)}/test`), {
+      body: { language },
+      schema: MarketingTestQueued,
+      answers: MARKETING_ANSWERS,
+    }),
+  scheduleMarketingCampaign: (scope: Scope, id: string, body: MarketingScheduleRequest, keyed: Keyed = {}) =>
+    apiRequest('POST', at(scope, `/marketing/campaigns/${encodeURIComponent(id)}/schedule`), {
+      body,
+      schema: MarketingCampaign,
+      answers: MARKETING_ANSWERS,
+      ...keyed,
+    }),
+  approveMarketingCampaign: (scope: Scope, id: string, version: number) =>
+    apiRequest('POST', at(scope, `/marketing/campaigns/${encodeURIComponent(id)}/approve`), {
+      body: { version },
+      schema: MarketingCampaign,
+      answers: MARKETING_ANSWERS,
+    }),
+  cancelMarketingCampaign: (scope: Scope, id: string, version: number) =>
+    apiRequest('POST', at(scope, `/marketing/campaigns/${encodeURIComponent(id)}/cancel`), {
+      body: { version },
+      schema: MarketingCampaign,
+      answers: MARKETING_ANSWERS,
+    }),
+  marketingResults: (scope: Scope, id: string) =>
+    apiRequest('GET', at(scope, `/marketing/campaigns/${encodeURIComponent(id)}/results`), {
+      schema: MarketingResults,
+    }),
+  marketingImages: (scope: Scope) => apiRequest('GET', at(scope, '/marketing/images'), { schema: WidgetAssetList }),
+  uploadMarketingImage: (scope: Scope, file: Blob) =>
+    apiUpload(at(scope, '/marketing/images'), file, WidgetAssetUploadResult),
+  /** The sender as the composer shows it at this location (marketing.read). */
+  locationMarketingSettings: (scope: Scope) =>
+    apiRequest('GET', at(scope, '/marketing/settings'), { schema: MarketingSettings }),
+  marketingSettings: (organisationId: string) =>
+    apiRequest('GET', `${org(organisationId)}/marketing/settings`, { schema: MarketingSettings }),
+  updateMarketingSettings: (organisationId: string, body: UpdateMarketingSettingsRequest, keyed: Keyed = {}) =>
+    apiRequest('PUT', `${org(organisationId)}/marketing/settings`, {
+      body,
+      schema: MarketingSettings,
+      answers: MARKETING_ANSWERS,
+      ...keyed,
+    }),
+  verifyMarketingSender: (organisationId: string, version: number) =>
+    apiRequest('POST', `${org(organisationId)}/marketing/settings/verify`, {
+      body: { version },
+      schema: MarketingSettings,
+      answers: MARKETING_ANSWERS,
+    }),
 };
 import { EmailCodeChallenge } from '@guestit/contracts';

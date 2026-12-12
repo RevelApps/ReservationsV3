@@ -1,0 +1,451 @@
+import type {
+  MarketingAudience,
+  MarketingCampaign,
+  MarketingCampaignSummary,
+  MarketingSettings,
+} from '@guestit/contracts';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { error, fakeApi, type Handler, LOC_A, location, me, ok, ORG, renderApp } from '../../test/harness';
+import { renderPublic } from '../../test/public-kit';
+import { ALL_PERMISSIONS } from '../../test/reservation-fixtures';
+
+// FEAT-026 P1 (DR-165, DR-166, DR-175): the Marketing menu with Campaigns as
+// its first tab, the composer with the live count and the no-reply warning,
+// sending (or submitting for approval), the results, Settings → Marketing
+// sender, and the public one-click unsubscribe page. The server decides; these
+// tests check what the screens show and what they send.
+
+const BASE = `/orgs/${ORG}/locations/${LOC_A}`;
+const MKT = ['marketing.read', 'marketing.edit', 'marketing.send'];
+const OWNER = [...ALL_PERMISSIONS, 'settings.modify', ...MKT, 'marketing.settings'];
+const EDITOR = [...ALL_PERMISSIONS, 'marketing.read', 'marketing.edit'];
+const CAMPAIGN_ID = '00000000-0000-7000-8000-0000000c0001';
+const SENT_ID = '00000000-0000-7000-8000-0000000c0002';
+const AUDIENCE_ID = '00000000-0000-7000-8000-0000000a0101';
+const AT = '2026-12-01T10:00:00.000Z';
+
+beforeEach(() => {
+  localStorage.clear();
+  document.cookie = '__Host-guestit_csrf=csrf-token-1; Secure; Path=/';
+});
+afterEach(() => vi.unstubAllGlobals());
+
+function settings(overrides: Partial<MarketingSettings> = {}): MarketingSettings {
+  return {
+    sender: {
+      mode: 'default',
+      fromName: 'Noord Utrecht via Guestit',
+      fromAddress: 'book@guestit.nl',
+      replyTo: null,
+      warning: 'no_reply',
+    },
+    defaultFromAddress: 'book@guestit.nl',
+    ownAddress: null,
+    verificationAvailable: false,
+    replyTo: null,
+    footerAddress: null,
+    quietStart: '21:00',
+    quietEnd: '09:00',
+    frequencyCap: 4,
+    frequencyDays: 30,
+    ratePerMinute: 200,
+    attributionDays: 14,
+    approvalRequired: false,
+    softOptIn: false,
+    openTracking: false,
+    version: 0,
+    ...overrides,
+  };
+}
+
+function campaign(overrides: Partial<MarketingCampaign> = {}): MarketingCampaign {
+  return {
+    id: CAMPAIGN_ID,
+    name: 'Kerstmenu',
+    status: 'draft',
+    channel: 'email',
+    audienceId: null,
+    defaultLanguage: 'nl',
+    content: {
+      nl: {
+        subject: 'Ons kerstmenu',
+        previewText: null,
+        heading: null,
+        body: 'Hallo {firstname}',
+        buttonLabel: 'Reserveer',
+      },
+    },
+    imageAssetId: null,
+    cta: { kind: 'booking' },
+    scheduledAt: null,
+    startedAt: null,
+    finishedAt: null,
+    submittedAt: null,
+    approvedAt: null,
+    cancelledAt: null,
+    version: 1,
+    createdAt: AT,
+    updatedAt: AT,
+    ...overrides,
+  };
+}
+
+const summary = (c: MarketingCampaign, extra: Partial<MarketingCampaignSummary> = {}): MarketingCampaignSummary => ({
+  id: c.id,
+  name: c.name,
+  status: c.status,
+  audienceName: null,
+  subject: c.content.nl?.subject ?? null,
+  scheduledAt: c.scheduledAt,
+  finishedAt: c.finishedAt,
+  recipients: null,
+  updatedAt: c.updatedAt,
+  ...extra,
+});
+
+const audience: MarketingAudience = {
+  id: AUDIENCE_ID,
+  name: 'Vaste gasten',
+  filters: { minVisits: 3 },
+  version: 1,
+  createdAt: AT,
+  updatedAt: AT,
+};
+
+const count = {
+  matched: 120,
+  reachable: 80,
+  softOptIn: 0,
+  leftOut: { noConsent: 30, unsubscribed: 6, noAddress: 4, mergedOrAnonymised: 0, blocked: 0 },
+};
+
+const sent = campaign({ id: SENT_ID, name: 'Najaar', status: 'sent', startedAt: AT, finishedAt: AT, version: 3 });
+
+function setup(handlers: Record<string, Handler> = {}, permissions = OWNER) {
+  return fakeApi({
+    'GET /me': () => ok(me({ locationId: LOC_A, permissions })),
+    [`GET /orgs/${ORG}/locations`]: () => ok({ items: [location(LOC_A, 'Noord Utrecht')] }),
+    [`GET ${BASE}/marketing/campaigns`]: () => ok({ items: [summary(campaign()), summary(sent, { recipients: 80 })] }),
+    [`GET ${BASE}/marketing/campaigns/${CAMPAIGN_ID}`]: () => ok(campaign()),
+    [`GET ${BASE}/marketing/campaigns/${SENT_ID}`]: () => ok(sent),
+    [`GET ${BASE}/marketing/audiences`]: () => ok({ items: [audience] }),
+    [`POST ${BASE}/marketing/audiences/preview`]: () => ok(count),
+    [`GET ${BASE}/marketing/settings`]: () => ok(settings()),
+    [`GET ${BASE}/marketing/images`]: () => ok({ items: [] }),
+    [`GET /orgs/${ORG}/marketing/settings`]: () => ok(settings()),
+    ...handlers,
+  });
+}
+
+describe('the Marketing menu (FEAT-026 P1)', () => {
+  it('opens on Campaigns, lists the campaigns and warns that replies to the no-reply address are lost', async () => {
+    setup();
+    renderApp(`/l/${LOC_A}/marketing`);
+    expect(await screen.findByRole('heading', { name: 'Marketing', level: 1 })).toBeInTheDocument();
+    const tabs = screen.getByRole('tablist', { name: 'Marketing' });
+    const all = within(tabs).getAllByRole('tab');
+    expect(all[0]).toHaveTextContent('Campagnes');
+    expect(all[0]).toHaveAttribute('aria-selected', 'true');
+    expect(await screen.findByText('Kerstmenu')).toBeInTheDocument();
+    expect(screen.getByText('Concept')).toBeInTheDocument();
+    expect(screen.getByText('Verstuurd')).toBeInTheDocument();
+    const warning = await screen.findByTestId('mkt-sender-warning');
+    expect(warning).toHaveAttribute('data-warning', 'no_reply');
+    expect(warning).toHaveTextContent('Noord Utrecht via Guestit <book@guestit.nl>');
+    expect(warning).toHaveTextContent(/no-reply-adres/);
+    expect(screen.getAllByRole('link', { name: 'Marketing' }).length).toBeGreaterThan(0);
+  });
+
+  it('is not there without marketing.read', async () => {
+    setup({}, ALL_PERMISSIONS);
+    renderApp(`/l/${LOC_A}/marketing`);
+    expect(await screen.findByRole('heading', { level: 1 })).not.toHaveTextContent('Marketing');
+    expect(screen.queryByRole('link', { name: 'Marketing' })).toBeNull();
+  });
+
+  it('says where replies go once a reply-to is set', async () => {
+    setup({
+      [`GET ${BASE}/marketing/settings`]: () =>
+        ok(
+          settings({
+            replyTo: 'info@noord.example',
+            sender: {
+              mode: 'default',
+              fromName: 'Noord Utrecht via Guestit',
+              fromAddress: 'book@guestit.nl',
+              replyTo: 'info@noord.example',
+              warning: 'replies_to',
+            },
+          }),
+        ),
+    });
+    renderApp(`/l/${LOC_A}/marketing`);
+    const warning = await screen.findByTestId('mkt-sender-warning');
+    expect(warning).toHaveTextContent('Antwoorden van gasten gaan naar info@noord.example.');
+  });
+});
+
+describe('the composer (FEAT-026 § 4)', () => {
+  it('shows the live count with consent applied and saves a draft with one Idempotency-Key', async () => {
+    const api = setup({
+      [`POST ${BASE}/marketing/campaigns`]: () => ok(campaign({ id: CAMPAIGN_ID })),
+    });
+    renderApp(`/l/${LOC_A}/marketing`);
+    fireEvent.click(await screen.findByRole('button', { name: /Nieuwe campagne/ }));
+    const panel = await screen.findByRole('dialog', { name: 'Campagne' });
+    expect(await within(panel).findByTestId('mkt-sender-warning')).toHaveAttribute('data-warning', 'no_reply');
+    await waitFor(() =>
+      expect(within(panel).getByTestId('mkt-count')).toHaveTextContent('80 van 120 passende gasten mogen mail krijgen'),
+    );
+    fireEvent.change(within(panel).getByLabelText(/^Naam/), { target: { value: 'Kerstmenu' } });
+    fireEvent.change(within(panel).getByLabelText(/^Doelgroep/), { target: { value: AUDIENCE_ID } });
+    fireEvent.change(within(panel).getByLabelText(/^Onderwerp/), { target: { value: 'Ons kerstmenu' } });
+    fireEvent.change(within(panel).getByLabelText(/^Bericht/), { target: { value: 'Hallo {firstname}' } });
+    fireEvent.change(within(panel).getByLabelText(/^Tekst op de knop/), { target: { value: 'Reserveer' } });
+    fireEvent.click(within(panel).getByRole('button', { name: 'Concept opslaan' }));
+    await waitFor(() => expect(api.count(`POST ${BASE}/marketing/campaigns`)).toBe(1));
+    const call = api.calls.find((c) => c.key === `POST ${BASE}/marketing/campaigns`)!;
+    expect(call.body).toEqual({
+      name: 'Kerstmenu',
+      audienceId: AUDIENCE_ID,
+      defaultLanguage: 'nl',
+      content: {
+        nl: {
+          subject: 'Ons kerstmenu',
+          previewText: null,
+          heading: null,
+          body: 'Hallo {firstname}',
+          buttonLabel: 'Reserveer',
+        },
+      },
+      imageAssetId: null,
+      cta: { kind: 'booking' },
+    });
+    expect(call.headers['Idempotency-Key']).toBeTruthy();
+    // The audience's filters are what is counted.
+    const counted = api.calls.filter((c) => c.key === `POST ${BASE}/marketing/audiences/preview`).map((c) => c.body);
+    expect(counted).toContainEqual({ filters: { minVisits: 3 } });
+  });
+
+  it('submits for approval when the user may not send (DR-165)', async () => {
+    const api = setup(
+      {
+        [`POST ${BASE}/marketing/campaigns/${CAMPAIGN_ID}/schedule`]: () =>
+          ok(campaign({ status: 'awaiting_approval', submittedAt: AT, version: 2 })),
+      },
+      EDITOR,
+    );
+    renderApp(`/l/${LOC_A}/marketing`);
+    fireEvent.click(await screen.findByRole('button', { name: 'Kerstmenu' }));
+    const panel = await screen.findByRole('dialog', { name: 'Campagne' });
+    fireEvent.click(await within(panel).findByRole('tab', { name: 'Versturen' }));
+    expect(within(panel).getByText(/ter goedkeuring naar een collega/)).toBeInTheDocument();
+    fireEvent.click(within(panel).getByRole('button', { name: 'Ter goedkeuring aanbieden' }));
+    await waitFor(() => expect(api.count(`POST ${BASE}/marketing/campaigns/${CAMPAIGN_ID}/schedule`)).toBe(1));
+    const call = api.calls.find((c) => c.key === `POST ${BASE}/marketing/campaigns/${CAMPAIGN_ID}/schedule`)!;
+    expect(call.body).toEqual({ when: 'now', version: 1 });
+    expect(call.headers['Idempotency-Key']).toBeTruthy();
+  });
+
+  it('schedules at a local time and explains a time that does not exist', async () => {
+    const api = setup({
+      [`POST ${BASE}/marketing/campaigns/${CAMPAIGN_ID}/schedule`]: () =>
+        error(422, 'nonexistent-local-time', [{ field: 'time', code: 'nonexistent-local-time' }]),
+    });
+    renderApp(`/l/${LOC_A}/marketing`);
+    fireEvent.click(await screen.findByRole('button', { name: 'Kerstmenu' }));
+    const panel = await screen.findByRole('dialog', { name: 'Campagne' });
+    fireEvent.click(await within(panel).findByRole('tab', { name: 'Versturen' }));
+    fireEvent.click(within(panel).getByRole('radio', { name: 'Later' }));
+    fireEvent.change(within(panel).getByLabelText('Datum'), { target: { value: '2027-03-28' } });
+    fireEvent.change(within(panel).getByLabelText('Tijd'), { target: { value: '02:30' } });
+    fireEvent.click(within(panel).getByRole('button', { name: 'Inplannen' }));
+    expect(await within(panel).findByText(/Deze tijd bestaat niet op die datum/)).toBeInTheDocument();
+    const call = api.calls.find((c) => c.key === `POST ${BASE}/marketing/campaigns/${CAMPAIGN_ID}/schedule`)!;
+    expect(call.body).toEqual({ when: 'later', date: '2027-03-28', time: '02:30', version: 1 });
+  });
+
+  it('sends a test to the user’s own address and says so, with the sender warning', async () => {
+    const api = setup({
+      [`GET ${BASE}/marketing/campaigns/${CAMPAIGN_ID}/preview`]: () =>
+        ok({
+          language: 'nl',
+          subject: 'Ons kerstmenu',
+          previewText: null,
+          html: '<p>Hallo Anna</p>',
+          text: 'Hallo Anna',
+          sender: settings().sender,
+        }),
+      [`POST ${BASE}/marketing/campaigns/${CAMPAIGN_ID}/test`]: () =>
+        ok({ notificationId: '00000000-0000-7000-8000-0000000e0009', toMasked: 'j***@example.test', language: 'nl' }),
+    });
+    renderApp(`/l/${LOC_A}/marketing`);
+    fireEvent.click(await screen.findByRole('button', { name: 'Kerstmenu' }));
+    const panel = await screen.findByRole('dialog', { name: 'Campagne' });
+    fireEvent.click(await within(panel).findByRole('tab', { name: 'Voorbeeld en test' }));
+    const frame = await within(panel).findByTitle('Voorbeeld van de e-mail');
+    expect(frame.getAttribute('src')).toContain(`/marketing/campaigns/${CAMPAIGN_ID}/preview/page?language=nl`);
+    expect(within(panel).getByTestId('mkt-sender-warning')).toHaveAttribute('data-warning', 'no_reply');
+    fireEvent.click(within(panel).getByRole('button', { name: /Stuur test naar mij/ }));
+    expect(await within(panel).findByText('Test-e-mail verstuurd naar j***@example.test.')).toBeInTheDocument();
+    expect(api.calls.find((c) => c.key === `POST ${BASE}/marketing/campaigns/${CAMPAIGN_ID}/test`)!.body).toEqual({
+      language: 'nl',
+    });
+  });
+
+  it('opens a sent campaign on its results, with the reservations of the attribution window', async () => {
+    setup({
+      [`GET ${BASE}/marketing/campaigns/${SENT_ID}/results`]: () =>
+        ok({
+          recipients: 80,
+          sent: 78,
+          delivered: 75,
+          bounced: 3,
+          failed: 0,
+          skipped: 2,
+          unsubscribed: 1,
+          clicked: 12,
+          reservations: 5,
+          guests: 4,
+          attributionDays: 14,
+          opened: null,
+          leftOut: {
+            no_consent: 30,
+            unsubscribed: 0,
+            no_address: 0,
+            merged: 0,
+            anonymised: 0,
+            blocked: 0,
+            frequency_cap: 2,
+            cancelled: 0,
+          },
+        }),
+    });
+    renderApp(`/l/${LOC_A}/marketing`);
+    fireEvent.click(await screen.findByRole('button', { name: 'Najaar' }));
+    const panel = await screen.findByRole('dialog', { name: 'Campagne' });
+    await within(panel).findByText('Reserveringen');
+    const reservations = panel.querySelector('[data-result="reservations"]') as HTMLElement;
+    expect(reservations).toHaveTextContent('5');
+    expect(reservations).toHaveTextContent('binnen 14 dagen');
+    expect(panel.querySelector('[data-result="clicked"]')).toHaveTextContent('12');
+    expect(within(panel).getByText(/Maximum per gast bereikt/)).toBeInTheDocument();
+  });
+});
+
+describe('audiences (FEAT-026 § 3)', () => {
+  it('counts live while the filters change; consent always applies', async () => {
+    const api = setup({
+      [`POST ${BASE}/marketing/audiences`]: () => ok({ ...audience, id: '00000000-0000-7000-8000-0000000a0102' }),
+    });
+    renderApp(`/l/${LOC_A}/marketing`);
+    fireEvent.click(await screen.findByRole('tab', { name: 'Doelgroepen' }));
+    fireEvent.click(await screen.findByRole('button', { name: /Nieuwe doelgroep/ }));
+    const panel = await screen.findByRole('dialog', { name: 'Doelgroep' });
+    fireEvent.change(within(panel).getByLabelText(/^Naam/), { target: { value: 'Engelstalig' } });
+    fireEvent.click(within(panel).getByRole('button', { name: 'English' }));
+    await waitFor(() =>
+      expect(
+        api.calls.filter((c) => c.key === `POST ${BASE}/marketing/audiences/preview`).map((c) => c.body),
+      ).toContainEqual({ filters: { languages: ['en'] } }),
+    );
+    expect(within(panel).getByTestId('mkt-audience-count')).toHaveTextContent('30 zonder toestemming');
+    fireEvent.click(within(panel).getByRole('button', { name: 'Doelgroep opslaan' }));
+    await waitFor(() => expect(api.count(`POST ${BASE}/marketing/audiences`)).toBe(1));
+    expect(api.calls.find((c) => c.key === `POST ${BASE}/marketing/audiences`)!.body).toEqual({
+      name: 'Engelstalig',
+      filters: { languages: ['en'] },
+    });
+  });
+});
+
+describe('Settings → Marketing sender (DR-175)', () => {
+  it('warns about the no-reply default, saves a reply-to and shows the DNS records of an own address', async () => {
+    const own = settings({
+      version: 1,
+      verificationAvailable: true,
+      ownAddress: {
+        address: 'news@noord.example',
+        domain: 'noord.example',
+        status: 'pending',
+        checkedAt: null,
+        verifiedAt: null,
+        records: [
+          {
+            purpose: 'spf',
+            type: 'TXT',
+            host: 'noord.example',
+            value: 'v=spf1 include:mail.provider.example ~all',
+            required: true,
+          },
+          { purpose: 'dmarc', type: 'TXT', host: '_dmarc.noord.example', value: 'v=DMARC1; p=none', required: false },
+        ],
+      },
+    });
+    const api = setup({
+      [`PUT /orgs/${ORG}/marketing/settings`]: () => ok(own),
+      [`POST /orgs/${ORG}/marketing/settings/verify`]: () =>
+        ok({ ...own, ownAddress: { ...own.ownAddress!, status: 'verified' }, version: 2 }),
+    });
+    renderApp(`/l/${LOC_A}/settings/mkt`);
+    expect(await screen.findByRole('heading', { name: 'Afzender marketing', level: 1 })).toBeInTheDocument();
+    expect(await screen.findByTestId('mkt-sender-warning')).toHaveAttribute('data-warning', 'no_reply');
+    fireEvent.change(screen.getByLabelText('Antwoordadres'), { target: { value: 'info@noord.example' } });
+    fireEvent.change(screen.getByLabelText('Je eigen afzenderadres'), { target: { value: 'news@noord.example' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Opslaan' }));
+    await waitFor(() => expect(api.count(`PUT /orgs/${ORG}/marketing/settings`)).toBe(1));
+    const call = api.calls.find((c) => c.key === `PUT /orgs/${ORG}/marketing/settings`)!;
+    expect(call.body).toMatchObject({
+      replyTo: 'info@noord.example',
+      ownFromAddress: 'news@noord.example',
+      quietStart: '21:00',
+      quietEnd: '09:00',
+      frequencyCap: 4,
+      approvalRequired: false,
+      softOptIn: false,
+      version: 0,
+    });
+    const domain = await screen.findByTestId('mkt-domain');
+    expect(within(domain).getByText('Nog niet geverifieerd')).toBeInTheDocument();
+    expect(within(domain).getByText('v=spf1 include:mail.provider.example ~all')).toBeInTheDocument();
+    expect(within(domain).getByText('Aanbevolen')).toBeInTheDocument();
+    fireEvent.click(within(domain).getByRole('button', { name: 'Verifiëren' }));
+    expect(await screen.findByText('Geverifieerd')).toBeInTheDocument();
+    expect(api.calls.find((c) => c.key === `POST /orgs/${ORG}/marketing/settings/verify`)!.body).toEqual({
+      version: 1,
+    });
+  });
+
+  it('refuses a free mail address in the words of the screen', async () => {
+    setup({
+      [`PUT /orgs/${ORG}/marketing/settings`]: () => error(422, 'MARKETING_FREEMAIL_ADDRESS'),
+    });
+    renderApp(`/l/${LOC_A}/settings/mkt`);
+    fireEvent.change(await screen.findByLabelText('Je eigen afzenderadres'), { target: { value: 'me@gmail.com' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Opslaan' }));
+    expect(await screen.findByText(/Een adres bij een gratis maildienst kan niet/)).toBeInTheDocument();
+  });
+});
+
+describe('the public unsubscribe page /unsubscribe/<token> (DR-166)', () => {
+  const TOKEN = 'AbCdEfGhIjKlMnOpQrStUv';
+
+  it('unsubscribes with one click as it opens and says booking e-mails keep coming', async () => {
+    const api = fakeApi({
+      [`POST /public/unsubscribe/${TOKEN}`]: () =>
+        ok({ restaurant: 'De Gouden Lepel', language: 'nl', state: 'unsubscribed' }),
+    });
+    renderPublic(`/unsubscribe/${TOKEN}`);
+    expect(await screen.findByRole('heading', { name: 'Je bent afgemeld' })).toBeInTheDocument();
+    expect(screen.getByText(/meer per e-mail van De Gouden Lepel/)).toBeInTheDocument();
+    expect(screen.getByText('E-mails over je eigen reserveringen blijven komen.')).toBeInTheDocument();
+    expect(api.count(`POST /public/unsubscribe/${TOKEN}`)).toBe(1);
+  });
+
+  it('reads an unknown link as not found', async () => {
+    fakeApi({ [`POST /public/unsubscribe/${TOKEN}`]: () => error(404, 'NOT_FOUND') });
+    renderPublic(`/unsubscribe/${TOKEN}`);
+    expect(await screen.findByRole('heading', { name: 'Deze link werkt niet' })).toBeInTheDocument();
+  });
+});

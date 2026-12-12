@@ -91,6 +91,14 @@ export function useWorkspaceNavigation(toAssign: number, unreadMessages = 0, wai
       icon: 'gift',
       sections: [{ items: [item('gift-cards', 'shell.nav.giftCards')] }],
     });
+  // FEAT-026 P1: Marketing, after Gift cards; Campaigns is its first tab.
+  if (can('marketing.read'))
+    groups.push({
+      id: 'marketing',
+      label: t('shell.nav.marketing'),
+      icon: 'mail',
+      sections: [{ items: [item('marketing', 'shell.nav.campaigns')] }],
+    });
   // FEAT-016: Overview and Log are tabs of one Reports page (the reference's Rapportage); a
   // user who may only view the activity log opens Reports on the Log.
   const reportsAt = can('report.read') ? 'reports' : can('audit.activity_read') ? 'reports/log' : null;

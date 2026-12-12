@@ -194,7 +194,9 @@
       "today": "Heute",
       "messages": "Nachrichten",
       "guests": "Gäste",
-      "waitingCount": "{count, plural, one {# Gast wartet} other {# Gäste warten}}"
+      "waitingCount": "{count, plural, one {# Gast wartet} other {# Gäste warten}}",
+      "marketing": "Marketing",
+      "campaigns": "Kampagnen"
     },
     "location": {
       "label": "Standort",
@@ -1068,7 +1070,8 @@
       "setup": "Einrichtungsschritte",
       "intg": "Integrationen",
       "more": "Mehr von Guestit",
-      "reviews": "Bewertungen"
+      "reviews": "Bewertungen",
+      "mkt": "Marketing-Absender"
     },
     "sub": {
       "gcards": "Was Sie verkaufen: Beträge, Arrangements, Gültigkeit und Gestaltung.",
@@ -1086,7 +1089,8 @@
       "google": "Reservierungen über Google Suche und Maps.",
       "pos": "Walk-ins aus Ihrer Kasse.",
       "staff": "Wer hier arbeitet, mit Rolle und Rechten.",
-      "wed": "Passen Sie Ihr Design an. Sehen Sie sofort, was Ihr Gast sieht."
+      "wed": "Passen Sie Ihr Design an. Sehen Sie sofort, was Ihr Gast sieht.",
+      "mkt": "Von wem Kampagnen-E-Mails kommen, wohin Antworten gehen, Ruhezeiten und wie oft ein Gast Post bekommen darf."
     },
     "inherit": {
       "own": "Eigener Wert",
@@ -4605,6 +4609,18 @@
           "failed": "Das hat nicht geklappt. Versuche es noch einmal."
         }
       }
+    },
+    "unsubscribe": {
+      "documentTitle": "Abmelden",
+      "working": "Wird abgemeldet…",
+      "title": "Sie sind abgemeldet",
+      "body": "Sie erhalten keine Neuigkeiten und Angebote mehr per E-Mail von {restaurant}.",
+      "bookings": "E-Mails zu Ihren eigenen Reservierungen kommen weiterhin.",
+      "again": "Doch wieder anmelden? Sagen Sie es {restaurant} bei Ihrem nächsten Besuch.",
+      "invalid": {
+        "title": "Dieser Link funktioniert nicht",
+        "body": "Der Abmeldelink ist unbekannt oder unvollständig. Nutzen Sie den Link in der neuesten E-Mail."
+      }
     }
   },
   "admin": {
@@ -6232,5 +6248,245 @@
     "packageNoGuests": "{name}: Reservieren Sie vorab einen Tisch mit dem Code auf dem Gutschein.",
     "email": "Der Gutschein wird nach der Zahlung per E-Mail verschickt.",
     "withdrawal": "Einen online gekauften, unbenutzten Gutschein können Sie innerhalb von {days, plural, one {# Tag} other {# Tagen}} nach dem Kauf kostenlos erstatten lassen."
+  },
+  "mkt": {
+    "title": "Marketing",
+    "sub": "E-Mail-Kampagnen an Gäste, die zugestimmt haben.",
+    "newCampaign": "Neue Kampagne",
+    "newAudience": "Neue Zielgruppe",
+    "tabs": {
+      "label": "Marketing",
+      "campaigns": "Kampagnen",
+      "audiences": "Zielgruppen",
+      "automations": "Automatisch"
+    },
+    "empty": {
+      "title": "Noch keine Kampagnen",
+      "body": "Schreiben Sie Ihren Gästen: Zielgruppe wählen, Text schreiben und jetzt oder später senden."
+    },
+    "audiences": {
+      "emptyTitle": "Noch keine Zielgruppen",
+      "emptyBody": "Ohne Zielgruppe geht eine Kampagne an jeden Gast, der Post bekommen darf."
+    },
+    "automations": {
+      "title": "Automatische E-Mails folgen später",
+      "body": "Geburtstags- und Rückhol-E-Mails, die von selbst gehen, kommen in einer nächsten Phase."
+    },
+    "col": {
+      "campaign": "Kampagne",
+      "audience": "Zielgruppe",
+      "when": "Wann",
+      "recipients": "Empfänger",
+      "status": "Status",
+      "updated": "Geändert"
+    },
+    "status": {
+      "draft": "Entwurf",
+      "awaiting_approval": "Wartet auf Freigabe",
+      "scheduled": "Geplant",
+      "sending": "Wird gesendet",
+      "sent": "Gesendet",
+      "cancelled": "Storniert"
+    },
+    "panel": {
+      "label": "Kampagne",
+      "new": "Neue Kampagne",
+      "newSub": "Speichern Sie zuerst einen Entwurf; dann Vorschau, Test und Versand.",
+      "tabs": "Schritte der Kampagne",
+      "tab": {
+        "compose": "Schreiben",
+        "preview": "Vorschau und Test",
+        "send": "Senden",
+        "results": "Ergebnisse"
+      }
+    },
+    "composer": {
+      "basics": "Kampagne",
+      "name": "Name",
+      "nameHint": "Nur für Sie; Gäste sehen das nicht.",
+      "audience": "Zielgruppe",
+      "everyone": "Jeder Gast, der Post bekommen darf",
+      "content": "Text",
+      "languages": "Sprachen",
+      "subject": "Betreff",
+      "previewText": "Vorschautext",
+      "previewTextHint": "Steht in den meisten Postfächern hinter dem Betreff.",
+      "heading": "Überschrift",
+      "body": "Nachricht",
+      "placeholders": "Einfacher Text, kein HTML. Sie können {list} verwenden.",
+      "buttonLabel": "Text auf der Schaltfläche",
+      "makeDefault": "Zur Hauptsprache machen",
+      "removeLanguage": "Diese Sprache entfernen",
+      "defaultLanguage": "Hauptsprache",
+      "noText": "Kein Text in dieser Sprache",
+      "noTextBody": "Gäste mit dieser Sprache bekommen die Hauptsprache.",
+      "addLanguage": "Diese Sprache hinzufügen",
+      "create": "Entwurf speichern",
+      "save": "Änderungen speichern"
+    },
+    "count": {
+      "line": "{reachable} von {matched} passenden Gästen dürfen Post bekommen",
+      "loading": "Wird gezählt…",
+      "reachable": "Dürfen Post bekommen",
+      "noConsent": "{count, plural, one {# ohne Zustimmung} other {# ohne Zustimmung}}",
+      "unsubscribed": "{count, plural, one {# abgemeldet} other {# abgemeldet}}",
+      "noAddress": "{count, plural, one {# ohne E-Mail-Adresse} other {# ohne E-Mail-Adresse}}",
+      "blocked": "{count, plural, one {# gesperrt} other {# gesperrt}}",
+      "consentAlways": "Die Zustimmung gilt immer: Ein Gast ohne Zustimmung bekommt nie Post."
+    },
+    "image": {
+      "title": "Bild",
+      "sub": "Ein Bild oben in der E-Mail (JPEG, PNG oder WebP).",
+      "none": "Kein Bild",
+      "option": "Bild {n}",
+      "upload": "Bild hochladen"
+    },
+    "cta": {
+      "title": "Schaltfläche",
+      "sub": "Die Schaltfläche öffnet Ihre Reservierungsseite; die Reservierung zählt für diese Kampagne.",
+      "kind": "Führt zu",
+      "booking": "Der Reservierungsseite",
+      "offer": "Einem Angebot",
+      "experience": "Einer Booking Experience",
+      "gift_card": "Einem Gutschein",
+      "item": "Welche",
+      "choose": "Wählen…"
+    },
+    "sender": {
+      "from": "Gesendet als {from}",
+      "noReply": "Dies ist eine No-Reply-Adresse: Antworten von Gästen an {address} werden nicht gelesen. Legen Sie unter Einstellungen → Marketing-Absender eine Antwortadresse fest.",
+      "repliesTo": "Antworten von Gästen gehen an {replyTo}.",
+      "own": "Von Ihrer eigenen bestätigten Adresse gesendet; Antworten kommen zu Ihnen."
+    },
+    "preview": {
+      "frame": "Vorschau der E-Mail"
+    },
+    "test": {
+      "title": "Test-E-Mail",
+      "sub": "Sendet diese Sprache an Ihre eigene E-Mail-Adresse, genau wie Gäste sie bekommen.",
+      "send": "Test an mich senden",
+      "sent": "Test-E-Mail an {to} gesendet."
+    },
+    "send": {
+      "title": "Senden",
+      "sub": "Ruhezeiten und das Maximum pro Gast gelten; Gäste ohne Zustimmung bekommen sie nie.",
+      "subApproval": "Sie können selbst keine Kampagnen senden: Sie geht zur Freigabe an eine Kollegin oder einen Kollegen.",
+      "now": "Jetzt",
+      "later": "Später",
+      "date": "Datum",
+      "time": "Uhrzeit",
+      "zone": "Uhrzeit des Restaurants ({zone}).",
+      "occurrence": "Welche Uhrzeit",
+      "ambiguous": "Diese Uhrzeit gibt es in dieser Nacht zweimal (die Uhr wird zurückgestellt). Wählen Sie eine.",
+      "first": "Die erste (Sommerzeit)",
+      "second": "Die zweite (Winterzeit)",
+      "rules": "Der Versand erfolgt in Teilen; E-Mails in den Ruhezeiten gehen danach hinaus.",
+      "submitNow": "Jetzt senden",
+      "submitLater": "Planen",
+      "submitApproval": "Zur Freigabe vorlegen",
+      "state": "Status",
+      "submittedAt": "Vorgelegt",
+      "scheduledAt": "Geplant für",
+      "startedAt": "Gestartet",
+      "finishedAt": "Fertig",
+      "cancelledAt": "Storniert",
+      "approve": "Freigeben und senden",
+      "cancel": "Kampagne stornieren"
+    },
+    "results": {
+      "notYet": "Ergebnisse erscheinen, sobald die Kampagne gesendet ist.",
+      "recipients": "Empfänger",
+      "sent": "Gesendet",
+      "delivered": "Zugestellt",
+      "bounced": "Nicht zugestellt",
+      "unsubscribed": "Abgemeldet",
+      "clicked": "Geklickt",
+      "reservations": "Reservierungen",
+      "guests": "Gäste",
+      "window": "{count, plural, one {innerhalb von # Tag} other {innerhalb von # Tagen}}",
+      "noOpens": "Öffnungen zählen wir nicht: Viele Mail-Apps laden Bilder automatisch, die Zahl wäre nicht verlässlich.",
+      "leftOut": "Nicht gesendet an"
+    },
+    "leftOut": {
+      "no_consent": "Keine Zustimmung",
+      "unsubscribed": "Abgemeldet",
+      "no_address": "Keine E-Mail-Adresse",
+      "merged": "Zusammengeführter Gast",
+      "anonymised": "Anonymisierter Gast",
+      "blocked": "Gesperrt",
+      "frequency_cap": "Maximum pro Gast erreicht",
+      "cancelled": "Kampagne storniert"
+    },
+    "audience": {
+      "label": "Zielgruppe",
+      "new": "Neue Zielgruppe",
+      "sub": "Filter auf Ihre Gäste; die Zustimmung gilt immer zusätzlich.",
+      "name": "Name",
+      "minVisits": "Mindestens so viele Besuche",
+      "maxVisits": "Höchstens so viele Besuche",
+      "lastVisitWithinDays": "War in den letzten … Tagen da",
+      "noVisitForDays": "War seit … Tagen nicht da",
+      "languages": "Sprache",
+      "tags": "Etiketten",
+      "rangeBad": "Die niedrigste Zahl der Besuche ist höher als die höchste.",
+      "save": "Zielgruppe speichern",
+      "archive": "Archivieren"
+    },
+    "domain": {
+      "none": "Nicht verbunden",
+      "pending": "Noch nicht bestätigt",
+      "verified": "Bestätigt",
+      "failed": "Nicht gefunden"
+    },
+    "dns": {
+      "title": "DNS-Einträge",
+      "sub": "Legen Sie diese Einträge bei Ihrem Domain-Anbieter an und drücken Sie dann Bestätigen. Bis dahin gehen Kampagnen von der Guestit-Adresse aus.",
+      "purpose": "Zweck",
+      "type": "Typ",
+      "host": "Name",
+      "value": "Wert",
+      "spf": "SPF",
+      "dkim": "DKIM",
+      "return_path": "Return-Path",
+      "dmarc": "DMARC",
+      "advice": "Empfohlen",
+      "verify": "Bestätigen",
+      "unavailable": "Die Bestätigung ist in dieser Umgebung noch nicht verfügbar."
+    },
+    "settings": {
+      "sender": "Absender",
+      "senderSub": "Standardmäßig kommen Kampagnen von {address}, einer No-Reply-Adresse, mit Ihrem Restaurantnamen als Absender.",
+      "replyTo": "Antwortadresse",
+      "replyToHint": "Wohin Antworten von Gästen gehen. Ohne sie gehen sie verloren.",
+      "own": "Ihre eigene Absenderadresse",
+      "ownHint": "Eine Adresse Ihrer eigenen Domain (nicht Gmail, Hotmail usw.). Erst nach der Bestätigung genutzt.",
+      "footer": "Adresse in der Fußzeile",
+      "footerHint": "Die Postanschrift unten in jeder Kampagnen-E-Mail.",
+      "rules": "Versandregeln",
+      "quietStart": "Ruhe ab",
+      "quietEnd": "Ruhe bis",
+      "cap": "Höchstens so viele Kampagnen pro Gast",
+      "capDays": "Innerhalb von … Tagen",
+      "attribution": "Reservierungen zählen innerhalb von … Tagen",
+      "rate": "{count, plural, one {Sendet höchstens # E-Mail pro Minute.} other {Sendet höchstens # E-Mails pro Minute.}}",
+      "approval": "Eine Person mit Senderechten gibt jede Kampagne frei",
+      "softOptIn": "Auch Gäste anschreiben, die da waren und nie geantwortet haben (Soft-Opt-in)",
+      "softOptInHint": "Nur für Gäste, die in den letzten 24 Monaten da waren und erfuhren, dass sie widersprechen können. Aus, außer Sie sind sicher, dass dies gilt.",
+      "save": "Speichern",
+      "saved": "Gespeichert."
+    },
+    "errors": {
+      "notDraft": "Diese Kampagne ist kein Entwurf mehr und kann nicht mehr geändert werden.",
+      "notAwaiting": "Diese Kampagne wartet nicht mehr auf Freigabe.",
+      "notCancellable": "Eine gesendete oder stornierte Kampagne kann nicht storniert werden.",
+      "audienceLimit": "Sie haben die Höchstzahl an Zielgruppen erreicht. Archivieren Sie zuerst eine.",
+      "noOwnAddress": "Geben Sie zuerst Ihre eigene Absenderadresse ein.",
+      "verificationUnavailable": "Die Bestätigung ist gerade nicht möglich. Versuchen Sie es später erneut.",
+      "freemail": "Eine Adresse bei einem kostenlosen Maildienst geht nicht; nutzen Sie eine Adresse Ihrer eigenen Domain.",
+      "guestitAddress": "Eine Guestit-Adresse kann nicht als Ihre eigene genutzt werden.",
+      "timePast": "Diese Uhrzeit ist schon vorbei.",
+      "languageMissing": "Diese Sprache hat noch keinen Text.",
+      "nonexistentTime": "Diese Uhrzeit gibt es an diesem Datum nicht (die Uhr wird vorgestellt). Wählen Sie eine andere."
+    }
   }
 }

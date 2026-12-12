@@ -194,7 +194,9 @@
       "today": "Today",
       "messages": "Messages",
       "guests": "Guests",
-      "waitingCount": "{count, plural, one {# guest waiting} other {# guests waiting}}"
+      "waitingCount": "{count, plural, one {# guest waiting} other {# guests waiting}}",
+      "marketing": "Marketing",
+      "campaigns": "Campaigns"
     },
     "location": {
       "label": "Location",
@@ -1068,7 +1070,8 @@
       "setup": "Setup steps",
       "intg": "Integrations",
       "more": "More from Guestit",
-      "reviews": "Reviews"
+      "reviews": "Reviews",
+      "mkt": "Marketing sender"
     },
     "sub": {
       "gcards": "What you sell: amounts, packages, validity and design.",
@@ -1086,7 +1089,8 @@
       "google": "Bookings from Google Search and Maps.",
       "pos": "Walk-ins from your POS.",
       "staff": "Who works here, their role and their permissions.",
-      "wed": "Adjust your design. See right away what your guest sees."
+      "wed": "Adjust your design. See right away what your guest sees.",
+      "mkt": "Who campaign e-mails come from, where replies go, quiet hours and how often a guest may be mailed."
     },
     "inherit": {
       "own": "Own value",
@@ -4605,6 +4609,18 @@
           "failed": "That did not work. Please try again."
         }
       }
+    },
+    "unsubscribe": {
+      "documentTitle": "Unsubscribe",
+      "working": "Unsubscribing…",
+      "title": "You are unsubscribed",
+      "body": "You will no longer receive news and offers by e-mail from {restaurant}.",
+      "bookings": "E-mails about your own reservations keep coming.",
+      "again": "Changed your mind? Let {restaurant} know at your next visit.",
+      "invalid": {
+        "title": "This link does not work",
+        "body": "The unsubscribe link is unknown or incomplete. Use the link in the most recent e-mail."
+      }
     }
   },
   "admin": {
@@ -6232,5 +6248,245 @@
     "packageNoGuests": "{name}: book a table in advance with the code on the voucher.",
     "email": "The voucher is sent by e-mail after the payment.",
     "withdrawal": "A voucher bought online that you have not used can be refunded free of charge within {days, plural, one {# day} other {# days}} of the purchase."
+  },
+  "mkt": {
+    "title": "Marketing",
+    "sub": "E-mail campaigns to guests who agreed to receive them.",
+    "newCampaign": "New campaign",
+    "newAudience": "New audience",
+    "tabs": {
+      "label": "Marketing",
+      "campaigns": "Campaigns",
+      "audiences": "Audiences",
+      "automations": "Automations"
+    },
+    "empty": {
+      "title": "No campaigns yet",
+      "body": "Write an e-mail to your guests: pick an audience, write the text and send it now or later."
+    },
+    "audiences": {
+      "emptyTitle": "No audiences yet",
+      "emptyBody": "Without an audience a campaign goes to every guest who may be mailed."
+    },
+    "automations": {
+      "title": "Automations arrive later",
+      "body": "Birthday and win-back e-mails that send themselves come in a next phase."
+    },
+    "col": {
+      "campaign": "Campaign",
+      "audience": "Audience",
+      "when": "When",
+      "recipients": "Recipients",
+      "status": "Status",
+      "updated": "Changed"
+    },
+    "status": {
+      "draft": "Draft",
+      "awaiting_approval": "Awaiting approval",
+      "scheduled": "Scheduled",
+      "sending": "Sending",
+      "sent": "Sent",
+      "cancelled": "Cancelled"
+    },
+    "panel": {
+      "label": "Campaign",
+      "new": "New campaign",
+      "newSub": "Save it as a draft first; then preview, test and send.",
+      "tabs": "Campaign steps",
+      "tab": {
+        "compose": "Write",
+        "preview": "Preview and test",
+        "send": "Send",
+        "results": "Results"
+      }
+    },
+    "composer": {
+      "basics": "Campaign",
+      "name": "Name",
+      "nameHint": "Only for you; guests do not see it.",
+      "audience": "Audience",
+      "everyone": "Every guest who may be mailed",
+      "content": "Text",
+      "languages": "Languages",
+      "subject": "Subject",
+      "previewText": "Preview text",
+      "previewTextHint": "Shown after the subject in most inboxes.",
+      "heading": "Heading",
+      "body": "Message",
+      "placeholders": "Plain text, no HTML. You can use {list}.",
+      "buttonLabel": "Button text",
+      "makeDefault": "Make this the main language",
+      "removeLanguage": "Remove this language",
+      "defaultLanguage": "Main language",
+      "noText": "No text in this language",
+      "noTextBody": "Guests with this language get the main language.",
+      "addLanguage": "Add this language",
+      "create": "Save draft",
+      "save": "Save changes"
+    },
+    "count": {
+      "line": "{reachable} of {matched} matching guests may be mailed",
+      "loading": "Counting…",
+      "reachable": "May be mailed",
+      "noConsent": "{count, plural, one {# without consent} other {# without consent}}",
+      "unsubscribed": "{count, plural, one {# unsubscribed} other {# unsubscribed}}",
+      "noAddress": "{count, plural, one {# without e-mail address} other {# without e-mail address}}",
+      "blocked": "{count, plural, one {# blocked} other {# blocked}}",
+      "consentAlways": "Consent always applies: a guest who did not agree is never mailed."
+    },
+    "image": {
+      "title": "Image",
+      "sub": "One image at the top of the e-mail (JPEG, PNG or WebP).",
+      "none": "No image",
+      "option": "Image {n}",
+      "upload": "Upload image"
+    },
+    "cta": {
+      "title": "Button",
+      "sub": "The button opens your booking page; the reservation is counted for this campaign.",
+      "kind": "Leads to",
+      "booking": "The booking page",
+      "offer": "An offer",
+      "experience": "A Booking Experience",
+      "gift_card": "A gift card",
+      "item": "Which one",
+      "choose": "Choose…"
+    },
+    "sender": {
+      "from": "Sent as {from}",
+      "noReply": "This is a no-reply address: replies from guests to {address} are not read. Set a reply-to address in Settings → Marketing sender.",
+      "repliesTo": "Replies from guests go to {replyTo}.",
+      "own": "Sent from your own verified address; replies come to you."
+    },
+    "preview": {
+      "frame": "Preview of the e-mail"
+    },
+    "test": {
+      "title": "Test e-mail",
+      "sub": "Sends this language to your own e-mail address, exactly as guests get it.",
+      "send": "Send test to me",
+      "sent": "Test e-mail sent to {to}."
+    },
+    "send": {
+      "title": "Send",
+      "sub": "Quiet hours and the frequency cap apply; guests without consent never get it.",
+      "subApproval": "You cannot send campaigns yourself: it goes to a colleague for approval.",
+      "now": "Now",
+      "later": "Later",
+      "date": "Date",
+      "time": "Time",
+      "zone": "Time of the restaurant ({zone}).",
+      "occurrence": "Which time",
+      "ambiguous": "This time occurs twice that night (the clocks go back). Choose which one.",
+      "first": "The first (summer time)",
+      "second": "The second (winter time)",
+      "rules": "Sending happens in batches; e-mails due in quiet hours go out when they end.",
+      "submitNow": "Send now",
+      "submitLater": "Schedule",
+      "submitApproval": "Submit for approval",
+      "state": "Status",
+      "submittedAt": "Submitted",
+      "scheduledAt": "Planned for",
+      "startedAt": "Started",
+      "finishedAt": "Finished",
+      "cancelledAt": "Cancelled",
+      "approve": "Approve and send",
+      "cancel": "Cancel campaign"
+    },
+    "results": {
+      "notYet": "Results appear once the campaign is sent.",
+      "recipients": "Recipients",
+      "sent": "Sent",
+      "delivered": "Delivered",
+      "bounced": "Bounced",
+      "unsubscribed": "Unsubscribed",
+      "clicked": "Clicked",
+      "reservations": "Reservations",
+      "guests": "Guests",
+      "window": "{count, plural, one {within # day} other {within # days}}",
+      "noOpens": "Opens are not counted: many mail apps load images automatically, so the number would not be reliable.",
+      "leftOut": "Not sent to"
+    },
+    "leftOut": {
+      "no_consent": "No consent",
+      "unsubscribed": "Unsubscribed",
+      "no_address": "No e-mail address",
+      "merged": "Merged guest",
+      "anonymised": "Anonymised guest",
+      "blocked": "Blocked",
+      "frequency_cap": "Frequency cap reached",
+      "cancelled": "Campaign cancelled"
+    },
+    "audience": {
+      "label": "Audience",
+      "new": "New audience",
+      "sub": "Filters on your guests; consent always applies on top.",
+      "name": "Name",
+      "minVisits": "At least this many visits",
+      "maxVisits": "At most this many visits",
+      "lastVisitWithinDays": "Came within the last … days",
+      "noVisitForDays": "Did not come for … days",
+      "languages": "Language",
+      "tags": "Tags",
+      "rangeBad": "The lowest number of visits is higher than the highest.",
+      "save": "Save audience",
+      "archive": "Archive"
+    },
+    "domain": {
+      "none": "Not connected",
+      "pending": "Not yet verified",
+      "verified": "Verified",
+      "failed": "Not found"
+    },
+    "dns": {
+      "title": "DNS records",
+      "sub": "Add these records at the company that manages your domain, then press Verify. Until then campaigns go out from the Guestit address.",
+      "purpose": "Purpose",
+      "type": "Type",
+      "host": "Name",
+      "value": "Value",
+      "spf": "SPF",
+      "dkim": "DKIM",
+      "return_path": "Return path",
+      "dmarc": "DMARC",
+      "advice": "Advised",
+      "verify": "Verify",
+      "unavailable": "Verification is not available yet in this environment."
+    },
+    "settings": {
+      "sender": "Sender",
+      "senderSub": "By default campaigns come from {address}, a no-reply address, with your restaurant name as sender.",
+      "replyTo": "Reply-to address",
+      "replyToHint": "Where replies from guests go. Without it they are lost.",
+      "own": "Your own sender address",
+      "ownHint": "An address at your own domain (not Gmail, Hotmail and the like). Used only after it is verified.",
+      "footer": "Address in the footer",
+      "footerHint": "The postal address shown at the bottom of every campaign e-mail.",
+      "rules": "Sending rules",
+      "quietStart": "Quiet from",
+      "quietEnd": "Quiet until",
+      "cap": "At most this many campaigns per guest",
+      "capDays": "Within … days",
+      "attribution": "Count reservations within … days",
+      "rate": "{count, plural, one {Sends at most # e-mail per minute.} other {Sends at most # e-mails per minute.}}",
+      "approval": "A colleague with send rights approves every campaign",
+      "softOptIn": "Also mail guests who visited and never answered (soft opt-in)",
+      "softOptInHint": "Only for guests who visited in the last 24 months and were told they could refuse. Off unless you are sure this applies.",
+      "save": "Save",
+      "saved": "Saved."
+    },
+    "errors": {
+      "notDraft": "This campaign is no longer a draft; it can no longer be changed.",
+      "notAwaiting": "This campaign is no longer waiting for approval.",
+      "notCancellable": "A sent or cancelled campaign cannot be cancelled.",
+      "audienceLimit": "You have reached the maximum number of audiences. Archive one first.",
+      "noOwnAddress": "Enter your own sender address first.",
+      "verificationUnavailable": "Verification is not available right now. Try again later.",
+      "freemail": "An address at a free e-mail service cannot be used; use an address at your own domain.",
+      "guestitAddress": "A Guestit address cannot be used as your own.",
+      "timePast": "This time has already passed.",
+      "languageMissing": "This language has no text yet.",
+      "nonexistentTime": "This time does not exist on that date (the clocks go forward). Choose another time."
+    }
   }
 }

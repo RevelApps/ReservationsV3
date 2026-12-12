@@ -6948,6 +6948,28 @@ function registerMarketing(registry: OpenAPIRegistry): void {
     responses: { 200: withRequestId('The preview', 'MarketingPreview'), ...read('marketing.read') } as never,
   });
   registry.registerPath({
+    method: 'get',
+    path: `${base}/campaigns/{campaignId}/preview/page`,
+    operationId: 'previewMarketingCampaignPage',
+    tags,
+    summary:
+      'The same e-mail as an HTML page for the composer’s preview frame (as FEAT-022): CSP sandbox (no script), ' +
+      'only inline styles and images, framed by this origin only; no-store (marketing.read).',
+    security,
+    parameters: [
+      ...(params('OrgId', 'LocationId', 'MarketingCampaignId') as unknown as object[]),
+      { name: 'language', in: 'query', required: false, schema: { type: 'string', enum: [...SUPPORTED_LOCALES] } },
+    ] as never,
+    responses: {
+      200: {
+        description: 'The e-mail as a page',
+        headers: { [REQUEST_ID_HEADER]: { $ref: '#/components/headers/RequestId' } },
+        content: { 'text/html': { schema: { type: 'string' } } },
+      },
+      ...read('marketing.read'),
+    } as never,
+  });
+  registry.registerPath({
     method: 'post',
     path: `${base}/campaigns/{campaignId}/test`,
     operationId: 'testMarketingCampaign',

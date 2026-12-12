@@ -33,6 +33,7 @@ export type SectionKey =
   | 'wed'
   | 'emails'
   | 'messages'
+  | 'mkt'
   | 'google'
   | 'pos'
   | 'intg'
@@ -95,6 +96,8 @@ export const SETTINGS_GROUPS: { group: string; sections: Section[] }[] = [
       // FEAT-024 P10 (DR-161 af): reviews guests leave through the review request.
       { key: 'reviews', icon: 'star', read: 'guest.read', write: 'guest.modify' },
       { key: 'messages', icon: 'list', read: 'reservation.read', write: 'reservation.read' },
+      // FEAT-026 (DR-175): the organisation's campaign sender, quiet hours, frequency cap and approval step.
+      { key: 'mkt', icon: 'mail', read: 'marketing.settings', write: 'marketing.settings' },
     ],
   },
   {

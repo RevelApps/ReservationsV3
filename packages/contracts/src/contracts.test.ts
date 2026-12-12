@@ -211,6 +211,7 @@ describe('contracts smoke', () => {
       '/orgs/{orgId}/locations/{locationId}/marketing/campaigns/{campaignId}/cancel',
       '/orgs/{orgId}/locations/{locationId}/marketing/campaigns/{campaignId}/image',
       '/orgs/{orgId}/locations/{locationId}/marketing/campaigns/{campaignId}/preview',
+      '/orgs/{orgId}/locations/{locationId}/marketing/campaigns/{campaignId}/preview/page',
       '/orgs/{orgId}/locations/{locationId}/marketing/campaigns/{campaignId}/results',
       '/orgs/{orgId}/locations/{locationId}/marketing/campaigns/{campaignId}/schedule',
       '/orgs/{orgId}/locations/{locationId}/marketing/campaigns/{campaignId}/test',

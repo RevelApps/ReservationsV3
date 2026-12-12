@@ -162,6 +162,31 @@ export class MarketingCampaignsController {
     return this.marketing.preview(ctx.scope, id, query.language);
   }
 
+  /**
+   * The same e-mail as a page of its own, for the composer's preview frame
+   * (as the FEAT-022 e-mail preview): no script runs in it (CSP sandbox), only
+   * its own inline styles and images, and only this origin may frame it.
+   */
+  @Get(':campaignId/preview/page')
+  @RequirePermission('marketing.read')
+  async previewPage(
+    @Ctx() ctx: RequestContext,
+    @Param('campaignId', uuid) id: string,
+    @Query(new ZodBody(MarketingPreviewQuery)) query: MarketingPreviewQuery,
+    @Res({ passthrough: true }) response: Response,
+  ): Promise<StreamableFile> {
+    const preview = await this.marketing.preview(ctx.scope, id, query.language);
+    response.setHeader(
+      'Content-Security-Policy',
+      "default-src 'none'; img-src 'self' https: data:; style-src 'unsafe-inline'; frame-ancestors 'self'; " +
+        'sandbox allow-same-origin',
+    );
+    response.setHeader('X-Content-Type-Options', 'nosniff');
+    response.setHeader('Cache-Control', 'private, no-store');
+    const bytes = Buffer.from(preview.html, 'utf8');
+    return new StreamableFile(bytes, { type: 'text/html; charset=utf-8', length: bytes.length });
+  }
+
   @Post(':campaignId/test')
   @HttpCode(HttpStatus.OK)
   @RequirePermission('marketing.edit')

@@ -194,7 +194,9 @@
       "today": "Vandaag",
       "messages": "Berichten",
       "guests": "Gasten",
-      "waitingCount": "{count, plural, one {# gast wacht} other {# gasten wachten}}"
+      "waitingCount": "{count, plural, one {# gast wacht} other {# gasten wachten}}",
+      "marketing": "Marketing",
+      "campaigns": "Campagnes"
     },
     "location": {
       "label": "Locatie",
@@ -1068,7 +1070,8 @@
       "setup": "Instapstappen",
       "intg": "Integraties",
       "more": "Meer uit Guestit",
-      "reviews": "Reviews"
+      "reviews": "Reviews",
+      "mkt": "Afzender marketing"
     },
     "sub": {
       "gcards": "Wat je verkoopt: bedragen, arrangementen, geldigheid en ontwerp.",
@@ -1086,7 +1089,8 @@
       "google": "Reserveringen via Google Zoeken en Maps.",
       "pos": "Walk-ins uit je kassa.",
       "staff": "Wie hier werkt, met functie en rechten.",
-      "wed": "Pas je ontwerp aan. Bekijk direct wat je gast ziet."
+      "wed": "Pas je ontwerp aan. Bekijk direct wat je gast ziet.",
+      "mkt": "Van wie campagnemails komen, waar antwoorden heen gaan, stille uren en hoe vaak een gast mail mag krijgen."
     },
     "inherit": {
       "own": "Eigen waarde",
@@ -4605,6 +4609,18 @@
           "failed": "Dat lukte niet. Probeer het opnieuw."
         }
       }
+    },
+    "unsubscribe": {
+      "documentTitle": "Afmelden",
+      "working": "Bezig met afmelden…",
+      "title": "Je bent afgemeld",
+      "body": "Je krijgt geen nieuws en aanbiedingen meer per e-mail van {restaurant}.",
+      "bookings": "E-mails over je eigen reserveringen blijven komen.",
+      "again": "Toch weer aanmelden? Zeg het {restaurant} bij je volgende bezoek.",
+      "invalid": {
+        "title": "Deze link werkt niet",
+        "body": "De afmeldlink is onbekend of onvolledig. Gebruik de link in de nieuwste e-mail."
+      }
     }
   },
   "admin": {
@@ -6232,5 +6248,245 @@
     "packageNoGuests": "{name}: reserveer vooraf een tafel met de code op de bon.",
     "email": "De bon wordt na de betaling per e-mail verstuurd.",
     "withdrawal": "Een online gekochte bon die je nog niet hebt gebruikt, kun je binnen {days, plural, one {# dag} other {# dagen}} na de aankoop kosteloos laten terugbetalen."
+  },
+  "mkt": {
+    "title": "Marketing",
+    "sub": "E-mailcampagnes naar gasten die daar toestemming voor gaven.",
+    "newCampaign": "Nieuwe campagne",
+    "newAudience": "Nieuwe doelgroep",
+    "tabs": {
+      "label": "Marketing",
+      "campaigns": "Campagnes",
+      "audiences": "Doelgroepen",
+      "automations": "Automatisch"
+    },
+    "empty": {
+      "title": "Nog geen campagnes",
+      "body": "Schrijf een e-mail aan je gasten: kies een doelgroep, schrijf de tekst en verstuur nu of later."
+    },
+    "audiences": {
+      "emptyTitle": "Nog geen doelgroepen",
+      "emptyBody": "Zonder doelgroep gaat een campagne naar elke gast die mail mag krijgen."
+    },
+    "automations": {
+      "title": "Automatische e-mails volgen later",
+      "body": "Verjaardags- en terugkom-e-mails die vanzelf gaan komen in een volgende fase."
+    },
+    "col": {
+      "campaign": "Campagne",
+      "audience": "Doelgroep",
+      "when": "Wanneer",
+      "recipients": "Ontvangers",
+      "status": "Status",
+      "updated": "Gewijzigd"
+    },
+    "status": {
+      "draft": "Concept",
+      "awaiting_approval": "Wacht op goedkeuring",
+      "scheduled": "Ingepland",
+      "sending": "Bezig met versturen",
+      "sent": "Verstuurd",
+      "cancelled": "Geannuleerd"
+    },
+    "panel": {
+      "label": "Campagne",
+      "new": "Nieuwe campagne",
+      "newSub": "Sla eerst een concept op; daarna bekijken, testen en versturen.",
+      "tabs": "Stappen van de campagne",
+      "tab": {
+        "compose": "Schrijven",
+        "preview": "Voorbeeld en test",
+        "send": "Versturen",
+        "results": "Resultaten"
+      }
+    },
+    "composer": {
+      "basics": "Campagne",
+      "name": "Naam",
+      "nameHint": "Alleen voor jou; gasten zien dit niet.",
+      "audience": "Doelgroep",
+      "everyone": "Elke gast die mail mag krijgen",
+      "content": "Tekst",
+      "languages": "Talen",
+      "subject": "Onderwerp",
+      "previewText": "Voorbeeldtekst",
+      "previewTextHint": "Staat in de meeste inboxen achter het onderwerp.",
+      "heading": "Kop",
+      "body": "Bericht",
+      "placeholders": "Gewone tekst, geen HTML. Je kunt {list} gebruiken.",
+      "buttonLabel": "Tekst op de knop",
+      "makeDefault": "Maak dit de hoofdtaal",
+      "removeLanguage": "Verwijder deze taal",
+      "defaultLanguage": "Hoofdtaal",
+      "noText": "Geen tekst in deze taal",
+      "noTextBody": "Gasten met deze taal krijgen de hoofdtaal.",
+      "addLanguage": "Voeg deze taal toe",
+      "create": "Concept opslaan",
+      "save": "Wijzigingen opslaan"
+    },
+    "count": {
+      "line": "{reachable} van {matched} passende gasten mogen mail krijgen",
+      "loading": "Bezig met tellen…",
+      "reachable": "Mogen mail krijgen",
+      "noConsent": "{count, plural, one {# zonder toestemming} other {# zonder toestemming}}",
+      "unsubscribed": "{count, plural, one {# afgemeld} other {# afgemeld}}",
+      "noAddress": "{count, plural, one {# zonder e-mailadres} other {# zonder e-mailadres}}",
+      "blocked": "{count, plural, one {# geblokkeerd} other {# geblokkeerd}}",
+      "consentAlways": "Toestemming geldt altijd: een gast die niet instemde krijgt nooit mail."
+    },
+    "image": {
+      "title": "Afbeelding",
+      "sub": "Eén afbeelding bovenaan de e-mail (JPEG, PNG of WebP).",
+      "none": "Geen afbeelding",
+      "option": "Afbeelding {n}",
+      "upload": "Afbeelding uploaden"
+    },
+    "cta": {
+      "title": "Knop",
+      "sub": "De knop opent je reserveringspagina; de reservering telt mee voor deze campagne.",
+      "kind": "Leidt naar",
+      "booking": "De reserveringspagina",
+      "offer": "Een aanbieding",
+      "experience": "Een Booking Experience",
+      "gift_card": "Een cadeaubon",
+      "item": "Welke",
+      "choose": "Kies…"
+    },
+    "sender": {
+      "from": "Verstuurd als {from}",
+      "noReply": "Dit is een no-reply-adres: antwoorden van gasten op {address} worden niet gelezen. Stel een antwoordadres in bij Instellingen → Afzender marketing.",
+      "repliesTo": "Antwoorden van gasten gaan naar {replyTo}.",
+      "own": "Verstuurd vanaf je eigen geverifieerde adres; antwoorden komen bij jou."
+    },
+    "preview": {
+      "frame": "Voorbeeld van de e-mail"
+    },
+    "test": {
+      "title": "Test-e-mail",
+      "sub": "Stuurt deze taal naar je eigen e-mailadres, precies zoals gasten hem krijgen.",
+      "send": "Stuur test naar mij",
+      "sent": "Test-e-mail verstuurd naar {to}."
+    },
+    "send": {
+      "title": "Versturen",
+      "sub": "Stille uren en het maximum per gast gelden; gasten zonder toestemming krijgen hem nooit.",
+      "subApproval": "Je kunt zelf geen campagnes versturen: hij gaat ter goedkeuring naar een collega.",
+      "now": "Nu",
+      "later": "Later",
+      "date": "Datum",
+      "time": "Tijd",
+      "zone": "Tijd van het restaurant ({zone}).",
+      "occurrence": "Welke tijd",
+      "ambiguous": "Deze tijd komt die nacht twee keer voor (de klok gaat terug). Kies welke.",
+      "first": "De eerste (zomertijd)",
+      "second": "De tweede (wintertijd)",
+      "rules": "Versturen gaat in delen; e-mails tijdens de stille uren gaan uit zodra die voorbij zijn.",
+      "submitNow": "Nu versturen",
+      "submitLater": "Inplannen",
+      "submitApproval": "Ter goedkeuring aanbieden",
+      "state": "Status",
+      "submittedAt": "Aangeboden",
+      "scheduledAt": "Gepland op",
+      "startedAt": "Gestart",
+      "finishedAt": "Klaar",
+      "cancelledAt": "Geannuleerd",
+      "approve": "Goedkeuren en versturen",
+      "cancel": "Campagne annuleren"
+    },
+    "results": {
+      "notYet": "Resultaten verschijnen zodra de campagne verstuurd is.",
+      "recipients": "Ontvangers",
+      "sent": "Verstuurd",
+      "delivered": "Afgeleverd",
+      "bounced": "Niet afgeleverd",
+      "unsubscribed": "Afgemeld",
+      "clicked": "Geklikt",
+      "reservations": "Reserveringen",
+      "guests": "Gasten",
+      "window": "{count, plural, one {binnen # dag} other {binnen # dagen}}",
+      "noOpens": "Openingen tellen we niet: veel mailapps laden afbeeldingen automatisch, dus het getal zou niet kloppen.",
+      "leftOut": "Niet verstuurd naar"
+    },
+    "leftOut": {
+      "no_consent": "Geen toestemming",
+      "unsubscribed": "Afgemeld",
+      "no_address": "Geen e-mailadres",
+      "merged": "Samengevoegde gast",
+      "anonymised": "Geanonimiseerde gast",
+      "blocked": "Geblokkeerd",
+      "frequency_cap": "Maximum per gast bereikt",
+      "cancelled": "Campagne geannuleerd"
+    },
+    "audience": {
+      "label": "Doelgroep",
+      "new": "Nieuwe doelgroep",
+      "sub": "Filters op je gasten; toestemming geldt daar altijd bovenop.",
+      "name": "Naam",
+      "minVisits": "Minstens zoveel bezoeken",
+      "maxVisits": "Hooguit zoveel bezoeken",
+      "lastVisitWithinDays": "Kwam in de laatste … dagen",
+      "noVisitForDays": "Kwam al … dagen niet",
+      "languages": "Taal",
+      "tags": "Labels",
+      "rangeBad": "Het laagste aantal bezoeken is hoger dan het hoogste.",
+      "save": "Doelgroep opslaan",
+      "archive": "Archiveren"
+    },
+    "domain": {
+      "none": "Niet gekoppeld",
+      "pending": "Nog niet geverifieerd",
+      "verified": "Geverifieerd",
+      "failed": "Niet gevonden"
+    },
+    "dns": {
+      "title": "DNS-records",
+      "sub": "Zet deze records bij het bedrijf dat je domein beheert en druk dan op Verifiëren. Tot dan gaan campagnes uit vanaf het Guestit-adres.",
+      "purpose": "Doel",
+      "type": "Type",
+      "host": "Naam",
+      "value": "Waarde",
+      "spf": "SPF",
+      "dkim": "DKIM",
+      "return_path": "Retourpad",
+      "dmarc": "DMARC",
+      "advice": "Aanbevolen",
+      "verify": "Verifiëren",
+      "unavailable": "Verifiëren is in deze omgeving nog niet beschikbaar."
+    },
+    "settings": {
+      "sender": "Afzender",
+      "senderSub": "Standaard komen campagnes van {address}, een no-reply-adres, met je restaurantnaam als afzender.",
+      "replyTo": "Antwoordadres",
+      "replyToHint": "Waar antwoorden van gasten heen gaan. Zonder dit gaan ze verloren.",
+      "own": "Je eigen afzenderadres",
+      "ownHint": "Een adres op je eigen domein (geen Gmail, Hotmail en dergelijke). Pas gebruikt als het geverifieerd is.",
+      "footer": "Adres in de voettekst",
+      "footerHint": "Het postadres onderaan elke campagnemail.",
+      "rules": "Verzendregels",
+      "quietStart": "Stil vanaf",
+      "quietEnd": "Stil tot",
+      "cap": "Hooguit zoveel campagnes per gast",
+      "capDays": "Binnen … dagen",
+      "attribution": "Reserveringen tellen binnen … dagen",
+      "rate": "{count, plural, one {Verstuurt hooguit # e-mail per minuut.} other {Verstuurt hooguit # e-mails per minuut.}}",
+      "approval": "Een collega met verzendrechten keurt elke campagne goed",
+      "softOptIn": "Ook gasten mailen die langskwamen en nooit antwoordden (soft opt-in)",
+      "softOptInHint": "Alleen voor gasten die de laatste 24 maanden kwamen en hoorden dat ze konden weigeren. Uit, tenzij je zeker weet dat dit geldt.",
+      "save": "Opslaan",
+      "saved": "Opgeslagen."
+    },
+    "errors": {
+      "notDraft": "Deze campagne is geen concept meer; je kunt hem niet meer wijzigen.",
+      "notAwaiting": "Deze campagne wacht niet meer op goedkeuring.",
+      "notCancellable": "Een verstuurde of geannuleerde campagne kun je niet annuleren.",
+      "audienceLimit": "Je hebt het maximum aantal doelgroepen bereikt. Archiveer er eerst een.",
+      "noOwnAddress": "Vul eerst je eigen afzenderadres in.",
+      "verificationUnavailable": "Verifiëren lukt nu niet. Probeer het later opnieuw.",
+      "freemail": "Een adres bij een gratis maildienst kan niet; gebruik een adres op je eigen domein.",
+      "guestitAddress": "Een Guestit-adres kan niet als je eigen adres.",
+      "timePast": "Deze tijd is al voorbij.",
+      "languageMissing": "Deze taal heeft nog geen tekst.",
+      "nonexistentTime": "Deze tijd bestaat niet op die datum (de klok gaat vooruit). Kies een andere tijd."
+    }
   }
 }
