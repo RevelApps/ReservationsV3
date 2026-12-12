@@ -49,5 +49,10 @@
     "waitlist_offer": "{restaurant}: a table is free for {party} guests at {time}. Call within {minutes} minutes to take it.",
     "change": "{restaurant}: your reservation has changed to {date} at {time} for {party} guests. Change or cancel: {link}",
     "optOut": "No more texts? Reply STOP."
+  },
+  "marketing": {
+    "footer": "You receive this e-mail from {restaurant} because you agreed to receive news and offers.",
+    "unsubscribe": "Unsubscribe",
+    "test": "Test message: this is how your campaign looks."
   }
 }

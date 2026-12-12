@@ -80,6 +80,10 @@ mandatory)
 | `giftcard.redeem` | ● | ● | ● | ● | ● | ○ | ○ | ○ |
 | `giftcard.adjust` | ○ | ○ | ○ | ● | ● | ○ | ○ | ○ |
 | `giftcard.manage` | ○ | ○ | ○ | ● | ● | ○ | ○ | ○ |
+| `marketing.read` | ○ | ○ | ● | ● | ● | ● | ○ | ● |
+| `marketing.edit` | ○ | ○ | ● | ● | ● | ○ | ○ | ○ |
+| `marketing.send` | ○ | ○ | ○ | ● | ● | ○ | ○ | ○ |
+| `marketing.settings` | ○ | ○ | ○ | ○ | ● | ○ | ○ | ○ |
 
 `reservation.service` covers the floor work of decision B3: visit status
 (arrived, seated, finished) and recording a reward as a redemption. Changing
@@ -171,6 +175,24 @@ card screens show only with that permission); without either it is `403`. The
 organisation report needs both held for the whole organisation, as REP-004. With
 the standard roles every holder of `report.read` also holds `giftcard.read`;
 Floor Staff hold `giftcard.read` only and do not see reports.
+
+*Since FEAT-026 P1 (registers DR-165, DR-175):* marketing campaigns.
+`marketing.read` opens Marketing (campaigns, audiences, results, the rendered
+preview) and the audience count; `marketing.edit` makes and changes audiences
+and campaign drafts and sends a test to the user's own address;
+`marketing.send` sends or schedules a campaign, approves one awaiting approval
+and cancels a scheduled or sending one. With the organisation's approval step on,
+a holder of `marketing.edit` without `marketing.send` may submit a campaign for
+approval (it stays `awaiting_approval`); with it off that request is `403`.
+`marketing.settings` (the owner only in the standard roles, DR-175) sets the
+sender (own address and its domain verification, reply-to), the quiet hours,
+the frequency cap, the attribution window, the approval step and soft opt-in
+(`/orgs/:o/marketing/settings`, organisation scope); everyone with
+`marketing.read` at a location of the organisation reads them. Campaigns and
+audiences are location-scoped: another location's or organisation's is `404`.
+The public unsubscribe page and the campaign button (`/public/unsubscribe/:token`,
+`/public/marketing/click/:token`) need no session: the token is the
+authorisation, stored as a hash only, and opens one recipient's consent only.
 
 *Since FEAT-016 (register DR-141, DR-150):* `audit.activity_read` ("view activity log")
 opens Reports → Log and the History tab of the reservation panel: every change

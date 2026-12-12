@@ -2775,7 +2775,8 @@
         "guests": "Clients",
         "setup": "Configuration",
         "management": "Gestion",
-        "giftcards": "Bons cadeaux"
+        "giftcards": "Bons cadeaux",
+        "marketing": "Marketing"
       },
       "roles": {
         "floor_staff": "Personnel de salle",
@@ -2897,6 +2898,18 @@
         "giftcard_manage": {
           "name": "Configurer les bons cadeaux",
           "hint": "Choisir les bons et formules que vous vendez."
+        },
+        "marketing_read": {
+          "name": "Voir les campagnes",
+          "hint": "Consulter les campagnes, les audiences et les résultats."
+        },
+        "marketing_edit": {
+          "name": "Créer des campagnes",
+          "hint": "Rédiger des campagnes et des audiences et envoyer un test."
+        },
+        "marketing_send": {
+          "name": "Envoyer des campagnes",
+          "hint": "Envoyer, planifier, approuver ou arrêter une campagne."
         }
       },
       "add": "Collaborateur",

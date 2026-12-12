@@ -21,6 +21,9 @@ import { type EmailLayout, NOTIFICATION_LOCALES } from './render.ts';
 /** FEAT-025: the voucher e-mail and (slice 3) the expiry reminder; their subject is a gift card. */
 export type GiftCardTemplate = 'gift_card_voucher' | 'gift_card_expiry_reminder';
 
+/** FEAT-026: a campaign e-mail of the marketing stream; its subject is a campaign recipient. */
+export type MarketingTemplate = 'marketing_campaign';
+
 /** The messages with the two self-service buttons: every one that has a manage link and a booking to change. */
 export const MESSAGES_WITH_ACTIONS: readonly NotificationTemplateKey[] = [
   'confirmation',
@@ -43,7 +46,7 @@ export interface EmailLayoutInput {
   design: WidgetDesign | null;
   locale: NotificationLocale;
   /** FEAT-025: the voucher e-mail has the design's look and logo, no heading or buttons. */
-  template: NotificationTemplateKey | GiftCardTemplate;
+  template: NotificationTemplateKey | GiftCardTemplate | MarketingTemplate;
   /** The address of an image of the design. */
   imageUrl: (assetId: string) => string;
   /** The message's manage link; null when it has none. */

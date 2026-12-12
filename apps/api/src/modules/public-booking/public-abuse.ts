@@ -39,7 +39,15 @@ export type PublicKind =
   | 'shop_view'
   | 'shop_order'
   | 'shop_status'
-  | 'payment_exchange';
+  | 'payment_exchange'
+  /**
+   * FEAT-026: the unsubscribe page and its one-click POST (mail providers post from shared addresses, so the
+   * limit is high), the campaign button and the campaign image (fetched through image proxies).
+   */
+  | 'unsubscribe_view'
+  | 'unsubscribe'
+  | 'campaign_click'
+  | 'campaign_image';
 
 export const PUBLIC_LIMITS = {
   windowMs: 10 * 60_000,
@@ -59,6 +67,10 @@ export const PUBLIC_LIMITS = {
     shop_order: 20,
     shop_status: 120,
     payment_exchange: 600,
+    unsubscribe_view: 120,
+    unsubscribe: 1000,
+    campaign_click: 300,
+    campaign_image: 3000,
   } as Record<PublicKind, number>,
   perLocation: { hold: 600, reservation: 300, gift_card_check: 300, shop_order: 300 } as Partial<
     Record<PublicKind, number>

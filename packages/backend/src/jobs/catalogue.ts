@@ -95,6 +95,30 @@ export const JOBS = {
     schedule: '* * * * *',
   }),
   /**
+   * FEAT-026 (DR-165): claims the campaigns whose next batch is due (a five-minute lease) and enqueues one
+   * `marketing.campaign-send` each, in the same transaction.
+   */
+  marketingDispatch: define({
+    name: 'marketing.dispatch',
+    scope: 'platform',
+    payload: z.strictObject({}),
+    retry: { retryLimit: 2, retryDelay: 10, retryDelayMax: 30, expireInSeconds: 50 },
+    policy: 'stately',
+    schedule: '* * * * *',
+  }),
+  /**
+   * FEAT-026 (DR-165, O4, O5): one batch of a campaign — the snapshot on the first run, then at most the
+   * organisation's rate per minute queued through the one notification path; waits out the quiet hours.
+   * Singleton per campaign; idempotent.
+   */
+  marketingCampaignSend: define({
+    name: 'marketing.campaign-send',
+    scope: 'tenant',
+    payload: z.strictObject({ campaignId: z.uuid() }),
+    retry: { retryLimit: 3, retryDelay: 30, retryDelayMax: 300, expireInSeconds: 240 },
+    policy: 'stately',
+  }),
+  /**
    * Block B36 (SYS-005; DR-100 c): closes the SMS usage of the previous month
    * from the 5th on; daily, so a missed run closes it the next day.
    */

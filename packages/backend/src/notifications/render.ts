@@ -135,6 +135,21 @@ export interface EmailLayout {
     /** Voucher design: the product's colour (#RRGGBB only) for the card's border and title; else the look's accent. */
     accent?: string | null;
   } | null;
+  /**
+   * FEAT-026 (DR-165): a campaign e-mail — the hidden preview text, one
+   * image, one button and, instead of the standard footer, the marketing
+   * footer with the unsubscribe link. Every text is escaped; the image, the
+   * button and the link only with an http(s) address.
+   */
+  marketing?: {
+    previewText: string | null;
+    imageUrl: string | null;
+    button: { label: string; url: string };
+    unsubscribe: { label: string; url: string };
+    footer: string;
+    /** A test send says so at the top. */
+    banner: string | null;
+  } | null;
 }
 
 /** Cancel is always red with white text (FEAT-022 behaviour 4); 5.9:1. */
@@ -245,20 +260,44 @@ export function renderMessage(
       button(promo.url, promo.button, look.accent, '#FFFFFF', corners) +
       '</div></div>'
     : '';
+  const campaign = extra?.marketing ?? null;
+  const preheader = campaign?.previewText
+    ? `<div style="display:none;max-height:0;overflow:hidden;opacity:0">${escapeHtml(campaign.previewText)}</div>`
+    : '';
+  const banner = campaign?.banner
+    ? `<div style="margin:0 0 16px;padding:8px 12px;border-radius:${corners}px;background:#FEF3C7;color:#78350F;font-size:13px">${escapeHtml(campaign.banner)}</div>`
+    : '';
+  const campaignImage =
+    campaign?.imageUrl && safeUrl(campaign.imageUrl)
+      ? `<img src="${escapeHtml(campaign.imageUrl)}" alt="" width="504" style="display:block;width:100%;height:auto;` +
+        `border:0;border-radius:${Math.max(corners - 4, 0)}px;margin:0 0 20px">`
+      : '';
+  const campaignButton =
+    campaign && safeUrl(campaign.button.url)
+      ? `<div style="margin:8px 0 20px">${button(campaign.button.url, campaign.button.label, look.button, look.buttonInk, corners)}</div>`
+      : '';
+  const footerHtml =
+    campaign && safeUrl(campaign.unsubscribe.url)
+      ? `${escapeHtml(campaign.footer)} <a href="${escapeHtml(campaign.unsubscribe.url)}" style="color:#6b6b66">${escapeHtml(campaign.unsubscribe.label)}</a>`
+      : escapeHtml(footer);
   const html =
     `<!doctype html><html lang="${locale}"><head><meta charset="utf-8"><title>${escapeHtml(subject)}</title></head>` +
     `<body style="margin:0;padding:24px;background:${look.page};font-family:${look.font};color:${look.text}">` +
+    preheader +
     `<div style="max-width:560px;margin:0 auto;background:${look.card};border-radius:${corners}px;padding:28px 28px 12px">` +
+    banner +
     header +
     heading +
+    campaignImage +
     intro +
     `<div style="font-size:15px;line-height:1.5">${paragraphs}</div>` +
     voucher +
     actions +
     rate +
+    campaignButton +
     promotion +
     '</div>' +
-    `<p style="max-width:560px;margin:16px auto 0;font-size:12px;color:#6b6b66">${escapeHtml(footer)}</p>` +
+    `<p style="max-width:560px;margin:16px auto 0;font-size:12px;color:#6b6b66">${footerHtml}</p>` +
     '</body></html>';
   const textActions = extra?.actions
     ? `\n\n${strings.change}: ${extra.actions.change}\n${strings.cancel}: ${extra.actions.cancel}`
@@ -268,9 +307,14 @@ export function renderMessage(
     ? `\n\n${card.title}: ${card.headline}\n${card.lines.join('\n')}\n${card.codeLabel}: ${card.code}\n${card.button.label}: ${card.button.url}`
     : '';
   const textPromotion = promo ? `\n\n${promo.title}${promo.text ? `\n${promo.text}` : ''}\n${promo.url}` : '';
+  const textButton = campaign ? `\n\n${campaign.button.label}: ${campaign.button.url}` : '';
+  const textFooter = campaign
+    ? `${campaign.footer}\n${campaign.unsubscribe.label}: ${campaign.unsubscribe.url}`
+    : footer;
+  const textBanner = campaign?.banner ? `${campaign.banner}\n\n` : '';
   return {
     subject,
-    text: `${extra?.heading ? `${extra.heading}\n\n` : ''}${extra?.intro ? `${extra.intro}\n\n` : ''}${fill(template.body, values)}${textVoucher}${textActions}${textRate}${textPromotion}\n\n-- \n${footer}\n`,
+    text: `${textBanner}${extra?.heading ? `${extra.heading}\n\n` : ''}${extra?.intro ? `${extra.intro}\n\n` : ''}${fill(template.body, values)}${textVoucher}${textActions}${textRate}${textButton}${textPromotion}\n\n-- \n${textFooter}\n`,
     html,
     fromName: fill(layout.from, values).replace(/["\r\n<>]/g, ''),
   };

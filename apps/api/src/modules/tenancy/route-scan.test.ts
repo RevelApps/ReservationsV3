@@ -119,6 +119,15 @@ describe('route scan (blocks B04–B16)', () => {
       'GET /orgs/:orgId/locations/:locationId/imports/:importId/exceptions',
       'GET /orgs/:orgId/locations/:locationId/imports/:importId/report',
       'GET /orgs/:orgId/locations/:locationId/integrations/google',
+      'GET /orgs/:orgId/locations/:locationId/marketing/audiences',
+      'GET /orgs/:orgId/locations/:locationId/marketing/campaigns',
+      'GET /orgs/:orgId/locations/:locationId/marketing/campaigns/:campaignId',
+      'GET /orgs/:orgId/locations/:locationId/marketing/campaigns/:campaignId/image',
+      'GET /orgs/:orgId/locations/:locationId/marketing/campaigns/:campaignId/preview',
+      'GET /orgs/:orgId/locations/:locationId/marketing/campaigns/:campaignId/results',
+      'GET /orgs/:orgId/locations/:locationId/marketing/images',
+      'GET /orgs/:orgId/locations/:locationId/marketing/images/:assetId/content',
+      'GET /orgs/:orgId/locations/:locationId/marketing/settings',
       'GET /orgs/:orgId/locations/:locationId/menus',
       'GET /orgs/:orgId/locations/:locationId/menus/:menuId/file',
       'GET /orgs/:orgId/locations/:locationId/messages',
@@ -169,6 +178,7 @@ describe('route scan (blocks B04–B16)', () => {
       'GET /orgs/:orgId/locations/:locationId/widget-embed',
       'GET /orgs/:orgId/locations/:locationId/zones',
       'GET /orgs/:orgId/locations/:locationId/zones/:zoneId/removal',
+      'GET /orgs/:orgId/marketing/settings',
       'GET /orgs/:orgId/notification-templates',
       'GET /orgs/:orgId/offers',
       'GET /orgs/:orgId/optimizer/config',
@@ -185,8 +195,11 @@ describe('route scan (blocks B04–B16)', () => {
       'GET /public/book/:slug/images/:assetId',
       'GET /public/book/:slug/menus/:menuId',
       'GET /public/frame-policy/:slug',
+      'GET /public/marketing/campaigns/:campaignId/image',
+      'GET /public/marketing/click/:token',
       'GET /public/shop/:slug',
       'GET /public/shop/:slug/orders/:orderToken',
+      'GET /public/unsubscribe/:token',
       'GET /public/vouchers/:token',
       'GET /public/vouchers/:token/image',
       'GET /public/vouchers/:token/qr.png',
@@ -267,6 +280,15 @@ describe('route scan (blocks B04–B16)', () => {
       'POST /orgs/:orgId/locations/:locationId/imports/:importId/resume',
       'POST /orgs/:orgId/locations/:locationId/imports/:importId/rollback',
       'POST /orgs/:orgId/locations/:locationId/integrations/google/reachability',
+      'POST /orgs/:orgId/locations/:locationId/marketing/audiences',
+      'POST /orgs/:orgId/locations/:locationId/marketing/audiences/:audienceId/archive',
+      'POST /orgs/:orgId/locations/:locationId/marketing/audiences/preview',
+      'POST /orgs/:orgId/locations/:locationId/marketing/campaigns',
+      'POST /orgs/:orgId/locations/:locationId/marketing/campaigns/:campaignId/approve',
+      'POST /orgs/:orgId/locations/:locationId/marketing/campaigns/:campaignId/cancel',
+      'POST /orgs/:orgId/locations/:locationId/marketing/campaigns/:campaignId/schedule',
+      'POST /orgs/:orgId/locations/:locationId/marketing/campaigns/:campaignId/test',
+      'POST /orgs/:orgId/locations/:locationId/marketing/images',
       'POST /orgs/:orgId/locations/:locationId/menus',
       'POST /orgs/:orgId/locations/:locationId/menus/:menuId/file',
       'POST /orgs/:orgId/locations/:locationId/messages/:guestId/archive',
@@ -313,6 +335,7 @@ describe('route scan (blocks B04–B16)', () => {
       'POST /orgs/:orgId/locations/:locationId/zone-removals/:removalId/undo',
       'POST /orgs/:orgId/locations/:locationId/zones',
       'POST /orgs/:orgId/locations/:locationId/zones/:zoneId/removal',
+      'POST /orgs/:orgId/marketing/settings/verify',
       'POST /orgs/:orgId/offers',
       'POST /orgs/:orgId/users/invite',
       'POST /public/book/:slug/experience-events',
@@ -322,6 +345,7 @@ describe('route scan (blocks B04–B16)', () => {
       'POST /public/payments/paynl/exchange',
       'POST /public/shop/:slug/orders',
       'POST /public/shop/:slug/orders/:orderToken/simulate',
+      'POST /public/unsubscribe/:token',
       'PUT /admin/locations/:locationId/payment-settings',
       'PUT /auth/locale',
       'PUT /auth/password',
@@ -335,6 +359,8 @@ describe('route scan (blocks B04–B16)', () => {
       'PUT /orgs/:orgId/locations/:locationId/gift-card-products/:productId',
       'PUT /orgs/:orgId/locations/:locationId/gift-card-products/:productId/reservation-type',
       'PUT /orgs/:orgId/locations/:locationId/gift-card-shop',
+      'PUT /orgs/:orgId/locations/:locationId/marketing/audiences/:audienceId',
+      'PUT /orgs/:orgId/locations/:locationId/marketing/campaigns/:campaignId',
       'PUT /orgs/:orgId/locations/:locationId/menus/:menuId',
       'PUT /orgs/:orgId/locations/:locationId/menus/order',
       'PUT /orgs/:orgId/locations/:locationId/notification-templates/:key/:locale',
@@ -362,6 +388,7 @@ describe('route scan (blocks B04–B16)', () => {
       'PUT /orgs/:orgId/locations/:locationId/zones/:zoneId',
       'PUT /orgs/:orgId/locations/:locationId/zones/:zoneId/overbooking',
       'PUT /orgs/:orgId/locations/:locationId/zones/order',
+      'PUT /orgs/:orgId/marketing/settings',
       'PUT /orgs/:orgId/notification-templates/:key/:locale',
       'PUT /orgs/:orgId/offers/:offerId',
       'PUT /orgs/:orgId/optimizer/config',
@@ -375,7 +402,7 @@ describe('route scan (blocks B04–B16)', () => {
     expect(undeclared).toEqual([]);
   });
 
-  it('only health checks, the browser configuration and error relay (block B26), the sign-in routes that precede a session, the public booking and manage routes (with the widget images and the embed frame policy, FEAT-021, and the guest change, FEAT-022; the menu files, FEAT-024; the gift card shop and the payment provider’s exchange call, FEAT-025 P2) and the sign-up routes are public', async () => {
+  it('only health checks, the browser configuration and error relay (block B26), the sign-in routes that precede a session, the public booking and manage routes (with the widget images and the embed frame policy, FEAT-021, and the guest change, FEAT-022; the menu files, FEAT-024; the gift card shop and the payment provider’s exchange call, FEAT-025 P2; the unsubscribe page, campaign button and image, FEAT-026) and the sign-up routes are public', async () => {
     const open = (await routes()).filter((r) => r.rule?.kind === 'public').map((r) => r.route);
     expect(open.sort()).toEqual([
       'GET /client-config',
@@ -393,8 +420,11 @@ describe('route scan (blocks B04–B16)', () => {
       'GET /public/book/:slug/images/:assetId',
       'GET /public/book/:slug/menus/:menuId',
       'GET /public/frame-policy/:slug',
+      'GET /public/marketing/campaigns/:campaignId/image',
+      'GET /public/marketing/click/:token',
       'GET /public/shop/:slug',
       'GET /public/shop/:slug/orders/:orderToken',
+      'GET /public/unsubscribe/:token',
       'GET /public/vouchers/:token',
       'GET /public/vouchers/:token/image',
       'GET /public/vouchers/:token/qr.png',
@@ -422,6 +452,7 @@ describe('route scan (blocks B04–B16)', () => {
       'POST /public/payments/paynl/exchange',
       'POST /public/shop/:slug/orders',
       'POST /public/shop/:slug/orders/:orderToken/simulate',
+      'POST /public/unsubscribe/:token',
     ]);
   });
 
@@ -590,6 +621,43 @@ describe('route scan (blocks B04–B16)', () => {
     expect(widget.length).toBeGreaterThan(0);
     for (const r of widget)
       expect(r.rule, r.route).toMatchObject({ kind: 'permission', permission: 'settings.modify' });
+  });
+
+  it('marketing (FEAT-026; DR-165, DR-175): reading needs marketing.read, writing marketing.edit, approving and cancelling marketing.send, the organisation settings marketing.settings', async () => {
+    const all = await routes();
+    const rule = (route: string) => all.find((r) => r.route === route)?.rule;
+    const L = '/orgs/:orgId/locations/:locationId/marketing';
+    const expected: Record<string, string> = {
+      [`GET ${L}/audiences`]: 'marketing.read',
+      [`POST ${L}/audiences/preview`]: 'marketing.read',
+      [`GET ${L}/campaigns`]: 'marketing.read',
+      [`GET ${L}/campaigns/:campaignId`]: 'marketing.read',
+      [`GET ${L}/campaigns/:campaignId/image`]: 'marketing.read',
+      [`GET ${L}/campaigns/:campaignId/preview`]: 'marketing.read',
+      [`GET ${L}/campaigns/:campaignId/results`]: 'marketing.read',
+      [`GET ${L}/settings`]: 'marketing.read',
+      [`POST ${L}/audiences`]: 'marketing.edit',
+      [`PUT ${L}/audiences/:audienceId`]: 'marketing.edit',
+      [`POST ${L}/audiences/:audienceId/archive`]: 'marketing.edit',
+      [`POST ${L}/campaigns`]: 'marketing.edit',
+      [`PUT ${L}/campaigns/:campaignId`]: 'marketing.edit',
+      [`POST ${L}/campaigns/:campaignId/test`]: 'marketing.edit',
+      // marketing.edit at the door; the service schedules with marketing.send or submits for approval.
+      [`POST ${L}/campaigns/:campaignId/schedule`]: 'marketing.edit',
+      [`GET ${L}/images`]: 'marketing.edit',
+      [`GET ${L}/images/:assetId/content`]: 'marketing.edit',
+      [`POST ${L}/images`]: 'marketing.edit',
+      [`POST ${L}/campaigns/:campaignId/approve`]: 'marketing.send',
+      [`POST ${L}/campaigns/:campaignId/cancel`]: 'marketing.send',
+      'GET /orgs/:orgId/marketing/settings': 'marketing.settings',
+      'PUT /orgs/:orgId/marketing/settings': 'marketing.settings',
+      'POST /orgs/:orgId/marketing/settings/verify': 'marketing.settings',
+    };
+    const marketing = all.filter((r) => /\/marketing(\/|$)/.test(r.route.split(' ')[1]!) && r.rule?.kind !== 'public');
+    expect(marketing.map((r) => r.route).sort()).toEqual(Object.keys(expected).sort());
+    for (const [route, permission] of Object.entries(expected)) {
+      expect(rule(route), route).toEqual({ kind: 'permission', permission });
+    }
   });
 
   it('inviting and revoking need user.manage and a step-up (block B06)', async () => {

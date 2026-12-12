@@ -1,0 +1,127 @@
+import type { INestApplication } from '@nestjs/common';
+import { MarketingAudiencePreview, MarketingCampaignList } from '@guestit/contracts';
+import { Client } from 'pg';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { idempotency } from '../support/authz';
+import { startTestApp } from '../support/test-app';
+import { startTestDatabase, type TestDatabase } from '../support/test-database';
+import { giftCardRestaurant } from '../gift-cards/gift-cards-setup';
+import { createCampaign, type MarketingRestaurant, seedGuest } from './marketing-setup';
+
+// FEAT-026 and the three locks of tenant isolation:
+//   - another organisation's campaign, audience and settings are 404 for
+//     reading and for every change;
+//   - another location of the same organisation does not see this location's
+//     campaigns, nor count its guests;
+//   - row-level security alone hides the other organisation's rows.
+
+let tdb: TestDatabase;
+let app: INestApplication;
+let owner: Client;
+let a: MarketingRestaurant;
+let b: MarketingRestaurant;
+let secondA: string;
+
+beforeAll(async () => {
+  tdb = await startTestDatabase();
+  app = await startTestApp({ url: tdb.appUrl, memberships: false });
+  owner = new Client({ connectionString: tdb.migrationUrl });
+  await owner.connect();
+  a = await giftCardRestaurant(app, 'mkt-ten-a');
+  b = await giftCardRestaurant(app, 'mkt-ten-b');
+  secondA = await a.secondLocation('two');
+  await seedGuest(owner, a, { email: 'a1@example.test', consent: true });
+  await seedGuest(owner, a, { email: 'a2@example.test', consent: true });
+}, 180_000);
+
+afterAll(async () => {
+  await owner?.end();
+  await app?.close();
+  await tdb?.stop();
+});
+
+describe('marketing across tenants (FEAT-026)', () => {
+  it('another organisation gets 404 for a campaign and every change to it', async () => {
+    const campaign = await createCampaign(a);
+    const foreign = `/orgs/${a.scope.organisationId}/locations/${a.scope.locationId}/marketing/campaigns/${campaign.id}`;
+    expect((await b.admin.send('get', foreign)).status).toBe(404);
+    expect((await b.admin.send('get', b.path(`/marketing/campaigns/${campaign.id}`))).status).toBe(404);
+    for (const [action, body] of [
+      ['test', { language: 'nl' }],
+      ['schedule', { when: 'now', version: campaign.version }],
+      ['approve', { version: campaign.version }],
+      ['cancel', { version: campaign.version }],
+    ] as const) {
+      const res = await b.admin.send('post', b.path(`/marketing/campaigns/${campaign.id}/${action}`), body, {
+        headers: idempotency(),
+      });
+      expect(res.status, action).toBe(404);
+    }
+    expect((await b.admin.send('get', b.path(`/marketing/campaigns/${campaign.id}/results`))).status).toBe(404);
+    expect((await b.admin.send('get', b.path(`/marketing/campaigns/${campaign.id}/preview`))).status).toBe(404);
+    const list = MarketingCampaignList.parse((await b.admin.send('get', b.path('/marketing/campaigns'))).body);
+    expect(list.items).toHaveLength(0);
+  });
+
+  it('another organisation’s settings are 404', async () => {
+    const res = await b.admin.send('get', `/orgs/${a.scope.organisationId}/marketing/settings`);
+    expect(res.status).toBe(404);
+    const put = await b.admin.send(
+      'put',
+      `/orgs/${a.scope.organisationId}/marketing/settings`,
+      {
+        replyTo: null,
+        footerAddress: null,
+        ownFromAddress: null,
+        quietStart: '21:00',
+        quietEnd: '09:00',
+        frequencyCap: 4,
+        frequencyDays: 30,
+        attributionDays: 14,
+        approvalRequired: false,
+        softOptIn: false,
+        version: 0,
+      },
+      { headers: idempotency() },
+    );
+    expect(put.status).toBe(404);
+  });
+
+  it('another location of the same organisation neither sees the campaign nor counts its guests', async () => {
+    const campaign = await createCampaign(a);
+    expect((await a.admin.send('get', a.path(`/marketing/campaigns/${campaign.id}`, secondA))).status).toBe(404);
+    const count = MarketingAudiencePreview.parse(
+      (
+        await a.admin.send(
+          'post',
+          a.path('/marketing/audiences/preview', secondA),
+          { filters: {} },
+          {
+            headers: idempotency(),
+          },
+        )
+      ).body,
+    );
+    expect(count.matched).toBe(0);
+  });
+
+  it('row-level security alone hides the other organisation’s campaigns and recipients', async () => {
+    await createCampaign(a);
+    const app_ = new Client({ connectionString: tdb.appUrl });
+    await app_.connect();
+    try {
+      await app_.query('BEGIN');
+      await app_.query(`SELECT set_config('app.organisation_id', $1, true)`, [b.scope.organisationId]);
+      await app_.query(`SELECT set_config('app.location_id', $1, true)`, [b.scope.locationId]);
+      for (const table of ['marketing_campaign', 'marketing_recipient', 'marketing_audience', 'marketing_settings']) {
+        const rows = await app_.query(`SELECT count(*)::int AS n FROM ${table} WHERE organisation_id = $1`, [
+          a.scope.organisationId,
+        ]);
+        expect(rows.rows[0], table).toEqual({ n: 0 });
+      }
+      await app_.query('ROLLBACK');
+    } finally {
+      await app_.end();
+    }
+  });
+});

@@ -359,6 +359,34 @@ import {
   UpdateGiftCardProductTypeLinkRequest,
 } from '../gift-cards/gift-cards.ts';
 import {
+  ArchiveMarketingAudienceRequest,
+  CreateMarketingAudienceRequest,
+  CreateMarketingCampaignRequest,
+  MarketingAudience,
+  MarketingAudienceFilters,
+  MarketingAudienceList,
+  MarketingAudiencePreview,
+  MarketingAudiencePreviewRequest,
+  MarketingCampaign,
+  MarketingCampaignList,
+  MarketingCampaignSummary,
+  MarketingContent,
+  MarketingCta,
+  MarketingDnsRecord,
+  MarketingPreview,
+  MarketingResults,
+  MarketingScheduleRequest,
+  MarketingSender,
+  MarketingSettings,
+  MarketingTestQueued,
+  MarketingTestRequest,
+  MarketingVersionRequest,
+  PublicUnsubscribe,
+  UpdateMarketingAudienceRequest,
+  UpdateMarketingCampaignRequest,
+  UpdateMarketingSettingsRequest,
+} from '../marketing/marketing.ts';
+import {
   CreateGiftCardOrderRequest,
   GiftCardCheckout,
   GiftCardShopSettings,
@@ -636,6 +664,7 @@ export function buildRegistry(): OpenAPIRegistry {
   registerOnboarding(registry);
   registerGiftCards(registry);
   registerGiftCardShop(registry);
+  registerMarketing(registry);
   return registry;
 }
 
@@ -6690,5 +6719,519 @@ function registerGiftCardShop(registry: OpenAPIRegistry): void {
       409: err('STALE_VERSION, IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS'),
       422: err('VALIDATION_FAILED (paynlServiceId is not SL-1234-5678)'),
     } as never,
+  });
+}
+
+/**
+ * Marketing campaigns (FEAT-026 P1; DR-165, DR-166, DR-175). Staff routes per
+ * location (audiences, campaigns, the composer's images, the sender as
+ * shown), the organisation's settings, and the public side of a campaign
+ * e-mail: the unsubscribe page and its one-click POST (RFC 8058), the button
+ * and the image.
+ */
+function registerMarketing(registry: OpenAPIRegistry): void {
+  for (const [name, schema] of Object.entries({
+    MarketingAudienceFilters,
+    MarketingAudience,
+    MarketingAudienceList,
+    CreateMarketingAudienceRequest,
+    UpdateMarketingAudienceRequest,
+    ArchiveMarketingAudienceRequest,
+    MarketingAudiencePreviewRequest,
+    MarketingAudiencePreview,
+    MarketingContent,
+    MarketingCta,
+    MarketingCampaign,
+    MarketingCampaignSummary,
+    MarketingCampaignList,
+    CreateMarketingCampaignRequest,
+    UpdateMarketingCampaignRequest,
+    MarketingTestRequest,
+    MarketingTestQueued,
+    MarketingScheduleRequest,
+    MarketingVersionRequest,
+    MarketingSender,
+    MarketingPreview,
+    MarketingResults,
+    MarketingDnsRecord,
+    MarketingSettings,
+    UpdateMarketingSettingsRequest,
+    PublicUnsubscribe,
+  })) {
+    registry.registerComponent('schemas', name, component(schema));
+  }
+  for (const [component_, name] of [
+    ['MarketingAudienceId', 'audienceId'],
+    ['MarketingCampaignId', 'campaignId'],
+  ] as const) {
+    registry.registerComponent('parameters', component_, {
+      name,
+      in: 'path',
+      required: true,
+      schema: { type: 'string', format: 'uuid' },
+    });
+  }
+  registry.registerComponent('parameters', 'MarketingToken', {
+    name: 'token',
+    in: 'path',
+    required: true,
+    description: 'The 128-bit link token of one campaign e-mail (base64url, 22 characters); stored hashed.',
+    schema: { type: 'string', pattern: '^[A-Za-z0-9_-]{22}$' },
+  });
+  const err = (description: string) => withRequestId(description, 'ErrorEnvelope');
+  const params = (...names: string[]) => names.map((name) => ({ $ref: `#/components/parameters/${name}` })) as never;
+  const json = (name: string) => ({ 'application/json': { schema: { $ref: `#/components/schemas/${name}` } } });
+  const security = [{ session: [] }];
+  const tags = ['marketing'];
+  const base = '/orgs/{orgId}/locations/{locationId}/marketing';
+  const read = (permission: string) => ({
+    401: err('No valid session (UNAUTHENTICATED)'),
+    403: err(`In scope, but without ${permission} (FORBIDDEN)`),
+    404: err('Location, audience or campaign outside the caller’s scope, or unknown (NOT_FOUND)'),
+  });
+  const write = (permission: string) => ({
+    ...read(permission),
+    400: err('Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED)'),
+    403: err(`FORBIDDEN (without ${permission}), CSRF_INVALID or TRIAL_READ_ONLY`),
+    409: err('STALE_VERSION, IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS'),
+    422: err('VALIDATION_FAILED'),
+  });
+  const change = params('OrgId', 'LocationId', 'IdempotencyKey', 'CsrfToken');
+  const oneAudience = params('OrgId', 'LocationId', 'MarketingAudienceId', 'IdempotencyKey', 'CsrfToken');
+  const oneCampaign = params('OrgId', 'LocationId', 'MarketingCampaignId', 'IdempotencyKey', 'CsrfToken');
+  const binary = { schema: { type: 'string', format: 'binary' } };
+  const image = { 'image/jpeg': binary, 'image/png': binary, 'image/webp': binary };
+  const file = (description: string) => ({
+    description,
+    headers: { [REQUEST_ID_HEADER]: { $ref: '#/components/headers/RequestId' } },
+    content: image,
+  });
+  const notDraft = 'MARKETING_CAMPAIGN_NOT_DRAFT (only a draft changes or is sent)';
+
+  // Audiences.
+  registry.registerPath({
+    method: 'get',
+    path: `${base}/audiences`,
+    operationId: 'listMarketingAudiences',
+    tags,
+    summary: 'The location’s saved audiences, newest first; archived ones left out (marketing.read).',
+    security,
+    parameters: params('OrgId', 'LocationId'),
+    responses: { 200: withRequestId('The audiences', 'MarketingAudienceList'), ...read('marketing.read') } as never,
+  });
+  registry.registerPath({
+    method: 'post',
+    path: `${base}/audiences`,
+    operationId: 'createMarketingAudience',
+    tags,
+    summary:
+      'A saved audience: filters on visits, last visit, language and tags (marketing.edit; at most 100). Consent ' +
+      'is never a filter: it is applied on top when counting and sending. Audited marketing_audience.create.',
+    security,
+    parameters: change,
+    request: { body: { required: true, content: json('CreateMarketingAudienceRequest') } as never },
+    responses: {
+      201: withRequestId('The audience', 'MarketingAudience'),
+      ...write('marketing.edit'),
+      409: err('MARKETING_AUDIENCE_LIMIT, IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS'),
+    } as never,
+  });
+  registry.registerPath({
+    method: 'post',
+    path: `${base}/audiences/preview`,
+    operationId: 'previewMarketingAudience',
+    tags,
+    summary:
+      'The live count of filters (marketing.read): guests matched, guests reachable (marketing consent “yes”, or ' +
+      'soft opt-in while it is on) and why the rest is left out. Changes nothing; a POST because the filters are ' +
+      'a body.',
+    security,
+    parameters: change,
+    request: { body: { required: true, content: json('MarketingAudiencePreviewRequest') } as never },
+    responses: {
+      200: withRequestId('The count', 'MarketingAudiencePreview'),
+      ...write('marketing.read'),
+    } as never,
+  });
+  registry.registerPath({
+    method: 'put',
+    path: `${base}/audiences/{audienceId}`,
+    operationId: 'updateMarketingAudience',
+    tags,
+    summary: 'Changes an audience (marketing.edit), version-checked. Audited marketing_audience.update.',
+    security,
+    parameters: oneAudience,
+    request: { body: { required: true, content: json('UpdateMarketingAudienceRequest') } as never },
+    responses: { 200: withRequestId('The audience', 'MarketingAudience'), ...write('marketing.edit') } as never,
+  });
+  registry.registerPath({
+    method: 'post',
+    path: `${base}/audiences/{audienceId}/archive`,
+    operationId: 'archiveMarketingAudience',
+    tags,
+    summary:
+      'Archives an audience (marketing.edit); campaigns that used it keep their snapshot. Audited ' +
+      'marketing_audience.archive.',
+    security,
+    parameters: oneAudience,
+    request: { body: { required: true, content: json('ArchiveMarketingAudienceRequest') } as never },
+    responses: { 200: withRequestId('The audience', 'MarketingAudience'), ...write('marketing.edit') } as never,
+  });
+
+  // Campaigns.
+  registry.registerPath({
+    method: 'get',
+    path: `${base}/campaigns`,
+    operationId: 'listMarketingCampaigns',
+    tags,
+    summary: 'The location’s campaigns, newest first (marketing.read; the last 200).',
+    security,
+    parameters: params('OrgId', 'LocationId'),
+    responses: { 200: withRequestId('The campaigns', 'MarketingCampaignList'), ...read('marketing.read') } as never,
+  });
+  registry.registerPath({
+    method: 'post',
+    path: `${base}/campaigns`,
+    operationId: 'createMarketingCampaign',
+    tags,
+    summary:
+      'A draft e-mail campaign (marketing.edit): plain text per language, rendered into the fixed e-mail layout ' +
+      '(no HTML), one image of the location, one button to the booking page, an optional offer, experience or ' +
+      'gift card. Audited marketing_campaign.create (without the text).',
+    security,
+    parameters: change,
+    request: { body: { required: true, content: json('CreateMarketingCampaignRequest') } as never },
+    responses: {
+      201: withRequestId('The campaign', 'MarketingCampaign'),
+      ...write('marketing.edit'),
+      422: err('VALIDATION_FAILED (an unknown audience, image, offer, experience or gift card of this location)'),
+    } as never,
+  });
+  registry.registerPath({
+    method: 'get',
+    path: `${base}/campaigns/{campaignId}`,
+    operationId: 'getMarketingCampaign',
+    tags,
+    summary: 'One campaign (marketing.read).',
+    security,
+    parameters: params('OrgId', 'LocationId', 'MarketingCampaignId'),
+    responses: { 200: withRequestId('The campaign', 'MarketingCampaign'), ...read('marketing.read') } as never,
+  });
+  registry.registerPath({
+    method: 'put',
+    path: `${base}/campaigns/{campaignId}`,
+    operationId: 'updateMarketingCampaign',
+    tags,
+    summary: 'Changes a draft (marketing.edit), version-checked. Audited marketing_campaign.update.',
+    security,
+    parameters: oneCampaign,
+    request: { body: { required: true, content: json('UpdateMarketingCampaignRequest') } as never },
+    responses: {
+      200: withRequestId('The campaign', 'MarketingCampaign'),
+      ...write('marketing.edit'),
+      409: err(`STALE_VERSION, ${notDraft}, IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS`),
+    } as never,
+  });
+  registry.registerPath({
+    method: 'get',
+    path: `${base}/campaigns/{campaignId}/preview`,
+    operationId: 'previewMarketingCampaign',
+    tags,
+    summary:
+      'The e-mail of one language as a guest would get it (sample guest), with the sender and its warning ' +
+      '(DR-175: no-reply, or where replies go) (marketing.read).',
+    security,
+    parameters: [
+      ...(params('OrgId', 'LocationId', 'MarketingCampaignId') as unknown as object[]),
+      { name: 'language', in: 'query', required: false, schema: { type: 'string', enum: [...SUPPORTED_LOCALES] } },
+    ] as never,
+    responses: { 200: withRequestId('The preview', 'MarketingPreview'), ...read('marketing.read') } as never,
+  });
+  registry.registerPath({
+    method: 'post',
+    path: `${base}/campaigns/{campaignId}/test`,
+    operationId: 'testMarketingCampaign',
+    tags,
+    summary:
+      'Sends one language to the signed-in staff member’s own address through the one notification path, ' +
+      'subject prefixed [TEST] (marketing.edit). Never counted in the results. Audited marketing_campaign.test.',
+    security,
+    parameters: oneCampaign,
+    request: { body: { required: true, content: json('MarketingTestRequest') } as never },
+    responses: {
+      200: withRequestId('Queued', 'MarketingTestQueued'),
+      ...write('marketing.edit'),
+      409: err('MARKETING_CAMPAIGN_NOT_DRAFT (cancelled), IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS'),
+      422: err('VALIDATION_FAILED, MARKETING_LANGUAGE_MISSING'),
+    } as never,
+  });
+  registry.registerPath({
+    method: 'post',
+    path: `${base}/campaigns/{campaignId}/schedule`,
+    operationId: 'scheduleMarketingCampaign',
+    tags,
+    summary:
+      'Send now, or later at a local date and time of the location (ADR 0016). With marketing.send it is ' +
+      'scheduled; without it and with the organisation’s approval step on, it waits for approval; otherwise 403. ' +
+      'Audited marketing_campaign.schedule or marketing_campaign.submit.',
+    security,
+    parameters: oneCampaign,
+    request: { body: { required: true, content: json('MarketingScheduleRequest') } as never },
+    responses: {
+      200: withRequestId('The campaign', 'MarketingCampaign'),
+      ...write('marketing.edit'),
+      403: err('FORBIDDEN (without marketing.edit, or without marketing.send while approval is off), CSRF_INVALID'),
+      409: err(`STALE_VERSION, ${notDraft}, IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS`),
+      422: err(
+        'VALIDATION_FAILED, nonexistent-local-time, ambiguous-local-time (with the two occurrences), ' +
+          'MARKETING_TIME_PAST',
+      ),
+    } as never,
+  });
+  registry.registerPath({
+    method: 'post',
+    path: `${base}/campaigns/{campaignId}/approve`,
+    operationId: 'approveMarketingCampaign',
+    tags,
+    summary:
+      'Approves a campaign waiting for approval (marketing.send); it is sent at its planned time, or now if that ' +
+      'has passed. Audited marketing_campaign.approve.',
+    security,
+    parameters: oneCampaign,
+    request: { body: { required: true, content: json('MarketingVersionRequest') } as never },
+    responses: {
+      200: withRequestId('The campaign', 'MarketingCampaign'),
+      ...write('marketing.send'),
+      409: err('STALE_VERSION, MARKETING_NOT_AWAITING_APPROVAL, IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS'),
+    } as never,
+  });
+  registry.registerPath({
+    method: 'post',
+    path: `${base}/campaigns/{campaignId}/cancel`,
+    operationId: 'cancelMarketingCampaign',
+    tags,
+    summary:
+      'Stops a campaign before or while it is sent (marketing.send): nothing more is queued, and e-mails queued ' +
+      'but not yet sent are skipped. Audited marketing_campaign.cancel.',
+    security,
+    parameters: oneCampaign,
+    request: { body: { required: true, content: json('MarketingVersionRequest') } as never },
+    responses: {
+      200: withRequestId('The campaign', 'MarketingCampaign'),
+      ...write('marketing.send'),
+      409: err('STALE_VERSION, MARKETING_NOT_CANCELLABLE, IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS'),
+    } as never,
+  });
+  registry.registerPath({
+    method: 'get',
+    path: `${base}/campaigns/{campaignId}/results`,
+    operationId: 'getMarketingCampaignResults',
+    tags,
+    summary:
+      'Sent, delivered, bounced, unsubscribed and clicked, and the reservations and guests through the ' +
+      'campaign’s button within the attribution window (marketing.read). Opens are null (not tracked).',
+    security,
+    parameters: params('OrgId', 'LocationId', 'MarketingCampaignId'),
+    responses: { 200: withRequestId('The results', 'MarketingResults'), ...read('marketing.read') } as never,
+  });
+  registry.registerPath({
+    method: 'get',
+    path: `${base}/campaigns/{campaignId}/image`,
+    operationId: 'getMarketingCampaignImage',
+    tags,
+    summary: 'The campaign’s image for the staff preview (marketing.read); private, no-store, nosniff, sandboxed.',
+    security,
+    parameters: params('OrgId', 'LocationId', 'MarketingCampaignId'),
+    responses: {
+      200: file('The image'),
+      ...read('marketing.read'),
+      409: err('Not (yet) clean: ATTACHMENT_SCANNING while it is checked, ATTACHMENT_BLOCKED when refused'),
+    } as never,
+  });
+
+  // The composer's images: the location's widget image store (as gift card images, DR-174 a).
+  registry.registerPath({
+    method: 'get',
+    path: `${base}/images`,
+    operationId: 'listMarketingImages',
+    tags,
+    summary: 'The location’s widget images for the campaign composer (marketing.edit).',
+    security,
+    parameters: params('OrgId', 'LocationId'),
+    responses: { 200: withRequestId('The images', 'WidgetAssetList'), ...read('marketing.edit') } as never,
+  });
+  registry.registerPath({
+    method: 'post',
+    path: `${base}/images`,
+    operationId: 'uploadMarketingImage',
+    tags,
+    summary:
+      'Upload an image for a campaign (marketing.edit), stored as a widget image of the location with the same ' +
+      'rules: JPEG, PNG or WebP of at most 10 MB, metadata removed, quarantined until the malware scan. Audited ' +
+      'widget.image_uploaded.',
+    security,
+    parameters: change,
+    request: { body: { required: true, content: { 'application/octet-stream': binary, ...image } } as never },
+    responses: {
+      201: withRequestId('Uploaded; quarantined until the scan', 'WidgetAssetUploadResult'),
+      200: withRequestId('The location already has this image (duplicate)', 'WidgetAssetUploadResult'),
+      ...read('marketing.edit'),
+      400: err('Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED)'),
+      403: err('FORBIDDEN or CSRF_INVALID'),
+      409: err('IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS'),
+      413: err('Over 10 MB (ATTACHMENT_TOO_LARGE)'),
+      415: err('Not a JPEG, PNG or WebP (WIDGET_IMAGE_TYPE)'),
+      422: err('ATTACHMENT_EMPTY, ATTACHMENT_MALFORMED, WIDGET_IMAGE_LIMIT (200 images)'),
+      503: err('Storage is not configured (ATTACHMENTS_UNAVAILABLE)'),
+    } as never,
+  });
+  registry.registerPath({
+    method: 'get',
+    path: `${base}/images/{assetId}/content`,
+    operationId: 'getMarketingImageContent',
+    tags,
+    summary: 'A clean widget image for the composer (marketing.edit); private, no-store, nosniff, sandboxed.',
+    security,
+    parameters: params('OrgId', 'LocationId', 'WidgetAssetId'),
+    responses: {
+      200: file('The image'),
+      ...read('marketing.edit'),
+      409: err('Not (yet) clean: ATTACHMENT_SCANNING while it is checked, ATTACHMENT_BLOCKED when refused'),
+    } as never,
+  });
+
+  // Settings: as shown at a location, and the organisation's own.
+  registry.registerPath({
+    method: 'get',
+    path: `${base}/settings`,
+    operationId: 'getLocationMarketingSettings',
+    tags,
+    summary:
+      'The organisation’s marketing settings as the composer shows them at this location: the sender with the ' +
+      'location’s name and its warning (marketing.read).',
+    security,
+    parameters: params('OrgId', 'LocationId'),
+    responses: { 200: withRequestId('The settings', 'MarketingSettings'), ...read('marketing.read') } as never,
+  });
+  const settings = '/orgs/{orgId}/marketing/settings';
+  const orgRead = {
+    401: err('No valid session (UNAUTHENTICATED)'),
+    403: err('In scope, but without marketing.settings (FORBIDDEN)'),
+    404: err('Organisation outside the caller’s scope (NOT_FOUND)'),
+  };
+  const orgWrite = {
+    ...orgRead,
+    400: err('Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED)'),
+    403: err('FORBIDDEN (without marketing.settings), CSRF_INVALID or TRIAL_READ_ONLY'),
+    409: err('STALE_VERSION, IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS'),
+    422: err('VALIDATION_FAILED'),
+  };
+  registry.registerPath({
+    method: 'get',
+    path: settings,
+    operationId: 'getMarketingSettings',
+    tags,
+    summary:
+      'The organisation’s marketing settings (marketing.settings): the sender (default: Guestit’s no-reply ' +
+      'address, “<restaurant> via Guestit”), the own address with its DNS records and status, reply-to, footer ' +
+      'address, quiet hours, frequency cap, attribution window, approval step and soft opt-in. Version 0 = never ' +
+      'saved (the defaults).',
+    security,
+    parameters: params('OrgId'),
+    responses: { 200: withRequestId('The settings', 'MarketingSettings'), ...orgRead } as never,
+  });
+  registry.registerPath({
+    method: 'put',
+    path: settings,
+    operationId: 'updateMarketingSettings',
+    tags,
+    summary:
+      'Saves the settings (marketing.settings), version-checked (0 for the first save). A new or changed own ' +
+      'address starts unverified and is never used as sender until Verify succeeds. Audited ' +
+      'marketing_settings.update (without the addresses).',
+    security,
+    parameters: params('OrgId', 'IdempotencyKey', 'CsrfToken'),
+    request: { body: { required: true, content: json('UpdateMarketingSettingsRequest') } as never },
+    responses: {
+      200: withRequestId('The settings', 'MarketingSettings'),
+      ...orgWrite,
+      422: err('VALIDATION_FAILED, MARKETING_FREEMAIL_ADDRESS, MARKETING_GUESTIT_ADDRESS'),
+    } as never,
+  });
+  registry.registerPath({
+    method: 'post',
+    path: `${settings}/verify`,
+    operationId: 'verifyMarketingSender',
+    tags,
+    summary:
+      'Asks the e-mail adapter whether the own domain’s DNS records are in place (marketing.settings); verified, ' +
+      'pending or failed. Audited marketing_settings.verify.',
+    security,
+    parameters: params('OrgId', 'IdempotencyKey', 'CsrfToken'),
+    request: { body: { required: true, content: json('MarketingVersionRequest') } as never },
+    responses: {
+      200: withRequestId('The settings', 'MarketingSettings'),
+      ...orgWrite,
+      409: err('STALE_VERSION, MARKETING_NO_OWN_ADDRESS, IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS'),
+      503: err('No e-mail provider is configured (MARKETING_VERIFICATION_UNAVAILABLE)'),
+    } as never,
+  });
+
+  // Public: the e-mail's links.
+  const publicTags = ['public'];
+  const limited = { 429: err('RATE_LIMITED (per IP); Retry-After says when to try again') };
+  const unknown = { 404: err('Unknown link (NOT_FOUND)') };
+  registry.registerPath({
+    method: 'get',
+    path: '/public/unsubscribe/{token}',
+    operationId: 'getPublicUnsubscribe',
+    tags: publicTags,
+    summary: 'The unsubscribe page’s state: the restaurant, the language and whether the guest is still subscribed.',
+    parameters: params('MarketingToken'),
+    responses: { 200: withRequestId('The state', 'PublicUnsubscribe'), ...unknown, ...limited } as never,
+  });
+  registry.registerPath({
+    method: 'post',
+    path: '/public/unsubscribe/{token}',
+    operationId: 'publicUnsubscribe',
+    tags: publicTags,
+    summary:
+      'Unsubscribes from the organisation’s marketing e-mail: the page’s button and the mail client’s one-click ' +
+      'POST (RFC 8058, List-Unsubscribe-Post). Records a consent event (marketing, not granted, source ' +
+      'unsubscribe); a repeat records nothing. No session, CSRF token or Idempotency-Key (mail clients send none).',
+    parameters: params('MarketingToken'),
+    responses: { 200: withRequestId('Unsubscribed', 'PublicUnsubscribe'), ...unknown, ...limited } as never,
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/public/marketing/click/{token}',
+    operationId: 'clickPublicCampaign',
+    tags: publicTags,
+    summary:
+      'The campaign button: counts the click once, then redirects (302) to the booking page (or the shop) with ' +
+      '`ref=campaign` and the campaign id.',
+    parameters: params('MarketingToken'),
+    responses: {
+      302: {
+        description: 'To the booking page',
+        headers: {
+          [REQUEST_ID_HEADER]: { $ref: '#/components/headers/RequestId' },
+          Location: { schema: { type: 'string' } },
+        },
+      },
+      ...unknown,
+      ...limited,
+    } as never,
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/public/marketing/campaigns/{campaignId}/image',
+    operationId: 'getPublicCampaignImage',
+    tags: publicTags,
+    summary:
+      'The campaign’s image in the e-mail: the same address for every recipient, so mail providers’ image ' +
+      'proxies can cache it; a cancelled campaign, no image or one not (yet) clean is 404.',
+    parameters: params('MarketingCampaignId'),
+    responses: { 200: file('The image'), ...unknown, ...limited } as never,
   });
 }

@@ -48,10 +48,22 @@ export interface VoucherScope extends PublicScope {
   giftCardId: string;
 }
 
+/** FEAT-026: a campaign e-mail's link token (unsubscribe page, button), resolved to its recipient. */
+export interface MarketingScope extends PublicScope {
+  recipientId: string;
+}
+
+/** FEAT-026: a campaign's public image, resolved from the campaign id. */
+export interface CampaignScope extends PublicScope {
+  campaignId: string;
+}
+
 const MUTATIONS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 const TOKEN = /^[A-Za-z0-9_-]{22}$/;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const SCOPE = Symbol('guestit.publicScope');
-type WithScope = Request & { [SCOPE]?: PublicScope | ManageScope | VoucherScope };
+type AnyScope = PublicScope | ManageScope | VoucherScope | MarketingScope | CampaignScope;
+type WithScope = Request & { [SCOPE]?: AnyScope };
 
 export const PUBLIC_KIND = 'guestit:public-kind';
 /** The rate-limit kind of a public route; the guard refuses a route without one. */
@@ -81,6 +93,28 @@ export class PublicScopeResolver {
     const row = found.rows[0];
     return row
       ? { organisationId: row.organisation_id, locationId: row.location_id, giftCardId: row.gift_card_id }
+      : null;
+  }
+
+  async marketing(token: string): Promise<MarketingScope | null> {
+    const found = await sql<{ organisation_id: string; location_id: string; recipient_id: string }>`
+      SELECT organisation_id, location_id, recipient_id FROM app_resolve_marketing_token(${sha256(token)})`.execute(
+      this.db,
+    );
+    const row = found.rows[0];
+    return row
+      ? { organisationId: row.organisation_id, locationId: row.location_id, recipientId: row.recipient_id }
+      : null;
+  }
+
+  async campaign(campaignId: string): Promise<CampaignScope | null> {
+    const found = await sql<{ organisation_id: string; location_id: string; campaign_id: string }>`
+      SELECT organisation_id, location_id, campaign_id FROM app_resolve_marketing_campaign(${campaignId}::uuid)`.execute(
+      this.db,
+    );
+    const row = found.rows[0];
+    return row
+      ? { organisationId: row.organisation_id, locationId: row.location_id, campaignId: row.campaign_id }
       : null;
   }
 
@@ -236,11 +270,62 @@ export class PaymentExchangeGuard extends PublicGuardBase {
   }
 }
 
+/**
+ * FEAT-026: /public/unsubscribe/:token and /public/marketing/click/:token. Rate
+ * limited before the lookup; an unknown token is 404. The one-click POST
+ * (RFC 8058) comes from mail clients without an Idempotency-Key, so none is
+ * required and no caller is attached: an unsubscribe is harmless to repeat by
+ * its state (a second one records nothing).
+ */
+@Injectable()
+export class MarketingTokenGuard extends PublicGuardBase {
+  constructor(
+    @Inject(Reflector) reflector: Reflector,
+    @Inject(PublicAbuseGuard) abuse: PublicAbuseGuard,
+    @Inject(PublicScopeResolver) resolver: PublicScopeResolver,
+  ) {
+    super(reflector, abuse, resolver);
+  }
+
+  async canActivate(context: ExecutionContext): Promise<boolean> {
+    const kind = this.kindOf(context);
+    const request = context.switchToHttp().getRequest<Request>();
+    const token = (request.params as { token?: string }).token;
+    const scope = token && TOKEN.test(token) ? await this.resolver.marketing(token) : null;
+    await this.admit(context, kind, scope?.locationId ?? null);
+    if (!scope) throw ApiError.notFound();
+    (request as WithScope)[SCOPE] = Object.freeze(scope);
+    return true;
+  }
+}
+
+/** FEAT-026: /public/marketing/campaigns/:campaignId/image — read-only; unknown or cancelled = 404. */
+@Injectable()
+export class CampaignImageGuard extends PublicGuardBase {
+  constructor(
+    @Inject(Reflector) reflector: Reflector,
+    @Inject(PublicAbuseGuard) abuse: PublicAbuseGuard,
+    @Inject(PublicScopeResolver) resolver: PublicScopeResolver,
+  ) {
+    super(reflector, abuse, resolver);
+  }
+
+  async canActivate(context: ExecutionContext): Promise<boolean> {
+    const kind = this.kindOf(context);
+    const request = context.switchToHttp().getRequest<Request>();
+    const id = (request.params as { campaignId?: string }).campaignId;
+    const scope = id && UUID.test(id) ? await this.resolver.campaign(id.toLowerCase()) : null;
+    await this.admit(context, kind, scope?.locationId ?? null);
+    if (!scope) throw ApiError.notFound();
+    if (request.method !== 'GET') throw ApiError.notFound();
+    (request as WithScope)[SCOPE] = Object.freeze(scope);
+    return true;
+  }
+}
+
 /** Controller parameter: the scope a public guard resolved. */
-export const PublicScoped = createParamDecorator(
-  (_data: unknown, ctx: ExecutionContext): PublicScope | ManageScope | VoucherScope => {
-    const scope = (ctx.switchToHttp().getRequest<Request>() as WithScope)[SCOPE];
-    if (!scope) throw new Error('no public scope: the route has no public guard');
-    return scope;
-  },
-);
+export const PublicScoped = createParamDecorator((_data: unknown, ctx: ExecutionContext): AnyScope => {
+  const scope = (ctx.switchToHttp().getRequest<Request>() as WithScope)[SCOPE];
+  if (!scope) throw new Error('no public scope: the route has no public guard');
+  return scope;
+});

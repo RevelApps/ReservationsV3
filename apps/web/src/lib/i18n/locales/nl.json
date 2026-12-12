@@ -2775,7 +2775,8 @@
         "guests": "Gasten",
         "setup": "Inrichting",
         "management": "Beheer",
-        "giftcards": "Cadeaubonnen"
+        "giftcards": "Cadeaubonnen",
+        "marketing": "Marketing"
       },
       "roles": {
         "floor_staff": "Bediening",
@@ -2897,6 +2898,18 @@
         "giftcard_manage": {
           "name": "Cadeaubonnen inrichten",
           "hint": "Bepalen welke bonnen en arrangementen je verkoopt."
+        },
+        "marketing_read": {
+          "name": "Campagnes bekijken",
+          "hint": "Campagnes, doelgroepen en resultaten inzien."
+        },
+        "marketing_edit": {
+          "name": "Campagnes maken",
+          "hint": "Campagnes en doelgroepen opstellen en een test versturen."
+        },
+        "marketing_send": {
+          "name": "Campagnes versturen",
+          "hint": "Een campagne versturen, inplannen, goedkeuren of stoppen."
         }
       },
       "add": "Medewerker",

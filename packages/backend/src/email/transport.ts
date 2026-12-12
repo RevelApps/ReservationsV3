@@ -10,6 +10,15 @@ export interface MailMessage {
   /** The sender's display name (`<restaurant> via Guestit`, DR-74 h); the address stays EMAIL_FROM_ADDRESS. */
   fromName?: string;
   replyTo?: string;
+  /**
+   * FEAT-026 (DR-175): a campaign's sender address — MARKETING_FROM_ADDRESS, or the organisation's own
+   * verified address; absent = EMAIL_FROM_ADDRESS.
+   */
+  fromAddress?: string;
+  /** FEAT-026 (RFC 8058): extra headers, only `List-Unsubscribe` and `List-Unsubscribe-Post`. */
+  headers?: Record<string, string>;
+  /** FEAT-026 (O5): the provider's stream; `marketing` keeps campaigns apart from booking e-mails. */
+  stream?: 'transactional' | 'marketing';
 }
 
 /** What the provider answered: its message id, matched later by its delivery webhook (block B36). */
@@ -30,13 +39,20 @@ export function smtpTransport(url: string, from: string): MailTransport {
   return {
     provider: 'smtp',
     async send(message) {
+      const address = message.fromAddress ?? from;
+      // SMTP (the local mail catcher) has no streams: the stream is a header, so it can be seen in the catcher.
+      const headers = {
+        ...(message.headers ?? {}),
+        ...(message.stream === 'marketing' ? { 'X-Guestit-Stream': 'marketing' } : {}),
+      };
       const info = (await transporter.sendMail({
-        from: message.fromName ? { name: message.fromName, address: from } : from,
+        from: message.fromName ? { name: message.fromName, address } : address,
         to: message.to,
         subject: message.subject,
         text: message.text,
         ...(message.html ? { html: message.html } : {}),
         ...(message.replyTo ? { replyTo: message.replyTo } : {}),
+        ...(Object.keys(headers).length > 0 ? { headers } : {}),
       })) as { messageId?: string };
       return { messageId: info.messageId ?? null };
     },

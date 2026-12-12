@@ -201,6 +201,22 @@ describe('contracts smoke', () => {
       '/orgs/{orgId}/locations/{locationId}/imports/{importId}/rollback',
       '/orgs/{orgId}/locations/{locationId}/integrations/google',
       '/orgs/{orgId}/locations/{locationId}/integrations/google/reachability',
+      '/orgs/{orgId}/locations/{locationId}/marketing/audiences',
+      '/orgs/{orgId}/locations/{locationId}/marketing/audiences/preview',
+      '/orgs/{orgId}/locations/{locationId}/marketing/audiences/{audienceId}',
+      '/orgs/{orgId}/locations/{locationId}/marketing/audiences/{audienceId}/archive',
+      '/orgs/{orgId}/locations/{locationId}/marketing/campaigns',
+      '/orgs/{orgId}/locations/{locationId}/marketing/campaigns/{campaignId}',
+      '/orgs/{orgId}/locations/{locationId}/marketing/campaigns/{campaignId}/approve',
+      '/orgs/{orgId}/locations/{locationId}/marketing/campaigns/{campaignId}/cancel',
+      '/orgs/{orgId}/locations/{locationId}/marketing/campaigns/{campaignId}/image',
+      '/orgs/{orgId}/locations/{locationId}/marketing/campaigns/{campaignId}/preview',
+      '/orgs/{orgId}/locations/{locationId}/marketing/campaigns/{campaignId}/results',
+      '/orgs/{orgId}/locations/{locationId}/marketing/campaigns/{campaignId}/schedule',
+      '/orgs/{orgId}/locations/{locationId}/marketing/campaigns/{campaignId}/test',
+      '/orgs/{orgId}/locations/{locationId}/marketing/images',
+      '/orgs/{orgId}/locations/{locationId}/marketing/images/{assetId}/content',
+      '/orgs/{orgId}/locations/{locationId}/marketing/settings',
       '/orgs/{orgId}/locations/{locationId}/menus',
       '/orgs/{orgId}/locations/{locationId}/menus/order',
       '/orgs/{orgId}/locations/{locationId}/menus/{menuId}',
@@ -303,6 +319,8 @@ describe('contracts smoke', () => {
       '/orgs/{orgId}/locations/{locationId}/zones/{zoneId}',
       '/orgs/{orgId}/locations/{locationId}/zones/{zoneId}/overbooking',
       '/orgs/{orgId}/locations/{locationId}/zones/{zoneId}/removal',
+      '/orgs/{orgId}/marketing/settings',
+      '/orgs/{orgId}/marketing/settings/verify',
       '/orgs/{orgId}/notification-templates',
       '/orgs/{orgId}/notification-templates/{key}/{locale}',
       '/orgs/{orgId}/offers',
@@ -326,11 +344,14 @@ describe('contracts smoke', () => {
       '/public/book/{slug}/menus/{menuId}',
       '/public/book/{slug}/reservations',
       '/public/frame-policy/{slug}',
+      '/public/marketing/campaigns/{campaignId}/image',
+      '/public/marketing/click/{token}',
       '/public/payments/paynl/exchange',
       '/public/shop/{slug}',
       '/public/shop/{slug}/orders',
       '/public/shop/{slug}/orders/{orderToken}',
       '/public/shop/{slug}/orders/{orderToken}/simulate',
+      '/public/unsubscribe/{token}',
       '/public/vouchers/{token}',
       '/public/vouchers/{token}/image',
       '/public/vouchers/{token}/qr.png',
@@ -376,13 +397,15 @@ describe('contracts smoke', () => {
         // Nor the browser's error relay (block B26, DR-108 c): it changes no data.
         // Nor the payment provider's exchange call (FEAT-025 P2; ADR 0020): the status is asked from the provider
         // and the order's state makes a repeat harmless.
+        // Nor the one-click unsubscribe (FEAT-026; RFC 8058): mail clients send none, and a repeat records nothing.
         if (
           method !== 'get' &&
           !path.startsWith('/auth/') &&
           !path.startsWith('/onboarding/') &&
           !path.startsWith('/integrations/') &&
           path !== '/monitoring/envelope' &&
-          path !== '/public/payments/paynl/exchange'
+          path !== '/public/payments/paynl/exchange' &&
+          path !== '/public/unsubscribe/{token}'
         )
           expect(params, `${method} ${path}`).toContain('IdempotencyKey');
         else expect(params, `${method} ${path}`).not.toContain('IdempotencyKey');
@@ -426,6 +449,8 @@ describe('contracts smoke', () => {
       '/public/shop/{slug}/orders',
       '/public/shop/{slug}/orders/{orderToken}/simulate',
       '/public/payments/paynl/exchange',
+      // The one-click unsubscribe (FEAT-026; RFC 8058).
+      '/public/unsubscribe/{token}',
     ];
     for (const [path, item] of Object.entries(doc.paths ?? {})) {
       for (const [method, operation] of Object.entries(item as Record<string, Record<string, unknown>>)) {

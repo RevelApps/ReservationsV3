@@ -27,6 +27,8 @@ export interface FlowStart {
   pax: number;
   date: string | null;
   ref: string | undefined;
+  /** FEAT-026: the campaign whose button opened the page (?ref=campaign&cid=…); absent otherwise. */
+  campaignId?: string | undefined;
 }
 
 type Step = 'choose' | 'details' | 'done';
@@ -743,6 +745,7 @@ export function BookingFlow({
                     ? { experience: { id: experience.offer.experienceId, originalTime: experience.own.time } }
                     : {}),
                   ...(start.ref ? { ref: start.ref } : {}),
+                  ...(start.ref === 'campaign' && start.campaignId ? { campaignId: start.campaignId } : {}),
                 },
                 { idempotencyKey, ...(captchaToken ? { captchaToken } : {}) },
               );

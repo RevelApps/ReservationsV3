@@ -47,6 +47,11 @@ export const PERMISSION_KEYS = [
   'giftcard.redeem',
   'giftcard.adjust',
   'giftcard.manage',
+  // FEAT-026 (registers DR-165, DR-175): marketing campaigns.
+  'marketing.read',
+  'marketing.edit',
+  'marketing.send',
+  'marketing.settings',
 ] as const;
 export const PermissionKey = z.enum(PERMISSION_KEYS);
 export type PermissionKey = z.infer<typeof PermissionKey>;

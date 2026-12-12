@@ -1,0 +1,186 @@
+import type { INestApplication } from '@nestjs/common';
+import { ErrorEnvelope, MarketingCampaign, MarketingSettings } from '@guestit/contracts';
+import { Client } from 'pg';
+import request from 'supertest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { idempotency } from '../support/authz';
+import { startTestApp } from '../support/test-app';
+import { startTestDatabase, type TestDatabase } from '../support/test-database';
+import { giftCardRestaurant } from '../gift-cards/gift-cards-setup';
+import { createCampaign, type MarketingRestaurant, scheduleNow } from './marketing-setup';
+
+// FEAT-026 security (THREAT-MODEL § marketing):
+//   - the permissions of AUTHORIZATION-MATRIX: read_only reads, a
+//     reservation manager drafts but does not send, approval is marketing.send,
+//     the settings are the organisation admin's;
+//   - an unknown or malformed unsubscribe or click token is 404, and the
+//     routes are rate limited before the lookup;
+//   - an own sender address at free mail or at Guestit is refused, and an
+//     unverified own address is never the sender (no spoofing);
+//   - staff routes still need the CSRF token; the one-click POST does not.
+
+let tdb: TestDatabase;
+let app: INestApplication;
+let owner: Client;
+let r: MarketingRestaurant;
+
+const err = (res: { body: unknown }) => ErrorEnvelope.parse(res.body).error;
+const settingsBody = (version: number, extra: Record<string, unknown> = {}) => ({
+  replyTo: null,
+  footerAddress: null,
+  ownFromAddress: null,
+  quietStart: '21:00',
+  quietEnd: '09:00',
+  frequencyCap: 4,
+  frequencyDays: 30,
+  attributionDays: 14,
+  approvalRequired: false,
+  softOptIn: false,
+  version,
+  ...extra,
+});
+
+beforeAll(async () => {
+  tdb = await startTestDatabase();
+  app = await startTestApp({ url: tdb.appUrl, memberships: false });
+  owner = new Client({ connectionString: tdb.migrationUrl });
+  await owner.connect();
+  r = await giftCardRestaurant(app, 'mkt-sec');
+}, 180_000);
+
+afterAll(async () => {
+  await owner?.end();
+  await app?.close();
+  await tdb?.stop();
+});
+
+describe('marketing permissions (FEAT-026)', () => {
+  it('read_only reads but cannot draft', async () => {
+    const reader = await r.staff('read_only');
+    expect((await reader.send('get', r.path('/marketing/campaigns'))).status).toBe(200);
+    const res = await reader.send('post', r.path('/marketing/campaigns'), {}, { headers: idempotency() });
+    expect(res.status).toBe(403);
+  });
+
+  it('a reservation manager drafts; without the approval step it cannot send, with it the campaign waits', async () => {
+    const manager = await r.staff('reservation_manager');
+    const campaign = await createCampaign(r, {}, manager);
+    const refused = await scheduleNow(r, campaign, manager);
+    expect(refused.status).toBe(403);
+
+    const settings = `/orgs/${r.scope.organisationId}/marketing/settings`;
+    const saved = await r.admin.send('put', settings, settingsBody(0, { approvalRequired: true }), {
+      headers: idempotency(),
+    });
+    expect(saved.status, JSON.stringify(saved.body)).toBe(200);
+    const submitted = await scheduleNow(r, campaign, manager);
+    expect(submitted.status).toBe(200);
+    const waiting = MarketingCampaign.parse(submitted.body);
+    expect(waiting.status).toBe('awaiting_approval');
+
+    // Approving is marketing.send: the manager cannot, the location manager can.
+    const self = await manager.send(
+      'post',
+      r.path(`/marketing/campaigns/${campaign.id}/approve`),
+      { version: waiting.version },
+      { headers: idempotency() },
+    );
+    expect(self.status).toBe(403);
+    const lead = await r.staff('location_manager');
+    const approved = await lead.send(
+      'post',
+      r.path(`/marketing/campaigns/${campaign.id}/approve`),
+      { version: waiting.version },
+      { headers: idempotency() },
+    );
+    expect(approved.status).toBe(200);
+    expect(MarketingCampaign.parse(approved.body).status).toBe('scheduled');
+  });
+
+  it('the settings are the organisation admin’s', async () => {
+    const lead = await r.staff('location_manager');
+    expect((await lead.send('get', `/orgs/${r.scope.organisationId}/marketing/settings`)).status).toBe(403);
+    // The composer's view of the sender at a location is marketing.read.
+    expect((await lead.send('get', r.path('/marketing/settings'))).status).toBe(200);
+  });
+});
+
+describe('the public links (FEAT-026)', () => {
+  it('an unknown or malformed token is 404, the same answer', async () => {
+    for (const token of ['AAAAAAAAAAAAAAAAAAAAAA', 'short', "AAAAAAAAAAAAAAAAAAAA'x"]) {
+      const view = await request(app.getHttpServer()).get(`/public/unsubscribe/${encodeURIComponent(token)}`);
+      expect(view.status, token).toBe(404);
+      const post = await request(app.getHttpServer()).post(`/public/unsubscribe/${encodeURIComponent(token)}`);
+      expect(post.status, token).toBe(404);
+      const click = await request(app.getHttpServer()).get(`/public/marketing/click/${encodeURIComponent(token)}`);
+      expect(click.status, token).toBe(404);
+    }
+    const image = await request(app.getHttpServer()).get('/public/marketing/campaigns/not-a-uuid/image');
+    expect(image.status).toBe(404);
+  });
+
+  it('guessing tokens is rate limited per IP before the lookup', async () => {
+    const ip = '203.0.113.77';
+    let limited = false;
+    for (let i = 0; i < 130 && !limited; i += 1) {
+      const res = await request(app.getHttpServer())
+        .get('/public/unsubscribe/AAAAAAAAAAAAAAAAAAAAAA')
+        .set('X-Forwarded-For', ip);
+      limited = res.status === 429;
+    }
+    expect(limited).toBe(true);
+  });
+
+  it('the token is stored hashed: no table holds it in clear', async () => {
+    const columns = await owner.query<{ column_name: string; data_type: string }>(
+      `SELECT column_name, data_type FROM information_schema.columns WHERE table_name = 'marketing_unsubscribe_token'`,
+    );
+    expect(columns.rows.find((c) => c.column_name === 'token_hash')?.data_type).toBe('bytea');
+    expect(columns.rows.map((c) => c.column_name)).not.toContain('token');
+  });
+});
+
+describe('the sender (DR-175)', () => {
+  const settings = () => `/orgs/${r.scope.organisationId}/marketing/settings`;
+  const current = async () => MarketingSettings.parse((await r.admin.send('get', settings())).body);
+
+  it('an address at free mail or at Guestit cannot be connected', async () => {
+    const version = (await current()).version;
+    for (const [address, code] of [
+      ['eigenaar@gmail.com', 'MARKETING_FREEMAIL_ADDRESS'],
+      ['news@guestit.nl', 'MARKETING_GUESTIT_ADDRESS'],
+    ] as const) {
+      const res = await r.admin.send('put', settings(), settingsBody(version, { ownFromAddress: address }), {
+        headers: idempotency(),
+      });
+      expect(res.status, address).toBe(422);
+      expect(err(res).code, address).toBe(code);
+    }
+  });
+
+  it('an own address is not the sender until its domain is verified', async () => {
+    const saved = await r.admin.send(
+      'put',
+      settings(),
+      settingsBody((await current()).version, { ownFromAddress: 'nieuws@pending.degans.example' }),
+      { headers: idempotency() },
+    );
+    expect(saved.status, JSON.stringify(saved.body)).toBe(200);
+    const pending = MarketingSettings.parse(saved.body);
+    expect(pending.ownAddress?.status).toBe('pending');
+    expect(pending.sender.fromAddress).toBe('book@guestit.nl');
+    expect(pending.ownAddress?.records.length).toBeGreaterThan(0);
+    // The audit keeps whether an address is set, never the address.
+    const audit = await owner.query(
+      `SELECT after FROM audit_event WHERE organisation_id = $1 AND action = 'marketing_settings.update'`,
+      [r.scope.organisationId],
+    );
+    expect(JSON.stringify(audit.rows)).not.toContain('degans.example');
+  });
+
+  it('staff writes still need the CSRF token; only the one-click unsubscribe does without', async () => {
+    const res = await r.admin.send('post', r.path('/marketing/campaigns'), {}, { headers: idempotency(), csrf: null });
+    expect(res.status).toBe(403);
+    expect(err(res).code).toBe('CSRF_INVALID');
+  });
+});

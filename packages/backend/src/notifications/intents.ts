@@ -4,7 +4,7 @@ import type { Transaction } from 'kysely';
 import type { DB } from '../database/db.generated.ts';
 import type { JobQueue } from '../jobs/queue.ts';
 import { maskEmail, maskPhone } from './render.ts';
-import type { GiftCardTemplate } from './email-design.ts';
+import type { GiftCardTemplate, MarketingTemplate } from './email-design.ts';
 
 /**
  * Notification intents (block B22b; decision B7; DR-74): what a change means
@@ -101,6 +101,8 @@ interface Subject {
   waitlistEntryId?: string;
   /** FEAT-025: the gift card of a voucher e-mail. */
   giftCardId?: string;
+  /** FEAT-026: the campaign recipient of a marketing e-mail. */
+  marketingRecipientId?: string;
   language: Locale;
   email: string | null;
   phone: string | null;
@@ -161,6 +163,39 @@ export class NotificationPlanner {
       scope,
       { giftCardId: subject.giftCardId, language: subject.language, email: subject.email, phone: null },
       template,
+      'email',
+      now,
+      now,
+      { toMasked, skip },
+    );
+    return { notificationId: id, toMasked, skipped: skip !== null };
+  }
+
+  /**
+   * FEAT-026 (DR-165, O5): one campaign e-mail on the marketing stream, sent
+   * by the one sender as notification `marketing_campaign`, queued in the
+   * caller's transaction (the campaign's batch, or a test send). The row holds
+   * the masked address only; the sender checks the guest's consent again and
+   * reads the address when it sends. Without an address it is skipped.
+   */
+  async marketing(
+    trx: Transaction<DB>,
+    scope: IntentScope,
+    subject: { marketingRecipientId: string; language: Locale; email: string | null },
+    now: Date,
+  ): Promise<{ notificationId: string; toMasked: string | null; skipped: boolean }> {
+    const toMasked = subject.email ? maskEmail(subject.email) : null;
+    const skip = subject.email ? null : 'no_address';
+    const id = await this.row(
+      trx,
+      scope,
+      {
+        marketingRecipientId: subject.marketingRecipientId,
+        language: subject.language,
+        email: subject.email,
+        phone: null,
+      },
+      'marketing_campaign',
       'email',
       now,
       now,
@@ -336,7 +371,7 @@ export class NotificationPlanner {
     trx: Transaction<DB>,
     scope: IntentScope,
     subject: Subject,
-    template: NotificationTemplateKey | 'staff_reply' | GiftCardTemplate,
+    template: NotificationTemplateKey | 'staff_reply' | GiftCardTemplate | MarketingTemplate,
     channel: 'email' | 'sms',
     dueAt: Date,
     now: Date,
@@ -352,6 +387,9 @@ export class NotificationPlanner {
         reservation_id: subject.reservationId ?? null,
         waitlist_entry_id: subject.waitlistEntryId ?? null,
         gift_card_id: subject.giftCardId ?? null,
+        marketing_recipient_id: subject.marketingRecipientId ?? null,
+        // O5 (DR-165): a campaign e-mail goes on the marketing stream, everything else on the transactional one.
+        stream: template === 'marketing_campaign' ? 'marketing' : 'transactional',
         channel,
         template,
         language: subject.language,

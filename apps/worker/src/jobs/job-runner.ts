@@ -28,6 +28,10 @@ import {
   dispatchDueNotifications,
   JobQueue,
   NotificationSender,
+  NotificationPlanner,
+  dispatchMarketingCampaigns,
+  marketingFromAddress,
+  sendCampaignBatch,
   ATTACHMENT_SCAN_RETRY,
   attachmentPurgeFromEnv,
   clamdScanner,
@@ -74,7 +78,9 @@ import { createErrorReporter, createLogger, type Logger } from '@guestit/observa
  * (off unless `on`: only reports; DR-91 d), and for the external restaurant
  * data (block B34; DR-98 d) EXTERNAL_DATA (off unless `on`: the production
  * switch `reservations.external_data`) and EXTERNAL_DATA_PROVIDER
- * (`simulated` outside production only, until DR-02 documents the real API).
+ * (`simulated` outside production only, until DR-02 documents the real API),
+ * and for campaign e-mails (FEAT-026; DR-175) MARKETING_FROM_ADDRESS (default
+ * book@guestit.nl, a no-reply address).
  */
 @Injectable()
 export class JobRunner implements OnApplicationBootstrap, OnApplicationShutdown {
@@ -122,9 +128,13 @@ export class JobRunner implements OnApplicationBootstrap, OnApplicationShutdown 
       sms: smsTransportFor(messaging),
       // FEAT-025 (DR-168): opens the sealed gift card codes for the voucher e-mail.
       encryptionKey: encryptionKeyFromEnv(env),
+      // FEAT-026 (DR-175): the default sender of campaign e-mails (book@guestit.nl, no-reply).
+      marketingFromAddress: marketingFromAddress(env),
     });
     const boss = createBoss({ connectionString: env.DATABASE_URL, role: 'consumer' });
     const queue = new JobQueue(boss);
+    // FEAT-026: the campaign batches queue their e-mails through the one planner.
+    const planner = new NotificationPlanner(queue, { sms: messaging.provider !== null });
     const handlers: JobHandlers = {
       emailDeliver: (payload) => delivery.deliver(payload.outboxId),
       auditPartitions: () => ensureAuditPartitions(db, this.logger),
@@ -138,6 +148,9 @@ export class JobRunner implements OnApplicationBootstrap, OnApplicationShutdown 
       notificationSend: (payload, context) =>
         notifications.deliver(context.scope!, payload.notificationId, context.attempt),
       notificationDispatch: () => dispatchDueNotifications(db, queue, new Date(), this.logger),
+      marketingDispatch: () => dispatchMarketingCampaigns(db, queue, new Date(), this.logger),
+      marketingCampaignSend: (payload, context) =>
+        sendCampaignBatch(db, planner, context.scope!, payload.campaignId, new Date(), this.logger),
       smsUsageClose: () => closeSmsUsage(db, new Date(), this.logger),
       trialLifecycle: () => trialLifecycle(db, queue, trialConfig, new Date(), this.logger, store),
       attachmentScan: (payload, context) => {

@@ -50,6 +50,8 @@ export const PERMISSION_GROUPS = [
     group: 'giftcards',
     keys: ['giftcard.read', 'giftcard.sell', 'giftcard.redeem', 'giftcard.adjust', 'giftcard.manage'],
   },
+  // FEAT-026 (DR-175): a manager can let a colleague draft or send campaigns; the sender settings stay with the owner.
+  { group: 'marketing', keys: ['marketing.read', 'marketing.edit', 'marketing.send'] },
 ] as const satisfies readonly { group: string; keys: readonly Key[] }[];
 
 export const OVERRIDABLE_PERMISSIONS: readonly Key[] = PERMISSION_GROUPS.flatMap((g) => g.keys);

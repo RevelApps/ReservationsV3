@@ -1005,6 +1005,100 @@ export interface LocationWidgetSettings {
   version: Generated<number>;
 }
 
+export interface MarketingAudience {
+  archived_at: Timestamp | null;
+  created_at: Generated<Timestamp>;
+  created_by: string | null;
+  filters: Generated<Json>;
+  id: Generated<string>;
+  location_id: string;
+  name: string;
+  organisation_id: string;
+  updated_at: Generated<Timestamp>;
+  version: Generated<number>;
+}
+
+export interface MarketingCampaign {
+  approved_at: Timestamp | null;
+  approved_by: string | null;
+  audience_id: string | null;
+  cancelled_at: Timestamp | null;
+  channel: Generated<string>;
+  content: Generated<Json>;
+  created_at: Generated<Timestamp>;
+  created_by: string | null;
+  cta: Generated<Json>;
+  default_language: string;
+  finished_at: Timestamp | null;
+  id: Generated<string>;
+  image_asset_id: string | null;
+  location_id: string;
+  name: string;
+  /**
+   * When the next batch is due (scheduled or sending only); the dispatch sweep moves it five minutes on when it claims the campaign, the batch job sets it again.
+   */
+  next_batch_at: Timestamp | null;
+  organisation_id: string;
+  scheduled_at: Timestamp | null;
+  started_at: Timestamp | null;
+  status: Generated<string>;
+  submitted_at: Timestamp | null;
+  submitted_by: string | null;
+  updated_at: Generated<Timestamp>;
+  version: Generated<number>;
+}
+
+export interface MarketingRecipient {
+  basis: string;
+  campaign_id: string;
+  clicked_at: Timestamp | null;
+  consent_event_id: string | null;
+  created_at: Generated<Timestamp>;
+  guest_id: string | null;
+  id: Generated<string>;
+  language: string;
+  location_id: string;
+  organisation_id: string;
+  skip_reason: string | null;
+  status: Generated<string>;
+  test_user_id: string | null;
+  unsubscribed_at: Timestamp | null;
+  updated_at: Generated<Timestamp>;
+}
+
+export interface MarketingSettings {
+  approval_required: Generated<boolean>;
+  attribution_days: Generated<number>;
+  footer_address: string | null;
+  frequency_cap: Generated<number>;
+  frequency_days: Generated<number>;
+  open_tracking: Generated<boolean>;
+  organisation_id: string;
+  own_domain: string | null;
+  own_domain_checked_at: Timestamp | null;
+  own_domain_status: Generated<string>;
+  own_domain_token: string | null;
+  own_domain_verified_at: Timestamp | null;
+  own_from_address: string | null;
+  quiet_end: Generated<string>;
+  quiet_start: Generated<string>;
+  rate_per_minute: Generated<number>;
+  reply_to: string | null;
+  soft_opt_in: Generated<boolean>;
+  updated_at: Generated<Timestamp>;
+  updated_by: string | null;
+  version: Generated<number>;
+}
+
+export interface MarketingUnsubscribeToken {
+  created_at: Generated<Timestamp>;
+  location_id: string;
+  organisation_id: string;
+  recipient_id: string;
+  token_hash: Buffer;
+  used_at: Timestamp | null;
+}
+
 export interface Membership {
   accepted_at: Timestamp | null;
   created_at: Generated<Timestamp>;
@@ -1049,6 +1143,10 @@ export interface Notification {
   language: string;
   last_attempt_at: Timestamp | null;
   location_id: string;
+  /**
+   * FEAT-026: the campaign recipient of a marketing e-mail (template marketing_campaign).
+   */
+  marketing_recipient_id: string | null;
   organisation_id: string;
   provider: string | null;
   provider_message_id: string | null;
@@ -1060,6 +1158,10 @@ export interface Notification {
   sent_at: Timestamp | null;
   skip_reason: string | null;
   status: Generated<string>;
+  /**
+   * FEAT-026 (O5): transactional or marketing; the provider sends the two streams apart, so a campaign never harms the delivery of a confirmation.
+   */
+  stream: Generated<string>;
   template: string;
   to_masked: string | null;
   updated_at: Generated<Timestamp>;
@@ -2083,6 +2185,11 @@ export interface DB {
   location_service_settings: LocationServiceSettings;
   location_setup_step: LocationSetupStep;
   location_widget_settings: LocationWidgetSettings;
+  marketing_audience: MarketingAudience;
+  marketing_campaign: MarketingCampaign;
+  marketing_recipient: MarketingRecipient;
+  marketing_settings: MarketingSettings;
+  marketing_unsubscribe_token: MarketingUnsubscribeToken;
   membership: Membership;
   notification: Notification;
   notification_template: NotificationTemplate;

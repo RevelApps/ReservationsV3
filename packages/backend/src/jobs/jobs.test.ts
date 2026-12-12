@@ -123,6 +123,12 @@ describe('JobRuntime', () => {
     expect(raw.schedule).toHaveBeenCalledWith('sms.usage-close', '20 2 * * *', { payload: {} }, { tz: 'UTC' });
     // FEAT-025 P2: the shop's unfinished orders are re-checked every five minutes.
     expect(raw.schedule).toHaveBeenCalledWith('gift_card_order.sweep', '*/5 * * * *', { payload: {} }, { tz: 'UTC' });
+    // FEAT-026: due campaigns are picked up every minute; each campaign's batches run as their own job.
+    expect(raw.schedule).toHaveBeenCalledWith('marketing.dispatch', '* * * * *', { payload: {} }, { tz: 'UTC' });
+    expect(raw.createQueue).toHaveBeenCalledWith(
+      'marketing.campaign-send',
+      expect.objectContaining({ deadLetter: 'dead.marketing.campaign-send', policy: 'stately' }),
+    );
     expect(raw.createQueue).toHaveBeenCalledWith(
       'sms.usage-close',
       expect.objectContaining({ deadLetter: 'dead.sms.usage-close' }),
@@ -138,6 +144,9 @@ describe('JobRuntime', () => {
     // FEAT-025 P2: the shop order's settle job needs the payment provider, which only the api holds.
     expect(worked).not.toContain('gift_card_order.settle');
     expect(worked).toContain('gift_card_order.sweep');
+    // FEAT-026: campaigns are sent by the worker, through the one notification path.
+    expect(worked).toContain('marketing.dispatch');
+    expect(worked).toContain('marketing.campaign-send');
 
     const fake = fakeBoss();
     const { logger } = captureLogger();

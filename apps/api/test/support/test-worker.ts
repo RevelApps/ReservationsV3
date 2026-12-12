@@ -16,6 +16,9 @@ import {
   releaseExpiredHolds,
   giftCardSweep,
   giftCardOrderSweep,
+  dispatchMarketingCampaigns,
+  sendCampaignBatch,
+  NotificationPlanner,
   checkOutDueReservations,
   purgeIdempotency,
   dispatchDueNotifications,
@@ -147,6 +150,7 @@ export async function startTestWorker(
     ...(options.sms ? { sms: options.sms } : {}),
   });
   const queue = new JobQueue(boss);
+  const planner = new NotificationPlanner(queue, { sms: Boolean(options.sms) });
   const runtime = new JobRuntime(
     boss,
     {
@@ -158,6 +162,9 @@ export async function startTestWorker(
       holdExpiry: () => releaseExpiredHolds(db, now(), logger),
       giftCardSweep: () => giftCardSweep(db, queue, now(), logger),
       giftCardOrderSweep: () => giftCardOrderSweep(db, queue, now(), logger),
+      marketingDispatch: () => dispatchMarketingCampaigns(db, queue, now(), logger),
+      marketingCampaignSend: (payload, context) =>
+        sendCampaignBatch(db, planner, context.scope!, payload.campaignId, now(), logger),
       idempotencyPurge: () => purgeIdempotency(db, { delete: false }, now(), logger),
       notificationSend: (payload, context) =>
         notifications.deliver(context.scope!, payload.notificationId, context.attempt),

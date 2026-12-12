@@ -2775,7 +2775,8 @@
         "guests": "Gäste",
         "setup": "Einrichtung",
         "management": "Verwaltung",
-        "giftcards": "Gutscheine"
+        "giftcards": "Gutscheine",
+        "marketing": "Marketing"
       },
       "roles": {
         "floor_staff": "Service",
@@ -2897,6 +2898,18 @@
         "giftcard_manage": {
           "name": "Gutscheine einrichten",
           "hint": "Festlegen, welche Gutscheine und Arrangements Sie verkaufen."
+        },
+        "marketing_read": {
+          "name": "Kampagnen ansehen",
+          "hint": "Kampagnen, Zielgruppen und Ergebnisse einsehen."
+        },
+        "marketing_edit": {
+          "name": "Kampagnen erstellen",
+          "hint": "Kampagnen und Zielgruppen anlegen und einen Test senden."
+        },
+        "marketing_send": {
+          "name": "Kampagnen versenden",
+          "hint": "Eine Kampagne senden, planen, freigeben oder stoppen."
         }
       },
       "add": "Mitarbeiter",

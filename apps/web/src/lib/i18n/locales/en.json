@@ -2775,7 +2775,8 @@
         "guests": "Guests",
         "setup": "Setup",
         "management": "Management",
-        "giftcards": "Gift cards"
+        "giftcards": "Gift cards",
+        "marketing": "Marketing"
       },
       "roles": {
         "floor_staff": "Floor staff",
@@ -2897,6 +2898,18 @@
         "giftcard_manage": {
           "name": "Set up gift cards",
           "hint": "Choose which cards and packages you sell."
+        },
+        "marketing_read": {
+          "name": "View campaigns",
+          "hint": "See campaigns, audiences and results."
+        },
+        "marketing_edit": {
+          "name": "Create campaigns",
+          "hint": "Write campaigns and audiences and send a test."
+        },
+        "marketing_send": {
+          "name": "Send campaigns",
+          "hint": "Send, schedule, approve or stop a campaign."
         }
       },
       "add": "Staff member",

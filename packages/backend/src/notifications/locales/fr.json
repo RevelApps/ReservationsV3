@@ -49,5 +49,10 @@
     "waitlist_offer": "{restaurant} : une table est libre pour {party} personnes à {time}. Appelez dans les {minutes} minutes pour la réserver.",
     "change": "{restaurant} : votre réservation a été déplacée au {date} à {time} pour {party} personnes. Modifier ou annuler : {link}",
     "optOut": "Plus de SMS ? Répondez STOP."
+  },
+  "marketing": {
+    "footer": "Vous recevez cet e-mail de {restaurant} car vous avez accepté de recevoir des nouvelles et des offres.",
+    "unsubscribe": "Se désabonner",
+    "test": "Message test : voici à quoi ressemble votre campagne."
   }
 }

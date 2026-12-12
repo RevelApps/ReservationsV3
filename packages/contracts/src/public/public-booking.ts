@@ -247,6 +247,13 @@ export const PublicReservationRequest = z.strictObject({
     .string()
     .regex(/^[a-z0-9_.-]{1,50}$/)
     .optional(),
+  /**
+   * FEAT-026 (§ 8): the campaign whose button opened the page (`?ref=campaign&cid=<id>`).
+   * With `ref = campaign` and a campaign of this location it is stored as
+   * `source_detail`, so the campaign's results count the booking; anything
+   * else is ignored (never an error: a guest must always be able to book).
+   */
+  campaignId: z.uuid().optional(),
   /** An active, online offer valid for this booking (block B22a; SET-004); null = none. */
   offerId: z.uuid().nullable().optional(),
   /**

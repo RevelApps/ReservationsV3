@@ -1,4 +1,5 @@
 import {
+  DEFAULT_MARKETING_FROM_ADDRESS,
   formatGiftCardCode,
   rewardCount,
   rewardTotal,
@@ -34,6 +35,9 @@ import {
 import { REMINDER_LEAD_MS } from './intents.ts';
 import { hasSms, renderMessage, renderReplySms, renderSms, type MessageValues } from './render.ts';
 import { effectiveTemplate } from './templates.ts';
+import { marketingSettings } from '../marketing/audience.ts';
+import { campaignImageUrl, contentFor, renderCampaign } from '../marketing/message.ts';
+import { mintMarketingToken, selectSender, unsubscribeHeaders } from '../marketing/rules.ts';
 import { openValue } from '../crypto/sealed.ts';
 import {
   voucherImageUrl,
@@ -56,6 +60,8 @@ export interface NotificationSenderOptions {
    * skipped (`code_unavailable`) and staff can resend it once it is set.
    */
   encryptionKey?: Buffer | null;
+  /** FEAT-026 (DR-175): MARKETING_FROM_ADDRESS, the default sender of campaign e-mails (book@guestit.nl). */
+  marketingFromAddress?: string;
 }
 
 export type SendOutcome = 'sent' | 'skipped' | 'already_done';
@@ -159,6 +165,10 @@ export class NotificationSender {
     // FEAT-025 (DR-168): the voucher e-mail of a gift card, with its code opened from the sealed copy.
     if (row.template === 'gift_card_voucher' || row.template === 'gift_card_expiry_reminder') {
       return this.sendVoucher(trx, tenant, id, row.gift_card_id!, locale, now, row.template);
+    }
+    // FEAT-026 (DR-165, DR-175): a campaign e-mail on the marketing stream.
+    if (row.template === 'marketing_campaign') {
+      return this.sendCampaign(trx, tenant, id, row.marketing_recipient_id!, locale, now);
     }
     const template = row.template as NotificationTemplateKey;
     const prepared = row.reservation_id
@@ -405,6 +415,139 @@ export class NotificationSender {
       text: rendered.text,
       html: rendered.html,
       fromName: rendered.fromName,
+    });
+    await this.markSent(trx, tenant.locationId, id, now, this.transport.provider ?? 'smtp', sent?.messageId ?? null);
+    return 'sent';
+  }
+
+  /**
+   * FEAT-026 (DR-165, DR-175): one campaign e-mail. A guest's latest marketing
+   * consent is checked once more (an unsubscribe since the batch wins:
+   * `opted_out`); a cancelled campaign sends nothing but its tests. The link
+   * token is minted here, in the send transaction, so a failed send leaves
+   * none. From: the organisation's own address only once verified, otherwise
+   * MARKETING_FROM_ADDRESS with "<restaurant> via Guestit"; with the RFC 8058
+   * one-click headers and on the marketing stream.
+   */
+  private async sendCampaign(
+    trx: Transaction<DB>,
+    tenant: { organisationId: string; locationId: string },
+    id: string,
+    recipientId: string,
+    locale: NotificationLocale,
+    now: Date,
+  ): Promise<SendOutcome> {
+    const r = await trx
+      .selectFrom('marketing_recipient as r')
+      .innerJoin('marketing_campaign as c', (join) =>
+        join.onRef('c.id', '=', 'r.campaign_id').onRef('c.location_id', '=', 'r.location_id'),
+      )
+      .innerJoin('location as l', 'l.id', 'r.location_id')
+      .leftJoin('guest as g', (join) =>
+        join.onRef('g.id', '=', 'r.guest_id').onRef('g.organisation_id', '=', 'r.organisation_id'),
+      )
+      .leftJoin('user_ as u', 'u.id', 'r.test_user_id')
+      .leftJoin('widget_asset as a', (join) =>
+        join
+          .onRef('a.id', '=', 'c.image_asset_id')
+          .onRef('a.location_id', '=', 'c.location_id')
+          .on('a.scan_status', '=', 'clean'),
+      )
+      .select([
+        'r.id',
+        'r.guest_id',
+        'r.test_user_id',
+        'c.id as campaign_id',
+        'c.status as campaign_status',
+        'c.content',
+        'c.cta',
+        'c.default_language',
+        'a.id as image_id',
+        'l.name as restaurant',
+        'l.public_slug',
+        'g.email as guest_email',
+        'g.first_name',
+        'g.name',
+        'g.merged_into_id',
+        'g.anonymised_at',
+        'u.email as user_email',
+        sql<boolean | null>`(SELECT ce.granted FROM consent_event ce
+          WHERE ce.organisation_id = r.organisation_id AND ce.guest_id = r.guest_id AND ce.kind = 'marketing'
+          ORDER BY ce.occurred_at DESC, ce.id DESC LIMIT 1)`.as('granted'),
+      ])
+      .where('r.location_id', '=', tenant.locationId)
+      .where('r.id', '=', recipientId)
+      .executeTakeFirst();
+    const test = r?.test_user_id != null;
+    if (!r || (!test && (r.campaign_status === 'cancelled' || r.merged_into_id !== null || r.anonymised_at !== null))) {
+      await this.mark(trx, tenant.locationId, id, { status: 'skipped', skip_reason: 'stale' });
+      return 'skipped';
+    }
+    if (!test && r.granted === false) {
+      await this.mark(trx, tenant.locationId, id, { status: 'skipped', skip_reason: 'opted_out' });
+      return 'skipped';
+    }
+    const to = test ? r.user_email : r.guest_email;
+    if (!to) {
+      await this.mark(trx, tenant.locationId, id, { status: 'skipped', skip_reason: 'no_address' });
+      return 'skipped';
+    }
+    const text = contentFor(r.content, locale, r.default_language as NotificationLocale);
+    if (!text) {
+      await this.mark(trx, tenant.locationId, id, { status: 'skipped', skip_reason: 'stale' });
+      return 'skipped';
+    }
+    if (!this.transport) throw new EmailDeliveryOffError();
+    const base = this.options.publicBaseUrl.replace(/\/+$/, '');
+    const { token, hash } = mintMarketingToken();
+    await trx
+      .insertInto('marketing_unsubscribe_token')
+      .values({
+        token_hash: hash,
+        organisation_id: tenant.organisationId,
+        location_id: tenant.locationId,
+        recipient_id: r.id,
+        created_at: now,
+      })
+      .execute();
+    const settings = await marketingSettings(trx, tenant.organisationId);
+    const published = await publishedEmailDesign(trx, tenant.locationId);
+    const layout = emailLayout({
+      design: published.design,
+      locale: text.language,
+      template: 'marketing_campaign',
+      imageUrl: (assetId) => publicImageUrl(this.options.publicBaseUrl, published.slug, assetId),
+      manageLink: null,
+    });
+    const oneClick = `${base}/api/public/unsubscribe/${token}`;
+    const rendered = renderCampaign({
+      locale: text.language,
+      content: text.content,
+      restaurant: r.restaurant,
+      guest: test ? { firstName: null, name: null } : { firstName: r.first_name, name: r.name },
+      layout,
+      imageUrl: r.image_id ? campaignImageUrl(base, r.campaign_id) : null,
+      buttonUrl: `${base}/api/public/marketing/click/${token}`,
+      unsubscribeUrl: `${base}/unsubscribe/${token}`,
+      footerAddress: settings.footerAddress,
+      test,
+    });
+    const sender = selectSender(
+      settings,
+      r.restaurant,
+      this.options.marketingFromAddress ?? DEFAULT_MARKETING_FROM_ADDRESS,
+      rendered.fromName,
+    );
+    const sent = await this.transport.send({
+      to,
+      subject: test ? `[TEST] ${rendered.subject}` : rendered.subject,
+      text: rendered.text,
+      html: rendered.html,
+      fromName: sender.fromName,
+      fromAddress: sender.fromAddress,
+      ...(sender.replyTo ? { replyTo: sender.replyTo } : {}),
+      headers: unsubscribeHeaders(oneClick),
+      stream: 'marketing',
     });
     await this.markSent(trx, tenant.locationId, id, now, this.transport.provider ?? 'smtp', sent?.messageId ?? null);
     return 'sent';

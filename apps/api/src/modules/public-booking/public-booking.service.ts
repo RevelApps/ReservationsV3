@@ -21,7 +21,7 @@ import type {
   PublicReservationResult,
 } from '@guestit/contracts';
 import { SUPPORTED_LOCALES, type Locale } from '@guestit/contracts';
-import { addDays, localDateAt, resolveLocal, sha256, toLocal } from '@guestit/backend';
+import { addDays, campaignSourceDetail, localDateAt, resolveLocal, sha256, toLocal } from '@guestit/backend';
 import { randomBytes } from 'node:crypto';
 import { sql, type Transaction } from 'kysely';
 import { ApiError } from '../../common/api-error';
@@ -280,6 +280,8 @@ export class PublicBookingService extends ScopedRepository implements OnModuleIn
 
   async reserve(scope: PublicScope, body: PublicReservationRequest): Promise<PublicReservationResult> {
     const token = randomBytes(16).toString('base64url');
+    // FEAT-026 (§ 8): a booking through a campaign's button carries the campaign id, when it is this location's.
+    const campaign = await this.campaignOf(scope, body);
     const input: CreateReservationInput = {
       date: body.date,
       time: body.time,
@@ -287,7 +289,7 @@ export class PublicBookingService extends ScopedRepository implements OnModuleIn
       partySize: body.partySize,
       channel: 'online',
       source: sourceOf(body.ref),
-      ...(body.ref ? { sourceDetail: detailOf(body.ref) } : {}),
+      ...(body.ref ? { sourceDetail: campaign ?? detailOf(body.ref) } : {}),
       contact: body.guest,
       consentSource: 'booking',
       language: body.language,
@@ -585,6 +587,27 @@ export class PublicBookingService extends ScopedRepository implements OnModuleIn
         durationMinutes: slot.durationMinutes,
       })),
     );
+  }
+
+  /**
+   * FEAT-026 (§ 8): the campaign id to store as `source_detail`, when the link
+   * said `ref=campaign` and named a campaign of this location; otherwise null
+   * (the booking is made as always — a wrong id is never an error for a guest).
+   */
+  private async campaignOf(scope: PublicScope, body: PublicReservationRequest): Promise<string | null> {
+    const id = campaignSourceDetail(body.ref, body.campaignId);
+    if (!id) return null;
+    const row = await this.inScope(scope, (trx) =>
+      trx
+        .selectFrom('marketing_campaign')
+        .select('id')
+        .where('organisation_id', '=', scope.organisationId)
+        .where('location_id', '=', scope.locationId)
+        .where('id', '=', id)
+        .where('status', 'in', ['sending', 'sent'])
+        .executeTakeFirst(),
+    );
+    return row ? row.id : null;
   }
 }
 
