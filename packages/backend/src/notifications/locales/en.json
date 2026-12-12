@@ -53,6 +53,8 @@
   "marketing": {
     "footer": "You receive this e-mail from {restaurant} because you agreed to receive news and offers.",
     "unsubscribe": "Unsubscribe",
-    "test": "Test message: this is how your campaign looks."
+    "test": "Test message: this is how your campaign looks.",
+    "smsOptOut": "Unsubscribe: {link}",
+    "smsOptOutStop": "Unsubscribe: {link} or reply STOP"
   }
 }

@@ -9,7 +9,9 @@ import {
   type MarketingAudienceFilters,
   type MarketingAudienceList,
   type MarketingAudiencePreview,
+  type MarketingAudiencePreviewRequest,
   type MarketingCampaign,
+  type MarketingChannel,
   type MarketingCampaignList,
   MarketingContentByLanguage,
   type MarketingCta,
@@ -18,14 +20,20 @@ import {
   type MarketingPreview,
   type MarketingResults,
   type MarketingScheduleRequest,
+  MarketingSmsContentByLanguage,
   type MarketingTestQueued,
   type MarketingTestRequest,
   type MarketingVersionRequest,
   type UpdateMarketingAudienceRequest,
   type UpdateMarketingCampaignRequest,
+  SMS_FIRSTNAME_SAMPLE,
+  SMS_LIMITS,
+  SMS_LINK_TOKEN_SAMPLE,
+  smsCostCents,
 } from '@guestit/contracts';
 import {
   campaignImageUrl,
+  campaignSmsSegments,
   campaignTarget,
   contentFor,
   countAudience,
@@ -38,8 +46,12 @@ import {
   publicImageUrl,
   publishedEmailDesign,
   renderCampaign,
+  renderCampaignSms,
   resolveLocal,
   selectSender,
+  smsContentFor,
+  smsOptOutUrl,
+  smsPriceFor,
 } from '@guestit/backend';
 import { type Selectable, sql, type Transaction } from 'kysely';
 import { ApiError } from '../../common/api-error';
@@ -56,7 +68,14 @@ import { type AuditActor, AuditWriter } from '../audit/audit-writer';
 import { PermissionChecker } from '../tenancy/access';
 import { ScopedRepository } from '../tenancy/scoped-repository';
 import { WidgetAssetsService } from '../widget-design/widget-assets.service';
-import { MARKETING_FROM, type MarketingSenderConfig } from './marketing.config';
+import { MARKETING_FROM, MARKETING_SMS, type MarketingSenderConfig, type MarketingSmsConfig } from './marketing.config';
+import {
+  estimateCampaignSms,
+  holdSmsBudget,
+  SMS_TESTS_PER_DAY,
+  smsTooLong,
+  smsUnavailable,
+} from './marketing-sms.service';
 
 type LocationScope = { organisationId: string; locationId: string };
 
@@ -75,6 +94,13 @@ const PREVIEW_BASE = 'https://book.guestit.nl';
  *   campaign never touches a reservation;
  * - every change is authorised, idempotent (Idempotency-Key), audited without
  *   any text or address, and version-checked.
+ *
+ * P2 (DR-176): a campaign is an e-mail or an SMS. An SMS is plain text with
+ * the opt-out line added (and counted), at most 8 segments; it reaches only
+ * guests with a mobile number, marketing consent and SMS not withdrawn (no
+ * soft opt-in); it is scheduled, approved and tested only while it fits the
+ * location's monthly SMS budget, under the budget lock (409 otherwise); a test
+ * goes only to the staff member's own saved number, at most 5 a day.
  */
 @Injectable()
 export class MarketingService extends ScopedRepository {
@@ -86,6 +112,7 @@ export class MarketingService extends ScopedRepository {
     @Inject(NotificationPlanner) private readonly notifications: NotificationPlanner,
     @Inject(WidgetAssetsService) private readonly assets: WidgetAssetsService,
     @Inject(MARKETING_FROM) private readonly sender: MarketingSenderConfig,
+    @Inject(MARKETING_SMS) private readonly sms: MarketingSmsConfig,
   ) {
     super(database);
   }
@@ -195,13 +222,17 @@ export class MarketingService extends ScopedRepository {
   }
 
   /** The live count (FEAT-026 § 4): matched, reachable and why the rest is left out. Changes nothing. */
-  previewAudience(scope: TenantContext, filters: MarketingAudienceFilters): Promise<MarketingAudiencePreview> {
+  previewAudience(
+    scope: TenantContext,
+    filters: MarketingAudienceFilters,
+    channel: MarketingAudiencePreviewRequest['channel'] = 'email',
+  ): Promise<MarketingAudiencePreview> {
     const location = locationOf(scope);
     return this.inScope(scope, async (trx) => {
       await ownLocation(trx, scope);
       const settings = await marketingSettings(trx, scope.organisationId);
       const guests = await locationGuests(trx, scope.organisationId, location);
-      return countAudience(guests, filters, settings.softOptIn, this.clock.now());
+      return countAudience(guests, filters, settings.softOptIn, this.clock.now(), channel);
     });
   }
 
@@ -220,6 +251,8 @@ export class MarketingService extends ScopedRepository {
           'c.name',
           'c.status',
           'c.content',
+          'c.channel',
+          'c.sms_content',
           'c.default_language',
           'c.scheduled_at',
           'c.finished_at',
@@ -236,14 +269,19 @@ export class MarketingService extends ScopedRepository {
         .execute();
       return {
         items: rows.map((row) => {
-          const text = contentFor(row.content, row.default_language as Locale, row.default_language as Locale);
+          const language = row.default_language as Locale;
+          const sms = row.channel === 'sms';
+          const text = sms ? null : contentFor(row.content, language, language);
+          const smsText = sms ? smsContentFor(row.sms_content, language, language) : null;
           const started = row.status === 'sending' || row.status === 'sent';
           return {
             id: row.id,
             name: row.name,
             status: row.status as MarketingCampaign['status'],
+            channel: row.channel as MarketingChannel,
             audienceName: row.audience_name,
-            subject: text?.content.subject ?? null,
+            // An SMS has no subject: its first words stand in for it.
+            subject: sms ? (smsText ? cut(smsText.text, 60) : null) : (text?.content.subject ?? null),
             scheduledAt: iso(row.scheduled_at),
             finishedAt: iso(row.finished_at),
             recipients: started ? Number(row.recipients ?? 0) : null,
@@ -267,6 +305,7 @@ export class MarketingService extends ScopedRepository {
     return this.inScope(scope, async (trx) => {
       await ownLocation(trx, scope);
       await this.checkParts(trx, scope, body);
+      await this.checkSms(trx, scope, body);
       const now = this.clock.now();
       const row = await trx
         .insertInto('marketing_campaign')
@@ -306,6 +345,7 @@ export class MarketingService extends ScopedRepository {
       if (before.version !== body.version) throw stale('campaign');
       if (before.status !== 'draft') throw notDraft();
       await this.checkParts(trx, scope, body);
+      await this.checkSms(trx, scope, body);
       const row = await trx
         .updateTable('marketing_campaign')
         .set((eb) => ({ ...campaignColumns(body), updated_at: this.clock.now(), version: eb('version', '+', 1) }))
@@ -334,14 +374,56 @@ export class MarketingService extends ScopedRepository {
     return this.inScope(scope, async (trx) => {
       const row = await this.campaignRow(trx, scope, id);
       const fallback = row.default_language as Locale;
-      const text = contentFor(row.content, language ?? fallback, fallback);
-      if (!text) throw ApiError.notFound();
       const place = await trx
         .selectFrom('location')
         .select(['name', 'public_slug'])
         .where('id', '=', location)
         .executeTakeFirstOrThrow();
       const settings = await marketingSettings(trx, scope.organisationId);
+      if (row.channel === 'sms') {
+        const content = smsContentFor(row.sms_content, language ?? fallback, fallback);
+        if (!content) throw ApiError.notFound();
+        const rendered = renderCampaignSms({
+          locale: content.language,
+          text: content.text,
+          restaurant: place.name,
+          guest: { firstName: 'Anna', name: 'Anna de Vries' },
+          optOutUrl: smsOptOutUrl(this.sms.publicBaseUrl, SMS_LINK_TOKEN_SAMPLE),
+          sender: row.sms_sender,
+          replyCapable: this.sms.replyCapable,
+          test: false,
+        });
+        const count = campaignSmsSegments(
+          {
+            locale: content.language,
+            text: content.text,
+            restaurant: place.name,
+            guest: { firstName: 'Anna', name: null },
+            sender: row.sms_sender,
+            test: false,
+          },
+          this.sms,
+        );
+        return {
+          language: content.language,
+          channel: 'sms' as const,
+          subject: '',
+          previewText: null,
+          html: '',
+          text: rendered.text,
+          sender: selectSender(settings, place.name, this.sender.fromAddress, place.name),
+          sms: {
+            text: rendered.text,
+            sender: row.sms_sender,
+            stopReply: rendered.stopReply,
+            encoding: count.encoding,
+            characters: count.characters,
+            segments: count.segments,
+          },
+        };
+      }
+      const text = contentFor(row.content, language ?? fallback, fallback);
+      if (!text) throw ApiError.notFound();
       const published = await publishedEmailDesign(trx, location);
       const base = (process.env.PUBLIC_BOOKING_BASE_URL || PREVIEW_BASE).replace(/\/+$/, '');
       const layout = emailLayout({
@@ -365,11 +447,13 @@ export class MarketingService extends ScopedRepository {
       });
       return {
         language: text.language,
+        channel: 'email' as const,
         subject: rendered.subject,
         previewText: text.content.previewText,
         html: rendered.html,
         text: rendered.text,
         sender: selectSender(settings, place.name, this.sender.fromAddress, rendered.fromName),
+        sms: null,
       };
     });
   }
@@ -386,11 +470,64 @@ export class MarketingService extends ScopedRepository {
     return this.inScope(scope, async (trx) => {
       const row = await this.campaignRow(trx, scope, id, true);
       if (row.status === 'cancelled') throw notDraft();
-      if (!contentFor(row.content, body.language, row.default_language as Locale)) {
+      const sms = row.channel === 'sms';
+      const smsText = sms ? smsContentFor(row.sms_content, body.language, row.default_language as Locale) : null;
+      if (sms ? !smsText : !contentFor(row.content, body.language, row.default_language as Locale)) {
         throw ApiError.validation([{ field: 'language', code: 'MARKETING_LANGUAGE_MISSING' }]);
       }
-      const user = await trx.selectFrom('user_').select('email').where('id', '=', userId).executeTakeFirstOrThrow();
+      const user = await trx
+        .selectFrom('user_')
+        .select(['email', 'mobile_phone'])
+        .where('id', '=', userId)
+        .executeTakeFirstOrThrow();
       const now = this.clock.now();
+      let segments: number | undefined;
+      if (sms) {
+        // DR-176 (toll fraud): only the staff member's own saved number, at most 5 a day, within the budget.
+        if (!this.sms.available) throw smsUnavailable();
+        if (!user.mobile_phone) {
+          throw ApiError.conflict(
+            'MARKETING_SMS_NO_TEST_NUMBER',
+            'Save your own mobile number before sending a test SMS.',
+          );
+        }
+        const recent = await trx
+          .selectFrom('marketing_recipient as r')
+          .innerJoin('notification as n', (join) =>
+            join.onRef('n.marketing_recipient_id', '=', 'r.id').onRef('n.location_id', '=', 'r.location_id'),
+          )
+          .select((eb) => eb.fn.countAll<string>().as('n'))
+          .where('r.test_user_id', '=', userId)
+          .where('n.channel', '=', 'sms')
+          .where('n.created_at', '>', new Date(now.getTime() - 86_400_000))
+          .executeTakeFirstOrThrow();
+        if (Number(recent.n) >= SMS_TESTS_PER_DAY) {
+          throw new ApiError(
+            HttpStatus.TOO_MANY_REQUESTS,
+            'rate_limit',
+            'MARKETING_SMS_TEST_LIMIT',
+            'At most 5 test SMS per staff member per day.',
+          );
+        }
+        const place = await trx
+          .selectFrom('location')
+          .select('name')
+          .where('id', '=', location)
+          .executeTakeFirstOrThrow();
+        segments = campaignSmsSegments(
+          {
+            locale: smsText!.language,
+            text: smsText!.text,
+            restaurant: place.name,
+            guest: { firstName: null, name: null },
+            sender: row.sms_sender,
+            test: true,
+          },
+          this.sms,
+        ).segments;
+        const settings = await marketingSettings(trx, scope.organisationId);
+        await holdSmsBudget(trx, location, now, segments, smsPriceFor(settings, this.sms.priceMillis), null);
+      }
       const recipient = await trx
         .insertInto('marketing_recipient')
         .values({
@@ -409,11 +546,21 @@ export class MarketingService extends ScopedRepository {
       const queued = await this.notifications.marketing(
         trx,
         { organisationId: scope.organisationId, locationId: location },
-        { marketingRecipientId: recipient.id, language: body.language, email: user.email },
+        sms
+          ? {
+              marketingRecipientId: recipient.id,
+              language: body.language,
+              email: null,
+              channel: 'sms',
+              phone: user.mobile_phone,
+              ...(segments ? { segments } : {}),
+            }
+          : { marketingRecipientId: recipient.id, language: body.language, email: user.email },
         now,
       );
       await this.write(trx, scope, actor, 'marketingcampaign.test', 'marketing_campaign', id, null, {
         language: body.language,
+        channel: row.channel,
       });
       return { notificationId: queued.notificationId, toMasked: queued.toMasked ?? '***', language: body.language };
     });
@@ -451,6 +598,8 @@ export class MarketingService extends ScopedRepository {
         })) === 'granted';
       if (!maySend && !settings.approvalRequired) throw ApiError.forbidden();
       const status = maySend ? 'scheduled' : 'awaiting_approval';
+      const raw = await this.campaignRow(trx, scope, id);
+      const estimate = raw.channel === 'sms' ? await this.smsEstimate(trx, scope, raw, at, now) : null;
       const row = await trx
         .updateTable('marketing_campaign')
         .set((eb) => ({
@@ -459,6 +608,7 @@ export class MarketingService extends ScopedRepository {
           next_batch_at: maySend ? at : null,
           submitted_by: actor.actorId,
           submitted_at: now,
+          sms_estimate_segments: estimate,
           ...(maySend ? { approved_by: actor.actorId, approved_at: now } : {}),
           updated_at: now,
           version: eb('version', '+', 1),
@@ -498,12 +648,15 @@ export class MarketingService extends ScopedRepository {
       const now = this.clock.now();
       const planned = before.scheduledAt ? new Date(before.scheduledAt) : now;
       const at = planned.getTime() > now.getTime() ? planned : now;
+      const raw = await this.campaignRow(trx, scope, id);
+      const estimate = raw.channel === 'sms' ? await this.smsEstimate(trx, scope, raw, at, now) : null;
       const row = await trx
         .updateTable('marketing_campaign')
         .set((eb) => ({
           status: 'scheduled',
           scheduled_at: at,
           next_batch_at: at,
+          sms_estimate_segments: estimate,
           approved_by: actor.actorId,
           approved_at: now,
           updated_at: now,
@@ -594,7 +747,14 @@ export class MarketingService extends ScopedRepository {
         .leftJoin('notification as n', (join) =>
           join.onRef('n.marketing_recipient_id', '=', 'r.id').onRef('n.location_id', '=', 'r.location_id'),
         )
-        .select(['r.status', 'r.skip_reason', 'r.clicked_at', 'r.unsubscribed_at', 'n.status as sent_status'])
+        .select([
+          'r.status',
+          'r.skip_reason',
+          'r.clicked_at',
+          'r.unsubscribed_at',
+          'n.status as sent_status',
+          'n.segments',
+        ])
         .where('r.location_id', '=', location)
         .where('r.campaign_id', '=', id)
         .where('r.guest_id', 'is not', null)
@@ -613,7 +773,9 @@ export class MarketingService extends ScopedRepository {
         unsubscribed: 0,
         clicked: 0,
       };
+      let segments = 0;
       for (const row of rows) {
+        if (row.segments && row.sent_status !== 'skipped' && row.sent_status !== 'failed') segments += row.segments;
         if (row.unsubscribed_at) totals.unsubscribed += 1;
         if (row.clicked_at) totals.clicked += 1;
         if (row.status === 'skipped') {
@@ -656,6 +818,13 @@ export class MarketingService extends ScopedRepository {
         attributionDays: settings.attributionDays,
         opened: null,
         leftOut,
+        sms:
+          campaign.channel === 'sms'
+            ? (() => {
+                const priceMillis = smsPriceFor(settings, this.sms.priceMillis);
+                return { segments, costCents: smsCostCents(segments, priceMillis), priceMillis };
+              })()
+            : null,
       };
     });
   }
@@ -737,6 +906,63 @@ export class MarketingService extends ScopedRepository {
               .where('archived_at', 'is', null)
               .executeTakeFirst();
     if (!found) throw ApiError.validation([{ field: 'cta.id', code: 'unknown' }]);
+  }
+
+  /**
+   * An SMS campaign (DR-176): no image; every language's text, with the
+   * restaurant's name, a 10-letter first name and the opt-out line, fits 8
+   * segments (else 422 MARKETING_SMS_TOO_LONG).
+   */
+  private async checkSms(
+    trx: Transaction<DB>,
+    scope: TenantContext,
+    body: { channel: MarketingChannel; imageAssetId: string | null; sms: CreateMarketingCampaignRequest['sms'] },
+  ): Promise<void> {
+    if (body.channel !== 'sms' || !body.sms) return;
+    if (body.imageAssetId) throw ApiError.validation([{ field: 'imageAssetId', code: 'MARKETING_SMS_NO_IMAGE' }]);
+    const place = await trx
+      .selectFrom('location')
+      .select('name')
+      .where('id', '=', locationOf(scope))
+      .executeTakeFirstOrThrow();
+    for (const [language, content] of Object.entries(body.sms.content) as [Locale, { text: string } | undefined][]) {
+      if (!content) continue;
+      const count = campaignSmsSegments(
+        {
+          locale: language,
+          text: content.text,
+          restaurant: place.name,
+          guest: { firstName: SMS_FIRSTNAME_SAMPLE, name: null },
+          sender: body.sms.sender,
+          test: false,
+        },
+        this.sms,
+      );
+      if (count.segments > SMS_LIMITS.maxSegments) throw smsTooLong(language);
+    }
+  }
+
+  /** The segments an SMS campaign needs, held against the location's budget of the month it goes out (409). */
+  private async smsEstimate(
+    trx: Transaction<DB>,
+    scope: TenantContext,
+    row: Selectable<CampaignRow>,
+    at: Date,
+    now: Date,
+  ): Promise<number> {
+    if (!this.sms.available) throw smsUnavailable();
+    const location = locationOf(scope);
+    const settings = await marketingSettings(trx, scope.organisationId);
+    const estimate = await estimateCampaignSms(
+      trx,
+      { organisationId: scope.organisationId, locationId: location },
+      row,
+      settings,
+      this.sms,
+      now,
+    );
+    await holdSmsBudget(trx, location, at, estimate.segments, smsPriceFor(settings, this.sms.priceMillis), row.id);
+    return estimate.segments;
   }
 
   private async audienceRow(trx: Transaction<DB>, scope: TenantContext, id: string, lock = false) {
@@ -825,11 +1051,13 @@ function toAudience(row: Selectable<AudienceRow>): MarketingAudience {
 
 function toCampaign(row: Selectable<CampaignRow>): MarketingCampaign {
   const content = MarketingContentByLanguage.safeParse(row.content);
+  const smsContent = MarketingSmsContentByLanguage.safeParse(row.sms_content);
   return {
     id: row.id,
     name: row.name,
     status: row.status as MarketingCampaign['status'],
-    channel: 'email',
+    channel: row.channel as MarketingChannel,
+    sms: row.channel === 'sms' ? { sender: row.sms_sender, content: smsContent.success ? smsContent.data : {} } : null,
     audienceId: row.audience_id,
     defaultLanguage: row.default_language as Locale,
     content: content.success ? content.data : {},
@@ -848,14 +1076,27 @@ function toCampaign(row: Selectable<CampaignRow>): MarketingCampaign {
 }
 
 function campaignColumns(body: CreateMarketingCampaignRequest) {
+  const sms = body.channel === 'sms' ? body.sms : null;
   return {
     name: body.name,
+    channel: body.channel,
     audience_id: body.audienceId,
     default_language: body.defaultLanguage,
-    content: JSON.stringify(body.content),
-    image_asset_id: body.imageAssetId,
+    // An SMS keeps its text in sms_content; the e-mail columns stay empty.
+    content: JSON.stringify(sms ? {} : body.content),
+    image_asset_id: sms ? null : body.imageAssetId,
     cta: JSON.stringify(body.cta),
+    sms_sender: sms ? sms.sender : null,
+    sms_content: sms ? JSON.stringify(sms.content) : null,
   };
+}
+
+/** The first characters of a text, cut at a word, for the campaign list. */
+function cut(text: string, length: number): string {
+  if (text.length <= length) return text;
+  const head = text.slice(0, length);
+  const space = head.lastIndexOf(' ');
+  return `${(space > length / 2 ? head.slice(0, space) : head).trimEnd()}…`;
 }
 
 /** The audit never holds the campaign's text (it may name guests or offers): the shape and the languages only. */
@@ -863,8 +1104,10 @@ function auditable(campaign: MarketingCampaign) {
   return {
     name: campaign.name,
     status: campaign.status,
+    channel: campaign.channel,
     audienceId: campaign.audienceId,
-    languages: Object.keys(campaign.content),
+    languages: Object.keys(campaign.sms ? campaign.sms.content : campaign.content),
+    smsSender: campaign.sms?.sender ?? null,
     imageAssetId: campaign.imageAssetId,
     cta: campaign.cta,
     version: campaign.version,

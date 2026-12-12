@@ -3,9 +3,11 @@ import {
   MARKETING_LIMITS,
   MARKETING_PLACEHOLDERS,
   type MarketingCampaign,
+  type MarketingChannel,
   type MarketingContent,
   type MarketingContentByLanguage,
   type MarketingCta,
+  type MarketingSmsContentByLanguage,
   SUPPORTED_LOCALES,
 } from '@guestit/contracts';
 import { useMutation, useQuery } from '@tanstack/react-query';
@@ -19,6 +21,7 @@ import { useScope } from '../reservations/queries';
 import { marketingProblem } from './problem';
 import { useAudienceCount, useAudiences, useMarketingImages, useRefreshMarketing } from './queries';
 import { SenderWarning } from './SenderWarning';
+import { SmsComposerFields, smsSenderOk } from './SmsFields';
 
 const EMPTY: MarketingContent = { subject: '', previewText: null, heading: null, body: '', buttonLabel: '' };
 
@@ -36,6 +39,8 @@ const CTA_LABEL: Record<MarketingCta['kind'], string> = {
  * the button leads to — the booking page, or an offer, experience or gift card
  * chosen from what exists (read only here). The server renders it into the
  * fixed e-mail layout (FEAT-022). Saving keeps a draft; sending is the next step.
+ * P2 (DR-176): the channel is chosen first — e-mail or SMS; an SMS is plain
+ * text with a live counter and a cost estimate, and no image or button.
  */
 export function CampaignComposer({
   campaign,
@@ -60,10 +65,16 @@ export function CampaignComposer({
   const [language, setLanguage] = useState<Locale>(startLanguage);
   const [imageAssetId, setImageAssetId] = useState<string | null>(campaign?.imageAssetId ?? null);
   const [cta, setCta] = useState<MarketingCta>(campaign?.cta ?? { kind: 'booking' });
+  const [channel, setChannel] = useState<MarketingChannel>(campaign?.channel ?? 'email');
+  const [smsSender, setSmsSender] = useState(campaign?.sms?.sender ?? '');
+  const [smsContent, setSmsContent] = useState<MarketingSmsContentByLanguage>(
+    campaign?.sms?.content ?? { [startLanguage]: { text: '' } },
+  );
   const [problem, setProblem] = useState<string | null>(null);
   const audiences = useAudiences();
   const chosen = audiences.data?.items.find((a) => a.id === audienceId);
-  const count = useAudienceCount(audiences.isSuccess ? (chosen?.filters ?? {}) : null);
+  const count = useAudienceCount(audiences.isSuccess ? (chosen?.filters ?? {}) : null, channel);
+  const sms = channel === 'sms';
   const text = content[language];
   const edit = (patch: Partial<MarketingContent>) =>
     setContent((all) => ({ ...all, [language]: { ...(all[language] ?? EMPTY), ...patch } }));
@@ -84,13 +95,21 @@ export function CampaignComposer({
             },
           ]),
       ) as MarketingContentByLanguage;
+      const cleanSms = Object.fromEntries(
+        Object.entries(smsContent)
+          .filter(([, c]) => c && c.text.trim())
+          .map(([l, c]) => [l, { text: c!.text.trim() }]),
+      ) as MarketingSmsContentByLanguage;
       const body = {
         name: name.trim(),
+        channel,
         audienceId: audienceId || null,
         defaultLanguage,
-        content: clean,
-        imageAssetId,
-        cta,
+        // An SMS has its own text, no image and no button (the opt-out link is its only link).
+        content: sms ? {} : clean,
+        imageAssetId: sms ? null : imageAssetId,
+        cta: sms ? ({ kind: 'booking' } as const) : cta,
+        sms: sms ? { sender: smsSender.trim() || null, content: cleanSms } : null,
       };
       return campaign
         ? api.updateMarketingCampaign(
@@ -114,13 +133,14 @@ export function CampaignComposer({
   });
 
   const main = content[defaultLanguage];
-  const ready =
-    name.trim() !== '' &&
-    main !== undefined &&
-    main.subject.trim() !== '' &&
-    main.body.trim() !== '' &&
-    main.buttonLabel.trim() !== '' &&
-    (cta.kind === 'booking' || cta.id !== '');
+  const ready = sms
+    ? name.trim() !== '' && (smsContent[defaultLanguage]?.text.trim() ?? '') !== '' && smsSenderOk(smsSender)
+    : name.trim() !== '' &&
+      main !== undefined &&
+      main.subject.trim() !== '' &&
+      main.body.trim() !== '' &&
+      main.buttonLabel.trim() !== '' &&
+      (cta.kind === 'booking' || cta.id !== '');
 
   return (
     <form
@@ -131,9 +151,26 @@ export function CampaignComposer({
       }}
     >
       <div className="pbody">
-        <SenderWarning />
+        {sms ? null : <SenderWarning />}
         <div className="edsec">
           <h3>{t('mkt.composer.basics')}</h3>
+          <div className="field" role="radiogroup" aria-label={t('mkt.channel.label')}>
+            <span className="lbl">{t('mkt.channel.label')}</span>
+            <div className="rowflex" style={{ gap: 6 }}>
+              {(['email', 'sms'] as const).map((c) => (
+                <button
+                  key={c}
+                  type="button"
+                  role="radio"
+                  aria-checked={channel === c}
+                  className={`chip${channel === c ? ' on' : ''}`}
+                  onClick={() => setChannel(c)}
+                >
+                  {t(c === 'email' ? 'mkt.channel.email' : 'mkt.channel.sms')}
+                </button>
+              ))}
+            </div>
+          </div>
           <div className="field">
             <label htmlFor={`${id}-name`}>
               {t('mkt.composer.name')}
@@ -159,136 +196,156 @@ export function CampaignComposer({
             </select>
             <p className="hint" role="status" aria-live="polite" data-testid="mkt-count">
               {count.data
-                ? t('mkt.count.line', { reachable: count.data.reachable, matched: count.data.matched })
+                ? t(sms ? 'mkt.count.lineSms' : 'mkt.count.line', {
+                    reachable: count.data.reachable,
+                    matched: count.data.matched,
+                    noNumber: count.data.leftOut.noAddress,
+                  })
                 : t('mkt.count.loading')}
             </p>
           </div>
         </div>
 
-        <div className="edsec">
-          <h3>{t('mkt.composer.content')}</h3>
-          <div className="pivot" role="tablist" aria-label={t('mkt.composer.languages')} style={{ marginBottom: 10 }}>
-            {SUPPORTED_LOCALES.map((l) => (
-              <button
-                key={l}
-                type="button"
-                role="tab"
-                aria-selected={language === l}
-                className={language === l ? 'on' : undefined}
-                onClick={() => setLanguage(l)}
-              >
-                {t(`language.${l}`)}
-                {content[l] ? ' ✓' : ''}
-              </button>
-            ))}
-          </div>
-          {text ? (
-            <>
-              <div className="field">
-                <label htmlFor={`${id}-subject`}>
-                  {t('mkt.composer.subject')}
-                  <span className="req">*</span>
-                </label>
-                <input
-                  id={`${id}-subject`}
-                  maxLength={MARKETING_LIMITS.subject}
-                  value={text.subject}
-                  onChange={(e) => edit({ subject: e.target.value })}
-                />
-              </div>
-              <div className="field">
-                <label htmlFor={`${id}-preview`}>{t('mkt.composer.previewText')}</label>
-                <input
-                  id={`${id}-preview`}
-                  maxLength={MARKETING_LIMITS.previewText}
-                  value={text.previewText ?? ''}
-                  onChange={(e) => edit({ previewText: e.target.value })}
-                />
-                <span className="hint">{t('mkt.composer.previewTextHint')}</span>
-              </div>
-              <div className="field">
-                <label htmlFor={`${id}-heading`}>{t('mkt.composer.heading')}</label>
-                <input
-                  id={`${id}-heading`}
-                  maxLength={MARKETING_LIMITS.heading}
-                  value={text.heading ?? ''}
-                  onChange={(e) => edit({ heading: e.target.value })}
-                />
-              </div>
-              <div className="field">
-                <label htmlFor={`${id}-body`}>
-                  {t('mkt.composer.body')}
-                  <span className="req">*</span>
-                </label>
-                <textarea
-                  id={`${id}-body`}
-                  rows={8}
-                  maxLength={MARKETING_LIMITS.body}
-                  value={text.body}
-                  onChange={(e) => edit({ body: e.target.value })}
-                />
-                <span className="hint">
-                  {t('mkt.composer.placeholders', {
-                    list: MARKETING_PLACEHOLDERS.map((p) => `{${p}}`).join(' · '),
-                  })}
-                </span>
-              </div>
-              <div className="field">
-                <label htmlFor={`${id}-button`}>
-                  {t('mkt.composer.buttonLabel')}
-                  <span className="req">*</span>
-                </label>
-                <input
-                  id={`${id}-button`}
-                  maxLength={MARKETING_LIMITS.buttonLabel}
-                  value={text.buttonLabel}
-                  onChange={(e) => edit({ buttonLabel: e.target.value })}
-                />
-              </div>
-              <div className="rowflex" style={{ gap: 8, flexWrap: 'wrap' }}>
-                {language !== defaultLanguage ? (
-                  <>
-                    <button type="button" className="btn-secondary" onClick={() => setDefaultLanguage(language)}>
-                      {t('mkt.composer.makeDefault')}
-                    </button>
-                    <button
-                      type="button"
-                      className="btn-text"
-                      onClick={() =>
-                        setContent((all) => {
-                          const next = { ...all };
-                          delete next[language];
-                          return next;
-                        })
-                      }
-                    >
-                      {t('mkt.composer.removeLanguage')}
-                    </button>
-                  </>
-                ) : (
-                  <span className="pill neu">{t('mkt.composer.defaultLanguage')}</span>
-                )}
-              </div>
-            </>
-          ) : (
-            <div className="empty">
-              <b>{t('mkt.composer.noText')}</b>
-              {t('mkt.composer.noTextBody')}
-              <button
-                type="button"
-                className="btn-secondary"
-                style={{ marginTop: 8 }}
-                onClick={() => setContent((all) => ({ ...all, [language]: { ...(all[defaultLanguage] ?? EMPTY) } }))}
-              >
-                {t('mkt.composer.addLanguage')}
-              </button>
+        {sms ? (
+          <SmsComposerFields
+            sender={smsSender}
+            onSender={setSmsSender}
+            content={smsContent}
+            onContent={setSmsContent}
+            language={language}
+            onLanguage={setLanguage}
+            defaultLanguage={defaultLanguage}
+            onDefaultLanguage={setDefaultLanguage}
+            reachable={count.data?.reachable ?? null}
+          />
+        ) : null}
+
+        {sms ? null : (
+          <div className="edsec">
+            <h3>{t('mkt.composer.content')}</h3>
+            <div className="pivot" role="tablist" aria-label={t('mkt.composer.languages')} style={{ marginBottom: 10 }}>
+              {SUPPORTED_LOCALES.map((l) => (
+                <button
+                  key={l}
+                  type="button"
+                  role="tab"
+                  aria-selected={language === l}
+                  className={language === l ? 'on' : undefined}
+                  onClick={() => setLanguage(l)}
+                >
+                  {t(`language.${l}`)}
+                  {content[l] ? ' ✓' : ''}
+                </button>
+              ))}
             </div>
-          )}
-        </div>
+            {text ? (
+              <>
+                <div className="field">
+                  <label htmlFor={`${id}-subject`}>
+                    {t('mkt.composer.subject')}
+                    <span className="req">*</span>
+                  </label>
+                  <input
+                    id={`${id}-subject`}
+                    maxLength={MARKETING_LIMITS.subject}
+                    value={text.subject}
+                    onChange={(e) => edit({ subject: e.target.value })}
+                  />
+                </div>
+                <div className="field">
+                  <label htmlFor={`${id}-preview`}>{t('mkt.composer.previewText')}</label>
+                  <input
+                    id={`${id}-preview`}
+                    maxLength={MARKETING_LIMITS.previewText}
+                    value={text.previewText ?? ''}
+                    onChange={(e) => edit({ previewText: e.target.value })}
+                  />
+                  <span className="hint">{t('mkt.composer.previewTextHint')}</span>
+                </div>
+                <div className="field">
+                  <label htmlFor={`${id}-heading`}>{t('mkt.composer.heading')}</label>
+                  <input
+                    id={`${id}-heading`}
+                    maxLength={MARKETING_LIMITS.heading}
+                    value={text.heading ?? ''}
+                    onChange={(e) => edit({ heading: e.target.value })}
+                  />
+                </div>
+                <div className="field">
+                  <label htmlFor={`${id}-body`}>
+                    {t('mkt.composer.body')}
+                    <span className="req">*</span>
+                  </label>
+                  <textarea
+                    id={`${id}-body`}
+                    rows={8}
+                    maxLength={MARKETING_LIMITS.body}
+                    value={text.body}
+                    onChange={(e) => edit({ body: e.target.value })}
+                  />
+                  <span className="hint">
+                    {t('mkt.composer.placeholders', {
+                      list: MARKETING_PLACEHOLDERS.map((p) => `{${p}}`).join(' · '),
+                    })}
+                  </span>
+                </div>
+                <div className="field">
+                  <label htmlFor={`${id}-button`}>
+                    {t('mkt.composer.buttonLabel')}
+                    <span className="req">*</span>
+                  </label>
+                  <input
+                    id={`${id}-button`}
+                    maxLength={MARKETING_LIMITS.buttonLabel}
+                    value={text.buttonLabel}
+                    onChange={(e) => edit({ buttonLabel: e.target.value })}
+                  />
+                </div>
+                <div className="rowflex" style={{ gap: 8, flexWrap: 'wrap' }}>
+                  {language !== defaultLanguage ? (
+                    <>
+                      <button type="button" className="btn-secondary" onClick={() => setDefaultLanguage(language)}>
+                        {t('mkt.composer.makeDefault')}
+                      </button>
+                      <button
+                        type="button"
+                        className="btn-text"
+                        onClick={() =>
+                          setContent((all) => {
+                            const next = { ...all };
+                            delete next[language];
+                            return next;
+                          })
+                        }
+                      >
+                        {t('mkt.composer.removeLanguage')}
+                      </button>
+                    </>
+                  ) : (
+                    <span className="pill neu">{t('mkt.composer.defaultLanguage')}</span>
+                  )}
+                </div>
+              </>
+            ) : (
+              <div className="empty">
+                <b>{t('mkt.composer.noText')}</b>
+                {t('mkt.composer.noTextBody')}
+                <button
+                  type="button"
+                  className="btn-secondary"
+                  style={{ marginTop: 8 }}
+                  onClick={() => setContent((all) => ({ ...all, [language]: { ...(all[defaultLanguage] ?? EMPTY) } }))}
+                >
+                  {t('mkt.composer.addLanguage')}
+                </button>
+              </div>
+            )}
+          </div>
+        )}
 
-        <ImagePicker value={imageAssetId} onChange={setImageAssetId} />
+        {sms ? null : <ImagePicker value={imageAssetId} onChange={setImageAssetId} />}
 
-        <CtaPicker value={cta} onChange={setCta} canBrowse={can('marketing.edit')} />
+        {sms ? null : <CtaPicker value={cta} onChange={setCta} canBrowse={can('marketing.edit')} />}
 
         {problem ? (
           <p className="field-error" role="alert">

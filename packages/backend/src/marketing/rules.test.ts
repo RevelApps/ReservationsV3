@@ -38,10 +38,12 @@ const guest = (overrides: Partial<GuestFacts> = {}): GuestFacts => ({
   language: 'nl',
   tags: ['VIP'],
   email: 'anna@example.test',
+  phone: '+31612345678',
   mergedIntoId: null,
   anonymisedAt: null,
   blocked: false,
   consent: { id: 'c-1', granted: true, source: 'widget' },
+  smsConsent: null,
   ...overrides,
 });
 

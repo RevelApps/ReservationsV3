@@ -18,7 +18,7 @@ import { demoMailHtml, KERST_MAIL } from './preview-demo/fixtures/marketing-mail
  */
 
 /**
- * Serves book.html for /book/*, /manage/*, /embed/*, /bon/*, /shop/* and /unsubscribe/*, as
+ * Serves book.html for /book/*, /manage/*, /embed/*, /bon/*, /shop/*, /unsubscribe/* and /u/*, as
  * vite.config.ts does (its plugin is not exported, so the rule is repeated here).
  */
 function publicEntry(): Plugin {
@@ -28,7 +28,7 @@ function publicEntry(): Plugin {
       void server.middlewares.use((req, _res, next) => {
         if (
           req.url &&
-          /^\/(book|manage|embed|bon|shop|unsubscribe)(\/|$)/.test(req.url) &&
+          /^\/(book|manage|embed|bon|shop|unsubscribe|u)(\/|$)/.test(req.url) &&
           !req.url.split('?')[0]!.includes('.')
         )
           req.url = '/book.html';

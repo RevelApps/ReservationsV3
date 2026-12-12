@@ -13,13 +13,15 @@ interface UsageRow {
   location_name: string;
   messages: number;
   segments: number;
+  marketing_messages: number;
+  marketing_segments: number;
   closed_at: Date | null;
 }
 
 /**
  * The monthly SMS usage report for manual invoicing (block B36; SYS-005;
  * decision T15; DR-100 c): per location, the messages and billable segments
- * the provider reported in a UTC month. A month is `closed` from the 5th of
+ * the provider reported in a UTC month, with the marketing share (FEAT-026 P2). A month is `closed` from the 5th of
  * the next month; then it never changes.
  */
 @Injectable()
@@ -42,6 +44,8 @@ export class SmsUsageService extends ScopedRepository {
       locationName: row.location_name,
       messages: row.messages,
       segments: row.segments,
+      marketingMessages: row.marketing_messages,
+      marketingSegments: row.marketing_segments,
       closedAt: row.closed_at ? new Date(row.closed_at).toISOString() : null,
     }));
     return {

@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { Locale, PublicUnsubscribe } from '@guestit/contracts';
-import { campaignTarget, maskEmail, parseCta, sha256 } from '@guestit/backend';
+import type { Locale, MarketingChannel, PublicUnsubscribe } from '@guestit/contracts';
+import { campaignTarget, maskEmail, maskPhone, parseCta, sha256 } from '@guestit/backend';
 import type { Transaction } from 'kysely';
 import { ApiError } from '../../common/api-error';
 import { Clock } from '../../common/clock';
@@ -25,6 +25,11 @@ const LOCALES: readonly Locale[] = ['nl', 'en', 'de', 'fr'];
  * `unsubscribe`) for the organisation — every location's marketing e-mail
  * stops — on the guest the profile was merged into, if it was. A second
  * unsubscribe records nothing. The audit names the guest, never the address.
+ *
+ * P2 (DR-176): the opt-out link of a campaign SMS (/u/<token>) uses the same
+ * page and the same confirmation; it records an SMS consent event (sms,
+ * granted false, source `unsubscribe`) — the same withdrawal a STOP reply
+ * writes — and shows the masked phone number.
  */
 @Injectable()
 export class MarketingPublicService extends ScopedRepository {
@@ -45,13 +50,18 @@ export class MarketingPublicService extends ScopedRepository {
   view(scope: MarketingScope): Promise<PublicUnsubscribe> {
     return this.inScope(tenant(scope), async (trx) => {
       const recipient = await this.recipient(trx, scope);
+      const channel = channelOf(recipient.channel);
       const guestId = recipient.guest_id ? await liveGuest(trx, scope.organisationId, recipient.guest_id) : null;
-      const granted = guestId ? await latestMarketing(trx, scope.organisationId, guestId) : null;
+      const granted = guestId ? await latest(trx, scope.organisationId, guestId, kindOf(channel)) : null;
       return {
         restaurant: recipient.restaurant,
-        addressMasked: guestId ? await maskedAddress(trx, scope.organisationId, guestId) : null,
+        addressMasked: guestId ? await maskedAddress(trx, scope.organisationId, guestId, channel) : null,
+        channel,
         language: language(recipient.language),
-        state: granted === true ? 'subscribed' : 'unsubscribed',
+        // E-mail: subscribed while the latest marketing consent is yes. SMS: while SMS is not withdrawn.
+        state: (channel === 'sms' ? granted !== false && guestId !== null : granted === true)
+          ? 'subscribed'
+          : 'unsubscribed',
       };
     });
   }
@@ -59,16 +69,19 @@ export class MarketingPublicService extends ScopedRepository {
   unsubscribe(scope: MarketingScope, token: string): Promise<PublicUnsubscribe> {
     return this.inScope(tenant(scope), async (trx) => {
       const recipient = await this.recipient(trx, scope, true);
+      const channel = channelOf(recipient.channel);
+      // P2 (DR-176): an SMS opt-out link withdraws SMS (as a STOP reply does); an e-mail link withdraws marketing.
+      const kind = kindOf(channel);
       const now = this.clock.now();
-      // A test e-mail went to a staff member: nothing to withdraw, the page still answers.
+      // A test went to a staff member: nothing to withdraw, the page still answers.
       const guestId = recipient.guest_id ? await liveGuest(trx, scope.organisationId, recipient.guest_id) : null;
-      if (guestId && (await latestMarketing(trx, scope.organisationId, guestId)) !== false) {
+      if (guestId && (await latest(trx, scope.organisationId, guestId, kind)) !== false) {
         await trx
           .insertInto('consent_event')
           .values({
             organisation_id: scope.organisationId,
             guest_id: guestId,
-            kind: 'marketing',
+            kind,
             granted: false,
             source: 'unsubscribe',
             recorded_by: null,
@@ -84,7 +97,7 @@ export class MarketingPublicService extends ScopedRepository {
             action: 'guest.consent_withdrawn',
             entityType: 'guest',
             entityId: guestId,
-            after: { kind: 'marketing', granted: false, source: 'unsubscribe', campaignId: recipient.campaign_id },
+            after: { kind, granted: false, source: 'unsubscribe', campaignId: recipient.campaign_id },
           },
           now,
         );
@@ -105,7 +118,8 @@ export class MarketingPublicService extends ScopedRepository {
         .execute();
       return {
         restaurant: recipient.restaurant,
-        addressMasked: guestId ? await maskedAddress(trx, scope.organisationId, guestId) : null,
+        addressMasked: guestId ? await maskedAddress(trx, scope.organisationId, guestId, channel) : null,
+        channel,
         language: language(recipient.language),
         state: 'unsubscribed',
       };
@@ -159,7 +173,18 @@ export class MarketingPublicService extends ScopedRepository {
     let query = trx
       .selectFrom('marketing_recipient as r')
       .innerJoin('location as l', 'l.id', 'r.location_id')
-      .select(['r.id', 'r.guest_id', 'r.campaign_id', 'r.language', 'r.unsubscribed_at', 'l.name as restaurant'])
+      .innerJoin('marketing_campaign as c', (join) =>
+        join.onRef('c.id', '=', 'r.campaign_id').onRef('c.location_id', '=', 'r.location_id'),
+      )
+      .select([
+        'r.id',
+        'r.guest_id',
+        'r.campaign_id',
+        'r.language',
+        'r.unsubscribed_at',
+        'c.channel',
+        'l.name as restaurant',
+      ])
       .where('r.organisation_id', '=', scope.organisationId)
       .where('r.location_id', '=', scope.locationId)
       .where('r.id', '=', scope.recipientId);
@@ -189,24 +214,38 @@ async function liveGuest(trx: Transaction<DB>, organisationId: string, guestId: 
   return guest.merged_into_id ?? guest.id;
 }
 
-/** The guest's e-mail address, masked, so the guest recognises whose subscription this is (DR-74 f). */
-async function maskedAddress(trx: Transaction<DB>, organisationId: string, guestId: string): Promise<string | null> {
+const channelOf = (value: string): MarketingChannel => (value === 'sms' ? 'sms' : 'email');
+const kindOf = (channel: MarketingChannel): 'marketing' | 'sms' => (channel === 'sms' ? 'sms' : 'marketing');
+
+/** The guest's address (P2: the phone number of an SMS), masked, so the guest recognises whose it is (DR-74 f). */
+async function maskedAddress(
+  trx: Transaction<DB>,
+  organisationId: string,
+  guestId: string,
+  channel: MarketingChannel,
+): Promise<string | null> {
   const guest = await trx
     .selectFrom('guest')
-    .select('email')
+    .select(['email', 'phone'])
     .where('organisation_id', '=', organisationId)
     .where('id', '=', guestId)
     .executeTakeFirst();
+  if (channel === 'sms') return guest?.phone ? maskPhone(guest.phone) : null;
   return guest?.email ? maskEmail(guest.email) : null;
 }
 
-async function latestMarketing(trx: Transaction<DB>, organisationId: string, guestId: string): Promise<boolean | null> {
+async function latest(
+  trx: Transaction<DB>,
+  organisationId: string,
+  guestId: string,
+  kind: 'marketing' | 'sms',
+): Promise<boolean | null> {
   const row = await trx
     .selectFrom('consent_event')
     .select('granted')
     .where('organisation_id', '=', organisationId)
     .where('guest_id', '=', guestId)
-    .where('kind', '=', 'marketing')
+    .where('kind', '=', kind)
     .orderBy('occurred_at', 'desc')
     .orderBy('created_at', 'desc')
     .limit(1)

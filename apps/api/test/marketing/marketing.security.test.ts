@@ -54,6 +54,96 @@ afterAll(async () => {
   await tdb?.stop();
 });
 
+describe('SMS permissions and abuse limits (FEAT-026 P2; THREAT-MODEL § SMS pumping)', () => {
+  it('the budget is marketing.settings: a location manager reads it but cannot raise it', async () => {
+    const manager = await r.staff('location_manager');
+    expect((await manager.send('get', r.path('/marketing/sms'))).status).toBe(200);
+    const raised = await manager.send(
+      'put',
+      r.path('/marketing/sms'),
+      { budgetCents: 1000000, version: 0 },
+      {
+        headers: idempotency(),
+      },
+    );
+    expect(raised.status).toBe(403);
+  });
+
+  it('read_only cannot save a test number; a budget above the ceiling is 422', async () => {
+    const reader = await r.staff('read_only');
+    const number = await reader.send(
+      'put',
+      r.path('/marketing/sms/test-number'),
+      { phone: '+31612345678' },
+      {
+        headers: idempotency(),
+      },
+    );
+    expect(number.status).toBe(403);
+    const huge = await r.admin.send(
+      'put',
+      r.path('/marketing/sms'),
+      { budgetCents: 1000001, version: 0 },
+      {
+        headers: idempotency(),
+      },
+    );
+    expect(huge.status).toBe(422);
+  });
+
+  it('a premium-rate or foreign landline number is refused as test number (toll fraud)', async () => {
+    for (const phone of ['+319001234567', '+31201234567', '0612345678', '+31 6 1234']) {
+      const res = await r.admin.send(
+        'put',
+        r.path('/marketing/sms/test-number'),
+        { phone },
+        {
+          headers: idempotency(),
+        },
+      );
+      expect(res.status, phone).toBe(422);
+      expect(
+        (err(res).details ?? []).map((d) => d.code),
+        phone,
+      ).toContain('MARKETING_MOBILE_INVALID');
+    }
+  });
+
+  it('the test number is the user’s own: another user’s saved number is never used', async () => {
+    const editor = await r.staff('location_manager');
+    const saved = await r.admin.send(
+      'put',
+      r.path('/marketing/sms/test-number'),
+      { phone: '+31612345678' },
+      {
+        headers: idempotency(),
+      },
+    );
+    expect(saved.status).toBe(200);
+    const theirs = await editor.send('get', r.path('/marketing/sms'));
+    expect((theirs.body as { testNumberMasked: string | null }).testNumberMasked).toBeNull();
+    // The audit keeps the number masked.
+    const audit = await owner.query<{ after: unknown }>(
+      `SELECT after FROM audit_event WHERE action = 'user.mobile_phone.update' AND organisation_id = $1`,
+      [r.scope.organisationId],
+    );
+    expect(JSON.stringify(audit.rows)).not.toContain('12345678');
+  });
+
+  it('a sender name must be 1-11 letters, digits or spaces with a letter; an SMS has no image', async () => {
+    const base = { name: 'Sms', audienceId: null, defaultLanguage: 'nl', content: {}, cta: { kind: 'booking' } };
+    for (const sender of ['12345', 'Veel te lange naam', 'Bad<name>']) {
+      const res = await r.admin.send(
+        'post',
+        r.path('/marketing/campaigns'),
+        { ...base, channel: 'sms', imageAssetId: null, sms: { sender, content: { nl: { text: 'Hoi' } } } },
+        { headers: idempotency() },
+      );
+      expect(res.status, sender).toBe(422);
+    }
+  });
+});
+
 describe('marketing permissions (FEAT-026)', () => {
   it('read_only reads but cannot draft', async () => {
     const reader = await r.staff('read_only');

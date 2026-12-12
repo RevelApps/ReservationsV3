@@ -31,19 +31,23 @@ export async function seedGuest(
     visits?: number;
     tags?: string[];
     locationId?: string;
+    /** FEAT-026 P2: the guest's phone (E.164) and the latest SMS consent (null = none recorded). */
+    phone?: string | null;
+    smsConsent?: boolean | null;
   },
 ): Promise<SeededGuest> {
   const { organisationId } = r.scope;
   const locationId = options.locationId ?? r.scope.locationId;
   const guest = await owner.query<{ id: string }>(
-    `INSERT INTO guest (organisation_id, name, first_name, email, language)
-     VALUES ($1, $2, $3, $4, $5) RETURNING id`,
+    `INSERT INTO guest (organisation_id, name, first_name, email, language, phone)
+     VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
     [
       organisationId,
       `${options.firstName ?? 'Gast'} Test`,
       options.firstName ?? 'Gast',
       options.email,
       options.language ?? 'nl',
+      options.phone ?? null,
     ],
   );
   const id = guest.rows[0]!.id;
@@ -60,6 +64,13 @@ export async function seedGuest(
       [organisationId, id, options.consent],
     );
     consentEventId = consent.rows[0]!.id;
+  }
+  if (options.smsConsent !== undefined && options.smsConsent !== null) {
+    await owner.query(
+      `INSERT INTO consent_event (organisation_id, guest_id, kind, granted, source, occurred_at)
+       VALUES ($1, $2, 'sms', $3, 'widget', now() - interval '1 day')`,
+      [organisationId, id, options.smsConsent],
+    );
   }
   return { id, email: options.email, consentEventId };
 }
@@ -114,5 +125,21 @@ export function scheduleNow(
 export function unsubscribeToken(headers: Record<string, string> | undefined): string {
   const match = /\/unsubscribe\/([A-Za-z0-9_-]{22})>/.exec(headers?.['List-Unsubscribe'] ?? '');
   if (!match) throw new Error('no unsubscribe link in the e-mail');
+  return match[1]!;
+}
+
+/** FEAT-026 P2: an SMS campaign in Dutch from the shared number. */
+export function smsCampaign(
+  r: MarketingRestaurant,
+  text = 'Hoi {firstname}, vrijdag oesteravond!',
+  client: Staff = r.admin,
+) {
+  return createCampaign(r, { channel: 'sms', content: {}, sms: { sender: null, content: { nl: { text } } } }, client);
+}
+
+/** FEAT-026 P2: the token of the short opt-out link (/u/<token>) in a campaign SMS. */
+export function smsOptOutToken(text: string): string {
+  const match = /\/u\/([A-Za-z0-9_-]{22})(\s|$)/.exec(text);
+  if (!match) throw new Error('no opt-out link in the SMS');
   return match[1]!;
 }

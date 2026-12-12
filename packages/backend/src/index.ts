@@ -36,6 +36,7 @@ export * from './notifications/templates.ts';
 export * from './notifications/intents.ts';
 export * from './notifications/sender.ts';
 export * from './notifications/messaging.ts';
+export * from './notifications/cm-sms.ts';
 export * from './notifications/sms-usage.ts';
 // FEAT-026: marketing campaigns — the pure rules, the sender-domain port, the audience reader and the batch job.
 export * from './marketing/rules.ts';

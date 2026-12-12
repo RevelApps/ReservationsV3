@@ -218,6 +218,8 @@ describe('contracts smoke', () => {
       '/orgs/{orgId}/locations/{locationId}/marketing/images',
       '/orgs/{orgId}/locations/{locationId}/marketing/images/{assetId}/content',
       '/orgs/{orgId}/locations/{locationId}/marketing/settings',
+      '/orgs/{orgId}/locations/{locationId}/marketing/sms',
+      '/orgs/{orgId}/locations/{locationId}/marketing/sms/test-number',
       '/orgs/{orgId}/locations/{locationId}/menus',
       '/orgs/{orgId}/locations/{locationId}/menus/order',
       '/orgs/{orgId}/locations/{locationId}/menus/{menuId}',

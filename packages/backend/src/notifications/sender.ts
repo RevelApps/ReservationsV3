@@ -1,6 +1,8 @@
 import {
   DEFAULT_MARKETING_FROM_ADDRESS,
   formatGiftCardCode,
+  isMobileNumber,
+  smsCount,
   rewardCount,
   rewardTotal,
   type JobScope,
@@ -36,9 +38,18 @@ import { REMINDER_LEAD_MS } from './intents.ts';
 import { hasSms, renderMessage, renderReplySms, renderSms, type MessageValues } from './render.ts';
 import { effectiveTemplate } from './templates.ts';
 import { marketingSettings } from '../marketing/audience.ts';
-import { campaignImageUrl, contentFor, renderCampaign } from '../marketing/message.ts';
+import {
+  campaignImageUrl,
+  contentFor,
+  renderCampaign,
+  renderCampaignSms,
+  smsContentFor,
+  smsOptOutUrl,
+} from '../marketing/message.ts';
+import { recordSmsUsage } from './sms-usage.ts';
 import { mintMarketingToken, selectSender, unsubscribeHeaders } from '../marketing/rules.ts';
 import { openValue } from '../crypto/sealed.ts';
+import { CmRejectedError } from './cm-sms.ts';
 import {
   voucherImageUrl,
   voucherLinkBinding,
@@ -88,6 +99,8 @@ const MINUTE = 60_000;
 /** A short class of a send failure for the log; never the provider's text (it may hold the address). */
 export function sendErrorCode(error: unknown): string {
   if (error instanceof EmailDeliveryOffError) return 'provider_not_configured';
+  // FEAT-026 P2: CM.com refused the message itself (number, sender, balance); retrying does not help.
+  if (error instanceof CmRejectedError) return 'provider_rejected';
   const message = error instanceof Error ? error.message : '';
   return /^5\d\d\b/.test(message) ? 'provider_rejected' : 'provider_unavailable';
 }
@@ -119,7 +132,8 @@ export class NotificationSender {
     try {
       return await withTenantContext(this.db, tenant, (trx) => this.send(trx, tenant, notificationId, now));
     } catch (error) {
-      const last = attempt >= JOBS.notificationSend.retry.retryLimit;
+      // A message the provider refused is failed at once: the retries would be refused the same way.
+      const last = attempt >= JOBS.notificationSend.retry.retryLimit || error instanceof CmRejectedError;
       await withTenantContext(this.db, tenant, (trx) =>
         trx
           .updateTable('notification')
@@ -257,7 +271,7 @@ export class NotificationSender {
     }
     const values = { ...prepared.values };
     if (prepared.link) values.link = await this.manageLink(trx, tenant, prepared.link, now);
-    const sent = await transport.send({ to: prepared.phone, text: renderSms(locale, template, values) });
+    const sent = await transport.send({ to: prepared.phone, text: renderSms(locale, template, values), reference: id });
     await this.markSent(trx, tenant.locationId, id, now, transport.provider, sent.messageId);
     return 'sent';
   }
@@ -298,7 +312,7 @@ export class NotificationSender {
       await this.mark(trx, tenant.locationId, id, { status: 'skipped', skip_reason: 'opted_out' });
       return 'skipped';
     }
-    const sent = await transport.send({ to: message.address, text: renderReplySms(locale, message.body) });
+    const sent = await transport.send({ to: message.address, text: renderReplySms(locale, message.body), reference: id });
     await this.markSent(trx, tenant.locationId, id, now, transport.provider, sent.messageId);
     return 'sent';
   }
@@ -462,15 +476,20 @@ export class NotificationSender {
         'c.content',
         'c.cta',
         'c.default_language',
+        'c.channel',
+        'c.sms_content',
+        'c.sms_sender',
         'a.id as image_id',
         'l.name as restaurant',
         'l.public_slug',
         'g.email as guest_email',
+        'g.phone as guest_phone',
         'g.first_name',
         'g.name',
         'g.merged_into_id',
         'g.anonymised_at',
         'u.email as user_email',
+        'u.mobile_phone as user_phone',
         sql<boolean | null>`(SELECT ce.granted FROM consent_event ce
           WHERE ce.organisation_id = r.organisation_id AND ce.guest_id = r.guest_id AND ce.kind = 'marketing'
           ORDER BY ce.occurred_at DESC, ce.id DESC LIMIT 1)`.as('granted'),
@@ -486,6 +505,10 @@ export class NotificationSender {
     if (!test && r.granted === false) {
       await this.mark(trx, tenant.locationId, id, { status: 'skipped', skip_reason: 'opted_out' });
       return 'skipped';
+    }
+    // P2 (DR-176): an SMS campaign goes through the SMS transport, with its own opt-out link.
+    if (r.channel === 'sms') {
+      return this.sendCampaignSms(trx, tenant, id, { ...r, test, guestId: r.guest_id }, locale, now);
     }
     const to = test ? r.user_email : r.guest_email;
     if (!to) {
@@ -550,6 +573,90 @@ export class NotificationSender {
       stream: 'marketing',
     });
     await this.markSent(trx, tenant.locationId, id, now, this.transport.provider ?? 'smtp', sent?.messageId ?? null);
+    return 'sent';
+  }
+
+  /**
+   * FEAT-026 P2 (DR-166, DR-176): one campaign SMS. Besides the marketing
+   * consent (checked by the caller) a withdrawn SMS consent of the number or
+   * the guest stops it (STOP, the SMS opt-out link: `opted_out`); a test goes
+   * to the staff member's own saved number only. The opt-out link is minted in
+   * the send transaction. The segments are the provider's count when it gives
+   * one, else our own; they are stored on the message and booked once in the
+   * usage ledger as `marketing` (the webhook does not book a message with
+   * segments again).
+   */
+  private async sendCampaignSms(
+    trx: Transaction<DB>,
+    tenant: { organisationId: string; locationId: string },
+    id: string,
+    r: {
+      id: string;
+      test: boolean;
+      guestId: string | null;
+      guest_phone: string | null;
+      user_phone: string | null;
+      sms_content: unknown;
+      sms_sender: string | null;
+      default_language: string;
+      restaurant: string;
+      first_name: string | null;
+      name: string | null;
+    },
+    locale: NotificationLocale,
+    now: Date,
+  ): Promise<SendOutcome> {
+    const transport = this.options.sms ?? noSmsTransport;
+    const to = r.test ? r.user_phone : r.guest_phone;
+    if (!to || !isMobileNumber(to)) {
+      await this.mark(trx, tenant.locationId, id, { status: 'skipped', skip_reason: 'no_address' });
+      return 'skipped';
+    }
+    if (!r.test && (await smsOptedOut(trx, tenant.organisationId, to, r.guestId))) {
+      await this.mark(trx, tenant.locationId, id, { status: 'skipped', skip_reason: 'opted_out' });
+      return 'skipped';
+    }
+    const content = smsContentFor(r.sms_content, locale, r.default_language as NotificationLocale);
+    if (!content) {
+      await this.mark(trx, tenant.locationId, id, { status: 'skipped', skip_reason: 'stale' });
+      return 'skipped';
+    }
+    const { token, hash } = mintMarketingToken();
+    await trx
+      .insertInto('marketing_unsubscribe_token')
+      .values({
+        token_hash: hash,
+        organisation_id: tenant.organisationId,
+        location_id: tenant.locationId,
+        recipient_id: r.id,
+        created_at: now,
+      })
+      .execute();
+    const rendered = renderCampaignSms({
+      locale: content.language,
+      text: content.text,
+      restaurant: r.restaurant,
+      guest: r.test ? { firstName: null, name: null } : { firstName: r.first_name, name: r.name },
+      optOutUrl: smsOptOutUrl(this.options.publicBaseUrl, token),
+      sender: r.sms_sender,
+      replyCapable: transport.replyCapable,
+      test: r.test,
+    });
+    const sent = await transport.send({
+      to,
+      text: rendered.text,
+      ...(r.sms_sender ? { from: r.sms_sender } : {}),
+      reference: id,
+    });
+    const segments = Math.min(50, sent.parts ?? smsCount(rendered.text).segments);
+    await this.markSent(trx, tenant.locationId, id, now, transport.provider, sent.messageId);
+    await trx
+      .updateTable('notification')
+      .set({ segments })
+      .where('location_id', '=', tenant.locationId)
+      .where('id', '=', id)
+      .execute();
+    await recordSmsUsage(trx, tenant, { occurredAt: now, segments }, now, 'marketing');
     return 'sent';
   }
 

@@ -4627,6 +4627,11 @@
         "body": "Vous ne souhaitez plus recevoir les nouvelles et les offres de {restaurant} ? Confirmez ci-dessous.",
         "address": "Il s’agit de {address}.",
         "button": "Confirmer la désinscription"
+      },
+      "sms": {
+        "body": "Vous ne recevrez plus de SMS de {restaurant}.",
+        "confirmTitle": "Se désinscrire des SMS",
+        "confirmBody": "Vous ne voulez plus de SMS de {restaurant} ? Confirmez ci-dessous."
       }
     }
   },
@@ -4923,7 +4928,9 @@
       "empty": "Aucune utilisation de SMS ce mois-ci.",
       "noAccess": "Vous n'avez pas accès à l'utilisation des SMS.",
       "openNote": "Ce mois est encore ouvert : les déclarations tardives du fournisseur y sont encore comptées.",
-      "closedNote": "Ce mois a été clôturé le {at}. Les déclarations tardives comptent dans le mois en cours."
+      "closedNote": "Ce mois a été clôturé le {at}. Les déclarations tardives comptent dans le mois en cours.",
+      "marketing": "Dont campagnes",
+      "marketingLine": "{messages} SMS · {segments} segments"
     }
   },
   "signup": {
@@ -6265,7 +6272,8 @@
       "label": "Marketing",
       "campaigns": "Campagnes",
       "audiences": "Audiences",
-      "automations": "Automatique"
+      "automations": "Automatique",
+      "sms": "SMS"
     },
     "empty": {
       "title": "Pas encore de campagnes",
@@ -6339,7 +6347,8 @@
       "unsubscribed": "{count, plural, one {# désinscrit} other {# désinscrits}}",
       "noAddress": "{count, plural, one {# sans adresse e-mail} other {# sans adresse e-mail}}",
       "blocked": "{count, plural, one {# bloqué} other {# bloqués}}",
-      "consentAlways": "L’accord s’applique toujours : un client qui n’a pas accepté ne reçoit jamais d’e-mail."
+      "consentAlways": "L’accord s’applique toujours : un client qui n’a pas accepté ne reçoit jamais d’e-mail.",
+      "lineSms": "{reachable} sur {matched} clients correspondants peuvent recevoir un SMS ({noNumber} sans numéro de mobile)"
     },
     "image": {
       "title": "Image",
@@ -6372,7 +6381,11 @@
       "title": "E-mail de test",
       "sub": "Envoie cette langue à votre propre adresse e-mail, exactement comme les clients la reçoivent.",
       "send": "M’envoyer un test",
-      "sent": "E-mail de test envoyé à {to}."
+      "sent": "E-mail de test envoyé à {to}.",
+      "subSms": "Envoie cette langue à votre propre numéro de mobile, exactement comme les clients le reçoivent. 5 par jour au maximum ; compte dans le budget.",
+      "sendSms": "M'envoyer un SMS de test",
+      "sentSms": "SMS de test envoyé à {to}.",
+      "titleSms": "SMS de test"
     },
     "send": {
       "title": "Envoyer",
@@ -6412,7 +6425,11 @@
       "guests": "Clients",
       "window": "{count, plural, one {sous # jour} other {sous # jours}}",
       "noOpens": "Nous ne comptons pas les ouvertures : beaucoup d’applis chargent les images automatiquement, le chiffre ne serait pas fiable.",
-      "leftOut": "Non envoyé à"
+      "leftOut": "Non envoyé à",
+      "segments": "Parties SMS",
+      "cost": "Coût",
+      "price": "{price} par partie",
+      "smsNote": "Livré ne compte que ce que le fournisseur signale. Un SMS n'a pas de clics que nous mesurons."
     },
     "leftOut": {
       "no_consent": "Pas d’accord",
@@ -6422,7 +6439,9 @@
       "anonymised": "Client anonymisé",
       "blocked": "Bloqué",
       "frequency_cap": "Maximum par client atteint",
-      "cancelled": "Campagne annulée"
+      "cancelled": "Campagne annulée",
+      "budget": "Budget SMS épuisé",
+      "noMobile": "Pas de numéro de mobile"
     },
     "audience": {
       "label": "Audience",
@@ -6493,7 +6512,57 @@
       "guestitAddress": "Une adresse Guestit ne peut pas servir comme la vôtre.",
       "timePast": "Cette heure est déjà passée.",
       "languageMissing": "Cette langue n’a pas encore de texte.",
-      "nonexistentTime": "Cette heure n’existe pas à cette date (on avance l’horloge). Choisissez une autre heure."
+      "nonexistentTime": "Cette heure n’existe pas à cette date (on avance l’horloge). Choisissez une autre heure.",
+      "smsUnavailable": "Les campagnes SMS ne sont pas encore disponibles ici : aucun fournisseur SMS n'est configuré.",
+      "smsBudget": "Cette campagne ne tient pas dans le budget SMS de ce mois. Augmentez le budget ou choisissez une audience plus petite.",
+      "smsNoTestNumber": "Enregistrez d'abord votre propre numéro de mobile pour les tests.",
+      "smsTestLimit": "Vous avez envoyé le nombre maximal de SMS de test aujourd'hui. Réessayez demain.",
+      "smsTooLong": "Le SMS est trop long : 8 parties au maximum, ligne de désinscription comprise.",
+      "smsNoImage": "Un SMS n'a pas d'image.",
+      "mobileInvalid": "Saisissez un numéro de mobile avec l'indicatif du pays, par exemple +31 6 12345678."
+    },
+    "channel": {
+      "label": "Canal",
+      "email": "E-mail",
+      "sms": "SMS"
+    },
+    "sms": {
+      "unavailable": "Aucun fournisseur SMS n'est encore configuré : les campagnes SMS ne peuvent pas être envoyées.",
+      "noBudget": "Le budget SMS de cet établissement est de 0 € : définissez un budget dans l'onglet SMS avant d'envoyer.",
+      "sender": "Expéditeur",
+      "senderLabel": "Nom d'expéditeur (facultatif)",
+      "senderShared": "Vide : le SMS vient du numéro partagé et commence par le nom de votre restaurant. Les clients peuvent répondre STOP.",
+      "senderNamed": "Avec un nom, les clients ne peuvent pas répondre : STOP ne fonctionne pas, seul le lien de désinscription.",
+      "senderInvalid": "11 lettres, chiffres ou espaces au maximum, dont au moins une lettre.",
+      "text": "Texte",
+      "textLabel": "Texte du SMS",
+      "counterGsm": "{characters} caractères · {segments, plural, one {# partie} other {# parties}} (caractères standard, {per} par partie)",
+      "counterUnicode": "{characters} caractères · {segments, plural, one {# partie} other {# parties}} (caractères spéciaux ou emoji, {per} par partie)",
+      "tooLong": "Trop long : {max} parties au maximum.",
+      "optOutAdded": "Ajouté automatiquement et compté :",
+      "cost": "Coût estimé",
+      "costLine": "{reachable} clients × {segments, plural, one {# partie} other {# parties}} × {price} = {total}",
+      "budgetLeft": "Il reste {left} sur le budget de {budget} ce mois-ci.",
+      "budgetTitle": "Budget SMS",
+      "budgetSub": "Le maximum que cet établissement dépense en campagnes SMS en {month} (UTC). Une campagne qui n'y tient pas ne peut pas être envoyée.",
+      "used": "Utilisé",
+      "reserved": "Planifié",
+      "left": "Restant",
+      "price": "Prix par partie",
+      "segments": "{count, plural, one {# partie} other {# parties}}",
+      "budgetLabel": "Budget par mois (€)",
+      "budgetHint": "0 € signifie : pas de campagnes SMS.",
+      "budgetSave": "Enregistrer le budget",
+      "budgetSaved": "Budget enregistré.",
+      "budgetReadOnly": "Le budget est de {budget}. Seuls ceux qui gèrent les paramètres marketing peuvent le modifier.",
+      "testNumber": "Les tests vont à votre propre numéro {number}.",
+      "testNumberNone": "Vous n'avez pas encore enregistré de numéro de mobile pour les tests.",
+      "testNumberLabel": "Votre propre numéro de mobile",
+      "testNumberSave": "Enregistrer le numéro",
+      "previewFromName": "Expéditeur : {sender}",
+      "previewFromShared": "Expéditeur : le numéro partagé",
+      "stopWorks": "Les clients peuvent se désinscrire avec le lien ou en répondant STOP.",
+      "stopNamed": "Les clients peuvent se désinscrire avec le lien ; un nom d'expéditeur ne peut pas recevoir de réponses."
     }
   }
 }

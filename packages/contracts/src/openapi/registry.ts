@@ -378,6 +378,12 @@ import {
   MarketingScheduleRequest,
   MarketingSender,
   MarketingSettings,
+  MarketingSmsPreview,
+  MarketingSmsSettings,
+  MarketingSmsText,
+  MarketingSms,
+  UpdateMarketingSmsSettingsRequest,
+  UpdateMarketingTestNumberRequest,
   MarketingTestQueued,
   MarketingTestRequest,
   MarketingVersionRequest,
@@ -6757,6 +6763,12 @@ function registerMarketing(registry: OpenAPIRegistry): void {
     MarketingSettings,
     UpdateMarketingSettingsRequest,
     PublicUnsubscribe,
+    MarketingSmsText,
+    MarketingSms,
+    MarketingSmsPreview,
+    MarketingSmsSettings,
+    UpdateMarketingSmsSettingsRequest,
+    UpdateMarketingTestNumberRequest,
   })) {
     registry.registerComponent('schemas', name, component(schema));
   }
@@ -6976,15 +6988,22 @@ function registerMarketing(registry: OpenAPIRegistry): void {
     tags,
     summary:
       'Sends one language to the signed-in staff member’s own address through the one notification path, ' +
-      'subject prefixed [TEST] (marketing.edit). Never counted in the results. Audited marketingcampaign.test.',
+      'subject prefixed [TEST] (marketing.edit). Never counted in the results. Audited marketingcampaign.test. ' +
+      'An SMS campaign (FEAT-026 P2) goes only to the staff member’s own saved mobile number, at most 5 per staff ' +
+      'member per day, and counts against the location’s SMS budget.',
     security,
     parameters: oneCampaign,
     request: { body: { required: true, content: json('MarketingTestRequest') } as never },
     responses: {
       200: withRequestId('Queued', 'MarketingTestQueued'),
       ...write('marketing.edit'),
-      409: err('MARKETING_CAMPAIGN_NOT_DRAFT (cancelled), IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS'),
+      409: err(
+        'MARKETING_CAMPAIGN_NOT_DRAFT (cancelled), MARKETING_SMS_UNAVAILABLE, MARKETING_SMS_NO_TEST_NUMBER, ' +
+          'MARKETING_SMS_BUDGET_EXCEEDED (what is left: GET …/marketing/sms), IDEMPOTENCY_MISMATCH, ' +
+          'IDEMPOTENCY_IN_PROGRESS',
+      ),
       422: err('VALIDATION_FAILED, MARKETING_LANGUAGE_MISSING'),
+      429: err('MARKETING_SMS_TEST_LIMIT (5 SMS tests per staff member per day)'),
     } as never,
   });
   registry.registerPath({
@@ -7003,10 +7022,14 @@ function registerMarketing(registry: OpenAPIRegistry): void {
       200: withRequestId('The campaign', 'MarketingCampaign'),
       ...write('marketing.edit'),
       403: err('FORBIDDEN (without marketing.edit, or without marketing.send while approval is off), CSRF_INVALID'),
-      409: err(`STALE_VERSION, ${notDraft}, IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS`),
+      409: err(
+        `STALE_VERSION, ${notDraft}, MARKETING_SMS_UNAVAILABLE, MARKETING_SMS_BUDGET_EXCEEDED (an SMS campaign ` +
+          'that does not fit the location’s monthly SMS budget; what is left: GET …/marketing/sms), ' +
+          'IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS',
+      ),
       422: err(
         'VALIDATION_FAILED, nonexistent-local-time, ambiguous-local-time (with the two occurrences), ' +
-          'MARKETING_TIME_PAST',
+          'MARKETING_TIME_PAST, MARKETING_SMS_TOO_LONG (more than 8 segments with the opt-out line)',
       ),
     } as never,
   });
@@ -7024,7 +7047,10 @@ function registerMarketing(registry: OpenAPIRegistry): void {
     responses: {
       200: withRequestId('The campaign', 'MarketingCampaign'),
       ...write('marketing.send'),
-      409: err('STALE_VERSION, MARKETING_NOT_AWAITING_APPROVAL, IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS'),
+      409: err(
+        'STALE_VERSION, MARKETING_NOT_AWAITING_APPROVAL, MARKETING_SMS_UNAVAILABLE, ' +
+          'MARKETING_SMS_BUDGET_EXCEEDED (checked again on approval), IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS',
+      ),
     } as never,
   });
   registry.registerPath({
@@ -7134,6 +7160,53 @@ function registerMarketing(registry: OpenAPIRegistry): void {
     security,
     parameters: params('OrgId', 'LocationId'),
     responses: { 200: withRequestId('The settings', 'MarketingSettings'), ...read('marketing.read') } as never,
+  });
+  // FEAT-026 P2 (DR-176): the location's SMS: budget, price, use this month, and the staff member's test number.
+  registry.registerPath({
+    method: 'get',
+    path: `${base}/sms`,
+    operationId: 'getMarketingSms',
+    tags,
+    summary:
+      'The location’s SMS marketing: whether SMS can be sent, the monthly budget (UTC month), the price per ' +
+      'segment, the segments and cost used and reserved this month, the opt-out line per language, and the ' +
+      'signed-in staff member’s own test number, masked (marketing.read).',
+    security,
+    parameters: params('OrgId', 'LocationId'),
+    responses: { 200: withRequestId('The SMS settings', 'MarketingSmsSettings'), ...read('marketing.read') } as never,
+  });
+  registry.registerPath({
+    method: 'put',
+    path: `${base}/sms`,
+    operationId: 'updateMarketingSmsBudget',
+    tags,
+    summary:
+      'Sets the location’s monthly SMS budget in cents (marketing.settings), version-checked (0 for the first ' +
+      'save). 0 = no SMS campaigns. Audited marketing_location_settings.update.',
+    security,
+    parameters: change,
+    request: { body: { required: true, content: json('UpdateMarketingSmsSettingsRequest') } as never },
+    responses: {
+      200: withRequestId('The SMS settings', 'MarketingSmsSettings'),
+      ...write('marketing.settings'),
+    } as never,
+  });
+  registry.registerPath({
+    method: 'put',
+    path: `${base}/sms/test-number`,
+    operationId: 'updateMarketingTestNumber',
+    tags,
+    summary:
+      'Saves (or with null removes) the signed-in staff member’s own mobile number, the only number an SMS ' +
+      'campaign test goes to (marketing.edit). Audited user.mobile_phone.update (masked).',
+    security,
+    parameters: change,
+    request: { body: { required: true, content: json('UpdateMarketingTestNumberRequest') } as never },
+    responses: {
+      200: withRequestId('The SMS settings', 'MarketingSmsSettings'),
+      ...write('marketing.edit'),
+      422: err('VALIDATION_FAILED, MARKETING_MOBILE_INVALID'),
+    } as never,
   });
   const settings = '/orgs/{orgId}/marketing/settings';
   const orgRead = {

@@ -15,6 +15,14 @@ const OWN_TEXT: Record<string, string> = {
   MARKETING_TIME_PAST: 'mkt.errors.timePast',
   MARKETING_LANGUAGE_MISSING: 'mkt.errors.languageMissing',
   'nonexistent-local-time': 'mkt.errors.nonexistentTime',
+  // FEAT-026 P2 (DR-176).
+  MARKETING_SMS_UNAVAILABLE: 'mkt.errors.smsUnavailable',
+  MARKETING_SMS_BUDGET_EXCEEDED: 'mkt.errors.smsBudget',
+  MARKETING_SMS_NO_TEST_NUMBER: 'mkt.errors.smsNoTestNumber',
+  MARKETING_SMS_TEST_LIMIT: 'mkt.errors.smsTestLimit',
+  MARKETING_SMS_TOO_LONG: 'mkt.errors.smsTooLong',
+  MARKETING_SMS_NO_IMAGE: 'mkt.errors.smsNoImage',
+  MARKETING_MOBILE_INVALID: 'mkt.errors.mobileInvalid',
 };
 
 export function marketingProblem(error: unknown, t: TFunction): string {

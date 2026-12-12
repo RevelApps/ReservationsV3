@@ -1,6 +1,8 @@
 import {
   DEFAULT_MARKETING_FROM_ADDRESS,
+  isMobileNumber,
   type Locale,
+  type MarketingChannel,
   type MarketingAudienceFilters,
   type MarketingLeftOutReason,
   type MarketingSender,
@@ -33,11 +35,15 @@ export interface GuestFacts {
   /** The guest's tags and the location's tags of the guest. */
   tags: readonly string[];
   email: string | null;
+  /** P2: the guest's phone number (E.164), if any. */
+  phone: string | null;
   mergedIntoId: string | null;
   anonymisedAt: Date | null;
   blocked: boolean;
   /** The latest marketing consent event; null = never asked or answered. */
   consent: { id: string; granted: boolean; source: string } | null;
+  /** P2: the latest SMS consent event (a STOP reply or an SMS opt-out link writes "no"); null = none. */
+  smsConsent: { granted: boolean } | null;
 }
 
 /** Does the guest match the audience's filter (consent aside)? */
@@ -63,20 +69,28 @@ export type ConsentDecision =
   | { send: false; reason: Exclude<MarketingLeftOutReason, 'frequency_cap' | 'cancelled'> };
 
 /**
- * May this guest get a marketing e-mail (FEAT-026 § 3)? In this order: a
- * merged or anonymised profile never; a blocked guest never; no address no;
- * the latest marketing consent event decides — "yes" sends (the event is the
- * proof), "no" is an unsubscribe; without any event only soft opt-in (on,
- * e-mail, a visit within 24 months) sends.
+ * May this guest get a marketing message (FEAT-026 § 3)? In this order: a
+ * merged or anonymised profile never; a blocked guest never; no address no
+ * (for SMS: no mobile number); the latest marketing consent event decides —
+ * "yes" sends (the event is the proof), "no" is an unsubscribe; for SMS also a
+ * withdrawn SMS consent (STOP, the SMS opt-out link) is an unsubscribe; without
+ * any event only soft opt-in (on, e-mail only, a visit within 24 months) sends.
  */
-export function classifyRecipient(guest: GuestFacts, softOptIn: boolean, now: Date): ConsentDecision {
+export function classifyRecipient(
+  guest: GuestFacts,
+  softOptIn: boolean,
+  now: Date,
+  channel: MarketingChannel = 'email',
+): ConsentDecision {
   if (guest.mergedIntoId) return { send: false, reason: 'merged' };
   if (guest.anonymisedAt) return { send: false, reason: 'anonymised' };
   if (guest.blocked) return { send: false, reason: 'blocked' };
-  if (!guest.email) return { send: false, reason: 'no_address' };
+  if (channel === 'email' ? !guest.email : !isMobileNumber(guest.phone)) return { send: false, reason: 'no_address' };
+  if (channel === 'sms' && guest.smsConsent?.granted === false) return { send: false, reason: 'unsubscribed' };
   if (guest.consent?.granted) return { send: true, basis: 'consent', consentEventId: guest.consent.id };
   if (guest.consent && !guest.consent.granted) return { send: false, reason: 'unsubscribed' };
   if (
+    channel === 'email' &&
     softOptIn &&
     guest.lastVisitAt !== null &&
     now.getTime() - guest.lastVisitAt.getTime() <= SOFT_OPT_IN_DAYS * DAY
@@ -92,6 +106,7 @@ export function countAudience(
   filters: MarketingAudienceFilters,
   softOptIn: boolean,
   now: Date,
+  channel: MarketingChannel = 'email',
 ) {
   const counts = {
     matched: 0,
@@ -102,7 +117,7 @@ export function countAudience(
   for (const guest of guests) {
     if (!matchesFilter(filters, guest, now)) continue;
     counts.matched += 1;
-    const decision = classifyRecipient(guest, softOptIn, now);
+    const decision = classifyRecipient(guest, softOptIn, now, channel);
     if (decision.send) {
       counts.reachable += 1;
       if (decision.basis === 'soft_opt_in') counts.softOptIn += 1;
@@ -335,4 +350,44 @@ export function unsubscribeHeaders(oneClickUrl: string): Record<string, string> 
     'List-Unsubscribe': `<${oneClickUrl}>`,
     'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
   };
+}
+
+// ── SMS budget and price (P2; DR-166, DR-176) ───────────────────────────────
+
+/**
+ * The default price of one SMS segment, in thousandths of a euro: € 0.09. A
+ * placeholder until CM.com's quote is in (DR-166: cost plus margin, billed
+ * monthly by hand, decision B18); MARKETING_SMS_PRICE_MILLIS overrides it, and
+ * Guestit can set a price per organisation (marketing_settings.sms_price_millis).
+ */
+export const DEFAULT_SMS_PRICE_MILLIS = 90;
+
+/** MARKETING_SMS_PRICE_MILLIS (1-10000), or the default. Anything else is refused at start. */
+export function smsPriceMillisFromEnv(env: Record<string, string | undefined>): number {
+  const value = env.MARKETING_SMS_PRICE_MILLIS?.trim();
+  if (!value) return DEFAULT_SMS_PRICE_MILLIS;
+  if (!/^\d{1,5}$/.test(value) || Number(value) < 1 || Number(value) > 10_000) {
+    throw new Error('MARKETING_SMS_PRICE_MILLIS must be a whole number of thousandths of a euro (1-10000)');
+  }
+  return Number(value);
+}
+
+/** The first instant of the UTC month of `instant`: the budget month is the usage ledger's month. */
+export function smsBudgetMonthStart(instant: Date): Date {
+  return new Date(Date.UTC(instant.getUTCFullYear(), instant.getUTCMonth(), 1));
+}
+
+/** The first instant of the next UTC month. */
+export function smsBudgetMonthEnd(instant: Date): Date {
+  return new Date(Date.UTC(instant.getUTCFullYear(), instant.getUTCMonth() + 1, 1));
+}
+
+/** May `extra` more segments go out this month, with `used` already queued or sent, within the budget? */
+export function smsBudgetAllows(budgetCents: number, usedSegments: number, extraSegments: number, priceMillis: number) {
+  return (usedSegments + extraSegments) * priceMillis <= budgetCents * 10;
+}
+
+/** What is left of the budget in cents (never below 0), with `used` segments queued or sent. */
+export function smsBudgetRemainingCents(budgetCents: number, usedSegments: number, priceMillis: number): number {
+  return Math.max(0, Math.floor((budgetCents * 10 - usedSegments * priceMillis) / 10));
 }

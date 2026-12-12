@@ -427,6 +427,40 @@ for (const width of WIDTHS) {
       await console.check();
     });
 
+    test('marketing SMS (P2): composer counter and cost, preview, test to the own number, budget', async ({ page }) => {
+      test.skip(isPhone(width), 'not offered on a phone (DR-142)');
+      test.slow();
+      const console = watch(page);
+      await fresh(page);
+      await page.goto(`${BASE}/marketing`);
+      await page.getByRole('button', { name: 'Oesteravond (sms)' }).click();
+      const panel = page.getByRole('dialog', { name: 'Campagne' });
+      await expect(panel.getByRole('radio', { name: 'Sms' })).toHaveAttribute('aria-checked', 'true');
+      await expect(panel.getByTestId('mkt-sms-counter')).toContainText('1 deel');
+      await expect(panel.getByTestId('mkt-sms-cost')).toContainText('gasten × 1 deel');
+      await settled(page);
+      await page.screenshot({ path: `${SHOTS}/marketing-sms-composer-${width}.png` });
+
+      await panel.getByRole('tab', { name: 'Voorbeeld en test' }).click();
+      await expect(panel.getByTestId('mkt-sms-preview')).toContainText('De Gouden Lepel: Hallo Anna');
+      await expect(panel.getByTestId('mkt-sms-preview')).toContainText('of antwoord STOP');
+      await panel.getByRole('button', { name: 'Stuur test-sms naar mij' }).click();
+      await expect(panel.getByText('Sla eerst je eigen mobiele nummer op voor tests.')).toBeVisible();
+      await panel.getByLabel('Je eigen mobiele nummer').fill('+31 6 12345678');
+      await panel.getByRole('button', { name: 'Nummer opslaan' }).click();
+      await expect(panel.getByTestId('mkt-sms-testnumber')).toContainText('5678');
+      await panel.getByRole('button', { name: 'Stuur test-sms naar mij' }).click();
+      await expect(panel.getByText(/Test-sms verstuurd naar \+316/)).toBeVisible();
+      await settled(page);
+      await page.screenshot({ path: `${SHOTS}/marketing-sms-preview-${width}.png` });
+      await page.keyboard.press('Escape');
+
+      await page.getByRole('tab', { name: 'Sms' }).click();
+      await expect(page.getByTestId('mkt-sms-budget')).toContainText('Sms-budget');
+      await page.screenshot({ path: `${SHOTS}/marketing-sms-budget-${width}.png`, fullPage: true });
+      await console.check();
+    });
+
     test('marketing: sender settings, an own address verified', async ({ page }) => {
       test.skip(isPhone(width), 'not offered on a phone (DR-142)');
       test.slow();
@@ -456,6 +490,18 @@ for (const width of WIDTHS) {
       await expect(page.getByRole('heading', { name: 'Je bent afgemeld' })).toBeVisible();
       await expect(page.getByText('E-mails over je eigen reserveringen blijven komen.')).toBeVisible();
       await page.screenshot({ path: `${SHOTS}/unsubscribe-${width}.png`, fullPage: true });
+      await console.check();
+    });
+
+    test('the short opt-out link of a campaign SMS (P2)', async ({ page }) => {
+      const console = watch(page);
+      await fresh(page);
+      await page.goto('/u/DemoSmsAfmeldToken012345');
+      await expect(page.getByRole('heading', { name: 'Afmelden voor sms' })).toBeVisible();
+      await page.screenshot({ path: `${SHOTS}/sms-optout-confirm-${width}.png`, fullPage: true });
+      await page.getByRole('button', { name: 'Afmelden bevestigen' }).click();
+      await expect(page.getByText("Je krijgt geen sms'jes meer van De Gouden Lepel.")).toBeVisible();
+      await expect(page.getByText(/eigen reserveringen blijven komen/)).toHaveCount(0);
       await console.check();
     });
 

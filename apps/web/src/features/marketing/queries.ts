@@ -1,4 +1,4 @@
-import type { MarketingAudienceFilters, MarketingCampaignStatus } from '@guestit/contracts';
+import type { MarketingAudienceFilters, MarketingCampaignStatus, MarketingChannel } from '@guestit/contracts';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback } from 'react';
 import { api } from '../../lib/api/endpoints';
@@ -44,11 +44,11 @@ export function useAudiences() {
 }
 
 /** The live count of a filter (FEAT-026 § 3): consent always applies, so `reachable` never exceeds it. */
-export function useAudienceCount(filters: MarketingAudienceFilters | null) {
+export function useAudienceCount(filters: MarketingAudienceFilters | null, channel: MarketingChannel = 'email') {
   const scope = useScope();
   return useQuery({
-    queryKey: useMarketingKey('count', filters),
-    queryFn: () => api.previewMarketingAudience(scope, filters ?? {}),
+    queryKey: useMarketingKey('count', filters, channel),
+    queryFn: () => api.previewMarketingAudience(scope, filters ?? {}, channel),
     enabled: filters !== null,
     staleTime: 30_000,
   });
@@ -89,6 +89,12 @@ export function useLocationSender() {
     queryFn: () => api.locationMarketingSettings(scope),
     staleTime: 60_000,
   });
+}
+
+/** FEAT-026 P2 (DR-176): the location's SMS budget, use, price and the signed-in user's test number. */
+export function useMarketingSms(enabled = true) {
+  const scope = useScope();
+  return useQuery({ queryKey: useMarketingKey('sms'), queryFn: () => api.marketingSms(scope), enabled });
 }
 
 export function marketingSettingsKey(organisationId: string) {

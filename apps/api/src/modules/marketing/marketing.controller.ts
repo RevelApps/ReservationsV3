@@ -30,12 +30,15 @@ import {
   type MarketingResults,
   MarketingScheduleRequest,
   type MarketingSettings,
+  type MarketingSmsSettings,
   type MarketingTestQueued,
   MarketingTestRequest,
   MarketingVersionRequest,
   UpdateMarketingAudienceRequest,
   UpdateMarketingCampaignRequest,
   UpdateMarketingSettingsRequest,
+  UpdateMarketingSmsSettingsRequest,
+  UpdateMarketingTestNumberRequest,
   type WidgetAssetList,
   type WidgetAssetUploadResult,
 } from '@guestit/contracts';
@@ -50,6 +53,7 @@ import { WidgetAssetsService } from '../widget-design/widget-assets.service';
 import { assetIdOf, imageHeaders } from '../widget-design/widget-assets.controller';
 import { MarketingService } from './marketing.service';
 import { MarketingSettingsService } from './marketing-settings.service';
+import { MarketingSmsService } from './marketing-sms.service';
 
 const staff = (ctx: RequestContext): AuditActor => ({ actorType: 'staff', actorId: ctx.userId });
 const uuid = new ParseUUIDPipe({ version: undefined, errorHttpStatusCode: HttpStatus.NOT_FOUND });
@@ -85,7 +89,7 @@ export class MarketingAudiencesController {
     @Ctx() ctx: RequestContext,
     @Body(new ZodBody(MarketingAudiencePreviewRequest)) body: MarketingAudiencePreviewRequest,
   ): Promise<MarketingAudiencePreview> {
-    return this.marketing.previewAudience(ctx.scope, body.filters);
+    return this.marketing.previewAudience(ctx.scope, body.filters, body.channel);
   }
 
   @Put(':audienceId')
@@ -300,6 +304,40 @@ export class LocationMarketingSettingsController {
   @RequirePermission('marketing.read')
   get(@Ctx() ctx: RequestContext): Promise<MarketingSettings> {
     return this.settings.get(ctx.scope);
+  }
+}
+
+/**
+ * The location's SMS marketing (FEAT-026 P2; DR-176): reading needs
+ * marketing.read; the monthly budget marketing.settings; the staff member's
+ * own test number marketing.edit (it is their own, never someone else's).
+ */
+@Controller('orgs/:orgId/locations/:locationId/marketing/sms')
+export class MarketingSmsController {
+  constructor(@Inject(MarketingSmsService) private readonly sms: MarketingSmsService) {}
+
+  @Get()
+  @RequirePermission('marketing.read')
+  get(@Ctx() ctx: RequestContext): Promise<MarketingSmsSettings> {
+    return this.sms.get(ctx.scope, staff(ctx));
+  }
+
+  @Put()
+  @RequirePermission('marketing.settings')
+  updateBudget(
+    @Ctx() ctx: RequestContext,
+    @Body(new ZodBody(UpdateMarketingSmsSettingsRequest)) body: UpdateMarketingSmsSettingsRequest,
+  ): Promise<MarketingSmsSettings> {
+    return this.sms.updateBudget(ctx.scope, body, staff(ctx));
+  }
+
+  @Put('test-number')
+  @RequirePermission('marketing.edit')
+  updateTestNumber(
+    @Ctx() ctx: RequestContext,
+    @Body(new ZodBody(UpdateMarketingTestNumberRequest)) body: UpdateMarketingTestNumberRequest,
+  ): Promise<MarketingSmsSettings> {
+    return this.sms.updateTestNumber(ctx.scope, body, staff(ctx));
   }
 }
 

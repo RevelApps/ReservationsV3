@@ -3237,3 +3237,26 @@ button.svc:hover {
   overflow-wrap: anywhere;
   word-break: break-all;
 }
+/* FEAT-026 P2 (DR-176): the SMS preview as a message bubble, and the counter and hints of the SMS composer. */
+.mkt-sms-bubble {
+  max-width: 340px;
+  margin: 8px 0;
+  padding: 10px 14px;
+  border-radius: 18px 18px 18px 4px;
+  background: var(--surface-2, #f1f0ea);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.4;
+}
+.marketing .hint,
+.edcard .mkt-sms .hint {
+  font-size: var(--fs-cap);
+  color: var(--ink-2);
+  line-height: 1.4;
+}
+.mkt-sms .field-error {
+  font-size: var(--fs-cap);
+}
+.mkt-sms .mono {
+  overflow-wrap: anywhere;
+}

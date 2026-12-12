@@ -4627,6 +4627,11 @@
         "body": "Wil je geen nieuws en aanbiedingen meer ontvangen van {restaurant}? Bevestig het hieronder.",
         "address": "Dit gaat over {address}.",
         "button": "Afmelden bevestigen"
+      },
+      "sms": {
+        "body": "Je krijgt geen sms'jes meer van {restaurant}.",
+        "confirmTitle": "Afmelden voor sms",
+        "confirmBody": "Wil je geen sms'jes meer van {restaurant}? Bevestig hieronder."
       }
     }
   },
@@ -4923,7 +4928,9 @@
       "empty": "Geen sms-verbruik in deze maand.",
       "noAccess": "Je hebt geen toegang tot het sms-verbruik.",
       "openNote": "Deze maand is nog open: late meldingen van de provider tellen nog mee.",
-      "closedNote": "Deze maand is afgesloten op {at}. Late meldingen tellen mee in de lopende maand."
+      "closedNote": "Deze maand is afgesloten op {at}. Late meldingen tellen mee in de lopende maand.",
+      "marketing": "Waarvan campagnes",
+      "marketingLine": "{messages} sms · {segments} segmenten"
     }
   },
   "signup": {
@@ -6265,7 +6272,8 @@
       "label": "Marketing",
       "campaigns": "Campagnes",
       "audiences": "Doelgroepen",
-      "automations": "Automatisch"
+      "automations": "Automatisch",
+      "sms": "Sms"
     },
     "empty": {
       "title": "Nog geen campagnes",
@@ -6339,7 +6347,8 @@
       "unsubscribed": "{count, plural, one {# afgemeld} other {# afgemeld}}",
       "noAddress": "{count, plural, one {# zonder e-mailadres} other {# zonder e-mailadres}}",
       "blocked": "{count, plural, one {# geblokkeerd} other {# geblokkeerd}}",
-      "consentAlways": "Toestemming geldt altijd: een gast die niet instemde krijgt nooit mail."
+      "consentAlways": "Toestemming geldt altijd: een gast die niet instemde krijgt nooit mail.",
+      "lineSms": "{reachable} van {matched} passende gasten mogen een sms krijgen ({noNumber} zonder mobiel nummer)"
     },
     "image": {
       "title": "Afbeelding",
@@ -6372,7 +6381,11 @@
       "title": "Test-e-mail",
       "sub": "Stuurt deze taal naar je eigen e-mailadres, precies zoals gasten hem krijgen.",
       "send": "Stuur test naar mij",
-      "sent": "Test-e-mail verstuurd naar {to}."
+      "sent": "Test-e-mail verstuurd naar {to}.",
+      "subSms": "Stuurt deze taal naar je eigen mobiele nummer, precies zoals gasten hem krijgen. Maximaal 5 per dag; telt mee in het budget.",
+      "sendSms": "Stuur test-sms naar mij",
+      "sentSms": "Test-sms verstuurd naar {to}.",
+      "titleSms": "Test-sms"
     },
     "send": {
       "title": "Versturen",
@@ -6412,7 +6425,11 @@
       "guests": "Gasten",
       "window": "{count, plural, one {binnen # dag} other {binnen # dagen}}",
       "noOpens": "Openingen tellen we niet: veel mailapps laden afbeeldingen automatisch, dus het getal zou niet kloppen.",
-      "leftOut": "Niet verstuurd naar"
+      "leftOut": "Niet verstuurd naar",
+      "segments": "Sms-delen",
+      "cost": "Kosten",
+      "price": "{price} per deel",
+      "smsNote": "Afgeleverd telt alleen wat de provider meldt. Een sms heeft geen klikken die we meten."
     },
     "leftOut": {
       "no_consent": "Geen toestemming",
@@ -6422,7 +6439,9 @@
       "anonymised": "Geanonimiseerde gast",
       "blocked": "Geblokkeerd",
       "frequency_cap": "Maximum per gast bereikt",
-      "cancelled": "Campagne geannuleerd"
+      "cancelled": "Campagne geannuleerd",
+      "budget": "Sms-budget op",
+      "noMobile": "Geen mobiel nummer"
     },
     "audience": {
       "label": "Doelgroep",
@@ -6493,7 +6512,57 @@
       "guestitAddress": "Een Guestit-adres kan niet als je eigen adres.",
       "timePast": "Deze tijd is al voorbij.",
       "languageMissing": "Deze taal heeft nog geen tekst.",
-      "nonexistentTime": "Deze tijd bestaat niet op die datum (de klok gaat vooruit). Kies een andere tijd."
+      "nonexistentTime": "Deze tijd bestaat niet op die datum (de klok gaat vooruit). Kies een andere tijd.",
+      "smsUnavailable": "Sms-campagnes zijn hier nog niet beschikbaar: er is geen sms-provider ingesteld.",
+      "smsBudget": "Deze campagne past niet in het sms-budget van deze maand. Verhoog het budget of kies een kleinere doelgroep.",
+      "smsNoTestNumber": "Sla eerst je eigen mobiele nummer op voor tests.",
+      "smsTestLimit": "Je hebt vandaag het maximum aantal test-sms'en verstuurd. Probeer het morgen opnieuw.",
+      "smsTooLong": "De sms is te lang: maximaal 8 delen, inclusief de afmeldregel.",
+      "smsNoImage": "Een sms heeft geen afbeelding.",
+      "mobileInvalid": "Vul een mobiel nummer in met landcode, bijvoorbeeld +31 6 12345678."
+    },
+    "channel": {
+      "label": "Kanaal",
+      "email": "E-mail",
+      "sms": "Sms"
+    },
+    "sms": {
+      "unavailable": "Er is nog geen sms-provider ingesteld: sms-campagnes kunnen niet worden verstuurd.",
+      "noBudget": "Het sms-budget van deze vestiging is € 0: stel een budget in op het tabblad Sms voordat je verstuurt.",
+      "sender": "Afzender",
+      "senderLabel": "Afzendernaam (optioneel)",
+      "senderShared": "Leeg: de sms komt van het gedeelde nummer en begint met de naam van je restaurant. Gasten kunnen met STOP afmelden.",
+      "senderNamed": "Met een naam kunnen gasten niet terugsturen: STOP werkt dan niet, alleen de afmeldlink.",
+      "senderInvalid": "Maximaal 11 letters, cijfers of spaties, met minstens één letter.",
+      "text": "Tekst",
+      "textLabel": "Sms-tekst",
+      "counterGsm": "{characters} tekens · {segments, plural, one {# deel} other {# delen}} (standaardtekens, {per} per deel)",
+      "counterUnicode": "{characters} tekens · {segments, plural, one {# deel} other {# delen}} (bijzondere tekens of emoji, {per} per deel)",
+      "tooLong": "Te lang: maximaal {max} delen.",
+      "optOutAdded": "Wordt automatisch toegevoegd en meegeteld:",
+      "cost": "Geschatte kosten",
+      "costLine": "{reachable} gasten × {segments, plural, one {# deel} other {# delen}} × {price} = {total}",
+      "budgetLeft": "Nog {left} over van het budget van {budget} deze maand.",
+      "budgetTitle": "Sms-budget",
+      "budgetSub": "Het maximum dat deze vestiging in {month} (UTC) aan sms-campagnes uitgeeft. Een campagne die er niet in past, kan niet worden verstuurd.",
+      "used": "Verbruikt",
+      "reserved": "Gepland",
+      "left": "Over",
+      "price": "Prijs per deel",
+      "segments": "{count, plural, one {# deel} other {# delen}}",
+      "budgetLabel": "Budget per maand (€)",
+      "budgetHint": "€ 0 betekent: geen sms-campagnes.",
+      "budgetSave": "Budget opslaan",
+      "budgetSaved": "Budget opgeslagen.",
+      "budgetReadOnly": "Het budget is {budget}. Alleen wie de marketinginstellingen beheert, kan het wijzigen.",
+      "testNumber": "Tests gaan naar je eigen nummer {number}.",
+      "testNumberNone": "Je hebt nog geen mobiel nummer voor tests opgeslagen.",
+      "testNumberLabel": "Je eigen mobiele nummer",
+      "testNumberSave": "Nummer opslaan",
+      "previewFromName": "Afzender: {sender}",
+      "previewFromShared": "Afzender: het gedeelde nummer",
+      "stopWorks": "Gasten kunnen afmelden met de link of door STOP te antwoorden.",
+      "stopNamed": "Gasten kunnen afmelden met de link; op een afzendernaam kan niet worden geantwoord."
     }
   }
 }

@@ -3,6 +3,7 @@ import type {
   MarketingCampaign,
   MarketingCampaignSummary,
   MarketingSettings,
+  MarketingSmsSettings,
 } from '@guestit/contracts';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -78,6 +79,7 @@ function campaign(overrides: Partial<MarketingCampaign> = {}): MarketingCampaign
     },
     imageAssetId: null,
     cta: { kind: 'booking' },
+    sms: null,
     scheduledAt: null,
     startedAt: null,
     finishedAt: null,
@@ -95,6 +97,7 @@ const summary = (c: MarketingCampaign, extra: Partial<MarketingCampaignSummary> 
   id: c.id,
   name: c.name,
   status: c.status,
+  channel: c.channel,
   audienceName: null,
   subject: c.content.nl?.subject ?? null,
   scheduledAt: c.scheduledAt,
@@ -120,6 +123,33 @@ const count = {
   leftOut: { noConsent: 30, unsubscribed: 6, noAddress: 4, mergedOrAnonymised: 0, blocked: 0 },
 };
 
+const LINK = 'https://book.guestit.nl/u/xxxxxxxxxxxxxxxxxxxxxx';
+function smsSettings(overrides: Partial<MarketingSmsSettings> = {}): MarketingSmsSettings {
+  const lines = (stop: boolean) => ({
+    nl: `Afmelden: ${LINK}${stop ? ' of antwoord STOP' : ''}`,
+    en: `Unsubscribe: ${LINK}${stop ? ' or reply STOP' : ''}`,
+    de: `Abmelden: ${LINK}${stop ? ' oder antworten Sie STOP' : ''}`,
+    fr: `Désinscription : ${LINK}${stop ? ' ou répondez STOP' : ''}`,
+  });
+  return {
+    available: true,
+    stopReply: true,
+    restaurant: 'Noord Utrecht',
+    budgetCents: 5000,
+    priceMillis: 90,
+    month: '2026-12',
+    usedSegments: 100,
+    usedCents: 900,
+    reservedSegments: 0,
+    reservedCents: 0,
+    optOutLines: lines(true),
+    optOutLinesNamed: lines(false),
+    testNumberMasked: null,
+    version: 1,
+    ...overrides,
+  };
+}
+
 const sent = campaign({ id: SENT_ID, name: 'Najaar', status: 'sent', startedAt: AT, finishedAt: AT, version: 3 });
 
 function setup(handlers: Record<string, Handler> = {}, permissions = OWNER) {
@@ -134,6 +164,7 @@ function setup(handlers: Record<string, Handler> = {}, permissions = OWNER) {
     [`GET ${BASE}/marketing/settings`]: () => ok(settings()),
     [`GET ${BASE}/marketing/images`]: () => ok({ items: [] }),
     [`GET /orgs/${ORG}/marketing/settings`]: () => ok(settings()),
+    [`GET ${BASE}/marketing/sms`]: () => ok(smsSettings()),
     ...handlers,
   });
 }
@@ -208,6 +239,7 @@ describe('the composer (FEAT-026 § 4)', () => {
     const call = api.calls.find((c) => c.key === `POST ${BASE}/marketing/campaigns`)!;
     expect(call.body).toEqual({
       name: 'Kerstmenu',
+      channel: 'email',
       audienceId: AUDIENCE_ID,
       defaultLanguage: 'nl',
       content: {
@@ -221,11 +253,12 @@ describe('the composer (FEAT-026 § 4)', () => {
       },
       imageAssetId: null,
       cta: { kind: 'booking' },
+      sms: null,
     });
     expect(call.headers['Idempotency-Key']).toBeTruthy();
     // The audience's filters are what is counted.
     const counted = api.calls.filter((c) => c.key === `POST ${BASE}/marketing/audiences/preview`).map((c) => c.body);
-    expect(counted).toContainEqual({ filters: { minVisits: 3 } });
+    expect(counted).toContainEqual({ filters: { minVisits: 3 }, channel: 'email' });
   });
 
   it('submits for approval when the user may not send (DR-165)', async () => {
@@ -271,11 +304,13 @@ describe('the composer (FEAT-026 § 4)', () => {
       [`GET ${BASE}/marketing/campaigns/${CAMPAIGN_ID}/preview`]: () =>
         ok({
           language: 'nl',
+          channel: 'email',
           subject: 'Ons kerstmenu',
           previewText: null,
           html: '<p>Hallo Anna</p>',
           text: 'Hallo Anna',
           sender: settings().sender,
+          sms: null,
         }),
       [`POST ${BASE}/marketing/campaigns/${CAMPAIGN_ID}/test`]: () =>
         ok({ notificationId: '00000000-0000-7000-8000-0000000e0009', toMasked: 'j***@example.test', language: 'nl' }),
@@ -319,7 +354,9 @@ describe('the composer (FEAT-026 § 4)', () => {
             blocked: 0,
             frequency_cap: 2,
             cancelled: 0,
+            budget: 0,
           },
+          sms: null,
         }),
     });
     renderApp(`/l/${LOC_A}/marketing`);
@@ -348,7 +385,7 @@ describe('audiences (FEAT-026 § 3)', () => {
     await waitFor(() =>
       expect(
         api.calls.filter((c) => c.key === `POST ${BASE}/marketing/audiences/preview`).map((c) => c.body),
-      ).toContainEqual({ filters: { languages: ['en'] } }),
+      ).toContainEqual({ filters: { languages: ['en'] }, channel: 'email' }),
     );
     expect(within(panel).getByTestId('mkt-audience-count')).toHaveTextContent('30 zonder toestemming');
     fireEvent.click(within(panel).getByRole('button', { name: 'Doelgroep opslaan' }));
@@ -428,12 +465,114 @@ describe('Settings → Marketing sender (DR-175)', () => {
   });
 });
 
+describe('SMS campaigns (FEAT-026 P2; DR-176)', () => {
+  it('counts characters and parts live, with the opt-out line, and estimates the cost against the budget', async () => {
+    const api = setup({
+      [`POST ${BASE}/marketing/campaigns`]: () => ok(campaign({ id: CAMPAIGN_ID })),
+    });
+    renderApp(`/l/${LOC_A}/marketing`);
+    fireEvent.click(await screen.findByRole('button', { name: /Nieuwe campagne/ }));
+    const panel = await screen.findByRole('dialog', { name: 'Campagne' });
+    fireEvent.click(await within(panel).findByRole('radio', { name: 'Sms' }));
+    // The SMS count: consent and a mobile number, never soft opt-in.
+    await waitFor(() =>
+      expect(within(panel).getByTestId('mkt-count')).toHaveTextContent(
+        '80 van 120 passende gasten mogen een sms krijgen (4 zonder mobiel nummer)',
+      ),
+    );
+    // No image, no button, no e-mail sender warning.
+    expect(within(panel).queryByTestId('mkt-sender-warning')).toBeNull();
+    expect(within(panel).queryByLabelText(/^Onderwerp/)).toBeNull();
+    fireEvent.change(within(panel).getByLabelText(/^Naam/), { target: { value: 'Kerst sms' } });
+    fireEvent.change(within(panel).getByLabelText(/^Sms-tekst/), {
+      target: { value: 'Hallo {firstname}, ons kerstmenu staat klaar!' },
+    });
+    // "Noord Utrecht: Hallo Alexandria, ons kerstmenu staat klaar!\n" + the 75-character opt-out line.
+    const counter = await within(panel).findByTestId('mkt-sms-counter');
+    expect(counter).toHaveTextContent('135 tekens · 1 deel (standaardtekens, 160 per deel)');
+    expect(within(panel).getByTestId('mkt-sms-optout')).toHaveTextContent(`Afmelden: ${LINK} of antwoord STOP`);
+    expect(within(panel).getByTestId('mkt-sms-cost')).toHaveTextContent(/80 gasten × 1 deel × €\s?0,09 = €\s?7,20/);
+    expect(within(panel).getByTestId('mkt-sms-cost')).toHaveTextContent(
+      /Nog €\s?41,00 over van het budget van €\s?50,00/,
+    );
+    // An emoji switches to Unicode: 70 per part, so this text needs 3 parts.
+    fireEvent.change(within(panel).getByLabelText(/^Sms-tekst/), {
+      target: { value: 'Hallo {firstname}, ons kerstmenu staat klaar! 🎄' },
+    });
+    expect(counter).toHaveTextContent(/bijzondere tekens of emoji, 67 per deel/);
+    expect(counter).toHaveTextContent('3 delen');
+    // A sender name: no STOP, so the shorter opt-out line.
+    fireEvent.change(within(panel).getByLabelText(/^Afzendernaam/), { target: { value: 'Noord' } });
+    expect(within(panel).getByTestId('mkt-sms-optout')).not.toHaveTextContent('STOP');
+    fireEvent.click(within(panel).getByRole('button', { name: 'Concept opslaan' }));
+    await waitFor(() => expect(api.count(`POST ${BASE}/marketing/campaigns`)).toBe(1));
+    const call = api.calls.find((c) => c.key === `POST ${BASE}/marketing/campaigns`)!;
+    expect(call.body).toEqual({
+      name: 'Kerst sms',
+      channel: 'sms',
+      audienceId: null,
+      defaultLanguage: 'nl',
+      content: {},
+      imageAssetId: null,
+      cta: { kind: 'booking' },
+      sms: { sender: 'Noord', content: { nl: { text: 'Hallo {firstname}, ons kerstmenu staat klaar! 🎄' } } },
+    });
+    const counted = api.calls.filter((c) => c.key === `POST ${BASE}/marketing/audiences/preview`).map((c) => c.body);
+    expect(counted).toContainEqual({ filters: {}, channel: 'sms' });
+  });
+
+  it('refuses a sender name that is not 1-11 letters, digits or spaces', async () => {
+    setup();
+    renderApp(`/l/${LOC_A}/marketing`);
+    fireEvent.click(await screen.findByRole('button', { name: /Nieuwe campagne/ }));
+    const panel = await screen.findByRole('dialog', { name: 'Campagne' });
+    fireEvent.click(await within(panel).findByRole('radio', { name: 'Sms' }));
+    fireEvent.change(within(panel).getByLabelText(/^Naam/), { target: { value: 'Kerst sms' } });
+    fireEvent.change(within(panel).getByLabelText(/^Sms-tekst/), { target: { value: 'Hallo' } });
+    fireEvent.change(within(panel).getByLabelText(/^Afzendernaam/), { target: { value: '12345' } });
+    expect(await within(panel).findByText(/minstens één letter/)).toBeInTheDocument();
+    expect(within(panel).getByRole('button', { name: 'Concept opslaan' })).toBeDisabled();
+  });
+
+  it("shows the month's budget, use and price, and saves a new budget version-checked", async () => {
+    const api = setup({
+      [`PUT ${BASE}/marketing/sms`]: () => ok(smsSettings({ budgetCents: 7500, version: 2 })),
+    });
+    renderApp(`/l/${LOC_A}/marketing`);
+    fireEvent.click(await screen.findByRole('tab', { name: 'Sms' }));
+    const card = await screen.findByTestId('mkt-sms-budget');
+    expect(card).toHaveTextContent(/Verbruikt€\s?9,00 · 100 delen/);
+    expect(card).toHaveTextContent(/Over€\s?41,00/);
+    fireEvent.change(within(card).getByLabelText(/^Budget per maand/), { target: { value: '75' } });
+    fireEvent.click(within(card).getByRole('button', { name: 'Budget opslaan' }));
+    expect(await within(card).findByText('Budget opgeslagen.')).toBeInTheDocument();
+    const call = api.calls.find((c) => c.key === `PUT ${BASE}/marketing/sms`)!;
+    expect(call.body).toEqual({ budgetCents: 7500, version: 1 });
+    expect(call.headers['Idempotency-Key']).toBeTruthy();
+  });
+
+  it('explains a campaign over budget (409) in its own words', async () => {
+    setup({
+      [`GET ${BASE}/marketing/campaigns/${CAMPAIGN_ID}`]: () =>
+        ok(campaign({ channel: 'sms', content: {}, sms: { sender: null, content: { nl: { text: 'Hallo' } } } })),
+      [`POST ${BASE}/marketing/campaigns/${CAMPAIGN_ID}/schedule`]: () => error(409, 'MARKETING_SMS_BUDGET_EXCEEDED'),
+    });
+    renderApp(`/l/${LOC_A}/marketing`);
+    fireEvent.click(await screen.findByRole('button', { name: 'Kerstmenu' }));
+    const panel = await screen.findByRole('dialog', { name: 'Campagne' });
+    fireEvent.click(await within(panel).findByRole('tab', { name: 'Versturen' }));
+    fireEvent.click(await within(panel).findByRole('button', { name: 'Nu versturen' }));
+    expect(await within(panel).findByText(/past niet in het sms-budget/)).toBeInTheDocument();
+  });
+});
+
 describe('the public unsubscribe page /unsubscribe/<token> (DR-166; DR-175 i, changed 2026-12-12)', () => {
   const TOKEN = 'AbCdEfGhIjKlMnOpQrStUv';
   const page = (state: 'subscribed' | 'unsubscribed') => ({
     restaurant: 'De Gouden Lepel',
     addressMasked: 'a***@e***.nl',
     language: 'nl',
+    channel: 'email',
     state,
   });
 
@@ -469,6 +608,22 @@ describe('the public unsubscribe page /unsubscribe/<token> (DR-166; DR-175 i, ch
     expect(await screen.findByRole('heading', { name: 'Je bent afgemeld' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Afmelden bevestigen' })).not.toBeInTheDocument();
     expect(api.count(`POST /public/unsubscribe/${TOKEN}`)).toBe(0);
+  });
+
+  it('the short SMS link /u/<token> opens the same page, about text messages, without promising booking messages', async () => {
+    const api = fakeApi({
+      [`GET /public/unsubscribe/${TOKEN}`]: () =>
+        ok({ ...page('subscribed'), channel: 'sms', addressMasked: '+31 6 ****5678' }),
+      [`POST /public/unsubscribe/${TOKEN}`]: () => ok({ ...page('unsubscribed'), channel: 'sms' }),
+    });
+    renderPublic(`/u/${TOKEN}`);
+    expect(await screen.findByRole('heading', { name: 'Afmelden voor sms' })).toBeInTheDocument();
+    expect(api.count(`POST /public/unsubscribe/${TOKEN}`)).toBe(0);
+    expect(screen.queryByText(/eigen reserveringen blijven komen/)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Afmelden bevestigen' }));
+    expect(await screen.findByText("Je krijgt geen sms'jes meer van De Gouden Lepel.")).toBeInTheDocument();
+    expect(screen.queryByText(/eigen reserveringen blijven komen/)).toBeNull();
+    expect(api.count(`POST /public/unsubscribe/${TOKEN}`)).toBe(1);
   });
 
   it('reads an unknown link as not found', async () => {

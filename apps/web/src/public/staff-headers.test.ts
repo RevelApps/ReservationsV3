@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 // FEAT-025 § 3.4 (register DR-171 f): staff scan the voucher QR with the
 // camera. The staff app's headers are the security headers with exactly one
 // difference — Permissions-Policy allows the camera for the app's own origin.
-// The public pages (/book/, /manage/, /bon/, /shop/, /unsubscribe/ and /embed/) keep camera=().
+// The public pages (/book/, /manage/, /bon/, /shop/, /unsubscribe/, /u/ and /embed/) keep camera=().
 
 const file = (name: string) => readFileSync(resolve(import.meta.dirname, '../..', name), 'utf8');
 const read = (name: string) =>
@@ -38,7 +38,7 @@ describe('staff headers', () => {
     const block = (path: string) =>
       new RegExp(`location ${path.replace(/[/.]/g, '\\$&')} \\{([^}]*)\\}`).exec(nginx)?.[1] ?? '';
     expect(block('/')).toContain('include /etc/nginx/guestit/staff-headers.conf;');
-    for (const path of ['/book/', '/embed/', '/manage/', '/bon/', '/shop/', '/unsubscribe/']) {
+    for (const path of ['/book/', '/embed/', '/manage/', '/bon/', '/shop/', '/unsubscribe/', '/u/']) {
       expect(block(path), path).not.toBe('');
       expect(block(path), path).not.toContain('staff-headers.conf');
     }

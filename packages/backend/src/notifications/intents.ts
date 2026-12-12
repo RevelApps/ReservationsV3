@@ -172,7 +172,7 @@ export class NotificationPlanner {
   }
 
   /**
-   * FEAT-026 (DR-165, O5): one campaign e-mail on the marketing stream, sent
+   * FEAT-026 (DR-165, O5): one campaign e-mail (P2: or SMS) on the marketing stream, sent
    * by the one sender as notification `marketing_campaign`, queued in the
    * caller's transaction (the campaign's batch, or a test send). The row holds
    * the masked address only; the sender checks the guest's consent again and
@@ -181,25 +181,35 @@ export class NotificationPlanner {
   async marketing(
     trx: Transaction<DB>,
     scope: IntentScope,
-    subject: { marketingRecipientId: string; language: Locale; email: string | null },
+    subject: {
+      marketingRecipientId: string;
+      language: Locale;
+      email: string | null;
+      /** P2: an SMS campaign sends to the phone, with its counted segments. */
+      channel?: 'email' | 'sms';
+      phone?: string | null;
+      segments?: number;
+    },
     now: Date,
   ): Promise<{ notificationId: string; toMasked: string | null; skipped: boolean }> {
-    const toMasked = subject.email ? maskEmail(subject.email) : null;
-    const skip = subject.email ? null : 'no_address';
+    const channel = subject.channel ?? 'email';
+    const address = channel === 'sms' ? (subject.phone ?? null) : subject.email;
+    const toMasked = address ? (channel === 'sms' ? maskPhone(address) : maskEmail(address)) : null;
+    const skip = address ? null : 'no_address';
     const id = await this.row(
       trx,
       scope,
       {
         marketingRecipientId: subject.marketingRecipientId,
         language: subject.language,
-        email: subject.email,
-        phone: null,
+        email: channel === 'email' ? subject.email : null,
+        phone: channel === 'sms' ? address : null,
       },
       'marketing_campaign',
-      'email',
+      channel,
       now,
       now,
-      { toMasked, skip },
+      { toMasked, skip, segments: channel === 'sms' && !skip ? (subject.segments ?? null) : null },
     );
     return { notificationId: id, toMasked, skipped: skip !== null };
   }
@@ -375,7 +385,7 @@ export class NotificationPlanner {
     channel: 'email' | 'sms',
     dueAt: Date,
     now: Date,
-    outcome: { toMasked: string | null; skip: string | null },
+    outcome: { toMasked: string | null; skip: string | null; segments?: number | null },
   ): Promise<string> {
     const dueNow = dueAt.getTime() <= now.getTime();
     const queued = outcome.skip === null;
@@ -396,6 +406,8 @@ export class NotificationPlanner {
         to_masked: outcome.toMasked,
         status: queued ? 'queued' : 'skipped',
         skip_reason: outcome.skip,
+        // FEAT-026 P2: a campaign SMS counts its segments when queued (the budget); the sender sets the final count.
+        segments: outcome.segments ?? null,
         due_at: dueAt,
         enqueued_at: queued && dueNow ? now : null,
         created_at: now,

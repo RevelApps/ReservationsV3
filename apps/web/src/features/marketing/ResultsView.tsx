@@ -1,5 +1,6 @@
-import type { MarketingCampaign, MarketingLeftOutReason } from '@guestit/contracts';
+import type { Locale, MarketingCampaign, MarketingLeftOutReason } from '@guestit/contracts';
 import { useTranslation } from 'react-i18next';
+import { formatMoney } from '../../lib/i18n/format';
 import { ErrorState, LoadingState } from '../../ui/States';
 import { useResults } from './queries';
 
@@ -12,16 +13,20 @@ const LEFT_OUT: Record<MarketingLeftOutReason, string> = {
   blocked: 'mkt.leftOut.blocked',
   frequency_cap: 'mkt.leftOut.frequency_cap',
   cancelled: 'mkt.leftOut.cancelled',
+  budget: 'mkt.leftOut.budget',
 };
 
 /**
  * A campaign's results (FEAT-026 § 8): sent, delivered, bounced,
  * unsubscribed and clicked, and the reservations made through its link
  * within the attribution window, with the number of different guests. Opens
- * are not tracked (O3); who was left out is counted by reason.
+ * are not tracked (O3); who was left out is counted by reason. P2 (DR-176): an
+ * SMS campaign adds its segments and cost; delivered counts only what the
+ * provider reported (with CM.com not yet: sent only), and it has no clicks.
  */
 export function ResultsView({ campaign }: { campaign: MarketingCampaign }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const locale = (i18n.resolvedLanguage ?? 'nl') as Locale;
   const results = useResults(campaign.id, campaign.status !== 'draft');
   if (campaign.status === 'draft') return <p className="sub">{t('mkt.results.notYet')}</p>;
   if (results.isPending) return <LoadingState />;
@@ -35,6 +40,8 @@ export function ResultsView({ campaign }: { campaign: MarketingCampaign }) {
     ['unsubscribed', 'mkt.results.unsubscribed', r.unsubscribed],
     ['clicked', 'mkt.results.clicked', r.clicked],
   ];
+  const sms = r.sms;
+  if (sms) tiles.splice(tiles.length - 1, 1, ['segments', 'mkt.results.segments', sms.segments]);
   const left = (Object.entries(r.leftOut) as [MarketingLeftOutReason, number][]).filter(([, n]) => n > 0);
   return (
     <div className="mkt-results">
@@ -57,14 +64,26 @@ export function ResultsView({ campaign }: { campaign: MarketingCampaign }) {
           <div className="tv mono">{r.guests}</div>
         </div>
       </div>
-      <p className="hint">{t('mkt.results.noOpens')}</p>
+      {sms ? (
+        <div className="reportgrid" style={{ marginTop: 10 }}>
+          <div className="card tile" data-result="cost">
+            <div className="tl">{t('mkt.results.cost')}</div>
+            <div className="tv mono">{formatMoney(sms.costCents, 'EUR', locale)}</div>
+            <div className="t-sm ink3">
+              {t('mkt.results.price', { price: formatMoney(sms.priceMillis / 10, 'EUR', locale) })}
+            </div>
+          </div>
+        </div>
+      ) : null}
+      <p className="hint">{t(sms ? 'mkt.results.smsNote' : 'mkt.results.noOpens')}</p>
       {left.length ? (
         <div className="edsec">
           <h3>{t('mkt.results.leftOut')}</h3>
           <ul className="mkt-leftout">
             {left.map(([reason, n]) => (
               <li key={reason}>
-                {t(LEFT_OUT[reason])}: <b className="mono">{n}</b>
+                {t(sms && reason === 'no_address' ? 'mkt.leftOut.noMobile' : LEFT_OUT[reason])}:{' '}
+                <b className="mono">{n}</b>
               </li>
             ))}
           </ul>

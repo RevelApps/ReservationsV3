@@ -6,7 +6,17 @@ import type { DB } from '../database/db.generated.ts';
 import { withTenantContext } from '../database/tenant-context.ts';
 import type { JobQueue } from '../jobs/queue.ts';
 import type { NotificationPlanner } from '../notifications/intents.ts';
-import { locationGuests, marketingSentSince, marketingSettings, parseFilters } from './audience.ts';
+import {
+  locationGuests,
+  locationSmsBudget,
+  lockSmsBudget,
+  marketingSentSince,
+  marketingSettings,
+  parseFilters,
+  smsPriceFor,
+  smsSegmentsUsed,
+} from './audience.ts';
+import { campaignSmsSegments, smsContentFor, type SmsCountContext } from './message.ts';
 import {
   classifyRecipient,
   frequencyCapReached,
@@ -14,6 +24,10 @@ import {
   inQuietHours,
   matchesFilter,
   quietHoursEnd,
+  DEFAULT_SMS_PRICE_MILLIS,
+  smsBudgetAllows,
+  smsBudgetMonthEnd,
+  smsBudgetMonthStart,
 } from './rules.ts';
 
 /**
@@ -34,7 +48,19 @@ import {
  *
  * Every step is idempotent: a repeated job finds the snapshot taken and the
  * recipients queued. A campaign never touches a reservation.
+ *
+ * P2 (DR-176): an SMS campaign takes the same steps on channel `sms` — only
+ * guests with a mobile number and marketing consent whose SMS consent is not
+ * withdrawn — and under the location's budget lock queues an SMS only while
+ * the month's marketing segments (queued or sent) plus its own stay within
+ * the location's monthly budget; the rest is left out as `budget`.
  */
+
+/** What a batch needs to count SMS segments and their cost (P2). */
+export interface CampaignSmsOptions extends SmsCountContext {
+  /** MARKETING_SMS_PRICE_MILLIS: the default price per segment. */
+  priceMillis: number;
+}
 
 const BATCH_PAUSE_MS = 60_000;
 
@@ -82,10 +108,11 @@ export async function sendCampaignBatch(
   campaignId: string,
   now: Date,
   logger: Logger,
+  sms: CampaignSmsOptions = { publicBaseUrl: '', replyCapable: true, priceMillis: DEFAULT_SMS_PRICE_MILLIS },
 ): Promise<CampaignBatchResult> {
   if (!scope.locationId) throw new Error('marketing.campaign-send needs a location scope');
   const tenant = { organisationId: scope.organisationId, locationId: scope.locationId };
-  const result = await withTenantContext(db, tenant, (trx) => batch(trx, planner, tenant, campaignId, now));
+  const result = await withTenantContext(db, tenant, (trx) => batch(trx, planner, tenant, campaignId, now, sms));
   if (result.outcome !== 'not_due') {
     logger.info('marketing campaign batch', {
       operation: 'job.marketing.campaign-send',
@@ -103,11 +130,23 @@ async function batch(
   tenant: { organisationId: string; locationId: string },
   campaignId: string,
   now: Date,
+  sms: CampaignSmsOptions,
 ): Promise<CampaignBatchResult> {
   const campaign = await trx
     .selectFrom('marketing_campaign as c')
     .innerJoin('location as l', 'l.id', 'c.location_id')
-    .select(['c.id', 'c.status', 'c.audience_id', 'c.default_language', 'c.scheduled_at', 'l.timezone'])
+    .select([
+      'c.id',
+      'c.status',
+      'c.audience_id',
+      'c.default_language',
+      'c.scheduled_at',
+      'c.channel',
+      'c.sms_content',
+      'c.sms_sender',
+      'l.timezone',
+      'l.name as restaurant',
+    ])
     .where('c.organisation_id', '=', tenant.organisationId)
     .where('c.location_id', '=', tenant.locationId)
     .where('c.id', '=', campaignId)
@@ -132,7 +171,7 @@ async function batch(
   }
   let skipped = 0;
   if (campaign.status === 'scheduled') {
-    skipped += await snapshot(trx, tenant, campaign, settings.softOptIn, now);
+    skipped += await snapshot(trx, tenant, campaign, settings.softOptIn, now, campaign.channel === 'sms' ? 'sms' : 'email');
     await trx
       .updateTable('marketing_campaign')
       .set((eb) => ({ status: 'sending', started_at: now, updated_at: now, version: eb('version', '+', 1) }))
@@ -160,11 +199,17 @@ async function batch(
       'r.basis',
       'r.language',
       'g.email',
+      'g.phone',
+      'g.first_name',
+      'g.name',
       'g.merged_into_id',
       'g.anonymised_at',
       sql<boolean | null>`(SELECT c.granted FROM consent_event c
         WHERE c.organisation_id = g.organisation_id AND c.guest_id = g.id AND c.kind = 'marketing'
         ORDER BY c.occurred_at DESC, c.id DESC LIMIT 1)`.as('granted'),
+      sql<boolean | null>`(SELECT c.granted FROM consent_event c
+        WHERE c.organisation_id = g.organisation_id AND c.guest_id = g.id AND c.kind = 'sms'
+        ORDER BY c.occurred_at DESC, c.id DESC LIMIT 1)`.as('sms_granted'),
     ])
     .where('r.location_id', '=', tenant.locationId)
     .where('r.campaign_id', '=', campaignId)
@@ -172,6 +217,9 @@ async function batch(
     .orderBy('r.id')
     .limit(settings.ratePerMinute)
     .execute();
+  const isSms = campaign.channel === 'sms';
+  // P2 (DR-176): one budget lock per location; the month's marketing segments so far, queued or sent.
+  const budget = isSms ? await smsBudgetState(trx, tenant, now, smsPriceFor(settings, sms.priceMillis)) : null;
   let queued = 0;
   for (const recipient of pending) {
     const guestId = recipient.guest_id!;
@@ -184,6 +232,10 @@ async function batch(
           : recipient.granted === false
             ? 'unsubscribed'
             : recipient.basis === 'consent' && recipient.granted !== true
+              ? 'no_consent'
+              : isSms && recipient.sms_granted === false
+                ? 'unsubscribed'
+                : isSms && recipient.basis !== 'consent'
               ? 'no_consent'
               : frequencyCapReached(sentSince.get(guestId) ?? 0, settings.frequencyCap)
                 ? 'frequency_cap'
@@ -198,10 +250,43 @@ async function batch(
       skipped += 1;
       continue;
     }
+    let segments: number | undefined;
+    if (budget) {
+      const content = smsContentFor(campaign.sms_content, recipient.language as Locale, campaign.default_language as Locale);
+      segments = content
+        ? campaignSmsSegments(
+            {
+              locale: content.language,
+              text: content.text,
+              restaurant: campaign.restaurant,
+              guest: { firstName: recipient.first_name, name: recipient.name },
+              sender: campaign.sms_sender,
+              test: false,
+            },
+            sms,
+          ).segments
+        : 1;
+      if (!smsBudgetAllows(budget.budgetCents, budget.used, segments, budget.priceMillis)) {
+        await trx
+          .updateTable('marketing_recipient')
+          .set({ status: 'skipped', skip_reason: 'budget' })
+          .where('location_id', '=', tenant.locationId)
+          .where('id', '=', recipient.id)
+          .execute();
+        skipped += 1;
+        continue;
+      }
+      budget.used += segments;
+    }
     await planner.marketing(
       trx,
       tenant,
-      { marketingRecipientId: recipient.id, language: recipient.language as Locale, email: recipient.email },
+      {
+        marketingRecipientId: recipient.id,
+        language: recipient.language as Locale,
+        email: recipient.email,
+        ...(isSms ? { channel: 'sms' as const, phone: recipient.phone, ...(segments ? { segments } : {}) } : {}),
+      },
       now,
     );
     await trx
@@ -247,6 +332,7 @@ async function snapshot(
   campaign: { id: string; audience_id: string | null; default_language: string },
   softOptIn: boolean,
   now: Date,
+  channel: 'email' | 'sms',
 ): Promise<number> {
   const audience = campaign.audience_id
     ? await trx
@@ -261,7 +347,7 @@ async function snapshot(
   let leftOut = 0;
   for (const guest of guests) {
     if (!matchesFilter(filters, guest, now)) continue;
-    const decision = classifyRecipient(guest, softOptIn, now);
+    const decision = classifyRecipient(guest, softOptIn, now, channel);
     const language = guest.language ?? (campaign.default_language as Locale);
     await trx
       .insertInto('marketing_recipient')
@@ -284,6 +370,19 @@ async function snapshot(
     if (!decision.send) leftOut += 1;
   }
   return leftOut;
+}
+
+/** The location's SMS budget for this UTC month, taken under its lock (P2; acceptance 5). */
+async function smsBudgetState(
+  trx: Transaction<DB>,
+  tenant: { organisationId: string; locationId: string },
+  now: Date,
+  priceMillis: number,
+): Promise<{ budgetCents: number; used: number; priceMillis: number }> {
+  await lockSmsBudget(trx, tenant.locationId);
+  const { budgetCents } = await locationSmsBudget(trx, tenant.locationId);
+  const used = await smsSegmentsUsed(trx, tenant.locationId, smsBudgetMonthStart(now), smsBudgetMonthEnd(now));
+  return { budgetCents, used, priceMillis };
 }
 
 async function setNext(

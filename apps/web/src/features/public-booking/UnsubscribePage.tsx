@@ -16,7 +16,10 @@ import { PublicShell } from './PublicShell';
  * button sends the same POST mail clients send for the one-click header
  * (RFC 8058). It stops the marketing messages of the whole organisation;
  * booking messages keep coming. Repeating it changes nothing. An unknown link
- * reads as not found.
+ * reads as not found. FEAT-026 P2 (DR-176): the short link /u/<token> of a
+ * campaign SMS opens the same page; it withdraws the SMS consent, which stops
+ * every text message from the organisation, so it does not promise that
+ * booking messages keep coming.
  */
 export function UnsubscribePage() {
   const { t, i18n } = useTranslation();
@@ -70,13 +73,14 @@ export function UnsubscribePage() {
     );
   const page = unsubscribe.data ?? state.data;
   const { restaurant, addressMasked } = page;
+  const sms = page.channel === 'sms';
   if (page.state === 'unsubscribed') {
     return (
       <PublicShell location={{ name: restaurant, town: '' }}>
         <div className="pub-flow pub-unsubscribe" data-state="unsubscribed">
           <h1>{t('pub.unsubscribe.title')}</h1>
-          <p role="status">{t('pub.unsubscribe.body', { restaurant })}</p>
-          <p className="pub-hint">{t('pub.unsubscribe.bookings')}</p>
+          <p role="status">{t(sms ? 'pub.unsubscribe.sms.body' : 'pub.unsubscribe.body', { restaurant })}</p>
+          {sms ? null : <p className="pub-hint">{t('pub.unsubscribe.bookings')}</p>}
           <p className="pub-hint">{t('pub.unsubscribe.again', { restaurant })}</p>
         </div>
       </PublicShell>
@@ -85,15 +89,15 @@ export function UnsubscribePage() {
   return (
     <PublicShell location={{ name: restaurant, town: '' }}>
       <div className="pub-flow pub-unsubscribe" data-state="subscribed">
-        <h1>{t('pub.unsubscribe.confirm.title')}</h1>
-        <p>{t('pub.unsubscribe.confirm.body', { restaurant })}</p>
+        <h1>{t(sms ? 'pub.unsubscribe.sms.confirmTitle' : 'pub.unsubscribe.confirm.title')}</h1>
+        <p>{t(sms ? 'pub.unsubscribe.sms.confirmBody' : 'pub.unsubscribe.confirm.body', { restaurant })}</p>
         {addressMasked && (
           <p className="pub-hint">{t('pub.unsubscribe.confirm.address', { address: addressMasked })}</p>
         )}
         <button type="button" className="pub-cta" disabled={unsubscribe.isPending} onClick={() => unsubscribe.mutate()}>
           {unsubscribe.isPending ? t('pub.unsubscribe.working') : t('pub.unsubscribe.confirm.button')}
         </button>
-        <p className="pub-hint">{t('pub.unsubscribe.bookings')}</p>
+        {sms ? null : <p className="pub-hint">{t('pub.unsubscribe.bookings')}</p>}
       </div>
     </PublicShell>
   );

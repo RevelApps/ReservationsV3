@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { Locale, SUPPORTED_LOCALES } from '../common/locale.ts';
+import { isMobileNumber, SMS_LIMITS, SMS_SENDER_PATTERN } from './sms.ts';
 
 /**
  * Marketing campaigns (FEAT-026 P1; registers DR-165, DR-166, DR-175). A
@@ -27,6 +28,10 @@ export const MARKETING_LIMITS = {
   maxFrequencyDays: 90,
   maxAttributionDays: 60,
 } as const;
+
+/** FEAT-026 P2 (DR-176): a campaign is one e-mail or one SMS. */
+export const MarketingChannel = z.enum(['email', 'sms']);
+export type MarketingChannel = z.infer<typeof MarketingChannel>;
 
 /** The default sender (DR-175): Guestit's own address, no-reply; MARKETING_FROM_ADDRESS overrides it. */
 export const DEFAULT_MARKETING_FROM_ADDRESS = 'book@guestit.nl';
@@ -86,7 +91,11 @@ export const ArchiveMarketingAudienceRequest = z.strictObject({ version: z.int()
 export type ArchiveMarketingAudienceRequest = z.infer<typeof ArchiveMarketingAudienceRequest>;
 
 /** The live count of a filter (POST /marketing/audiences/preview); changes nothing. */
-export const MarketingAudiencePreviewRequest = z.strictObject({ filters: MarketingAudienceFilters });
+export const MarketingAudiencePreviewRequest = z.strictObject({
+  filters: MarketingAudienceFilters,
+  /** P2: SMS counts guests with a mobile number whose SMS consent is not withdrawn; soft opt-in never applies. */
+  channel: MarketingChannel.default('email'),
+});
 export type MarketingAudiencePreviewRequest = z.infer<typeof MarketingAudiencePreviewRequest>;
 
 /** Why a guest who matches the filter does not get the e-mail (FEAT-026 § 3). */
@@ -99,6 +108,8 @@ export const MarketingLeftOutReason = z.enum([
   'blocked',
   'frequency_cap',
   'cancelled',
+  /** P2 (DR-176): the location's monthly SMS budget was used up while sending. */
+  'budget',
 ]);
 export type MarketingLeftOutReason = z.infer<typeof MarketingLeftOutReason>;
 
@@ -145,6 +156,29 @@ export type MarketingContentByLanguage = z.infer<typeof MarketingContentByLangua
 /** The placeholders a text may use; any other `{name}` is shown as typed. */
 export const MARKETING_PLACEHOLDERS = ['firstname', 'restaurant', 'location'] as const;
 
+/** P2 (DR-176): one language of an SMS — plain text; the opt-out line is added by the server and counted. */
+export const MarketingSmsText = z.strictObject({ text: z.string().trim().min(1).max(SMS_LIMITS.text) });
+export type MarketingSmsText = z.infer<typeof MarketingSmsText>;
+
+export const MarketingSmsContentByLanguage = z.strictObject({
+  nl: MarketingSmsText.optional(),
+  en: MarketingSmsText.optional(),
+  de: MarketingSmsText.optional(),
+  fr: MarketingSmsText.optional(),
+});
+export type MarketingSmsContentByLanguage = z.infer<typeof MarketingSmsContentByLanguage>;
+
+/**
+ * The SMS of a campaign: the alphanumeric sender name (1-11 letters, digits or
+ * spaces, at least one letter), or null for Guestit's shared reply-capable
+ * number — then a STOP reply also unsubscribes (DR-166) — and the text per language.
+ */
+export const MarketingSms = z.strictObject({
+  sender: z.string().trim().regex(SMS_SENDER_PATTERN, 'MARKETING_SMS_SENDER').nullable(),
+  content: MarketingSmsContentByLanguage,
+});
+export type MarketingSms = z.infer<typeof MarketingSms>;
+
 /**
  * Where the button leads (FEAT-026 § 5): always the booking page with
  * `?ref=campaign`; optionally with an offer, a Booking Experience or the gift
@@ -174,10 +208,13 @@ export const MarketingCampaign = z.object({
   id: z.uuid(),
   name: z.string(),
   status: MarketingCampaignStatus,
-  channel: z.literal('email'),
+  channel: MarketingChannel,
   audienceId: z.uuid().nullable(),
   defaultLanguage: Locale,
+  /** The e-mail per language (channel `email`; empty for an SMS). */
   content: MarketingContentByLanguage,
+  /** The SMS (channel `sms`; null for an e-mail). */
+  sms: MarketingSms.nullable(),
   imageAssetId: z.uuid().nullable(),
   cta: MarketingCta,
   scheduledAt: Instant.nullable(),
@@ -196,7 +233,9 @@ export const MarketingCampaignSummary = z.object({
   id: z.uuid(),
   name: z.string(),
   status: MarketingCampaignStatus,
+  channel: MarketingChannel,
   audienceName: z.string().nullable(),
+  /** The e-mail's subject, or the start of the SMS text. */
   subject: z.string().nullable(),
   scheduledAt: Instant.nullable(),
   finishedAt: Instant.nullable(),
@@ -211,16 +250,27 @@ export type MarketingCampaignList = z.infer<typeof MarketingCampaignList>;
 
 const campaignFields = {
   name: z.string().trim().min(1).max(MARKETING_LIMITS.name),
+  /** P2: e-mail (the default, as in P1) or SMS; fixed once the campaign exists. */
+  channel: MarketingChannel.default('email'),
   /** null = every guest of the location who may be mailed. */
   audienceId: z.uuid().nullable(),
   defaultLanguage: Locale,
   content: MarketingContentByLanguage,
+  sms: MarketingSms.nullable().default(null),
   imageAssetId: z.uuid().nullable(),
   cta: MarketingCta,
 };
 
-const hasDefaultText = (body: { defaultLanguage: Locale; content: MarketingContentByLanguage }) =>
-  body.content[body.defaultLanguage] !== undefined;
+/** An e-mail needs its text in the default language; an SMS needs its SMS text there (and no image). */
+const hasDefaultText = (body: {
+  channel: MarketingChannel;
+  defaultLanguage: Locale;
+  content: MarketingContentByLanguage;
+  sms: MarketingSms | null;
+}) =>
+  body.channel === 'email'
+    ? body.content[body.defaultLanguage] !== undefined && body.sms === null
+    : body.sms !== null && body.sms.content[body.defaultLanguage] !== undefined;
 const defaultTextIssue = { path: ['content'], message: 'MARKETING_DEFAULT_LANGUAGE_MISSING' };
 
 export const CreateMarketingCampaignRequest = z.strictObject(campaignFields).refine(hasDefaultText, defaultTextIssue);
@@ -231,8 +281,24 @@ export const UpdateMarketingCampaignRequest = z
   .refine(hasDefaultText, defaultTextIssue);
 export type UpdateMarketingCampaignRequest = z.infer<typeof UpdateMarketingCampaignRequest>;
 
-/** A test of one language to the signed-in staff member's own address, through the one sender. */
+/** A mobile number in international form (+ and 8-15 digits; a Dutch one +316…); spaces and dashes are removed. */
+export const MobileNumber = z
+  .string()
+  .trim()
+  .transform((value) => value.replace(/[\s-]/g, ''))
+  .pipe(z.string().refine(isMobileNumber, 'MARKETING_MOBILE_INVALID'));
+
+/**
+ * A test of one language to the signed-in staff member's own address, through
+ * the one sender. P2: an SMS test goes only to the staff member's own mobile
+ * number saved on their account (PUT …/marketing/sms/test-number), never to a
+ * number in the request (DR-176).
+ */
 export const MarketingTestRequest = z.strictObject({ language: Locale });
+
+/** P2 (DR-176): the signed-in staff member's own mobile number for SMS tests; null removes it. */
+export const UpdateMarketingTestNumberRequest = z.strictObject({ phone: MobileNumber.nullable() });
+export type UpdateMarketingTestNumberRequest = z.infer<typeof UpdateMarketingTestNumberRequest>;
 export type MarketingTestRequest = z.infer<typeof MarketingTestRequest>;
 
 export const MarketingTestQueued = z.object({
@@ -282,13 +348,29 @@ export const MarketingSender = z.object({
 });
 export type MarketingSender = z.infer<typeof MarketingSender>;
 
+/** P2: the SMS as a guest gets it, with the opt-out line, and how it is counted. */
+export const MarketingSmsPreview = z.object({
+  text: z.string(),
+  /** The sender the phone shows: the campaign's name, or the shared number (null = the provider's default). */
+  sender: z.string().nullable(),
+  /** Whether a STOP reply works (sent from the shared reply-capable number). */
+  stopReply: z.boolean(),
+  encoding: z.enum(['gsm7', 'ucs2']),
+  characters: z.int(),
+  segments: z.int(),
+});
+export type MarketingSmsPreview = z.infer<typeof MarketingSmsPreview>;
+
 export const MarketingPreview = z.object({
   language: Locale,
+  channel: MarketingChannel,
+  /** E-mail only (empty for an SMS). */
   subject: z.string(),
   previewText: z.string().nullable(),
   html: z.string(),
   text: z.string(),
   sender: MarketingSender,
+  sms: MarketingSmsPreview.nullable(),
 });
 export type MarketingPreview = z.infer<typeof MarketingPreview>;
 
@@ -310,6 +392,8 @@ export const MarketingResults = z.object({
   /** Opens are counted only while open tracking is on (O3: off); null = not tracked. */
   opened: z.int().nullable(),
   leftOut: z.record(MarketingLeftOutReason, z.int()),
+  /** P2: an SMS campaign's billable segments (test sends excluded) and their cost; null for an e-mail. */
+  sms: z.object({ segments: z.int(), costCents: z.int(), priceMillis: z.int() }).nullable(),
 });
 export type MarketingResults = z.infer<typeof MarketingResults>;
 
@@ -381,6 +465,47 @@ export const UpdateMarketingSettingsRequest = z
   .refine((body) => body.quietStart !== body.quietEnd, { path: ['quietEnd'], message: 'MARKETING_QUIET_EMPTY' });
 export type UpdateMarketingSettingsRequest = z.infer<typeof UpdateMarketingSettingsRequest>;
 
+// ── SMS budget and pricing of a location (P2; DR-166, DR-176) ──────────────
+
+/** The highest monthly SMS budget a location may set: € 10,000. */
+export const MARKETING_SMS_MAX_BUDGET_CENTS = 1_000_000;
+
+export const MarketingSmsSettings = z.object({
+  /** Whether an SMS provider is configured; false: SMS campaigns and tests cannot be sent (409). */
+  available: z.boolean(),
+  /** Whether campaigns without a sender name go out from the shared reply-capable number (STOP works). */
+  stopReply: z.boolean(),
+  /** The monthly cap of this location's marketing SMS, in cents; 0 = no SMS campaigns (the default). */
+  budgetCents: z.int(),
+  /** The price of one segment in thousandths of a euro (configuration per organisation, else the default). */
+  priceMillis: z.int(),
+  /** The current budget month (UTC, as the usage ledger), e.g. 2026-12. */
+  month: z.string(),
+  /** Marketing segments queued or sent at this location this month, tests included. */
+  usedSegments: z.int(),
+  usedCents: z.int(),
+  /** Segments of SMS campaigns scheduled this month that have not started yet (their estimate). */
+  reservedSegments: z.int(),
+  reservedCents: z.int(),
+  /** The location's name: an SMS from the shared number starts with it (the composer counts it). */
+  restaurant: z.string(),
+  /** The opt-out line per language as it is added to an SMS from the shared number, with a link of the real length. */
+  optOutLines: z.record(Locale, z.string()),
+  /** The same with a sender name (no STOP: a name cannot receive replies). */
+  optOutLinesNamed: z.record(Locale, z.string()),
+  /** The signed-in user's own mobile number for test SMS, masked; null = not saved yet. */
+  testNumberMasked: z.string().nullable(),
+  /** 0 = never saved (the default budget 0). */
+  version: z.int(),
+});
+export type MarketingSmsSettings = z.infer<typeof MarketingSmsSettings>;
+
+export const UpdateMarketingSmsSettingsRequest = z.strictObject({
+  budgetCents: z.int().min(0).max(MARKETING_SMS_MAX_BUDGET_CENTS),
+  version: z.int().min(0),
+});
+export type UpdateMarketingSmsSettingsRequest = z.infer<typeof UpdateMarketingSmsSettingsRequest>;
+
 // ── Public unsubscribe (RFC 8058) ───────────────────────────────────────────
 
 /**
@@ -393,6 +518,12 @@ export const PublicUnsubscribe = z.object({
   restaurant: z.string(),
   /** The address the message went to, masked (`j***@e***.nl`); null for a test to staff or an erased guest. */
   addressMasked: z.string().nullable(),
+  /**
+   * P2: the channel of the message the link came from. An SMS opt-out link
+   * withdraws SMS consent (the same as a STOP reply); an e-mail link withdraws
+   * marketing consent (DR-176).
+   */
+  channel: MarketingChannel,
   language: Locale,
   /** The guest's current state for this organisation's marketing e-mail. */
   state: z.enum(['subscribed', 'unsubscribed']),

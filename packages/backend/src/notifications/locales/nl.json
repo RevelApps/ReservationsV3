@@ -53,6 +53,8 @@
   "marketing": {
     "footer": "Je ontvangt deze e-mail van {restaurant} omdat je hebt aangegeven nieuws en aanbiedingen te willen ontvangen.",
     "unsubscribe": "Afmelden",
-    "test": "Testbericht: zo ziet je campagne eruit."
+    "test": "Testbericht: zo ziet je campagne eruit.",
+    "smsOptOut": "Afmelden: {link}",
+    "smsOptOutStop": "Afmelden: {link} of antwoord STOP"
   }
 }

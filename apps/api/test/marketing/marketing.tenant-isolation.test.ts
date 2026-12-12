@@ -1,5 +1,5 @@
 import type { INestApplication } from '@nestjs/common';
-import { MarketingAudiencePreview, MarketingCampaignList } from '@guestit/contracts';
+import { MarketingAudiencePreview, MarketingCampaignList, MarketingSmsSettings } from '@guestit/contracts';
 import { Client } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { idempotency } from '../support/authz';
@@ -13,7 +13,9 @@ import { createCampaign, type MarketingRestaurant, seedGuest } from './marketing
 //     reading and for every change;
 //   - another location of the same organisation does not see this location's
 //     campaigns, nor count its guests;
-//   - row-level security alone hides the other organisation's rows.
+//   - row-level security alone hides the other organisation's rows;
+//   - P2: the SMS budget and the test number route are 404 across
+//     organisations, and a budget belongs to one location.
 
 let tdb: TestDatabase;
 let app: INestApplication;
@@ -87,6 +89,42 @@ describe('marketing across tenants (FEAT-026)', () => {
     expect(put.status).toBe(404);
   });
 
+  it('another organisation gets 404 for the SMS budget, its change and the test number (P2)', async () => {
+    const foreign = `/orgs/${a.scope.organisationId}/locations/${a.scope.locationId}/marketing/sms`;
+    expect((await b.admin.send('get', foreign)).status).toBe(404);
+    const put = await b.admin.send('put', foreign, { budgetCents: 100000, version: 0 }, { headers: idempotency() });
+    expect(put.status).toBe(404);
+    const number = await b.admin.send(
+      'put',
+      `${foreign}/test-number`,
+      { phone: '+31612345678' },
+      {
+        headers: idempotency(),
+      },
+    );
+    expect(number.status).toBe(404);
+    const rows = await owner.query<{ n: number }>(
+      'SELECT count(*)::int AS n FROM marketing_location_settings WHERE location_id = $1',
+      [a.scope.locationId],
+    );
+    expect(rows.rows[0]).toEqual({ n: 0 });
+  });
+
+  it('a budget of one location is not the budget of another location of the same organisation (P2)', async () => {
+    const saved = await a.admin.send(
+      'put',
+      a.path('/marketing/sms'),
+      { budgetCents: 1500, version: 0 },
+      {
+        headers: idempotency(),
+      },
+    );
+    expect(saved.status, JSON.stringify(saved.body)).toBe(200);
+    const other = MarketingSmsSettings.parse((await a.admin.send('get', a.path('/marketing/sms', secondA))).body);
+    expect(other.budgetCents).toBe(0);
+    expect(other.version).toBe(0);
+  });
+
   it('another location of the same organisation neither sees the campaign nor counts its guests', async () => {
     const campaign = await createCampaign(a);
     expect((await a.admin.send('get', a.path(`/marketing/campaigns/${campaign.id}`, secondA))).status).toBe(404);
@@ -113,7 +151,13 @@ describe('marketing across tenants (FEAT-026)', () => {
       await app_.query('BEGIN');
       await app_.query(`SELECT set_config('app.organisation_id', $1, true)`, [b.scope.organisationId]);
       await app_.query(`SELECT set_config('app.location_id', $1, true)`, [b.scope.locationId]);
-      for (const table of ['marketing_campaign', 'marketing_recipient', 'marketing_audience', 'marketing_settings']) {
+      for (const table of [
+        'marketing_campaign',
+        'marketing_recipient',
+        'marketing_audience',
+        'marketing_settings',
+        'marketing_location_settings',
+      ]) {
         const rows = await app_.query(`SELECT count(*)::int AS n FROM ${table} WHERE organisation_id = $1`, [
           a.scope.organisationId,
         ]);

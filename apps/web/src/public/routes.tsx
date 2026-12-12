@@ -22,5 +22,7 @@ export const publicRoutes: RouteObject[] = [
   { path: '/shop/:slug/order/:token', element: <ShopOrderPage /> },
   // FEAT-026 (DR-166; DR-175 i): the unsubscribe link of every campaign message; the guest confirms with a button.
   { path: '/unsubscribe/:token', element: <UnsubscribePage /> },
+  // FEAT-026 P2 (DR-176): the short opt-out link of a campaign SMS; the same page, the same confirm button.
+  { path: '/u/:token', element: <UnsubscribePage /> },
   { path: '*', element: <PublicNotFound /> },
 ];

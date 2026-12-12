@@ -4634,7 +4634,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Sends one language to the signed-in staff member’s own address through the one notification path, subject prefixed [TEST] (marketing.edit). Never counted in the results. Audited marketingcampaign.test. */
+        /** Sends one language to the signed-in staff member’s own address through the one notification path, subject prefixed [TEST] (marketing.edit). Never counted in the results. Audited marketingcampaign.test. An SMS campaign (FEAT-026 P2) goes only to the staff member’s own saved mobile number, at most 5 per staff member per day, and counts against the location’s SMS budget. */
         post: operations["testMarketingCampaign"];
         delete?: never;
         options?: never;
@@ -4772,6 +4772,41 @@ export interface paths {
         /** The organisation’s marketing settings as the composer shows them at this location: the sender with the location’s name and its warning (marketing.read). */
         get: operations["getLocationMarketingSettings"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/locations/{locationId}/marketing/sms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The location’s SMS marketing: whether SMS can be sent, the monthly budget (UTC month), the price per segment, the segments and cost used and reserved this month, the opt-out line per language, and the signed-in staff member’s own test number, masked (marketing.read). */
+        get: operations["getMarketingSms"];
+        /** Sets the location’s monthly SMS budget in cents (marketing.settings), version-checked (0 for the first save). 0 = no SMS campaigns. Audited marketing_location_settings.update. */
+        put: operations["updateMarketingSmsBudget"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/locations/{locationId}/marketing/sms/test-number": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Saves (or with null removes) the signed-in staff member’s own mobile number, the only number an SMS campaign test goes to (marketing.edit). Audited user.mobile_phone.update (masked). */
+        put: operations["updateMarketingTestNumber"];
         post?: never;
         delete?: never;
         options?: never;
@@ -12758,6 +12793,8 @@ export interface components {
                 locationName: string;
                 messages: number;
                 segments: number;
+                marketingMessages: number;
+                marketingSegments: number;
                 closedAt: string | null;
             }[];
             totals: {
@@ -13626,6 +13663,11 @@ export interface components {
                 languages?: ("nl" | "en" | "de" | "fr")[];
                 tags?: string[];
             };
+            /**
+             * @default email
+             * @enum {string}
+             */
+            channel: "email" | "sms";
         };
         MarketingAudiencePreview: {
             matched: number;
@@ -13671,8 +13713,8 @@ export interface components {
             name: string;
             /** @enum {string} */
             status: "draft" | "awaiting_approval" | "scheduled" | "sending" | "sent" | "cancelled";
-            /** @constant */
-            channel: "email";
+            /** @enum {string} */
+            channel: "email" | "sms";
             audienceId: string | null;
             /** @enum {string} */
             defaultLanguage: "nl" | "en" | "de" | "fr";
@@ -13706,6 +13748,23 @@ export interface components {
                     buttonLabel: string;
                 };
             };
+            sms: {
+                sender: string | null;
+                content: {
+                    nl?: {
+                        text: string;
+                    };
+                    en?: {
+                        text: string;
+                    };
+                    de?: {
+                        text: string;
+                    };
+                    fr?: {
+                        text: string;
+                    };
+                };
+            } | null;
             imageAssetId: string | null;
             cta: {
                 /** @constant */
@@ -13744,6 +13803,8 @@ export interface components {
             name: string;
             /** @enum {string} */
             status: "draft" | "awaiting_approval" | "scheduled" | "sending" | "sent" | "cancelled";
+            /** @enum {string} */
+            channel: "email" | "sms";
             audienceName: string | null;
             subject: string | null;
             scheduledAt: string | null;
@@ -13759,6 +13820,8 @@ export interface components {
                 name: string;
                 /** @enum {string} */
                 status: "draft" | "awaiting_approval" | "scheduled" | "sending" | "sent" | "cancelled";
+                /** @enum {string} */
+                channel: "email" | "sms";
                 audienceName: string | null;
                 subject: string | null;
                 scheduledAt: string | null;
@@ -13770,6 +13833,11 @@ export interface components {
         };
         CreateMarketingCampaignRequest: {
             name: string;
+            /**
+             * @default email
+             * @enum {string}
+             */
+            channel: "email" | "sms";
             audienceId: string | null;
             /** @enum {string} */
             defaultLanguage: "nl" | "en" | "de" | "fr";
@@ -13803,6 +13871,24 @@ export interface components {
                     buttonLabel: string;
                 };
             };
+            /** @default null */
+            sms: {
+                sender: string | null;
+                content: {
+                    nl?: {
+                        text: string;
+                    };
+                    en?: {
+                        text: string;
+                    };
+                    de?: {
+                        text: string;
+                    };
+                    fr?: {
+                        text: string;
+                    };
+                };
+            } | null;
             imageAssetId: string | null;
             cta: {
                 /** @constant */
@@ -13826,6 +13912,11 @@ export interface components {
         };
         UpdateMarketingCampaignRequest: {
             name: string;
+            /**
+             * @default email
+             * @enum {string}
+             */
+            channel: "email" | "sms";
             audienceId: string | null;
             /** @enum {string} */
             defaultLanguage: "nl" | "en" | "de" | "fr";
@@ -13859,6 +13950,24 @@ export interface components {
                     buttonLabel: string;
                 };
             };
+            /** @default null */
+            sms: {
+                sender: string | null;
+                content: {
+                    nl?: {
+                        text: string;
+                    };
+                    en?: {
+                        text: string;
+                    };
+                    de?: {
+                        text: string;
+                    };
+                    fr?: {
+                        text: string;
+                    };
+                };
+            } | null;
             imageAssetId: string | null;
             cta: {
                 /** @constant */
@@ -13921,6 +14030,8 @@ export interface components {
         MarketingPreview: {
             /** @enum {string} */
             language: "nl" | "en" | "de" | "fr";
+            /** @enum {string} */
+            channel: "email" | "sms";
             subject: string;
             previewText: string | null;
             html: string;
@@ -13934,6 +14045,15 @@ export interface components {
                 /** @enum {string} */
                 warning: "no_reply" | "replies_to" | "none";
             };
+            sms: {
+                text: string;
+                sender: string | null;
+                stopReply: boolean;
+                /** @enum {string} */
+                encoding: "gsm7" | "ucs2";
+                characters: number;
+                segments: number;
+            } | null;
         };
         MarketingResults: {
             recipients: number;
@@ -13951,6 +14071,11 @@ export interface components {
             leftOut: {
                 [key: string]: number;
             };
+            sms: {
+                segments: number;
+                costCents: number;
+                priceMillis: number;
+            } | null;
         };
         MarketingDnsRecord: {
             /** @enum {string} */
@@ -14020,9 +14145,67 @@ export interface components {
             restaurant: string;
             addressMasked: string | null;
             /** @enum {string} */
+            channel: "email" | "sms";
+            /** @enum {string} */
             language: "nl" | "en" | "de" | "fr";
             /** @enum {string} */
             state: "subscribed" | "unsubscribed";
+        };
+        MarketingSmsText: {
+            text: string;
+        };
+        MarketingSms: {
+            sender: string | null;
+            content: {
+                nl?: {
+                    text: string;
+                };
+                en?: {
+                    text: string;
+                };
+                de?: {
+                    text: string;
+                };
+                fr?: {
+                    text: string;
+                };
+            };
+        };
+        MarketingSmsPreview: {
+            text: string;
+            sender: string | null;
+            stopReply: boolean;
+            /** @enum {string} */
+            encoding: "gsm7" | "ucs2";
+            characters: number;
+            segments: number;
+        };
+        MarketingSmsSettings: {
+            available: boolean;
+            stopReply: boolean;
+            budgetCents: number;
+            priceMillis: number;
+            month: string;
+            usedSegments: number;
+            usedCents: number;
+            reservedSegments: number;
+            reservedCents: number;
+            restaurant: string;
+            optOutLines: {
+                [key: string]: string;
+            };
+            optOutLinesNamed: {
+                [key: string]: string;
+            };
+            testNumberMasked: string | null;
+            version: number;
+        };
+        UpdateMarketingSmsSettingsRequest: {
+            budgetCents: number;
+            version: number;
+        };
+        UpdateMarketingTestNumberRequest: {
+            phone: string | null;
         };
     };
     responses: never;
@@ -39663,7 +39846,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description MARKETING_CAMPAIGN_NOT_DRAFT (cancelled), IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS */
+            /** @description MARKETING_CAMPAIGN_NOT_DRAFT (cancelled), MARKETING_SMS_UNAVAILABLE, MARKETING_SMS_NO_TEST_NUMBER, MARKETING_SMS_BUDGET_EXCEEDED (what is left: GET …/marketing/sms), IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS */
             409: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
@@ -39675,6 +39858,16 @@ export interface operations {
             };
             /** @description VALIDATION_FAILED, MARKETING_LANGUAGE_MISSING */
             422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description MARKETING_SMS_TEST_LIMIT (5 SMS tests per staff member per day) */
+            429: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
                     [name: string]: unknown;
@@ -39757,7 +39950,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description STALE_VERSION, MARKETING_CAMPAIGN_NOT_DRAFT (only a draft changes or is sent), IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS */
+            /** @description STALE_VERSION, MARKETING_CAMPAIGN_NOT_DRAFT (only a draft changes or is sent), MARKETING_SMS_UNAVAILABLE, MARKETING_SMS_BUDGET_EXCEEDED (an SMS campaign that does not fit the location’s monthly SMS budget; what is left: GET …/marketing/sms), IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS */
             409: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
@@ -39767,7 +39960,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description VALIDATION_FAILED, nonexistent-local-time, ambiguous-local-time (with the two occurrences), MARKETING_TIME_PAST */
+            /** @description VALIDATION_FAILED, nonexistent-local-time, ambiguous-local-time (with the two occurrences), MARKETING_TIME_PAST, MARKETING_SMS_TOO_LONG (more than 8 segments with the opt-out line) */
             422: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
@@ -39851,7 +40044,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description STALE_VERSION, MARKETING_NOT_AWAITING_APPROVAL, IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS */
+            /** @description STALE_VERSION, MARKETING_NOT_AWAITING_APPROVAL, MARKETING_SMS_UNAVAILABLE, MARKETING_SMS_BUDGET_EXCEEDED (checked again on approval), IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS */
             409: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
@@ -40390,6 +40583,246 @@ export interface operations {
             };
             /** @description Location, audience or campaign outside the caller’s scope, or unknown (NOT_FOUND) */
             404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    getMarketingSms: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orgId: components["parameters"]["OrgId"];
+                locationId: components["parameters"]["LocationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The SMS settings */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MarketingSmsSettings"];
+                };
+            };
+            /** @description No valid session (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description In scope, but without marketing.read (FORBIDDEN) */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Location, audience or campaign outside the caller’s scope, or unknown (NOT_FOUND) */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    updateMarketingSmsBudget: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every mutation (400 IDEMPOTENCY_KEY_REQUIRED without it). Since block B15 the first successful answer is stored for 24 hours per caller and key and replayed (header Idempotent-Replayed: true); the same key with another request is 409 IDEMPOTENCY_MISMATCH, a repeat while the first runs 409 IDEMPOTENCY_IN_PROGRESS. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /** @description CSRF token of the session (from the last SessionResponse or the __Host-guestit_csrf cookie). 403 CSRF_INVALID without it. */
+                "X-CSRF-Token": components["parameters"]["CsrfToken"];
+            };
+            path: {
+                orgId: components["parameters"]["OrgId"];
+                locationId: components["parameters"]["LocationId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateMarketingSmsSettingsRequest"];
+            };
+        };
+        responses: {
+            /** @description The SMS settings */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MarketingSmsSettings"];
+                };
+            };
+            /** @description Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED) */
+            400: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description No valid session (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description FORBIDDEN (without marketing.settings), CSRF_INVALID or TRIAL_READ_ONLY */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Location, audience or campaign outside the caller’s scope, or unknown (NOT_FOUND) */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description STALE_VERSION, IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS */
+            409: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description VALIDATION_FAILED */
+            422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    updateMarketingTestNumber: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every mutation (400 IDEMPOTENCY_KEY_REQUIRED without it). Since block B15 the first successful answer is stored for 24 hours per caller and key and replayed (header Idempotent-Replayed: true); the same key with another request is 409 IDEMPOTENCY_MISMATCH, a repeat while the first runs 409 IDEMPOTENCY_IN_PROGRESS. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /** @description CSRF token of the session (from the last SessionResponse or the __Host-guestit_csrf cookie). 403 CSRF_INVALID without it. */
+                "X-CSRF-Token": components["parameters"]["CsrfToken"];
+            };
+            path: {
+                orgId: components["parameters"]["OrgId"];
+                locationId: components["parameters"]["LocationId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateMarketingTestNumberRequest"];
+            };
+        };
+        responses: {
+            /** @description The SMS settings */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MarketingSmsSettings"];
+                };
+            };
+            /** @description Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED) */
+            400: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description No valid session (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description FORBIDDEN (without marketing.edit), CSRF_INVALID or TRIAL_READ_ONLY */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Location, audience or campaign outside the caller’s scope, or unknown (NOT_FOUND) */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description STALE_VERSION, IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS */
+            409: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description VALIDATION_FAILED, MARKETING_MOBILE_INVALID */
+            422: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
                     [name: string]: unknown;

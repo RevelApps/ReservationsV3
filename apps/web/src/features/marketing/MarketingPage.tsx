@@ -12,13 +12,15 @@ import { AudiencePanel } from './AudiencePanel';
 import { CampaignPanel } from './CampaignPanel';
 import { STATUS_LABEL, STATUS_PILL, useAudiences, useCampaigns } from './queries';
 import { SenderWarning } from './SenderWarning';
+import { SmsBudgetPanel } from './SmsFields';
 
-type Tab = 'campaigns' | 'audiences' | 'automations';
+type Tab = 'campaigns' | 'audiences' | 'sms' | 'automations';
 type Open = { kind: 'campaign'; id: string | null } | { kind: 'audience'; audience: MarketingAudience | null } | null;
 
 const TAB_LABEL: Record<Tab, string> = {
   campaigns: 'mkt.tabs.campaigns',
   audiences: 'mkt.tabs.audiences',
+  sms: 'mkt.tabs.sms',
   automations: 'mkt.tabs.automations',
 };
 
@@ -26,7 +28,8 @@ const TAB_LABEL: Record<Tab, string> = {
  * `/l/:locationId/marketing` (FEAT-026 P1): the Marketing menu, with
  * Campaigns as the first tab, then Audiences, and Automations, which arrive
  * with P3. A campaign or audience opens in the side panel. The server decides
- * every permission, every count and who may be mailed.
+ * every permission, every count and who may be mailed. P2 (DR-176): the SMS
+ * tab shows the location's monthly SMS budget and what is used of it.
  */
 export function MarketingPage() {
   const { t, i18n } = useTranslation();
@@ -51,7 +54,7 @@ export function MarketingPage() {
           <h1>{t('mkt.title')}</h1>
           <p className="sub">{t('mkt.sub')}</p>
         </div>
-        {mayEdit && tab !== 'automations' ? (
+        {mayEdit && (tab === 'campaigns' || tab === 'audiences') ? (
           <div className="rowflex">
             <button
               type="button"
@@ -114,7 +117,10 @@ export function MarketingPage() {
                         <td>
                           <button type="button" className="rowlink" aria-pressed={on} onClick={show}>
                             <b>{c.name}</b>
-                          </button>
+                          </button>{' '}
+                          <span className="pill neu" data-channel={c.channel}>
+                            {t(c.channel === 'sms' ? 'mkt.channel.sms' : 'mkt.channel.email')}
+                          </span>
                           {c.subject ? <div className="t-sm ink3">{c.subject}</div> : null}
                         </td>
                         <td className="ink2" onClick={show}>
@@ -175,6 +181,8 @@ export function MarketingPage() {
             </table>
           </div>
         )
+      ) : tab === 'sms' ? (
+        <SmsBudgetPanel />
       ) : (
         <EmptyState title={t('mkt.automations.title')} icon={<Icon name="spark" />}>
           {t('mkt.automations.body')}

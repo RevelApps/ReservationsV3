@@ -3,7 +3,8 @@
  * (the Christmas menu), a scheduled campaign and a sent one with results, two
  * audiences, and the organisation's sender settings with the no-reply warning
  * (DR-175). Nothing is sent: a test send, sending and Verify only change the
- * made-up state of this browser tab.
+ * made-up state of this browser tab. P2 (DR-176): an SMS draft, the location's
+ * monthly SMS budget and the short opt-out link /u/<token>.
  */
 import {
   MarketingAudience,
@@ -11,6 +12,7 @@ import {
   MarketingAudiencePreview,
   type MarketingAudienceFilters,
   MarketingCampaign,
+  type MarketingChannel,
   MarketingCampaignList,
   type MarketingCampaignStatus,
   type MarketingContentByLanguage,
@@ -19,8 +21,13 @@ import {
   MarketingResults,
   type MarketingSender,
   MarketingSettings,
+  type MarketingSms,
+  MarketingSmsSettings,
   MarketingTestQueued,
   PublicUnsubscribe,
+  smsCostCents,
+  smsCount,
+  SUPPORTED_LOCALES,
 } from '@guestit/contracts';
 import { error, ok, route, SEG, type Route } from '../router';
 import { persisted } from '../store';
@@ -33,15 +40,20 @@ const ORG_SCOPE = `/orgs/${SEG}/marketing`;
 export const CAMPAIGN_KERST = demoId(0xc0, 1);
 export const CAMPAIGN_VALENTIJN = demoId(0xc0, 2);
 export const CAMPAIGN_NAJAAR = demoId(0xc0, 3);
+export const CAMPAIGN_SMS = demoId(0xc0, 4);
 const AUDIENCE_VAST = demoId(0xc1, 1);
 const AUDIENCE_SLAPERS = demoId(0xc1, 2);
 /** The token of the unsubscribe link in the preview's made-up e-mail. */
 export const DEMO_UNSUBSCRIBE_TOKEN = 'DemoAfmeldToken0123456789';
+/** The token of the short opt-out link /u/<token> in the preview's made-up SMS (P2). */
+export const DEMO_SMS_TOKEN = 'DemoSmsAfmeldToken012345';
 
 interface StoredCampaign {
   id: string;
   name: string;
   status: MarketingCampaignStatus;
+  channel?: MarketingChannel;
+  sms?: MarketingSms | null;
   audienceId: string | null;
   defaultLanguage: 'nl' | 'en' | 'de' | 'fr';
   content: MarketingContentByLanguage;
@@ -119,6 +131,18 @@ const state = persisted('marketing', () => ({
       version: 3,
     }),
     campaign({
+      id: CAMPAIGN_SMS,
+      name: 'Oesteravond (sms)',
+      channel: 'sms',
+      content: {},
+      sms: {
+        sender: null,
+        content: {
+          nl: { text: 'Hallo {firstname}, vrijdag oesteravond!' },
+        },
+      },
+    }),
+    campaign({
       id: CAMPAIGN_NAJAAR,
       name: 'Najaarskaart',
       status: 'sent',
@@ -172,7 +196,54 @@ const state = persisted('marketing', () => ({
     version: 1,
   },
   unsubscribed: false,
+  smsUnsubscribed: false,
+  sms: { budgetCents: 5000, version: 1, testNumber: null as string | null, tests: 0 },
 }));
+
+// ── SMS (P2; DR-176) ──
+const SMS_PRICE_MILLIS = 90;
+const SMS_LINK = `https://book.guestit.nl/u/${'x'.repeat(22)}`;
+const optOut = (locale: string, stop: boolean): string => {
+  const lines: Record<string, [string, string]> = {
+    nl: ['Afmelden: {link}', 'Afmelden: {link} of antwoord STOP'],
+    en: ['Unsubscribe: {link}', 'Unsubscribe: {link} or reply STOP'],
+    de: ['Abmelden: {link}', 'Abmelden: {link} oder antworten Sie STOP'],
+    fr: ['Désinscription : {link}', 'Désinscription : {link} ou répondez STOP'],
+  };
+  return lines[locale]![stop ? 1 : 0].replace('{link}', SMS_LINK);
+};
+const smsText = (text: string, sender: string | null, language: string) => {
+  const body = text.replace('{firstname}', 'Anna').replace(/\{(restaurant|location)\}/g, 'De Gouden Lepel');
+  return `${sender ? body : `De Gouden Lepel: ${body}`}\n${optOut(language, sender === null)}`;
+};
+/** The segments of the campaigns "sent" this month in the preview: the scheduled ones count as reserved. */
+const SMS_USED_SEGMENTS = 120;
+
+function smsSettings(): MarketingSmsSettings {
+  const used = smsCostCents(SMS_USED_SEGMENTS, SMS_PRICE_MILLIS);
+  return {
+    available: true,
+    stopReply: true,
+    restaurant: 'De Gouden Lepel',
+    budgetCents: state.sms.budgetCents,
+    priceMillis: SMS_PRICE_MILLIS,
+    month: nowIso().slice(0, 7),
+    usedSegments: SMS_USED_SEGMENTS,
+    usedCents: used,
+    reservedSegments: 0,
+    reservedCents: 0,
+    optOutLines: Object.fromEntries(
+      SUPPORTED_LOCALES.map((l) => [l, optOut(l, true)]),
+    ) as MarketingSmsSettings['optOutLines'],
+    optOutLinesNamed: Object.fromEntries(
+      SUPPORTED_LOCALES.map((l) => [l, optOut(l, false)]),
+    ) as MarketingSmsSettings['optOutLines'],
+    testNumberMasked: state.sms.testNumber
+      ? `${state.sms.testNumber.slice(0, 5)} ****${state.sms.testNumber.slice(-4)}`
+      : null,
+    version: state.sms.version,
+  };
+}
 
 const DEFAULT_FROM = 'book@guestit.nl';
 
@@ -260,7 +331,7 @@ function settings(): MarketingSettings {
 
 const FREEMAIL = /@(gmail|googlemail|hotmail|outlook|live|yahoo|icloud|me|ziggo|kpnmail|guestit)\./i;
 
-const view = (c: StoredCampaign): MarketingCampaign => ({ ...c, channel: 'email' });
+const view = (c: StoredCampaign): MarketingCampaign => ({ ...c, channel: c.channel ?? 'email', sms: c.sms ?? null });
 
 function audienceView(a: StoredAudience): MarketingAudience {
   return {
@@ -274,7 +345,10 @@ function audienceView(a: StoredAudience): MarketingAudience {
 }
 
 /** A made-up count that moves with the filter, so the live count visibly reacts. */
-function countFor(filters: MarketingAudienceFilters | undefined): MarketingAudiencePreview {
+function countFor(
+  filters: MarketingAudienceFilters | undefined,
+  channel: MarketingChannel = 'email',
+): MarketingAudiencePreview {
   let matched = 1240;
   if (filters?.minVisits) matched = Math.round(matched / (1 + filters.minVisits * 0.35));
   if (filters?.maxVisits !== undefined) matched = Math.round(matched * 0.7);
@@ -284,7 +358,8 @@ function countFor(filters: MarketingAudienceFilters | undefined): MarketingAudie
   if (filters?.tags?.length) matched = Math.round(matched * 0.2);
   const noConsent = Math.round(matched * 0.29);
   const unsubscribed = Math.round(matched * 0.03);
-  const noAddress = Math.round(matched * 0.05);
+  // An SMS needs a mobile number: far fewer guests have one on file (DR-176).
+  const noAddress = Math.round(matched * (channel === 'sms' ? 0.38 : 0.05));
   const blocked = matched > 50 ? 1 : 0;
   return {
     matched,
@@ -305,6 +380,8 @@ function touch(c: StoredCampaign) {
 
 interface CampaignBody {
   name: string;
+  channel?: MarketingChannel;
+  sms?: MarketingSms | null;
   audienceId: string | null;
   defaultLanguage: StoredCampaign['defaultLanguage'];
   content: MarketingContentByLanguage;
@@ -335,7 +412,9 @@ const RESULTS_NAJAAR: MarketingResults = {
     blocked: 1,
     frequency_cap: 3,
     cancelled: 0,
+    budget: 0,
   },
+  sms: null,
 };
 
 export const marketingRoutes: Route[] = [
@@ -349,7 +428,10 @@ export const marketingRoutes: Route[] = [
   route(
     'POST',
     `${LOC}/audiences/preview`,
-    (ctx) => ok(countFor((ctx.body as { filters?: MarketingAudienceFilters }).filters)),
+    (ctx) => {
+      const body = ctx.body as { filters?: MarketingAudienceFilters; channel?: MarketingChannel };
+      return ok(countFor(body.filters, body.channel ?? 'email'));
+    },
     MarketingAudiencePreview,
   ),
   route(
@@ -403,8 +485,12 @@ export const marketingRoutes: Route[] = [
             id: c.id,
             name: c.name,
             status: c.status,
+            channel: c.channel ?? 'email',
             audienceName: state.audiences.find((a) => a.id === c.audienceId)?.name ?? null,
-            subject: c.content[c.defaultLanguage]?.subject ?? null,
+            subject:
+              c.channel === 'sms'
+                ? (c.sms?.content[c.defaultLanguage]?.text.slice(0, 60) ?? null)
+                : (c.content[c.defaultLanguage]?.subject ?? null),
             scheduledAt: c.scheduledAt,
             finishedAt: c.finishedAt,
             recipients: c.id === CAMPAIGN_NAJAAR ? RESULTS_NAJAAR.recipients : c.startedAt ? 287 : null,
@@ -425,6 +511,8 @@ export const marketingRoutes: Route[] = [
         content: body.content,
         imageAssetId: body.imageAssetId,
         cta: body.cta,
+        channel: body.channel ?? 'email',
+        sms: body.sms ?? null,
       });
       state.campaigns.push(made);
       return { status: 201, body: view(made) };
@@ -455,6 +543,8 @@ export const marketingRoutes: Route[] = [
         content: body.content,
         imageAssetId: body.imageAssetId,
         cta: body.cta,
+        channel: body.channel ?? 'email',
+        sms: body.sms ?? null,
       });
       touch(found);
       return ok(view(found));
@@ -468,9 +558,33 @@ export const marketingRoutes: Route[] = [
       const found = find(ctx.params[2]);
       if (!found) return error(404, 'NOT_FOUND');
       const language = (ctx.query.get('language') ?? found.defaultLanguage) as StoredCampaign['defaultLanguage'];
+      if (found.channel === 'sms' && found.sms) {
+        const own = found.sms.content[language] ?? found.sms.content[found.defaultLanguage]!;
+        const text = smsText(own.text, found.sms.sender, language);
+        const count = smsCount(text);
+        return ok({
+          language,
+          channel: 'sms',
+          subject: '',
+          previewText: null,
+          html: '',
+          text,
+          sender: sender(),
+          sms: {
+            text,
+            sender: found.sms.sender,
+            stopReply: found.sms.sender === null,
+            encoding: count.encoding,
+            characters: count.characters,
+            segments: count.segments,
+          },
+        });
+      }
       const text = found.content[language] ?? found.content[found.defaultLanguage]!;
       return ok({
         language,
+        channel: 'email',
+        sms: null,
         subject: text.subject,
         previewText: text.previewText,
         html: demoMailHtml(text),
@@ -483,14 +597,18 @@ export const marketingRoutes: Route[] = [
   route(
     'POST',
     `${LOC}/campaigns/${SEG}/test`,
-    (ctx) =>
-      find(ctx.params[2])
-        ? ok({
-            notificationId: freshId(0xc2),
-            toMasked: 's***@degoudenlepel.example',
-            language: (ctx.body as { language: 'nl' }).language,
-          })
-        : error(404, 'NOT_FOUND'),
+    (ctx) => {
+      const found = find(ctx.params[2]);
+      if (!found) return error(404, 'NOT_FOUND');
+      const language = (ctx.body as { language: 'nl' }).language;
+      if (found.channel === 'sms') {
+        if (!state.sms.testNumber) return error(409, 'MARKETING_SMS_NO_TEST_NUMBER');
+        if (state.sms.tests >= 5) return error(429, 'MARKETING_SMS_TEST_LIMIT');
+        state.sms.tests += 1;
+        return ok({ notificationId: freshId(0xc2), toMasked: smsSettings().testNumberMasked!, language });
+      }
+      return ok({ notificationId: freshId(0xc2), toMasked: 's***@degoudenlepel.example', language });
+    },
     MarketingTestQueued,
   ),
   route(
@@ -501,6 +619,15 @@ export const marketingRoutes: Route[] = [
       if (!found) return error(404, 'NOT_FOUND');
       if (found.status !== 'draft') return error(409, 'MARKETING_CAMPAIGN_NOT_DRAFT');
       const body = ctx.body as { when: 'now' } | { when: 'later'; date: string; time: string };
+      if (found.channel === 'sms' && found.sms) {
+        // The budget check (DR-176): reachable guests × parts × price against what is left this month.
+        const reachable = countFor(state.audiences.find((a) => a.id === found.audienceId)?.filters, 'sms').reachable;
+        const own = found.sms.content[found.defaultLanguage]!;
+        const parts = smsCount(smsText(own.text, found.sms.sender, found.defaultLanguage)).segments;
+        const settings = smsSettings();
+        if (smsCostCents(reachable * parts, SMS_PRICE_MILLIS) > settings.budgetCents - settings.usedCents)
+          return error(409, 'MARKETING_SMS_BUDGET_EXCEEDED');
+      }
       if (body.when === 'now') {
         Object.assign(found, { status: 'sending', scheduledAt: nowIso(), startedAt: nowIso() });
       } else {
@@ -549,6 +676,14 @@ export const marketingRoutes: Route[] = [
       if (!found) return error(404, 'NOT_FOUND');
       if (found.id === CAMPAIGN_NAJAAR) return ok(RESULTS_NAJAAR);
       const sent = found.startedAt ? 287 : 0;
+      const sms =
+        found.channel === 'sms' && found.sms
+          ? (() => {
+              const own = found.sms.content[found.defaultLanguage]!;
+              const segments = sent * smsCount(smsText(own.text, found.sms.sender, found.defaultLanguage)).segments;
+              return { segments, costCents: smsCostCents(segments, SMS_PRICE_MILLIS), priceMillis: SMS_PRICE_MILLIS };
+            })()
+          : null;
       return ok({
         ...RESULTS_NAJAAR,
         recipients: sent,
@@ -560,12 +695,42 @@ export const marketingRoutes: Route[] = [
         clicked: 0,
         reservations: 0,
         guests: 0,
+        // The preview's provider reports no delivery for an SMS, like CM.com today (DR-176).
+        ...(sms ? { delivered: 0, bounced: 0, clicked: 0 } : {}),
+        sms,
       });
     },
     MarketingResults,
   ),
   route('GET', `${LOC}/images`, () => ok({ items: [] })),
   route('GET', `${LOC}/settings`, () => ok(settings()), MarketingSettings),
+
+  // ── The location's SMS budget and the user's own test number (P2; DR-176) ──
+  route('GET', `${LOC}/sms`, () => ok(smsSettings()), MarketingSmsSettings),
+  route(
+    'PUT',
+    `${LOC}/sms`,
+    (ctx) => {
+      const body = ctx.body as { budgetCents: number; version: number };
+      if (body.version !== state.sms.version) return error(409, 'STALE_VERSION');
+      Object.assign(state.sms, { budgetCents: body.budgetCents, version: state.sms.version + 1 });
+      return ok(smsSettings());
+    },
+    MarketingSmsSettings,
+  ),
+  route(
+    'PUT',
+    `${LOC}/sms/test-number`,
+    (ctx) => {
+      const phone = (ctx.body as { phone: string | null }).phone;
+      const clean = phone?.replace(/[\s-]/g, '') ?? null;
+      if (clean !== null && !/^\+316\d{8}$|^\+(?!31)[1-9]\d{7,14}$/.test(clean))
+        return error(422, 'VALIDATION_FAILED', [{ field: 'phone', code: 'MARKETING_MOBILE_INVALID' }]);
+      state.sms.testNumber = clean;
+      return ok(smsSettings());
+    },
+    MarketingSmsSettings,
+  ),
 
   // ── The organisation's sender settings (DR-175) ──
   route('GET', `${ORG_SCOPE}/settings`, () => ok(settings()), MarketingSettings),
@@ -631,21 +796,41 @@ export const marketingRoutes: Route[] = [
             restaurant: 'De Gouden Lepel',
             addressMasked: 'a***@e***.nl',
             language: 'nl',
+            channel: 'email',
             state: state.unsubscribed ? 'unsubscribed' : 'subscribed',
           })
-        : error(404, 'NOT_FOUND'),
+        : ctx.params[0] === DEMO_SMS_TOKEN
+          ? ok({
+              restaurant: 'De Gouden Lepel',
+              addressMasked: '+31 6 ****5678',
+              language: 'nl',
+              channel: 'sms',
+              state: state.smsUnsubscribed ? 'unsubscribed' : 'subscribed',
+            })
+          : error(404, 'NOT_FOUND'),
     PublicUnsubscribe,
   ),
   route(
     'POST',
     `/public/unsubscribe/${SEG}`,
     (ctx) => {
+      if (ctx.params[0] === DEMO_SMS_TOKEN) {
+        state.smsUnsubscribed = true;
+        return ok({
+          restaurant: 'De Gouden Lepel',
+          addressMasked: '+31 6 ****5678',
+          language: 'nl',
+          channel: 'sms',
+          state: 'unsubscribed',
+        });
+      }
       if (ctx.params[0] !== DEMO_UNSUBSCRIBE_TOKEN) return error(404, 'NOT_FOUND');
       state.unsubscribed = true;
       return ok({
         restaurant: 'De Gouden Lepel',
         addressMasked: 'a***@e***.nl',
         language: 'nl',
+        channel: 'email',
         state: 'unsubscribed',
       });
     },

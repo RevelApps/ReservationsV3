@@ -13,6 +13,21 @@ export interface MarketingSenderConfig {
   fromAddress: string;
 }
 
+/**
+ * FEAT-026 P2 (DR-166, DR-176): what the API needs to know about SMS — whether
+ * a provider is configured (MESSAGING_PROVIDER), whether its default sender
+ * can receive replies (STOP), the default price per segment
+ * (MARKETING_SMS_PRICE_MILLIS) and the public base of the opt-out link.
+ */
+export const MARKETING_SMS = Symbol('MARKETING_SMS');
+
+export interface MarketingSmsConfig {
+  available: boolean;
+  replyCapable: boolean;
+  priceMillis: number;
+  publicBaseUrl: string;
+}
+
 export function verificationUnavailable(): ApiError {
   return new ApiError(
     HttpStatus.SERVICE_UNAVAILABLE,

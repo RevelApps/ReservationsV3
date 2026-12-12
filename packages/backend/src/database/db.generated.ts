@@ -1040,11 +1040,32 @@ export interface MarketingCampaign {
   next_batch_at: Timestamp | null;
   organisation_id: string;
   scheduled_at: Timestamp | null;
+  /**
+   * FEAT-026 P2: the SMS text per language (plain text); the opt-out line is added when sending.
+   */
+  sms_content: Json | null;
+  /**
+   * FEAT-026 P2: the segments the SMS campaign needed when it was scheduled (budget reservation until it starts).
+   */
+  sms_estimate_segments: number | null;
+  /**
+   * FEAT-026 P2: the alphanumeric sender of an SMS campaign; null = Guestit's shared reply-capable number (STOP works).
+   */
+  sms_sender: string | null;
   started_at: Timestamp | null;
   status: Generated<string>;
   submitted_at: Timestamp | null;
   submitted_by: string | null;
   updated_at: Generated<Timestamp>;
+  version: Generated<number>;
+}
+
+export interface MarketingLocationSettings {
+  location_id: string;
+  organisation_id: string;
+  sms_budget_cents: Generated<number>;
+  updated_at: Generated<Timestamp>;
+  updated_by: string | null;
   version: Generated<number>;
 }
 
@@ -1084,6 +1105,10 @@ export interface MarketingSettings {
   quiet_start: Generated<string>;
   rate_per_minute: Generated<number>;
   reply_to: string | null;
+  /**
+   * FEAT-026 P2: the organisation's price of one SMS segment in thousandths of a euro, set by Guestit (no staff route); null = MARKETING_SMS_PRICE_MILLIS.
+   */
+  sms_price_millis: number | null;
   soft_opt_in: Generated<boolean>;
   updated_at: Generated<Timestamp>;
   updated_by: string | null;
@@ -1851,6 +1876,10 @@ export interface Session {
 }
 
 export interface SmsUsageLedger {
+  /**
+   * FEAT-026 P2: service (booking messages, block B36) or marketing (campaigns), billed apart.
+   */
+  category: Generated<string>;
   closed_at: Timestamp | null;
   created_at: Generated<Timestamp>;
   id: Generated<string>;
@@ -2039,6 +2068,10 @@ export interface User {
    */
   lock_count: Generated<number>;
   locked_until: Timestamp | null;
+  /**
+   * FEAT-026 P2: the staff member's own mobile number, set by the staff member; the only number an SMS campaign test goes to. Personal data.
+   */
+  mobile_phone: string | null;
   name: string;
   status: Generated<string>;
   updated_at: Generated<Timestamp>;
@@ -2187,6 +2220,7 @@ export interface DB {
   location_widget_settings: LocationWidgetSettings;
   marketing_audience: MarketingAudience;
   marketing_campaign: MarketingCampaign;
+  marketing_location_settings: MarketingLocationSettings;
   marketing_recipient: MarketingRecipient;
   marketing_settings: MarketingSettings;
   marketing_unsubscribe_token: MarketingUnsubscribeToken;

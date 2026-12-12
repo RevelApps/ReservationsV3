@@ -4,7 +4,10 @@ import {
   MarketingAudienceFilters,
   MarketingCta,
   MarketingScheduleRequest,
+  MarketingTestRequest,
   UpdateMarketingSettingsRequest,
+  UpdateMarketingSmsSettingsRequest,
+  UpdateMarketingTestNumberRequest,
 } from './marketing.ts';
 
 // FEAT-026 P1 (DR-165, DR-175): the request shapes refuse what the server
@@ -86,5 +89,43 @@ describe('marketing contracts (FEAT-026)', () => {
 
   it('does not let open tracking be switched on in P1', () => {
     expect(UpdateMarketingSettingsRequest.safeParse({ ...settings, openTracking: true }).success).toBe(false);
+  });
+
+  it('P2: an SMS campaign carries plain text per language and a sender name of 1-11 letters, digits or spaces', () => {
+    const sms = {
+      ...campaign,
+      channel: 'sms' as const,
+      content: {},
+      sms: { sender: 'De Kade', content: { nl: { text: 'Hoi!' } } },
+    };
+    expect(CreateMarketingCampaignRequest.safeParse(sms).success).toBe(true);
+    expect(CreateMarketingCampaignRequest.safeParse({ ...sms, sms: { ...sms.sms, sender: null } }).success).toBe(true);
+    for (const sender of ['Restaurant De Kade', '12345', 'De-Kade', '']) {
+      expect(CreateMarketingCampaignRequest.safeParse({ ...sms, sms: { ...sms.sms, sender } }).success, sender).toBe(
+        false,
+      );
+    }
+    // The default language's text is needed; an e-mail campaign has no SMS part and an SMS campaign needs one.
+    expect(
+      CreateMarketingCampaignRequest.safeParse({ ...sms, sms: { sender: null, content: { en: { text: 'Hi' } } } })
+        .success,
+    ).toBe(false);
+    expect(CreateMarketingCampaignRequest.safeParse({ ...sms, sms: null }).success).toBe(false);
+    expect(CreateMarketingCampaignRequest.safeParse({ ...campaign, sms: sms.sms }).success).toBe(false);
+    expect(CreateMarketingCampaignRequest.parse(campaign)).toMatchObject({ channel: 'email', sms: null });
+  });
+
+  it('P2: a test never takes a number from the request; the own number is saved apart and must be a mobile one', () => {
+    expect(MarketingTestRequest.safeParse({ language: 'nl', phone: '+31612345678' }).success).toBe(false);
+    expect(UpdateMarketingTestNumberRequest.parse({ phone: '+31 6 1234 5678' })).toEqual({ phone: '+31612345678' });
+    expect(UpdateMarketingTestNumberRequest.safeParse({ phone: '+31201234567' }).success).toBe(false);
+    expect(UpdateMarketingTestNumberRequest.parse({ phone: null })).toEqual({ phone: null });
+  });
+
+  it('P2: the monthly SMS budget is 0 to € 10,000 in cents, version-checked', () => {
+    expect(UpdateMarketingSmsSettingsRequest.safeParse({ budgetCents: 5000, version: 0 }).success).toBe(true);
+    expect(UpdateMarketingSmsSettingsRequest.safeParse({ budgetCents: -1, version: 0 }).success).toBe(false);
+    expect(UpdateMarketingSmsSettingsRequest.safeParse({ budgetCents: 1_000_001, version: 0 }).success).toBe(false);
+    expect(UpdateMarketingSmsSettingsRequest.safeParse({ budgetCents: 5000 }).success).toBe(false);
   });
 });

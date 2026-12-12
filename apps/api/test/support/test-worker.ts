@@ -18,6 +18,7 @@ import {
   giftCardOrderSweep,
   dispatchMarketingCampaigns,
   sendCampaignBatch,
+  DEFAULT_SMS_PRICE_MILLIS,
   NotificationPlanner,
   checkOutDueReservations,
   purgeIdempotency,
@@ -75,6 +76,8 @@ export class FakeMailTransport implements MailTransport {
 export class FakeSmsTransport implements SmsTransport {
   readonly available = true;
   readonly provider = 'simulated';
+  /** FEAT-026 P2: like the simulated provider, the default sender is reply-capable. */
+  readonly replyCapable = true;
   readonly sent: (SmsMessage & { messageId: string })[] = [];
   down = false;
   private counter = 0;
@@ -164,7 +167,11 @@ export async function startTestWorker(
       giftCardOrderSweep: () => giftCardOrderSweep(db, queue, now(), logger),
       marketingDispatch: () => dispatchMarketingCampaigns(db, queue, now(), logger),
       marketingCampaignSend: (payload, context) =>
-        sendCampaignBatch(db, planner, context.scope!, payload.campaignId, now(), logger),
+        sendCampaignBatch(db, planner, context.scope!, payload.campaignId, now(), logger, {
+          publicBaseUrl: PUBLIC_BASE_URL,
+          replyCapable: true,
+          priceMillis: DEFAULT_SMS_PRICE_MILLIS,
+        }),
       idempotencyPurge: () => purgeIdempotency(db, { delete: false }, now(), logger),
       notificationSend: (payload, context) =>
         notifications.deliver(context.scope!, payload.notificationId, context.attempt),

@@ -10,11 +10,14 @@ import {
   MarketingPreview,
   MarketingResults,
   type MarketingScheduleRequest,
+  type MarketingChannel,
   MarketingSettings,
+  MarketingSmsSettings,
   MarketingTestQueued,
   type UpdateMarketingAudienceRequest,
   type UpdateMarketingCampaignRequest,
   type UpdateMarketingSettingsRequest,
+  type UpdateMarketingSmsSettingsRequest,
 } from '@guestit/contracts';
 import {
   type CancelGiftCardRequest,
@@ -305,6 +308,10 @@ export const MARKETING_ANSWERS = [
   'MARKETING_NOT_CANCELLABLE',
   'MARKETING_AUDIENCE_LIMIT',
   'MARKETING_NO_OWN_ADDRESS',
+  // FEAT-026 P2 (DR-176): SMS.
+  'MARKETING_SMS_UNAVAILABLE',
+  'MARKETING_SMS_BUDGET_EXCEEDED',
+  'MARKETING_SMS_NO_TEST_NUMBER',
 ] as const;
 
 /** One function per API route the staff app uses (blocks B05, B06, B16). */
@@ -1185,9 +1192,9 @@ export const api = {
       schema: MarketingAudience,
     }),
   /** The live count; a POST because the filters are a body, but it changes nothing. */
-  previewMarketingAudience: (scope: Scope, filters: MarketingAudienceFilters) =>
+  previewMarketingAudience: (scope: Scope, filters: MarketingAudienceFilters, channel: MarketingChannel = 'email') =>
     apiRequest('POST', at(scope, '/marketing/audiences/preview'), {
-      body: { filters },
+      body: { filters, channel },
       schema: MarketingAudiencePreview,
     }),
   marketingCampaigns: (scope: Scope) =>
@@ -1239,6 +1246,16 @@ export const api = {
   marketingImages: (scope: Scope) => apiRequest('GET', at(scope, '/marketing/images'), { schema: WidgetAssetList }),
   uploadMarketingImage: (scope: Scope, file: Blob) =>
     apiUpload(at(scope, '/marketing/images'), file, WidgetAssetUploadResult),
+  /** FEAT-026 P2 (DR-176): the location's SMS budget, use this month, price and the own test number. */
+  marketingSms: (scope: Scope) => apiRequest('GET', at(scope, '/marketing/sms'), { schema: MarketingSmsSettings }),
+  updateMarketingSmsBudget: (scope: Scope, body: UpdateMarketingSmsSettingsRequest, keyed: Keyed = {}) =>
+    apiRequest('PUT', at(scope, '/marketing/sms'), { body, schema: MarketingSmsSettings, ...keyed }),
+  updateMarketingTestNumber: (scope: Scope, phone: string | null, keyed: Keyed = {}) =>
+    apiRequest('PUT', at(scope, '/marketing/sms/test-number'), {
+      body: { phone },
+      schema: MarketingSmsSettings,
+      ...keyed,
+    }),
   /** The sender as the composer shows it at this location (marketing.read). */
   locationMarketingSettings: (scope: Scope) =>
     apiRequest('GET', at(scope, '/marketing/settings'), { schema: MarketingSettings }),

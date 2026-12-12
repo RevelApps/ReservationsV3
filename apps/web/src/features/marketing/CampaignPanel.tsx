@@ -21,6 +21,7 @@ import { marketingProblem } from './problem';
 import { STATUS_LABEL, STATUS_PILL, useCampaign, usePreview, useRefreshMarketing } from './queries';
 import { ResultsView } from './ResultsView';
 import { SenderNotice } from './SenderWarning';
+import { SmsTestNumber } from './SmsFields';
 
 type Tab = 'compose' | 'preview' | 'send' | 'results';
 
@@ -120,7 +121,8 @@ export function CampaignPanel({ id, onClose }: { id: string | null; onClose: () 
 function PreviewTab({ campaign }: { campaign: MarketingCampaign }) {
   const { t } = useTranslation();
   const scope = useScope();
-  const languages = SUPPORTED_LOCALES.filter((l) => campaign.content[l]);
+  const sms = campaign.channel === 'sms';
+  const languages = SUPPORTED_LOCALES.filter((l) => (sms ? campaign.sms?.content[l] : campaign.content[l]));
   const [language, setLanguage] = useState<Locale>(campaign.defaultLanguage);
   const preview = usePreview(campaign.id, language, true);
   const [sent, setSent] = useState<string | null>(null);
@@ -129,7 +131,7 @@ function PreviewTab({ campaign }: { campaign: MarketingCampaign }) {
     mutationFn: () => api.testMarketingCampaign(scope, campaign.id, language),
     onSuccess: (queued) => {
       setProblem(null);
-      setSent(t('mkt.test.sent', { to: queued.toMasked }));
+      setSent(t(sms ? 'mkt.test.sentSms' : 'mkt.test.sent', { to: queued.toMasked }));
     },
     onError: (error) => {
       setSent(null);
@@ -162,6 +164,33 @@ function PreviewTab({ campaign }: { campaign: MarketingCampaign }) {
         <LoadingState />
       ) : preview.isError ? (
         <ErrorState error={preview.error} onRetry={() => void preview.refetch()} />
+      ) : preview.data.sms ? (
+        // P2 (DR-176): the SMS as the phone shows it, with the opt-out line and how it is counted.
+        <div className="edsec mkt-sms" data-testid="mkt-sms-preview">
+          <p className="hint">
+            {preview.data.sms.sender
+              ? t('mkt.sms.previewFromName', { sender: preview.data.sms.sender })
+              : t('mkt.sms.previewFromShared')}
+          </p>
+          <div className="mkt-sms-bubble" style={{ whiteSpace: 'pre-wrap' }}>
+            {preview.data.sms.text}
+          </div>
+          <p className="hint">
+            {t(preview.data.sms.encoding === 'gsm7' ? 'mkt.sms.counterGsm' : 'mkt.sms.counterUnicode', {
+              characters: preview.data.sms.characters,
+              segments: preview.data.sms.segments,
+              per:
+                preview.data.sms.encoding === 'gsm7'
+                  ? preview.data.sms.segments > 1
+                    ? 153
+                    : 160
+                  : preview.data.sms.segments > 1
+                    ? 67
+                    : 70,
+            })}
+          </p>
+          <p className="hint">{t(preview.data.sms.stopReply ? 'mkt.sms.stopWorks' : 'mkt.sms.stopNamed')}</p>
+        </div>
       ) : (
         <>
           <SenderNotice sender={preview.data.sender} />
@@ -190,11 +219,18 @@ function PreviewTab({ campaign }: { campaign: MarketingCampaign }) {
           />
         </>
       )}
-      <div className="edsec">
-        <h3>{t('mkt.test.title')}</h3>
-        <p className="sub">{t('mkt.test.sub')}</p>
-        <button type="button" className="btn-secondary" disabled={test.isPending} onClick={() => test.mutate()}>
-          <Icon name="mail" /> {t('mkt.test.send')}
+      <div className={sms ? 'edsec mkt-sms' : 'edsec'}>
+        <h3>{t(sms ? 'mkt.test.titleSms' : 'mkt.test.title')}</h3>
+        <p className="sub">{t(sms ? 'mkt.test.subSms' : 'mkt.test.sub')}</p>
+        {sms ? <SmsTestNumber /> : null}
+        <button
+          type="button"
+          className="btn-secondary"
+          style={sms ? { marginTop: 8 } : undefined}
+          disabled={test.isPending}
+          onClick={() => test.mutate()}
+        >
+          <Icon name="mail" /> {t(sms ? 'mkt.test.sendSms' : 'mkt.test.send')}
         </button>
         {sent ? (
           <p className="hint" role="status">

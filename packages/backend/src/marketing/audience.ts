@@ -38,6 +38,7 @@ export async function locationGuests(
     .select([
       'g.id',
       'g.email',
+      'g.phone',
       'g.first_name',
       'g.name',
       'g.language',
@@ -54,6 +55,11 @@ export async function locationGuests(
         FROM consent_event c
         WHERE c.organisation_id = g.organisation_id AND c.guest_id = g.id AND c.kind = 'marketing'
         ORDER BY c.occurred_at DESC, c.id DESC LIMIT 1)`.as('consent'),
+      // P2: the latest SMS consent of the guest (a STOP reply or the SMS opt-out link writes no).
+      sql<{ granted: boolean } | null>`(SELECT jsonb_build_object('granted', c.granted)
+        FROM consent_event c
+        WHERE c.organisation_id = g.organisation_id AND c.guest_id = g.id AND c.kind = 'sms'
+        ORDER BY c.occurred_at DESC, c.id DESC LIMIT 1)`.as('sms_consent'),
     ])
     .where('d.organisation_id', '=', organisationId)
     .where('d.location_id', '=', locationId)
@@ -65,6 +71,7 @@ export async function locationGuests(
     firstName: row.first_name,
     name: row.name,
     email: row.email,
+    phone: row.phone,
     language: isLocale(row.language) ? row.language : null,
     tags: [...(row.tags ?? []), ...(row.location_tags ?? [])],
     visits: row.visits,
@@ -73,6 +80,7 @@ export async function locationGuests(
     anonymisedAt: row.anonymised_at ? new Date(row.anonymised_at) : null,
     blocked: row.blocked,
     consent: row.consent,
+    smsConsent: row.sms_consent,
   }));
 }
 
@@ -101,6 +109,8 @@ export interface MarketingSettingsRow {
   approvalRequired: boolean;
   softOptIn: boolean;
   openTracking: boolean;
+  /** P2: Guestit's price per SMS segment for this organisation (thousandths of a euro); null = the default. */
+  smsPriceMillis: number | null;
   version: number;
 }
 
@@ -122,6 +132,7 @@ export const MARKETING_DEFAULTS: MarketingSettingsRow = {
   approvalRequired: false,
   softOptIn: false,
   openTracking: false,
+  smsPriceMillis: null,
   version: 0,
 };
 
@@ -152,6 +163,7 @@ export async function marketingSettings(
     approvalRequired: row.approval_required,
     softOptIn: row.soft_opt_in,
     openTracking: row.open_tracking,
+    smsPriceMillis: row.sms_price_millis,
     version: row.version,
   };
 }
@@ -170,4 +182,75 @@ export async function marketingSentSince(
   const { rows } = await sql<{ guest_id: string; sent: number }>`
     SELECT guest_id, sent FROM app_marketing_sent_since(${organisationId}::uuid, ${since})`.execute(trx);
   return new Map(rows.map((row) => [row.guest_id, Number(row.sent)]));
+}
+
+// ── SMS budget (P2; DR-176) ─────────────────────────────────────────────────
+
+/** The location's monthly SMS budget in cents; no row = 0 (no SMS campaigns) and version 0. */
+export async function locationSmsBudget(
+  trx: Transaction<DB>,
+  locationId: string,
+  lock = false,
+): Promise<{ budgetCents: number; version: number }> {
+  let query = trx
+    .selectFrom('marketing_location_settings')
+    .select(['sms_budget_cents', 'version'])
+    .where('location_id', '=', locationId);
+  if (lock) query = query.forUpdate();
+  const row = await query.executeTakeFirst();
+  return row ? { budgetCents: row.sms_budget_cents, version: row.version } : { budgetCents: 0, version: 0 };
+}
+
+/** The price of one segment for the organisation: Guestit's price for it, else the configured default. */
+export function smsPriceFor(settings: MarketingSettingsRow, defaultMillis: number): number {
+  return settings.smsPriceMillis ?? defaultMillis;
+}
+
+/**
+ * One lock per location for everything that spends its SMS budget: scheduling,
+ * approving, a test and a batch take it first, so two of them never both pass
+ * the cap (acceptance 5).
+ */
+export async function lockSmsBudget(trx: Transaction<DB>, locationId: string): Promise<void> {
+  await sql`SELECT pg_advisory_xact_lock(hashtext(${`marketing-sms-budget:${locationId}`}))`.execute(trx);
+}
+
+/**
+ * The marketing segments of the location in a month: every campaign SMS (tests
+ * included) queued or sent, by its counted segments; skipped and failed ones
+ * cost nothing.
+ */
+export async function smsSegmentsUsed(trx: Transaction<DB>, locationId: string, from: Date, to: Date): Promise<number> {
+  const row = await trx
+    .selectFrom('notification')
+    .select(sql<string>`coalesce(sum(segments), 0)`.as('n'))
+    .where('location_id', '=', locationId)
+    .where('stream', '=', 'marketing')
+    .where('channel', '=', 'sms')
+    .where('status', 'not in', ['skipped', 'failed'])
+    .where('created_at', '>=', from)
+    .where('created_at', '<', to)
+    .executeTakeFirstOrThrow();
+  return Number(row.n);
+}
+
+/** The estimates of the location's SMS campaigns scheduled in a month that have not started (the reservation). */
+export async function smsSegmentsReserved(
+  trx: Transaction<DB>,
+  locationId: string,
+  from: Date,
+  to: Date,
+  exceptCampaignId: string | null,
+): Promise<number> {
+  let query = trx
+    .selectFrom('marketing_campaign')
+    .select(sql<string>`coalesce(sum(sms_estimate_segments), 0)`.as('n'))
+    .where('location_id', '=', locationId)
+    .where('channel', '=', 'sms')
+    .where('status', '=', 'scheduled')
+    .where('scheduled_at', '>=', from)
+    .where('scheduled_at', '<', to);
+  if (exceptCampaignId) query = query.where('id', '<>', exceptCampaignId);
+  const row = await query.executeTakeFirstOrThrow();
+  return Number(row.n);
 }

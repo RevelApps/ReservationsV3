@@ -43967,6 +43967,16 @@
                   "minimum": 0,
                   "maximum": 9007199254740991
                 },
+                "marketingMessages": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "marketingSegments": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
                 "closedAt": {
                   "anyOf": [
                     {
@@ -43987,6 +43997,8 @@
                 "locationName",
                 "messages",
                 "segments",
+                "marketingMessages",
+                "marketingSegments",
                 "closedAt"
               ],
               "additionalProperties": false
@@ -48535,10 +48547,19 @@
               }
             },
             "additionalProperties": false
+          },
+          "channel": {
+            "default": "email",
+            "type": "string",
+            "enum": [
+              "email",
+              "sms"
+            ]
           }
         },
         "required": [
-          "filters"
+          "filters",
+          "channel"
         ],
         "additionalProperties": false
       },
@@ -48755,7 +48776,10 @@
           },
           "channel": {
             "type": "string",
-            "const": "email"
+            "enum": [
+              "email",
+              "sms"
+            ]
           },
           "audienceId": {
             "anyOf": [
@@ -48983,6 +49007,96 @@
               }
             },
             "additionalProperties": false
+          },
+          "sms": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "sender": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^(?=.*[A-Za-z])[A-Za-z0-9 ]{1,11}$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "content": {
+                    "type": "object",
+                    "properties": {
+                      "nl": {
+                        "type": "object",
+                        "properties": {
+                          "text": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 900
+                          }
+                        },
+                        "required": [
+                          "text"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "en": {
+                        "type": "object",
+                        "properties": {
+                          "text": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 900
+                          }
+                        },
+                        "required": [
+                          "text"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "de": {
+                        "type": "object",
+                        "properties": {
+                          "text": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 900
+                          }
+                        },
+                        "required": [
+                          "text"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "fr": {
+                        "type": "object",
+                        "properties": {
+                          "text": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 900
+                          }
+                        },
+                        "required": [
+                          "text"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "sender",
+                  "content"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "imageAssetId": {
             "anyOf": [
@@ -49166,6 +49280,7 @@
           "audienceId",
           "defaultLanguage",
           "content",
+          "sms",
           "imageAssetId",
           "cta",
           "scheduledAt",
@@ -49200,6 +49315,13 @@
               "sending",
               "sent",
               "cancelled"
+            ]
+          },
+          "channel": {
+            "type": "string",
+            "enum": [
+              "email",
+              "sms"
             ]
           },
           "audienceName": {
@@ -49260,6 +49382,7 @@
           "id",
           "name",
           "status",
+          "channel",
           "audienceName",
           "subject",
           "scheduledAt",
@@ -49294,6 +49417,13 @@
                     "sending",
                     "sent",
                     "cancelled"
+                  ]
+                },
+                "channel": {
+                  "type": "string",
+                  "enum": [
+                    "email",
+                    "sms"
                   ]
                 },
                 "audienceName": {
@@ -49354,6 +49484,7 @@
                 "id",
                 "name",
                 "status",
+                "channel",
                 "audienceName",
                 "subject",
                 "scheduledAt",
@@ -49377,6 +49508,14 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 120
+          },
+          "channel": {
+            "default": "email",
+            "type": "string",
+            "enum": [
+              "email",
+              "sms"
+            ]
           },
           "audienceId": {
             "anyOf": [
@@ -49604,6 +49743,97 @@
               }
             },
             "additionalProperties": false
+          },
+          "sms": {
+            "default": null,
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "sender": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^(?=.*[A-Za-z])[A-Za-z0-9 ]{1,11}$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "content": {
+                    "type": "object",
+                    "properties": {
+                      "nl": {
+                        "type": "object",
+                        "properties": {
+                          "text": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 900
+                          }
+                        },
+                        "required": [
+                          "text"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "en": {
+                        "type": "object",
+                        "properties": {
+                          "text": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 900
+                          }
+                        },
+                        "required": [
+                          "text"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "de": {
+                        "type": "object",
+                        "properties": {
+                          "text": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 900
+                          }
+                        },
+                        "required": [
+                          "text"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "fr": {
+                        "type": "object",
+                        "properties": {
+                          "text": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 900
+                          }
+                        },
+                        "required": [
+                          "text"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "sender",
+                  "content"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "imageAssetId": {
             "anyOf": [
@@ -49694,9 +49924,11 @@
         },
         "required": [
           "name",
+          "channel",
           "audienceId",
           "defaultLanguage",
           "content",
+          "sms",
           "imageAssetId",
           "cta"
         ],
@@ -49709,6 +49941,14 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 120
+          },
+          "channel": {
+            "default": "email",
+            "type": "string",
+            "enum": [
+              "email",
+              "sms"
+            ]
           },
           "audienceId": {
             "anyOf": [
@@ -49936,6 +50176,97 @@
               }
             },
             "additionalProperties": false
+          },
+          "sms": {
+            "default": null,
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "sender": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^(?=.*[A-Za-z])[A-Za-z0-9 ]{1,11}$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "content": {
+                    "type": "object",
+                    "properties": {
+                      "nl": {
+                        "type": "object",
+                        "properties": {
+                          "text": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 900
+                          }
+                        },
+                        "required": [
+                          "text"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "en": {
+                        "type": "object",
+                        "properties": {
+                          "text": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 900
+                          }
+                        },
+                        "required": [
+                          "text"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "de": {
+                        "type": "object",
+                        "properties": {
+                          "text": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 900
+                          }
+                        },
+                        "required": [
+                          "text"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "fr": {
+                        "type": "object",
+                        "properties": {
+                          "text": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 900
+                          }
+                        },
+                        "required": [
+                          "text"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "sender",
+                  "content"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "imageAssetId": {
             "anyOf": [
@@ -50031,9 +50362,11 @@
         },
         "required": [
           "name",
+          "channel",
           "audienceId",
           "defaultLanguage",
           "content",
+          "sms",
           "imageAssetId",
           "cta",
           "version"
@@ -50212,6 +50545,13 @@
               "fr"
             ]
           },
+          "channel": {
+            "type": "string",
+            "enum": [
+              "email",
+              "sms"
+            ]
+          },
           "subject": {
             "type": "string"
           },
@@ -50266,15 +50606,67 @@
               "warning"
             ],
             "additionalProperties": false
+          },
+          "sms": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "text": {
+                    "type": "string"
+                  },
+                  "sender": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "stopReply": {
+                    "type": "boolean"
+                  },
+                  "encoding": {
+                    "type": "string",
+                    "enum": [
+                      "gsm7",
+                      "ucs2"
+                    ]
+                  },
+                  "characters": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "segments": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "text",
+                  "sender",
+                  "stopReply",
+                  "encoding",
+                  "characters",
+                  "segments"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
           "language",
+          "channel",
           "subject",
           "previewText",
           "html",
           "text",
-          "sender"
+          "sender",
+          "sms"
         ],
         "additionalProperties": false
       },
@@ -50360,7 +50752,8 @@
                 "anonymised",
                 "blocked",
                 "frequency_cap",
-                "cancelled"
+                "cancelled",
+                "budget"
               ]
             },
             "additionalProperties": {
@@ -50376,7 +50769,41 @@
               "anonymised",
               "blocked",
               "frequency_cap",
-              "cancelled"
+              "cancelled",
+              "budget"
+            ]
+          },
+          "sms": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "segments": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "costCents": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "priceMillis": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "segments",
+                  "costCents",
+                  "priceMillis"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
             ]
           }
         },
@@ -50393,7 +50820,8 @@
           "guests",
           "attributionDays",
           "opened",
-          "leftOut"
+          "leftOut",
+          "sms"
         ],
         "additionalProperties": false
       },
@@ -50761,6 +51189,13 @@
               "null"
             ]
           },
+          "channel": {
+            "type": "string",
+            "enum": [
+              "email",
+              "sms"
+            ]
+          },
           "language": {
             "type": "string",
             "enum": [
@@ -50781,8 +51216,301 @@
         "required": [
           "restaurant",
           "addressMasked",
+          "channel",
           "language",
           "state"
+        ],
+        "additionalProperties": false
+      },
+      "MarketingSmsText": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 900
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "additionalProperties": false
+      },
+      "MarketingSms": {
+        "type": "object",
+        "properties": {
+          "sender": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?=.*[A-Za-z])[A-Za-z0-9 ]{1,11}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "content": {
+            "type": "object",
+            "properties": {
+              "nl": {
+                "type": "object",
+                "properties": {
+                  "text": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 900
+                  }
+                },
+                "required": [
+                  "text"
+                ],
+                "additionalProperties": false
+              },
+              "en": {
+                "type": "object",
+                "properties": {
+                  "text": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 900
+                  }
+                },
+                "required": [
+                  "text"
+                ],
+                "additionalProperties": false
+              },
+              "de": {
+                "type": "object",
+                "properties": {
+                  "text": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 900
+                  }
+                },
+                "required": [
+                  "text"
+                ],
+                "additionalProperties": false
+              },
+              "fr": {
+                "type": "object",
+                "properties": {
+                  "text": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 900
+                  }
+                },
+                "required": [
+                  "text"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "sender",
+          "content"
+        ],
+        "additionalProperties": false
+      },
+      "MarketingSmsPreview": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string"
+          },
+          "sender": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "stopReply": {
+            "type": "boolean"
+          },
+          "encoding": {
+            "type": "string",
+            "enum": [
+              "gsm7",
+              "ucs2"
+            ]
+          },
+          "characters": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "segments": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "text",
+          "sender",
+          "stopReply",
+          "encoding",
+          "characters",
+          "segments"
+        ],
+        "additionalProperties": false
+      },
+      "MarketingSmsSettings": {
+        "type": "object",
+        "properties": {
+          "available": {
+            "type": "boolean"
+          },
+          "stopReply": {
+            "type": "boolean"
+          },
+          "budgetCents": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "priceMillis": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "month": {
+            "type": "string"
+          },
+          "usedSegments": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "usedCents": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "reservedSegments": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "reservedCents": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "restaurant": {
+            "type": "string"
+          },
+          "optOutLines": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string",
+              "enum": [
+                "nl",
+                "en",
+                "de",
+                "fr"
+              ]
+            },
+            "additionalProperties": {
+              "type": "string"
+            },
+            "required": [
+              "nl",
+              "en",
+              "de",
+              "fr"
+            ]
+          },
+          "optOutLinesNamed": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string",
+              "enum": [
+                "nl",
+                "en",
+                "de",
+                "fr"
+              ]
+            },
+            "additionalProperties": {
+              "type": "string"
+            },
+            "required": [
+              "nl",
+              "en",
+              "de",
+              "fr"
+            ]
+          },
+          "testNumberMasked": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "version": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "available",
+          "stopReply",
+          "budgetCents",
+          "priceMillis",
+          "month",
+          "usedSegments",
+          "usedCents",
+          "reservedSegments",
+          "reservedCents",
+          "restaurant",
+          "optOutLines",
+          "optOutLinesNamed",
+          "testNumberMasked",
+          "version"
+        ],
+        "additionalProperties": false
+      },
+      "UpdateMarketingSmsSettingsRequest": {
+        "type": "object",
+        "properties": {
+          "budgetCents": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "budgetCents",
+          "version"
+        ],
+        "additionalProperties": false
+      },
+      "UpdateMarketingTestNumberRequest": {
+        "type": "object",
+        "properties": {
+          "phone": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "phone"
         ],
         "additionalProperties": false
       }
@@ -91656,7 +92384,7 @@
         "tags": [
           "marketing"
         ],
-        "summary": "Sends one language to the signed-in staff member’s own address through the one notification path, subject prefixed [TEST] (marketing.edit). Never counted in the results. Audited marketingcampaign.test.",
+        "summary": "Sends one language to the signed-in staff member’s own address through the one notification path, subject prefixed [TEST] (marketing.edit). Never counted in the results. Audited marketingcampaign.test. An SMS campaign (FEAT-026 P2) goes only to the staff member’s own saved mobile number, at most 5 per staff member per day, and counts against the location’s SMS budget.",
         "security": [
           {
             "session": []
@@ -91766,7 +92494,7 @@
             }
           },
           "409": {
-            "description": "MARKETING_CAMPAIGN_NOT_DRAFT (cancelled), IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS",
+            "description": "MARKETING_CAMPAIGN_NOT_DRAFT (cancelled), MARKETING_SMS_UNAVAILABLE, MARKETING_SMS_NO_TEST_NUMBER, MARKETING_SMS_BUDGET_EXCEEDED (what is left: GET …/marketing/sms), IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS",
             "headers": {
               "X-Request-Id": {
                 "$ref": "#/components/headers/RequestId"
@@ -91782,6 +92510,21 @@
           },
           "422": {
             "description": "VALIDATION_FAILED, MARKETING_LANGUAGE_MISSING",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "MARKETING_SMS_TEST_LIMIT (5 SMS tests per staff member per day)",
             "headers": {
               "X-Request-Id": {
                 "$ref": "#/components/headers/RequestId"
@@ -91914,7 +92657,7 @@
             }
           },
           "409": {
-            "description": "STALE_VERSION, MARKETING_CAMPAIGN_NOT_DRAFT (only a draft changes or is sent), IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS",
+            "description": "STALE_VERSION, MARKETING_CAMPAIGN_NOT_DRAFT (only a draft changes or is sent), MARKETING_SMS_UNAVAILABLE, MARKETING_SMS_BUDGET_EXCEEDED (an SMS campaign that does not fit the location’s monthly SMS budget; what is left: GET …/marketing/sms), IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS",
             "headers": {
               "X-Request-Id": {
                 "$ref": "#/components/headers/RequestId"
@@ -91929,7 +92672,7 @@
             }
           },
           "422": {
-            "description": "VALIDATION_FAILED, nonexistent-local-time, ambiguous-local-time (with the two occurrences), MARKETING_TIME_PAST",
+            "description": "VALIDATION_FAILED, nonexistent-local-time, ambiguous-local-time (with the two occurrences), MARKETING_TIME_PAST, MARKETING_SMS_TOO_LONG (more than 8 segments with the opt-out line)",
             "headers": {
               "X-Request-Id": {
                 "$ref": "#/components/headers/RequestId"
@@ -92062,7 +92805,7 @@
             }
           },
           "409": {
-            "description": "STALE_VERSION, MARKETING_NOT_AWAITING_APPROVAL, IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS",
+            "description": "STALE_VERSION, MARKETING_NOT_AWAITING_APPROVAL, MARKETING_SMS_UNAVAILABLE, MARKETING_SMS_BUDGET_EXCEEDED (checked again on approval), IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS",
             "headers": {
               "X-Request-Id": {
                 "$ref": "#/components/headers/RequestId"
@@ -92933,6 +93676,378 @@
           },
           "404": {
             "description": "Location, audience or campaign outside the caller’s scope, or unknown (NOT_FOUND)",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/orgs/{orgId}/locations/{locationId}/marketing/sms": {
+      "get": {
+        "operationId": "getMarketingSms",
+        "tags": [
+          "marketing"
+        ],
+        "summary": "The location’s SMS marketing: whether SMS can be sent, the monthly budget (UTC month), the price per segment, the segments and cost used and reserved this month, the opt-out line per language, and the signed-in staff member’s own test number, masked (marketing.read).",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/OrgId"
+          },
+          {
+            "$ref": "#/components/parameters/LocationId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The SMS settings",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MarketingSmsSettings"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session (UNAUTHENTICATED)",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "In scope, but without marketing.read (FORBIDDEN)",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Location, audience or campaign outside the caller’s scope, or unknown (NOT_FOUND)",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "updateMarketingSmsBudget",
+        "tags": [
+          "marketing"
+        ],
+        "summary": "Sets the location’s monthly SMS budget in cents (marketing.settings), version-checked (0 for the first save). 0 = no SMS campaigns. Audited marketing_location_settings.update.",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/OrgId"
+          },
+          {
+            "$ref": "#/components/parameters/LocationId"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          },
+          {
+            "$ref": "#/components/parameters/CsrfToken"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateMarketingSmsSettingsRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The SMS settings",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MarketingSmsSettings"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED)",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session (UNAUTHENTICATED)",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (without marketing.settings), CSRF_INVALID or TRIAL_READ_ONLY",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Location, audience or campaign outside the caller’s scope, or unknown (NOT_FOUND)",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "STALE_VERSION, IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_FAILED",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/orgs/{orgId}/locations/{locationId}/marketing/sms/test-number": {
+      "put": {
+        "operationId": "updateMarketingTestNumber",
+        "tags": [
+          "marketing"
+        ],
+        "summary": "Saves (or with null removes) the signed-in staff member’s own mobile number, the only number an SMS campaign test goes to (marketing.edit). Audited user.mobile_phone.update (masked).",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/OrgId"
+          },
+          {
+            "$ref": "#/components/parameters/LocationId"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          },
+          {
+            "$ref": "#/components/parameters/CsrfToken"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateMarketingTestNumberRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The SMS settings",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MarketingSmsSettings"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED)",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session (UNAUTHENTICATED)",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (without marketing.edit), CSRF_INVALID or TRIAL_READ_ONLY",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Location, audience or campaign outside the caller’s scope, or unknown (NOT_FOUND)",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "STALE_VERSION, IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_FAILED, MARKETING_MOBILE_INVALID",
             "headers": {
               "X-Request-Id": {
                 "$ref": "#/components/headers/RequestId"

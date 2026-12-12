@@ -24,6 +24,7 @@ import {
   smtpTransport,
   messagingFromEnv,
   smsTransportFor,
+  smsPriceMillisFromEnv,
   closeSmsUsage,
   dispatchDueNotifications,
   JobQueue,
@@ -122,10 +123,17 @@ export class JobRunner implements OnApplicationBootstrap, OnApplicationShutdown 
     const delivery = new EmailDelivery(db, transport, { appBaseUrl: env.APP_BASE_URL, now: () => new Date() });
     // Block B36 (DR-100 a): the simulated SMS provider, refused in production; none = nothing is sent.
     const messaging = messagingFromEnv(env);
+    const smsTransport = smsTransportFor(messaging);
+    // FEAT-026 P2 (DR-176): how a campaign batch counts SMS segments and their cost.
+    const campaignSms = {
+      publicBaseUrl: env.PUBLIC_BOOKING_BASE_URL ?? '',
+      replyCapable: smsTransport.replyCapable,
+      priceMillis: smsPriceMillisFromEnv(env),
+    };
     const notifications = new NotificationSender(db, transport, {
       publicBaseUrl: env.PUBLIC_BOOKING_BASE_URL ?? '',
       now: () => new Date(),
-      sms: smsTransportFor(messaging),
+      sms: smsTransport,
       // FEAT-025 (DR-168): opens the sealed gift card codes for the voucher e-mail.
       encryptionKey: encryptionKeyFromEnv(env),
       // FEAT-026 (DR-175): the default sender of campaign e-mails (book@guestit.nl, no-reply).
@@ -150,7 +158,7 @@ export class JobRunner implements OnApplicationBootstrap, OnApplicationShutdown 
       notificationDispatch: () => dispatchDueNotifications(db, queue, new Date(), this.logger),
       marketingDispatch: () => dispatchMarketingCampaigns(db, queue, new Date(), this.logger),
       marketingCampaignSend: (payload, context) =>
-        sendCampaignBatch(db, planner, context.scope!, payload.campaignId, new Date(), this.logger),
+        sendCampaignBatch(db, planner, context.scope!, payload.campaignId, new Date(), this.logger, campaignSms),
       smsUsageClose: () => closeSmsUsage(db, new Date(), this.logger),
       trialLifecycle: () => trialLifecycle(db, queue, trialConfig, new Date(), this.logger, store),
       attachmentScan: (payload, context) => {
