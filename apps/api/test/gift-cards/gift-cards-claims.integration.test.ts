@@ -109,6 +109,9 @@ const staff = (method: 'post', path: string, body: object) =>
   r.admin.send(method, r.path(path), body, { headers: idempotency() });
 
 beforeAll(async () => {
+  // Each guest request comes from its own IP (X-Forwarded-For), which the
+  // app only reads behind TRUST_PROXY — as in public-booking.integration.test.ts.
+  process.env.TRUST_PROXY = 'loopback';
   tdb = await startTestDatabase();
   app = await startTestApp({ url: tdb.appUrl, memberships: false, clock });
   worker = await startTestWorker(tdb.appUrl, { now: () => clock.now() });
@@ -127,6 +130,7 @@ afterAll(async () => {
   await worker?.stop();
   await app?.close();
   await tdb?.stop();
+  delete process.env.TRUST_PROXY;
 });
 
 describe('products (slice 3)', () => {
@@ -266,7 +270,10 @@ describe('booking a package through the widget (acceptance 4, 5)', () => {
 
   it('a gift card code is only noted: nothing is deducted', async () => {
     const sold = await sell(card.id, { amountCents: 5000 });
-    const { reservation } = PublicReservationResult.parse((await book({ giftCardCode: sold.code })).body);
+    // Its own slot: the tests above fill the tables at the default 18:00.
+    const { reservation } = PublicReservationResult.parse(
+      (await book({ giftCardCode: sold.code, time: '20:00' })).body,
+    );
     expect(await line(reservation.id)).toMatchObject({
       claim: { kind: 'gift_card', status: 'noted' },
       card: { balanceCents: 5000 },
@@ -367,7 +374,10 @@ describe('another organisation (three locks)', () => {
   it('cannot read the line of a reservation, release a claim or use the code at its own page', async () => {
     const other = await restaurant(app, `${KEY}-b`);
     const sold = await sell(pkg.id);
-    const { reservation } = PublicReservationResult.parse((await book({ giftCardCode: sold.code })).body);
+    // Its own slot: the tests above fill the tables at the default 18:00.
+    const { reservation } = PublicReservationResult.parse(
+      (await book({ giftCardCode: sold.code, time: '20:30' })).body,
+    );
     const claim = (await detail(sold.card.id)).claims[0]!;
     expect((await other.admin.send('get', other.path(`/reservations/${reservation.id}/gift-card`))).status).toBe(404);
     const release = await other.admin.send(
@@ -428,12 +438,26 @@ describe('expiry and the reminder (acceptance 7; § 3.5)', () => {
       return mails;
     });
     expect(reminder!.subject).toMatch(/verloopt op 30 november 2026$/);
-    expect(reminder!.text).toMatch(/Er staat nog € ?30,00 op/);
+    // The amount is formatted by Intl: a non-breaking space after the euro sign.
+    expect(reminder!.text).toMatch(/Er staat nog €\s?30,00 op/);
     const current = await detail(sold.card.id);
     await staff('post', `/gift-cards/${sold.card.id}/extend`, { expiresOn: '2026-12-15', version: current.version });
+    // The new last day is 45 days ahead: no reminder yet (the 30-day rule, FEATURE-PROMPT § 3.5).
+    await sweep();
+    const reminders = await owner.query(
+      `SELECT count(*)::int AS n FROM notification WHERE gift_card_id = $1 AND template = 'gift_card_expiry_reminder'`,
+      [sold.card.id],
+    );
+    expect(reminders.rows[0].n).toBe(1);
+    // 30 days before the new last day the card is reminded again. The clock goes
+    // back afterwards, so the next test runs on 31 October as written.
+    const back = clock.now().getTime();
+    clock.advance(new Date('2026-11-15T10:00:00.000Z').getTime() - back);
     await sweep();
     await eventually(() => expect(worker.transport.to(to)).toHaveLength(3));
-  });
+    clock.advance(back - clock.now().getTime());
+    // The worker delivers the mails; `eventually` waits up to 15 s, so the test may too.
+  }, 60_000);
 
   it('no reminder when the product says no, or nothing is left', async () => {
     const silent = await product({ ...giftCardProduct, name: 'Zonder herinnering', expiryReminder: false });
@@ -447,5 +471,5 @@ describe('expiry and the reminder (acceptance 7; § 3.5)', () => {
       [sold.card.id],
     );
     expect(rows.rows[0].n).toBe(0);
-  });
+  }, 60_000);
 });

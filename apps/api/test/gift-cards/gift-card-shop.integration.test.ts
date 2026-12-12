@@ -126,6 +126,9 @@ async function detail(id: string): Promise<GiftCardDetail> {
 beforeAll(async () => {
   process.env.PAYMENTS_PROVIDER = 'simulated';
   process.env.PUBLIC_BOOKING_BASE_URL = PUBLIC_BASE_URL;
+  // Each guest request comes from its own IP (X-Forwarded-For), which the
+  // app only reads behind TRUST_PROXY — as in public-booking.integration.test.ts.
+  process.env.TRUST_PROXY = 'loopback';
   tdb = await startTestDatabase();
   app = await startTestApp({ url: tdb.appUrl, memberships: false, clock });
   worker = await startTestWorker(tdb.appUrl, { now: () => clock.now() });
@@ -147,6 +150,7 @@ afterAll(async () => {
   else process.env.PAYMENTS_PROVIDER = saved.provider;
   if (saved.base === undefined) delete process.env.PUBLIC_BOOKING_BASE_URL;
   else process.env.PUBLIC_BOOKING_BASE_URL = saved.base;
+  delete process.env.TRUST_PROXY;
 });
 
 describe('the shop switch', () => {
@@ -441,7 +445,12 @@ describe('the refund (giftcard.adjust)', () => {
     const counter = GiftCardDetail.parse(sold.body.card);
     expect(err(await refund(counter)).code).toBe('GIFT_CARD_NOT_ONLINE');
 
-    clock.advance(15 * 24 * 60 * 60_000);
+    // 15 days in three steps of 5, with a request in between: a staff session
+    // expires after 7 idle days, and the later tests keep using this one.
+    for (let step = 0; step < 3; step++) {
+      clock.advance(5 * 24 * 60 * 60_000);
+      expect((await r.admin.send('get', r.path('/gift-card-shop'))).status).toBe(200);
+    }
     const late = await refund(fresh.card);
     expect(err(late).code).toBe('GIFT_CARD_REFUND_PERIOD_OVER');
   });
