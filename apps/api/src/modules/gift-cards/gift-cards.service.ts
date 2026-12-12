@@ -16,6 +16,8 @@ import {
   type GiftCardPaidWith,
   type GiftCardProduct,
   type GiftCardProductList,
+  type GiftCardProductTypeLink,
+  type UpdateGiftCardProductTypeLinkRequest,
   type GiftCardStatus,
   type GiftCardClaim,
   type GiftCardClaimStatus,
@@ -57,10 +59,12 @@ import {
   addMonths,
   checkSaleMessage,
   checkSharedImage,
+  checkTypeLinkSwitch,
   decodeCursor,
   encodeCursor,
   likePattern,
   monthOf,
+  packageReservationType,
   saleValue,
 } from './gift-card-rules';
 
@@ -132,6 +136,7 @@ export class GiftCardsService extends ScopedRepository implements IdempotencyRep
       const { currency } = await productHome(trx, scope);
       if (location === null) refuseSharedType(body.reservationTypeId);
       else await ownReservationType(trx, scope, body.reservationTypeId);
+      checkTypeLinkSwitch(location, body.locationsMayLinkType);
       await this.checkImage(trx, scope, body.designImageId);
       const lockKey = `gift-card-products:${location ?? `shared:${scope.organisationId}`}`;
       await sql`SELECT pg_advisory_xact_lock(hashtext(${lockKey}))`.execute(trx);
@@ -193,6 +198,8 @@ export class GiftCardsService extends ScopedRepository implements IdempotencyRep
       }
       if (scope.locationId) await ownReservationType(trx, scope, body.reservationTypeId);
       else refuseSharedType(body.reservationTypeId);
+      // DR-174 h: turning the switch off keeps the locations' links; they stop applying (packageReservationType).
+      checkTypeLinkSwitch(scope.locationId ?? null, body.locationsMayLinkType);
       // Left out: unchanged; the image is checked only when one is (re)chosen.
       if (body.designImageId !== undefined && body.designImageId !== before.designImageId) {
         await this.checkImage(trx, scope, body.designImageId);
@@ -230,6 +237,88 @@ export class GiftCardsService extends ScopedRepository implements IdempotencyRep
       const after = await this.product(trx, scope, id, { archived: true });
       await this.write(trx, scope, actor, 'gift_card_product.archive', 'gift_card_product', id, before, after);
       return after;
+    });
+  }
+
+  // ── A location's reservation type for a shared package (DR-174 h) ──────────
+
+  /** The type this location linked to a shared package, and whether head office allows a link. */
+  typeLink(scope: TenantContext, productId: string): Promise<GiftCardProductTypeLink> {
+    return this.inScope(scope, async (trx) => {
+      await ownLocation(trx, scope);
+      const product = await sharedPackage(trx, scope, productId);
+      return toTypeLink(product, await linkRow(trx, scope, productId));
+    });
+  }
+
+  /**
+   * Links one of this location's active types to a shared package, or none.
+   * A type needs head office's switch (409); clearing does not, so a location
+   * can tidy up a link that stopped applying. Version-checked (0 = no row yet);
+   * the application never deletes a link, it sets the type to null.
+   */
+  updateTypeLink(
+    scope: TenantContext,
+    productId: string,
+    body: UpdateGiftCardProductTypeLinkRequest,
+    actor: AuditActor,
+  ): Promise<GiftCardProductTypeLink> {
+    const location = locationOf(scope);
+    return this.inScope(scope, async (trx) => {
+      await ownLocation(trx, scope);
+      const product = await sharedPackage(trx, scope, productId);
+      if (body.reservationTypeId !== null && !product.locations_may_link_type) {
+        throw ApiError.conflict(
+          'GIFT_CARD_TYPE_LINK_NOT_ALLOWED',
+          'Head office has not allowed the locations to link a reservation type to this package.',
+        );
+      }
+      const row = await linkRow(trx, scope, productId, true);
+      if ((row?.version ?? 0) !== body.version) throw stale('link');
+      if (body.reservationTypeId !== null) await activeOwnType(trx, scope, body.reservationTypeId);
+      const now = this.clock.now();
+      if (row) {
+        await trx
+          .updateTable('gift_card_product_location_type')
+          .set((eb) => ({
+            reservation_type_id: body.reservationTypeId,
+            version: eb('version', '+', 1),
+            updated_at: now,
+            updated_by: actor.actorId,
+          }))
+          .where('organisation_id', '=', scope.organisationId)
+          .where('product_id', '=', productId)
+          .where('location_id', '=', location)
+          .execute();
+      } else {
+        // Two first saves at once: the second finds the row and is stale, as with any version.
+        const made = await trx
+          .insertInto('gift_card_product_location_type')
+          .values({
+            organisation_id: scope.organisationId,
+            product_id: productId,
+            location_id: location,
+            reservation_type_id: body.reservationTypeId,
+            created_at: now,
+            updated_at: now,
+            updated_by: actor.actorId,
+          })
+          .onConflict((oc) => oc.columns(['product_id', 'location_id']).doNothing())
+          .returning('product_id')
+          .executeTakeFirst();
+        if (!made) throw stale('link');
+      }
+      await this.write(
+        trx,
+        scope,
+        actor,
+        'gift_card_product.location_type',
+        'gift_card_product',
+        productId,
+        { reservationTypeId: row?.reservation_type_id ?? null },
+        { reservationTypeId: body.reservationTypeId, allowed: product.locations_may_link_type },
+      );
+      return toTypeLink(product, await linkRow(trx, scope, productId));
     });
   }
 
@@ -1256,13 +1345,36 @@ export class GiftCardsService extends ScopedRepository implements IdempotencyRep
           .where('id', '=', claim.id)
           .execute();
       }
+      // The type: the package's own at its location, or — a shared package — this location's link while head
+      // office allows it (DR-174 h); otherwise none, a normal table.
       const product = await trx
         .selectFrom('gift_card_product')
-        .select('reservation_type_id')
+        .select(['location_id', 'reservation_type_id', 'locations_may_link_type'])
+        .where('organisation_id', '=', scope.organisationId)
         .where('id', '=', row.product_id)
-        .where('location_id', '=', scope.locationId)
         .executeTakeFirst();
-      reservationTypeId = product?.reservation_type_id ?? null;
+      let linkedTypeId: string | null = null;
+      if (product && product.location_id === null && product.locations_may_link_type) {
+        const link = await trx
+          .selectFrom('gift_card_product_location_type')
+          .select('reservation_type_id')
+          .where('organisation_id', '=', scope.organisationId)
+          .where('product_id', '=', row.product_id)
+          .where('location_id', '=', scope.locationId)
+          .executeTakeFirst();
+        linkedTypeId = link?.reservation_type_id ?? null;
+      }
+      reservationTypeId = product
+        ? packageReservationType(
+            {
+              productLocationId: product.location_id,
+              productTypeId: product.reservation_type_id,
+              locationsMayLinkType: product.locations_may_link_type,
+              linkedTypeId,
+            },
+            scope.locationId,
+          )
+        : null;
     }
     return { row, reservationTypeId };
   }
@@ -1379,6 +1491,8 @@ function productColumns(body: CreateGiftCardProductRequest | UpdateGiftCardProdu
     ...(body.designColour !== undefined ? { design_colour: body.designColour?.toUpperCase() ?? null } : {}),
     ...(body.designImageId !== undefined ? { design_image_id: body.designImageId } : {}),
     ...(body.messageEnabled !== undefined ? { message_enabled: body.messageEnabled } : {}),
+    // DR-174 h: left out of an update = unchanged.
+    ...(body.locationsMayLinkType !== undefined ? { locations_may_link_type: body.locationsMayLinkType } : {}),
   };
 }
 
@@ -1402,6 +1516,7 @@ function toProduct(r: Selectable<DB['gift_card_product']>): GiftCardProduct {
     designImageId: r.design_image_id,
     messageEnabled: r.message_enabled,
     shared: r.location_id === null,
+    locationsMayLinkType: r.locations_may_link_type,
     active: r.active,
     position: r.position,
     version: r.version,
@@ -1521,8 +1636,9 @@ function localDate(value: string): string {
   return value;
 }
 
-function stale(what: 'card' | 'product'): ApiError {
-  return ApiError.conflict('STALE_VERSION', `The ${what} was changed by someone else; reload and try again.`);
+function stale(what: 'card' | 'product' | 'link'): ApiError {
+  const subject = what === 'link' ? 'reservation type of this package' : what;
+  return ApiError.conflict('STALE_VERSION', `The ${subject} was changed by someone else; reload and try again.`);
 }
 
 function unavailable(): ApiError {
@@ -1563,6 +1679,58 @@ async function ownReservationType(
     .where('id', '=', id)
     .executeTakeFirst();
   if (!row) throw ApiError.validation([{ field: 'reservationTypeId', code: 'unknown' }]);
+}
+
+/** DR-174 h: a shared (HQ) package of this organisation that is not archived; anything else is 404. */
+async function sharedPackage(trx: Transaction<DB>, scope: TenantContext, productId: string) {
+  const row = await trx
+    .selectFrom('gift_card_product')
+    .select(['id', 'locations_may_link_type'])
+    .where('organisation_id', '=', scope.organisationId)
+    .where('id', '=', productId)
+    .where('location_id', 'is', null)
+    .where('kind', '=', 'package')
+    .where('archived_at', 'is', null)
+    .executeTakeFirst();
+  if (!row) throw ApiError.notFound();
+  return row;
+}
+
+/** DR-174 h: this location's link to a shared package, if it ever saved one. */
+function linkRow(trx: Transaction<DB>, scope: TenantContext, productId: string, lock = false) {
+  let query = trx
+    .selectFrom('gift_card_product_location_type')
+    .select(['reservation_type_id', 'version'])
+    .where('organisation_id', '=', scope.organisationId)
+    .where('product_id', '=', productId)
+    .where('location_id', '=', locationOf(scope));
+  if (lock) query = query.forUpdate();
+  return query.executeTakeFirst();
+}
+
+function toTypeLink(
+  product: { id: string; locations_may_link_type: boolean },
+  row: { reservation_type_id: string | null; version: number } | undefined,
+): GiftCardProductTypeLink {
+  return {
+    productId: product.id,
+    allowed: product.locations_may_link_type,
+    reservationTypeId: row?.reservation_type_id ?? null,
+    version: row?.version ?? 0,
+  };
+}
+
+/** DR-174 h: the linked type must be one of this location's and switched on (422 otherwise). */
+async function activeOwnType(trx: Transaction<DB>, scope: TenantContext, id: string): Promise<void> {
+  const row = await trx
+    .selectFrom('reservation_type')
+    .select('active')
+    .where('organisation_id', '=', scope.organisationId)
+    .where('location_id', '=', locationOf(scope))
+    .where('id', '=', id)
+    .executeTakeFirst();
+  if (!row) throw ApiError.validation([{ field: 'reservationTypeId', code: 'unknown' }]);
+  if (!row.active) throw ApiError.validation([{ field: 'reservationTypeId', code: 'inactive' }]);
 }
 
 /** Claims at this location (row-level security keeps them to it). */

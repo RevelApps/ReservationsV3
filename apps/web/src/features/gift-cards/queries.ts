@@ -84,6 +84,16 @@ export function useGiftCard(id: string | null) {
   });
 }
 
+/** DR-174 (h): the reservation type this location linked to a shared package, and whether HQ allows it. */
+export function useGiftCardProductTypeLink(productId: string, enabled = true) {
+  const scope = useScope();
+  return useQuery({
+    queryKey: useGiftCardsKey('type-link', productId),
+    queryFn: () => api.giftCardProductTypeLink(scope, productId),
+    enabled,
+  });
+}
+
 /** P2 (ADR 0020, Proposed): the location's online shop switch. */
 export function useGiftCardShop(enabled = true) {
   const scope = useScope();

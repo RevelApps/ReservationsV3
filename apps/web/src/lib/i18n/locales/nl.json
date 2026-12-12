@@ -6116,7 +6116,9 @@
       "title": "Cadeaubonnen & arrangementen voor alle locaties",
       "sub": "Bonnen en arrangementen die in elke locatie gelden. Elke locatie verkoopt ze en wisselt ze in; alleen het hoofdkantoor wijzigt ze.",
       "editorHint": "Geldt in elke locatie van de organisatie.",
-      "noType": "Een arrangement voor alle locaties heeft geen reserveringstype: types horen bij één locatie."
+      "noType": "Een arrangement voor alle locaties heeft geen reserveringstype: types horen bij één locatie.",
+      "linkType": "Vestigingen mogen een eigen reserveringstype koppelen",
+      "linkTypeHint": "Elke vestiging kiest dan zelf een van haar reserveringstypen, zodat gasten die met de code boeken de juiste tijden zien. Uit: het arrangement boekt een gewone tafel."
     },
     "errors": {
       "GIFT_CARD_MESSAGE_OFF": "Bij dit product kan geen persoonlijk bericht worden meegegeven.",
@@ -6144,7 +6146,9 @@
       "GIFT_CARD_REFUND_UNAVAILABLE": "De betaalprovider kan dit niet automatisch terugbetalen. Betaal het bedrag terug in de beheeromgeving van PAY. en annuleer daarna de bon hieronder.",
       "GIFT_CARD_REFUND_RETRY_LATER": "PAY. vraagt om even te wachten met deze terugbetaling. Er is niets veranderd; probeer het over een paar minuten opnieuw.",
       "GIFT_CARD_REFUND_FAILED": "De betaalprovider weigerde de terugbetaling of was niet bereikbaar. Er is hier niets veranderd; kijk in de beheeromgeving van PAY. of er al is terugbetaald voordat je het opnieuw probeert.",
-      "PAYMENTS_UNAVAILABLE": "Er is geen betaalprovider ingesteld, dus terugbetalen kan nu niet."
+      "PAYMENTS_UNAVAILABLE": "Er is geen betaalprovider ingesteld, dus terugbetalen kan nu niet.",
+      "GIFT_CARD_TYPE_LINK_NOT_ALLOWED": "Het hoofdkantoor staat (niet meer) toe dat vestigingen een eigen reserveringstype aan dit arrangement koppelen.",
+      "GIFT_CARD_TYPE_LINK_SHARED_ONLY": "Alleen bij een arrangement voor alle locaties kan het hoofdkantoor dit toestaan."
     },
     "shop": {
       "title": "Webshop",
@@ -6189,6 +6193,16 @@
       "reason": "Reden van de terugbetaling",
       "submit": "Terugbetalen",
       "done": "De bon is terugbetaald en geannuleerd."
+    },
+    "link": {
+      "title": "Reserveringstype voor deze vestiging",
+      "none": "Geen — gewone tafel",
+      "hint": "Gasten die hier met de code van dit arrangement boeken, zien de tijden van dit type.",
+      "hqDecides": "Het hoofdkantoor bepaalt of vestigingen een eigen reserveringstype aan dit arrangement mogen koppelen. Nu boekt het een gewone tafel.",
+      "kept": "Eerder gekoppeld: {name}. Dat geldt pas weer als het hoofdkantoor het toestaat.",
+      "save": "Type opslaan",
+      "clear": "Koppeling verwijderen",
+      "saved": "Het reserveringstype voor deze vestiging is opgeslagen."
     }
   },
   "giftCardTerms": {

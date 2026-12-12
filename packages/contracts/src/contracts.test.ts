@@ -28,7 +28,12 @@ import {
   UpdateReservationRequest,
   voucherTokenFromInput,
 } from './index.ts';
-import { GiftCardPaidWith, GiftCardPaymentMethod } from './gift-cards/gift-cards.ts';
+import {
+  GiftCardPaidWith,
+  GiftCardPaymentMethod,
+  GiftCardProductTypeLink,
+  UpdateGiftCardProductTypeLinkRequest,
+} from './gift-cards/gift-cards.ts';
 import {
   CreateGiftCardOrderRequest,
   GIFT_CARD_ORDER_TOKEN_PATTERN,
@@ -168,6 +173,7 @@ describe('contracts smoke', () => {
       '/orgs/{orgId}/locations/{locationId}/gift-card-products',
       '/orgs/{orgId}/locations/{locationId}/gift-card-products/{productId}',
       '/orgs/{orgId}/locations/{locationId}/gift-card-products/{productId}/archive',
+      '/orgs/{orgId}/locations/{locationId}/gift-card-products/{productId}/reservation-type',
       '/orgs/{orgId}/locations/{locationId}/gift-card-shop',
       '/orgs/{orgId}/locations/{locationId}/gift-cards',
       '/orgs/{orgId}/locations/{locationId}/gift-cards/lookup',
@@ -592,6 +598,55 @@ describe('contracts smoke', () => {
     expect(JSON.stringify(shared?.post?.responses)).toContain('GIFT_CARD_SHARED_NO_TYPE');
     const listParams = JSON.stringify(doc.paths?.['/orgs/{orgId}/locations/{locationId}/gift-cards']?.get?.parameters);
     expect(listParams).toContain('productId');
+  });
+
+  it('gift cards: HQ lets locations link their own reservation type to a shared package (FEAT-025, DR-174 h)', () => {
+    const pkg = {
+      kind: 'package',
+      name: 'Proeverij',
+      description: null,
+      amountsCents: [],
+      customMinCents: null,
+      customMaxCents: null,
+      priceCents: 7500,
+      guests: 2,
+      includes: null,
+      validityMonths: 12,
+    };
+    // Off by default; left out of an update: unchanged.
+    expect(CreateGiftCardProductRequest.parse(pkg).locationsMayLinkType).toBe(false);
+    expect(CreateGiftCardProductRequest.parse({ ...pkg, locationsMayLinkType: true }).locationsMayLinkType).toBe(true);
+    expect(
+      UpdateGiftCardProductRequest.parse({ ...pkg, active: true, version: 1 }).locationsMayLinkType,
+    ).toBeUndefined();
+    // A gift card is never booked with a type, so it cannot carry the switch.
+    const card = { ...pkg, kind: 'gift_card', priceCents: null, guests: null, amountsCents: [2500] };
+    expect(CreateGiftCardProductRequest.safeParse(card).success).toBe(true);
+    const refused = CreateGiftCardProductRequest.safeParse({ ...card, locationsMayLinkType: true });
+    expect(refused.success).toBe(false);
+    expect(refused.error?.issues[0]?.path).toEqual(['locationsMayLinkType']);
+    // The location's link: a type or none, with the version read (0 = never saved).
+    const type = '0192f0a0-0000-7000-8000-0000000000cc';
+    expect(UpdateGiftCardProductTypeLinkRequest.safeParse({ reservationTypeId: type, version: 0 }).success).toBe(true);
+    expect(UpdateGiftCardProductTypeLinkRequest.safeParse({ reservationTypeId: null, version: 3 }).success).toBe(true);
+    expect(UpdateGiftCardProductTypeLinkRequest.safeParse({ reservationTypeId: type }).success).toBe(false);
+    expect(UpdateGiftCardProductTypeLinkRequest.safeParse({ reservationTypeId: 'x', version: 0 }).success).toBe(false);
+    expect(
+      UpdateGiftCardProductTypeLinkRequest.safeParse({ reservationTypeId: null, version: 0, allowed: true }).success,
+    ).toBe(false);
+    expect(
+      GiftCardProductTypeLink.safeParse({
+        productId: '0192f0a0-0000-7000-8000-0000000000dd',
+        allowed: false,
+        reservationTypeId: type,
+        version: 2,
+      }).success,
+    ).toBe(true);
+    const doc = buildOpenApiDocument('0.0.0-test');
+    const path = doc.paths?.['/orgs/{orgId}/locations/{locationId}/gift-card-products/{productId}/reservation-type'];
+    expect(Object.keys(path ?? {}).sort()).toEqual(['get', 'put']);
+    expect(JSON.stringify(path?.put?.responses)).toContain('GIFT_CARD_TYPE_LINK_NOT_ALLOWED');
+    expect(JSON.stringify(path?.put?.parameters)).toContain('IdempotencyKey');
   });
 
   it('gift cards: the report — twelve months, cents, both scopes, read-only, the report period (FEAT-025 item 12, DR-171 g)', () => {

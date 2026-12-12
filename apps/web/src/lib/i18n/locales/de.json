@@ -6116,7 +6116,9 @@
       "title": "Gutscheine & Arrangements für alle Standorte",
       "sub": "Gutscheine und Arrangements, die an jedem Standort gelten. Jeder Standort verkauft und löst sie ein; nur die Zentrale ändert sie.",
       "editorHint": "Gilt an jedem Standort der Organisation.",
-      "noType": "Ein Arrangement für alle Standorte hat keinen Reservierungstyp: Typen gehören zu einem Standort."
+      "noType": "Ein Arrangement für alle Standorte hat keinen Reservierungstyp: Typen gehören zu einem Standort.",
+      "linkType": "Standorte dürfen einen eigenen Reservierungstyp verknüpfen",
+      "linkTypeHint": "Jeder Standort wählt dann einen seiner eigenen Reservierungstypen, damit Gäste, die mit dem Code buchen, die richtigen Zeiten sehen. Aus: Das Arrangement bucht einen normalen Tisch."
     },
     "errors": {
       "GIFT_CARD_MESSAGE_OFF": "Bei diesem Produkt kann keine persönliche Nachricht mitgegeben werden.",
@@ -6144,7 +6146,9 @@
       "GIFT_CARD_REFUND_UNAVAILABLE": "Der Zahlungsanbieter kann das nicht automatisch erstatten. Erstatte den Betrag in der Verwaltung von PAY. und storniere danach den Gutschein unten.",
       "GIFT_CARD_REFUND_RETRY_LATER": "PAY. bittet, mit dieser Erstattung kurz zu warten. Es hat sich nichts geändert; versuche es in ein paar Minuten noch einmal.",
       "GIFT_CARD_REFUND_FAILED": "Der Zahlungsanbieter hat die Erstattung abgelehnt oder war nicht erreichbar. Hier hat sich nichts geändert; prüfe in der Verwaltung von PAY., ob bereits erstattet wurde, bevor du es noch einmal versuchst.",
-      "PAYMENTS_UNAVAILABLE": "Es ist kein Zahlungsanbieter eingerichtet, daher ist eine Erstattung jetzt nicht möglich."
+      "PAYMENTS_UNAVAILABLE": "Es ist kein Zahlungsanbieter eingerichtet, daher ist eine Erstattung jetzt nicht möglich.",
+      "GIFT_CARD_TYPE_LINK_NOT_ALLOWED": "Die Zentrale erlaubt (nicht mehr), dass Standorte einen eigenen Reservierungstyp mit diesem Arrangement verknüpfen.",
+      "GIFT_CARD_TYPE_LINK_SHARED_ONLY": "Nur bei einem Arrangement für alle Standorte kann die Zentrale das erlauben."
     },
     "shop": {
       "title": "Onlineshop",
@@ -6189,6 +6193,16 @@
       "reason": "Grund der Erstattung",
       "submit": "Erstatten",
       "done": "Der Gutschein wurde erstattet und storniert."
+    },
+    "link": {
+      "title": "Reservierungstyp für diesen Standort",
+      "none": "Keiner — normaler Tisch",
+      "hint": "Gäste, die hier mit dem Code dieses Arrangements buchen, sehen die Zeiten dieses Typs.",
+      "hqDecides": "Die Zentrale entscheidet, ob Standorte einen eigenen Reservierungstyp mit diesem Arrangement verknüpfen dürfen. Derzeit bucht es einen normalen Tisch.",
+      "kept": "Zuvor verknüpft: {name}. Das gilt erst wieder, wenn die Zentrale es erlaubt.",
+      "save": "Typ speichern",
+      "clear": "Verknüpfung entfernen",
+      "saved": "Der Reservierungstyp für diesen Standort ist gespeichert."
     }
   },
   "giftCardTerms": {

@@ -6116,7 +6116,9 @@
       "title": "Gift cards & packages for all locations",
       "sub": "Gift cards and packages valid in every location. Every location sells and redeems them; only head office changes them.",
       "editorHint": "Valid in every location of the organisation.",
-      "noType": "A package for all locations has no reservation type: types belong to one location."
+      "noType": "A package for all locations has no reservation type: types belong to one location.",
+      "linkType": "Locations may link a reservation type of their own",
+      "linkTypeHint": "Each location then picks one of its own reservation types, so guests who book with the code see the right times. Off: the package books a normal table."
     },
     "errors": {
       "GIFT_CARD_MESSAGE_OFF": "This product does not take a personal message.",
@@ -6144,7 +6146,9 @@
       "GIFT_CARD_REFUND_UNAVAILABLE": "The payment provider cannot refund this automatically. Refund the amount in the PAY. admin, then cancel the card below.",
       "GIFT_CARD_REFUND_RETRY_LATER": "PAY. asks to wait a moment before this refund. Nothing changed; please try again in a few minutes.",
       "GIFT_CARD_REFUND_FAILED": "The payment provider refused the refund or could not be reached. Nothing changed here; check the PAY. admin for a refund before you try again.",
-      "PAYMENTS_UNAVAILABLE": "No payment provider is configured, so a refund is not possible now."
+      "PAYMENTS_UNAVAILABLE": "No payment provider is configured, so a refund is not possible now.",
+      "GIFT_CARD_TYPE_LINK_NOT_ALLOWED": "Head office does not (or no longer) allow locations to link a reservation type of their own to this package.",
+      "GIFT_CARD_TYPE_LINK_SHARED_ONLY": "Only a package for all locations can let head office allow this."
     },
     "shop": {
       "title": "Online shop",
@@ -6189,6 +6193,16 @@
       "reason": "Reason for the refund",
       "submit": "Refund",
       "done": "The card has been refunded and cancelled."
+    },
+    "link": {
+      "title": "Reservation type for this location",
+      "none": "None — a normal table",
+      "hint": "Guests who book here with this package’s code see the times of this type.",
+      "hqDecides": "Head office decides whether locations may link a reservation type of their own to this package. For now it books a normal table.",
+      "kept": "Linked before: {name}. It applies again only once head office allows it.",
+      "save": "Save type",
+      "clear": "Remove the link",
+      "saved": "The reservation type for this location is saved."
     }
   },
   "giftCardTerms": {

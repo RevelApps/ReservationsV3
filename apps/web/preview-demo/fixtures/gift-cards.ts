@@ -17,6 +17,7 @@ import {
   GiftCardList,
   GiftCardProduct,
   GiftCardProductList,
+  GiftCardProductTypeLink,
   GiftCardVoucherQueued,
   normaliseGiftCardCode,
   PublicGiftCardCheck,
@@ -26,6 +27,7 @@ import {
   SellGiftCardRequest,
   SoldGiftCard,
   UpdateGiftCardProductRequest,
+  UpdateGiftCardProductTypeLinkRequest,
   WidgetAssetList,
   WidgetAssetUploadResult,
 } from '@guestit/contracts';
@@ -62,6 +64,8 @@ export const P_CHEF = demoId(0xd0, 2);
 export const P_KERST = demoId(0xd0, 3);
 export const P_SHARED = demoId(0xd0, 4);
 export const P_AMERSFOORT = demoId(0xd0, 5);
+/** DR-174 h: a shared package whose locations may link their own reservation type (Utrecht: Chef’s menu). */
+export const P_TASTING = demoId(0xd0, 6);
 
 interface ProductRecord {
   product: GiftCardProduct;
@@ -85,6 +89,7 @@ const base = (): Omit<GiftCardProduct, 'id' | 'kind' | 'name' | 'position'> => (
   designImageId: null,
   messageEnabled: true,
   shared: false,
+  locationsMayLinkType: false,
   active: true,
   version: 1,
   updatedAt: relAt(-60, '10:00'),
@@ -159,6 +164,24 @@ function seedProducts(): ProductRecord[] {
       },
     },
     {
+      locationId: null,
+      product: {
+        ...base(),
+        id: P_TASTING,
+        kind: 'package',
+        name: 'Proeverij alle vestigingen',
+        description: 'Een proeverij van de chef, in Utrecht of Amersfoort.',
+        priceCents: 9800,
+        guests: 2,
+        includes: 'Zeven kleine gerechten met bijpassende wijnen',
+        validityMonths: 12,
+        designColour: '#4A3B6B',
+        shared: true,
+        locationsMayLinkType: true,
+        position: 1,
+      },
+    },
+    {
       locationId: LOC_AMERSFOORT,
       product: {
         ...base(),
@@ -198,6 +221,8 @@ interface State {
     sizeBytes: number;
     createdAt: string;
   }[];
+  /** DR-174 h: `<productId>:<locationId>` → the type that location linked to a shared package. */
+  typeLinks?: Record<string, { reservationTypeId: string | null; version: number }>;
 }
 
 type Op =
@@ -557,8 +582,12 @@ const state = persisted<State>('gift-cards', () => {
       sizeBytes: 182_000 + i * 21_000,
       createdAt: relAt(-90 + i, '11:00'),
     })),
+    typeLinks: { [`${P_TASTING}:${LOC_UTRECHT}`]: { reservationTypeId: RT_CHEF, version: 1 } },
   };
 });
+
+/** DR-174 h: the type links (a tab saved before they existed starts with none). */
+const typeLinks = () => (state.typeLinks ??= {});
 
 // ── Reads used by other fixtures ──────────────────────────────────────────
 
@@ -983,6 +1012,38 @@ function archiveProduct(locationId: string | null, id: string): Answer {
   return ok(record.product);
 }
 
+/** DR-174 h: a shared package of head office, or none (404 on the link routes). */
+function sharedPackage(id: string): GiftCardProduct | null {
+  const record = state.products.find((p) => p.product.id === id && p.locationId === null);
+  return record && record.product.kind === 'package' ? record.product : null;
+}
+
+function typeLink(locationId: string, id: string): Answer {
+  const product = sharedPackage(id);
+  if (!product) return error(404, 'NOT_FOUND');
+  const row = typeLinks()[`${id}:${locationId}`];
+  return ok({
+    productId: id,
+    allowed: product.locationsMayLinkType,
+    reservationTypeId: row?.reservationTypeId ?? null,
+    version: row?.version ?? 0,
+  });
+}
+
+function updateTypeLink(ctx: Ctx, locationId: string, id: string): Answer {
+  const product = sharedPackage(id);
+  if (!product) return error(404, 'NOT_FOUND');
+  const parsed = UpdateGiftCardProductTypeLinkRequest.safeParse(ctx.body);
+  if (!parsed.success) return validation(parsed.error.issues);
+  const { reservationTypeId, version } = parsed.data;
+  if (reservationTypeId !== null && !product.locationsMayLinkType) return error(409, 'GIFT_CARD_TYPE_LINK_NOT_ALLOWED');
+  const key = `${id}:${locationId}`;
+  const row = typeLinks()[key];
+  if ((row?.version ?? 0) !== version) return error(409, 'STALE_VERSION');
+  typeLinks()[key] = { reservationTypeId, version: version + 1 };
+  return typeLink(locationId, id);
+}
+
 // Public ----------------------------------------------------------------------
 
 const slugLocation = (slug: string) =>
@@ -996,12 +1057,18 @@ export function publicCheck(slug: string, code: string): Answer {
     return error(404, 'GIFT_CARD_NOT_FOUND');
   const d = card.detail;
   const product = state.products.find((p) => p.product.id === d.productId)?.product;
+  // DR-174 h: a shared package uses this location's linked type, only while head office allows it.
+  const linked = product?.shared
+    ? product.locationsMayLinkType
+      ? (typeLinks()[`${product.id}:${locationId}`]?.reservationTypeId ?? null)
+      : null
+    : (product?.reservationTypeId ?? null);
   return ok({
     kind: d.kind,
     productName: d.productName,
     packageGuests: d.packageGuests,
     packageIncludes: d.packageIncludes,
-    reservationTypeId: d.kind === 'package' ? (product?.reservationTypeId ?? null) : null,
+    reservationTypeId: d.kind === 'package' ? linked : null,
     currency: d.currency,
     balanceCents: d.balanceCents,
     expiresOn: d.expiresOn,
@@ -1090,6 +1157,18 @@ export const giftCardRoutes: Route[] = [
     `${LOC}/gift-card-products/${SEG}/archive`,
     (ctx) => archiveProduct(ctx.params[1]!, ctx.params[2]!),
     GiftCardProduct,
+  ),
+  route(
+    'GET',
+    `${LOC}/gift-card-products/${SEG}/reservation-type`,
+    (ctx) => typeLink(ctx.params[1]!, ctx.params[2]!),
+    GiftCardProductTypeLink,
+  ),
+  route(
+    'PUT',
+    `${LOC}/gift-card-products/${SEG}/reservation-type`,
+    (ctx) => updateTypeLink(ctx, ctx.params[1]!, ctx.params[2]!),
+    GiftCardProductTypeLink,
   ),
   route('GET', `${ORG_SCOPE}/gift-card-products`, () => productList(null), GiftCardProductList),
   route('POST', `${ORG_SCOPE}/gift-card-products`, (ctx) => createProduct(ctx, null), GiftCardProduct),

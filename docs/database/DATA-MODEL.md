@@ -1270,6 +1270,19 @@ carry `organisation_id` and row-level security.
   foreign key ON DELETE SET NULL; a check keeps it null on a shared product, `location_id`
   null) and `message_enabled` (default on: whether a sale may carry a message). The design is
   read from the product when a voucher is shown, not frozen on the card.
+- A location's own reservation type for a shared package (migration
+  `20270101040000_gift_card_shared_package_type.sql`; DR-174 h):
+  `gift_card_product.locations_may_link_type` (default off; head office's switch; check
+  `gift_card_product_link_type_check` keeps it false unless `kind = 'package'` and `location_id`
+  is null). `gift_card_product_location_type` — per location, the type it linked to a shared
+  package: `organisation_id`, `product_id`, `location_id` (primary key `(product_id,
+  location_id)`), `reservation_type_id` (null = none, a normal table; composite foreign key
+  `(location_id, reservation_type_id)` → `reservation_type (location_id, id)`, so only a type of
+  that location, ON DELETE SET NULL of the type column only), `version`, `updated_by`. Row-level
+  security by location like the gift card tables; no DELETE grant: a link is removed by setting
+  the type to null. That `product_id` is a shared package of the same organisation is checked by
+  the API (404 otherwise). The link applies only while the product's switch is on; turning the
+  switch off keeps the rows.
 - Online shop (migration `20270101010000_gift_card_shop.sql`; FEAT-025 P2, ADR 0020
   accepted in principle, DR-171 b, DR-174 f): `gift_card_shop` — one row per location (`location_id` primary key),
   `enabled` (default off; no row = off), `version`, `updated_by`; the location's own shop switch

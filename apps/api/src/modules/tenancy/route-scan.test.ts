@@ -109,6 +109,7 @@ describe('route scan (blocks B04–B16)', () => {
       'GET /orgs/:orgId/locations/:locationId/gift-card-images',
       'GET /orgs/:orgId/locations/:locationId/gift-card-images/:assetId/content',
       'GET /orgs/:orgId/locations/:locationId/gift-card-products',
+      'GET /orgs/:orgId/locations/:locationId/gift-card-products/:productId/reservation-type',
       'GET /orgs/:orgId/locations/:locationId/gift-card-shop',
       'GET /orgs/:orgId/locations/:locationId/gift-cards',
       'GET /orgs/:orgId/locations/:locationId/gift-cards/:giftCardId',
@@ -332,6 +333,7 @@ describe('route scan (blocks B04–B16)', () => {
       'PUT /orgs/:orgId/locations/:locationId/booking-experiences/:experienceId',
       'PUT /orgs/:orgId/locations/:locationId/capacity-settings',
       'PUT /orgs/:orgId/locations/:locationId/gift-card-products/:productId',
+      'PUT /orgs/:orgId/locations/:locationId/gift-card-products/:productId/reservation-type',
       'PUT /orgs/:orgId/locations/:locationId/gift-card-shop',
       'PUT /orgs/:orgId/locations/:locationId/menus/:menuId',
       'PUT /orgs/:orgId/locations/:locationId/menus/order',
@@ -561,6 +563,15 @@ describe('route scan (blocks B04–B16)', () => {
     ]);
     // No perLocation: a location grant does not reach an organisation route.
     for (const r of shared) expect(r.rule, r.route).toEqual({ kind: 'permission', permission: 'giftcard.manage' });
+  });
+
+  it('a location links its own reservation type to a shared package (FEAT-025, DR-174 h) with giftcard.manage at the location', async () => {
+    const links = (await routes()).filter((r) => r.route.endsWith('/gift-card-products/:productId/reservation-type'));
+    expect(links.map((r) => r.route).sort()).toEqual([
+      'GET /orgs/:orgId/locations/:locationId/gift-card-products/:productId/reservation-type',
+      'PUT /orgs/:orgId/locations/:locationId/gift-card-products/:productId/reservation-type',
+    ]);
+    for (const r of links) expect(r.rule, r.route).toEqual({ kind: 'permission', permission: 'giftcard.manage' });
   });
 
   it('gift card images (FEAT-025, DR-174 a) need giftcard.manage; the widget images and design keep settings.modify', async () => {

@@ -30,6 +30,8 @@ const product = (overrides: Record<string, unknown> = {}) => ({
   designImageId: null,
   messageEnabled: true,
   shared: false,
+  // DR-174 h: head office's switch on a shared package; the contract requires it.
+  locationsMayLinkType: false,
   active: true,
   position: 0,
   version: 1,

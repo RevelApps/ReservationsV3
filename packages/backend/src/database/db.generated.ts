@@ -478,6 +478,10 @@ export interface GiftCardProduct {
   kind: string;
   location_id: string | null;
   /**
+   * FEAT-025 (DR-174 h): a shared package whose locations may each link one of their own reservation types (default off).
+   */
+  locations_may_link_type: Generated<boolean>;
+  /**
    * FEAT-025: whether a sale of this product may carry a personal message (default on).
    */
   message_enabled: Generated<boolean>;
@@ -488,6 +492,17 @@ export interface GiftCardProduct {
   reservation_type_id: string | null;
   updated_at: Generated<Timestamp>;
   validity_months: number;
+  version: Generated<number>;
+}
+
+export interface GiftCardProductLocationType {
+  created_at: Timestamp;
+  location_id: string;
+  organisation_id: string;
+  product_id: string;
+  reservation_type_id: string | null;
+  updated_at: Timestamp;
+  updated_by: string | null;
   version: Generated<number>;
 }
 
@@ -2046,6 +2061,7 @@ export interface DB {
   gift_card_entry: GiftCardEntry;
   gift_card_order: GiftCardOrder;
   gift_card_product: GiftCardProduct;
+  gift_card_product_location_type: GiftCardProductLocationType;
   gift_card_shop: GiftCardShop;
   google_integration: GoogleIntegration;
   guest: Guest;

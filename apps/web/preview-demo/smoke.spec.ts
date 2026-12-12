@@ -199,6 +199,27 @@ for (const width of WIDTHS) {
       await console.check();
     });
 
+    test('settings: a shared package booked with this location’s own type (DR-174 h)', async ({ page }) => {
+      test.skip(isPhone(width), 'not offered on a phone (DR-142)');
+      const console = watch(page);
+      await fresh(page);
+      await page.goto(`${BASE}/settings/gcards`);
+      await page.getByRole('button', { name: 'Proeverij alle vestigingen' }).click();
+      const select = page.getByLabel('Reserveringstype voor deze vestiging');
+      await expect(select.locator('option:checked')).toHaveText('Chef’s menu');
+      await settled(page);
+      await page.screenshot({ path: `${SHOTS}/shared-package-type-${width}.png` });
+      await select.selectOption({ label: 'Geen — gewone tafel' });
+      await page.getByRole('button', { name: 'Type opslaan' }).click();
+      await expect(page.getByText('Het reserveringstype voor deze vestiging is opgeslagen.')).toBeVisible();
+      await page.reload();
+      await page.getByRole('button', { name: 'Proeverij alle vestigingen' }).click();
+      await expect(page.getByLabel('Reserveringstype voor deze vestiging').locator('option:checked')).toHaveText(
+        'Geen — gewone tafel',
+      );
+      await console.check();
+    });
+
     test('reports show the gift card section; HQ settings load', async ({ page }) => {
       const console = watch(page);
       await fresh(page);
@@ -209,6 +230,11 @@ for (const width of WIDTHS) {
       if (isPhone(width)) return console.check();
       await page.goto(`${BASE}/settings/hq`);
       await expect(page.getByText('Groepsbon alle vestigingen')).toBeVisible();
+      // DR-174 h: head office's switch on its shared package.
+      await page.getByRole('button', { name: 'Proeverij alle vestigingen' }).click();
+      await expect(
+        page.getByRole('switch', { name: 'Vestigingen mogen een eigen reserveringstype koppelen' }),
+      ).toHaveAttribute('aria-checked', 'true');
       await console.check();
     });
 
@@ -256,7 +282,10 @@ for (const width of WIDTHS) {
       // The product by its radio: the generated terms (DR-174 e) name it too.
       await expect(page.getByRole('radio', { name: /Groepsbon alle vestigingen/ })).toBeVisible();
       await expect(
-        page.getByTestId('gc-terms').getByText(/Groepsbon alle vestigingen: te gebruiken in al onze vestigingen/),
+        // Both shared products of the seed (DR-174 h added the shared package).
+        page
+          .getByTestId('gc-terms')
+          .getByText(/Groepsbon alle vestigingen, Proeverij alle vestigingen: te gebruiken in al onze vestigingen/),
       ).toBeVisible();
       await expect(page.getByTestId('gc-terms-extra')).toHaveText('Niet inwisselbaar voor contant geld.');
       await page

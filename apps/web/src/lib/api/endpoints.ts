@@ -7,6 +7,8 @@ import {
   type GiftCardListQuery,
   GiftCardProduct,
   GiftCardProductList,
+  GiftCardProductTypeLink,
+  type UpdateGiftCardProductTypeLinkRequest,
   GiftCardShopSettings,
   GiftCardVoucherQueued,
   LocationPaymentSettings,
@@ -267,6 +269,8 @@ export const GIFT_CARD_ANSWERS = [
   'GIFT_CARD_KIND_FIXED',
   'GIFT_CARD_PRODUCT_LIMIT',
   'GIFT_CARD_SHARED_NO_TYPE',
+  // DR-174 h: head office has not allowed a location's own type on this shared package.
+  'GIFT_CARD_TYPE_LINK_NOT_ALLOWED',
   // P2 (ADR 0020, Proposed): the refund of a card bought online.
   'GIFT_CARD_NOT_ONLINE',
   'GIFT_CARD_REFUND_USED',
@@ -735,6 +739,17 @@ export const api = {
     apiRequest('POST', at(scope, `/gift-card-products/${encodeURIComponent(id)}/archive`), {
       body: { version },
       schema: GiftCardProduct,
+      answers: GIFT_CARD_ANSWERS,
+    }),
+  // DR-174 (h): this location's own reservation type for a shared package, when head office allows it.
+  giftCardProductTypeLink: (scope: Scope, id: string) =>
+    apiRequest('GET', at(scope, `/gift-card-products/${encodeURIComponent(id)}/reservation-type`), {
+      schema: GiftCardProductTypeLink,
+    }),
+  updateGiftCardProductTypeLink: (scope: Scope, id: string, body: UpdateGiftCardProductTypeLinkRequest) =>
+    apiRequest('PUT', at(scope, `/gift-card-products/${encodeURIComponent(id)}/reservation-type`), {
+      body,
+      schema: GiftCardProductTypeLink,
       answers: GIFT_CARD_ANSWERS,
     }),
   // DR-171 (d): HQ's shared products, for every location of the organisation.

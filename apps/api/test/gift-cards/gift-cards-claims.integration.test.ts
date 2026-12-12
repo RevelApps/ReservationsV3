@@ -275,6 +275,94 @@ describe('booking a package through the widget (acceptance 4, 5)', () => {
   });
 });
 
+describe('a shared package books with the location’s own type only while HQ allows it (DR-174 h)', () => {
+  const hq = (suffix = '') => `/orgs/${r.scope.organisationId}/gift-card-products${suffix}`;
+  const link = (productId: string) => r.path(`/gift-card-products/${productId}/reservation-type`);
+  const typeOf = async (reservationId: string) =>
+    (await r.admin.send('get', r.path(`/reservations/${reservationId}`))).body.reservationTypeId as string | null;
+  const on = { date: '2026-10-23', time: '19:00' };
+  let shared: GiftCardProduct;
+
+  async function setSwitch(value: boolean): Promise<void> {
+    const res = await r.admin.send(
+      'put',
+      hq(`/${shared.id}`),
+      { ...packageProduct, active: true, locationsMayLinkType: value, version: shared.version },
+      { headers: idempotency() },
+    );
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    shared = GiftCardProduct.parse(res.body);
+  }
+
+  beforeAll(async () => {
+    const made = await r.admin.send('post', hq(), packageProduct, { headers: idempotency() });
+    expect(made.status, JSON.stringify(made.body)).toBe(201);
+    shared = GiftCardProduct.parse(made.body);
+  });
+
+  it('switched off (the default): a normal table, as before', async () => {
+    const sold = await sell(shared.id);
+    expect(PublicGiftCardCheck.parse((await check(sold.code)).body).reservationTypeId).toBeNull();
+    const res = await book({ giftCardCode: sold.code, ...on });
+    expect(res.status, JSON.stringify(res.body)).toBe(201);
+    expect(await typeOf(PublicReservationResult.parse(res.body).reservation.id)).toBeNull();
+  });
+
+  it('allowed but not linked here: still a normal table', async () => {
+    await setSwitch(true);
+    const sold = await sell(shared.id);
+    expect(PublicGiftCardCheck.parse((await check(sold.code)).body).reservationTypeId).toBeNull();
+  });
+
+  it('allowed and linked: the check and the booking use the location’s type', async () => {
+    const saved = await r.admin.send(
+      'put',
+      link(shared.id),
+      { reservationTypeId: typeId, version: 0 },
+      {
+        headers: idempotency(),
+      },
+    );
+    expect(saved.status, JSON.stringify(saved.body)).toBe(200);
+    const sold = await sell(shared.id);
+    expect(PublicGiftCardCheck.parse((await check(sold.code)).body).reservationTypeId).toBe(typeId);
+    const res = await book({ giftCardCode: sold.code, ...on });
+    expect(res.status, JSON.stringify(res.body)).toBe(201);
+    expect(await typeOf(PublicReservationResult.parse(res.body).reservation.id)).toBe(typeId);
+    // The guest cannot pick another type for the package.
+    const other = await staff('post', '/reservation-types', { name: 'Lunch', colour: '#116633', active: true });
+    const another = await sell(shared.id);
+    const refused = await book({ giftCardCode: another.code, ...on, reservationTypeId: other.body.id });
+    expect(refused.status).toBe(422);
+    expect(err(refused).details).toEqual([{ field: 'reservationTypeId', code: 'package_type' }]);
+  });
+
+  it('HQ switching it off again: the kept link stops applying', async () => {
+    await setSwitch(false);
+    expect((await r.admin.send('get', link(shared.id))).body).toMatchObject({
+      allowed: false,
+      reservationTypeId: typeId,
+    });
+    const sold = await sell(shared.id);
+    expect(PublicGiftCardCheck.parse((await check(sold.code)).body).reservationTypeId).toBeNull();
+    const res = await book({ giftCardCode: sold.code, date: '2026-10-23', time: '20:00' });
+    expect(res.status, JSON.stringify(res.body)).toBe(201);
+    expect(await typeOf(PublicReservationResult.parse(res.body).reservation.id)).toBeNull();
+  });
+
+  it('switched on again, the kept link applies again; the link is this location’s row only', async () => {
+    await setSwitch(true);
+    const sold = await sell(shared.id);
+    // The row is this location's only; row-level security keeps it there.
+    const { rows } = await owner.query(
+      `SELECT location_id FROM gift_card_product_location_type WHERE product_id = $1`,
+      [shared.id],
+    );
+    expect(rows).toEqual([{ location_id: r.scope.locationId }]);
+    expect(PublicGiftCardCheck.parse((await check(sold.code)).body).reservationTypeId).toBe(typeId);
+  });
+});
+
 describe('another organisation (three locks)', () => {
   it('cannot read the line of a reservation, release a claim or use the code at its own page', async () => {
     const other = await restaurant(app, `${KEY}-b`);

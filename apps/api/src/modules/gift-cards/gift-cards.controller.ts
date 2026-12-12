@@ -23,6 +23,7 @@ import {
   GiftCardListQuery,
   type GiftCardProduct,
   type GiftCardProductList,
+  type GiftCardProductTypeLink,
   type GiftCardVoucherQueued,
   LookupGiftCardRequest,
   RedeemGiftCardRequest,
@@ -33,6 +34,7 @@ import {
   SellGiftCardRequest,
   type SoldGiftCard,
   UpdateGiftCardProductRequest,
+  UpdateGiftCardProductTypeLinkRequest,
 } from '@guestit/contracts';
 import type { Response } from 'express';
 import type { z } from 'zod';
@@ -85,6 +87,24 @@ export class GiftCardProductsController {
     @Body(new ZodBody(ArchiveGiftCardProductRequest)) body: ArchiveGiftCardProductRequest,
   ): Promise<GiftCardProduct> {
     return this.giftCards.archiveProduct(ctx.scope, id, body, staff(ctx));
+  }
+
+  /** DR-174 h: the reservation type this location linked to a shared package, and whether HQ allows it. */
+  @Get(':productId/reservation-type')
+  @RequirePermission('giftcard.manage')
+  typeLink(@Ctx() ctx: RequestContext, @Param('productId', uuid) id: string): Promise<GiftCardProductTypeLink> {
+    return this.giftCards.typeLink(ctx.scope, id);
+  }
+
+  /** DR-174 h: link one of this location's own active types to a shared package, or none. */
+  @Put(':productId/reservation-type')
+  @RequirePermission('giftcard.manage')
+  updateTypeLink(
+    @Ctx() ctx: RequestContext,
+    @Param('productId', uuid) id: string,
+    @Body(new ZodBody(UpdateGiftCardProductTypeLinkRequest)) body: UpdateGiftCardProductTypeLinkRequest,
+  ): Promise<GiftCardProductTypeLink> {
+    return this.giftCards.updateTypeLink(ctx.scope, id, body, staff(ctx));
   }
 }
 

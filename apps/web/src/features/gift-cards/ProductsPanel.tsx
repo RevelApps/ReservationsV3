@@ -26,6 +26,7 @@ import {
   giftCardProblem,
   parseCents,
   useGiftCardProducts,
+  useGiftCardProductTypeLink,
   useGiftCardShop,
   useGiftCardsKey,
   useMoney,
@@ -159,6 +160,8 @@ export function ProductsPanel({ readOnly, target = 'location' }: { readOnly: boo
             product={editing.product}
             // A location shows head office's products; only head office changes them.
             readOnly={readOnly || (!hq && Boolean(editing.product?.shared))}
+            // DR-174 h: but a location may link its own reservation type to a shared package.
+            canLinkType={!readOnly}
             target={target}
             onClose={() => setEditing(null)}
           />
@@ -365,12 +368,15 @@ export function ProductEditor({
   kind,
   product,
   readOnly,
+  canLinkType = false,
   target = 'location',
   onClose,
 }: {
   kind: GiftCardKind;
   product: GiftCardProduct | null;
   readOnly: boolean;
+  /** DR-174 h: the location may link its own reservation type to a shared package (giftcard.manage). */
+  canLinkType?: boolean;
   target?: ProductTarget;
   onClose: () => void;
 }) {
@@ -397,6 +403,8 @@ export function ProductEditor({
   const [includes, setIncludes] = useState(product?.includes ?? '');
   const [months, setMonths] = useState(product ? String(product.validityMonths) : '');
   const [typeId, setTypeId] = useState(product?.reservationTypeId ?? '');
+  // DR-174 h: head office lets each location link one of its own types to a shared package.
+  const [linkOn, setLinkOn] = useState(product?.locationsMayLinkType ?? false);
   const [reminder, setReminder] = useState(product?.expiryReminder ?? true);
   const [active, setActive] = useState(product?.active ?? true);
   // The voucher design (DR-171 e): no colour follows the widget accent; head office has no images.
@@ -428,6 +436,7 @@ export function ProductEditor({
     designColour: ownColour ? colour.toUpperCase() : null,
     designImageId: hq ? null : imageId,
     messageEnabled: messageOn,
+    locationsMayLinkType: hq && kind === 'package' ? linkOn : false,
   };
   const ready =
     body.name !== '' &&
@@ -576,7 +585,18 @@ export function ProductEditor({
             </div>
             {field('includes', t('gc.products.includes'), includes, setIncludes, { area: true })}
             {hq ? (
-              <p className="hint">{t('gc.hq.noType')}</p>
+              <>
+                <p className="hint">{t('gc.hq.noType')}</p>
+                <div className="linkrow" data-testid="gc-hq-link-type">
+                  <span className="tx">
+                    <b>{t('gc.hq.linkType')}</b>
+                    <span>{t('gc.hq.linkTypeHint')}</span>
+                  </span>
+                  <Switch label={t('gc.hq.linkType')} checked={linkOn} disabled={readOnly} onChange={setLinkOn} />
+                </div>
+              </>
+            ) : product?.shared ? (
+              <SharedPackageTypeLink productId={product.id} readOnly={!canLinkType} />
             ) : (
               <div className="field" style={{ margin: 0 }}>
                 <label htmlFor={`${id}-type`}>{t('gc.products.type')}</label>
@@ -690,6 +710,109 @@ export function ProductEditor({
         </div>
       )}
     </form>
+  );
+}
+
+/**
+ * DR-174 h: on a shared (head office) package, the reservation type of this
+ * location — one of its own active types, or none (a normal table) — so a
+ * guest booking here with the package's code sees that type's times. Only
+ * while head office allows it; otherwise a short note, and a link made before
+ * is shown as not applying (it may still be removed). Saved on its own route
+ * with the version read; the server checks every rule again.
+ */
+function SharedPackageTypeLink({ productId, readOnly }: { productId: string; readOnly: boolean }) {
+  const { t } = useTranslation();
+  const scope = useScope();
+  const toast = useToast();
+  const id = useId();
+  const queryClient = useQueryClient();
+  const linkKey = useGiftCardsKey('type-link', productId);
+  const query = useGiftCardProductTypeLink(productId);
+  const types = useReservationTypes();
+  const [choice, setChoice] = useState<string | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  const save = useMutation({
+    mutationFn: (reservationTypeId: string | null) =>
+      api.updateGiftCardProductTypeLink(scope, productId, { reservationTypeId, version: query.data!.version }),
+    onSuccess: (after) => {
+      setProblem(null);
+      setChoice(null);
+      queryClient.setQueryData(linkKey, after);
+      toast.show(t('gc.link.saved'));
+    },
+    onError: (error) => {
+      setProblem(giftCardProblem(error, t));
+      void query.refetch();
+    },
+  });
+  if (query.isPending) return <LoadingState />;
+  if (query.error || !query.data) return <ErrorState error={query.error} onRetry={() => void query.refetch()} />;
+  const link = query.data;
+  const all = types.data?.items ?? [];
+  const linkedName = all.find((type) => type.id === link.reservationTypeId)?.name ?? '';
+  const value = choice ?? link.reservationTypeId ?? '';
+  return (
+    <div className="field" style={{ margin: 0 }} data-testid="gc-type-link">
+      {link.allowed ? (
+        <>
+          <label htmlFor={`${id}-link`}>{t('gc.link.title')}</label>
+          <select
+            id={`${id}-link`}
+            value={value}
+            disabled={readOnly || save.isPending}
+            aria-describedby={`${id}-link-hint`}
+            onChange={(e) => setChoice(e.target.value)}
+          >
+            <option value="">{t('gc.link.none')}</option>
+            {all
+              .filter((type) => type.active || type.id === link.reservationTypeId)
+              .map((type) => (
+                <option key={type.id} value={type.id}>
+                  {type.name}
+                </option>
+              ))}
+          </select>
+          <span id={`${id}-link-hint`} className="hint">
+            {t('gc.link.hint')}
+          </span>
+          {readOnly ? null : (
+            <div className="rowflex" style={{ marginTop: 8 }}>
+              <button
+                type="button"
+                className="btn-secondary"
+                disabled={save.isPending || value === (link.reservationTypeId ?? '')}
+                onClick={() => save.mutate(value || null)}
+              >
+                {t('gc.link.save')}
+              </button>
+            </div>
+          )}
+        </>
+      ) : (
+        <>
+          <span className="lbl">{t('gc.link.title')}</span>
+          <p className="hint" role="note">
+            {t('gc.link.hqDecides')}
+          </p>
+          {link.reservationTypeId ? (
+            <>
+              <p className="hint">{t('gc.link.kept', { name: linkedName })}</p>
+              {readOnly ? null : (
+                <button type="button" className="btn-text" disabled={save.isPending} onClick={() => save.mutate(null)}>
+                  {t('gc.link.clear')}
+                </button>
+              )}
+            </>
+          ) : null}
+        </>
+      )}
+      {problem ? (
+        <p className="field-error" role="alert">
+          {problem}
+        </p>
+      ) : null}
+    </div>
   );
 }
 

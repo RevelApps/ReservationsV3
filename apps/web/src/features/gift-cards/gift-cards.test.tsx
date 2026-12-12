@@ -58,6 +58,7 @@ function product(overrides: Partial<GiftCardProduct> = {}): GiftCardProduct {
     designImageId: null,
     messageEnabled: true,
     shared: false,
+    locationsMayLinkType: false,
     active: true,
     position: 0,
     version: 1,
@@ -549,6 +550,8 @@ describe('Settings → Gift cards & packages', () => {
       designColour: null,
       designImageId: null,
       messageEnabled: true,
+      // DR-174 h: only head office's packages carry the switch.
+      locationsMayLinkType: false,
     });
   });
 
@@ -656,6 +659,8 @@ describe('Settings → Gift cards & packages', () => {
       designColour: null,
       designImageId: null,
       messageEnabled: true,
+      // DR-174 h: off by default.
+      locationsMayLinkType: false,
     });
     expect(call.headers['Idempotency-Key']).toBeTruthy();
     // Nothing went to the location's own product route, and no types were read.
@@ -664,6 +669,85 @@ describe('Settings → Gift cards & packages', () => {
     // Head office has no image store (DR-171 e): no widget images read.
     expect(api.count(`GET ${BASE}/widget-assets`)).toBe(0);
     expect(api.count(`GET ${BASE}/gift-card-images`)).toBe(0);
+  });
+
+  it('HQ lets the locations link their own type to a shared package; a gift card has no such switch (DR-174 h)', async () => {
+    const SHARED = `/orgs/${ORG}/gift-card-products`;
+    const sharedPkg = { ...pkg, reservationTypeId: null, shared: true, name: 'Proeverij alle vestigingen' };
+    const api = fakeApi({
+      'GET /me': () => ok(me({ permissions: OWNER })),
+      [`GET /orgs/${ORG}/locations`]: () => ok({ items: [location(LOC_A, 'Noord Utrecht')] }),
+      [`GET /orgs/${ORG}/offers`]: () => ok({ items: [] }),
+      [`GET ${SHARED}`]: () => ok({ items: [product({ shared: true, name: 'Bon voor alle zaken' }), sharedPkg] }),
+      [`PUT ${SHARED}/${PACKAGE_ID}`]: (body) => ok({ ...sharedPkg, ...(body as object), version: 2 }),
+    });
+    renderApp(`/l/${LOC_A}/settings/hq`);
+    const heading = await screen.findByRole('heading', {
+      name: 'Cadeaubonnen & arrangementen voor alle locaties',
+      level: 2,
+    });
+    const section = within(heading.closest('section')!);
+    fireEvent.click(await section.findByRole('button', { name: 'Bon voor alle zaken' }));
+    const cardEditor = await screen.findByRole('dialog', { name: 'Bon voor alle zaken' });
+    expect(within(cardEditor).queryByRole('switch', { name: /eigen reserveringstype koppelen/ })).toBeNull();
+    fireEvent.click(within(cardEditor).getByRole('button', { name: 'Sluiten' }));
+    fireEvent.click(await section.findByRole('button', { name: 'Proeverij alle vestigingen' }));
+    const editor = await screen.findByRole('dialog', { name: 'Proeverij alle vestigingen' });
+    const toggle = within(editor).getByRole('switch', {
+      name: 'Vestigingen mogen een eigen reserveringstype koppelen',
+    });
+    expect(toggle).toHaveAttribute('aria-checked', 'false');
+    fireEvent.click(toggle);
+    fireEvent.click(within(editor).getByRole('button', { name: 'Opslaan' }));
+    await screen.findByText('Proeverij alle vestigingen is opgeslagen.');
+    expect(api.calls.find((c) => c.key === `PUT ${SHARED}/${PACKAGE_ID}`)?.body).toMatchObject({
+      kind: 'package',
+      reservationTypeId: null,
+      locationsMayLinkType: true,
+      version: 1,
+    });
+  });
+
+  it('a location links one of its own types to a shared package when HQ allows it, else HQ decides (DR-174 h)', async () => {
+    const SHARED_PKG = '00000000-0000-7000-8000-00000000d003';
+    const OTHER_PKG = '00000000-0000-7000-8000-00000000d004';
+    const LINK = `${BASE}/gift-card-products/${SHARED_PKG}/reservation-type`;
+    const shared = (id: string, name: string, allowed: boolean) =>
+      product({ ...pkg, id, name, reservationTypeId: null, shared: true, locationsMayLinkType: allowed });
+    const api = setup({
+      [`GET ${BASE}/gift-card-products`]: () =>
+        ok({
+          items: [shared(SHARED_PKG, 'Proeverij alle vestigingen', true), shared(OTHER_PKG, 'Brunch overal', false)],
+        }),
+      [`GET ${LINK}`]: () => ok({ productId: SHARED_PKG, allowed: true, reservationTypeId: null, version: 0 }),
+      [`PUT ${LINK}`]: (body) => ok({ productId: SHARED_PKG, allowed: true, ...(body as object), version: 1 }),
+      [`GET ${BASE}/gift-card-products/${OTHER_PKG}/reservation-type`]: () =>
+        ok({ productId: OTHER_PKG, allowed: false, reservationTypeId: null, version: 0 }),
+    });
+    renderApp(`/l/${LOC_A}/settings/gcards`);
+    fireEvent.click(await screen.findByRole('button', { name: 'Proeverij alle vestigingen' }));
+    const editor = await screen.findByRole('dialog', { name: 'Proeverij alle vestigingen' });
+    const select = await within(editor).findByLabelText('Reserveringstype voor deze vestiging');
+    expect(
+      within(select)
+        .getAllByRole('option')
+        .map((o) => o.textContent),
+    ).toEqual(['Geen — gewone tafel', 'Chef’s table']);
+    // The product itself stays head office's: its fields are read only, the link is not.
+    expect(within(editor).getByLabelText(/^Naam/)).toBeDisabled();
+    expect(select).toBeEnabled();
+    fireEvent.change(select, { target: { value: TYPE_ID } });
+    fireEvent.click(within(editor).getByRole('button', { name: 'Type opslaan' }));
+    await screen.findByText('Het reserveringstype voor deze vestiging is opgeslagen.');
+    const call = api.calls.find((c) => c.key === `PUT ${LINK}`)!;
+    expect(call.body).toEqual({ reservationTypeId: TYPE_ID, version: 0 });
+    expect(call.headers['Idempotency-Key']).toBeTruthy();
+    fireEvent.click(within(editor).getByRole('button', { name: 'Sluiten' }));
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Brunch overal' }));
+    const other = await screen.findByRole('dialog', { name: 'Brunch overal' });
+    expect(await within(other).findByText(/Het hoofdkantoor bepaalt/)).toBeVisible();
+    expect(within(other).queryByLabelText('Reserveringstype voor deze vestiging')).toBeNull();
   });
 
   it('is not in the menu without giftcard.manage', async () => {

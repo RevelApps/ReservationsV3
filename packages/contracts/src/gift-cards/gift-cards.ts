@@ -94,6 +94,11 @@ export const GiftCardProduct = z.object({
   messageEnabled: z.boolean(),
   /** Organisation-wide (made by HQ): valid in every location. */
   shared: z.boolean(),
+  /**
+   * A shared package only (DR-174 h): head office lets each location link one
+   * of its own reservation types to it. Always false otherwise.
+   */
+  locationsMayLinkType: z.boolean(),
   active: z.boolean(),
   position: z.int(),
   version: z.int(),
@@ -130,6 +135,7 @@ type ProductShape = {
   guests: number | null;
   includes: string | null;
   reservationTypeId?: string | null | undefined;
+  locationsMayLinkType?: boolean | undefined;
 };
 
 /** The same rules as the database check gift_card_product_shape_check, with a field to point at. */
@@ -140,6 +146,7 @@ function checkShape(value: ProductShape, ctx: z.RefinementCtx): void {
     if (value.guests !== null) issue('guests', 'a gift card covers no number of guests');
     if (value.includes) issue('includes', 'a gift card includes nothing');
     if (value.reservationTypeId) issue('reservationTypeId', 'a gift card is not booked with a reservation type');
+    if (value.locationsMayLinkType) issue('locationsMayLinkType', 'a gift card is not booked with a reservation type');
     if ((value.customMinCents === null) !== (value.customMaxCents === null)) {
       issue('customMaxCents', 'give both a minimum and a maximum, or neither');
     } else if (value.customMinCents !== null && value.customMaxCents! < value.customMinCents) {
@@ -172,6 +179,12 @@ export const CreateGiftCardProductRequest = z
     /** A widget image of this location (scanned or being scanned); a shared product (HQ) cannot have one. */
     designImageId: z.uuid().nullable().default(null),
     messageEnabled: z.boolean().default(true),
+    /**
+     * A shared package only (DR-174 h; HQ routes): the locations may each link
+     * one of their own reservation types. A location's product or a gift card
+     * refuses true (422).
+     */
+    locationsMayLinkType: z.boolean().default(false),
   })
   .superRefine(checkShape);
 export type CreateGiftCardProductRequest = z.infer<typeof CreateGiftCardProductRequest>;
@@ -189,10 +202,40 @@ export const UpdateGiftCardProductRequest = z
     designColour: HexColour.nullable().optional(),
     designImageId: z.uuid().nullable().optional(),
     messageEnabled: z.boolean().optional(),
+    /**
+     * A shared package only (DR-174 h), left out: unchanged. Turning it off
+     * keeps the locations' links; they stop applying until it is on again.
+     */
+    locationsMayLinkType: z.boolean().optional(),
     version: z.int().min(1),
   })
   .superRefine(checkShape);
 export type UpdateGiftCardProductRequest = z.infer<typeof UpdateGiftCardProductRequest>;
+
+/**
+ * DR-174 h: the reservation type this location linked to a shared package.
+ * `allowed` is head office's switch on the product; while it is off a link
+ * that exists is kept but does not apply (the package books a normal table).
+ * `reservationTypeId` null = no type. `version: 0` = never saved here.
+ */
+export const GiftCardProductTypeLink = z.object({
+  productId: z.uuid(),
+  allowed: z.boolean(),
+  reservationTypeId: z.uuid().nullable(),
+  version: z.int().min(0),
+});
+export type GiftCardProductTypeLink = z.infer<typeof GiftCardProductTypeLink>;
+
+/**
+ * Link one of this location's active reservation types to a shared package,
+ * or none (null): giftcard.manage at the location, version-checked (0 = never
+ * saved). A type needs head office's permission; clearing it does not.
+ */
+export const UpdateGiftCardProductTypeLinkRequest = z.strictObject({
+  reservationTypeId: z.uuid().nullable(),
+  version: z.int().min(0),
+});
+export type UpdateGiftCardProductTypeLinkRequest = z.infer<typeof UpdateGiftCardProductTypeLinkRequest>;
 
 export const ArchiveGiftCardProductRequest = z.strictObject({ version: z.int().min(1) });
 export type ArchiveGiftCardProductRequest = z.infer<typeof ArchiveGiftCardProductRequest>;

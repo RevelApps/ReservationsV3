@@ -69,6 +69,42 @@ export function checkSharedImage(locationId: string | null, designImageId: strin
   );
 }
 
+/** What decides the reservation type a package books with at one location. */
+export interface PackageTypeSource {
+  /** The product's location; null = a shared (HQ) product. */
+  productLocationId: string | null;
+  /** The type on the product itself (a location's own package only). */
+  productTypeId: string | null;
+  /** Head office's switch on a shared package (DR-174 h). */
+  locationsMayLinkType: boolean;
+  /** The type the booking location linked to the shared package; null = none. */
+  linkedTypeId: string | null;
+}
+
+/**
+ * The reservation type a package is booked with at `locationId` (FEAT-025
+ * § 3.4; DR-170, DR-174 h): a location's own package uses its own type; a
+ * shared package uses the type this location linked to it, but only while head
+ * office allows links — otherwise, or with no link, none (a normal table). A
+ * package of another location never applies its type here.
+ */
+export function packageReservationType(source: PackageTypeSource, locationId: string): string | null {
+  if (source.productLocationId === null) return source.locationsMayLinkType ? source.linkedTypeId : null;
+  return source.productLocationId === locationId ? source.productTypeId : null;
+}
+
+/** DR-174 h: only a shared package (no location) can let its locations link a type. */
+export function checkTypeLinkSwitch(locationId: string | null, locationsMayLinkType: boolean | undefined): void {
+  if (!locationsMayLinkType || locationId === null) return;
+  throw new ApiError(
+    HttpStatus.UNPROCESSABLE_ENTITY,
+    'validation',
+    'GIFT_CARD_TYPE_LINK_SHARED_ONLY',
+    'Only head office’s packages for all locations can let locations link a reservation type.',
+    [{ field: 'locationsMayLinkType', code: 'GIFT_CARD_TYPE_LINK_SHARED_ONLY' }],
+  );
+}
+
 /**
  * A local date plus whole months. A day that the target month lacks becomes
  * its last day: 31 January + 1 month = 28 (or 29) February.

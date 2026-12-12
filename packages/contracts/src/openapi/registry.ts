@@ -355,6 +355,8 @@ import {
   SellGiftCardRequest,
   SoldGiftCard,
   UpdateGiftCardProductRequest,
+  GiftCardProductTypeLink,
+  UpdateGiftCardProductTypeLinkRequest,
 } from '../gift-cards/gift-cards.ts';
 import {
   CreateGiftCardOrderRequest,
@@ -5886,6 +5888,8 @@ function registerGiftCards(registry: OpenAPIRegistry): void {
     ReleaseGiftCardClaimRequest,
     PublicGiftCardCheckRequest,
     PublicGiftCardCheck,
+    GiftCardProductTypeLink,
+    UpdateGiftCardProductTypeLinkRequest,
   })) {
     registry.registerComponent('schemas', name, component(schema));
   }
@@ -5960,7 +5964,8 @@ function registerGiftCards(registry: OpenAPIRegistry): void {
       ...write('giftcard.manage'),
       409: err('GIFT_CARD_PRODUCT_LIMIT, IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS'),
       422: err(
-        'VALIDATION_FAILED, WIDGET_IMAGE_UNKNOWN (designImageId: not a widget image of this location, or refused by the virus check)',
+        'VALIDATION_FAILED, WIDGET_IMAGE_UNKNOWN (designImageId: not a widget image of this location, or refused by the virus check), ' +
+          'GIFT_CARD_TYPE_LINK_SHARED_ONLY (locationsMayLinkType: a shared package only)',
       ),
     } as never,
   });
@@ -5979,7 +5984,7 @@ function registerGiftCards(registry: OpenAPIRegistry): void {
     responses: {
       200: withRequestId('The product', 'GiftCardProduct'),
       ...write('giftcard.manage'),
-      422: err('VALIDATION_FAILED, GIFT_CARD_KIND_FIXED, WIDGET_IMAGE_UNKNOWN'),
+      422: err('VALIDATION_FAILED, GIFT_CARD_KIND_FIXED, WIDGET_IMAGE_UNKNOWN, GIFT_CARD_TYPE_LINK_SHARED_ONLY'),
     } as never,
   });
   registry.registerPath({
@@ -5994,6 +5999,51 @@ function registerGiftCards(registry: OpenAPIRegistry): void {
     parameters: oneProduct,
     request: { body: { required: true, content: json('ArchiveGiftCardProductRequest') } as never },
     responses: { 200: withRequestId('The product', 'GiftCardProduct'), ...write('giftcard.manage') } as never,
+  });
+
+  // DR-174 (h): a location's own reservation type for a shared package, when HQ allows it.
+  const typeLink = `${products}/{productId}/reservation-type`;
+  const notSharedPackage = {
+    404: err('Not a shared package of this organisation (a gift card, a location’s own product, archived or unknown)'),
+  };
+  registry.registerPath({
+    method: 'get',
+    path: typeLink,
+    operationId: 'getGiftCardProductTypeLink',
+    tags,
+    summary:
+      'The reservation type this location linked to a shared package, and whether head office allows a link ' +
+      '(giftcard.manage). While it is not allowed a kept link does not apply: the package books a normal table. ' +
+      '`version: 0` = never saved here.',
+    security,
+    parameters: params('OrgId', 'LocationId', 'GiftCardProductId'),
+    responses: {
+      200: withRequestId('The link', 'GiftCardProductTypeLink'),
+      ...read('giftcard.manage'),
+      ...notSharedPackage,
+    } as never,
+  });
+  registry.registerPath({
+    method: 'put',
+    path: typeLink,
+    operationId: 'updateGiftCardProductTypeLink',
+    tags,
+    summary:
+      'Links one of this location’s active reservation types to a shared package, or none (null = a normal ' +
+      'table), giftcard.manage at the location, version-checked (0 = never saved). A guest booking with the ' +
+      'package’s code here then gets that type’s times and capacity. A type needs head office’s permission on ' +
+      'the product (409 GIFT_CARD_TYPE_LINK_NOT_ALLOWED); clearing does not. Audited ' +
+      'gift_card_product.location_type.',
+    security,
+    parameters: oneProduct,
+    request: { body: { required: true, content: json('UpdateGiftCardProductTypeLinkRequest') } as never },
+    responses: {
+      200: withRequestId('The link', 'GiftCardProductTypeLink'),
+      ...write('giftcard.manage'),
+      ...notSharedPackage,
+      409: err('GIFT_CARD_TYPE_LINK_NOT_ALLOWED, STALE_VERSION, IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS'),
+      422: err('VALIDATION_FAILED (reservationTypeId: unknown — not a type of this location; inactive)'),
+    } as never,
   });
 
   // DR-171 (d): HQ's shared products, valid in every location of the organisation.
@@ -6024,7 +6074,8 @@ function registerGiftCards(registry: OpenAPIRegistry): void {
     tags,
     summary:
       'HQ: a new shared gift card or package at the end of the list (giftcard.manage at organisation level; at ' +
-      'most 50). A shared package has no reservation type (types belong to one location). Audited ' +
+      'most 50). A shared package has no reservation type (types belong to one location); with ' +
+      '`locationsMayLinkType` each location may link one of its own (DR-174 h). Audited ' +
       'gift_card_product.create.',
     security,
     parameters: hqChange,
@@ -6035,7 +6086,10 @@ function registerGiftCards(registry: OpenAPIRegistry): void {
       ...write('giftcard.manage'),
       ...hqNotFound,
       409: err('GIFT_CARD_PRODUCT_LIMIT, IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS'),
-      422: err('VALIDATION_FAILED, GIFT_CARD_SHARED_NO_TYPE, GIFT_CARD_SHARED_NO_IMAGE (HQ has no image store)'),
+      422: err(
+        'VALIDATION_FAILED (locationsMayLinkType on a gift card), GIFT_CARD_SHARED_NO_TYPE, ' +
+          'GIFT_CARD_SHARED_NO_IMAGE (HQ has no image store)',
+      ),
     } as never,
   });
   registry.registerPath({
@@ -6045,7 +6099,8 @@ function registerGiftCards(registry: OpenAPIRegistry): void {
     tags,
     summary:
       'HQ: changes a shared product (giftcard.manage at organisation level), version-checked; the kind stays. ' +
-      'A product of one location is not reached here (404). Audited gift_card_product.update.',
+      'A product of one location is not reached here (404). Turning `locationsMayLinkType` off keeps the ' +
+      'locations’ links, which stop applying (DR-174 h). Audited gift_card_product.update.',
     security,
     parameters: hqOneProduct,
     request: { body: { required: true, content: json('UpdateGiftCardProductRequest') } as never },

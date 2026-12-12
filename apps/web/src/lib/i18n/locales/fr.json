@@ -6116,7 +6116,9 @@
       "title": "Bons cadeaux & formules pour tous les établissements",
       "sub": "Des bons et des formules valables dans chaque établissement. Chaque établissement les vend et les encaisse ; seul le siège les modifie.",
       "editorHint": "Valable dans chaque établissement de l'organisation.",
-      "noType": "Une formule pour tous les établissements n'a pas de type de réservation : les types appartiennent à un établissement."
+      "noType": "Une formule pour tous les établissements n'a pas de type de réservation : les types appartiennent à un établissement.",
+      "linkType": "Les établissements peuvent associer leur propre type de réservation",
+      "linkTypeHint": "Chaque établissement choisit alors l’un de ses propres types de réservation, pour que les clients qui réservent avec le code voient les bons horaires. Désactivé : la formule réserve une table normale."
     },
     "errors": {
       "GIFT_CARD_MESSAGE_OFF": "Ce produit n’accepte pas de message personnel.",
@@ -6144,7 +6146,9 @@
       "GIFT_CARD_REFUND_UNAVAILABLE": "Le prestataire de paiement ne peut pas rembourser automatiquement. Remboursez le montant dans l’espace d’administration de PAY., puis annulez le bon ci-dessous.",
       "GIFT_CARD_REFUND_RETRY_LATER": "PAY. demande d’attendre un peu avant ce remboursement. Rien n’a changé ; réessayez dans quelques minutes.",
       "GIFT_CARD_REFUND_FAILED": "Le prestataire de paiement a refusé le remboursement ou n’était pas joignable. Rien n’a changé ici ; vérifiez dans l’espace d’administration de PAY. si le remboursement a déjà eu lieu avant de réessayer.",
-      "PAYMENTS_UNAVAILABLE": "Aucun prestataire de paiement n’est configuré : le remboursement n’est pas possible pour le moment."
+      "PAYMENTS_UNAVAILABLE": "Aucun prestataire de paiement n’est configuré : le remboursement n’est pas possible pour le moment.",
+      "GIFT_CARD_TYPE_LINK_NOT_ALLOWED": "Le siège n’autorise pas (ou plus) les établissements à associer leur propre type de réservation à cette formule.",
+      "GIFT_CARD_TYPE_LINK_SHARED_ONLY": "Seule une formule pour tous les établissements permet au siège de l’autoriser."
     },
     "shop": {
       "title": "Boutique en ligne",
@@ -6189,6 +6193,16 @@
       "reason": "Motif du remboursement",
       "submit": "Rembourser",
       "done": "Le bon a été remboursé et annulé."
+    },
+    "link": {
+      "title": "Type de réservation pour cet établissement",
+      "none": "Aucun — table normale",
+      "hint": "Les clients qui réservent ici avec le code de cette formule voient les horaires de ce type.",
+      "hqDecides": "Le siège décide si les établissements peuvent associer leur propre type de réservation à cette formule. Pour l’instant, elle réserve une table normale.",
+      "kept": "Associé auparavant : {name}. Il ne s’applique à nouveau que lorsque le siège l’autorise.",
+      "save": "Enregistrer le type",
+      "clear": "Supprimer l’association",
+      "saved": "Le type de réservation pour cet établissement est enregistré."
     }
   },
   "giftCardTerms": {

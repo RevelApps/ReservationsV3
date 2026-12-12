@@ -154,6 +154,15 @@ organisation — in practice the Organisation Admin. A Location Manager, who
 holds it only at a location, gets `403` there, and every location reads the
 shared products but cannot change them (`404` on its own product routes).
 Another organisation is `404`.
+*Since FEAT-025 shared packages with a location's type (register DR-174 h):*
+head office's switch "locations may link a reservation type" is part of the
+shared product (the routes above, `giftcard.manage` for the organisation). The
+location's own link (`GET · PUT /orgs/:o/locations/:l/gift-card-products/:productId/reservation-type`)
+needs `giftcard.manage` at that location — the Location Manager and the
+Organisation Admin with the standard roles; Floor Staff, Hosts and Reservation
+Managers get `403`. A product that is not a shared package of the organisation,
+or another organisation's, is `404`; a type while head office does not allow
+it is `409`.
 *Since FEAT-025 gift card reports (register DR-171 g):* the gift card report
 (`GET /orgs/:o/locations/:l/reports/gift-cards`, and the organisation's
 `GET /orgs/:o/reports/gift-cards`) needs `report.read`, like every report, and

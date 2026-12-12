@@ -478,3 +478,238 @@ describe('shared products made by HQ (FEAT-025 § 3.1; DR-171 d)', () => {
     expect((await r.admin.send('get', r.path('/gift-cards?productId=nope'))).status).toBe(422);
   });
 });
+
+describe('a location’s own reservation type for a shared package (DR-174 h)', () => {
+  const hq = (suffix = '') => `/orgs/${r.scope.organisationId}/gift-card-products${suffix}`;
+  const link = (productId: string, locationId?: string) =>
+    r.path(`/gift-card-products/${productId}/reservation-type`, locationId);
+  let shared: GiftCardProduct;
+  let typeId: string;
+
+  async function type(name: string, active: boolean, locationId?: string): Promise<string> {
+    const res = await r.admin.send(
+      'post',
+      r.path('/reservation-types', locationId),
+      { name, colour: '#335577', active },
+      { headers: idempotency() },
+    );
+    expect(res.status, JSON.stringify(res.body)).toBe(201);
+    return res.body.id as string;
+  }
+
+  beforeAll(async () => {
+    const made = await r.admin.send('post', hq(), { ...packageProduct, name: 'Proeverij' }, { headers: idempotency() });
+    expect(made.status, JSON.stringify(made.body)).toBe(201);
+    shared = GiftCardProduct.parse(made.body);
+    typeId = await type('Chef’s menu', true);
+  });
+
+  it('HQ’s switch is off by default, only on a shared package, and is kept by an update that leaves it out', async () => {
+    expect(shared.locationsMayLinkType).toBe(false);
+    // A location’s own package cannot carry it; a gift card cannot either (the contract and the database).
+    const own = await r.admin.send(
+      'post',
+      r.path('/gift-card-products'),
+      { ...packageProduct, name: 'Eigen', locationsMayLinkType: true },
+      { headers: idempotency() },
+    );
+    expect(own.status).toBe(422);
+    expect(err(own).code).toBe('GIFT_CARD_TYPE_LINK_SHARED_ONLY');
+    const card = await r.admin.send(
+      'post',
+      hq(),
+      { ...giftCardProduct, name: 'Bon', locationsMayLinkType: true },
+      { headers: idempotency() },
+    );
+    expect(card.status).toBe(422);
+    await expect(
+      owner.query(`UPDATE gift_card_product SET locations_may_link_type = true WHERE id = $1`, [pkg.id]),
+    ).rejects.toMatchObject({ code: '23514', constraint: 'gift_card_product_link_type_check' });
+    const on = await r.admin.send(
+      'put',
+      hq(`/${shared.id}`),
+      { ...packageProduct, name: 'Proeverij', active: true, locationsMayLinkType: true, version: shared.version },
+      { headers: idempotency() },
+    );
+    expect(on.status, JSON.stringify(on.body)).toBe(200);
+    shared = GiftCardProduct.parse(on.body);
+    expect(shared.locationsMayLinkType).toBe(true);
+    const kept = await r.admin.send(
+      'put',
+      hq(`/${shared.id}`),
+      { ...packageProduct, name: 'Proeverij alle zaken', active: true, version: shared.version },
+      { headers: idempotency() },
+    );
+    shared = GiftCardProduct.parse(kept.body);
+    expect(shared).toMatchObject({ name: 'Proeverij alle zaken', locationsMayLinkType: true });
+  });
+
+  it('a location links one of its own active types, version-checked and audited', async () => {
+    const before = await r.admin.send('get', link(shared.id));
+    expect(before.status).toBe(200);
+    expect(before.body).toEqual({ productId: shared.id, allowed: true, reservationTypeId: null, version: 0 });
+    const saved = await r.admin.send(
+      'put',
+      link(shared.id),
+      { reservationTypeId: typeId, version: 0 },
+      { headers: idempotency() },
+    );
+    expect(saved.status, JSON.stringify(saved.body)).toBe(200);
+    expect(saved.body).toEqual({ productId: shared.id, allowed: true, reservationTypeId: typeId, version: 1 });
+    // The same version again is stale.
+    const stale = await r.admin.send(
+      'put',
+      link(shared.id),
+      { reservationTypeId: null, version: 0 },
+      { headers: idempotency() },
+    );
+    expect(stale.status).toBe(409);
+    expect(err(stale).code).toBe('STALE_VERSION');
+    // The same Idempotency-Key answers the first result and writes nothing more.
+    const key = idempotency();
+    const first = await r.admin.send(
+      'put',
+      link(shared.id),
+      { reservationTypeId: typeId, version: 1 },
+      { headers: key },
+    );
+    const again = await r.admin.send(
+      'put',
+      link(shared.id),
+      { reservationTypeId: typeId, version: 1 },
+      { headers: key },
+    );
+    expect(first.status).toBe(200);
+    expect(again.body).toEqual(first.body);
+    expect(first.body.version).toBe(2);
+    const { rows } = await owner.query(
+      `SELECT location_id, before_json, after_json FROM audit_event
+        WHERE action = 'gift_card_product.location_type' AND entity_id = $1 ORDER BY occurred_at, id`,
+      [shared.id],
+    );
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toMatchObject({
+      location_id: r.scope.locationId,
+      before_json: { reservationTypeId: null },
+      after_json: { reservationTypeId: typeId, allowed: true },
+    });
+  });
+
+  it('refuses another location’s type (422), an inactive one (422) and a product that is not a shared package (404)', async () => {
+    const second = await r.secondLocation('link');
+    const theirs = await type('Brunch', true, second);
+    const current = (await r.admin.send('get', link(shared.id))).body.version as number;
+    const elsewhere = await r.admin.send(
+      'put',
+      link(shared.id),
+      { reservationTypeId: theirs, version: current },
+      { headers: idempotency() },
+    );
+    expect(elsewhere.status).toBe(422);
+    expect(err(elsewhere).details).toEqual([{ field: 'reservationTypeId', code: 'unknown' }]);
+    const off = await type('Gesloten menu', false);
+    const inactive = await r.admin.send(
+      'put',
+      link(shared.id),
+      { reservationTypeId: off, version: current },
+      { headers: idempotency() },
+    );
+    expect(inactive.status).toBe(422);
+    expect(err(inactive).details).toEqual([{ field: 'reservationTypeId', code: 'inactive' }]);
+    // The database holds the type to the row's own location as well (composite foreign key).
+    await expect(
+      owner.query(
+        `INSERT INTO gift_card_product_location_type
+           (organisation_id, product_id, location_id, reservation_type_id, created_at, updated_at)
+         VALUES ($1, $2, $3, $4, now(), now())`,
+        [r.scope.organisationId, shared.id, second, typeId],
+      ),
+    ).rejects.toMatchObject({ code: '23503', constraint: 'gift_card_product_location_type_type_fkey' });
+    // A location’s own package, a shared gift card, an unknown id: 404.
+    const sharedCard = GiftCardProduct.parse(
+      (await r.admin.send('post', hq(), { ...giftCardProduct, name: 'Bon alle zaken' }, { headers: idempotency() }))
+        .body,
+    );
+    for (const id of [pkg.id, card.id, sharedCard.id, '0192f0a0-0000-7000-8000-0000000000ee']) {
+      expect((await r.admin.send('get', link(id))).status, id).toBe(404);
+      const put = await r.admin.send(
+        'put',
+        link(id),
+        { reservationTypeId: null, version: 0 },
+        { headers: idempotency() },
+      );
+      expect(put.status, id).toBe(404);
+    }
+    // Each location keeps its own link.
+    expect((await r.admin.send('get', link(shared.id, second))).body).toMatchObject({
+      reservationTypeId: null,
+      version: 0,
+    });
+  });
+
+  it('only giftcard.manage at the location may link; another organisation gets 404', async () => {
+    const floor = await r.staff('floor_staff');
+    expect((await floor.send('get', link(shared.id))).status).toBe(403);
+    const put = await floor.send(
+      'put',
+      link(shared.id),
+      { reservationTypeId: null, version: 2 },
+      {
+        headers: idempotency(),
+      },
+    );
+    expect(put.status).toBe(403);
+    const manager = await r.staff('location_manager');
+    expect((await manager.send('get', link(shared.id))).status).toBe(200);
+    const other = await giftCardRestaurant(app, 'gc-int-link');
+    expect(
+      (await other.admin.send('get', other.path(`/gift-card-products/${shared.id}/reservation-type`))).status,
+    ).toBe(404);
+    const foreign = await other.admin.send(
+      'put',
+      other.path(`/gift-card-products/${shared.id}/reservation-type`),
+      { reservationTypeId: null, version: 0 },
+      { headers: idempotency() },
+    );
+    expect(foreign.status).toBe(404);
+  });
+
+  it('HQ switching it off keeps the link but refuses a new type (409); clearing is still allowed', async () => {
+    const off = await r.admin.send(
+      'put',
+      hq(`/${shared.id}`),
+      { ...packageProduct, name: shared.name, active: true, locationsMayLinkType: false, version: shared.version },
+      { headers: idempotency() },
+    );
+    expect(off.status, JSON.stringify(off.body)).toBe(200);
+    shared = GiftCardProduct.parse(off.body);
+    const kept = await r.admin.send('get', link(shared.id));
+    expect(kept.body).toMatchObject({ allowed: false, reservationTypeId: typeId });
+    const refused = await r.admin.send(
+      'put',
+      link(shared.id),
+      { reservationTypeId: typeId, version: kept.body.version },
+      { headers: idempotency() },
+    );
+    expect(refused.status).toBe(409);
+    expect(err(refused).code).toBe('GIFT_CARD_TYPE_LINK_NOT_ALLOWED');
+    const cleared = await r.admin.send(
+      'put',
+      link(shared.id),
+      { reservationTypeId: null, version: kept.body.version },
+      { headers: idempotency() },
+    );
+    expect(cleared.status).toBe(200);
+    expect(cleared.body).toMatchObject({ allowed: false, reservationTypeId: null });
+  });
+
+  it('the application cannot delete a link', async () => {
+    const app_ = new Client({ connectionString: tdb.appUrl });
+    await app_.connect();
+    try {
+      await expect(app_.query(`DELETE FROM gift_card_product_location_type`)).rejects.toMatchObject({ code: '42501' });
+    } finally {
+      await app_.end();
+    }
+  });
+});

@@ -4022,6 +4022,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/orgs/{orgId}/locations/{locationId}/gift-card-products/{productId}/reservation-type": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The reservation type this location linked to a shared package, and whether head office allows a link (giftcard.manage). While it is not allowed a kept link does not apply: the package books a normal table. `version: 0` = never saved here. */
+        get: operations["getGiftCardProductTypeLink"];
+        /** Links one of this location’s active reservation types to a shared package, or none (null = a normal table), giftcard.manage at the location, version-checked (0 = never saved). A guest booking with the package’s code here then gets that type’s times and capacity. A type needs head office’s permission on the product (409 GIFT_CARD_TYPE_LINK_NOT_ALLOWED); clearing does not. Audited gift_card_product.location_type. */
+        put: operations["updateGiftCardProductTypeLink"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/orgs/{orgId}/gift-card-products": {
         parameters: {
             query?: never;
@@ -4032,7 +4050,7 @@ export interface paths {
         /** HQ: the gift cards and packages shared with every location of the organisation, in their order; archived ones left out (giftcard.manage at organisation level). */
         get: operations["listSharedGiftCardProducts"];
         put?: never;
-        /** HQ: a new shared gift card or package at the end of the list (giftcard.manage at organisation level; at most 50). A shared package has no reservation type (types belong to one location). Audited gift_card_product.create. */
+        /** HQ: a new shared gift card or package at the end of the list (giftcard.manage at organisation level; at most 50). A shared package has no reservation type (types belong to one location); with `locationsMayLinkType` each location may link one of its own (DR-174 h). Audited gift_card_product.create. */
         post: operations["createSharedGiftCardProduct"];
         delete?: never;
         options?: never;
@@ -4048,7 +4066,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** HQ: changes a shared product (giftcard.manage at organisation level), version-checked; the kind stays. A product of one location is not reached here (404). Audited gift_card_product.update. */
+        /** HQ: changes a shared product (giftcard.manage at organisation level), version-checked; the kind stays. A product of one location is not reached here (404). Turning `locationsMayLinkType` off keeps the locations’ links, which stop applying (DR-174 h). Audited gift_card_product.update. */
         put: operations["updateSharedGiftCardProduct"];
         post?: never;
         delete?: never;
@@ -12531,6 +12549,7 @@ export interface components {
             designImageId: string | null;
             messageEnabled: boolean;
             shared: boolean;
+            locationsMayLinkType: boolean;
             active: boolean;
             position: number;
             version: number;
@@ -12559,6 +12578,7 @@ export interface components {
                 designImageId: string | null;
                 messageEnabled: boolean;
                 shared: boolean;
+                locationsMayLinkType: boolean;
                 active: boolean;
                 position: number;
                 version: number;
@@ -12590,6 +12610,8 @@ export interface components {
             designImageId: string | null;
             /** @default true */
             messageEnabled: boolean;
+            /** @default false */
+            locationsMayLinkType: boolean;
         };
         UpdateGiftCardProductRequest: {
             /** @enum {string} */
@@ -12609,6 +12631,7 @@ export interface components {
             designColour?: string | null;
             designImageId?: string | null;
             messageEnabled?: boolean;
+            locationsMayLinkType?: boolean;
             version: number;
         };
         ArchiveGiftCardProductRequest: {
@@ -13003,6 +13026,17 @@ export interface components {
             balanceCents: number;
             /** Format: date */
             expiresOn: string;
+        };
+        GiftCardProductTypeLink: {
+            /** Format: uuid */
+            productId: string;
+            allowed: boolean;
+            reservationTypeId: string | null;
+            version: number;
+        };
+        UpdateGiftCardProductTypeLinkRequest: {
+            reservationTypeId: string | null;
+            version: number;
         };
         ShopProduct: {
             /** Format: uuid */
@@ -35219,7 +35253,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description VALIDATION_FAILED, WIDGET_IMAGE_UNKNOWN (designImageId: not a widget image of this location, or refused by the virus check) */
+            /** @description VALIDATION_FAILED, WIDGET_IMAGE_UNKNOWN (designImageId: not a widget image of this location, or refused by the virus check), GIFT_CARD_TYPE_LINK_SHARED_ONLY (locationsMayLinkType: a shared package only) */
             422: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
@@ -35313,7 +35347,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description VALIDATION_FAILED, GIFT_CARD_KIND_FIXED, WIDGET_IMAGE_UNKNOWN */
+            /** @description VALIDATION_FAILED, GIFT_CARD_KIND_FIXED, WIDGET_IMAGE_UNKNOWN, GIFT_CARD_TYPE_LINK_SHARED_ONLY */
             422: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
@@ -35408,6 +35442,155 @@ export interface operations {
                 };
             };
             /** @description VALIDATION_FAILED */
+            422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    getGiftCardProductTypeLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orgId: components["parameters"]["OrgId"];
+                locationId: components["parameters"]["LocationId"];
+                productId: components["parameters"]["GiftCardProductId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The link */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GiftCardProductTypeLink"];
+                };
+            };
+            /** @description No valid session (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description In scope, but without giftcard.manage (FORBIDDEN) */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not a shared package of this organisation (a gift card, a location’s own product, archived or unknown) */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    updateGiftCardProductTypeLink: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every mutation (400 IDEMPOTENCY_KEY_REQUIRED without it). Since block B15 the first successful answer is stored for 24 hours per caller and key and replayed (header Idempotent-Replayed: true); the same key with another request is 409 IDEMPOTENCY_MISMATCH, a repeat while the first runs 409 IDEMPOTENCY_IN_PROGRESS. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /** @description CSRF token of the session (from the last SessionResponse or the __Host-guestit_csrf cookie). 403 CSRF_INVALID without it. */
+                "X-CSRF-Token": components["parameters"]["CsrfToken"];
+            };
+            path: {
+                orgId: components["parameters"]["OrgId"];
+                locationId: components["parameters"]["LocationId"];
+                productId: components["parameters"]["GiftCardProductId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateGiftCardProductTypeLinkRequest"];
+            };
+        };
+        responses: {
+            /** @description The link */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GiftCardProductTypeLink"];
+                };
+            };
+            /** @description Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED) */
+            400: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description No valid session (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description FORBIDDEN (without giftcard.manage), CSRF_INVALID or TRIAL_READ_ONLY */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not a shared package of this organisation (a gift card, a location’s own product, archived or unknown) */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description GIFT_CARD_TYPE_LINK_NOT_ALLOWED, STALE_VERSION, IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS */
+            409: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description VALIDATION_FAILED (reservationTypeId: unknown — not a type of this location; inactive) */
             422: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
@@ -35562,7 +35745,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description VALIDATION_FAILED, GIFT_CARD_SHARED_NO_TYPE, GIFT_CARD_SHARED_NO_IMAGE (HQ has no image store) */
+            /** @description VALIDATION_FAILED (locationsMayLinkType on a gift card), GIFT_CARD_SHARED_NO_TYPE, GIFT_CARD_SHARED_NO_IMAGE (HQ has no image store) */
             422: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];

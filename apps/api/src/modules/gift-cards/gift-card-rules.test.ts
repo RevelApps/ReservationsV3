@@ -13,10 +13,12 @@ import {
   addMonths,
   checkSaleMessage,
   checkSharedImage,
+  checkTypeLinkSwitch,
   decodeCursor,
   encodeCursor,
   likePattern,
   monthOf,
+  packageReservationType,
 } from './gift-card-rules';
 
 describe('gift card dates (FEAT-025 § 3.5)', () => {
@@ -192,6 +194,51 @@ describe('voucher design (DR-171 e)', () => {
     expect(problem(() => checkSharedImage(null, null))).toBeNull();
     expect(problem(() => checkSharedImage(null, undefined))).toBeNull();
     expect(problem(() => checkSharedImage('0193c2a4-0000-7000-8000-000000000001', IMAGE))).toBeNull();
+  });
+});
+
+describe('the reservation type a package books with (DR-170, DR-174 h)', () => {
+  const HERE = '0193c2a4-0000-7000-8000-000000000001';
+  const THERE = '0193c2a4-0000-7000-8000-000000000002';
+  const OWN_TYPE = '0193c2a4-0000-7000-8000-0000000000a1';
+  const LINKED = '0193c2a4-0000-7000-8000-0000000000a2';
+  const shared = { productLocationId: null, productTypeId: null };
+
+  it("a location's own package books with its own type, or none", () => {
+    const own = { productLocationId: HERE, productTypeId: OWN_TYPE, locationsMayLinkType: false, linkedTypeId: null };
+    expect(packageReservationType(own, HERE)).toBe(OWN_TYPE);
+    expect(packageReservationType({ ...own, productTypeId: null }, HERE)).toBeNull();
+    // Another location's package never brings its type here.
+    expect(packageReservationType(own, THERE)).toBeNull();
+  });
+
+  it('a shared package uses the linked type only while head office allows links', () => {
+    expect(packageReservationType({ ...shared, locationsMayLinkType: true, linkedTypeId: LINKED }, HERE)).toBe(LINKED);
+    // Allowed, but this location linked none: a normal table.
+    expect(packageReservationType({ ...shared, locationsMayLinkType: true, linkedTypeId: null }, HERE)).toBeNull();
+    // Switched off: a link that was kept does not apply.
+    expect(packageReservationType({ ...shared, locationsMayLinkType: false, linkedTypeId: LINKED }, HERE)).toBeNull();
+    expect(packageReservationType({ ...shared, locationsMayLinkType: false, linkedTypeId: null }, HERE)).toBeNull();
+  });
+
+  it('only a shared product can carry the switch', () => {
+    const problem = (run: () => void) => {
+      try {
+        run();
+        return null;
+      } catch (error) {
+        const e = error as ApiError;
+        return { status: e.status, code: e.code, field: e.details?.[0]?.field };
+      }
+    };
+    expect(problem(() => checkTypeLinkSwitch(null, true))).toBeNull();
+    expect(problem(() => checkTypeLinkSwitch(HERE, false))).toBeNull();
+    expect(problem(() => checkTypeLinkSwitch(HERE, undefined))).toBeNull();
+    expect(problem(() => checkTypeLinkSwitch(HERE, true))).toEqual({
+      status: 422,
+      code: 'GIFT_CARD_TYPE_LINK_SHARED_ONLY',
+      field: 'locationsMayLinkType',
+    });
   });
 });
 
