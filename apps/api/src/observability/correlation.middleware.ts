@@ -8,11 +8,16 @@ import { acceptCorrelationId, runWithCorrelationId, type Logger } from '@guestit
  * 404s and errors carry it too), and bound to every log line of the request.
  * One access line per request: method, path without the query string (it may
  * hold personal data), status, outcome and duration. A path that carries a
- * secret — the guest's manage token (block B15) — is logged with the secret
- * replaced (`loggablePath`).
+ * secret — the guest's manage token (block B15), a voucher token or a shop
+ * order token (FEAT-025) — is logged with the secret replaced (`loggablePath`).
  */
 export function loggablePath(path: string): string {
-  return path.replace(/^\/manage\/[^/]*/, '/manage/:token');
+  // FEAT-025: the voucher page token (/public/vouchers/<token>[/image|/qr…]) and the
+  // shop's order token (/public/shop/<slug>/orders/<token>[/simulate]) are secrets too.
+  return path
+    .replace(/^\/manage\/[^/]*/, '/manage/:token')
+    .replace(/\/public\/vouchers\/[^/]*/, '/public/vouchers/:token')
+    .replace(/(\/public\/shop\/[^/]*\/orders)\/[^/]+/, '$1/:token');
 }
 
 export function correlationMiddleware(logger: Logger) {
