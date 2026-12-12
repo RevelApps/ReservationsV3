@@ -29,6 +29,17 @@ describe('logged paths never carry a token (block B15, FEAT-026)', () => {
     expect(loggablePath('/public/marketing/campaigns/0192f0a0-0000-7000-8000-0000000c0001/image')).toBe(
       '/public/marketing/campaigns/0192f0a0-0000-7000-8000-0000000c0001/image',
     );
+    // FEAT-025: the voucher token and the shop's order token.
+    expect(loggablePath('/public/vouchers/AbCdEfGhIjKlMnOpQrStUv')).toBe('/public/vouchers/:token');
+    expect(loggablePath('/public/vouchers/AbCdEfGhIjKlMnOpQrStUv/image')).toBe('/public/vouchers/:token/image');
+    expect(loggablePath('/public/shop/de-haven/orders/AbCdEfGhIjKlMnOpQrStUv')).toBe(
+      '/public/shop/de-haven/orders/:token',
+    );
+    expect(loggablePath('/public/shop/de-haven/orders/AbCdEfGhIjKlMnOpQrStUv/simulate')).toBe(
+      '/public/shop/de-haven/orders/:token/simulate',
+    );
+    expect(loggablePath('/public/shop/de-haven/orders')).toBe('/public/shop/de-haven/orders');
+    expect(loggablePath('/public/shop/de-haven')).toBe('/public/shop/de-haven');
     expect(loggablePath('/public/book/de-haven/holds')).toBe('/public/book/de-haven/holds');
     expect(loggablePath('/orgs/x/manage/y')).toBe('/orgs/x/manage/y');
   });
