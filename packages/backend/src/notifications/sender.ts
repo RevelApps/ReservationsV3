@@ -618,7 +618,13 @@ export class NotificationSender {
       await this.mark(trx, tenant.locationId, id, { status: 'skipped', skip_reason: 'no_address' });
       return 'skipped';
     }
-    if (!r.test && (await smsOptedOut(trx, tenant.organisationId, to, r.guestId))) {
+    // A marketing SMS stops on a STOP reply (sms, every SMS) and on the opt-out link (marketing_sms only; DR-176
+    // product owner decision 2026-12-12) — booking SMS check only the first.
+    if (
+      !r.test &&
+      ((await smsOptedOut(trx, tenant.organisationId, to, r.guestId)) ||
+        (await smsOptedOut(trx, tenant.organisationId, to, r.guestId, 'marketing_sms')))
+    ) {
       await this.mark(trx, tenant.locationId, id, { status: 'skipped', skip_reason: 'opted_out' });
       return 'skipped';
     }
@@ -896,6 +902,8 @@ export class NotificationSender {
 
 /**
  * Block B36 (DR-100 b): has this number opted out of SMS in the organisation?
+ * With `marketing_sms` (FEAT-026; DR-176, 2026-12-12): of marketing SMS, by the
+ * SMS opt-out link — asked only for a marketing SMS, never for a booking SMS.
  * The latest SMS consent event of the reservation's guest and of every
  * profile with this number decides; no event = not opted out (an SMS is a
  * service message of a booking, sent while the location has SMS on).
@@ -905,6 +913,7 @@ export async function smsOptedOut(
   organisationId: string,
   phone: string,
   guestId: string | null,
+  kind: 'sms' | 'marketing_sms' = 'sms',
 ): Promise<boolean> {
   const latest = await trx
     .selectFrom('consent_event as c')
@@ -913,7 +922,7 @@ export async function smsOptedOut(
     )
     .select('c.granted')
     .where('c.organisation_id', '=', organisationId)
-    .where('c.kind', '=', 'sms')
+    .where('c.kind', '=', kind)
     .where((eb) => (guestId ? eb.or([eb('g.phone', '=', phone), eb('g.id', '=', guestId)]) : eb('g.phone', '=', phone)))
     .orderBy('c.occurred_at', 'desc')
     .orderBy('c.id', 'desc')

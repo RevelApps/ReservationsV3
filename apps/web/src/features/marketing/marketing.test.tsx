@@ -610,7 +610,9 @@ describe('the public unsubscribe page /unsubscribe/<token> (DR-166; DR-175 i, ch
     expect(api.count(`POST /public/unsubscribe/${TOKEN}`)).toBe(0);
   });
 
-  it('the short SMS link /u/<token> opens the same page, about text messages, without promising booking messages', async () => {
+  // DR-176 (product owner decision 2026-12-12): the link stops marketing SMS only, so the page now promises that
+  // booking SMS keep coming (this test expected the opposite before that decision).
+  it('the short SMS link /u/<token> opens the same page, about marketing text messages; booking SMS keep coming', async () => {
     const api = fakeApi({
       [`GET /public/unsubscribe/${TOKEN}`]: () =>
         ok({ ...page('subscribed'), channel: 'sms', addressMasked: '+31 6 ****5678' }),
@@ -619,10 +621,12 @@ describe('the public unsubscribe page /unsubscribe/<token> (DR-166; DR-175 i, ch
     renderPublic(`/u/${TOKEN}`);
     expect(await screen.findByRole('heading', { name: 'Afmelden voor sms' })).toBeInTheDocument();
     expect(api.count(`POST /public/unsubscribe/${TOKEN}`)).toBe(0);
-    expect(screen.queryByText(/eigen reserveringen blijven komen/)).toBeNull();
+    expect(screen.getByText("Sms'jes over je eigen reserveringen blijven komen.")).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Afmelden bevestigen' }));
-    expect(await screen.findByText("Je krijgt geen sms'jes meer van De Gouden Lepel.")).toBeInTheDocument();
-    expect(screen.queryByText(/eigen reserveringen blijven komen/)).toBeNull();
+    expect(
+      await screen.findByText('Je krijgt geen nieuws en aanbiedingen meer per sms van De Gouden Lepel.'),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Sms'jes over je eigen reserveringen blijven komen.")).toBeInTheDocument();
     expect(api.count(`POST /public/unsubscribe/${TOKEN}`)).toBe(1);
   });
 

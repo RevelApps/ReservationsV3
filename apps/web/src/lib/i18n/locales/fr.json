@@ -4629,9 +4629,10 @@
         "button": "Confirmer la désinscription"
       },
       "sms": {
-        "body": "Vous ne recevrez plus de SMS de {restaurant}.",
+        "body": "Vous ne recevrez plus d’actualités ni d’offres par SMS de {restaurant}.",
         "confirmTitle": "Se désinscrire des SMS",
-        "confirmBody": "Vous ne voulez plus de SMS de {restaurant} ? Confirmez ci-dessous."
+        "confirmBody": "Vous ne voulez plus d’actualités ni d’offres par SMS de {restaurant} ? Confirmez ci-dessous.",
+        "bookings": "Les SMS concernant vos propres réservations continuent d’arriver."
       }
     }
   },

@@ -17,9 +17,10 @@ import { PublicShell } from './PublicShell';
  * (RFC 8058). It stops the marketing messages of the whole organisation;
  * booking messages keep coming. Repeating it changes nothing. An unknown link
  * reads as not found. FEAT-026 P2 (DR-176): the short link /u/<token> of a
- * campaign SMS opens the same page; it withdraws the SMS consent, which stops
- * every text message from the organisation, so it does not promise that
- * booking messages keep coming.
+ * campaign SMS opens the same page. Product owner decision 2026-12-12 (DR-176
+ * question 2): it withdraws marketing SMS only, so the page says that text
+ * messages about the guest's own reservations keep coming (a STOP reply, by
+ * contrast, stops every SMS from the shared number).
  */
 export function UnsubscribePage() {
   const { t, i18n } = useTranslation();
@@ -80,7 +81,7 @@ export function UnsubscribePage() {
         <div className="pub-flow pub-unsubscribe" data-state="unsubscribed">
           <h1>{t('pub.unsubscribe.title')}</h1>
           <p role="status">{t(sms ? 'pub.unsubscribe.sms.body' : 'pub.unsubscribe.body', { restaurant })}</p>
-          {sms ? null : <p className="pub-hint">{t('pub.unsubscribe.bookings')}</p>}
+          <p className="pub-hint">{t(sms ? 'pub.unsubscribe.sms.bookings' : 'pub.unsubscribe.bookings')}</p>
           <p className="pub-hint">{t('pub.unsubscribe.again', { restaurant })}</p>
         </div>
       </PublicShell>
@@ -97,7 +98,7 @@ export function UnsubscribePage() {
         <button type="button" className="pub-cta" disabled={unsubscribe.isPending} onClick={() => unsubscribe.mutate()}>
           {unsubscribe.isPending ? t('pub.unsubscribe.working') : t('pub.unsubscribe.confirm.button')}
         </button>
-        {sms ? null : <p className="pub-hint">{t('pub.unsubscribe.bookings')}</p>}
+        <p className="pub-hint">{t(sms ? 'pub.unsubscribe.sms.bookings' : 'pub.unsubscribe.bookings')}</p>
       </div>
     </PublicShell>
   );

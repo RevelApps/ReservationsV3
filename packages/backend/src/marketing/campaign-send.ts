@@ -214,9 +214,14 @@ async function batch(
       sql<boolean | null>`(SELECT c.granted FROM consent_event c
         WHERE c.organisation_id = g.organisation_id AND c.guest_id = g.id AND c.kind = 'marketing'
         ORDER BY c.occurred_at DESC, c.id DESC LIMIT 1)`.as('granted'),
-      sql<boolean | null>`(SELECT c.granted FROM consent_event c
-        WHERE c.organisation_id = g.organisation_id AND c.guest_id = g.id AND c.kind = 'sms'
-        ORDER BY c.occurred_at DESC, c.id DESC LIMIT 1)`.as('sms_granted'),
+      // DR-176 (2026-12-12): the opt-out link's `marketing_sms` no, or a STOP reply's `sms` no, withholds.
+      sql<boolean | null>`COALESCE(
+        (SELECT CASE WHEN c.granted THEN NULL ELSE false END FROM consent_event c
+          WHERE c.organisation_id = g.organisation_id AND c.guest_id = g.id AND c.kind = 'marketing_sms'
+          ORDER BY c.occurred_at DESC, c.id DESC LIMIT 1),
+        (SELECT c.granted FROM consent_event c
+          WHERE c.organisation_id = g.organisation_id AND c.guest_id = g.id AND c.kind = 'sms'
+          ORDER BY c.occurred_at DESC, c.id DESC LIMIT 1))`.as('sms_granted'),
     ])
     .where('r.location_id', '=', tenant.locationId)
     .where('r.campaign_id', '=', campaignId)

@@ -38,8 +38,10 @@ import {
 //   - sending goes through the one notification path on the marketing stream,
 //     channel sms, with the restaurant's name, the short opt-out link and STOP;
 //     segments are stored and the usage ledger counts them as marketing;
-//   - opening /u/<token> (GET) writes nothing; confirming writes one SMS
-//     consent event (source unsubscribe);
+//   - opening /u/<token> (GET) writes nothing; confirming writes one
+//     marketing-SMS consent event (marketing_sms, source unsubscribe) and no
+//     SMS consent event: booking SMS keep coming (DR-176, product owner
+//     decision 2026-12-12; formerly the link withdrew every SMS);
 //   - the results show the segments and the cost.
 
 let tdb: TestDatabase;
@@ -309,7 +311,9 @@ describe('SMS campaigns (FEAT-026 P2)', () => {
     expect(after.usedSegments).toBeGreaterThanOrEqual(6);
   });
 
-  it('opening the short link writes nothing; confirming withdraws the SMS consent once', async () => {
+  // DR-176 (product owner decision 2026-12-12): the link withdraws marketing SMS only (kind marketing_sms);
+  // this test expected the broader SMS withdrawal (kind sms) before that decision.
+  it('opening the short link writes nothing; confirming withdraws marketing SMS once, not every SMS', async () => {
     const message = sms.to(MOBILE)[0]!;
     const token = smsOptOutToken(message.text);
     const opened = await request(app.getHttpServer()).get(`/public/unsubscribe/${token}`);
@@ -319,7 +323,7 @@ describe('SMS campaigns (FEAT-026 P2)', () => {
     expect(page.state).toBe('subscribed');
     expect(page.addressMasked).not.toContain('2345');
     const before = await owner.query<{ n: number }>(
-      `SELECT count(*)::int AS n FROM consent_event WHERE guest_id = $1 AND kind = 'sms'`,
+      `SELECT count(*)::int AS n FROM consent_event WHERE guest_id = $1 AND kind IN ('sms', 'marketing_sms')`,
       [mobile.id],
     );
     expect(before.rows[0]!.n).toBe(0);
@@ -328,11 +332,17 @@ describe('SMS campaigns (FEAT-026 P2)', () => {
     expect(confirmed.status).toBe(200);
     expect(PublicUnsubscribe.parse(confirmed.body).state).toBe('unsubscribed');
     await request(app.getHttpServer()).post(`/public/unsubscribe/${token}`);
-    const events = await owner.query<{ granted: boolean; source: string }>(
-      `SELECT granted, source FROM consent_event WHERE guest_id = $1 AND kind = 'sms'`,
+    const events = await owner.query<{ kind: string; granted: boolean; source: string }>(
+      `SELECT kind, granted, source FROM consent_event WHERE guest_id = $1 AND kind IN ('sms', 'marketing_sms')`,
       [mobile.id],
     );
-    expect(events.rows).toEqual([{ granted: false, source: 'unsubscribe' }]);
+    // Only marketing SMS: the SMS consent that booking confirmations and reminders check is untouched.
+    expect(events.rows).toEqual([{ kind: 'marketing_sms', granted: false, source: 'unsubscribe' }]);
+    const audit = await owner.query<{ after_json: { kind: string } }>(
+      `SELECT after_json FROM audit_event WHERE action = 'guest.consent_withdrawn' AND entity_id = $1`,
+      [mobile.id],
+    );
+    expect(audit.rows.map((row) => row.after_json.kind)).toEqual(['marketing_sms']);
     // The marketing (e-mail) consent is untouched.
     const marketing = await owner.query<{ n: number }>(
       `SELECT count(*)::int AS n FROM consent_event WHERE guest_id = $1 AND kind = 'marketing' AND granted = false`,

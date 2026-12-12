@@ -1348,7 +1348,12 @@ well. Nothing is deleted: audiences are archived, campaigns cancelled.
   Its e-mail is a `notification` row; the address is never stored here.
 - `marketing_unsubscribe_token`: the link of one message — `token_hash` (SHA-256 of a
   128-bit token, unique; the token itself is never stored), `recipient_id`, `used_at`.
-- `consent_event.source` gains `unsubscribe`. `notification` gains `marketing_recipient_id`
+- `consent_event.source` gains `unsubscribe`.
+- `consent_event.kind` gains `marketing_sms` (DR-176, product owner decision 2026-12-12; migration
+  `20270101090000_marketing_sms_consent`): the withdrawal of marketing SMS only, written by the SMS opt-out
+  link. A marketing SMS is withheld when the latest `marketing_sms` or the latest `sms` event is a no; a
+  booking SMS checks `sms` only (a STOP reply writes `sms`). The down migration turns these rows into `sms`
+  withdrawals, the broader meaning they had before, and deletes nothing. `notification` gains `marketing_recipient_id`
   (one subject per notification, as before), `stream` (`transactional | marketing`) and the
   template `marketing_campaign`. `public_request.kind` gains `unsubscribe_view`,
   `unsubscribe`, `campaign_click` and `campaign_image`.

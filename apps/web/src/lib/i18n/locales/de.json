@@ -4629,9 +4629,10 @@
         "button": "Abmeldung bestätigen"
       },
       "sms": {
-        "body": "Sie erhalten keine SMS mehr von {restaurant}.",
+        "body": "Sie erhalten keine Neuigkeiten und Angebote per SMS mehr von {restaurant}.",
         "confirmTitle": "Von SMS abmelden",
-        "confirmBody": "Keine SMS mehr von {restaurant}? Bestätigen Sie unten."
+        "confirmBody": "Keine Neuigkeiten und Angebote per SMS mehr von {restaurant}? Bestätigen Sie unten.",
+        "bookings": "SMS zu Ihren eigenen Reservierungen erhalten Sie weiterhin."
       }
     }
   },

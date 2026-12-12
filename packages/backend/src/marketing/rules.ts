@@ -42,7 +42,10 @@ export interface GuestFacts {
   blocked: boolean;
   /** The latest marketing consent event; null = never asked or answered. */
   consent: { id: string; granted: boolean; source: string } | null;
-  /** P2: the latest SMS consent event (a STOP reply or an SMS opt-out link writes "no"); null = none. */
+  /**
+   * P2: the marketing-SMS consent: no when the latest `marketing_sms` event (the SMS opt-out link, DR-176
+   * 2026-12-12) or the latest `sms` event (a STOP reply) is a no; else the latest `sms` event; null = none.
+   */
   smsConsent: { granted: boolean } | null;
 }
 

@@ -5989,7 +5989,7 @@ export interface components {
             }[];
             consentHistory: {
                 /** @enum {string} */
-                kind: "marketing" | "sms";
+                kind: "marketing" | "sms" | "marketing_sms";
                 granted: boolean;
                 /** @enum {string} */
                 source: "staff" | "booking" | "import" | "guest";

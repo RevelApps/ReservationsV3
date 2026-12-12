@@ -27,9 +27,11 @@ const LOCALES: readonly Locale[] = ['nl', 'en', 'de', 'fr'];
  * unsubscribe records nothing. The audit names the guest, never the address.
  *
  * P2 (DR-176): the opt-out link of a campaign SMS (/u/<token>) uses the same
- * page and the same confirmation; it records an SMS consent event (sms,
- * granted false, source `unsubscribe`) — the same withdrawal a STOP reply
- * writes — and shows the masked phone number.
+ * page and the same confirmation and shows the masked phone number. Product
+ * owner decision 2026-12-12 (DR-176 question 2): it records a marketing-SMS
+ * consent event (marketing_sms, granted false, source `unsubscribe`), so only
+ * marketing SMS stop — booking confirmations and reminders keep arriving. A
+ * STOP reply to the shared number still withdraws every SMS (sms; B36).
  */
 @Injectable()
 export class MarketingPublicService extends ScopedRepository {
@@ -58,7 +60,7 @@ export class MarketingPublicService extends ScopedRepository {
         addressMasked: guestId ? await maskedAddress(trx, scope.organisationId, guestId, channel) : null,
         channel,
         language: language(recipient.language),
-        // E-mail: subscribed while the latest marketing consent is yes. SMS: while SMS is not withdrawn.
+        // E-mail: subscribed while the latest marketing consent is yes. SMS: while marketing SMS is not withdrawn.
         state: (channel === 'sms' ? granted !== false && guestId !== null : granted === true)
           ? 'subscribed'
           : 'unsubscribed',
@@ -70,7 +72,8 @@ export class MarketingPublicService extends ScopedRepository {
     return this.inScope(tenant(scope), async (trx) => {
       const recipient = await this.recipient(trx, scope, true);
       const channel = channelOf(recipient.channel);
-      // P2 (DR-176): an SMS opt-out link withdraws SMS (as a STOP reply does); an e-mail link withdraws marketing.
+      // DR-176 (product owner, 2026-12-12): an SMS opt-out link withdraws marketing SMS only — booking SMS keep
+      // coming (a STOP reply, by contrast, withdraws every SMS: B36); an e-mail link withdraws marketing e-mail.
       const kind = kindOf(channel);
       const now = this.clock.now();
       // A test went to a staff member: nothing to withdraw, the page still answers.
@@ -215,7 +218,9 @@ async function liveGuest(trx: Transaction<DB>, organisationId: string, guestId: 
 }
 
 const channelOf = (value: string): MarketingChannel => (value === 'sms' ? 'sms' : 'email');
-const kindOf = (channel: MarketingChannel): 'marketing' | 'sms' => (channel === 'sms' ? 'sms' : 'marketing');
+/** DR-176 (2026-12-12): the SMS link withdraws marketing SMS only; the e-mail link marketing e-mail. */
+const kindOf = (channel: MarketingChannel): ConsentKindRow => (channel === 'sms' ? 'marketing_sms' : 'marketing');
+type ConsentKindRow = 'marketing' | 'marketing_sms';
 
 /** The guest's address (P2: the phone number of an SMS), masked, so the guest recognises whose it is (DR-74 f). */
 async function maskedAddress(
@@ -238,7 +243,7 @@ async function latest(
   trx: Transaction<DB>,
   organisationId: string,
   guestId: string,
-  kind: 'marketing' | 'sms',
+  kind: ConsentKindRow,
 ): Promise<boolean | null> {
   const row = await trx
     .selectFrom('consent_event')

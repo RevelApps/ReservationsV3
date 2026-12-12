@@ -4629,9 +4629,10 @@
         "button": "Confirm unsubscribe"
       },
       "sms": {
-        "body": "You will no longer receive text messages from {restaurant}.",
+        "body": "You will no longer receive news and offers by text message from {restaurant}.",
         "confirmTitle": "Unsubscribe from text messages",
-        "confirmBody": "No longer want text messages from {restaurant}? Confirm below."
+        "confirmBody": "No longer want news and offers by text message from {restaurant}? Confirm below.",
+        "bookings": "Text messages about your own reservations keep coming."
       }
     }
   },

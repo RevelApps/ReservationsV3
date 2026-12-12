@@ -55,11 +55,17 @@ export async function locationGuests(
         FROM consent_event c
         WHERE c.organisation_id = g.organisation_id AND c.guest_id = g.id AND c.kind = 'marketing'
         ORDER BY c.occurred_at DESC, c.id DESC LIMIT 1)`.as('consent'),
-      // P2: the latest SMS consent of the guest (a STOP reply or the SMS opt-out link writes no).
-      sql<{ granted: boolean } | null>`(SELECT jsonb_build_object('granted', c.granted)
-        FROM consent_event c
-        WHERE c.organisation_id = g.organisation_id AND c.guest_id = g.id AND c.kind = 'sms'
-        ORDER BY c.occurred_at DESC, c.id DESC LIMIT 1)`.as('sms_consent'),
+      // P2: the guest's marketing-SMS consent. DR-176 (2026-12-12): the SMS opt-out link writes no to
+      // `marketing_sms` (marketing only); a STOP reply writes no to `sms` (every SMS). Either no withholds.
+      sql<{ granted: boolean } | null>`COALESCE(
+        (SELECT CASE WHEN c.granted THEN NULL ELSE jsonb_build_object('granted', false) END
+          FROM consent_event c
+          WHERE c.organisation_id = g.organisation_id AND c.guest_id = g.id AND c.kind = 'marketing_sms'
+          ORDER BY c.occurred_at DESC, c.id DESC LIMIT 1),
+        (SELECT jsonb_build_object('granted', c.granted)
+          FROM consent_event c
+          WHERE c.organisation_id = g.organisation_id AND c.guest_id = g.id AND c.kind = 'sms'
+          ORDER BY c.occurred_at DESC, c.id DESC LIMIT 1))`.as('sms_consent'),
     ])
     .where('d.organisation_id', '=', organisationId)
     .where('d.location_id', '=', locationId)

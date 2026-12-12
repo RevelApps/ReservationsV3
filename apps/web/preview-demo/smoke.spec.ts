@@ -500,8 +500,11 @@ for (const width of WIDTHS) {
       await expect(page.getByRole('heading', { name: 'Afmelden voor sms' })).toBeVisible();
       await page.screenshot({ path: `${SHOTS}/sms-optout-confirm-${width}.png`, fullPage: true });
       await page.getByRole('button', { name: 'Afmelden bevestigen' }).click();
-      await expect(page.getByText("Je krijgt geen sms'jes meer van De Gouden Lepel.")).toBeVisible();
-      await expect(page.getByText(/eigen reserveringen blijven komen/)).toHaveCount(0);
+      await expect(
+        page.getByText('Je krijgt geen nieuws en aanbiedingen meer per sms van De Gouden Lepel.'),
+      ).toBeVisible();
+      // DR-176 (product owner decision 2026-12-12): the link stops marketing SMS only; booking SMS keep coming.
+      await expect(page.getByText("Sms'jes over je eigen reserveringen blijven komen.")).toBeVisible();
       await console.check();
     });
 

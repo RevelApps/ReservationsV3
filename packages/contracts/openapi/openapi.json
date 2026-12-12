@@ -5663,7 +5663,8 @@
                   "type": "string",
                   "enum": [
                     "marketing",
-                    "sms"
+                    "sms",
+                    "marketing_sms"
                   ]
                 },
                 "granted": {

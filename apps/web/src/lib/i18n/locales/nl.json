@@ -4629,9 +4629,10 @@
         "button": "Afmelden bevestigen"
       },
       "sms": {
-        "body": "Je krijgt geen sms'jes meer van {restaurant}.",
+        "body": "Je krijgt geen nieuws en aanbiedingen meer per sms van {restaurant}.",
         "confirmTitle": "Afmelden voor sms",
-        "confirmBody": "Wil je geen sms'jes meer van {restaurant}? Bevestig hieronder."
+        "confirmBody": "Geen nieuws en aanbiedingen per sms meer van {restaurant}? Bevestig hieronder.",
+        "bookings": "Sms'jes over je eigen reserveringen blijven komen."
       }
     }
   },
