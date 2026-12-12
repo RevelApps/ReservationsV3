@@ -108,7 +108,7 @@ location (DR-174 g).
   Order:Create description says `serviceId` is "required when authenticating
   with Merchant API Tokens (AT-code + Token)". The sales location secret
   (`PAYNL_SECRET`) is no longer used.
-- **A sales location per restaurant:** `giftcardshop.paynl_service_id`
+- **A sales location per restaurant:** `gift_card_shop.paynl_service_id`
   (`SL-1234-5678`, migration `20270101030000_gift_card_shop_paynl_service`).
   Order:Create sends the location's own code as `serviceId`, else the
   platform's default `PAYNL_SERVICE_ID`; a location with neither cannot open
