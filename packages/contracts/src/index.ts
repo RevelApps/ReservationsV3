@@ -31,6 +31,7 @@ export * from './integrations/google.ts';
 export * from './integrations/external-restaurant.ts';
 export * from './integrations/pos.ts';
 export * from './integrations/messaging.ts';
+export * from './integrations/cm.ts';
 export * from './assignments/assignment.ts';
 export * from './optimizer/optimizer.ts';
 export * from './optimizer/decisions.ts';

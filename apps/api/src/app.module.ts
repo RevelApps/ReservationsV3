@@ -32,6 +32,7 @@ import { MenusModule } from './modules/menus/menus.module';
 import { GiftCardsModule } from './modules/gift-cards/gift-cards.module';
 import { GiftCardShopModule } from './modules/gift-card-shop/shop.module';
 import { MarketingModule } from './modules/marketing/marketing.module';
+import { CmWebhookModule } from './modules/notifications/messaging/cm-webhook.module';
 import { SetupModule } from './modules/setup/setup.module';
 import { ReviewsModule } from './modules/reviews/reviews.module';
 import { ReservationTypesModule } from './modules/reservation-types/reservation-types.module';
@@ -74,6 +75,7 @@ import { ServicesModule } from './modules/services/services.module';
     GiftCardsModule,
     GiftCardShopModule,
     MarketingModule,
+    CmWebhookModule,
     SetupModule,
     ReviewsModule,
     PredictionsModule,

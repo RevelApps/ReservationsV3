@@ -113,7 +113,7 @@ export class MessagingWebhookService extends ScopedRepository {
   }
 
   /** A delivery report: the message's status, and an SMS's segments in the usage ledger. */
-  private async delivery(provider: MessagingProvider, event: MessagingDeliveryEvent): Promise<MessagingWebhookResult> {
+  async delivery(provider: MessagingProvider, event: MessagingDeliveryEvent): Promise<MessagingWebhookResult> {
     const { rows } = await sql<{ organisation_id: string; location_id: string; notification_id: string }>`
       SELECT * FROM app_notification_by_provider_message(${reportedProviders(provider, event.channel)}::text[],
         ${event.channel}, ${event.messageId})`.execute(this.db);
@@ -256,7 +256,7 @@ export class MessagingWebhookService extends ScopedRepository {
   }
 
   /** An SMS reply: an opt-out word withdraws SMS consent for the number's guest profiles (DR-100 b). */
-  private async inbound(provider: string, event: MessagingInboundEvent): Promise<MessagingWebhookResult> {
+  async inbound(provider: string, event: MessagingInboundEvent): Promise<MessagingWebhookResult> {
     if (!isOptOut(event.text)) return this.message(provider, event);
     const { rows } = await sql<{ organisation_id: string; guest_id: string }>`
       SELECT * FROM app_guests_with_phone(${event.from})`.execute(this.db);

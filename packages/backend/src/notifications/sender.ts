@@ -273,6 +273,7 @@ export class NotificationSender {
     if (prepared.link) values.link = await this.manageLink(trx, tenant, prepared.link, now);
     const sent = await transport.send({ to: prepared.phone, text: renderSms(locale, template, values), reference: id });
     await this.markSent(trx, tenant.locationId, id, now, transport.provider, sent.messageId);
+    await this.ledgerAtSend(trx, tenant, id, sent.parts, now);
     return 'sent';
   }
 
@@ -318,6 +319,7 @@ export class NotificationSender {
       reference: id,
     });
     await this.markSent(trx, tenant.locationId, id, now, transport.provider, sent.messageId);
+    await this.ledgerAtSend(trx, tenant, id, sent.parts, now);
     return 'sent';
   }
 
@@ -662,6 +664,31 @@ export class NotificationSender {
       .execute();
     await recordSmsUsage(trx, tenant, { occurredAt: now, segments }, now, 'marketing');
     return 'sent';
+  }
+
+  /**
+   * FEAT-026 P3 part B (DR-177): a provider that answers the billable parts at
+   * send (CM.com) has the service SMS counted then, as campaign SMS are; its
+   * status reports carry no parts. A provider without parts at send (the
+   * simulated one) is counted from its delivery report, as before (B36). The
+   * webhook never counts a message twice: it adds only while segments are unset.
+   */
+  private async ledgerAtSend(
+    trx: Transaction<DB>,
+    tenant: { organisationId: string; locationId: string },
+    id: string,
+    parts: number | undefined,
+    now: Date,
+  ): Promise<void> {
+    if (parts === undefined || parts < 1) return;
+    const segments = Math.min(50, parts);
+    await trx
+      .updateTable('notification')
+      .set({ segments })
+      .where('location_id', '=', tenant.locationId)
+      .where('id', '=', id)
+      .execute();
+    await recordSmsUsage(trx, tenant, { occurredAt: now, segments }, now, 'service');
   }
 
   /** A manage link of its own for this message (DR-74 b): only the token's hash is stored. */

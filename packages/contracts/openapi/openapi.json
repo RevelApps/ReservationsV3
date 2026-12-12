@@ -44033,6 +44033,204 @@
         ],
         "additionalProperties": false
       },
+      "CmWebhookResponse": {
+        "type": "object",
+        "properties": {
+          "results": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "eventId": {
+                  "type": "string"
+                },
+                "outcome": {
+                  "type": "string",
+                  "enum": [
+                    "applied",
+                    "duplicate",
+                    "ignored"
+                  ]
+                },
+                "reason": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "unknown_message",
+                        "not_newer",
+                        "not_opt_out",
+                        "no_guest",
+                        "already_opted_out",
+                        "no_reservation"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "eventId",
+                "outcome",
+                "reason"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "results"
+        ],
+        "additionalProperties": false
+      },
+      "CmStatusReportBody": {
+        "type": "object",
+        "properties": {
+          "messages": {
+            "type": "object",
+            "properties": {
+              "msg": {
+                "type": "object",
+                "properties": {
+                  "received": {
+                    "type": "string"
+                  },
+                  "to": {
+                    "type": "string"
+                  },
+                  "reference": {
+                    "type": "string"
+                  },
+                  "status": {
+                    "type": "object",
+                    "properties": {
+                      "code": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991,
+                        "description": "0 accepted, 1 rejected, 2 delivered, 3 failed, 4 read"
+                      },
+                      "errorCode": {
+                        "anyOf": [
+                          {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "errorDescription": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "code"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "operator": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "status"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "msg"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "messages"
+        ],
+        "additionalProperties": false
+      },
+      "CmInboundBody": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "object",
+            "properties": {
+              "number": {
+                "type": "string"
+              },
+              "name": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "number"
+            ],
+            "additionalProperties": false
+          },
+          "to": {
+            "type": "object",
+            "properties": {
+              "number": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "number"
+            ],
+            "additionalProperties": false
+          },
+          "message": {
+            "type": "object",
+            "properties": {
+              "text": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "additionalProperties": false
+          },
+          "reference": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "timeUtc": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "channel": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "from",
+          "to",
+          "message"
+        ],
+        "additionalProperties": false
+      },
       "MessagingWebhookEventBody": {
         "anyOf": [
           {
@@ -53420,6 +53618,15 @@
           "enum": [
             "simulated"
           ]
+        }
+      },
+      "CmWebhookToken": {
+        "name": "token",
+        "in": "path",
+        "required": true,
+        "description": "The secret path token (CM_WEBHOOK_TOKEN, 32-128 characters), compared in constant time; logged as :token.",
+        "schema": {
+          "type": "string"
         }
       },
       "RegistrationId": {
@@ -87666,6 +87873,180 @@
           },
           "503": {
             "description": "MESSAGING_UNAVAILABLE: no provider or webhook secret configured",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/integrations/cm/{token}/status": {
+      "post": {
+        "operationId": "receiveCmStatusReport",
+        "tags": [
+          "integrations"
+        ],
+        "summary": "CM.com’s status report (JSON): 2 delivered, 1 rejected and 3 failed set the message — matched by our reference, the notification id — delivered or undelivered when newer (error class cm_<errorCode>); 0 and 4 change nothing. The body is a hint: only a message Guestit sent through CM.com changes. Every valid report answers 200 (CM.com retries anything else for 7 days); a repeat is a duplicate.",
+        "security": [],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CmWebhookToken"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CmStatusReportBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "What became of each message",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CmWebhookResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND: CM.com is not the provider, CM_WEBHOOK_TOKEN is unset, the token is wrong or the caller is outside CM_WEBHOOK_ALLOWED_IPS (a refusal is audited, without the token)",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_FAILED: not CM.com’s shape",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED (public limit per IP, kind cm_webhook)",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/integrations/cm/{token}/inbound": {
+      "post": {
+        "operationId": "receiveCmInboundSms",
+        "tags": [
+          "integrations"
+        ],
+        "summary": "An SMS a guest sent to Guestit’s shared number (CM.com incoming message, JSON). Only a reply to SMS_SENDER_ID counts; an opt-out word (STOP) withdraws SMS consent for the number’s guest profiles, any other text goes to the guest’s conversation (B36). The event id is derived from the sender, receiver, time and text, so CM.com’s retries are duplicates.",
+        "security": [],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CmWebhookToken"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CmInboundBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "What became of the reply",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CmWebhookResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND: CM.com is not the provider, CM_WEBHOOK_TOKEN is unset, the token is wrong or the caller is outside CM_WEBHOOK_ALLOWED_IPS (a refusal is audited, without the token)",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_FAILED: not CM.com’s shape",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED (public limit per IP, kind cm_webhook)",
             "headers": {
               "X-Request-Id": {
                 "$ref": "#/components/headers/RequestId"

@@ -47,7 +47,9 @@ export type PublicKind =
   | 'unsubscribe_view'
   | 'unsubscribe'
   | 'campaign_click'
-  | 'campaign_image';
+  | 'campaign_image'
+  /** FEAT-026 P3 part B (DR-177): CM.com's status reports and replies (server to server, from CM.com's ranges). */
+  | 'cm_webhook';
 
 export const PUBLIC_LIMITS = {
   windowMs: 10 * 60_000,
@@ -71,6 +73,7 @@ export const PUBLIC_LIMITS = {
     unsubscribe: 1000,
     campaign_click: 300,
     campaign_image: 3000,
+    cm_webhook: 6000,
   } as Record<PublicKind, number>,
   perLocation: { hold: 600, reservation: 300, gift_card_check: 300, shop_order: 300 } as Partial<
     Record<PublicKind, number>

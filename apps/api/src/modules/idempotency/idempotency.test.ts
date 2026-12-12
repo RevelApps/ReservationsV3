@@ -18,6 +18,10 @@ describe('logged paths never carry the manage token (block B15)', () => {
   it('replaces the token and leaves other paths alone', () => {
     expect(loggablePath('/manage/AbCdEfGhIjKlMnOpQrStUv')).toBe('/manage/:token');
     expect(loggablePath('/manage/AbCdEfGhIjKlMnOpQrStUv/cancel')).toBe('/manage/:token/cancel');
+    // FEAT-026 P3 part B (DR-177): the CM.com callback's secret token never reaches a log line.
+    expect(loggablePath('/integrations/cm/0123456789abcdef0123456789abcdef/status')).toBe(
+      '/integrations/cm/:token/status',
+    );
     expect(loggablePath('/public/book/de-haven/holds')).toBe('/public/book/de-haven/holds');
     expect(loggablePath('/orgs/x/manage/y')).toBe('/orgs/x/manage/y');
   });

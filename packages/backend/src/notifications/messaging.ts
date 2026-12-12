@@ -12,8 +12,10 @@ import { type CmConfig, cmSmsTransport } from './cm-sms.ts';
  * - `MESSAGING_PROVIDER=cm` (FEAT-026 P2; DR-166) sends SMS through CM.com:
  *   `SMS_PROVIDER_API_KEY` is the CM.com product token and `SMS_SENDER_ID`
  *   the default sender (Guestit's shared 097 number, so STOP replies can
- *   arrive); both are required. CM.com's status reports and replies are not
- *   mapped yet (DR-176): its webhook answers 404 until they are.
+ *   arrive); both are required. CM.com's status reports and replies arrive at
+ *   `/integrations/cm/<CM_WEBHOOK_TOKEN>/status` and `/inbound` (FEAT-026 P3;
+ *   DR-177, cm-webhook.ts); the signed `/integrations/messaging/…` webhook
+ *   stays the simulated provider's.
  * - `MESSAGING_WEBHOOK_SECRET` (≥ 32 characters) signs the provider's
  *   webhooks; the webhook answers 503 without it.
  */

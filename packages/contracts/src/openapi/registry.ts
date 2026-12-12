@@ -8,6 +8,7 @@ import {
   SmsUsageQuery,
   SmsUsageReport,
 } from '../integrations/messaging.ts';
+import { CmWebhookResponse } from '../integrations/cm.ts';
 import {
   IssuedPosSecret,
   IssuePosSecretRequest,
@@ -4729,6 +4730,31 @@ function registerAdmin(registry: OpenAPIRegistry): void {
     IssuedPosSecret,
     MessagingWebhookResult,
     SmsUsageReport,
+    // FEAT-026 P3 part B (DR-177): CM.com's callbacks as documented by CM.com (accepted loosely; see cm.ts).
+    CmWebhookResponse,
+    CmStatusReportBody: z.object({
+      messages: z.object({
+        msg: z.object({
+          received: z.string().optional(),
+          to: z.string().optional(),
+          reference: z.string().optional(),
+          status: z.object({
+            code: z.int().describe('0 accepted, 1 rejected, 2 delivered, 3 failed, 4 read'),
+            errorCode: z.int().nullable().optional(),
+            errorDescription: z.string().nullable().optional(),
+          }),
+          operator: z.string().nullable().optional(),
+        }),
+      }),
+    }),
+    CmInboundBody: z.object({
+      from: z.object({ number: z.string(), name: z.string().nullable().optional() }),
+      to: z.object({ number: z.string() }),
+      message: z.object({ text: z.string().nullable().optional() }),
+      reference: z.string().nullable().optional(),
+      timeUtc: z.string().nullable().optional(),
+      channel: z.string().nullable().optional(),
+    }),
     // Block B36: the messaging webhook's body as documented (the normalised model of the simulated provider).
     MessagingWebhookEventBody: z.union([
       z.object({
@@ -5141,6 +5167,53 @@ function registerAdmin(registry: OpenAPIRegistry): void {
       422: err('VALIDATION_FAILED: not a valid event'),
       503: err('MESSAGING_UNAVAILABLE: no provider or webhook secret configured'),
     } as never,
+  });
+  // FEAT-026 P3 part B (DR-177): CM.com's status reports and incoming SMS. CM.com signs nothing.
+  registry.registerComponent('parameters', 'CmWebhookToken', {
+    name: 'token',
+    in: 'path',
+    required: true,
+    description:
+      'The secret path token (CM_WEBHOOK_TOKEN, 32-128 characters), compared in constant time; logged as :token.',
+    schema: { type: 'string' },
+  });
+  const cmRefusals = {
+    404: err(
+      'NOT_FOUND: CM.com is not the provider, CM_WEBHOOK_TOKEN is unset, the token is wrong or the caller is ' +
+        'outside CM_WEBHOOK_ALLOWED_IPS (a refusal is audited, without the token)',
+    ),
+    422: err('VALIDATION_FAILED: not CM.com’s shape'),
+    429: err('RATE_LIMITED (public limit per IP, kind cm_webhook)'),
+  };
+  registry.registerPath({
+    method: 'post',
+    path: '/integrations/cm/{token}/status',
+    operationId: 'receiveCmStatusReport',
+    tags: ['integrations'],
+    summary:
+      'CM.com’s status report (JSON): 2 delivered, 1 rejected and 3 failed set the message — matched by our ' +
+      'reference, the notification id — delivered or undelivered when newer (error class cm_<errorCode>); 0 and 4 ' +
+      'change nothing. The body is a hint: only a message Guestit sent through CM.com changes. Every valid ' +
+      'report answers 200 (CM.com retries anything else for 7 days); a repeat is a duplicate.',
+    security: [],
+    parameters: params('CmWebhookToken'),
+    request: { body: { required: true, content: json('CmStatusReportBody') } as never },
+    responses: { 200: withRequestId('What became of each message', 'CmWebhookResponse'), ...cmRefusals } as never,
+  });
+  registry.registerPath({
+    method: 'post',
+    path: '/integrations/cm/{token}/inbound',
+    operationId: 'receiveCmInboundSms',
+    tags: ['integrations'],
+    summary:
+      'An SMS a guest sent to Guestit’s shared number (CM.com incoming message, JSON). Only a reply to ' +
+      'SMS_SENDER_ID counts; an opt-out word (STOP) withdraws SMS consent for the number’s guest profiles, any ' +
+      'other text goes to the guest’s conversation (B36). The event id is derived from the sender, receiver, ' +
+      'time and text, so CM.com’s retries are duplicates.',
+    security: [],
+    parameters: params('CmWebhookToken'),
+    request: { body: { required: true, content: json('CmInboundBody') } as never },
+    responses: { 200: withRequestId('What became of the reply', 'CmWebhookResponse'), ...cmRefusals } as never,
   });
   registry.registerPath({
     method: 'get',

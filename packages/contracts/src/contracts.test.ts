@@ -113,6 +113,8 @@ describe('contracts smoke', () => {
       '/client-config',
       '/health',
       '/health/ready',
+      '/integrations/cm/{token}/inbound',
+      '/integrations/cm/{token}/status',
       '/integrations/messaging/{provider}/webhook',
       '/integrations/pos/{posConnectionId}/events',
       '/manage/{token}',
@@ -452,6 +454,8 @@ describe('contracts smoke', () => {
       '/onboarding/registrations/{registrationId}/provision',
       // The signed intakes (blocks B35, B36).
       '/integrations/pos/{posConnectionId}/events',
+      '/integrations/cm/{token}/inbound',
+      '/integrations/cm/{token}/status',
       '/integrations/messaging/{provider}/webhook',
       // The browser's error relay (block B26, DR-108 c): public, changes no data.
       '/monitoring/envelope',

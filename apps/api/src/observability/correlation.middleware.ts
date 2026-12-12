@@ -12,7 +12,10 @@ import { acceptCorrelationId, runWithCorrelationId, type Logger } from '@guestit
  * replaced (`loggablePath`).
  */
 export function loggablePath(path: string): string {
-  return path.replace(/^\/manage\/[^/]*/, '/manage/:token');
+  // FEAT-026 P3 part B (DR-177): CM.com's callback path carries the webhook's secret token.
+  return path
+    .replace(/^\/manage\/[^/]*/, '/manage/:token')
+    .replace(/\/integrations\/cm\/[^/]*/, '/integrations/cm/:token');
 }
 
 export function correlationMiddleware(logger: Logger) {

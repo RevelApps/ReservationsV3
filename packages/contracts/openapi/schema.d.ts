@@ -3868,6 +3868,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/integrations/cm/{token}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** CM.com’s status report (JSON): 2 delivered, 1 rejected and 3 failed set the message — matched by our reference, the notification id — delivered or undelivered when newer (error class cm_<errorCode>); 0 and 4 change nothing. The body is a hint: only a message Guestit sent through CM.com changes. Every valid report answers 200 (CM.com retries anything else for 7 days); a repeat is a duplicate. */
+        post: operations["receiveCmStatusReport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/integrations/cm/{token}/inbound": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** An SMS a guest sent to Guestit’s shared number (CM.com incoming message, JSON). Only a reply to SMS_SENDER_ID counts; an opt-out word (STOP) withdraws SMS consent for the number’s guest profiles, any other text goes to the guest’s conversation (B36). The event id is derived from the sender, receiver, time and text, so CM.com’s retries are duplicates. */
+        post: operations["receiveCmInboundSms"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/sms-usage": {
         parameters: {
             query?: never;
@@ -12921,6 +12955,45 @@ export interface components {
                 segments: number;
             };
         };
+        CmWebhookResponse: {
+            results: {
+                eventId: string;
+                /** @enum {string} */
+                outcome: "applied" | "duplicate" | "ignored";
+                reason: ("unknown_message" | "not_newer" | "not_opt_out" | "no_guest" | "already_opted_out" | "no_reservation") | null;
+            }[];
+        };
+        CmStatusReportBody: {
+            messages: {
+                msg: {
+                    received?: string;
+                    to?: string;
+                    reference?: string;
+                    status: {
+                        /** @description 0 accepted, 1 rejected, 2 delivered, 3 failed, 4 read */
+                        code: number;
+                        errorCode?: number | null;
+                        errorDescription?: string | null;
+                    };
+                    operator?: string | null;
+                };
+            };
+        };
+        CmInboundBody: {
+            from: {
+                number: string;
+                name?: string | null;
+            };
+            to: {
+                number: string;
+            };
+            message: {
+                text?: string | null;
+            };
+            reference?: string | null;
+            timeUtc?: string | null;
+            channel?: string | null;
+        };
         MessagingWebhookEventBody: {
             id: string;
             /** @constant */
@@ -14638,6 +14711,8 @@ export interface components {
         PosSignature: string;
         /** @description The messaging provider; `simulated` until register DR-06 chooses real ones. */
         MessagingProvider: "simulated";
+        /** @description The secret path token (CM_WEBHOOK_TOKEN, 32-128 characters), compared in constant time; logged as :token. */
+        CmWebhookToken: string;
         RegistrationId: string;
         GiftCardProductId: string;
         GiftCardId: string;
@@ -36155,6 +36230,122 @@ export interface operations {
             };
             /** @description MESSAGING_UNAVAILABLE: no provider or webhook secret configured */
             503: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    receiveCmStatusReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The secret path token (CM_WEBHOOK_TOKEN, 32-128 characters), compared in constant time; logged as :token. */
+                token: components["parameters"]["CmWebhookToken"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CmStatusReportBody"];
+            };
+        };
+        responses: {
+            /** @description What became of each message */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CmWebhookResponse"];
+                };
+            };
+            /** @description NOT_FOUND: CM.com is not the provider, CM_WEBHOOK_TOKEN is unset, the token is wrong or the caller is outside CM_WEBHOOK_ALLOWED_IPS (a refusal is audited, without the token) */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description VALIDATION_FAILED: not CM.com’s shape */
+            422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description RATE_LIMITED (public limit per IP, kind cm_webhook) */
+            429: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    receiveCmInboundSms: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The secret path token (CM_WEBHOOK_TOKEN, 32-128 characters), compared in constant time; logged as :token. */
+                token: components["parameters"]["CmWebhookToken"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CmInboundBody"];
+            };
+        };
+        responses: {
+            /** @description What became of the reply */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CmWebhookResponse"];
+                };
+            };
+            /** @description NOT_FOUND: CM.com is not the provider, CM_WEBHOOK_TOKEN is unset, the token is wrong or the caller is outside CM_WEBHOOK_ALLOWED_IPS (a refusal is audited, without the token) */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description VALIDATION_FAILED: not CM.com’s shape */
+            422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description RATE_LIMITED (public limit per IP, kind cm_webhook) */
+            429: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
                     [name: string]: unknown;
