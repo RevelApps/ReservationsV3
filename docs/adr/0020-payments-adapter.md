@@ -86,6 +86,8 @@ adapter and a production switch:
    request with the same Idempotency-Key answers the same token without the
    token resting in the idempotency store).
 
+**Confirmed against PAY.’s sandbox on 2026-12-12** (`scripts/paynl-sandbox-check.mjs`, sales location `SL-2750-4193` in test mode, the partner API token, the product owner paying in the sandbox screen): Order:Create with `integration.test` answered an order id and a checkout link; the status mapped open → paid when the sandbox payment was set to Paid; the refund call with the stored `orderId` answered success and €1.00 refunded. Still not confirmed: the codes marked "by reading" below other than 20 and 100, and orders on a sub-merchant’s sales location.
+
 **PAY. status mapping** (by `action`, then by `code`). Confirmed in PAY.'s list
 of statuses: 20, 50 and 90 `PENDING` → open; 100 `PAID` → paid; -80 `EXPIRED`
 → expired; -90 `CANCEL` → cancelled; -63 `DENIED` and -60 `FAILURE` → failed.
