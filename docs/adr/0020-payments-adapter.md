@@ -46,7 +46,7 @@ adapter and a production switch:
    the amount the server computes from the product; the browser never sends a
    price. The card is issued only when the provider reports the order paid —
    through the one issue path of the gift card module, in one transaction with
-   the `issue` ledger entry, the `gift_card.sell` audit row (system actor,
+   the `issue` ledger entry, the `giftcard.sell` audit row (system actor,
    payment label `online`), the voucher e-mail job and the order's change to
    `issued`, under a row lock on the order (exactly once).
 3. **A callback is a hint, never proof.** The exchange endpoint reads only an
@@ -108,7 +108,7 @@ location (DR-174 g).
   Order:Create description says `serviceId` is "required when authenticating
   with Merchant API Tokens (AT-code + Token)". The sales location secret
   (`PAYNL_SECRET`) is no longer used.
-- **A sales location per restaurant:** `gift_card_shop.paynl_service_id`
+- **A sales location per restaurant:** `giftcardshop.paynl_service_id`
   (`SL-1234-5678`, migration `20270101030000_gift_card_shop_paynl_service`).
   Order:Create sends the location's own code as `serviceId`, else the
   platform's default `PAYNL_SERVICE_ID`; a location with neither cannot open

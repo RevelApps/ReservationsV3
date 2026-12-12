@@ -130,7 +130,7 @@ describe('the design of a product (DR-171 e)', () => {
       messageEnabled: false,
     });
     const audit = await owner.query(
-      `SELECT after_json FROM audit_event WHERE entity_id = $1 AND action = 'gift_card_product.create'`,
+      `SELECT after_json FROM audit_event WHERE entity_id = $1 AND action = 'giftcardproduct.create'`,
       [product.id],
     );
     expect(audit.rows[0].after_json).toMatchObject({ designImageId: image.id, messageEnabled: false });

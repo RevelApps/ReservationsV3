@@ -405,7 +405,7 @@ describe('expiry and the reminder (acceptance 7; § 3.5)', () => {
       expect.objectContaining({ amountCents: -2500, businessDate: '2026-10-26' }),
     ]);
     const audit = await owner.query(
-      `SELECT count(*)::int AS n FROM audit_event WHERE action = 'gift_card.expire' AND entity_id = $1`,
+      `SELECT count(*)::int AS n FROM audit_event WHERE action = 'giftcard.expire' AND entity_id = $1`,
       [sold.card.id],
     );
     expect(audit.rows[0].n).toBe(1);

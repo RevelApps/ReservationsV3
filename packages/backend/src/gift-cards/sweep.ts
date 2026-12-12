@@ -159,7 +159,7 @@ async function settleClaims(
         .set({ status: 'redeemed', entry_id: entry.id, updated_at: now })
         .where('id', '=', claim.id)
         .execute();
-      await audit(trx, location, card.id, 'gift_card.claim_redeem', now, {
+      await audit(trx, location, card.id, 'giftcard.claim_redeem', now, {
         reservationId: claim.reservation_id,
         amountCents: amount,
         balanceAfterCents: 0,
@@ -171,7 +171,7 @@ async function settleClaims(
         .set({ status: 'released', updated_at: now })
         .where('id', '=', claim.id)
         .execute();
-      await audit(trx, location, card.id, 'gift_card.claim_release', now, {
+      await audit(trx, location, card.id, 'giftcard.claim_release', now, {
         reservationId: claim.reservation_id,
         reason: arrived ? 'card_not_usable' : 'booking_cancelled',
       });
@@ -229,7 +229,7 @@ async function expireCards(trx: Transaction<DB>, location: SweepLocation, today:
       .set((eb) => ({ status: 'expired', updated_at: now, version: eb('version', '+', 1) }))
       .where('id', '=', id)
       .execute();
-    await audit(trx, location, id, 'gift_card.expire', now, { amountCents: left, businessDate: today });
+    await audit(trx, location, id, 'giftcard.expire', now, { amountCents: left, businessDate: today });
     expired += 1;
   }
   return expired;

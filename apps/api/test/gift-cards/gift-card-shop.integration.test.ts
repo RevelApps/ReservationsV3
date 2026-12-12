@@ -182,7 +182,7 @@ describe('the shop switch', () => {
     expect(stale.status).toBe(409);
     expect(err(stale).code).toBe('STALE_VERSION');
     const { rows } = await owner.query(
-      `SELECT count(*)::int AS n FROM audit_event WHERE action = 'gift_card_shop.update' AND organisation_id = $1`,
+      `SELECT count(*)::int AS n FROM audit_event WHERE action = 'giftcardshop.update' AND organisation_id = $1`,
       [r.scope.organisationId],
     );
     expect(rows[0].n).toBe(1);
@@ -211,7 +211,7 @@ describe('the shop switch', () => {
     const switched = await put({ enabled: true, version: start.version + 1 });
     expect(GiftCardShopSettings.parse(switched.body).termsExtra).toBe('Niet inwisselbaar voor contant geld.');
     const { rows } = await owner.query(
-      `SELECT before_json, after_json FROM audit_event WHERE action = 'gift_card_shop.update' AND organisation_id = $1
+      `SELECT before_json, after_json FROM audit_event WHERE action = 'giftcardshop.update' AND organisation_id = $1
        ORDER BY occurred_at DESC, id DESC LIMIT 1`,
       [r.scope.organisationId],
     );
@@ -287,7 +287,7 @@ describe('order → paid → one card', () => {
     const cards = await owner.query(`SELECT count(*)::int AS n FROM gift_card WHERE buyer_email = $1`, [email]);
     expect(cards.rows[0].n).toBe(1);
     const sells = await owner.query(
-      `SELECT count(*)::int AS n, min(actor_type) AS actor FROM audit_event WHERE action = 'gift_card.sell' AND entity_id = $1`,
+      `SELECT count(*)::int AS n, min(actor_type) AS actor FROM audit_event WHERE action = 'giftcard.sell' AND entity_id = $1`,
       [row.gift_card_id],
     );
     expect(sells.rows[0]).toEqual({ n: 1, actor: 'system' });
@@ -513,7 +513,7 @@ describe('a PAY. sales location per restaurant (Guestit Admin only; DR-171 j)', 
       version: before.version + 1,
     });
     const audit = await owner.query<{ before_json: unknown; after_json: unknown }>(
-      `SELECT before_json, after_json FROM audit_event WHERE action = 'gift_card_shop.paynl_service_id'
+      `SELECT before_json, after_json FROM audit_event WHERE action = 'giftcardshop.paynl_service_id'
        AND organisation_id = $1 ORDER BY occurred_at DESC LIMIT 1`,
       [r.scope.organisationId],
     );
