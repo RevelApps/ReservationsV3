@@ -50755,6 +50755,12 @@
           "restaurant": {
             "type": "string"
           },
+          "addressMasked": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "language": {
             "type": "string",
             "enum": [
@@ -50774,6 +50780,7 @@
         },
         "required": [
           "restaurant",
+          "addressMasked",
           "language",
           "state"
         ],

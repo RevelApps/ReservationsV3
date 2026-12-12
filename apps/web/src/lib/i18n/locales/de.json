@@ -4620,6 +4620,13 @@
       "invalid": {
         "title": "Dieser Link funktioniert nicht",
         "body": "Der Abmeldelink ist unbekannt oder unvollständig. Nutzen Sie den Link in der neuesten E-Mail."
+      },
+      "loading": "Wird geladen…",
+      "confirm": {
+        "title": "Von Neuigkeiten und Angeboten abmelden",
+        "body": "Sie möchten keine Neuigkeiten und Angebote mehr von {restaurant} erhalten? Bestätigen Sie es unten.",
+        "address": "Es geht um {address}.",
+        "button": "Abmeldung bestätigen"
       }
     }
   },

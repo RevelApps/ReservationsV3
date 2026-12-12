@@ -4620,6 +4620,13 @@
       "invalid": {
         "title": "Ce lien ne fonctionne pas",
         "body": "Le lien de désinscription est inconnu ou incomplet. Utilisez le lien du dernier e-mail."
+      },
+      "loading": "Chargement…",
+      "confirm": {
+        "title": "Se désinscrire des nouvelles et des offres",
+        "body": "Vous ne souhaitez plus recevoir les nouvelles et les offres de {restaurant} ? Confirmez ci-dessous.",
+        "address": "Il s’agit de {address}.",
+        "button": "Confirmer la désinscription"
       }
     }
   },

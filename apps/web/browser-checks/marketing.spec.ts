@@ -352,20 +352,37 @@ for (const width of [390, 768, 1440]) {
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push(e.message));
     let posts = 0;
+    const body = (state: string) => ({
+      restaurant: 'De Gouden Lepel',
+      addressMasked: 'a***@e***.nl',
+      language: 'nl',
+      state,
+    });
     await page.route(/^https?:\/\/[^/]+\/api\//, async (route) => {
       const path = new URL(route.request().url()).pathname.replace(/^\/api/, '');
       if (path === '/client-config') return route.fulfill({ json: { errorMonitoring: { enabled: false } } });
+      if (path === `/public/unsubscribe/${TOKEN}` && route.request().method() === 'GET') {
+        return route.fulfill({ json: body(posts > 0 ? 'unsubscribed' : 'subscribed') });
+      }
       if (path === `/public/unsubscribe/${TOKEN}` && route.request().method() === 'POST') {
         posts += 1;
-        return route.fulfill({ json: { restaurant: 'De Gouden Lepel', language: 'nl', state: 'unsubscribed' } });
+        return route.fulfill({ json: body('unsubscribed') });
       }
       return route.fulfill({ status: 404, json: { error: { type: 'not_found', code: 'NOT_FOUND', message: path } } });
     });
     await page.goto(`/unsubscribe/${TOKEN}`);
+    // DR-175 (i), changed 2026-12-12: opening only shows the page; link scanners must not unsubscribe anyone.
+    const confirm = page.getByRole('button', { name: 'Afmelden bevestigen' });
+    await expect(confirm).toBeVisible();
+    await expect(page.getByText('Dit gaat over a***@e***.nl.')).toBeVisible();
+    expect(posts).toBe(0);
+    await page.evaluate(() => document.fonts.ready);
+    await noOverflow(page);
+    await page.screenshot({ path: info.outputPath(`unsubscribe-confirm-${width}.png`), fullPage: true });
+    await confirm.click();
     await expect(page.getByRole('heading', { name: 'Je bent afgemeld' })).toBeVisible();
     await expect(page.getByText('E-mails over je eigen reserveringen blijven komen.')).toBeVisible();
     expect(posts).toBe(1);
-    await page.evaluate(() => document.fonts.ready);
     await noOverflow(page);
     await page.screenshot({ path: info.outputPath(`unsubscribe-${width}.png`), fullPage: true });
     expect(errors).toEqual([]);

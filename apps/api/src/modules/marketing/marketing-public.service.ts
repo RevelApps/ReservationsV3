@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { Locale, PublicUnsubscribe } from '@guestit/contracts';
-import { campaignTarget, parseCta, sha256 } from '@guestit/backend';
+import { campaignTarget, maskEmail, parseCta, sha256 } from '@guestit/backend';
 import type { Transaction } from 'kysely';
 import { ApiError } from '../../common/api-error';
 import { Clock } from '../../common/clock';
@@ -37,6 +37,11 @@ export class MarketingPublicService extends ScopedRepository {
     super(database);
   }
 
+  /**
+   * The page (DR-175 i, changed 2026-12-12): reads only. Link scanners in mail
+   * filters open every link, so opening never unsubscribes; the guest confirms
+   * with the button (POST).
+   */
   view(scope: MarketingScope): Promise<PublicUnsubscribe> {
     return this.inScope(tenant(scope), async (trx) => {
       const recipient = await this.recipient(trx, scope);
@@ -44,6 +49,7 @@ export class MarketingPublicService extends ScopedRepository {
       const granted = guestId ? await latestMarketing(trx, scope.organisationId, guestId) : null;
       return {
         restaurant: recipient.restaurant,
+        addressMasked: guestId ? await maskedAddress(trx, scope.organisationId, guestId) : null,
         language: language(recipient.language),
         state: granted === true ? 'subscribed' : 'unsubscribed',
       };
@@ -97,7 +103,12 @@ export class MarketingPublicService extends ScopedRepository {
         .where('token_hash', '=', sha256(token))
         .where('used_at', 'is', null)
         .execute();
-      return { restaurant: recipient.restaurant, language: language(recipient.language), state: 'unsubscribed' };
+      return {
+        restaurant: recipient.restaurant,
+        addressMasked: guestId ? await maskedAddress(trx, scope.organisationId, guestId) : null,
+        language: language(recipient.language),
+        state: 'unsubscribed',
+      };
     });
   }
 
@@ -176,6 +187,17 @@ async function liveGuest(trx: Transaction<DB>, organisationId: string, guestId: 
     .executeTakeFirst();
   if (!guest || guest.anonymised_at) return null;
   return guest.merged_into_id ?? guest.id;
+}
+
+/** The guest's e-mail address, masked, so the guest recognises whose subscription this is (DR-74 f). */
+async function maskedAddress(trx: Transaction<DB>, organisationId: string, guestId: string): Promise<string | null> {
+  const guest = await trx
+    .selectFrom('guest')
+    .select('email')
+    .where('organisation_id', '=', organisationId)
+    .where('id', '=', guestId)
+    .executeTakeFirst();
+  return guest?.email ? maskEmail(guest.email) : null;
 }
 
 async function latestMarketing(trx: Transaction<DB>, organisationId: string, guestId: string): Promise<boolean | null> {

@@ -629,6 +629,7 @@ export const marketingRoutes: Route[] = [
       ctx.params[0] === DEMO_UNSUBSCRIBE_TOKEN
         ? ok({
             restaurant: 'De Gouden Lepel',
+            addressMasked: 'a***@e***.nl',
             language: 'nl',
             state: state.unsubscribed ? 'unsubscribed' : 'subscribed',
           })
@@ -641,7 +642,12 @@ export const marketingRoutes: Route[] = [
     (ctx) => {
       if (ctx.params[0] !== DEMO_UNSUBSCRIBE_TOKEN) return error(404, 'NOT_FOUND');
       state.unsubscribed = true;
-      return ok({ restaurant: 'De Gouden Lepel', language: 'nl', state: 'unsubscribed' });
+      return ok({
+        restaurant: 'De Gouden Lepel',
+        addressMasked: 'a***@e***.nl',
+        language: 'nl',
+        state: 'unsubscribed',
+      });
     },
     PublicUnsubscribe,
   ),

@@ -14018,6 +14018,7 @@ export interface components {
         };
         PublicUnsubscribe: {
             restaurant: string;
+            addressMasked: string | null;
             /** @enum {string} */
             language: "nl" | "en" | "de" | "fr";
             /** @enum {string} */

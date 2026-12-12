@@ -383,8 +383,16 @@ export type UpdateMarketingSettingsRequest = z.infer<typeof UpdateMarketingSetti
 
 // ── Public unsubscribe (RFC 8058) ───────────────────────────────────────────
 
+/**
+ * The unsubscribe page (DR-175 i, changed 2026-12-12): GET only shows it — the
+ * restaurant and the masked address — and never changes anything, because
+ * link scanners in mail filters open links by themselves; the guest's button
+ * (and a mail client's one-click POST, RFC 8058) unsubscribes.
+ */
 export const PublicUnsubscribe = z.object({
   restaurant: z.string(),
+  /** The address the message went to, masked (`j***@e***.nl`); null for a test to staff or an erased guest. */
+  addressMasked: z.string().nullable(),
   language: Locale,
   /** The guest's current state for this organisation's marketing e-mail. */
   state: z.enum(['subscribed', 'unsubscribed']),

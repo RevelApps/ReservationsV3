@@ -26,8 +26,9 @@ import { MarketingPublicService } from './marketing-public.service';
 
 /**
  * Unsubscribing from a campaign e-mail (FEAT-026 § 7; DR-166). GET reads the
- * state for the page; POST unsubscribes — the page's button and the mail
- * client's one-click POST (RFC 8058, `List-Unsubscribe-Post`). No session, no
+ * state for the page and never changes anything (link scanners open links;
+ * DR-175 i, changed 2026-12-12); POST unsubscribes — the page's confirm button
+ * and the mail client's one-click POST (RFC 8058, `List-Unsubscribe-Post`). No session, no
  * CSRF token and no Idempotency-Key (a mail client sends neither); repeating
  * it changes nothing.
  */

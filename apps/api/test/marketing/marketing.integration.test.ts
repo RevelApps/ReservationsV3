@@ -34,6 +34,8 @@ import {
 //     the consent event that allowed it;
 //   - the e-mail comes from "<restaurant> via Guestit" <book@guestit.nl> with
 //     the one-click unsubscribe headers (RFC 8058);
+//   - opening the unsubscribe page (GET) writes no consent event (link
+//     scanners; DR-175 i, changed 2026-12-12);
 //   - unsubscribing records one consent event (source unsubscribe) for the
 //     organisation; a repeat records nothing;
 //   - the button counts the click and leads to the booking page with the campaign;
@@ -199,6 +201,26 @@ describe('marketing campaigns (FEAT-026 P1)', () => {
       .set('X-Forwarded-For', anonymous());
     expect(click.status).toBe(302);
     expect(click.headers.location).toContain(`ref=campaign&cid=${campaign.id}`);
+
+    // Opening the page (a link scanner does it too) changes nothing (DR-175 i, changed 2026-12-12).
+    const opened = await request(app.getHttpServer())
+      .get(`/public/unsubscribe/${token}`)
+      .set('X-Forwarded-For', anonymous());
+    expect(opened.status).toBe(200);
+    const shown = PublicUnsubscribe.parse(opened.body);
+    expect(shown.state).toBe('subscribed');
+    expect(shown.addressMasked).toMatch(/^.\*\*\*@/);
+    const afterOpen = await owner.query<{ n: string }>(
+      `SELECT count(*) AS n FROM consent_event WHERE guest_id = $1 AND source = 'unsubscribe'`,
+      [yes.id],
+    );
+    expect(Number(afterOpen.rows[0]?.n)).toBe(0);
+    const tokenAfterOpen = await owner.query<{ used_at: Date | null }>(
+      `SELECT t.used_at FROM marketing_unsubscribe_token t JOIN marketing_recipient r ON r.id = t.recipient_id
+       WHERE r.campaign_id = $1 AND r.guest_id = $2`,
+      [campaign.id, yes.id],
+    );
+    expect(tokenAfterOpen.rows[0]?.used_at).toBeNull();
 
     // One-click unsubscribe (RFC 8058): no session, no CSRF, no Idempotency-Key.
     const first = await request(app.getHttpServer())

@@ -428,23 +428,51 @@ describe('Settings → Marketing sender (DR-175)', () => {
   });
 });
 
-describe('the public unsubscribe page /unsubscribe/<token> (DR-166)', () => {
+describe('the public unsubscribe page /unsubscribe/<token> (DR-166; DR-175 i, changed 2026-12-12)', () => {
   const TOKEN = 'AbCdEfGhIjKlMnOpQrStUv';
+  const page = (state: 'subscribed' | 'unsubscribed') => ({
+    restaurant: 'De Gouden Lepel',
+    addressMasked: 'a***@e***.nl',
+    language: 'nl',
+    state,
+  });
 
-  it('unsubscribes with one click as it opens and says booking e-mails keep coming', async () => {
+  it('opening the link only shows the page: no POST until the guest confirms (link scanners)', async () => {
     const api = fakeApi({
-      [`POST /public/unsubscribe/${TOKEN}`]: () =>
-        ok({ restaurant: 'De Gouden Lepel', language: 'nl', state: 'unsubscribed' }),
+      [`GET /public/unsubscribe/${TOKEN}`]: () => ok(page('subscribed')),
+      [`POST /public/unsubscribe/${TOKEN}`]: () => ok(page('unsubscribed')),
     });
     renderPublic(`/unsubscribe/${TOKEN}`);
+    expect(await screen.findByRole('heading', { name: 'Afmelden voor nieuws en aanbiedingen' })).toBeInTheDocument();
+    expect(screen.getByText(/aanbiedingen meer ontvangen van De Gouden Lepel/)).toBeInTheDocument();
+    expect(screen.getByText('Dit gaat over a***@e***.nl.')).toBeInTheDocument();
+    expect(api.count(`GET /public/unsubscribe/${TOKEN}`)).toBe(1);
+    expect(api.count(`POST /public/unsubscribe/${TOKEN}`)).toBe(0);
+  });
+
+  it('the confirm button unsubscribes once and says booking e-mails keep coming', async () => {
+    const api = fakeApi({
+      [`GET /public/unsubscribe/${TOKEN}`]: () => ok(page('subscribed')),
+      [`POST /public/unsubscribe/${TOKEN}`]: () => ok(page('unsubscribed')),
+    });
+    renderPublic(`/unsubscribe/${TOKEN}`);
+    fireEvent.click(await screen.findByRole('button', { name: 'Afmelden bevestigen' }));
     expect(await screen.findByRole('heading', { name: 'Je bent afgemeld' })).toBeInTheDocument();
     expect(screen.getByText(/meer per e-mail van De Gouden Lepel/)).toBeInTheDocument();
     expect(screen.getByText('E-mails over je eigen reserveringen blijven komen.')).toBeInTheDocument();
     expect(api.count(`POST /public/unsubscribe/${TOKEN}`)).toBe(1);
   });
 
+  it('an address already unsubscribed sees that, without a button and without a POST', async () => {
+    const api = fakeApi({ [`GET /public/unsubscribe/${TOKEN}`]: () => ok(page('unsubscribed')) });
+    renderPublic(`/unsubscribe/${TOKEN}`);
+    expect(await screen.findByRole('heading', { name: 'Je bent afgemeld' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Afmelden bevestigen' })).not.toBeInTheDocument();
+    expect(api.count(`POST /public/unsubscribe/${TOKEN}`)).toBe(0);
+  });
+
   it('reads an unknown link as not found', async () => {
-    fakeApi({ [`POST /public/unsubscribe/${TOKEN}`]: () => error(404, 'NOT_FOUND') });
+    fakeApi({ [`GET /public/unsubscribe/${TOKEN}`]: () => error(404, 'NOT_FOUND') });
     renderPublic(`/unsubscribe/${TOKEN}`);
     expect(await screen.findByRole('heading', { name: 'Deze link werkt niet' })).toBeInTheDocument();
   });

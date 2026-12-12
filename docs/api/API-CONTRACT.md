@@ -294,8 +294,8 @@ Public routes (no session; rate-limited per IP before the lookup; an unknown tok
 
 | Method and path | What it does |
 |---|---|
-| `GET /public/unsubscribe/:token` | the restaurant, the language and whether the guest is still subscribed; `Cache-Control: no-store` |
-| `POST /public/unsubscribe/:token` | one-click unsubscribe (RFC 8058 `List-Unsubscribe-Post` and the page): records consent withdrawn, source `unsubscribe`, once; no Idempotency-Key or CSRF |
+| `GET /public/unsubscribe/:token` | the restaurant, the masked address, the language and whether the guest is still subscribed; **changes nothing** (link scanners open links; DR-175 i, changed 2026-12-12); `Cache-Control: no-store` |
+| `POST /public/unsubscribe/:token` | unsubscribe — the mail client's one-click POST (RFC 8058 `List-Unsubscribe-Post`) and the page's confirm button: records consent withdrawn, source `unsubscribe`, once; no Idempotency-Key or CSRF |
 | `GET /public/marketing/click/:token` | marks the click once and answers 302 to the booking page (`?ref=campaign&cid=<id>`), `Referrer-Policy: no-referrer` |
 | `GET /public/marketing/campaigns/:campaignId/image` | the campaign's image, cacheable for a day; a cancelled campaign is 404 |
 

@@ -10,8 +10,10 @@ domain is verified (register DR-175). State: **IMPLEMENTED_PENDING_REVIEW** on
 `feature/FEAT-026-marketing`, not merged. Unit, contract, route-scan, web tests and the browser
 check pass; integration, tenant-isolation, security and concurrency suites written and **NOT RUN**
 (no PostgreSQL on this machine). Next: run those suites against PostgreSQL; the product owner's
-answers on DR-175 (unsubscribe on opening, sending subdomain, per-location audiences, open tracking,
-revenue, public image URL); then P2 (SMS, after DR-166) and P3 (automations).
+answers on DR-175 (sending subdomain, per-location audiences, open tracking, revenue, public image
+URL); then P2 (SMS, after DR-166) and P3 (automations). **2026-12-12, DR-175 (i) changed:** the
+unsubscribe page no longer unsubscribes on opening (link scanners); it shows the restaurant and the
+masked address and asks for confirmation; the RFC 8058 one-click POST is unchanged.
 
 **Passwordless entry, 2026-11-23:** owner-authorized welcome/sign-in/signup flow,
 real emailed one-time codes, optional seven-day sessions and fixed login geometry,

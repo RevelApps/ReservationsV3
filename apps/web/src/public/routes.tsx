@@ -20,7 +20,7 @@ export const publicRoutes: RouteObject[] = [
   // FEAT-025 P2 (ADR 0020, Proposed): the online shop and the return page the payment provider sends back to.
   { path: '/shop/:slug', element: <ShopPage /> },
   { path: '/shop/:slug/order/:token', element: <ShopOrderPage /> },
-  // FEAT-026 (DR-166): the unsubscribe link of every campaign e-mail; one click unsubscribes.
+  // FEAT-026 (DR-166; DR-175 i): the unsubscribe link of every campaign message; the guest confirms with a button.
   { path: '/unsubscribe/:token', element: <UnsubscribePage /> },
   { path: '*', element: <PublicNotFound /> },
 ];

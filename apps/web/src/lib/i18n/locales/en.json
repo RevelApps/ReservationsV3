@@ -4620,6 +4620,13 @@
       "invalid": {
         "title": "This link does not work",
         "body": "The unsubscribe link is unknown or incomplete. Use the link in the most recent e-mail."
+      },
+      "loading": "Loading…",
+      "confirm": {
+        "title": "Unsubscribe from news and offers",
+        "body": "No longer want news and offers from {restaurant}? Confirm below.",
+        "address": "This is about {address}.",
+        "button": "Confirm unsubscribe"
       }
     }
   },

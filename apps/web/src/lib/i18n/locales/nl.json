@@ -4620,6 +4620,13 @@
       "invalid": {
         "title": "Deze link werkt niet",
         "body": "De afmeldlink is onbekend of onvolledig. Gebruik de link in de nieuwste e-mail."
+      },
+      "loading": "Even laden…",
+      "confirm": {
+        "title": "Afmelden voor nieuws en aanbiedingen",
+        "body": "Wil je geen nieuws en aanbiedingen meer ontvangen van {restaurant}? Bevestig het hieronder.",
+        "address": "Dit gaat over {address}.",
+        "button": "Afmelden bevestigen"
       }
     }
   },

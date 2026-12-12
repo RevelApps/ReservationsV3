@@ -449,6 +449,10 @@ for (const width of WIDTHS) {
       const console = watch(page);
       await fresh(page);
       await page.goto('/unsubscribe/DemoAfmeldToken0123456789');
+      // DR-175 (i), changed 2026-12-12: opening asks for confirmation; it does not unsubscribe.
+      await expect(page.getByRole('heading', { name: 'Afmelden voor nieuws en aanbiedingen' })).toBeVisible();
+      await page.screenshot({ path: `${SHOTS}/unsubscribe-confirm-${width}.png`, fullPage: true });
+      await page.getByRole('button', { name: 'Afmelden bevestigen' }).click();
       await expect(page.getByRole('heading', { name: 'Je bent afgemeld' })).toBeVisible();
       await expect(page.getByText('E-mails over je eigen reserveringen blijven komen.')).toBeVisible();
       await page.screenshot({ path: `${SHOTS}/unsubscribe-${width}.png`, fullPage: true });

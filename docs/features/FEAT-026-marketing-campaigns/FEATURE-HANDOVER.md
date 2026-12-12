@@ -78,7 +78,7 @@ register DR-175.
 | Public booking | MODIFIED | `?ref=campaign&cid=<id>` books with `source_detail` = campaign id |
 | Screens `apps/web/src/features/marketing/` | NEW | Marketing menu: `Campagnes` (list, composer, preview and test, send, results), `Doelgroepen`, `Automatisch` (P3 placeholder) |
 | Settings → `Afzender marketing` | NEW | `MarketingSenderPanel.tsx` |
-| Public page `/unsubscribe/<token>` | NEW | `UnsubscribePage.tsx`; nginx and Vite serve it from `book.html` |
+| Public page `/unsubscribe/<token>` | NEW | `UnsubscribePage.tsx`; nginx and Vite serve it from `book.html`. Since 2026-12-12 (DR-175 i) opening it only shows the restaurant and the masked address with the button *Afmelden bevestigen*; the button posts the unsubscribe. The RFC 8058 one-click POST of mail clients is unchanged |
 | Guests, consent model, guest matching, file storage, time conversion | UNCHANGED | reused as they are |
 | Confirmations, reminders, waitlist messages | UNCHANGED | |
 
@@ -90,5 +90,6 @@ route and its permission), web tests (`marketing.test.tsx`, 13) and a browser ch
 **Left for P2 (SMS):** SMS composer with segment counter and budget cap, the `marketing` category of the SMS usage
 ledger, STOP handling for campaigns, a real SMS provider (DR-166, DR-06).
 **Left for P3:** automations (birthday, win-back, thank-you, gift card expiry) on the `Automatisch` tab.
-**Open with the product owner (DR-175):** the unsubscribe page acts on opening (link scanners), the sending subdomain
+**Decided 2026-12-12:** the unsubscribe page no longer acts on opening; the guest confirms (link scanners).
+**Open with the product owner (DR-175):** the sending subdomain
 (O5), per-location audiences, the display name, open tracking not built, revenue in the results, the public image URL.
