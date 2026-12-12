@@ -461,6 +461,43 @@ for (const width of WIDTHS) {
       await console.check();
     });
 
+    test('marketing automations (P3): cards, editor, switch off and on, preview, results', async ({ page }) => {
+      test.skip(isPhone(width), 'not offered on a phone (DR-142)');
+      test.slow();
+      const console = watch(page);
+      await fresh(page);
+      await page.goto(`${BASE}/marketing`);
+      await page.getByRole('tab', { name: 'Automatisch' }).click();
+      await expect(page.getByText('Geen bezoek sinds 120 dagen')).toBeVisible();
+      await expect(page.getByTestId('mkt-auto-summary-win_back')).toContainText('38 verstuurd, 6 reserveringen');
+      await expect(page.getByText(/geen geboortedatum/)).toBeVisible();
+      await settled(page);
+      await page.screenshot({ path: `${SHOTS}/marketing-automations-${width}.png`, fullPage: true });
+
+      await page.getByRole('button', { name: 'Openen' }).first().click();
+      const panel = page.getByRole('dialog', { name: 'Terugkom-bericht' });
+      await expect(panel.getByText('Zet het automatische bericht uit om het te wijzigen.')).toBeVisible();
+      await panel.getByRole('button', { name: 'Uitzetten' }).click();
+      await expect(panel.getByRole('button', { name: 'Aanzetten' })).toBeVisible();
+      await panel.getByLabel('Dagen zonder bezoek').fill('90');
+      await panel.getByRole('button', { name: 'Wijzigingen opslaan' }).click();
+      await expect(panel.getByText('Opgeslagen.')).toBeVisible();
+      await settled(page);
+      await page.screenshot({ path: `${SHOTS}/marketing-automation-editor-${width}.png` });
+      await panel.getByRole('button', { name: 'Aanzetten' }).click();
+      await expect(panel.getByRole('button', { name: 'Uitzetten' })).toBeVisible();
+
+      await panel.getByRole('tab', { name: 'Voorbeeld' }).click();
+      await expect(panel.getByTestId('mkt-auto-preview-email')).toContainText('We missen je, Sanne');
+      await panel.getByRole('tab', { name: 'Resultaten' }).click();
+      await expect(panel.locator('[data-result="sent"] .tv')).toHaveText('38');
+      await settled(page);
+      await page.screenshot({ path: `${SHOTS}/marketing-automation-results-${width}.png` });
+      await page.keyboard.press('Escape');
+      await expect(page.getByText('Geen bezoek sinds 90 dagen')).toBeVisible();
+      await console.check();
+    });
+
     test('marketing: sender settings, an own address verified', async ({ page }) => {
       test.skip(isPhone(width), 'not offered on a phone (DR-142)');
       test.slow();

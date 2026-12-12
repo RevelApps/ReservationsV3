@@ -6284,9 +6284,65 @@
       "emptyTitle": "Nog geen doelgroepen",
       "emptyBody": "Zonder doelgroep gaat een campagne naar elke gast die berichten mag krijgen."
     },
-    "automations": {
-      "title": "Automatische e-mails volgen later",
-      "body": "Verjaardags- en terugkom-e-mails die vanzelf gaan komen in een volgende fase."
+    "auto": {
+      "label": "Automatisch bericht",
+      "kind": {
+        "win_back": "Terugkom-bericht",
+        "thank_you": "Bedankt na eerste bezoek",
+        "birthday": "Verjaardag",
+        "gift_card": "Cadeaubon verloopt"
+      },
+      "about": {
+        "win_back": "Gaat vanzelf naar een gast die een tijd niet is geweest en niet opnieuw heeft geboekt.",
+        "thank_you": "Gaat vanzelf naar een gast na diens eerste bezoek aan deze locatie."
+      },
+      "status": {
+        "off": "Uit",
+        "awaiting_approval": "Wacht op goedkeuring",
+        "on": "Aan"
+      },
+      "condition": {
+        "win_back": "{count, plural, one {Geen bezoek sinds # dag} other {Geen bezoek sinds # dagen}}",
+        "thank_you": "{count, plural, one {# dag na het eerste bezoek, vanaf {start}} other {# dagen na het eerste bezoek, vanaf {start}}}"
+      },
+      "channel": {
+        "email": "E-mail",
+        "sms": "Sms",
+        "email_or_sms": "E-mail, anders sms"
+      },
+      "window": "Verzendvenster {start}–{end}",
+      "summary": "Laatste 30 dagen: {sent} verstuurd, {reservations} reserveringen",
+      "lastRun": "Laatst gecontroleerd op {date}",
+      "open": "Openen",
+      "tab": {
+        "edit": "Instellen",
+        "preview": "Voorbeeld",
+        "results": "Resultaten"
+      },
+      "enable": "Aanzetten",
+      "submit": "Ter goedkeuring aanbieden",
+      "approve": "Goedkeuren en aanzetten",
+      "disable": "Uitzetten",
+      "saveFirst": "Sla het bericht eerst op; daarna kun je het aanzetten.",
+      "awaiting": "Iemand die mag versturen moet dit automatische bericht goedkeuren voordat het werkt.",
+      "fromNow": "Na het aanzetten krijgen alleen gasten bij wie het moment vanaf dan aanbreekt een bericht.",
+      "lockedOn": "Zet het automatische bericht uit om het te wijzigen.",
+      "when": "Wanneer",
+      "days": {
+        "win_back": "Dagen zonder bezoek",
+        "thank_you": "Dagen na het eerste bezoek"
+      },
+      "daysRange": "Van {min} tot {max} dagen.",
+      "windowStart": "Versturen vanaf",
+      "windowEnd": "Versturen tot",
+      "windowHint": "Lokale tijd van de locatie ({zone}). De stille uren en het maximum per gast gelden ook.",
+      "windowInvalid": "De eindtijd moet na de begintijd liggen.",
+      "emailOrSmsHint": "Een gast die e-mail mag krijgen krijgt een e-mail; anders een sms. Nooit allebei.",
+      "saved": "Opgeslagen.",
+      "previewNote": "Dit is de tekstversie; de e-mail gebruikt dezelfde vaste opmaak als een campagne.",
+      "resultsSub": "Alle keren dat dit bericht vanzelf ging, samen.",
+      "birthdayNote": "Kan nog niet: het gastprofiel heeft geen geboortedatum.",
+      "giftCardNote": "Hoeft niet: gasten krijgen al vanzelf een herinnering voordat hun cadeaubon verloopt."
     },
     "col": {
       "campaign": "Campagne",
@@ -6520,7 +6576,10 @@
       "smsTestLimit": "Je hebt vandaag het maximum aantal test-sms'en verstuurd. Probeer het morgen opnieuw.",
       "smsTooLong": "De sms is te lang: maximaal 8 delen, inclusief de afmeldregel.",
       "smsNoImage": "Een sms heeft geen afbeelding.",
-      "mobileInvalid": "Vul een mobiel nummer in met landcode, bijvoorbeeld +31 6 12345678."
+      "mobileInvalid": "Vul een mobiel nummer in met landcode, bijvoorbeeld +31 6 12345678.",
+      "automationNotOff": "Zet het automatische bericht eerst uit om het te wijzigen.",
+      "automationNotSaved": "Sla het automatische bericht eerst op.",
+      "automationOff": "Dit automatische bericht staat al uit."
     },
     "channel": {
       "label": "Kanaal",

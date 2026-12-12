@@ -6284,9 +6284,65 @@
       "emptyTitle": "No audiences yet",
       "emptyBody": "Without an audience a campaign goes to every guest who may receive it."
     },
-    "automations": {
-      "title": "Automations arrive later",
-      "body": "Birthday and win-back e-mails that send themselves come in a next phase."
+    "auto": {
+      "label": "Automation",
+      "kind": {
+        "win_back": "Win-back",
+        "thank_you": "Thank you after first visit",
+        "birthday": "Birthday",
+        "gift_card": "Gift card expiry"
+      },
+      "about": {
+        "win_back": "Goes by itself to a guest who has not visited for a while and has not booked again.",
+        "thank_you": "Goes by itself to a guest after their first visit to this location."
+      },
+      "status": {
+        "off": "Off",
+        "awaiting_approval": "Awaiting approval",
+        "on": "On"
+      },
+      "condition": {
+        "win_back": "{count, plural, one {No visit for # day} other {No visit for # days}}",
+        "thank_you": "{count, plural, one {# day after the first visit, from {start}} other {# days after the first visit, from {start}}}"
+      },
+      "channel": {
+        "email": "E-mail",
+        "sms": "SMS",
+        "email_or_sms": "E-mail, else SMS"
+      },
+      "window": "Send window {start}–{end}",
+      "summary": "Last 30 days: {sent} sent, {reservations} reservations",
+      "lastRun": "Last checked on {date}",
+      "open": "Open",
+      "tab": {
+        "edit": "Set up",
+        "preview": "Preview",
+        "results": "Results"
+      },
+      "enable": "Switch on",
+      "submit": "Submit for approval",
+      "approve": "Approve and switch on",
+      "disable": "Switch off",
+      "saveFirst": "Save the message first; then you can switch it on.",
+      "awaiting": "Someone who may send must approve this automation before it works.",
+      "fromNow": "Once on, only guests whose moment comes from then on get a message.",
+      "lockedOn": "Switch the automation off to change it.",
+      "when": "When",
+      "days": {
+        "win_back": "Days without a visit",
+        "thank_you": "Days after the first visit"
+      },
+      "daysRange": "From {min} to {max} days.",
+      "windowStart": "Send from",
+      "windowEnd": "Send until",
+      "windowHint": "Local time of the location ({zone}). Quiet hours and the limit per guest apply too.",
+      "windowInvalid": "The end time must be after the start time.",
+      "emailOrSmsHint": "A guest who may be e-mailed gets an e-mail; otherwise an SMS. Never both.",
+      "saved": "Saved.",
+      "previewNote": "This is the text version; the e-mail uses the same fixed layout as a campaign.",
+      "resultsSub": "Every time this message went by itself, together.",
+      "birthdayNote": "Not possible yet: the guest profile has no date of birth.",
+      "giftCardNote": "Not needed: guests already get a reminder before their gift card expires."
     },
     "col": {
       "campaign": "Campaign",
@@ -6520,7 +6576,10 @@
       "smsTestLimit": "You have sent the maximum number of test texts today. Try again tomorrow.",
       "smsTooLong": "The text is too long: at most 8 parts, the opt-out line included.",
       "smsNoImage": "A text message has no image.",
-      "mobileInvalid": "Enter a mobile number with its country code, for example +31 6 12345678."
+      "mobileInvalid": "Enter a mobile number with its country code, for example +31 6 12345678.",
+      "automationNotOff": "Switch the automation off first to change it.",
+      "automationNotSaved": "Save the automation first.",
+      "automationOff": "This automation is already off."
     },
     "channel": {
       "label": "Channel",

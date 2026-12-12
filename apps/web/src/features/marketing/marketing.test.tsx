@@ -1,5 +1,6 @@
 import type {
   MarketingAudience,
+  MarketingAutomation,
   MarketingCampaign,
   MarketingCampaignSummary,
   MarketingSettings,
@@ -563,6 +564,197 @@ describe('SMS campaigns (FEAT-026 P2; DR-176)', () => {
     fireEvent.click(await within(panel).findByRole('tab', { name: 'Versturen' }));
     fireEvent.click(await within(panel).findByRole('button', { name: 'Nu versturen' }));
     expect(await within(panel).findByText(/past niet in het sms-budget/)).toBeInTheDocument();
+  });
+});
+
+function automation(overrides: Partial<MarketingAutomation> = {}): MarketingAutomation {
+  return {
+    kind: 'win_back',
+    status: 'off',
+    channel: 'email',
+    days: 120,
+    windowStart: '10:00',
+    windowEnd: '18:00',
+    defaultLanguage: 'nl',
+    content: {},
+    sms: null,
+    imageAssetId: null,
+    cta: { kind: 'booking' },
+    enabledAt: null,
+    submittedAt: null,
+    lastRunDate: null,
+    version: 0,
+    updatedAt: null,
+    summary: { sent: 0, reservations: 0 },
+    ...overrides,
+  };
+}
+
+const savedWinBack = automation({
+  content: {
+    nl: {
+      subject: 'We missen je',
+      previewText: null,
+      heading: null,
+      body: 'Hallo {firstname}',
+      buttonLabel: 'Reserveer',
+    },
+  },
+  version: 2,
+  updatedAt: AT,
+  summary: { sent: 12, reservations: 3 },
+});
+
+describe('automations (FEAT-026 P3; DR-177)', () => {
+  const autoList =
+    (winBack: MarketingAutomation = automation()) =>
+    () =>
+      ok({ items: [winBack, automation({ kind: 'thank_you', days: 1 })] });
+
+  it('shows a card per automation, off by default, and explains birthday and the gift card reminder', async () => {
+    setup({ [`GET ${BASE}/marketing/automations`]: autoList(savedWinBack) });
+    renderApp(`/l/${LOC_A}/marketing`);
+    fireEvent.click(await screen.findByRole('tab', { name: 'Automatisch' }));
+    expect(await screen.findByText('Terugkom-bericht')).toBeInTheDocument();
+    expect(screen.getByText('Geen bezoek sinds 120 dagen')).toBeInTheDocument();
+    expect(screen.getByText('1 dag na het eerste bezoek, vanaf 10:00')).toBeInTheDocument();
+    expect(screen.getAllByText('Uit')).toHaveLength(2);
+    expect(screen.getByTestId('mkt-auto-summary-win_back')).toHaveTextContent('12 verstuurd, 3 reserveringen');
+    expect(screen.getByText(/geen geboortedatum/)).toBeInTheDocument();
+    expect(screen.getByText(/herinnering voordat hun cadeaubon verloopt/)).toBeInTheDocument();
+  });
+
+  it('saves the win-back while off with the version and an Idempotency-Key; it cannot be switched on before', async () => {
+    const api = setup({
+      [`GET ${BASE}/marketing/automations`]: autoList(),
+      [`PUT ${BASE}/marketing/automations/win_back`]: () => ok(savedWinBack),
+    });
+    renderApp(`/l/${LOC_A}/marketing`);
+    fireEvent.click(await screen.findByRole('tab', { name: 'Automatisch' }));
+    fireEvent.click((await screen.findAllByRole('button', { name: 'Openen' }))[0]!);
+    const panel = await screen.findByRole('dialog', { name: 'Terugkom-bericht' });
+    expect(within(panel).getByRole('button', { name: 'Aanzetten' })).toBeDisabled();
+    expect(within(panel).getByText(/Sla het bericht eerst op/)).toBeInTheDocument();
+    fireEvent.change(within(panel).getByLabelText('Dagen zonder bezoek'), { target: { value: '90' } });
+    fireEvent.change(within(panel).getByLabelText(/^Onderwerp/), { target: { value: 'We missen je' } });
+    fireEvent.change(within(panel).getByLabelText(/^Bericht/), { target: { value: 'Hallo {firstname}' } });
+    fireEvent.change(within(panel).getByLabelText(/^Tekst op de knop/), { target: { value: 'Reserveer' } });
+    fireEvent.click(within(panel).getByRole('button', { name: 'Wijzigingen opslaan' }));
+    await waitFor(() => expect(api.count(`PUT ${BASE}/marketing/automations/win_back`)).toBe(1));
+    const call = api.calls.find((c) => c.key === `PUT ${BASE}/marketing/automations/win_back`)!;
+    expect(call.body).toEqual({
+      channel: 'email',
+      days: 90,
+      windowStart: '10:00',
+      windowEnd: '18:00',
+      defaultLanguage: 'nl',
+      content: {
+        nl: {
+          subject: 'We missen je',
+          previewText: null,
+          heading: null,
+          body: 'Hallo {firstname}',
+          buttonLabel: 'Reserveer',
+        },
+      },
+      sms: null,
+      imageAssetId: null,
+      cta: { kind: 'booking' },
+      version: 0,
+    });
+    expect(call.headers['Idempotency-Key']).toBeTruthy();
+  });
+
+  it('refuses days outside the kind’s range and a window that ends before it starts', async () => {
+    setup({ [`GET ${BASE}/marketing/automations`]: autoList(savedWinBack) });
+    renderApp(`/l/${LOC_A}/marketing`);
+    fireEvent.click(await screen.findByRole('tab', { name: 'Automatisch' }));
+    fireEvent.click((await screen.findAllByRole('button', { name: 'Openen' }))[0]!);
+    const panel = await screen.findByRole('dialog', { name: 'Terugkom-bericht' });
+    const save = within(panel).getByRole('button', { name: 'Wijzigingen opslaan' });
+    expect(save).toBeEnabled();
+    fireEvent.change(within(panel).getByLabelText('Dagen zonder bezoek'), { target: { value: '7' } });
+    expect(save).toBeDisabled();
+    fireEvent.change(within(panel).getByLabelText('Dagen zonder bezoek'), { target: { value: '120' } });
+    fireEvent.change(within(panel).getByLabelText('Versturen tot'), { target: { value: '09:00' } });
+    expect(within(panel).getByText('De eindtijd moet na de begintijd liggen.')).toBeInTheDocument();
+    expect(save).toBeDisabled();
+  });
+
+  it('switches on with marketing.send; without it the switch submits for approval (DR-165)', async () => {
+    const api = setup({
+      [`GET ${BASE}/marketing/automations`]: autoList(savedWinBack),
+      [`POST ${BASE}/marketing/automations/win_back/enable`]: () => ok({ ...savedWinBack, status: 'on', version: 3 }),
+    });
+    renderApp(`/l/${LOC_A}/marketing`);
+    fireEvent.click(await screen.findByRole('tab', { name: 'Automatisch' }));
+    fireEvent.click((await screen.findAllByRole('button', { name: 'Openen' }))[0]!);
+    const panel = await screen.findByRole('dialog', { name: 'Terugkom-bericht' });
+    fireEvent.click(within(panel).getByRole('button', { name: 'Aanzetten' }));
+    await waitFor(() => expect(api.count(`POST ${BASE}/marketing/automations/win_back/enable`)).toBe(1));
+    expect(api.calls.find((c) => c.key === `POST ${BASE}/marketing/automations/win_back/enable`)!.body).toEqual({
+      version: 2,
+    });
+  });
+
+  it('offers "submit for approval" to an editor, and locks the editor while the automation is on', async () => {
+    setup(
+      {
+        [`GET ${BASE}/marketing/automations`]: () =>
+          ok({ items: [{ ...savedWinBack, status: 'on' }, automation({ kind: 'thank_you', days: 1 })] }),
+      },
+      EDITOR,
+    );
+    renderApp(`/l/${LOC_A}/marketing`);
+    fireEvent.click(await screen.findByRole('tab', { name: 'Automatisch' }));
+    fireEvent.click((await screen.findAllByRole('button', { name: 'Openen' }))[1]!);
+    const thanks = await screen.findByRole('dialog', { name: 'Bedankt na eerste bezoek' });
+    expect(within(thanks).getByRole('button', { name: 'Ter goedkeuring aanbieden' })).toBeInTheDocument();
+    fireEvent.click(within(thanks).getByRole('button', { name: 'Sluiten' }));
+    fireEvent.click((await screen.findAllByRole('button', { name: 'Openen' }))[0]!);
+    const panel = await screen.findByRole('dialog', { name: 'Terugkom-bericht' });
+    expect(within(panel).getByText('Zet het automatische bericht uit om het te wijzigen.')).toBeInTheDocument();
+    expect(within(panel).queryByRole('button', { name: 'Wijzigingen opslaan' })).toBeNull();
+    expect(within(panel).getByRole('button', { name: 'Uitzetten' })).toBeInTheDocument();
+  });
+
+  it('shows the results of every run together', async () => {
+    setup({
+      [`GET ${BASE}/marketing/automations`]: autoList(savedWinBack),
+      [`GET ${BASE}/marketing/automations/win_back/results`]: () =>
+        ok({
+          recipients: 14,
+          sent: 12,
+          delivered: 11,
+          bounced: 1,
+          failed: 0,
+          skipped: 2,
+          unsubscribed: 0,
+          clicked: 4,
+          reservations: 3,
+          guests: 3,
+          attributionDays: 14,
+          opened: null,
+          leftOut: {
+            no_consent: 0,
+            unsubscribed: 0,
+            no_address: 0,
+            merged: 0,
+            anonymised: 0,
+            blocked: 0,
+            frequency_cap: 2,
+            cancelled: 0,
+            budget: 0,
+          },
+          sms: null,
+        }),
+    });
+    renderApp(`/l/${LOC_A}/marketing`);
+    fireEvent.click(await screen.findByRole('tab', { name: 'Automatisch' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Resultaten' }));
+    const panel = await screen.findByRole('dialog', { name: 'Terugkom-bericht' });
+    await waitFor(() => expect(panel.querySelector('[data-result="sent"] .tv')).toHaveTextContent('12'));
+    expect(panel.querySelector('[data-result="reservations"] .tv')).toHaveTextContent('3');
   });
 });
 

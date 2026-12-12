@@ -23,6 +23,10 @@ const OWN_TEXT: Record<string, string> = {
   MARKETING_SMS_TOO_LONG: 'mkt.errors.smsTooLong',
   MARKETING_SMS_NO_IMAGE: 'mkt.errors.smsNoImage',
   MARKETING_MOBILE_INVALID: 'mkt.errors.mobileInvalid',
+  // FEAT-026 P3 (DR-177).
+  MARKETING_AUTOMATION_NOT_OFF: 'mkt.errors.automationNotOff',
+  MARKETING_AUTOMATION_NOT_SAVED: 'mkt.errors.automationNotSaved',
+  MARKETING_AUTOMATION_OFF: 'mkt.errors.automationOff',
 };
 
 export function marketingProblem(error: unknown, t: TFunction): string {

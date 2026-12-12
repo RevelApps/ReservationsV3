@@ -363,7 +363,7 @@ export function CampaignComposer({
 }
 
 /** One image from the location's file storage (FEAT-026 § 4), uploaded and scanned like every image. */
-function ImagePicker({ value, onChange }: { value: string | null; onChange: (id: string | null) => void }) {
+export function ImagePicker({ value, onChange }: { value: string | null; onChange: (id: string | null) => void }) {
   const { t } = useTranslation();
   const scope = useScope();
   const images = useMarketingImages(true);
@@ -440,7 +440,7 @@ function ImagePicker({ value, onChange }: { value: string | null; onChange: (id:
 }
 
 /** What the button leads to (FEAT-026 § 4): the booking page, or an offer, experience or gift card (read only). */
-function CtaPicker({
+export function CtaPicker({
   value,
   onChange,
   canBrowse,

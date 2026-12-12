@@ -1,4 +1,12 @@
-import type { MarketingAudienceFilters, MarketingCampaignStatus, MarketingChannel } from '@guestit/contracts';
+import type {
+  MarketingAudienceFilters,
+  MarketingAutomation,
+  MarketingAutomationList,
+  MarketingAutomationKind,
+  MarketingAutomationStatus,
+  MarketingCampaignStatus,
+  MarketingChannel,
+} from '@guestit/contracts';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback } from 'react';
 import { api } from '../../lib/api/endpoints';
@@ -126,3 +134,51 @@ export const STATUS_LABEL: Record<MarketingCampaignStatus, string> = {
   sent: 'mkt.status.sent',
   cancelled: 'mkt.status.cancelled',
 };
+
+/** FEAT-026 P3 (DR-177): the location's automations (win-back, thank-you), never saved = the defaults. */
+export function useAutomations() {
+  const scope = useScope();
+  return useQuery({ queryKey: useMarketingKey('automations'), queryFn: () => api.marketingAutomations(scope) });
+}
+
+export function useAutomationPreview(
+  kind: MarketingAutomationKind,
+  language: string,
+  channel: MarketingChannel,
+  enabled: boolean,
+) {
+  const scope = useScope();
+  return useQuery({
+    queryKey: useMarketingKey('automation-preview', kind, language, channel),
+    queryFn: () => api.marketingAutomationPreview(scope, kind, language, channel),
+    enabled,
+  });
+}
+
+export function useAutomationResults(kind: MarketingAutomationKind, enabled: boolean) {
+  const scope = useScope();
+  return useQuery({
+    queryKey: useMarketingKey('automation-results', kind),
+    queryFn: () => api.marketingAutomationResults(scope, kind),
+    enabled,
+  });
+}
+
+export const AUTOMATION_STATUS_PILL: Record<MarketingAutomationStatus, string> = {
+  off: 'neu',
+  awaiting_approval: 'cau',
+  on: 'pos',
+};
+
+/** Puts a saved or switched automation into the list at once, so the next action carries its new version. */
+export function useApplyAutomation() {
+  const queryClient = useQueryClient();
+  const scope = useScope();
+  return useCallback(
+    (saved: MarketingAutomation) =>
+      queryClient.setQueryData<MarketingAutomationList>(['marketing', scope.locationId, 'automations'], (old) =>
+        old ? { items: old.items.map((a) => (a.kind === saved.kind ? saved : a)) } : old,
+      ),
+    [queryClient, scope.locationId],
+  );
+}

@@ -1,6 +1,10 @@
 import {
   type CreateMarketingAudienceRequest,
   type CreateMarketingCampaignRequest,
+  MarketingAutomation,
+  type MarketingAutomationKind,
+  MarketingAutomationList,
+  type UpdateMarketingAutomationRequest,
   MarketingAudience,
   type MarketingAudienceFilters,
   MarketingAudienceList,
@@ -312,6 +316,10 @@ export const MARKETING_ANSWERS = [
   'MARKETING_SMS_UNAVAILABLE',
   'MARKETING_SMS_BUDGET_EXCEEDED',
   'MARKETING_SMS_NO_TEST_NUMBER',
+  // FEAT-026 P3 (DR-177): automations.
+  'MARKETING_AUTOMATION_NOT_OFF',
+  'MARKETING_AUTOMATION_NOT_SAVED',
+  'MARKETING_AUTOMATION_OFF',
 ] as const;
 
 /** One function per API route the staff app uses (blocks B05, B06, B16). */
@@ -1243,6 +1251,43 @@ export const api = {
     apiRequest('GET', at(scope, `/marketing/campaigns/${encodeURIComponent(id)}/results`), {
       schema: MarketingResults,
     }),
+  // FEAT-026 P3 (DR-177): the location's automations.
+  marketingAutomations: (scope: Scope) =>
+    apiRequest('GET', at(scope, '/marketing/automations'), { schema: MarketingAutomationList }),
+  updateMarketingAutomation: (
+    scope: Scope,
+    kind: MarketingAutomationKind,
+    body: UpdateMarketingAutomationRequest,
+    keyed: Keyed = {},
+  ) =>
+    apiRequest('PUT', at(scope, `/marketing/automations/${kind}`), {
+      body,
+      schema: MarketingAutomation,
+      answers: MARKETING_ANSWERS,
+      ...keyed,
+    }),
+  switchMarketingAutomation: (
+    scope: Scope,
+    kind: MarketingAutomationKind,
+    action: 'enable' | 'approve' | 'disable',
+    version: number,
+  ) =>
+    apiRequest('POST', at(scope, `/marketing/automations/${kind}/${action}`), {
+      body: { version },
+      schema: MarketingAutomation,
+      answers: MARKETING_ANSWERS,
+    }),
+  marketingAutomationPreview: (
+    scope: Scope,
+    kind: MarketingAutomationKind,
+    language: string,
+    channel: MarketingChannel,
+  ) =>
+    apiRequest('GET', at(scope, `/marketing/automations/${kind}/preview${query({ language, channel })}`), {
+      schema: MarketingPreview,
+    }),
+  marketingAutomationResults: (scope: Scope, kind: MarketingAutomationKind) =>
+    apiRequest('GET', at(scope, `/marketing/automations/${kind}/results`), { schema: MarketingResults }),
   marketingImages: (scope: Scope) => apiRequest('GET', at(scope, '/marketing/images'), { schema: WidgetAssetList }),
   uploadMarketingImage: (scope: Scope, file: Blob) =>
     apiUpload(at(scope, '/marketing/images'), file, WidgetAssetUploadResult),

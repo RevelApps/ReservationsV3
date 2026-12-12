@@ -11,6 +11,7 @@ import { find, error, type Answer, type Ctx, type Route } from './router';
 import { installBanner } from './banner';
 import { giftCardRoutes } from './fixtures/gift-cards';
 import { marketingRoutes } from './fixtures/marketing';
+import { automationRoutes } from './fixtures/marketing-automations';
 import { publicRoutes } from './fixtures/public';
 import { quietRoutes } from './fixtures/quiet';
 import { reportRoutes } from './fixtures/reports';
@@ -23,6 +24,7 @@ const routes: Route[] = [
   ...staffRoutes,
   ...giftCardRoutes,
   ...marketingRoutes,
+  ...automationRoutes,
   ...reservationRoutes,
   ...reportRoutes,
   ...publicRoutes,

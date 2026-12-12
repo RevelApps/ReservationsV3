@@ -6284,9 +6284,65 @@
       "emptyTitle": "Pas encore d’audiences",
       "emptyBody": "Sans audience, une campagne va à chaque client qui peut recevoir des messages."
     },
-    "automations": {
-      "title": "Les e-mails automatiques arrivent plus tard",
-      "body": "Les e-mails d’anniversaire et de reconquête qui partent seuls arrivent dans une prochaine phase."
+    "auto": {
+      "label": "Message automatique",
+      "kind": {
+        "win_back": "Reconquête",
+        "thank_you": "Merci après la première visite",
+        "birthday": "Anniversaire",
+        "gift_card": "Expiration de la carte cadeau"
+      },
+      "about": {
+        "win_back": "Part tout seul vers un client qui n’est pas venu depuis un moment et n’a pas réservé à nouveau.",
+        "thank_you": "Part tout seul vers un client après sa première visite dans cet établissement."
+      },
+      "status": {
+        "off": "Désactivé",
+        "awaiting_approval": "En attente d’approbation",
+        "on": "Activé"
+      },
+      "condition": {
+        "win_back": "{count, plural, one {Aucune visite depuis # jour} other {Aucune visite depuis # jours}}",
+        "thank_you": "{count, plural, one {# jour après la première visite, à partir de {start}} other {# jours après la première visite, à partir de {start}}}"
+      },
+      "channel": {
+        "email": "E-mail",
+        "sms": "SMS",
+        "email_or_sms": "E-mail, sinon SMS"
+      },
+      "window": "Plage d’envoi {start}–{end}",
+      "summary": "30 derniers jours : {sent} envoyés, {reservations} réservations",
+      "lastRun": "Dernière vérification le {date}",
+      "open": "Ouvrir",
+      "tab": {
+        "edit": "Configurer",
+        "preview": "Aperçu",
+        "results": "Résultats"
+      },
+      "enable": "Activer",
+      "submit": "Soumettre pour approbation",
+      "approve": "Approuver et activer",
+      "disable": "Désactiver",
+      "saveFirst": "Enregistrez d’abord le message ; vous pourrez ensuite l’activer.",
+      "awaiting": "Une personne autorisée à envoyer doit approuver ce message automatique avant qu’il fonctionne.",
+      "fromNow": "Une fois activé, seuls les clients dont le moment arrive ensuite reçoivent un message.",
+      "lockedOn": "Désactivez le message automatique pour le modifier.",
+      "when": "Quand",
+      "days": {
+        "win_back": "Jours sans visite",
+        "thank_you": "Jours après la première visite"
+      },
+      "daysRange": "De {min} à {max} jours.",
+      "windowStart": "Envoyer à partir de",
+      "windowEnd": "Envoyer jusqu’à",
+      "windowHint": "Heure locale de l’établissement ({zone}). Les heures calmes et la limite par client s’appliquent aussi.",
+      "windowInvalid": "L’heure de fin doit être après l’heure de début.",
+      "emailOrSmsHint": "Un client qui peut recevoir des e-mails reçoit un e-mail ; sinon un SMS. Jamais les deux.",
+      "saved": "Enregistré.",
+      "previewNote": "Ceci est la version texte ; l’e-mail utilise la même mise en page fixe qu’une campagne.",
+      "resultsSub": "Tous les envois automatiques de ce message, ensemble.",
+      "birthdayNote": "Pas encore possible : le profil client n’a pas de date de naissance.",
+      "giftCardNote": "Inutile : les clients reçoivent déjà un rappel avant l’expiration de leur carte cadeau."
     },
     "col": {
       "campaign": "Campagne",
@@ -6520,7 +6576,10 @@
       "smsTestLimit": "Vous avez envoyé le nombre maximal de SMS de test aujourd'hui. Réessayez demain.",
       "smsTooLong": "Le SMS est trop long : 8 parties au maximum, ligne de désinscription comprise.",
       "smsNoImage": "Un SMS n'a pas d'image.",
-      "mobileInvalid": "Saisissez un numéro de mobile avec l'indicatif du pays, par exemple +31 6 12345678."
+      "mobileInvalid": "Saisissez un numéro de mobile avec l'indicatif du pays, par exemple +31 6 12345678.",
+      "automationNotOff": "Désactivez d’abord le message automatique pour le modifier.",
+      "automationNotSaved": "Enregistrez d’abord le message automatique.",
+      "automationOff": "Ce message automatique est déjà désactivé."
     },
     "channel": {
       "label": "Canal",

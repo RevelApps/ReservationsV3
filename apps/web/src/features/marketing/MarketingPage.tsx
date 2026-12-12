@@ -9,6 +9,7 @@ import { SlideOver } from '../../ui/SlideOver';
 import { EmptyState, ErrorState, LoadingState } from '../../ui/States';
 import { NotFoundPage } from '../system/NotFoundPage';
 import { AudiencePanel } from './AudiencePanel';
+import { AutomationsTab } from './AutomationsPanel';
 import { CampaignPanel } from './CampaignPanel';
 import { STATUS_LABEL, STATUS_PILL, useAudiences, useCampaigns } from './queries';
 import { SenderWarning } from './SenderWarning';
@@ -26,8 +27,8 @@ const TAB_LABEL: Record<Tab, string> = {
 
 /**
  * `/l/:locationId/marketing` (FEAT-026 P1): the Marketing menu, with
- * Campaigns as the first tab, then Audiences, and Automations, which arrive
- * with P3. A campaign or audience opens in the side panel. The server decides
+ * Campaigns as the first tab, then Audiences, SMS and Automations (P3, DR-177:
+ * win-back and thank-you). A campaign or audience opens in the side panel. The server decides
  * every permission, every count and who may be mailed. P2 (DR-176): the SMS
  * tab shows the location's monthly SMS budget and what is used of it.
  */
@@ -184,9 +185,7 @@ export function MarketingPage() {
       ) : tab === 'sms' ? (
         <SmsBudgetPanel />
       ) : (
-        <EmptyState title={t('mkt.automations.title')} icon={<Icon name="spark" />}>
-          {t('mkt.automations.body')}
-        </EmptyState>
+        <AutomationsTab />
       )}
 
       {open?.kind === 'campaign' ? (

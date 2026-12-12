@@ -8,7 +8,8 @@ import { expect, test, type Page } from '@playwright/test';
 // checked at 768, 1024 and 1440 px; the guest's unsubscribe page, opened from
 // an e-mail on a phone, at 390, 768 and 1440 px. P2 (DR-176): the SMS composer
 // with its live counter and cost estimate, the SMS budget tab, and the short
-// SMS opt-out link /u/<token>.
+// SMS opt-out link /u/<token>. P3 (DR-177): the Automations tab with its
+// cards, the editor and the results of an automation.
 const ORG = '0192f0a0-0000-7000-8000-0000000000a1';
 const LOC = '0192f0a0-0000-7000-8000-0000000000b1';
 const API = `/orgs/${ORG}/locations/${LOC}`;
@@ -209,6 +210,36 @@ const me = (scope: 'location' | 'organisation') => ({
   ],
 });
 
+const automation = (kind: 'win_back' | 'thank_you', overrides: Record<string, unknown> = {}) => ({
+  kind,
+  status: 'off',
+  channel: 'email',
+  days: kind === 'win_back' ? 120 : 1,
+  windowStart: '10:00',
+  windowEnd: '18:00',
+  defaultLanguage: 'nl',
+  content: {},
+  sms: null,
+  imageAssetId: null,
+  cta: { kind: 'booking' },
+  enabledAt: null,
+  submittedAt: null,
+  lastRunDate: null,
+  version: 0,
+  updatedAt: null,
+  summary: { sent: 0, reservations: 0 },
+  ...overrides,
+});
+const winBack = automation('win_back', {
+  status: 'on',
+  content: { nl: { ...content.nl, subject: 'We missen je, {firstname}' } },
+  enabledAt: '2026-11-01T09:00:00Z',
+  lastRunDate: '2026-12-01',
+  version: 3,
+  updatedAt: '2026-11-01T09:00:00Z',
+  summary: { sent: 38, reservations: 6 },
+});
+
 async function scenario(page: Page, scope: 'location' | 'organisation' = 'location') {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
@@ -311,6 +342,34 @@ async function scenario(page: Page, scope: 'location' | 'organisation' = 'locati
     else if (path === `${API}/marketing/sms`) body = smsSettings;
     else if (path === `/orgs/${ORG}/marketing/settings`) body = settings;
     else if (path === `${API}/marketing/images`) body = { items: [] };
+    else if (path === `${API}/marketing/automations`) body = { items: [winBack, automation('thank_you')] };
+    else if (path === `${API}/marketing/automations/win_back/results`)
+      body = {
+        recipients: 44,
+        sent: 38,
+        delivered: 37,
+        bounced: 1,
+        failed: 0,
+        skipped: 6,
+        unsubscribed: 1,
+        clicked: 11,
+        reservations: 6,
+        guests: 6,
+        attributionDays: 14,
+        opened: null,
+        leftOut: {
+          no_consent: 0,
+          unsubscribed: 2,
+          no_address: 0,
+          merged: 0,
+          anonymised: 0,
+          blocked: 0,
+          frequency_cap: 4,
+          cancelled: 0,
+          budget: 0,
+        },
+        sms: null,
+      };
     else if (/\/(offers|tags|reservation-types)$/.test(path)) body = { items: [] };
     else {
       await route.fulfill({ status: 404, json: { error: { type: 'not_found', code: 'NOT_FOUND', message: path } } });
@@ -399,6 +458,41 @@ for (const width of [768, 1024, 1440]) {
     await expect(page.getByLabel(/^Budget per maand/)).toHaveCount(0);
     await noOverflow(page);
     await page.screenshot({ path: info.outputPath(`sms-budget-${width}.png`), fullPage: true });
+    api.check();
+  });
+
+  test(`Marketing automations ${width}: cards, the editor and the results`, async ({ page }, info) => {
+    await page.setViewportSize({ width, height: width > 1000 ? 900 : 844 });
+    const api = await scenario(page);
+    await page.goto(`/l/${LOC}/marketing`);
+    await page.getByRole('tab', { name: 'Automatisch' }).click();
+    await expect(page.getByText('Geen bezoek sinds 120 dagen')).toBeVisible();
+    await expect(page.getByText('1 dag na het eerste bezoek, vanaf 10:00')).toBeVisible();
+    await expect(page.getByText(/geen geboortedatum/)).toBeVisible();
+    await settled(page);
+    await noOverflow(page);
+    await page.screenshot({ path: info.outputPath(`automations-${width}.png`), fullPage: true });
+
+    // The thank-you message was never saved: it cannot be switched on yet, and the editor is open.
+    await page.getByRole('button', { name: 'Openen' }).nth(1).click();
+    const thanks = page.getByRole('dialog', { name: 'Bedankt na eerste bezoek' });
+    await expect(thanks.getByRole('button', { name: 'Aanzetten' })).toBeDisabled();
+    await expect(thanks.getByLabel('Dagen na het eerste bezoek')).toHaveValue('1');
+    await thanks.getByRole('radio', { name: 'E-mail, anders sms' }).click();
+    await expect(thanks.getByText('Nooit allebei.', { exact: false })).toBeVisible();
+    await settled(page);
+    await noOverflow(page);
+    await page.screenshot({ path: info.outputPath(`automation-editor-${width}.png`), fullPage: true });
+    await page.keyboard.press('Escape');
+
+    // The win-back message is on: locked for editing; its results are every run together.
+    await page.getByRole('button', { name: 'Resultaten' }).click();
+    const panel = page.getByRole('dialog', { name: 'Terugkom-bericht' });
+    await expect(panel.locator('[data-result="sent"]')).toContainText('38');
+    await panel.getByRole('tab', { name: 'Instellen' }).click();
+    await expect(panel.getByText('Zet het automatische bericht uit om het te wijzigen.')).toBeVisible();
+    await expect(panel.getByRole('button', { name: 'Wijzigingen opslaan' })).toHaveCount(0);
+    await noOverflow(page);
     api.check();
   });
 

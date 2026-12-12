@@ -6284,9 +6284,65 @@
       "emptyTitle": "Noch keine Zielgruppen",
       "emptyBody": "Ohne Zielgruppe geht eine Kampagne an jeden Gast, der Nachrichten bekommen darf."
     },
-    "automations": {
-      "title": "Automatische E-Mails folgen später",
-      "body": "Geburtstags- und Rückhol-E-Mails, die von selbst gehen, kommen in einer nächsten Phase."
+    "auto": {
+      "label": "Automatische Nachricht",
+      "kind": {
+        "win_back": "Rückgewinnung",
+        "thank_you": "Dank nach dem ersten Besuch",
+        "birthday": "Geburtstag",
+        "gift_card": "Gutschein läuft ab"
+      },
+      "about": {
+        "win_back": "Geht von selbst an einen Gast, der länger nicht da war und nicht erneut gebucht hat.",
+        "thank_you": "Geht von selbst an einen Gast nach seinem ersten Besuch an diesem Standort."
+      },
+      "status": {
+        "off": "Aus",
+        "awaiting_approval": "Wartet auf Freigabe",
+        "on": "An"
+      },
+      "condition": {
+        "win_back": "{count, plural, one {Kein Besuch seit # Tag} other {Kein Besuch seit # Tagen}}",
+        "thank_you": "{count, plural, one {# Tag nach dem ersten Besuch, ab {start}} other {# Tage nach dem ersten Besuch, ab {start}}}"
+      },
+      "channel": {
+        "email": "E-Mail",
+        "sms": "SMS",
+        "email_or_sms": "E-Mail, sonst SMS"
+      },
+      "window": "Versandfenster {start}–{end}",
+      "summary": "Letzte 30 Tage: {sent} gesendet, {reservations} Reservierungen",
+      "lastRun": "Zuletzt geprüft am {date}",
+      "open": "Öffnen",
+      "tab": {
+        "edit": "Einrichten",
+        "preview": "Vorschau",
+        "results": "Ergebnisse"
+      },
+      "enable": "Einschalten",
+      "submit": "Zur Freigabe einreichen",
+      "approve": "Freigeben und einschalten",
+      "disable": "Ausschalten",
+      "saveFirst": "Speichern Sie die Nachricht zuerst; dann können Sie sie einschalten.",
+      "awaiting": "Jemand mit Versandrecht muss diese automatische Nachricht freigeben, bevor sie wirkt.",
+      "fromNow": "Nach dem Einschalten erhalten nur Gäste eine Nachricht, deren Zeitpunkt ab dann eintritt.",
+      "lockedOn": "Schalten Sie die automatische Nachricht aus, um sie zu ändern.",
+      "when": "Wann",
+      "days": {
+        "win_back": "Tage ohne Besuch",
+        "thank_you": "Tage nach dem ersten Besuch"
+      },
+      "daysRange": "Von {min} bis {max} Tagen.",
+      "windowStart": "Senden ab",
+      "windowEnd": "Senden bis",
+      "windowHint": "Ortszeit des Standorts ({zone}). Ruhezeiten und die Höchstzahl pro Gast gelten ebenfalls.",
+      "windowInvalid": "Die Endzeit muss nach der Startzeit liegen.",
+      "emailOrSmsHint": "Ein Gast, der E-Mails erhalten darf, bekommt eine E-Mail; sonst eine SMS. Nie beides.",
+      "saved": "Gespeichert.",
+      "previewNote": "Dies ist die Textversion; die E-Mail nutzt dasselbe feste Layout wie eine Kampagne.",
+      "resultsSub": "Alle automatischen Sendungen dieser Nachricht zusammen.",
+      "birthdayNote": "Noch nicht möglich: Das Gastprofil hat kein Geburtsdatum.",
+      "giftCardNote": "Nicht nötig: Gäste erhalten bereits eine Erinnerung, bevor ihr Gutschein abläuft."
     },
     "col": {
       "campaign": "Kampagne",
@@ -6520,7 +6576,10 @@
       "smsTestLimit": "Sie haben heute die maximale Anzahl Test-SMS gesendet. Versuchen Sie es morgen erneut.",
       "smsTooLong": "Die SMS ist zu lang: höchstens 8 Teile, einschließlich der Abmeldezeile.",
       "smsNoImage": "Eine SMS hat kein Bild.",
-      "mobileInvalid": "Geben Sie eine Mobilnummer mit Ländervorwahl ein, zum Beispiel +31 6 12345678."
+      "mobileInvalid": "Geben Sie eine Mobilnummer mit Ländervorwahl ein, zum Beispiel +31 6 12345678.",
+      "automationNotOff": "Schalten Sie die automatische Nachricht zuerst aus, um sie zu ändern.",
+      "automationNotSaved": "Speichern Sie die automatische Nachricht zuerst.",
+      "automationOff": "Diese automatische Nachricht ist bereits aus."
     },
     "channel": {
       "label": "Kanal",

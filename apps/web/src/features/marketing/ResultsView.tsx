@@ -1,4 +1,4 @@
-import type { Locale, MarketingCampaign, MarketingLeftOutReason } from '@guestit/contracts';
+import type { Locale, MarketingCampaign, MarketingLeftOutReason, MarketingResults } from '@guestit/contracts';
 import { useTranslation } from 'react-i18next';
 import { formatMoney } from '../../lib/i18n/format';
 import { ErrorState, LoadingState } from '../../ui/States';
@@ -25,13 +25,18 @@ const LEFT_OUT: Record<MarketingLeftOutReason, string> = {
  * provider reported (with CM.com not yet: sent only), and it has no clicks.
  */
 export function ResultsView({ campaign }: { campaign: MarketingCampaign }) {
-  const { t, i18n } = useTranslation();
-  const locale = (i18n.resolvedLanguage ?? 'nl') as Locale;
+  const { t } = useTranslation();
   const results = useResults(campaign.id, campaign.status !== 'draft');
   if (campaign.status === 'draft') return <p className="sub">{t('mkt.results.notYet')}</p>;
   if (results.isPending) return <LoadingState />;
   if (results.isError) return <ErrorState error={results.error} onRetry={() => void results.refetch()} />;
-  const r = results.data;
+  return <ResultsTiles results={results.data} />;
+}
+
+/** The figures of a campaign, or of every run of an automation together (P3, DR-177): the same tiles. */
+export function ResultsTiles({ results: r }: { results: MarketingResults }) {
+  const { t, i18n } = useTranslation();
+  const locale = (i18n.resolvedLanguage ?? 'nl') as Locale;
   const tiles: [string, string, number][] = [
     ['recipients', 'mkt.results.recipients', r.recipients],
     ['sent', 'mkt.results.sent', r.sent],
