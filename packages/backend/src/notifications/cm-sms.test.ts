@@ -11,7 +11,9 @@ const accepted = (parts = 1) =>
     JSON.stringify({
       details: 'Created 1 message(s)',
       errorCode: 0,
-      messages: [{ to: '0031612345678', status: 'Accepted', reference: 'n-1', parts, messageDetails: null, messageErrorCode: 0 }],
+      messages: [
+        { to: '0031612345678', status: 'Accepted', reference: 'n-1', parts, messageDetails: null, messageErrorCode: 0 },
+      ],
     }),
     { status: 200, headers: { 'content-type': 'application/json' } },
   );
@@ -95,9 +97,15 @@ describe('cmSmsTransport', () => {
   });
 
   it('a 400 (authentication, balance, malformed) is a rejection; a 5xx or a network failure is retried', async () => {
-    const bad = fakeFetch(() => new Response(JSON.stringify({ details: 'auth', errorCode: 101, messages: [] }), { status: 400 }));
+    const bad = fakeFetch(
+      () => new Response(JSON.stringify({ details: 'auth', errorCode: 101, messages: [] }), { status: 400 }),
+    );
     await expect(
-      cmSmsTransport({ productToken: TOKEN, sender: 'Guestit' }, bad.impl).send({ to: '+31612345678', text: 'x', reference: 'r' }),
+      cmSmsTransport({ productToken: TOKEN, sender: 'Guestit' }, bad.impl).send({
+        to: '+31612345678',
+        text: 'x',
+        reference: 'r',
+      }),
     ).rejects.toBeInstanceOf(CmRejectedError);
     const down = fakeFetch(() => new Response('oops', { status: 503 }));
     const error = await cmSmsTransport({ productToken: TOKEN, sender: 'Guestit' }, down.impl)
@@ -112,9 +120,9 @@ describe('cmSmsTransport', () => {
 
   it('refuses a message without our reference (status reports match on it)', async () => {
     const { impl, calls } = fakeFetch(() => accepted());
-    await expect(cmSmsTransport({ productToken: TOKEN, sender: 'Guestit' }, impl).send({ to: '+31612345678', text: 'x' })).rejects.toThrow(
-      'reference',
-    );
+    await expect(
+      cmSmsTransport({ productToken: TOKEN, sender: 'Guestit' }, impl).send({ to: '+31612345678', text: 'x' }),
+    ).rejects.toThrow('reference');
     expect(calls).toHaveLength(0);
   });
 });

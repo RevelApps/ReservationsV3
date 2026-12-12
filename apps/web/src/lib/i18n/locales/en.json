@@ -6265,7 +6265,7 @@
   },
   "mkt": {
     "title": "Marketing",
-    "sub": "E-mail campaigns to guests who agreed to receive them.",
+    "sub": "E-mail and SMS campaigns to guests who agreed to receive them.",
     "newCampaign": "New campaign",
     "newAudience": "New audience",
     "tabs": {
@@ -6281,7 +6281,7 @@
     },
     "audiences": {
       "emptyTitle": "No audiences yet",
-      "emptyBody": "Without an audience a campaign goes to every guest who may be mailed."
+      "emptyBody": "Without an audience a campaign goes to every guest who may receive it."
     },
     "automations": {
       "title": "Automations arrive later",
@@ -6320,7 +6320,7 @@
       "name": "Name",
       "nameHint": "Only for you; guests do not see it.",
       "audience": "Audience",
-      "everyone": "Every guest who may be mailed",
+      "everyone": "Every guest who may receive it",
       "content": "Text",
       "languages": "Languages",
       "subject": "Subject",

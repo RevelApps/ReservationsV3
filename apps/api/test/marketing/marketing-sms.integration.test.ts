@@ -17,6 +17,7 @@ import { FakeClock, startTestApp } from '../support/test-app';
 import { startTestDatabase, type TestDatabase } from '../support/test-database';
 import { eventually, FakeSmsTransport, PUBLIC_BASE_URL, startTestWorker } from '../support/test-worker';
 import { giftCardRestaurant } from '../gift-cards/gift-cards-setup';
+import { messagingEnv } from '../messaging/messaging-setup';
 import {
   type MarketingRestaurant,
   scheduleNow,
@@ -47,6 +48,7 @@ let owner: Client;
 let worker: Awaited<ReturnType<typeof startTestWorker>>;
 let r: MarketingRestaurant;
 let mobile: SeededGuest;
+let restoreEnv: () => void = () => {};
 const sms = new FakeSmsTransport();
 const clock = new FakeClock(new Date('2027-05-12T10:00:00.000Z'));
 const MOBILE = '+31612345678';
@@ -57,6 +59,8 @@ const smsSettings = async () => MarketingSmsSettings.parse((await r.admin.send('
 
 beforeAll(async () => {
   tdb = await startTestDatabase();
+  // MARKETING_SMS.available comes from MESSAGING_PROVIDER when the module starts: the simulated provider.
+  restoreEnv = messagingEnv();
   app = await startTestApp({ url: tdb.appUrl, memberships: false, clock });
   worker = await startTestWorker(tdb.appUrl, { now: () => clock.now(), sms });
   owner = new Client({ connectionString: tdb.migrationUrl });
@@ -72,6 +76,7 @@ beforeAll(async () => {
 }, 180_000);
 
 afterAll(async () => {
+  restoreEnv();
   await worker?.stop();
   await owner?.end();
   await app?.close();
@@ -269,7 +274,7 @@ describe('SMS campaigns (FEAT-026 P2)', () => {
 
     const rows = await owner.query<{ channel: string; stream: string; segments: number }>(
       `SELECT n.channel, n.stream, n.segments FROM notification n
-       JOIN marketing_recipient mr ON mr.notification_id = n.id
+       JOIN marketing_recipient mr ON n.marketing_recipient_id = mr.id
        WHERE mr.campaign_id = $1`,
       [campaign.id],
     );
@@ -279,16 +284,18 @@ describe('SMS campaigns (FEAT-026 P2)', () => {
         `SELECT category, messages, segments FROM sms_usage_ledger WHERE location_id = $1 AND category = 'marketing'`,
         [r.scope.locationId],
       );
-      expect(got.rows).toHaveLength(1);
+      // The five tests and the one campaign SMS, one segment each.
+      expect(got.rows).toEqual([{ category: 'marketing', messages: 6, segments: 6 }]);
       return got.rows[0]!;
     });
-    // The five tests and the one campaign SMS, one segment each.
-    expect(ledger).toEqual({ category: 'marketing', messages: 6, segments: 6 });
-    const admin = await owner.query<{ marketing_messages: number; marketing_segments: number }>(
-      `SELECT marketing_messages, marketing_segments FROM app_admin_sms_usage('2027-05-01') WHERE location_id = $1`,
-      [r.scope.locationId],
-    );
-    expect(admin.rows[0]).toEqual({ marketing_messages: 6, marketing_segments: 6 });
+    expect(ledger.messages).toBe(6);
+    await eventually(async () => {
+      const admin = await owner.query<{ marketing_messages: number; marketing_segments: number }>(
+        `SELECT marketing_messages, marketing_segments FROM app_admin_sms_usage('2027-05-01') WHERE location_id = $1`,
+        [r.scope.locationId],
+      );
+      expect(admin.rows[0]).toEqual({ marketing_messages: 6, marketing_segments: 6 });
+    });
 
     const results = await eventually(async () => {
       const got = MarketingResults.parse(

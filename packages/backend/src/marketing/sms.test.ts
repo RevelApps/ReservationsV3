@@ -34,7 +34,11 @@ const guest = (overrides: Partial<GuestFacts> = {}): GuestFacts => ({
 
 describe('who may get a campaign SMS', () => {
   it('marketing consent and a mobile number: yes, with the consent event as proof', () => {
-    expect(classifyRecipient(guest(), false, NOW, 'sms')).toEqual({ send: true, basis: 'consent', consentEventId: 'c-1' });
+    expect(classifyRecipient(guest(), false, NOW, 'sms')).toEqual({
+      send: true,
+      basis: 'consent',
+      consentEventId: 'c-1',
+    });
   });
 
   it('no number, a landline or a malformed number: no_address (counted, not sent)', () => {
@@ -58,7 +62,13 @@ describe('who may get a campaign SMS', () => {
   });
 
   it('the audience count of an SMS campaign counts the guests without a mobile number apart', () => {
-    const counts = countAudience([guest(), guest({ id: 'g-2', phone: null } as Partial<GuestFacts>)], {}, true, NOW, 'sms');
+    const counts = countAudience(
+      [guest(), guest({ id: 'g-2', phone: null } as Partial<GuestFacts>)],
+      {},
+      true,
+      NOW,
+      'sms',
+    );
     expect(counts.reachable).toBe(1);
     expect(counts.leftOut.noAddress).toBe(1);
   });
@@ -150,7 +160,9 @@ describe('price and budget', () => {
     expect(smsPriceMillisFromEnv({})).toBe(90);
     expect(smsPriceMillisFromEnv({ MARKETING_SMS_PRICE_MILLIS: '75' })).toBe(75);
     for (const bad of ['0', '-1', '0.09', '20000', 'abc']) {
-      expect(() => smsPriceMillisFromEnv({ MARKETING_SMS_PRICE_MILLIS: bad }), bad).toThrow('MARKETING_SMS_PRICE_MILLIS');
+      expect(() => smsPriceMillisFromEnv({ MARKETING_SMS_PRICE_MILLIS: bad }), bad).toThrow(
+        'MARKETING_SMS_PRICE_MILLIS',
+      );
     }
   });
 

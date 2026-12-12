@@ -171,7 +171,14 @@ async function batch(
   }
   let skipped = 0;
   if (campaign.status === 'scheduled') {
-    skipped += await snapshot(trx, tenant, campaign, settings.softOptIn, now, campaign.channel === 'sms' ? 'sms' : 'email');
+    skipped += await snapshot(
+      trx,
+      tenant,
+      campaign,
+      settings.softOptIn,
+      now,
+      campaign.channel === 'sms' ? 'sms' : 'email',
+    );
     await trx
       .updateTable('marketing_campaign')
       .set((eb) => ({ status: 'sending', started_at: now, updated_at: now, version: eb('version', '+', 1) }))
@@ -236,10 +243,10 @@ async function batch(
               : isSms && recipient.sms_granted === false
                 ? 'unsubscribed'
                 : isSms && recipient.basis !== 'consent'
-              ? 'no_consent'
-              : frequencyCapReached(sentSince.get(guestId) ?? 0, settings.frequencyCap)
-                ? 'frequency_cap'
-                : null;
+                  ? 'no_consent'
+                  : frequencyCapReached(sentSince.get(guestId) ?? 0, settings.frequencyCap)
+                    ? 'frequency_cap'
+                    : null;
     if (reason) {
       await trx
         .updateTable('marketing_recipient')
@@ -252,7 +259,11 @@ async function batch(
     }
     let segments: number | undefined;
     if (budget) {
-      const content = smsContentFor(campaign.sms_content, recipient.language as Locale, campaign.default_language as Locale);
+      const content = smsContentFor(
+        campaign.sms_content,
+        recipient.language as Locale,
+        campaign.default_language as Locale,
+      );
       segments = content
         ? campaignSmsSegments(
             {

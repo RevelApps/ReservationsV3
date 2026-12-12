@@ -6265,7 +6265,7 @@
   },
   "mkt": {
     "title": "Marketing",
-    "sub": "E-mailcampagnes naar gasten die daar toestemming voor gaven.",
+    "sub": "E-mail- en sms-campagnes naar gasten die daar toestemming voor gaven.",
     "newCampaign": "Nieuwe campagne",
     "newAudience": "Nieuwe doelgroep",
     "tabs": {
@@ -6281,7 +6281,7 @@
     },
     "audiences": {
       "emptyTitle": "Nog geen doelgroepen",
-      "emptyBody": "Zonder doelgroep gaat een campagne naar elke gast die mail mag krijgen."
+      "emptyBody": "Zonder doelgroep gaat een campagne naar elke gast die berichten mag krijgen."
     },
     "automations": {
       "title": "Automatische e-mails volgen later",
@@ -6320,7 +6320,7 @@
       "name": "Naam",
       "nameHint": "Alleen voor jou; gasten zien dit niet.",
       "audience": "Doelgroep",
-      "everyone": "Elke gast die mail mag krijgen",
+      "everyone": "Elke gast die berichten mag krijgen",
       "content": "Tekst",
       "languages": "Talen",
       "subject": "Onderwerp",

@@ -31,11 +31,19 @@ describe('messagingFromEnv (DR-100 a)', () => {
       SMS_SENDER_ID: '+3197010000000',
       NODE_ENV: 'production',
     });
-    expect(setup).toEqual({ provider: 'cm', webhookSecret: null, cm: { productToken: 'token', sender: '+3197010000000' } });
+    expect(setup).toEqual({
+      provider: 'cm',
+      webhookSecret: null,
+      cm: { productToken: 'token', sender: '+3197010000000' },
+    });
     const transport = smsTransportFor(setup);
     expect(transport).toMatchObject({ available: true, provider: 'cm', replyCapable: true });
-    expect(() => messagingFromEnv({ MESSAGING_PROVIDER: 'cm', SMS_SENDER_ID: 'Guestit' })).toThrow('SMS_PROVIDER_API_KEY');
-    expect(() => messagingFromEnv({ MESSAGING_PROVIDER: 'cm', SMS_PROVIDER_API_KEY: 'token' })).toThrow('SMS_SENDER_ID');
+    expect(() => messagingFromEnv({ MESSAGING_PROVIDER: 'cm', SMS_SENDER_ID: 'Guestit' })).toThrow(
+      'SMS_PROVIDER_API_KEY',
+    );
+    expect(() => messagingFromEnv({ MESSAGING_PROVIDER: 'cm', SMS_PROVIDER_API_KEY: 'token' })).toThrow(
+      'SMS_SENDER_ID',
+    );
   });
 
   it('an unknown provider is no provider; a short webhook secret is refused', () => {

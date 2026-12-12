@@ -14,6 +14,8 @@ const FILES = [
   join(__dirname, 'marketing.service.ts'),
   join(__dirname, 'marketing-settings.service.ts'),
   join(__dirname, 'marketing-public.service.ts'),
+  // P2 (DR-176): the SMS budget and the own test number.
+  join(__dirname, 'marketing-sms.service.ts'),
   join(__dirname, '../../../../../packages/backend/src/marketing/campaign-send.ts'),
 ];
 
@@ -26,7 +28,8 @@ function actions(path: string): string[] {
   const found: string[] = [];
   for (const line of readFileSync(path, 'utf8').split('\n')) {
     if (line.includes('operation:')) continue;
-    for (const m of line.matchAll(/'(marketing_?[a-z_]*\.[a-z_]+|guest\.consent_[a-z_]+)'/g)) found.push(m[1]!);
+    for (const m of line.matchAll(/'(marketing_?[a-z_]*\.[a-z_]+|guest\.consent_[a-z_]+|user\.[a-z_]+\.[a-z_]+)'/g))
+      found.push(m[1]!);
     for (const m of line.matchAll(/`(marketing_?[a-z_]*\.)\$\{/g)) found.push(`${m[1]!}schedule`);
   }
   return found;
@@ -35,7 +38,9 @@ function actions(path: string): string[] {
 describe('marketing audit actions (FEAT-026)', () => {
   it('match the audit_event action check of the database', () => {
     const all = FILES.flatMap(actions);
-    expect(all.length).toBeGreaterThanOrEqual(12);
+    expect(all.length).toBeGreaterThanOrEqual(14);
+    expect(all).toContain('marketinglocationsettings.update');
+    expect(all).toContain('user.mobile_phone.update');
     expect(all.filter((a) => a.startsWith('marketingcampaign.') && a.endsWith('.schedule'))).toHaveLength(1);
     for (const action of all) expect(action, action).toMatch(DB_ACTION);
   });

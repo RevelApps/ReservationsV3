@@ -124,7 +124,7 @@ describe('SMS permissions and abuse limits (FEAT-026 P2; THREAT-MODEL § SMS pum
     expect((theirs.body as { testNumberMasked: string | null }).testNumberMasked).toBeNull();
     // The audit keeps the number masked.
     const audit = await owner.query<{ after: unknown }>(
-      `SELECT after FROM audit_event WHERE action = 'user.mobile_phone.update' AND organisation_id = $1`,
+      `SELECT after_json FROM audit_event WHERE action = 'user.mobile_phone.update' AND organisation_id = $1`,
       [r.scope.organisationId],
     );
     expect(JSON.stringify(audit.rows)).not.toContain('12345678');
@@ -262,7 +262,7 @@ describe('the sender (DR-175)', () => {
     expect(pending.ownAddress?.records.length).toBeGreaterThan(0);
     // The audit keeps whether an address is set, never the address.
     const audit = await owner.query(
-      `SELECT after FROM audit_event WHERE organisation_id = $1 AND action = 'marketingsettings.update'`,
+      `SELECT after_json FROM audit_event WHERE organisation_id = $1 AND action = 'marketingsettings.update'`,
       [r.scope.organisationId],
     );
     expect(JSON.stringify(audit.rows)).not.toContain('degans.example');

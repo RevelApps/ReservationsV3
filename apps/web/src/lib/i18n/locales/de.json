@@ -6265,7 +6265,7 @@
   },
   "mkt": {
     "title": "Marketing",
-    "sub": "E-Mail-Kampagnen an Gäste, die zugestimmt haben.",
+    "sub": "E-Mail- und SMS-Kampagnen an Gäste, die zugestimmt haben.",
     "newCampaign": "Neue Kampagne",
     "newAudience": "Neue Zielgruppe",
     "tabs": {
@@ -6281,7 +6281,7 @@
     },
     "audiences": {
       "emptyTitle": "Noch keine Zielgruppen",
-      "emptyBody": "Ohne Zielgruppe geht eine Kampagne an jeden Gast, der Post bekommen darf."
+      "emptyBody": "Ohne Zielgruppe geht eine Kampagne an jeden Gast, der Nachrichten bekommen darf."
     },
     "automations": {
       "title": "Automatische E-Mails folgen später",
@@ -6320,7 +6320,7 @@
       "name": "Name",
       "nameHint": "Nur für Sie; Gäste sehen das nicht.",
       "audience": "Zielgruppe",
-      "everyone": "Jeder Gast, der Post bekommen darf",
+      "everyone": "Jeder Gast, der Nachrichten bekommen darf",
       "content": "Text",
       "languages": "Sprachen",
       "subject": "Betreff",

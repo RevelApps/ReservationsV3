@@ -6265,7 +6265,7 @@
   },
   "mkt": {
     "title": "Marketing",
-    "sub": "Campagnes e-mail vers les clients qui ont donné leur accord.",
+    "sub": "Campagnes e-mail et SMS vers les clients qui ont donné leur accord.",
     "newCampaign": "Nouvelle campagne",
     "newAudience": "Nouvelle audience",
     "tabs": {
@@ -6281,7 +6281,7 @@
     },
     "audiences": {
       "emptyTitle": "Pas encore d’audiences",
-      "emptyBody": "Sans audience, une campagne va à chaque client qui peut recevoir des e-mails."
+      "emptyBody": "Sans audience, une campagne va à chaque client qui peut recevoir des messages."
     },
     "automations": {
       "title": "Les e-mails automatiques arrivent plus tard",
@@ -6320,7 +6320,7 @@
       "name": "Nom",
       "nameHint": "Pour vous seulement ; les clients ne le voient pas.",
       "audience": "Audience",
-      "everyone": "Chaque client qui peut recevoir des e-mails",
+      "everyone": "Chaque client qui peut recevoir des messages",
       "content": "Texte",
       "languages": "Langues",
       "subject": "Objet",

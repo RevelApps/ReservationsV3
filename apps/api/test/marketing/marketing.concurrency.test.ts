@@ -8,6 +8,7 @@ import { FakeClock, startTestApp } from '../support/test-app';
 import { startTestDatabase, type TestDatabase } from '../support/test-database';
 import { eventually, startTestWorker } from '../support/test-worker';
 import { giftCardRestaurant } from '../gift-cards/gift-cards-setup';
+import { messagingEnv } from '../messaging/messaging-setup';
 import {
   createCampaign,
   type MarketingRestaurant,
@@ -31,12 +32,15 @@ let app: INestApplication;
 let owner: Client;
 let worker: Awaited<ReturnType<typeof startTestWorker>>;
 let r: MarketingRestaurant;
+let restoreEnv: () => void = () => {};
 const clock = new FakeClock(new Date('2027-05-12T10:00:00.000Z'));
 
 const err = (res: { body: unknown }) => ErrorEnvelope.parse(res.body).error;
 
 beforeAll(async () => {
   tdb = await startTestDatabase();
+  // MARKETING_SMS.available comes from MESSAGING_PROVIDER when the module starts: the simulated provider.
+  restoreEnv = messagingEnv();
   app = await startTestApp({ url: tdb.appUrl, memberships: false, clock });
   worker = await startTestWorker(tdb.appUrl, { now: () => clock.now() });
   owner = new Client({ connectionString: tdb.migrationUrl });
@@ -45,6 +49,7 @@ beforeAll(async () => {
 }, 180_000);
 
 afterAll(async () => {
+  restoreEnv();
   await worker?.stop();
   await owner?.end();
   await app?.close();

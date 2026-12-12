@@ -312,7 +312,11 @@ export class NotificationSender {
       await this.mark(trx, tenant.locationId, id, { status: 'skipped', skip_reason: 'opted_out' });
       return 'skipped';
     }
-    const sent = await transport.send({ to: message.address, text: renderReplySms(locale, message.body), reference: id });
+    const sent = await transport.send({
+      to: message.address,
+      text: renderReplySms(locale, message.body),
+      reference: id,
+    });
     await this.markSent(trx, tenant.locationId, id, now, transport.provider, sent.messageId);
     return 'sent';
   }
