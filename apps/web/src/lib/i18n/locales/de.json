@@ -4603,7 +4603,8 @@
       "pos": "POS-Verbindungen",
       "support": "Support-Zugang",
       "workspace": "Zum Arbeitsbereich",
-      "sms": "SMS-Nutzung"
+      "sms": "SMS-Nutzung",
+      "payments": "Zahlungen"
     },
     "orgs": {
       "title": "Organisationen",
@@ -4803,6 +4804,26 @@
         "POS_CONNECTION_EXISTS": "Dieser Standort hat bereits eine Verbindung mit diesem Anbieter.",
         "POS_CONNECTION_REMOVED": "Diese Verbindung wurde bereits entfernt."
       }
+    },
+    "payments": {
+      "title": "Zahlungen",
+      "sub": "Die PAY.-Verkaufsstelle (SL-Code) je Standort: Hier geht das Geld des Onlineshops ein.",
+      "unconfirmed": "Noch nicht von PAY. bestätigt: ob das Partner-Token Bestellungen auf der Verkaufsstelle eines Submerchants anlegen darf. Ohne eigenen SL-Code nutzt ein Standort die Standardverkaufsstelle.",
+      "noAccess": "Du hast keinen Zugriff auf die Zahlungseinstellungen.",
+      "salesLocation": "PAY.-Verkaufsstelle",
+      "salesLocationMeta": "Jede Änderung fragt nach deinem Passwort und wird protokolliert.",
+      "providerPaynl": "Zahlungsanbieter: PAY.",
+      "providerSimulated": "Zahlungsanbieter: Testanbieter (bucht nie Geld ab)",
+      "providerNone": "Es ist kein Zahlungsanbieter eingerichtet.",
+      "defaultSet": "Ohne eigenen Code nutzt dieser Standort die Standardverkaufsstelle.",
+      "defaultNone": "Es gibt keine Standardverkaufsstelle: Ohne eigenen Code kann dieser Standort nicht online verkaufen.",
+      "testMode": "Der Testmodus von PAY. ist an: Es wird kein echtes Geld abgebucht.",
+      "code": "SL-Code",
+      "codeInvalid": "Verwende die Form SL-1234-5678.",
+      "clear": "Eigenen Code entfernen",
+      "save": "Speichern",
+      "saved": "Die Verkaufsstelle wurde gespeichert.",
+      "stale": "Jemand anderes hat das gerade geändert. Lade neu und versuche es noch einmal."
     },
     "trial": {
       "title": "Testphasen",
@@ -6121,7 +6142,8 @@
       "GIFT_CARD_REFUND_USED": "Dieser Gutschein wurde schon benutzt oder ist für eine Buchung reserviert. Eine Erstattung ist nicht mehr möglich.",
       "GIFT_CARD_REFUND_PERIOD_OVER": "Die Widerrufsfrist nach dem Kauf ist vorbei. Eine Erstattung über Guestit ist nicht mehr möglich.",
       "GIFT_CARD_REFUND_UNAVAILABLE": "Der Zahlungsanbieter kann das nicht automatisch erstatten. Erstatte den Betrag in der Verwaltung von PAY. und storniere danach den Gutschein unten.",
-      "GIFT_CARD_REFUND_FAILED": "Der Zahlungsanbieter hat die Erstattung abgelehnt. Es hat sich nichts geändert; versuche es später noch einmal.",
+      "GIFT_CARD_REFUND_RETRY_LATER": "PAY. bittet, mit dieser Erstattung kurz zu warten. Es hat sich nichts geändert; versuche es in ein paar Minuten noch einmal.",
+      "GIFT_CARD_REFUND_FAILED": "Der Zahlungsanbieter hat die Erstattung abgelehnt oder war nicht erreichbar. Hier hat sich nichts geändert; prüfe in der Verwaltung von PAY., ob bereits erstattet wurde, bevor du es noch einmal versuchst.",
       "PAYMENTS_UNAVAILABLE": "Es ist kein Zahlungsanbieter eingerichtet, daher ist eine Erstattung jetzt nicht möglich."
     },
     "shop": {
@@ -6138,9 +6160,14 @@
         "paynl": "PAY."
       },
       "noProvider": "Es ist kein Zahlungsanbieter eingerichtet.",
+      "salesLocation": "PAY.-Verkaufsstelle: {code} (von Guestit eingerichtet)",
+      "salesLocationDefault": "PAY.-Verkaufsstelle: die Standardverkaufsstelle von Guestit",
+      "salesLocationNone": "Noch keine PAY.-Verkaufsstelle eingerichtet.",
       "simulatedNote": "Testumgebung: Gäste können alles durchlaufen, aber es wird nicht wirklich bezahlt.",
+      "testModeNote": "Testmodus von PAY.: Zahlungen gehen an die Testumgebung von PAY., es wird kein echtes Geld abgebucht.",
       "unavailable": {
         "noProvider": "Der Shop kann noch nicht öffnen: Es ist kein Zahlungsanbieter eingerichtet. Wende dich an Guestit.",
+        "noSalesLocation": "Der Onlineshop kann noch nicht öffnen: Für diesen Standort ist noch keine PAY.-Verkaufsstelle eingerichtet. Bitte wende dich an Guestit.",
         "other": "Der Shop kann noch nicht öffnen: Online-Zahlungen sind noch nicht freigegeben. Du kannst ihn schon einschalten; Gäste sehen ihn, sobald Zahlungen möglich sind."
       },
       "link": "Link zum Onlineshop",

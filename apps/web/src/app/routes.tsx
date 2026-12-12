@@ -8,6 +8,7 @@ import { AdminLayout } from '../features/admin/AdminLayout';
 import { LinksPage } from '../features/admin/LinksPage';
 import { OrganisationsPage } from '../features/admin/OrganisationsPage';
 import { PosPage } from '../features/admin/PosPage';
+import { PaymentsPage } from '../features/admin/PaymentsPage';
 import { SmsUsagePage } from '../features/admin/SmsUsagePage';
 import { SupportAccessPage } from '../features/admin/SupportAccessPage';
 import { AssignPage } from '../features/assignments/AssignPage';
@@ -102,6 +103,7 @@ export const routes: RouteObject[] = [
           { path: 'links', element: <LinksPage /> },
           { path: 'pos', element: <PosPage /> },
           { path: 'sms-usage', element: <SmsUsagePage /> },
+          { path: 'payments', element: <PaymentsPage /> },
           { path: 'support', element: <SupportAccessPage /> },
           { path: '*', element: <NotFoundPage /> },
         ],

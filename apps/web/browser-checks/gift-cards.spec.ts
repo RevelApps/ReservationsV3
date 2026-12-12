@@ -194,6 +194,9 @@ async function scenario(page: Page) {
         simulated: true,
         shopUrl: 'https://book.example.test/shop/demo-haven',
         termsExtra: 'Niet inwisselbaar voor contant geld.',
+        paynlServiceId: null,
+        paynlUsesDefault: false,
+        testMode: false,
       };
     else if (/\/(reservation-types)$/.test(path)) body = { items: [] };
     else {

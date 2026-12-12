@@ -82,12 +82,17 @@ describe('no payment in V1 (decision B19)', () => {
     const paynl = {
       NODE_ENV: 'production',
       PAYMENTS_PROVIDER: 'paynl',
+      PAYNL_TOKEN_CODE: 'AT-1234-5678',
+      PAYNL_API_TOKEN: 'x',
       PAYNL_SERVICE_ID: 'SL-1234-5678',
-      PAYNL_SECRET: 'x',
     };
     expect(paymentsLive(paymentsSetupFromEnv(paynl))).toBe(false);
     expect(paymentsLive(paymentsSetupFromEnv({ ...paynl, GIFT_CARD_SHOP_LIVE: 'false' }))).toBe(false);
     expect(paymentsLive(paymentsSetupFromEnv({ ...paynl, GIFT_CARD_SHOP_LIVE: 'true' }))).toBe(true);
+    // PAY.'s sandbox never runs in production either (DR-171 j).
+    expect(paymentsLive(paymentsSetupFromEnv({ ...paynl, GIFT_CARD_SHOP_LIVE: 'true', PAYNL_TEST_MODE: 'true' }))).toBe(
+      false,
+    );
     // No provider: off whatever the switch says.
     expect(paymentsLive(paymentsSetupFromEnv({ NODE_ENV: 'production', GIFT_CARD_SHOP_LIVE: 'true' }))).toBe(false);
   });

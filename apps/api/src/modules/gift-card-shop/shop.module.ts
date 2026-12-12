@@ -6,6 +6,7 @@ import { PublicBookingModule } from '../public-booking/public-booking.module';
 import { PaymentExchangeGuard, PublicBookingGuard, PublicScopeResolver } from '../public-booking/public-scope';
 import { OrderTokens } from './order-tokens';
 import {
+  AdminPaymentSettingsController,
   GiftCardRefundController,
   GiftCardShopSettingsController,
   PaymentExchangeController,
@@ -27,6 +28,7 @@ import { GiftCardShopService } from './shop.service';
     PaymentExchangeController,
     GiftCardShopSettingsController,
     GiftCardRefundController,
+    AdminPaymentSettingsController,
   ],
   providers: [
     GiftCardShopService,

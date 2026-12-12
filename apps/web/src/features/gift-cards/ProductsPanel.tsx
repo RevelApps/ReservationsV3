@@ -222,14 +222,33 @@ function WebshopCard({ readOnly, products }: { readOnly: boolean; products: Gift
               ? t('gc.shop.provider', { provider: t(`gc.shop.providers.${query.data.provider}`) })
               : t('gc.shop.noProvider')}
           </p>
+          {query.data.provider === 'paynl' ? (
+            // DR-171 j: set by Guestit (it decides where the money goes), shown read-only.
+            <p className="t-sm" data-testid="gc-webshop-sales-location" style={{ margin: '4px 0 0' }}>
+              {query.data.paynlServiceId
+                ? t('gc.shop.salesLocation', { code: query.data.paynlServiceId })
+                : t(query.data.paynlUsesDefault ? 'gc.shop.salesLocationDefault' : 'gc.shop.salesLocationNone')}
+            </p>
+          ) : null}
           {query.data.simulated ? (
             <p className="t-sm ink3" style={{ margin: '4px 0 0' }}>
               {t('gc.shop.simulatedNote')}
             </p>
           ) : null}
+          {query.data.testMode ? (
+            <p className="t-sm ink3" data-testid="gc-webshop-test-mode" style={{ margin: '4px 0 0' }}>
+              {t('gc.shop.testModeNote')}
+            </p>
+          ) : null}
           {query.data.available ? null : (
             <p className="field-error" role="note" style={{ margin: '8px 0 0' }}>
-              {t(query.data.provider ? 'gc.shop.unavailable.other' : 'gc.shop.unavailable.noProvider')}
+              {t(
+                !query.data.provider
+                  ? 'gc.shop.unavailable.noProvider'
+                  : query.data.provider === 'paynl' && !query.data.paynlServiceId && !query.data.paynlUsesDefault
+                    ? 'gc.shop.unavailable.noSalesLocation'
+                    : 'gc.shop.unavailable.other',
+              )}
             </p>
           )}
           <div className="rowflex" style={{ marginTop: 10, flexWrap: 'wrap', gap: 8 }}>

@@ -33,11 +33,15 @@ import {
   CreateGiftCardOrderRequest,
   GIFT_CARD_ORDER_TOKEN_PATTERN,
   GIFT_CARD_SHOP,
+  GiftCardShopSettings,
+  LocationPaymentSettings,
+  PAYNL_SERVICE_ID_PATTERN,
   PublicGiftCardOrder,
   PublicGiftCardOrderStatus,
   RefundGiftCardRequest,
   SimulateGiftCardPaymentRequest,
   UpdateGiftCardShopRequest,
+  UpdateLocationPaymentSettingsRequest,
 } from './gift-cards/shop.ts';
 import { buildOpenApiDocument } from './openapi/registry.ts';
 import { ManageView, PublicLocation } from './public/public-booking.ts';
@@ -71,6 +75,7 @@ describe('contracts smoke', () => {
       '/admin/external-links/{externalLinkId}/verify',
       '/admin/external-records',
       '/admin/locations',
+      '/admin/locations/{locationId}/payment-settings',
       '/admin/organisations',
       '/admin/organisations/from-external',
       '/admin/organisations/{orgId}/convert',
@@ -786,5 +791,30 @@ describe('contracts smoke', () => {
     // Staff never choose online; a card can be labelled online once the shop issued it.
     expect(GiftCardPaymentMethod.options).not.toContain('online');
     expect(GiftCardPaidWith.options).toContain('online');
+  });
+
+  it('a location’s PAY. sales location is an SL code, set only through the console body (DR-171 j)', () => {
+    expect(UpdateLocationPaymentSettingsRequest.parse({ paynlServiceId: 'SL-2750-4193', version: 0 })).toEqual({
+      paynlServiceId: 'SL-2750-4193',
+      version: 0,
+    });
+    expect(UpdateLocationPaymentSettingsRequest.parse({ paynlServiceId: null, version: 3 }).paynlServiceId).toBeNull();
+    for (const bad of ['SL-275-4193', 'sl-2750-4193', 'AT-0096-7929', 'SL-2750-41930', ' SL-2750-4193', '']) {
+      expect(UpdateLocationPaymentSettingsRequest.safeParse({ paynlServiceId: bad, version: 1 }).success, bad).toBe(
+        false,
+      );
+    }
+    // Strict: no secret or token can ride along, and the restaurant's switch body cannot carry the code.
+    expect(
+      UpdateLocationPaymentSettingsRequest.safeParse({ paynlServiceId: null, version: 1, apiToken: 'x' }).success,
+    ).toBe(false);
+    expect(
+      UpdateGiftCardShopRequest.safeParse({ enabled: true, version: 1, paynlServiceId: 'SL-2750-4193' }).success,
+    ).toBe(false);
+    expect(Object.keys(LocationPaymentSettings.shape)).not.toContain('apiToken');
+    expect(PAYNL_SERVICE_ID_PATTERN.test('SL-1234-5678')).toBe(true);
+    expect(Object.keys(GiftCardShopSettings.shape)).toEqual(
+      expect.arrayContaining(['paynlServiceId', 'paynlUsesDefault', 'testMode']),
+    );
   });
 });

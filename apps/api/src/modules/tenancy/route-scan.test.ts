@@ -68,6 +68,7 @@ describe('route scan (blocks B04–B16)', () => {
       'GET /admin/external-links',
       'GET /admin/external-records',
       'GET /admin/locations',
+      'GET /admin/locations/:locationId/payment-settings',
       'GET /admin/organisations',
       'GET /admin/pos-connections',
       'GET /admin/sms-usage',
@@ -320,6 +321,7 @@ describe('route scan (blocks B04–B16)', () => {
       'POST /public/payments/paynl/exchange',
       'POST /public/shop/:slug/orders',
       'POST /public/shop/:slug/orders/:orderToken/simulate',
+      'PUT /admin/locations/:locationId/payment-settings',
       'PUT /auth/locale',
       'PUT /auth/password',
       'PUT /auth/pin',
@@ -451,9 +453,9 @@ describe('route scan (blocks B04–B16)', () => {
     }
   });
 
-  it('console routes (blocks B27a, B27b, B28a, B34, B36) are platform routes under /admin; every write demands a step-up', async () => {
+  it('console routes (blocks B27a, B27b, B28a, B34, B36; FEAT-025 DR-171 j) are platform routes under /admin; every write demands a step-up', async () => {
     const admin = (await routes()).filter((r) => r.route.includes(' /admin/'));
-    expect(admin.length).toBe(18);
+    expect(admin.length).toBe(20);
     for (const r of admin) {
       expect(r.rule, r.route).toMatchObject({ kind: 'permission', platform: true });
       if (!r.route.startsWith('GET ')) expect(r.rule, r.route).toMatchObject({ stepUp: true });
@@ -471,6 +473,26 @@ describe('route scan (blocks B04–B16)', () => {
       kind: 'permission',
       permission: 'trial.convert',
       platform: true,
+    });
+  });
+
+  it('a location’s PAY. sales location routes money: only trial.convert on a platform role, the write with step-up (DR-171 j)', async () => {
+    const byRoute = new Map((await routes()).map((r) => [r.route, r.rule]));
+    expect(byRoute.get('GET /admin/locations/:locationId/payment-settings')).toEqual({
+      kind: 'permission',
+      permission: 'trial.convert',
+      platform: true,
+    });
+    expect(byRoute.get('PUT /admin/locations/:locationId/payment-settings')).toEqual({
+      kind: 'permission',
+      permission: 'trial.convert',
+      platform: true,
+      stepUp: true,
+    });
+    // The restaurant's own shop switch stays giftcard.manage and cannot reach the sales location (strict body).
+    expect(byRoute.get('PUT /orgs/:orgId/locations/:locationId/gift-card-shop')).toMatchObject({
+      kind: 'permission',
+      permission: 'giftcard.manage',
     });
   });
 

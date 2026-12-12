@@ -9,11 +9,13 @@ import {
   type GiftCardProduct,
   type GiftCardShopSettings,
   type Locale,
+  type LocationPaymentSettings,
   type PublicGiftCardOrder,
   type PublicShop,
   type RefundGiftCardRequest,
   type ShopProduct,
   type UpdateGiftCardShopRequest,
+  type UpdateLocationPaymentSettingsRequest,
 } from '@guestit/contracts';
 import { maskEmail, sha256 } from '@guestit/backend';
 import type { Logger } from '@guestit/observability/node';
@@ -31,7 +33,14 @@ import { GiftCardsService } from '../gift-cards/gift-cards.service';
 import type { IdempotencyCaller, IdempotencyReplayer } from '../idempotency/idempotency';
 import { IdempotencyReplayers } from '../idempotency/idempotency';
 import { PaymentProvider, PaymentProviderError, type ProviderOrderStatus } from '../payments/payment-provider';
-import { PAYMENTS_SETUP, paymentsLive, type PaymentsSetup, paymentsUnavailable } from '../payments/payments.config';
+import {
+  PAYMENTS_SETUP,
+  paymentsLive,
+  type PaymentsSetup,
+  paymentsTestMode,
+  paymentsUnavailable,
+  paynlServiceIdFor,
+} from '../payments/payments.config';
 import { SimulatedPaymentProvider } from '../payments/simulated-provider';
 import { bookingClosed } from '../public-booking/public-booking.service';
 import { ScopedRepository } from '../tenancy/scoped-repository';
@@ -138,6 +147,9 @@ export class GiftCardShopService extends ScopedRepository implements Idempotency
     const expiresAt = new Date(now.getTime() + GIFT_CARD_SHOP.orderMinutes * 60_000);
     const created = await this.inScope(scope, async (trx) => {
       if (!(await this.isOpen(trx, scope))) throw shopClosed();
+      // PAY.: the location's own sales location, else the platform's default (DR-171 j).
+      const salesLocationId =
+        paynlServiceIdFor(this.setup, (await this.shopRow(trx, scope, scope.locationId))?.paynl_service_id) ?? null;
       const location = await this.giftCards.sellingLocation(trx, scope);
       const { product, value } = await this.giftCards.quote(trx, scope, body);
       const { id } = await sql<{ id: string }>`SELECT app_uuid_v7() AS id`
@@ -176,8 +188,9 @@ export class GiftCardShopService extends ScopedRepository implements Idempotency
         currency: product.currency,
         provider: provider.name,
         expiresAt: expiresAt.toISOString(),
+        ...(salesLocationId ? { salesLocationId } : {}),
       });
-      return { id, token: token.token, product, value, restaurant: location.name };
+      return { id, token: token.token, product, value, restaurant: location.name, salesLocationId };
     });
     let checkout;
     try {
@@ -189,6 +202,7 @@ export class GiftCardShopService extends ScopedRepository implements Idempotency
         returnUrl: orderReturnUrl(base, slug, created.token),
         exchangeUrl: payNlExchangeUrl(base),
         expiresAt,
+        salesLocationId: created.salesLocationId,
       });
     } catch (error) {
       this.logger.warn('the payment provider did not create a checkout', {
@@ -452,6 +466,106 @@ export class GiftCardShopService extends ScopedRepository implements Idempotency
     });
   }
 
+  // ── Guestit Admin: where a location's money goes (DR-171 j) ────────────────
+
+  /** A location's PAY. sales location, for the console (trial.convert on a platform role). */
+  async paymentSettings(locationId: string): Promise<LocationPaymentSettings> {
+    const scope = await this.locationScope(locationId);
+    return this.inScope(scope, async (trx) =>
+      this.toPaymentSettings(scope, await this.shopRow(trx, scope, locationId)),
+    );
+  }
+
+  /**
+   * Sets or clears a location's own PAY. sales location: version-checked on the
+   * shop row (a row is created, switched off, when there is none), audited
+   * with the code before and after. The restaurant's own PUT never touches it.
+   */
+  async updatePaymentSettings(
+    locationId: string,
+    body: UpdateLocationPaymentSettingsRequest,
+    userId: string,
+  ): Promise<LocationPaymentSettings> {
+    const scope = await this.locationScope(locationId);
+    return this.inScope(scope, async (trx) => {
+      const row = await this.shopRow(trx, scope, locationId, true);
+      if ((row?.version ?? 0) !== body.version) {
+        throw ApiError.conflict(
+          'STALE_VERSION',
+          'The payment settings were changed by someone else; reload and try again.',
+        );
+      }
+      const now = this.clock.now();
+      const before = row?.paynl_service_id ?? null;
+      if (row) {
+        await trx
+          .updateTable('gift_card_shop')
+          .set((eb) => ({
+            paynl_service_id: body.paynlServiceId,
+            version: eb('version', '+', 1),
+            updated_at: now,
+            updated_by: userId,
+          }))
+          .where('organisation_id', '=', scope.organisationId)
+          .where('location_id', '=', locationId)
+          .execute();
+      } else {
+        await trx
+          .insertInto('gift_card_shop')
+          .values({
+            location_id: locationId,
+            organisation_id: scope.organisationId,
+            enabled: false,
+            paynl_service_id: body.paynlServiceId,
+            created_at: now,
+            updated_at: now,
+            updated_by: userId,
+          })
+          .execute();
+      }
+      await this.audit.tenant(
+        trx,
+        {
+          organisationId: scope.organisationId,
+          locationId,
+          actorType: 'staff',
+          actorId: userId,
+          action: 'gift_card_shop.paynl_service_id',
+          entityType: 'gift_card_shop',
+          entityId: locationId,
+          before: { paynlServiceId: before },
+          after: { paynlServiceId: body.paynlServiceId },
+        },
+        now,
+      );
+      return this.toPaymentSettings(scope, await this.shopRow(trx, scope, locationId));
+    });
+  }
+
+  /** The organisation of a location, read before any tenant context exists (ids only); unknown = 404. */
+  private async locationScope(locationId: string): Promise<{ organisationId: string; locationId: string }> {
+    const { rows } = await sql<{ id: string; organisation_id: string }>`
+      SELECT id, organisation_id FROM app_admin_locations() WHERE id = ${locationId}`.execute(this.db);
+    const row = rows[0];
+    if (!row) throw ApiError.notFound();
+    return { organisationId: row.organisation_id, locationId: row.id };
+  }
+
+  private toPaymentSettings(
+    scope: { organisationId: string; locationId: string },
+    row: Selectable<DB['gift_card_shop']> | undefined,
+  ): LocationPaymentSettings {
+    return {
+      organisationId: scope.organisationId,
+      locationId: scope.locationId,
+      provider: this.setup.provider,
+      paynlServiceId: row?.paynl_service_id ?? null,
+      defaultServiceId: Boolean(this.setup.paynl?.serviceId),
+      testMode: paymentsTestMode(this.setup),
+      version: row?.version ?? 0,
+    };
+  }
+
   /**
    * Refunds a card bought online (giftcard.adjust): the rules in
    * `checkRefund`, then the provider's refund while the card and the order
@@ -497,21 +611,43 @@ export class GiftCardShopService extends ScopedRepository implements Idempotency
       if (this.provider.name !== paid.provider || !paid.provider_order_id) throw refundUnavailable();
       let result;
       try {
-        result = await this.provider.refund(paid.provider_order_id, paid.amount_cents);
+        // Known risk (ADR 0020): the provider refunds inside this transaction; if the commit then fails, the
+        // money is back but the card stays active — staff see it unchanged and cancel it by hand.
+        result = await this.provider.refund({
+          providerOrderId: paid.provider_order_id,
+          providerPaymentId: paid.provider_payment_id,
+          amountCents: paid.amount_cents,
+          currency: paid.currency,
+          description: refundDescription(paid.id),
+        });
       } catch (error) {
         this.logger.warn('the payment provider did not refund', {
           operation: 'gift_card.refund',
-          outcome: 'failed',
+          outcome: 'unknown',
           orderId: paid.id,
           reason: error instanceof PaymentProviderError ? error.message : 'unexpected',
         });
         throw refundFailed();
       }
       if (result.status === 'not_available') throw refundUnavailable();
-      if (result.status !== 'refunded') throw refundFailed();
+      if (result.status === 'retry_later') throw refundRetryLater();
+      if (result.status !== 'refunded') {
+        this.logger.warn('the payment provider refused the refund', {
+          operation: 'gift_card.refund',
+          outcome: 'failed',
+          orderId: paid.id,
+          reason: result.reason ?? 'unknown',
+        });
+        throw refundFailed();
+      }
       const detail = await this.giftCards.cancelLocked(trx, scope, card, body.reason, actor, {
         action: 'gift_card.refund',
-        extra: { orderId: paid.id, refundedCents: paid.amount_cents, provider: paid.provider },
+        extra: {
+          orderId: paid.id,
+          refundedCents: paid.amount_cents,
+          provider: paid.provider,
+          ...(result.amountRefundedCents != null ? { providerRefundedCents: result.amountRefundedCents } : {}),
+        },
       });
       await this.update(trx, scope, paid.id, { status: 'refunded', refunded_at: now });
       await this.write(
@@ -569,12 +705,14 @@ export class GiftCardShopService extends ScopedRepository implements Idempotency
   // ── Helpers ───────────────────────────────────────────────────────────────
 
   /** The platform side of the switch: a live provider, codes and tokens can be made, a public address. */
-  private available(): boolean {
+  private available(row: { paynl_service_id: string | null } | undefined): boolean {
     return (
       paymentsLive(this.setup) &&
       this.provider !== null &&
       this.tokens !== null &&
       this.giftCards.codesAvailable() &&
+      // PAY. needs a sales location: the location's own or the platform's default (DR-171 j).
+      paynlServiceIdFor(this.setup, row?.paynl_service_id) !== null &&
       // The return page and the exchange address are built from the public address.
       Boolean(process.env.PUBLIC_BOOKING_BASE_URL)
     );
@@ -583,7 +721,7 @@ export class GiftCardShopService extends ScopedRepository implements Idempotency
   private async isOpen(trx: Transaction<DB>, scope: ShopScope): Promise<boolean> {
     const row = await this.shopRow(trx, scope, scope.locationId);
     return shopOpen({
-      paymentsLive: this.available(),
+      paymentsLive: this.available(row),
       enabled: row?.enabled === true,
       codesAvailable: this.giftCards.codesAvailable(),
       closed: await bookingClosed(trx, scope.organisationId),
@@ -615,11 +753,15 @@ export class GiftCardShopService extends ScopedRepository implements Idempotency
     return {
       enabled: row?.enabled ?? false,
       version: row?.version ?? 0,
-      available: this.available(),
+      available: this.available(row),
       provider: this.setup.provider,
       simulated: this.setup.provider === 'simulated',
       shopUrl: base && location ? shopPageUrl(base, location.public_slug) : null,
       termsExtra: row?.terms_extra ?? null,
+      paynlServiceId: row?.paynl_service_id ?? null,
+      paynlUsesDefault:
+        this.setup.provider === 'paynl' && !row?.paynl_service_id && Boolean(this.setup.paynl?.serviceId),
+      testMode: paymentsTestMode(this.setup),
     };
   }
 
@@ -768,6 +910,18 @@ function refundFailed(): ApiError {
     HttpStatus.BAD_GATEWAY,
     'server',
     'GIFT_CARD_REFUND_FAILED',
-    'The payment provider did not refund.',
+    'The payment provider did not refund. Check the provider’s admin before trying again.',
   );
+}
+
+function refundRetryLater(): ApiError {
+  return ApiError.conflict(
+    'GIFT_CARD_REFUND_RETRY_LATER',
+    'The payment provider asks to wait before this refund; nothing changed. Try again in a few minutes.',
+  );
+}
+
+/** What PAY. shows with the refund (at most 32 characters): our order reference, no personal data. */
+function refundDescription(orderId: string): string {
+  return `Refund ${orderId.slice(0, 18)}`;
 }

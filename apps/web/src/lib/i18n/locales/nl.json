@@ -4603,7 +4603,8 @@
       "pos": "Kassakoppelingen",
       "support": "Supporttoegang",
       "workspace": "Naar de werkplek",
-      "sms": "Sms-verbruik"
+      "sms": "Sms-verbruik",
+      "payments": "Betalingen"
     },
     "orgs": {
       "title": "Organisaties",
@@ -4803,6 +4804,26 @@
         "POS_CONNECTION_EXISTS": "Deze vestiging heeft al een koppeling met deze leverancier.",
         "POS_CONNECTION_REMOVED": "Deze koppeling is al verwijderd."
       }
+    },
+    "payments": {
+      "title": "Betalingen",
+      "sub": "De PAY.-verkooplocatie (SL-code) per vestiging: hier komt het geld van de webshop binnen.",
+      "unconfirmed": "Nog niet bevestigd door PAY.: of de partnertoken bestellingen mag aanmaken op de verkooplocatie van een submerchant. Zonder eigen SL-code gebruikt een vestiging de standaardlocatie.",
+      "noAccess": "Je hebt geen toegang tot de betaalinstellingen.",
+      "salesLocation": "PAY.-verkooplocatie",
+      "salesLocationMeta": "Elke wijziging vraagt je wachtwoord en wordt vastgelegd.",
+      "providerPaynl": "Betaalprovider: PAY.",
+      "providerSimulated": "Betaalprovider: testprovider (er wordt nooit geld afgeschreven)",
+      "providerNone": "Er is geen betaalprovider ingesteld.",
+      "defaultSet": "Zonder eigen code gebruikt deze vestiging de standaardverkooplocatie.",
+      "defaultNone": "Er is geen standaardverkooplocatie: zonder eigen code kan deze vestiging niet online verkopen.",
+      "testMode": "Testmodus van PAY. staat aan: er wordt geen echt geld afgeschreven.",
+      "code": "SL-code",
+      "codeInvalid": "Gebruik de vorm SL-1234-5678.",
+      "clear": "Eigen code verwijderen",
+      "save": "Opslaan",
+      "saved": "De verkooplocatie is opgeslagen.",
+      "stale": "Iemand anders heeft dit net gewijzigd. Laad opnieuw en probeer het nog eens."
     },
     "trial": {
       "title": "Proefperiodes",
@@ -6121,7 +6142,8 @@
       "GIFT_CARD_REFUND_USED": "Deze bon is al gebruikt of gereserveerd voor een boeking. Terugbetalen kan niet meer.",
       "GIFT_CARD_REFUND_PERIOD_OVER": "De bedenktijd na de aankoop is voorbij. Terugbetalen via Guestit kan niet meer.",
       "GIFT_CARD_REFUND_UNAVAILABLE": "De betaalprovider kan dit niet automatisch terugbetalen. Betaal het bedrag terug in de beheeromgeving van PAY. en annuleer daarna de bon hieronder.",
-      "GIFT_CARD_REFUND_FAILED": "De betaalprovider weigerde de terugbetaling. Er is niets veranderd; probeer het later opnieuw.",
+      "GIFT_CARD_REFUND_RETRY_LATER": "PAY. vraagt om even te wachten met deze terugbetaling. Er is niets veranderd; probeer het over een paar minuten opnieuw.",
+      "GIFT_CARD_REFUND_FAILED": "De betaalprovider weigerde de terugbetaling of was niet bereikbaar. Er is hier niets veranderd; kijk in de beheeromgeving van PAY. of er al is terugbetaald voordat je het opnieuw probeert.",
       "PAYMENTS_UNAVAILABLE": "Er is geen betaalprovider ingesteld, dus terugbetalen kan nu niet."
     },
     "shop": {
@@ -6138,9 +6160,14 @@
         "paynl": "PAY."
       },
       "noProvider": "Er is geen betaalprovider ingesteld.",
+      "salesLocation": "PAY.-verkooplocatie: {code} (ingesteld door Guestit)",
+      "salesLocationDefault": "PAY.-verkooplocatie: de standaardlocatie van Guestit",
+      "salesLocationNone": "Nog geen PAY.-verkooplocatie ingesteld.",
       "simulatedNote": "Testomgeving: gasten kunnen alles doorlopen, maar er wordt niet echt betaald.",
+      "testModeNote": "Testmodus van PAY.: betalingen gaan naar de testomgeving van PAY., er wordt geen echt geld afgeschreven.",
       "unavailable": {
         "noProvider": "De webshop kan nog niet open: er is geen betaalprovider ingesteld. Neem contact op met Guestit.",
+        "noSalesLocation": "De webshop kan nog niet open: er is nog geen PAY.-verkooplocatie voor deze vestiging ingesteld. Neem contact op met Guestit.",
         "other": "De webshop kan nog niet open: online betalen is nog niet vrijgegeven. Je kunt hem alvast aanzetten; gasten zien hem zodra betalen kan."
       },
       "link": "Link naar de webshop",

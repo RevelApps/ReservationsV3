@@ -1277,10 +1277,16 @@ carry `organisation_id` and row-level security.
   `terms_extra` (migration `20270101020000_gift_card_shop_terms.sql`, DR-174 e): the location's
   own terms text, shown after the terms generated from the products; null or 1–2000 characters
   (check `gift_card_shop_terms_extra_check`); the generated part is not stored.
+  `paynl_service_id` (migration `20270101030000_gift_card_shop_paynl_service.sql`, DR-171 j): the
+  location's own PAY. sales location `SL-1234-5678` (check `gift_card_shop_paynl_service_check`),
+  null = the platform's default `PAYNL_SERVICE_ID`; set only by a Guestit Admin through the
+  console (it routes money; the restaurant's switch never writes it), version-checked on the
+  row. An identifier, not a secret: no PAY. token or secret is stored per location.
   `gift_card_order` — a guest's order: `product_id`, `kind`, `product_name`, `amount_cents`
   (computed by the server from the product), `currency`, buyer name and e-mail, recipient,
   message, `language`, `provider` (`simulated | paynl`), `provider_order_id` (unique per
-  provider) and `provider_payment_id` (PAY.'s second reference), `status`
+  provider) and `provider_payment_id` (PAY.'s `orderId`, also the id sent to PAY.'s refund API,
+  DR-171 j), `status`
   (`open | paid | issued | cancelled | expired | failed | refunded`), `gift_card_id` (unique; set
   exactly when issued or refunded, by a check), `return_token_hash` (SHA-256 of the return
   page's token, unique) and `return_token_sealed` (AES-256-GCM under `ENCRYPTION_KEY`, bound to

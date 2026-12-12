@@ -4442,8 +4442,26 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Refunds a card bought online (giftcard.adjust): only an active, unused card (balance equal to its value, no redemption, not reserved for a booking) of a paid order, within the withdrawal period of 14 days from the purchase, at the location that sold it. The refund is asked from the provider; on success the card is cancelled (its balance written off) and the order set `refunded` in one transaction. When the provider cannot refund through the API, nothing changes: 409 GIFT_CARD_REFUND_UNAVAILABLE — refund in the provider’s admin, then cancel the card. Audited gift_card.refund. */
+        /** Refunds a card bought online (giftcard.adjust): only an active, unused card (balance equal to its value, no redemption, not reserved for a booking) of a paid order, within the withdrawal period of 14 days from the purchase, at the location that sold it. The refund is asked from the provider; on success the card is cancelled (its balance written off) and the order set `refunded` in one transaction. When the provider cannot refund through the API, nothing changes: 409 GIFT_CARD_REFUND_UNAVAILABLE — refund in the provider’s admin, then cancel the card. PAY. is refunded through its refund API with the PAY. order id stored at checkout (DR-171 j); when PAY. asks to wait (PAY-3000, or 429), nothing changes: 409 GIFT_CARD_REFUND_RETRY_LATER. Audited gift_card.refund. */
         post: operations["refundGiftCard"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/locations/{locationId}/payment-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A location’s PAY. sales location (SL code; null = the platform’s default PAYNL_SERVICE_ID), with the configured provider and test mode (trial.convert on a Guestit role; DR-171 j). */
+        get: operations["getLocationPaymentSettings"];
+        /** Sets or clears a location’s own PAY. sales location `SL-1234-5678` (trial.convert on a Guestit role, step-up), version-checked on the location’s shop row (0 = never saved). The restaurant cannot change it. Audited gift_card_shop.paynl_service_id with the code before and after. */
+        put: operations["updateLocationPaymentSettings"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -13080,6 +13098,9 @@ export interface components {
             simulated: boolean;
             shopUrl: string | null;
             termsExtra: string | null;
+            paynlServiceId: string | null;
+            paynlUsesDefault: boolean;
+            testMode: boolean;
         };
         UpdateGiftCardShopRequest: {
             enabled: boolean;
@@ -13092,6 +13113,21 @@ export interface components {
         };
         PaymentExchangeBody: {
             [key: string]: unknown;
+        };
+        LocationPaymentSettings: {
+            /** Format: uuid */
+            organisationId: string;
+            /** Format: uuid */
+            locationId: string;
+            provider: ("simulated" | "paynl") | null;
+            paynlServiceId: string | null;
+            defaultServiceId: boolean;
+            testMode: boolean;
+            version: number;
+        };
+        UpdateLocationPaymentSettingsRequest: {
+            paynlServiceId: string | null;
+            version: number;
         };
     };
     responses: never;
@@ -37482,7 +37518,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description STALE_VERSION, GIFT_CARD_NOT_ONLINE (not bought online, or sold at another location), GIFT_CARD_NOT_ACTIVE, GIFT_CARD_REFUND_USED (redeemed or reserved), GIFT_CARD_REFUND_PERIOD_OVER, GIFT_CARD_REFUND_UNAVAILABLE (refund in the provider’s admin, then cancel the card), IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS */
+            /** @description STALE_VERSION, GIFT_CARD_NOT_ONLINE (not bought online, or sold at another location), GIFT_CARD_NOT_ACTIVE, GIFT_CARD_REFUND_USED (redeemed or reserved), GIFT_CARD_REFUND_PERIOD_OVER, GIFT_CARD_REFUND_UNAVAILABLE (refund in the provider’s admin, then cancel the card), GIFT_CARD_REFUND_RETRY_LATER (the provider asks to wait; try again in a few minutes), IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS */
             409: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
@@ -37502,7 +37538,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description The provider refused or failed the refund (GIFT_CARD_REFUND_FAILED); nothing changed */
+            /** @description The provider refused the refund or could not be reached (GIFT_CARD_REFUND_FAILED); nothing changed here — check the provider’s admin before trying again */
             502: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
@@ -37514,6 +37550,151 @@ export interface operations {
             };
             /** @description No payment provider is configured (PAYMENTS_UNAVAILABLE) */
             503: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    getLocationPaymentSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                locationId: components["parameters"]["LocationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The payment routing */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LocationPaymentSettings"];
+                };
+            };
+            /** @description No valid session (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description A Guestit role without trial.convert (FORBIDDEN) */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description No Guestit role, or an unknown location (NOT_FOUND) */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    updateLocationPaymentSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every mutation (400 IDEMPOTENCY_KEY_REQUIRED without it). Since block B15 the first successful answer is stored for 24 hours per caller and key and replayed (header Idempotent-Replayed: true); the same key with another request is 409 IDEMPOTENCY_MISMATCH, a repeat while the first runs 409 IDEMPOTENCY_IN_PROGRESS. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /** @description CSRF token of the session (from the last SessionResponse or the __Host-guestit_csrf cookie). 403 CSRF_INVALID without it. */
+                "X-CSRF-Token": components["parameters"]["CsrfToken"];
+            };
+            path: {
+                locationId: components["parameters"]["LocationId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateLocationPaymentSettingsRequest"];
+            };
+        };
+        responses: {
+            /** @description The payment routing */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LocationPaymentSettings"];
+                };
+            };
+            /** @description Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED) */
+            400: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description No valid session (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description FORBIDDEN, STEP_UP_REQUIRED or CSRF_INVALID */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description No Guestit role, or an unknown location (NOT_FOUND) */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description STALE_VERSION, IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS */
+            409: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description VALIDATION_FAILED (paynlServiceId is not SL-1234-5678) */
+            422: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
                     [name: string]: unknown;

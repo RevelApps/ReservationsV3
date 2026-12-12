@@ -4603,7 +4603,8 @@
       "pos": "POS connections",
       "support": "Support access",
       "workspace": "To the workspace",
-      "sms": "SMS usage"
+      "sms": "SMS usage",
+      "payments": "Payments"
     },
     "orgs": {
       "title": "Organisations",
@@ -4803,6 +4804,26 @@
         "POS_CONNECTION_EXISTS": "This location already has a connection with this provider.",
         "POS_CONNECTION_REMOVED": "This connection has already been removed."
       }
+    },
+    "payments": {
+      "title": "Payments",
+      "sub": "Each location’s PAY. sales location (SL code): where the online shop’s money comes in.",
+      "unconfirmed": "Not yet confirmed by PAY.: whether the partner token may create orders on a sub-merchant’s sales location. Without its own SL code a location uses the default one.",
+      "noAccess": "You have no access to the payment settings.",
+      "salesLocation": "PAY. sales location",
+      "salesLocationMeta": "Every change asks for your password and is recorded.",
+      "providerPaynl": "Payment provider: PAY.",
+      "providerSimulated": "Payment provider: test provider (never takes money)",
+      "providerNone": "No payment provider is configured.",
+      "defaultSet": "Without its own code this location uses the default sales location.",
+      "defaultNone": "There is no default sales location: without its own code this location cannot sell online.",
+      "testMode": "PAY. test mode is on: no real money is taken.",
+      "code": "SL code",
+      "codeInvalid": "Use the form SL-1234-5678.",
+      "clear": "Remove own code",
+      "save": "Save",
+      "saved": "The sales location has been saved.",
+      "stale": "Someone else just changed this. Reload and try again."
     },
     "trial": {
       "title": "Trials",
@@ -6121,7 +6142,8 @@
       "GIFT_CARD_REFUND_USED": "This card has already been used or is reserved for a booking. It can no longer be refunded.",
       "GIFT_CARD_REFUND_PERIOD_OVER": "The withdrawal period after the purchase has ended. It can no longer be refunded through Guestit.",
       "GIFT_CARD_REFUND_UNAVAILABLE": "The payment provider cannot refund this automatically. Refund the amount in the PAY. admin, then cancel the card below.",
-      "GIFT_CARD_REFUND_FAILED": "The payment provider refused the refund. Nothing changed; please try again later.",
+      "GIFT_CARD_REFUND_RETRY_LATER": "PAY. asks to wait a moment before this refund. Nothing changed; please try again in a few minutes.",
+      "GIFT_CARD_REFUND_FAILED": "The payment provider refused the refund or could not be reached. Nothing changed here; check the PAY. admin for a refund before you try again.",
       "PAYMENTS_UNAVAILABLE": "No payment provider is configured, so a refund is not possible now."
     },
     "shop": {
@@ -6138,9 +6160,14 @@
         "paynl": "PAY."
       },
       "noProvider": "No payment provider is configured.",
+      "salesLocation": "PAY. sales location: {code} (set by Guestit)",
+      "salesLocationDefault": "PAY. sales location: Guestit’s default location",
+      "salesLocationNone": "No PAY. sales location set yet.",
       "simulatedNote": "Test environment: guests can go through everything, but no real payment is taken.",
+      "testModeNote": "PAY. test mode: payments go to PAY.’s test environment, no real money is taken.",
       "unavailable": {
         "noProvider": "The shop cannot open yet: no payment provider is configured. Please contact Guestit.",
+        "noSalesLocation": "The shop cannot open yet: no PAY. sales location has been set for this location. Please contact Guestit.",
         "other": "The shop cannot open yet: online payments have not been released. You can switch it on already; guests see it as soon as payments are possible."
       },
       "link": "Link to the online shop",

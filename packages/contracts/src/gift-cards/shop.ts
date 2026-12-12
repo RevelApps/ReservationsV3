@@ -44,6 +44,14 @@ export type PublicGiftCardOrderStatus = z.infer<typeof PublicGiftCardOrderStatus
 export const PaymentProviderName = z.enum(['simulated', 'paynl']);
 export type PaymentProviderName = z.infer<typeof PaymentProviderName>;
 
+/**
+ * A PAY. sales location code (DR-171 j): each restaurant is a sub-merchant of
+ * the platform's PAY. partner account with its own sales location. An
+ * identifier, not a secret.
+ */
+export const PAYNL_SERVICE_ID_PATTERN = /^SL-\d{4}-\d{4}$/;
+export const PayNlServiceId = z.string().regex(PAYNL_SERVICE_ID_PATTERN);
+
 const Cents = z.int().min(1).max(GIFT_CARD_LIMITS.maxCents);
 const PersonName = z.string().trim().min(1).max(120);
 
@@ -159,6 +167,16 @@ export const GiftCardShopSettings = z.object({
   shopUrl: z.string().nullable(),
   /** The location's own text after the generated terms (DR-174 e); null = none. */
   termsExtra: TermsExtra,
+  /**
+   * The location's own PAY. sales location (DR-171 j), read-only here: only a
+   * Guestit Admin sets it (`PUT /admin/locations/{locationId}/payment-settings`).
+   * null = none of its own.
+   */
+  paynlServiceId: PayNlServiceId.nullable(),
+  /** PAY. without an own sales location uses the platform's default one (`PAYNL_SERVICE_ID`). */
+  paynlUsesDefault: z.boolean(),
+  /** PAY.'s test mode (`PAYNL_TEST_MODE`, never in production): orders go to PAY.'s sandbox, no real money. */
+  testMode: z.boolean(),
 });
 export type GiftCardShopSettings = z.infer<typeof GiftCardShopSettings>;
 
@@ -184,6 +202,33 @@ export const RefundGiftCardRequest = z.strictObject({
   version: z.int().min(1),
 });
 export type RefundGiftCardRequest = z.infer<typeof RefundGiftCardRequest>;
+
+/**
+ * Guestit Admin (DR-171 j): a location's payment routing. `paynlServiceId` is
+ * the location's own PAY. sales location (null = the platform's default,
+ * `defaultServiceId`); it decides where a guest's money goes, so only a
+ * platform role with `trial.convert` reads and sets it. `version: 0` = the
+ * location's shop row was never saved.
+ */
+export const LocationPaymentSettings = z.object({
+  organisationId: z.uuid(),
+  locationId: z.uuid(),
+  provider: PaymentProviderName.nullable(),
+  paynlServiceId: PayNlServiceId.nullable(),
+  /** The platform's default sales location is configured (`PAYNL_SERVICE_ID`). */
+  defaultServiceId: z.boolean(),
+  testMode: z.boolean(),
+  version: z.int().min(0),
+});
+export type LocationPaymentSettings = z.infer<typeof LocationPaymentSettings>;
+
+export const UpdateLocationPaymentSettingsRequest = z.strictObject({
+  /** `SL-1234-5678`, or null to use the platform's default again. */
+  paynlServiceId: PayNlServiceId.nullable(),
+  /** The version read; 0 when the location's shop row was never saved. */
+  version: z.int().min(0),
+});
+export type UpdateLocationPaymentSettingsRequest = z.infer<typeof UpdateLocationPaymentSettingsRequest>;
 
 /**
  * What PAY. posts to the exchange URL. Only an order id is read from it (any

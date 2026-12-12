@@ -724,6 +724,9 @@ describe('the online shop: switch and refund (FEAT-025 P2; ADR 0020, Proposed)',
     simulated: true,
     shopUrl: 'https://book.example.test/shop/noord-utrecht-pub',
     termsExtra: null,
+    paynlServiceId: null,
+    paynlUsesDefault: false,
+    testMode: false,
     ...overrides,
   });
   const online = detail({ paymentMethod: 'online', balanceCents: 5000, entries: detail().entries.slice(0, 1) });
@@ -803,6 +806,47 @@ describe('the online shop: switch and refund (FEAT-025 P2; ADR 0020, Proposed)',
     expect(card.getByText('De link verschijnt zodra het publieke adres is ingesteld.')).toBeVisible();
   });
 
+  it('PAY.: shows the location’s sales location read-only and the test-mode note (DR-171 j)', async () => {
+    setup({
+      [`GET ${SHOP}`]: () =>
+        ok(settings({ provider: 'paynl', simulated: false, paynlServiceId: 'SL-2750-4193', testMode: true })),
+    });
+    renderApp(`/l/${LOC_A}/settings/gcards`);
+    const card = within(await screen.findByTestId('gc-webshop'));
+    expect(await card.findByTestId('gc-webshop-sales-location')).toHaveTextContent(
+      'PAY.-verkooplocatie: SL-2750-4193 (ingesteld door Guestit)',
+    );
+    expect(card.getByTestId('gc-webshop-test-mode')).toHaveTextContent('Testmodus van PAY.');
+    // Read-only: no field to change it.
+    expect(card.queryByLabelText(/SL-code/)).toBeNull();
+    expect(card.queryByRole('textbox', { name: /verkooplocatie/i })).toBeNull();
+  });
+
+  it('PAY. without an own or default sales location explains why the shop cannot open', async () => {
+    setup({
+      [`GET ${SHOP}`]: () =>
+        ok(settings({ available: false, provider: 'paynl', simulated: false, paynlServiceId: null })),
+    });
+    renderApp(`/l/${LOC_A}/settings/gcards`);
+    const card = within(await screen.findByTestId('gc-webshop'));
+    expect(await card.findByTestId('gc-webshop-sales-location')).toHaveTextContent(
+      'Nog geen PAY.-verkooplocatie ingesteld.',
+    );
+    expect(card.getByText(/er is nog geen PAY\.-verkooplocatie voor deze vestiging ingesteld/)).toBeVisible();
+    expect(card.queryByTestId('gc-webshop-test-mode')).toBeNull();
+  });
+
+  it('PAY. on the default sales location says so', async () => {
+    setup({
+      [`GET ${SHOP}`]: () => ok(settings({ provider: 'paynl', simulated: false, paynlUsesDefault: true })),
+    });
+    renderApp(`/l/${LOC_A}/settings/gcards`);
+    const card = within(await screen.findByTestId('gc-webshop'));
+    expect(await card.findByTestId('gc-webshop-sales-location')).toHaveTextContent(
+      'PAY.-verkooplocatie: de standaardlocatie van Guestit',
+    );
+  });
+
   it('a card bought online reads "Online betaald" and is refunded with a reason, the version and a key', async () => {
     const api = setup({
       [`GET ${BASE}/gift-cards/${CARD_ID}`]: () => ok(online),
@@ -842,7 +886,12 @@ describe('the online shop: switch and refund (FEAT-025 P2; ADR 0020, Proposed)',
     ['GIFT_CARD_REFUND_PERIOD_OVER', 409, 'De bedenktijd na de aankoop is voorbij.'],
     ['GIFT_CARD_REFUND_USED', 409, 'Deze bon is al gebruikt of gereserveerd voor een boeking.'],
     ['GIFT_CARD_NOT_ONLINE', 409, 'Deze bon is niet online gekocht'],
-    ['GIFT_CARD_REFUND_FAILED', 502, 'De betaalprovider weigerde de terugbetaling.'],
+    [
+      'GIFT_CARD_REFUND_FAILED',
+      502,
+      'De betaalprovider weigerde de terugbetaling of was niet bereikbaar. Er is hier niets veranderd; kijk in de beheeromgeving van PAY.',
+    ],
+    ['GIFT_CARD_REFUND_RETRY_LATER', 409, 'PAY. vraagt om even te wachten met deze terugbetaling.'],
     ['PAYMENTS_UNAVAILABLE', 503, 'Er is geen betaalprovider ingesteld'],
   ])('explains %s in words', async (code, status, text) => {
     setup({

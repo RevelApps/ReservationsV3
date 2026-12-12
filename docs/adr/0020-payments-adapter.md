@@ -30,7 +30,8 @@ PAY. (connect.pay.nl), as read on developer.pay.nl on 2026-12-11:
   documentation does not describe how that call is signed. Historically PAY.
   stops retrying when the answer body starts with `TRUE`.
 - A refund endpoint for these orders is not described in a way we could rely
-  on.
+  on. *Superseded 2026-12-12 (DR-171 j):* PAY. documents Transaction:Refund,
+  see "PAY. refunds, sales locations and test mode" below.
 
 ## Decision
 Decision B19 is lifted **for the sale of gift cards and packages only**, behind an
@@ -59,8 +60,10 @@ adapter and a production switch:
    provider still issues the card (the provider is the source of truth for the
    money).
 4. **Off until accepted.** Guests can buy only when every switch is on: this
-   ADR accepted, `PAYMENTS_PROVIDER=paynl` with `PAYNL_SERVICE_ID` and
-   `PAYNL_SECRET`, `GIFT_CARD_SHOP_LIVE=true` (production), the location's own
+   ADR accepted, `PAYMENTS_PROVIDER=paynl` with `PAYNL_TOKEN_CODE` and
+   `PAYNL_API_TOKEN` and a sales location for the location (its own, or the
+   default `PAYNL_SERVICE_ID`; DR-171 j), `PAYNL_TEST_MODE` not `true`,
+   `GIFT_CARD_SHOP_LIVE=true` (production), the location's own
    shop switch (`gift_card_shop.enabled`), the gift card code key and
    `ENCRYPTION_KEY`, and a restaurant that takes online sales. The simulated
    provider is refused when `NODE_ENV=production` (by the configuration and by
@@ -69,10 +72,13 @@ adapter and a production switch:
    (`giftcard.adjust`) on an unused, active card of a paid order of their own
    location. The provider's refund is asked while the card and the order are
    locked; on success the card is cancelled through the existing cancel ledger
-   path and the order set `refunded`, in the same transaction. **The PAY.
-   adapter answers "not available"** (no reliable refund endpoint was found):
-   nothing changes, the screen explains `GIFT_CARD_REFUND_UNAVAILABLE` — refund
-   in the PAY. admin, then cancel the card. Nothing is guessed.
+   path and the order set `refunded`, in the same transaction. *Until
+   2026-12-12 the PAY. adapter answered "not available"; since DR-171 j it
+   calls PAY.'s refund API (below).* `GIFT_CARD_REFUND_UNAVAILABLE` remains for
+   an order that cannot be refunded through the API (the order was paid
+   through another provider than the configured one, or no PAY. `orderId` was
+   stored): refund in the PAY. admin, then cancel the card. With no provider
+   configured at all the answer stays `503 PAYMENTS_UNAVAILABLE`.
 6. **Card data never touches Guestit**: the guest pays on the provider's page.
    No card number, IBAN or provider token is stored; only the provider's order
    ids, the amount, the status and timestamps. The return-page token is
@@ -89,6 +95,53 @@ Mapped by reading, **not confirmed against a live order**: 85 `VERIFY` and 95
 stays open: it neither issues nor closes an order, and the order's own expiry
 ends it.
 
+### PAY. refunds, sales locations and test mode (2026-12-12, DR-171 j)
+Read on developer.pay.nl on 2026-12-12; the product owner's PAY. account is a
+partner (alliance) account, each restaurant a sub-merchant with its own sales
+location (DR-174 g).
+
+- **Authentication** is the platform's partner API token for every call: the
+  token code `PAYNL_TOKEN_CODE` (`AT-…`) as Basic user and `PAYNL_API_TOKEN` as
+  password. PAY. lists the AT code and token for "transaction operations"; its
+  Order:Create description says `serviceId` is "required when authenticating
+  with Merchant API Tokens (AT-code + Token)". The sales location secret
+  (`PAYNL_SECRET`) is no longer used.
+- **A sales location per restaurant:** `gift_card_shop.paynl_service_id`
+  (`SL-1234-5678`, migration `20270101030000_gift_card_shop_paynl_service`).
+  Order:Create sends the location's own code as `serviceId`, else the
+  platform's default `PAYNL_SERVICE_ID`; a location with neither cannot open
+  its shop. The code decides where guests' money goes, so only a Guestit Admin
+  sets it (`PUT /admin/locations/{locationId}/payment-settings`,
+  `trial.convert` on a platform role, step-up, version-checked, audited); the
+  restaurant sees it read-only (threat T29).
+- **Not confirmed with PAY.:** whether the partner token may create orders on a
+  sub-merchant's sales location. **Fallback if it may not:** a token per
+  restaurant, which would need encrypted secret storage per location (sealed
+  under a key of its own, never answered, rotation and audit) — not built.
+  Until PAY. confirms, the default `PAYNL_SERVICE_ID` path is the one known to
+  work for the platform's own sales location.
+- **Refund:** `PATCH https://rest.pay.nl/v2/transactions/{transactionId}/refund`,
+  body `amount {value (cents), currency}` and `description`; PAY. says "You can
+  use the EX code or the order ID". The adapter sends the `orderId` from
+  Order:Create, already stored as `provider_payment_id` (no migration needed);
+  without it the answer is `not_available`. 2xx → refunded (PAY.'s
+  `amountRefunded` is recorded in the audit row when given); `PAY-3000`
+  ("Refund too fast") or 429 → `409 GIFT_CARD_REFUND_RETRY_LATER`, nothing
+  changed; another 4xx → `502 GIFT_CARD_REFUND_FAILED` with only the `PAY-…`
+  code or the HTTP status in the log; 5xx or no answer → the same 502, the
+  outcome unknown, so staff check the PAY. admin before trying again. **Not
+  confirmed:** that the refund API accepts the connect `orderId` (rather than
+  only the EX code); the sandbox check answers it.
+- **Test mode:** `PAYNL_TEST_MODE=true` adds `integration: { test: true }` to
+  every Order:Create (PAY.'s sandbox: the sandbox screen asks the sales
+  location's secret and lets you choose *Paid*; exchange calls are sent);
+  refused when `NODE_ENV=production`, like the simulated provider. How to run
+  the check: [PAYNL-SANDBOX.md](../integrations/PAYNL-SANDBOX.md).
+- **Kept risk:** the refund is still asked inside the database transaction.
+  If PAY. refunds and the commit then fails, the money is back but the card is
+  still active; staff see the card unchanged and cancel it by hand (the
+  warning is in the log). This can now happen with PAY.
+
 ## Alternatives considered
 | Alternative | Why not chosen |
 |---|---|
@@ -96,7 +149,9 @@ ends it.
 | Trust the exchange payload's status | The signing scheme is not documented publicly; re-reading the status costs one call and removes the forgery risk |
 | A provider SDK as dependency | Not needed for two calls over HTTPS; every dependency needs approval |
 | Issue the card at checkout and cancel it if unpaid | A code would exist before payment; issuing on payment keeps the ledger clean |
-| Call PAY.'s older refund API from the adapter | Not documented for these orders in a way we could verify; a wrong call could refund twice or not at all. Revisit with the merchant account |
+| Call PAY.'s older refund API from the adapter | Not documented for these orders in a way we could verify; a wrong call could refund twice or not at all. *Revisited 2026-12-12: PAY.'s documented Transaction:Refund (rest.pay.nl v2) is now used (DR-171 j)* |
+| A PAY. token per restaurant, stored by Guestit | Needs encrypted per-location secret storage and rotation; the partner token covers it if PAY. confirms sub-merchant orders. Kept as the fallback (DR-171 j) |
+| Let the restaurant (`giftcard.manage`) set its own sales location | The code routes money; a restaurant account could send sales elsewhere. Only a Guestit Admin sets it (threat T29) |
 | The shop switch as a column on the location or a product | A location row has no gift card settings; a product is the wrong level. A small `gift_card_shop` table, one row per location (no row = off) |
 
 ## Consequences
@@ -106,13 +161,13 @@ ready for deposits later (the post-launch item of decision B19) and for a second
 account, keys and a reachable exchange address per environment; the VAT on
 packages (O4), the Guestit fee (DR-164) and orders on each restaurant's own
 PAY. sales location under the partner account (DR-174 g; the restaurant bears
-the €0.29 transaction cost, and PAY.'s refund API is the next step) are
+the €0.29 transaction cost; PAY.'s refund API is used since DR-171 j) are
 still open and must be settled before the first live sale (the VAT on gift
 cards was answered in DR-174 d: none at the sale, VAT at redemption). The provider's refund is asked inside the
 database transaction: if the refund succeeds and the commit then fails, the
 money is back but the card is still active — staff see the card unchanged and
-cancel it by hand (logged). With PAY. this cannot happen yet, because its
-adapter refunds nothing. The simulated provider keeps its outcomes in memory:
+cancel it by hand (logged). Since DR-171 j the PAY. adapter refunds for real,
+so this can now happen with PAY. The simulated provider keeps its outcomes in memory:
 after a restart an unfinished simulated order stays open until it expires.
 **What this blocks or enforces:** no live sale before this ADR is accepted and
 the production switch is set; the simulated provider can never run in

@@ -119,6 +119,13 @@ read with `giftcard.read` and changed with `giftcard.manage`; refunding a card
 bought online is `giftcard.adjust` (like a cancellation). No new permission. The
 public shop routes and the payment provider's exchange call need no session;
 they are scoped by the booking page's slug or by the order the provider names.
+*Since FEAT-025 PAY. sales locations (register DR-171 j; threat T29):* a
+location's own PAY. sales location (`SL-…`) decides where guests' money goes,
+so it is **not** part of the restaurant's `giftcard.manage`: it is read and set
+only on the platform route `GET · PUT /admin/locations/:l/payment-settings` with
+`trial.convert` (only `platform_admin`), the write with step-up, version-checked
+and audited. Support gets `403`, a restaurant role `404`; the restaurant's
+Webshop card shows the code read-only, and its own PUT cannot carry it.
 
 *Since FEAT-025 (register DR-164):* gift cards and packages. `giftcard.read`
 shows the sold cards, their balance and ledger; `giftcard.sell` records a sale

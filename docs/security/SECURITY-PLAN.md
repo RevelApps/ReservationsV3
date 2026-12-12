@@ -63,11 +63,15 @@ See `AUTHORIZATION-MATRIX.md`: capability-based, server-side, scope per role,
   amount is computed by the server. The provider's exchange call
   (`POST /public/payments/paynl/exchange`) is treated as a hint: only an order
   id is read, the status is asked from the provider, and the answer is the same
-  for every call. The card is issued once under a row lock. `PAYNL_SECRET`
-  comes from the secret store and is never logged or answered; provider errors
-  are logged without bodies. The simulated provider is refused in production,
-  and guests can buy in production only with `GIFT_CARD_SHOP_LIVE=true`.
-  Threat T28.
+  for every call. The card is issued once under a row lock. `PAYNL_API_TOKEN`
+  (the partner token, DR-171 j) comes from the secret store and is never
+  logged or answered; provider errors are logged without bodies (a refund
+  refusal keeps only PAY.'s `PAY-…` code or the HTTP status). The simulated
+  provider and PAY.'s test mode are refused in production, and guests can buy
+  in production only with `GIFT_CARD_SHOP_LIVE=true`. A location's PAY. sales
+  location decides where its money goes: only a Guestit Admin with
+  `trial.convert` sets it (step-up, version-checked, audited). Threats T28,
+  T29.
 
 ## Injection and output
 - Parameterised queries or an ORM only; no string concatenation.

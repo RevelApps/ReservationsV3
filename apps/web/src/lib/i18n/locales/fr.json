@@ -4603,7 +4603,8 @@
       "pos": "Connexions POS",
       "support": "Accès support",
       "workspace": "Vers l’espace de travail",
-      "sms": "Utilisation des SMS"
+      "sms": "Utilisation des SMS",
+      "payments": "Paiements"
     },
     "orgs": {
       "title": "Organisations",
@@ -4803,6 +4804,26 @@
         "POS_CONNECTION_EXISTS": "Cet établissement a déjà une connexion avec ce fournisseur.",
         "POS_CONNECTION_REMOVED": "Cette connexion a déjà été supprimée."
       }
+    },
+    "payments": {
+      "title": "Paiements",
+      "sub": "Le point de vente PAY. (code SL) de chaque établissement : c’est là qu’arrive l’argent de la boutique en ligne.",
+      "unconfirmed": "Pas encore confirmé par PAY. : si le jeton partenaire peut créer des commandes sur le point de vente d’un sous-marchand. Sans code SL propre, un établissement utilise le point de vente par défaut.",
+      "noAccess": "Vous n’avez pas accès aux réglages de paiement.",
+      "salesLocation": "Point de vente PAY.",
+      "salesLocationMeta": "Chaque modification demande votre mot de passe et est enregistrée.",
+      "providerPaynl": "Prestataire de paiement : PAY.",
+      "providerSimulated": "Prestataire de paiement : prestataire de test (ne prélève jamais d’argent)",
+      "providerNone": "Aucun prestataire de paiement n’est configuré.",
+      "defaultSet": "Sans code propre, cet établissement utilise le point de vente par défaut.",
+      "defaultNone": "Il n’y a pas de point de vente par défaut : sans code propre, cet établissement ne peut pas vendre en ligne.",
+      "testMode": "Le mode test de PAY. est activé : aucun argent réel n’est prélevé.",
+      "code": "Code SL",
+      "codeInvalid": "Utilisez la forme SL-1234-5678.",
+      "clear": "Supprimer le code propre",
+      "save": "Enregistrer",
+      "saved": "Le point de vente a été enregistré.",
+      "stale": "Quelqu’un d’autre vient de modifier ceci. Rechargez et réessayez."
     },
     "trial": {
       "title": "Périodes d'essai",
@@ -6121,7 +6142,8 @@
       "GIFT_CARD_REFUND_USED": "Ce bon a déjà été utilisé ou est réservé pour une réservation. Il ne peut plus être remboursé.",
       "GIFT_CARD_REFUND_PERIOD_OVER": "Le délai de rétractation après l’achat est écoulé. Le remboursement via Guestit n’est plus possible.",
       "GIFT_CARD_REFUND_UNAVAILABLE": "Le prestataire de paiement ne peut pas rembourser automatiquement. Remboursez le montant dans l’espace d’administration de PAY., puis annulez le bon ci-dessous.",
-      "GIFT_CARD_REFUND_FAILED": "Le prestataire de paiement a refusé le remboursement. Rien n’a changé ; réessayez plus tard.",
+      "GIFT_CARD_REFUND_RETRY_LATER": "PAY. demande d’attendre un peu avant ce remboursement. Rien n’a changé ; réessayez dans quelques minutes.",
+      "GIFT_CARD_REFUND_FAILED": "Le prestataire de paiement a refusé le remboursement ou n’était pas joignable. Rien n’a changé ici ; vérifiez dans l’espace d’administration de PAY. si le remboursement a déjà eu lieu avant de réessayer.",
       "PAYMENTS_UNAVAILABLE": "Aucun prestataire de paiement n’est configuré : le remboursement n’est pas possible pour le moment."
     },
     "shop": {
@@ -6138,9 +6160,14 @@
         "paynl": "PAY."
       },
       "noProvider": "Aucun prestataire de paiement n’est configuré.",
+      "salesLocation": "Point de vente PAY. : {code} (défini par Guestit)",
+      "salesLocationDefault": "Point de vente PAY. : le point de vente par défaut de Guestit",
+      "salesLocationNone": "Aucun point de vente PAY. défini pour l’instant.",
       "simulatedNote": "Environnement de test : les clients peuvent tout parcourir, mais aucun paiement réel n’est effectué.",
+      "testModeNote": "Mode test de PAY. : les paiements vont vers l’environnement de test de PAY., aucun argent réel n’est prélevé.",
       "unavailable": {
         "noProvider": "La boutique ne peut pas encore ouvrir : aucun prestataire de paiement n’est configuré. Contactez Guestit.",
+        "noSalesLocation": "La boutique ne peut pas encore ouvrir : aucun point de vente PAY. n’est défini pour cet établissement. Contactez Guestit.",
         "other": "La boutique ne peut pas encore ouvrir : le paiement en ligne n’est pas encore autorisé. Vous pouvez déjà l’activer ; les clients la verront dès que les paiements seront possibles."
       },
       "link": "Lien vers la boutique en ligne",

@@ -89,6 +89,14 @@ export function AdminLayout() {
                 </NavLink>
               </li>
             ) : null}
+            {rights.convert ? (
+              <li>
+                <NavLink className="gnav-item" to="/admin/payments">
+                  <Icon name="receipt" />
+                  <span className="lbl">{t('admin.nav.payments')}</span>
+                </NavLink>
+              </li>
+            ) : null}
             {rights.access || rights.manage ? (
               <li>
                 <NavLink className="gnav-item" to="/admin/support">

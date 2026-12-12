@@ -360,6 +360,7 @@ import {
   CreateGiftCardOrderRequest,
   GiftCardCheckout,
   GiftCardShopSettings,
+  LocationPaymentSettings,
   PaymentExchangeBody,
   PublicGiftCardOrder,
   PublicShop,
@@ -367,6 +368,7 @@ import {
   ShopProduct,
   SimulateGiftCardPaymentRequest,
   UpdateGiftCardShopRequest,
+  UpdateLocationPaymentSettingsRequest,
 } from '../gift-cards/shop.ts';
 import { SetupStep, SetupSteps } from '../settings/setup.ts';
 import { ManageReview, ReplyReviewRequest, Review, ReviewList, SubmitReviewRequest } from '../guests/reviews.ts';
@@ -6385,6 +6387,8 @@ function registerGiftCardShop(registry: OpenAPIRegistry): void {
     UpdateGiftCardShopRequest,
     RefundGiftCardRequest,
     PaymentExchangeBody,
+    LocationPaymentSettings,
+    UpdateLocationPaymentSettingsRequest,
   })) {
     registry.registerComponent('schemas', name, component(schema));
   }
@@ -6566,7 +6570,9 @@ function registerGiftCardShop(registry: OpenAPIRegistry): void {
       'from the purchase, at the location that sold it. The refund is asked from the provider; on success the ' +
       'card is cancelled (its balance written off) and the order set `refunded` in one transaction. When the ' +
       'provider cannot refund through the API, nothing changes: 409 GIFT_CARD_REFUND_UNAVAILABLE — refund in ' +
-      'the provider’s admin, then cancel the card. Audited gift_card.refund.',
+      'the provider’s admin, then cancel the card. PAY. is refunded through its refund API with the PAY. order ' +
+      'id stored at checkout (DR-171 j); when PAY. asks to wait (PAY-3000, or 429), nothing changes: 409 ' +
+      'GIFT_CARD_REFUND_RETRY_LATER. Audited gift_card.refund.',
     security,
     parameters: params('OrgId', 'LocationId', 'GiftCardId', 'IdempotencyKey', 'CsrfToken'),
     request: { body: { required: true, content: json('RefundGiftCardRequest') } as never },
@@ -6576,10 +6582,58 @@ function registerGiftCardShop(registry: OpenAPIRegistry): void {
       409: err(
         'STALE_VERSION, GIFT_CARD_NOT_ONLINE (not bought online, or sold at another location), GIFT_CARD_NOT_ACTIVE, ' +
           'GIFT_CARD_REFUND_USED (redeemed or reserved), GIFT_CARD_REFUND_PERIOD_OVER, GIFT_CARD_REFUND_UNAVAILABLE ' +
-          '(refund in the provider’s admin, then cancel the card), IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS',
+          '(refund in the provider’s admin, then cancel the card), GIFT_CARD_REFUND_RETRY_LATER (the provider asks ' +
+          'to wait; try again in a few minutes), IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS',
       ),
-      502: err('The provider refused or failed the refund (GIFT_CARD_REFUND_FAILED); nothing changed'),
+      502: err(
+        'The provider refused the refund or could not be reached (GIFT_CARD_REFUND_FAILED); nothing changed here — ' +
+          'check the provider’s admin before trying again',
+      ),
       503: err('No payment provider is configured (PAYMENTS_UNAVAILABLE)'),
+    } as never,
+  });
+
+  // Guestit Admin: the location's payment routing (DR-171 j). Money goes where this says, so a platform role only.
+  const paymentSettings = '/admin/locations/{locationId}/payment-settings';
+  const platformRead = {
+    401: err('No valid session (UNAUTHENTICATED)'),
+    403: err('A Guestit role without trial.convert (FORBIDDEN)'),
+    404: err('No Guestit role, or an unknown location (NOT_FOUND)'),
+  };
+  registry.registerPath({
+    method: 'get',
+    path: paymentSettings,
+    operationId: 'getLocationPaymentSettings',
+    tags: ['admin'],
+    summary:
+      'A location’s PAY. sales location (SL code; null = the platform’s default PAYNL_SERVICE_ID), with the ' +
+      'configured provider and test mode (trial.convert on a Guestit role; DR-171 j).',
+    security,
+    parameters: params('LocationId'),
+    responses: {
+      200: withRequestId('The payment routing', 'LocationPaymentSettings'),
+      ...platformRead,
+    } as never,
+  });
+  registry.registerPath({
+    method: 'put',
+    path: paymentSettings,
+    operationId: 'updateLocationPaymentSettings',
+    tags: ['admin'],
+    summary:
+      'Sets or clears a location’s own PAY. sales location `SL-1234-5678` (trial.convert on a Guestit role, ' +
+      'step-up), version-checked on the location’s shop row (0 = never saved). The restaurant cannot change it. ' +
+      'Audited gift_card_shop.paynl_service_id with the code before and after.',
+    security,
+    parameters: params('LocationId', 'IdempotencyKey', 'CsrfToken'),
+    request: { body: { required: true, content: json('UpdateLocationPaymentSettingsRequest') } as never },
+    responses: {
+      200: withRequestId('The payment routing', 'LocationPaymentSettings'),
+      ...platformRead,
+      400: err('Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED)'),
+      403: err('FORBIDDEN, STEP_UP_REQUIRED or CSRF_INVALID'),
+      409: err('STALE_VERSION, IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS'),
+      422: err('VALIDATION_FAILED (paynlServiceId is not SL-1234-5678)'),
     } as never,
   });
 }

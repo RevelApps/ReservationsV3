@@ -20,11 +20,13 @@ import {
   type GiftCardCheckout,
   type GiftCardDetail,
   type GiftCardShopSettings,
+  type LocationPaymentSettings,
   type PublicGiftCardOrder,
   type PublicShop,
   RefundGiftCardRequest,
   SimulateGiftCardPaymentRequest,
   UpdateGiftCardShopRequest,
+  UpdateLocationPaymentSettingsRequest,
 } from '@guestit/contracts';
 import type { Response } from 'express';
 import type { z } from 'zod';
@@ -40,10 +42,13 @@ import {
   PublicScoped,
 } from '../public-booking/public-scope';
 import { Public, RequirePermission } from '../tenancy/access';
-import { Ctx, type RequestContext } from '../tenancy/request-context';
+import { Auth, type AuthContext, Ctx, type RequestContext } from '../tenancy/request-context';
 import { GIFT_CARD_ORDER_REPLAY, GiftCardShopService } from './shop.service';
 
 const staff = (ctx: RequestContext): AuditActor => ({ actorType: 'staff', actorId: ctx.userId });
+
+/** An id that is not a UUID is answered like an unknown one (404). */
+const ParseUUIDPipe404 = new ParseUUIDPipe({ version: undefined, errorHttpStatusCode: HttpStatus.NOT_FOUND });
 
 /** A malformed token is answered like an unknown one (404). */
 function orderToken(token: string): string {
@@ -144,6 +149,34 @@ export class GiftCardShopSettingsController {
     @Body(new ZodBody(UpdateGiftCardShopRequest)) body: UpdateGiftCardShopRequest,
   ): Promise<GiftCardShopSettings> {
     return this.shop.updateSettings(ctx.scope, body, staff(ctx));
+  }
+}
+
+/**
+ * Guestit Admin: a location's PAY. sales location (DR-171 j). It decides where
+ * guests' money goes, so it is a platform route — `trial.convert`, held only by
+ * `platform_admin` (the commercial permission; DR-100) — never the
+ * restaurant's `giftcard.manage`; the write needs step-up, is version-checked
+ * and audited.
+ */
+@Controller('admin/locations/:locationId/payment-settings')
+export class AdminPaymentSettingsController {
+  constructor(@Inject(GiftCardShopService) private readonly shop: GiftCardShopService) {}
+
+  @Get()
+  @RequirePermission('trial.convert', { platform: true })
+  get(@Param('locationId', ParseUUIDPipe404) locationId: string): Promise<LocationPaymentSettings> {
+    return this.shop.paymentSettings(locationId);
+  }
+
+  @Put()
+  @RequirePermission('trial.convert', { platform: true, stepUp: true })
+  update(
+    @Auth() auth: AuthContext,
+    @Param('locationId', ParseUUIDPipe404) locationId: string,
+    @Body(new ZodBody(UpdateLocationPaymentSettingsRequest)) body: UpdateLocationPaymentSettingsRequest,
+  ): Promise<LocationPaymentSettings> {
+    return this.shop.updatePaymentSettings(locationId, body, auth.userId);
   }
 }
 

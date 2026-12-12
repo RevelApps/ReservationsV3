@@ -27,6 +27,12 @@ export interface CheckoutRequest {
   exchangeUrl: string;
   /** The checkout cannot be paid after this moment. */
   expiresAt: Date;
+  /**
+   * The selling location's own merchant account at the provider (PAY.: its
+   * sales location `SL-…`, DR-171 j); null = the platform's default. Other
+   * providers ignore it.
+   */
+  salesLocationId?: string | null;
 }
 
 export interface Checkout {
@@ -39,11 +45,26 @@ export interface Checkout {
   status: ProviderOrderStatus;
 }
 
+/** What a refund needs: the ids stored at checkout and the amount of the order. */
+export interface RefundRequest {
+  providerOrderId: string;
+  /** The provider's second reference (PAY.'s `orderId`, which its refund API accepts); null when it gave none. */
+  providerPaymentId: string | null;
+  amountCents: number;
+  currency: string;
+  /** Shown in the provider's admin; never personal data. */
+  description: string;
+}
+
 export type RefundResult =
-  | { status: 'refunded' }
+  /** The provider accepted the refund; the amount it reports refunded, when it says. */
+  | { status: 'refunded'; amountRefundedCents?: number | null }
   /** The adapter cannot refund through the provider's API: refund in the provider's admin, then cancel the card. */
   | { status: 'not_available' }
-  | { status: 'failed' };
+  /** The provider asks to wait (PAY.: PAY-3000 "Refund too fast", or a rate limit); nothing was refunded. */
+  | { status: 'retry_later' }
+  /** The provider refused. `reason` is a safe code for the log (an HTTP status or PAY.'s `PAY-…` code), never a body. */
+  | { status: 'failed'; reason?: string };
 
 /**
  * A provider could not be reached or answered something unusable. The
@@ -60,5 +81,10 @@ export abstract class PaymentProvider {
   abstract readonly name: PaymentProviderName;
   abstract createCheckout(request: CheckoutRequest): Promise<Checkout>;
   abstract status(providerOrderId: string): Promise<ProviderOrderStatus>;
-  abstract refund(providerOrderId: string, amountCents: number): Promise<RefundResult>;
+  /**
+   * Throws `PaymentProviderError` when the provider could not be reached or
+   * failed on its side: then the outcome is unknown, and staff check the
+   * provider's admin before trying again.
+   */
+  abstract refund(request: RefundRequest): Promise<RefundResult>;
 }

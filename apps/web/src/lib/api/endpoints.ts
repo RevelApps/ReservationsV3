@@ -9,7 +9,9 @@ import {
   GiftCardProductList,
   GiftCardShopSettings,
   GiftCardVoucherQueued,
+  LocationPaymentSettings,
   type LookupGiftCardRequest,
+  type UpdateLocationPaymentSettingsRequest,
   type RedeemGiftCardRequest,
   type RefundGiftCardRequest,
   type UpdateGiftCardShopRequest,
@@ -270,6 +272,8 @@ export const GIFT_CARD_ANSWERS = [
   'GIFT_CARD_REFUND_USED',
   'GIFT_CARD_REFUND_PERIOD_OVER',
   'GIFT_CARD_REFUND_UNAVAILABLE',
+  // DR-171 j: PAY. asks to wait before the refund (PAY-3000 or a rate limit).
+  'GIFT_CARD_REFUND_RETRY_LATER',
 ] as const;
 
 /** One function per API route the staff app uses (blocks B05, B06, B16). */
@@ -357,6 +361,17 @@ export const api = {
   createOrganisationFromExternal: (body: CreateOrganisationFromExternalRequest, keyed: Keyed = {}) =>
     apiRequest('POST', '/admin/organisations/from-external', { body, schema: CreatedAdminOrganisation, ...keyed }),
   adminPosConnections: () => apiRequest('GET', '/admin/pos-connections', { schema: AdminPosConnectionList }),
+  // FEAT-025 (DR-171 j): a location's PAY. sales location (trial.convert, step-up on the write).
+  locationPaymentSettings: (locationId: string) =>
+    apiRequest('GET', `/admin/locations/${encodeURIComponent(locationId)}/payment-settings`, {
+      schema: LocationPaymentSettings,
+    }),
+  updateLocationPaymentSettings: (locationId: string, body: UpdateLocationPaymentSettingsRequest, keyed: Keyed = {}) =>
+    apiRequest('PUT', `/admin/locations/${encodeURIComponent(locationId)}/payment-settings`, {
+      body,
+      schema: LocationPaymentSettings,
+      ...keyed,
+    }),
   // Block B36 (SYS-005): the monthly SMS usage report.
   smsUsage: (month?: string) =>
     apiRequest('GET', `/admin/sms-usage${month ? `?month=${encodeURIComponent(month)}` : ''}`, {

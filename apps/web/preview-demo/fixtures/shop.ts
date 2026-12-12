@@ -240,6 +240,10 @@ function settings(locationId: string) {
     simulated: true,
     shopUrl: `${location.origin}/shop/${slugOf(locationId)}`,
     termsExtra: termsOf(locationId),
+    // DR-171 j: the demo runs on the simulated provider, so no PAY. sales location and no PAY. test mode.
+    paynlServiceId: null,
+    paynlUsesDefault: false,
+    testMode: false,
   };
 }
 

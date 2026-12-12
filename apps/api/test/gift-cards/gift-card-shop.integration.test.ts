@@ -5,6 +5,7 @@ import {
   GiftCardDetail,
   GiftCardProduct,
   GiftCardShopSettings,
+  LocationPaymentSettings,
   PublicGiftCardOrder,
   PublicShop,
 } from '@guestit/contracts';
@@ -13,7 +14,7 @@ import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { restaurant, type Restaurant } from '../capacity/capacity-setup';
 import { createStaff } from '../support/auth-client';
-import { grant, idempotency, signIn } from '../support/authz';
+import { grant, grantPlatform, idempotency, signIn } from '../support/authz';
 import { FakeClock, startTestApp } from '../support/test-app';
 import { startTestDatabase, type TestDatabase } from '../support/test-database';
 import { eventually, PUBLIC_BASE_URL, startTestWorker } from '../support/test-worker';
@@ -443,6 +444,110 @@ describe('the refund (giftcard.adjust)', () => {
     clock.advance(15 * 24 * 60 * 60_000);
     const late = await refund(fresh.card);
     expect(err(late).code).toBe('GIFT_CARD_REFUND_PERIOD_OVER');
+  });
+});
+
+describe('a PAY. sales location per restaurant (Guestit Admin only; DR-171 j)', () => {
+  const settingsPath = () => `/admin/locations/${r.scope.locationId}/payment-settings`;
+  async function platformAdmin(stepUp = true) {
+    const user = await createStaff(app);
+    await grantPlatform(owner, user.id, 'platform_admin', { grantedAt: new Date(clock.now().getTime() - 60_000) });
+    return signIn(app, user.email, { stepUp });
+  }
+
+  it('the restaurant cannot reach the console route nor send the code with its switch', async () => {
+    expect((await r.admin.send('get', settingsPath())).status).toBe(404);
+    const current = GiftCardShopSettings.parse((await r.admin.send('get', r.path('/gift-card-shop'))).body);
+    const sneaky = await r.admin.send(
+      'put',
+      r.path('/gift-card-shop'),
+      { enabled: current.enabled, version: current.version, paynlServiceId: 'SL-2750-4193' },
+      { headers: idempotency() },
+    );
+    expect(sneaky.status).toBe(422);
+  });
+
+  it('a Guestit support role without trial.convert is refused; the write needs step-up', async () => {
+    const support = await createStaff(app);
+    await grantPlatform(owner, support.id, 'support', { grantedAt: new Date(clock.now().getTime() - 60_000) });
+    const supportBrowser = await signIn(app, support.email, { stepUp: true });
+    expect((await supportBrowser.send('get', settingsPath())).status).toBe(403);
+    const noStepUp = await platformAdmin(false);
+    const res = await noStepUp.send(
+      'put',
+      settingsPath(),
+      { paynlServiceId: 'SL-2750-4193', version: 0 },
+      { headers: idempotency() },
+    );
+    expect(res.status).toBe(403);
+    expect(err(res).code).toBe('STEP_UP_REQUIRED');
+  });
+
+  it('a platform admin sets it, version-checked and audited; the Webshop card shows it read-only', async () => {
+    const admin = await platformAdmin();
+    const before = LocationPaymentSettings.parse((await admin.send('get', settingsPath())).body);
+    expect(before).toMatchObject({ locationId: r.scope.locationId, provider: 'simulated', paynlServiceId: null });
+    const bad = await admin.send(
+      'put',
+      settingsPath(),
+      { paynlServiceId: 'SL-123-4567', version: before.version },
+      { headers: idempotency() },
+    );
+    expect(bad.status).toBe(422);
+    const stale = await admin.send(
+      'put',
+      settingsPath(),
+      { paynlServiceId: 'SL-2750-4193', version: before.version + 5 },
+      { headers: idempotency() },
+    );
+    expect(err(stale).code).toBe('STALE_VERSION');
+    const saved = await admin.send(
+      'put',
+      settingsPath(),
+      { paynlServiceId: 'SL-2750-4193', version: before.version },
+      { headers: idempotency() },
+    );
+    expect(saved.status, JSON.stringify(saved.body)).toBe(200);
+    expect(LocationPaymentSettings.parse(saved.body)).toMatchObject({
+      paynlServiceId: 'SL-2750-4193',
+      version: before.version + 1,
+    });
+    const audit = await owner.query<{ before_json: unknown; after_json: unknown }>(
+      `SELECT before_json, after_json FROM audit_event WHERE action = 'gift_card_shop.paynl_service_id'
+       AND organisation_id = $1 ORDER BY occurred_at DESC LIMIT 1`,
+      [r.scope.organisationId],
+    );
+    expect(audit.rows[0]).toMatchObject({
+      before_json: { paynlServiceId: null },
+      after_json: { paynlServiceId: 'SL-2750-4193' },
+    });
+    const card = GiftCardShopSettings.parse((await r.admin.send('get', r.path('/gift-card-shop'))).body);
+    expect(card).toMatchObject({ paynlServiceId: 'SL-2750-4193', paynlUsesDefault: false, testMode: false });
+    // The restaurant's own switch still works with the new version and leaves the code alone.
+    const switched = await r.admin.send(
+      'put',
+      r.path('/gift-card-shop'),
+      { enabled: card.enabled, version: card.version },
+      { headers: idempotency() },
+    );
+    expect(GiftCardShopSettings.parse(switched.body).paynlServiceId).toBe('SL-2750-4193');
+    // Cleared again: back to the platform default.
+    const latest = LocationPaymentSettings.parse((await admin.send('get', settingsPath())).body);
+    const cleared = await admin.send(
+      'put',
+      settingsPath(),
+      { paynlServiceId: null, version: latest.version },
+      { headers: idempotency() },
+    );
+    expect(LocationPaymentSettings.parse(cleared.body).paynlServiceId).toBeNull();
+  });
+
+  it('an unknown location is 404', async () => {
+    const admin = await platformAdmin();
+    expect(
+      (await admin.send('get', '/admin/locations/0190a0a0-0000-7000-8000-000000000099/payment-settings')).status,
+    ).toBe(404);
+    expect((await admin.send('get', '/admin/locations/not-a-uuid/payment-settings')).status).toBe(404);
   });
 });
 
