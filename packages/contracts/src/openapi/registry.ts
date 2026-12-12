@@ -6826,7 +6826,7 @@ function registerMarketing(registry: OpenAPIRegistry): void {
     tags,
     summary:
       'A saved audience: filters on visits, last visit, language and tags (marketing.edit; at most 100). Consent ' +
-      'is never a filter: it is applied on top when counting and sending. Audited marketing_audience.create.',
+      'is never a filter: it is applied on top when counting and sending. Audited marketingaudience.create.',
     security,
     parameters: change,
     request: { body: { required: true, content: json('CreateMarketingAudienceRequest') } as never },
@@ -6858,7 +6858,7 @@ function registerMarketing(registry: OpenAPIRegistry): void {
     path: `${base}/audiences/{audienceId}`,
     operationId: 'updateMarketingAudience',
     tags,
-    summary: 'Changes an audience (marketing.edit), version-checked. Audited marketing_audience.update.',
+    summary: 'Changes an audience (marketing.edit), version-checked. Audited marketingaudience.update.',
     security,
     parameters: oneAudience,
     request: { body: { required: true, content: json('UpdateMarketingAudienceRequest') } as never },
@@ -6871,7 +6871,7 @@ function registerMarketing(registry: OpenAPIRegistry): void {
     tags,
     summary:
       'Archives an audience (marketing.edit); campaigns that used it keep their snapshot. Audited ' +
-      'marketing_audience.archive.',
+      'marketingaudience.archive.',
     security,
     parameters: oneAudience,
     request: { body: { required: true, content: json('ArchiveMarketingAudienceRequest') } as never },
@@ -6897,7 +6897,7 @@ function registerMarketing(registry: OpenAPIRegistry): void {
     summary:
       'A draft e-mail campaign (marketing.edit): plain text per language, rendered into the fixed e-mail layout ' +
       '(no HTML), one image of the location, one button to the booking page, an optional offer, experience or ' +
-      'gift card. Audited marketing_campaign.create (without the text).',
+      'gift card. Audited marketingcampaign.create (without the text).',
     security,
     parameters: change,
     request: { body: { required: true, content: json('CreateMarketingCampaignRequest') } as never },
@@ -6922,7 +6922,7 @@ function registerMarketing(registry: OpenAPIRegistry): void {
     path: `${base}/campaigns/{campaignId}`,
     operationId: 'updateMarketingCampaign',
     tags,
-    summary: 'Changes a draft (marketing.edit), version-checked. Audited marketing_campaign.update.',
+    summary: 'Changes a draft (marketing.edit), version-checked. Audited marketingcampaign.update.',
     security,
     parameters: oneCampaign,
     request: { body: { required: true, content: json('UpdateMarketingCampaignRequest') } as never },
@@ -6976,7 +6976,7 @@ function registerMarketing(registry: OpenAPIRegistry): void {
     tags,
     summary:
       'Sends one language to the signed-in staff member’s own address through the one notification path, ' +
-      'subject prefixed [TEST] (marketing.edit). Never counted in the results. Audited marketing_campaign.test.',
+      'subject prefixed [TEST] (marketing.edit). Never counted in the results. Audited marketingcampaign.test.',
     security,
     parameters: oneCampaign,
     request: { body: { required: true, content: json('MarketingTestRequest') } as never },
@@ -6995,7 +6995,7 @@ function registerMarketing(registry: OpenAPIRegistry): void {
     summary:
       'Send now, or later at a local date and time of the location (ADR 0016). With marketing.send it is ' +
       'scheduled; without it and with the organisation’s approval step on, it waits for approval; otherwise 403. ' +
-      'Audited marketing_campaign.schedule or marketing_campaign.submit.',
+      'Audited marketingcampaign.schedule or marketingcampaign.submit.',
     security,
     parameters: oneCampaign,
     request: { body: { required: true, content: json('MarketingScheduleRequest') } as never },
@@ -7017,7 +7017,7 @@ function registerMarketing(registry: OpenAPIRegistry): void {
     tags,
     summary:
       'Approves a campaign waiting for approval (marketing.send); it is sent at its planned time, or now if that ' +
-      'has passed. Audited marketing_campaign.approve.',
+      'has passed. Audited marketingcampaign.approve.',
     security,
     parameters: oneCampaign,
     request: { body: { required: true, content: json('MarketingVersionRequest') } as never },
@@ -7034,7 +7034,7 @@ function registerMarketing(registry: OpenAPIRegistry): void {
     tags,
     summary:
       'Stops a campaign before or while it is sent (marketing.send): nothing more is queued, and e-mails queued ' +
-      'but not yet sent are skipped. Audited marketing_campaign.cancel.',
+      'but not yet sent are skipped. Audited marketingcampaign.cancel.',
     security,
     parameters: oneCampaign,
     request: { body: { required: true, content: json('MarketingVersionRequest') } as never },
@@ -7170,7 +7170,7 @@ function registerMarketing(registry: OpenAPIRegistry): void {
     summary:
       'Saves the settings (marketing.settings), version-checked (0 for the first save). A new or changed own ' +
       'address starts unverified and is never used as sender until Verify succeeds. Audited ' +
-      'marketing_settings.update (without the addresses).',
+      'marketingsettings.update (without the addresses).',
     security,
     parameters: params('OrgId', 'IdempotencyKey', 'CsrfToken'),
     request: { body: { required: true, content: json('UpdateMarketingSettingsRequest') } as never },
@@ -7187,7 +7187,7 @@ function registerMarketing(registry: OpenAPIRegistry): void {
     tags,
     summary:
       'Asks the e-mail adapter whether the own domain’s DNS records are in place (marketing.settings); verified, ' +
-      'pending or failed. Audited marketing_settings.verify.',
+      'pending or failed. Audited marketingsettings.verify.',
     security,
     parameters: params('OrgId', 'IdempotencyKey', 'CsrfToken'),
     request: { body: { required: true, content: json('MarketingVersionRequest') } as never },

@@ -13,7 +13,11 @@ check pass; integration, tenant-isolation, security and concurrency suites writt
 answers on DR-175 (sending subdomain, per-location audiences, open tracking, revenue, public image
 URL); then P2 (SMS, after DR-166) and P3 (automations). **2026-12-12, DR-175 (i) changed:** the
 unsubscribe page no longer unsubscribes on opening (link scanners); it shows the restaurant and the
-masked address and asks for confirmation; the RFC 8058 one-click POST is unchanged.
+masked address and asks for confirmation; the RFC 8058 one-click POST is unchanged. **2026-12-12,
+audit actions:** `feature/FEAT-025-gift-cards` merged in; the marketing audit actions are renamed
+`marketingsettings.*`, `marketingaudience.*`, `marketingcampaign.*` (the database check
+`audit_event_action_check` allows no underscore before the first dot, the same bug FEAT-025 fixed
+in `0512372`), guarded by `apps/api/src/modules/marketing/audit-actions.test.ts`.
 
 **Passwordless entry, 2026-11-23:** owner-authorized welcome/sign-in/signup flow,
 real emailed one-time codes, optional seven-day sessions and fixed login geometry,

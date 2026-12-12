@@ -172,7 +172,7 @@ describe('the sender (DR-175)', () => {
     expect(pending.ownAddress?.records.length).toBeGreaterThan(0);
     // The audit keeps whether an address is set, never the address.
     const audit = await owner.query(
-      `SELECT after FROM audit_event WHERE organisation_id = $1 AND action = 'marketing_settings.update'`,
+      `SELECT after FROM audit_event WHERE organisation_id = $1 AND action = 'marketingsettings.update'`,
       [r.scope.organisationId],
     );
     expect(JSON.stringify(audit.rows)).not.toContain('degans.example');

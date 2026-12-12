@@ -139,7 +139,7 @@ export class MarketingService extends ScopedRepository {
         .returningAll()
         .executeTakeFirstOrThrow();
       const audience = toAudience(row);
-      await this.write(trx, scope, actor, 'marketing_audience.create', 'marketing_audience', row.id, null, audience);
+      await this.write(trx, scope, actor, 'marketingaudience.create', 'marketing_audience', row.id, null, audience);
       return audience;
     });
   }
@@ -166,7 +166,7 @@ export class MarketingService extends ScopedRepository {
         .returningAll()
         .executeTakeFirstOrThrow();
       const after = toAudience(row);
-      await this.write(trx, scope, actor, 'marketing_audience.update', 'marketing_audience', id, before, after);
+      await this.write(trx, scope, actor, 'marketingaudience.update', 'marketing_audience', id, before, after);
       return after;
     });
   }
@@ -189,7 +189,7 @@ export class MarketingService extends ScopedRepository {
         .returningAll()
         .executeTakeFirstOrThrow();
       const after = toAudience(row);
-      await this.write(trx, scope, actor, 'marketing_audience.archive', 'marketing_audience', id, before, after);
+      await this.write(trx, scope, actor, 'marketingaudience.archive', 'marketing_audience', id, before, after);
       return after;
     });
   }
@@ -285,7 +285,7 @@ export class MarketingService extends ScopedRepository {
         trx,
         scope,
         actor,
-        'marketing_campaign.create',
+        'marketingcampaign.create',
         'marketing_campaign',
         row.id,
         null,
@@ -318,7 +318,7 @@ export class MarketingService extends ScopedRepository {
         trx,
         scope,
         actor,
-        'marketing_campaign.update',
+        'marketingcampaign.update',
         'marketing_campaign',
         id,
         auditable(before),
@@ -412,7 +412,7 @@ export class MarketingService extends ScopedRepository {
         { marketingRecipientId: recipient.id, language: body.language, email: user.email },
         now,
       );
-      await this.write(trx, scope, actor, 'marketing_campaign.test', 'marketing_campaign', id, null, {
+      await this.write(trx, scope, actor, 'marketingcampaign.test', 'marketing_campaign', id, null, {
         language: body.language,
       });
       return { notificationId: queued.notificationId, toMasked: queued.toMasked ?? '***', language: body.language };
@@ -472,7 +472,7 @@ export class MarketingService extends ScopedRepository {
         trx,
         scope,
         actor,
-        `marketing_campaign.${status === 'scheduled' ? 'schedule' : 'submit'}`,
+        `marketingcampaign.${status === 'scheduled' ? 'schedule' : 'submit'}`,
         'marketing_campaign',
         id,
         statusOf(before),
@@ -518,7 +518,7 @@ export class MarketingService extends ScopedRepository {
         trx,
         scope,
         actor,
-        'marketing_campaign.approve',
+        'marketingcampaign.approve',
         'marketing_campaign',
         id,
         statusOf(before),
@@ -568,7 +568,7 @@ export class MarketingService extends ScopedRepository {
         trx,
         scope,
         actor,
-        'marketing_campaign.cancel',
+        'marketingcampaign.cancel',
         'marketing_campaign',
         id,
         statusOf(before),

@@ -90408,7 +90408,7 @@
         "tags": [
           "marketing"
         ],
-        "summary": "A saved audience: filters on visits, last visit, language and tags (marketing.edit; at most 100). Consent is never a filter: it is applied on top when counting and sending. Audited marketing_audience.create.",
+        "summary": "A saved audience: filters on visits, last visit, language and tags (marketing.edit; at most 100). Consent is never a filter: it is applied on top when counting and sending. Audited marketingaudience.create.",
         "security": [
           {
             "session": []
@@ -90698,7 +90698,7 @@
         "tags": [
           "marketing"
         ],
-        "summary": "Changes an audience (marketing.edit), version-checked. Audited marketing_audience.update.",
+        "summary": "Changes an audience (marketing.edit), version-checked. Audited marketingaudience.update.",
         "security": [
           {
             "session": []
@@ -90846,7 +90846,7 @@
         "tags": [
           "marketing"
         ],
-        "summary": "Archives an audience (marketing.edit); campaigns that used it keep their snapshot. Audited marketing_audience.archive.",
+        "summary": "Archives an audience (marketing.edit); campaigns that used it keep their snapshot. Audited marketingaudience.archive.",
         "security": [
           {
             "session": []
@@ -91076,7 +91076,7 @@
         "tags": [
           "marketing"
         ],
-        "summary": "A draft e-mail campaign (marketing.edit): plain text per language, rendered into the fixed e-mail layout (no HTML), one image of the location, one button to the booking page, an optional offer, experience or gift card. Audited marketing_campaign.create (without the text).",
+        "summary": "A draft e-mail campaign (marketing.edit): plain text per language, rendered into the fixed e-mail layout (no HTML), one image of the location, one button to the booking page, an optional offer, experience or gift card. Audited marketingcampaign.create (without the text).",
         "security": [
           {
             "session": []
@@ -91306,7 +91306,7 @@
         "tags": [
           "marketing"
         ],
-        "summary": "Changes a draft (marketing.edit), version-checked. Audited marketing_campaign.update.",
+        "summary": "Changes a draft (marketing.edit), version-checked. Audited marketingcampaign.update.",
         "security": [
           {
             "session": []
@@ -91656,7 +91656,7 @@
         "tags": [
           "marketing"
         ],
-        "summary": "Sends one language to the signed-in staff member’s own address through the one notification path, subject prefixed [TEST] (marketing.edit). Never counted in the results. Audited marketing_campaign.test.",
+        "summary": "Sends one language to the signed-in staff member’s own address through the one notification path, subject prefixed [TEST] (marketing.edit). Never counted in the results. Audited marketingcampaign.test.",
         "security": [
           {
             "session": []
@@ -91804,7 +91804,7 @@
         "tags": [
           "marketing"
         ],
-        "summary": "Send now, or later at a local date and time of the location (ADR 0016). With marketing.send it is scheduled; without it and with the organisation’s approval step on, it waits for approval; otherwise 403. Audited marketing_campaign.schedule or marketing_campaign.submit.",
+        "summary": "Send now, or later at a local date and time of the location (ADR 0016). With marketing.send it is scheduled; without it and with the organisation’s approval step on, it waits for approval; otherwise 403. Audited marketingcampaign.schedule or marketingcampaign.submit.",
         "security": [
           {
             "session": []
@@ -91952,7 +91952,7 @@
         "tags": [
           "marketing"
         ],
-        "summary": "Approves a campaign waiting for approval (marketing.send); it is sent at its planned time, or now if that has passed. Audited marketing_campaign.approve.",
+        "summary": "Approves a campaign waiting for approval (marketing.send); it is sent at its planned time, or now if that has passed. Audited marketingcampaign.approve.",
         "security": [
           {
             "session": []
@@ -92100,7 +92100,7 @@
         "tags": [
           "marketing"
         ],
-        "summary": "Stops a campaign before or while it is sent (marketing.send): nothing more is queued, and e-mails queued but not yet sent are skipped. Audited marketing_campaign.cancel.",
+        "summary": "Stops a campaign before or while it is sent (marketing.send): nothing more is queued, and e-mails queued but not yet sent are skipped. Audited marketingcampaign.cancel.",
         "security": [
           {
             "session": []
@@ -93034,7 +93034,7 @@
         "tags": [
           "marketing"
         ],
-        "summary": "Saves the settings (marketing.settings), version-checked (0 for the first save). A new or changed own address starts unverified and is never used as sender until Verify succeeds. Audited marketing_settings.update (without the addresses).",
+        "summary": "Saves the settings (marketing.settings), version-checked (0 for the first save). A new or changed own address starts unverified and is never used as sender until Verify succeeds. Audited marketingsettings.update (without the addresses).",
         "security": [
           {
             "session": []
@@ -93176,7 +93176,7 @@
         "tags": [
           "marketing"
         ],
-        "summary": "Asks the e-mail adapter whether the own domain’s DNS records are in place (marketing.settings); verified, pending or failed. Audited marketing_settings.verify.",
+        "summary": "Asks the e-mail adapter whether the own domain’s DNS records are in place (marketing.settings); verified, pending or failed. Audited marketingsettings.verify.",
         "security": [
           {
             "session": []

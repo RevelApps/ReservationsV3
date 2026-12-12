@@ -4496,7 +4496,7 @@ export interface paths {
         /** The location’s saved audiences, newest first; archived ones left out (marketing.read). */
         get: operations["listMarketingAudiences"];
         put?: never;
-        /** A saved audience: filters on visits, last visit, language and tags (marketing.edit; at most 100). Consent is never a filter: it is applied on top when counting and sending. Audited marketing_audience.create. */
+        /** A saved audience: filters on visits, last visit, language and tags (marketing.edit; at most 100). Consent is never a filter: it is applied on top when counting and sending. Audited marketingaudience.create. */
         post: operations["createMarketingAudience"];
         delete?: never;
         options?: never;
@@ -4529,7 +4529,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Changes an audience (marketing.edit), version-checked. Audited marketing_audience.update. */
+        /** Changes an audience (marketing.edit), version-checked. Audited marketingaudience.update. */
         put: operations["updateMarketingAudience"];
         post?: never;
         delete?: never;
@@ -4547,7 +4547,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Archives an audience (marketing.edit); campaigns that used it keep their snapshot. Audited marketing_audience.archive. */
+        /** Archives an audience (marketing.edit); campaigns that used it keep their snapshot. Audited marketingaudience.archive. */
         post: operations["archiveMarketingAudience"];
         delete?: never;
         options?: never;
@@ -4565,7 +4565,7 @@ export interface paths {
         /** The location’s campaigns, newest first (marketing.read; the last 200). */
         get: operations["listMarketingCampaigns"];
         put?: never;
-        /** A draft e-mail campaign (marketing.edit): plain text per language, rendered into the fixed e-mail layout (no HTML), one image of the location, one button to the booking page, an optional offer, experience or gift card. Audited marketing_campaign.create (without the text). */
+        /** A draft e-mail campaign (marketing.edit): plain text per language, rendered into the fixed e-mail layout (no HTML), one image of the location, one button to the booking page, an optional offer, experience or gift card. Audited marketingcampaign.create (without the text). */
         post: operations["createMarketingCampaign"];
         delete?: never;
         options?: never;
@@ -4582,7 +4582,7 @@ export interface paths {
         };
         /** One campaign (marketing.read). */
         get: operations["getMarketingCampaign"];
-        /** Changes a draft (marketing.edit), version-checked. Audited marketing_campaign.update. */
+        /** Changes a draft (marketing.edit), version-checked. Audited marketingcampaign.update. */
         put: operations["updateMarketingCampaign"];
         post?: never;
         delete?: never;
@@ -4634,7 +4634,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Sends one language to the signed-in staff member’s own address through the one notification path, subject prefixed [TEST] (marketing.edit). Never counted in the results. Audited marketing_campaign.test. */
+        /** Sends one language to the signed-in staff member’s own address through the one notification path, subject prefixed [TEST] (marketing.edit). Never counted in the results. Audited marketingcampaign.test. */
         post: operations["testMarketingCampaign"];
         delete?: never;
         options?: never;
@@ -4651,7 +4651,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Send now, or later at a local date and time of the location (ADR 0016). With marketing.send it is scheduled; without it and with the organisation’s approval step on, it waits for approval; otherwise 403. Audited marketing_campaign.schedule or marketing_campaign.submit. */
+        /** Send now, or later at a local date and time of the location (ADR 0016). With marketing.send it is scheduled; without it and with the organisation’s approval step on, it waits for approval; otherwise 403. Audited marketingcampaign.schedule or marketingcampaign.submit. */
         post: operations["scheduleMarketingCampaign"];
         delete?: never;
         options?: never;
@@ -4668,7 +4668,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Approves a campaign waiting for approval (marketing.send); it is sent at its planned time, or now if that has passed. Audited marketing_campaign.approve. */
+        /** Approves a campaign waiting for approval (marketing.send); it is sent at its planned time, or now if that has passed. Audited marketingcampaign.approve. */
         post: operations["approveMarketingCampaign"];
         delete?: never;
         options?: never;
@@ -4685,7 +4685,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Stops a campaign before or while it is sent (marketing.send): nothing more is queued, and e-mails queued but not yet sent are skipped. Audited marketing_campaign.cancel. */
+        /** Stops a campaign before or while it is sent (marketing.send): nothing more is queued, and e-mails queued but not yet sent are skipped. Audited marketingcampaign.cancel. */
         post: operations["cancelMarketingCampaign"];
         delete?: never;
         options?: never;
@@ -4788,7 +4788,7 @@ export interface paths {
         };
         /** The organisation’s marketing settings (marketing.settings): the sender (default: Guestit’s no-reply address, “<restaurant> via Guestit”), the own address with its DNS records and status, reply-to, footer address, quiet hours, frequency cap, attribution window, approval step and soft opt-in. Version 0 = never saved (the defaults). */
         get: operations["getMarketingSettings"];
-        /** Saves the settings (marketing.settings), version-checked (0 for the first save). A new or changed own address starts unverified and is never used as sender until Verify succeeds. Audited marketing_settings.update (without the addresses). */
+        /** Saves the settings (marketing.settings), version-checked (0 for the first save). A new or changed own address starts unverified and is never used as sender until Verify succeeds. Audited marketingsettings.update (without the addresses). */
         put: operations["updateMarketingSettings"];
         post?: never;
         delete?: never;
@@ -4806,7 +4806,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Asks the e-mail adapter whether the own domain’s DNS records are in place (marketing.settings); verified, pending or failed. Audited marketing_settings.verify. */
+        /** Asks the e-mail adapter whether the own domain’s DNS records are in place (marketing.settings); verified, pending or failed. Audited marketingsettings.verify. */
         post: operations["verifyMarketingSender"];
         delete?: never;
         options?: never;

@@ -125,7 +125,7 @@ export class MarketingSettingsService extends ScopedRepository {
           .execute();
       }
       const after = await marketingSettings(trx, scope.organisationId);
-      await this.write(trx, scope, actor, 'marketing_settings.update', shape(before), shape(after));
+      await this.write(trx, scope, actor, 'marketingsettings.update', shape(before), shape(after));
       return this.toSettings(after, await this.senderName(trx, scope));
     });
   }
@@ -156,7 +156,7 @@ export class MarketingSettingsService extends ScopedRepository {
         .where('organisation_id', '=', scope.organisationId)
         .execute();
       const after = await marketingSettings(trx, scope.organisationId);
-      await this.write(trx, scope, actor, 'marketing_settings.verify', shape(before), shape(after));
+      await this.write(trx, scope, actor, 'marketingsettings.verify', shape(before), shape(after));
       return this.toSettings(after, await this.senderName(trx, scope));
     });
   }

@@ -139,7 +139,7 @@ async function batch(
       .where('location_id', '=', tenant.locationId)
       .where('id', '=', campaignId)
       .execute();
-    await audit(trx, tenant, campaignId, 'marketing_campaign.sending', now);
+    await audit(trx, tenant, campaignId, 'marketingcampaign.sending', now);
   }
   // O4: one organisation lock, so two campaigns never both pass a guest's cap.
   const lockKey = `marketing-cap:${tenant.organisationId}`;
@@ -233,7 +233,7 @@ async function batch(
       .where('location_id', '=', tenant.locationId)
       .where('id', '=', campaignId)
       .execute();
-    await audit(trx, tenant, campaignId, 'marketing_campaign.sent', now);
+    await audit(trx, tenant, campaignId, 'marketingcampaign.sent', now);
     return { outcome: 'finished', queued, skipped };
   }
   await setNext(trx, tenant, campaignId, new Date(now.getTime() + BATCH_PAUSE_MS));
