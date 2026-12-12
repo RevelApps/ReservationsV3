@@ -10,6 +10,7 @@
 import { find, error, type Answer, type Ctx, type Route } from './router';
 import { installBanner } from './banner';
 import { giftCardRoutes } from './fixtures/gift-cards';
+import { marketingRoutes } from './fixtures/marketing';
 import { publicRoutes } from './fixtures/public';
 import { quietRoutes } from './fixtures/quiet';
 import { reportRoutes } from './fixtures/reports';
@@ -21,6 +22,7 @@ import { saveAll } from './store';
 const routes: Route[] = [
   ...staffRoutes,
   ...giftCardRoutes,
+  ...marketingRoutes,
   ...reservationRoutes,
   ...reportRoutes,
   ...publicRoutes,

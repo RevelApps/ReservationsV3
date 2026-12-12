@@ -3222,6 +3222,17 @@ button.svc:hover {
 .mkt-domain {
   margin: 4px 0 14px;
 }
+/* The rule fields line up on their inputs, whatever their labels wrap to. */
+.mkt-rules {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 8px 12px;
+  align-items: end;
+  margin-bottom: 14px;
+}
+.mkt-settings .edsec .mkt-rules > .field {
+  margin-bottom: 0;
+}
 .mkt-break {
   overflow-wrap: anywhere;
   word-break: break-all;

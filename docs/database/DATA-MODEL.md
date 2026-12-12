@@ -1311,6 +1311,52 @@ carry `organisation_id` and row-level security.
   tables, no DELETE grant. `public_request.kind` gains `shop_view`, `shop_order`,
   `shop_status` and `payment_exchange`.
 
+### Marketing campaigns (FEAT-026 P1; registers DR-165, DR-175)
+
+Migration `20270101050000_marketing_campaigns.sql` (reversible). Every table carries
+`organisation_id` and row-level security; the location tables are filtered by location as
+well. Nothing is deleted: audiences are archived, campaigns cancelled.
+
+- `marketing_settings`: one row per organisation (primary key `organisation_id`): `reply_to`,
+  `footer_address`, the own sender `own_from_address` / `own_domain` / `own_domain_token`
+  (16–64 lowercase letters and digits, for the DKIM records) / `own_domain_status`
+  (`none | pending | verified | failed`, checked together with the address) /
+  `own_domain_checked_at` / `own_domain_verified_at` (set exactly when verified),
+  `quiet_start` and `quiet_end` (local times, default 21:00–09:00), `frequency_cap` and
+  `frequency_days` (default 4 per 30), `rate_per_minute` (default 200), `attribution_days`
+  (default 14, 1–60), `approval_required`, `soft_opt_in` and `open_tracking` (all default off),
+  `version`, `updated_by`. No row = the defaults. The default sender address is not stored: it
+  is `MARKETING_FROM_ADDRESS`.
+- `marketing_audience`: a location's saved filter — `name`, `filters` (JSON object: visits,
+  last visit, no visit for, languages, tags; consent is never a filter), `archived_at`,
+  `version`, `created_by`.
+- `marketing_campaign`: one e-mail of a location — `name`, `status`
+  (`draft | awaiting_approval | scheduled | sending | sent | cancelled`), `channel` (`email`),
+  `audience_id` (null = every guest who may be mailed; composite foreign key by location),
+  `default_language`, `content` (plain text per language: subject, preview text, heading,
+  body, button label), `image_asset_id` (a clean `widget_asset` of the location), `cta`
+  (`booking`, or an offer, experience or gift card product by id), `scheduled_at`,
+  `next_batch_at` (set exactly while scheduled or sending; the dispatch sweep's lease),
+  `started_at`, `finished_at`, `submitted_by`/`submitted_at`, `approved_by`/`approved_at`,
+  `cancelled_at` (set exactly when cancelled), `version`.
+- `marketing_recipient`: the snapshot made when sending starts, one row per guest (or test
+  send): `campaign_id`, `guest_id` or `test_user_id` (exactly one), `language`, `basis`
+  (`consent` with the `consent_event_id` that allowed it — the proof — or `soft_opt_in`,
+  `test`, or `none` for a guest left out), `status` (`pending | queued | skipped`),
+  `skip_reason` (`no_consent | unsubscribed | no_address | merged | anonymised | blocked |
+  frequency_cap | cancelled`), `clicked_at`, `unsubscribed_at`. Unique per campaign and guest.
+  Its e-mail is a `notification` row; the address is never stored here.
+- `marketing_unsubscribe_token`: the link of one message — `token_hash` (SHA-256 of a
+  128-bit token, unique; the token itself is never stored), `recipient_id`, `used_at`.
+- `consent_event.source` gains `unsubscribe`. `notification` gains `marketing_recipient_id`
+  (one subject per notification, as before), `stream` (`transactional | marketing`) and the
+  template `marketing_campaign`. `public_request.kind` gains `unsubscribe_view`,
+  `unsubscribe`, `campaign_click` and `campaign_image`.
+- SECURITY DEFINER functions (ids and counts only): `app_resolve_marketing_token(hash)` for the
+  public unsubscribe and click routes, `app_resolve_marketing_campaign(id)` for the public
+  campaign image (a cancelled campaign is not found), the dispatch sweep's list of due
+  campaigns, and the organisation-wide count for the frequency cap.
+
 ### Feature entities (defined in their specifications)
 ReservationType (FEAT-003 P1; built in block B29, above) · ReservationAttachment with scan state and object
 key (FEAT-005 P1, T12; built in block B30, above) · ReservationInvoiceDetails and the details saved

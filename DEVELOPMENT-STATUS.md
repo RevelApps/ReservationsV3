@@ -1,5 +1,18 @@
 # Development status
 
+**FEAT-026 P1 e-mail campaigns, 2026-12-12:** Marketing menu (`Campagnes` first, `Doelgroepen`,
+`Automatisch` for P3), composer with live count, preview per language and test send, sending now or
+at a local time with an optional approval step, batch sending on a marketing stream with rate
+limit, quiet hours and frequency cap, one-click unsubscribe (RFC 8058) with a public page, proof
+per recipient, results with reservations within 14 days, and Settings → `Afzender marketing`:
+default sender `book@guestit.nl` (no-reply, warned about everywhere) or an own address once its
+domain is verified (register DR-175). State: **IMPLEMENTED_PENDING_REVIEW** on
+`feature/FEAT-026-marketing`, not merged. Unit, contract, route-scan, web tests and the browser
+check pass; integration, tenant-isolation, security and concurrency suites written and **NOT RUN**
+(no PostgreSQL on this machine). Next: run those suites against PostgreSQL; the product owner's
+answers on DR-175 (unsubscribe on opening, sending subdomain, per-location audiences, open tracking,
+revenue, public image URL); then P2 (SMS, after DR-166) and P3 (automations).
+
 **Passwordless entry, 2026-11-23:** owner-authorized welcome/sign-in/signup flow,
 real emailed one-time codes, optional seven-day sessions and fixed login geometry,
 retaining the restaurant photo and Guestit Book branding. State:

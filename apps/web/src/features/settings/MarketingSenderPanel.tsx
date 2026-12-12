@@ -209,7 +209,7 @@ function SenderForm({ settings, readOnly }: { settings: MarketingSettings; readO
 
       <div className="card edsec">
         <h3>{t('mkt.settings.rules')}</h3>
-        <div className="rowflex" style={{ gap: 8, flexWrap: 'wrap' }}>
+        <div className="mkt-rules">
           <div className="field">
             <label htmlFor={`${id}-qs`}>{t('mkt.settings.quietStart')}</label>
             <input
@@ -231,7 +231,7 @@ function SenderForm({ settings, readOnly }: { settings: MarketingSettings; readO
             />
           </div>
         </div>
-        <div className="rowflex" style={{ gap: 8, flexWrap: 'wrap' }}>
+        <div className="mkt-rules">
           <div className="field">
             <label htmlFor={`${id}-cap`}>{t('mkt.settings.cap')}</label>
             <input

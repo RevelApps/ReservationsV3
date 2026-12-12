@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 /**
- * DEMO ONLY — smoke check of the clickable gift card preview (FEAT-025): the
+ * DEMO ONLY — smoke check of the clickable preview (gift cards FEAT-025, campaigns FEAT-026): the
  * real web app against the fetch shim and its made-up data. Every test fails on
  * an unhandled /api route, a fixture that no longer matches its contract, or an
  * uncaught page error.
@@ -384,6 +384,74 @@ for (const width of WIDTHS) {
       await expect(page.getByRole('heading', { name: 'De webshop is nu niet beschikbaar', level: 1 })).toBeVisible();
       await expect(page.getByRole('link', { name: 'Naar de reserveringspagina' })).toBeVisible();
       await page.screenshot({ path: `${SHOTS}/shop-closed-${width}.png`, fullPage: true });
+      await console.check();
+    });
+
+    test('marketing: campaign list, composer with the no-reply warning, preview, test send, results', async ({
+      page,
+    }) => {
+      test.skip(isPhone(width), 'not offered on a phone (DR-142)');
+      // Several screens, a frame and full-page shots in one walk: more than the default 30 s on a busy machine.
+      test.slow();
+      const console = watch(page);
+      await fresh(page);
+      await page.goto(`${BASE}/marketing`);
+      await expect(page.getByRole('heading', { name: 'Marketing', level: 1 })).toBeVisible();
+      await expect(page.getByRole('tab', { name: 'Campagnes' })).toHaveAttribute('aria-selected', 'true');
+      await expect(page.getByTestId('mkt-sender-warning')).toContainText('no-reply-adres');
+      await expect(page.getByText('Valentijnsdiner')).toBeVisible();
+      await page.screenshot({ path: `${SHOTS}/marketing-list-${width}.png`, fullPage: true });
+
+      await page.getByRole('button', { name: 'Kerstmenu 2026' }).click();
+      const panel = page.getByRole('dialog', { name: 'Campagne' });
+      await expect(panel.getByTestId('mkt-sender-warning')).toContainText('De Gouden Lepel via Guestit');
+      await expect(panel.getByTestId('mkt-count')).toContainText('van');
+      await settled(page);
+      await page.screenshot({ path: `${SHOTS}/marketing-composer-${width}.png` });
+
+      await panel.getByRole('tab', { name: 'Voorbeeld en test' }).click();
+      const frame = page.frameLocator('iframe.mkt-preview');
+      await expect(frame.getByRole('heading', { name: 'Kerst bij De Gouden Lepel' })).toBeVisible();
+      await panel.getByRole('button', { name: 'Stuur test naar mij' }).click();
+      await expect(panel.getByText('Test-e-mail verstuurd naar s***@degoudenlepel.example.')).toBeVisible();
+      await settled(page);
+      await page.screenshot({ path: `${SHOTS}/marketing-preview-${width}.png` });
+      await page.keyboard.press('Escape');
+
+      await page.getByRole('button', { name: 'Najaarskaart' }).click();
+      const results = page.getByRole('dialog', { name: 'Campagne' });
+      await expect(results.locator('[data-result="reservations"]')).toContainText('18');
+      await expect(results.locator('[data-result="clicked"]')).toContainText('57');
+      await settled(page);
+      await page.screenshot({ path: `${SHOTS}/marketing-results-${width}.png` });
+      await console.check();
+    });
+
+    test('marketing: sender settings, an own address verified', async ({ page }) => {
+      test.skip(isPhone(width), 'not offered on a phone (DR-142)');
+      test.slow();
+      const console = watch(page);
+      await fresh(page);
+      await page.goto(`${BASE}/settings/mkt`);
+      await expect(page.getByRole('heading', { name: 'Afzender marketing', level: 1 })).toBeVisible();
+      await expect(page.getByTestId('mkt-sender-warning')).toContainText('no-reply-adres');
+      await page.screenshot({ path: `${SHOTS}/marketing-settings-${width}.png`, fullPage: true });
+      await page.getByLabel('Je eigen afzenderadres').fill('nieuws@degoudenlepel.example');
+      await page.getByRole('button', { name: 'Opslaan', exact: true }).click();
+      await expect(page.getByTestId('mkt-domain')).toContainText('gst1._domainkey.degoudenlepel.example');
+      await page.getByRole('button', { name: 'Verifiëren' }).click();
+      await expect(page.getByText('Geverifieerd', { exact: true })).toBeVisible();
+      await expect(page.getByTestId('mkt-sender-warning')).toContainText('nieuws@degoudenlepel.example');
+      await console.check();
+    });
+
+    test('the unsubscribe page of a campaign e-mail', async ({ page }) => {
+      const console = watch(page);
+      await fresh(page);
+      await page.goto('/unsubscribe/DemoAfmeldToken0123456789');
+      await expect(page.getByRole('heading', { name: 'Je bent afgemeld' })).toBeVisible();
+      await expect(page.getByText('E-mails over je eigen reserveringen blijven komen.')).toBeVisible();
+      await page.screenshot({ path: `${SHOTS}/unsubscribe-${width}.png`, fullPage: true });
       await console.check();
     });
 

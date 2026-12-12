@@ -268,6 +268,37 @@ a new invitee sets a password, an existing account confirms its current one
 | GET · PUT · PUT | `/…/:l/staff` · `/…/:l/staff/:membershipId/role` · `/…/:l/staff/:membershipId/permissions` | session; PUT + step-up | `user.manage` at the location | Settings → Staff (FEAT-015; DR-133, DR-152): the location's staff and head office (read only), each `{membershipId, name, email, status (invited, active, suspended), hasPin, scope, role, roleDefaults, permissions, overrides: [{permission, granted, redundant}], different, editable, version}`, plus the roles and permissions the caller may give. `role` `{version, roleKey}` keeps the overrides; `permissions` `{version, overrides: [{permission, granted}]}` replaces them (empty = back to the role's default). Refusals: `403 ROLE_NOT_GRANTABLE`, `403 PERMISSION_NOT_GRANTABLE` (a permission the caller lacks), `403 OWN_PERMISSIONS`, `404` for head office or another location, `409 STALE_VERSION`, `422 not_overridable`, `422 role_scope`. Audited `auth.permission_changed` per permission and `auth.role_changed` |
 | PUT · POST | `/…/:l/staff/:membershipId/active` · `/…/:l/staff/:membershipId/pin` | session + step-up + `Idempotency-Key` | `user.manage` at the location | FEAT-024 P11 (DR-161 ah, c). `active` `{active, version}` switches access at the location off (`suspended`: grants nothing, the person's sessions in the organisation end, history kept) or on; `422 STAFF_INVITED` before the invitation was accepted; audited `auth.membership_suspended` / `auth.membership_resumed`. `pin` `{version}` answers `{pin, member}` once: a random six-digit PIN whose Argon2id hash replaces the person's PIN, PIN failures cleared; `422 STAFF_NOT_ACTIVE`, `409 PIN_SHARED` when the person also works for another organisation (the PIN belongs to the account). Audited `auth.pin_reset` without the PIN. Same refusals as the role route (`OWN_PERMISSIONS`, `ROLE_NOT_GRANTABLE`, `404`, `409 STALE_VERSION`). The screen invites with `POST /orgs/:o/users/invite` and deletes with `DELETE /memberships/:id` (block B06) |
 
+## Marketing campaigns (FEAT-026 P1; registers DR-165, DR-175)
+
+Under `/orgs/:orgId/locations/:locationId/marketing` unless noted; schemas in
+`packages/contracts/src/marketing/marketing.ts`. Every change carries an Idempotency-Key, is
+audited (never the text or an address) and, where it updates, version-checked; out of scope is 404.
+
+| Method and path | Permission | What it does |
+|---|---|---|
+| `GET /audiences` · `POST /audiences` | read · edit | list · create (at most 100 per location: 409 `MARKETING_AUDIENCE_LIMIT`) |
+| `PUT /audiences/:audienceId` · `POST /audiences/:audienceId/archive` | edit | change · archive (version) |
+| `POST /audiences/preview` | read | the live count of a filter: matched, reachable (consent always applies) and who is left out, by reason; changes nothing |
+| `GET /campaigns` · `POST /campaigns` · `GET /campaigns/:campaignId` · `PUT /campaigns/:campaignId` | read · edit | list · create a draft · one · change a draft (409 `MARKETING_CAMPAIGN_NOT_DRAFT` otherwise) |
+| `GET /campaigns/:campaignId/preview?language=` | read | the e-mail of one language with a sample guest, and the sender with its warning (`no_reply | replies_to | none`) |
+| `GET /campaigns/:campaignId/preview/page?language=` | read | the same e-mail as an HTML page for the preview frame: CSP sandbox, no script, `frame-ancestors 'self'`, no-store |
+| `POST /campaigns/:campaignId/test` | edit | a test of one language to the signed-in user's own address (masked in the answer) |
+| `POST /campaigns/:campaignId/schedule` | edit | `now`, or `later` at a local date and time (ADR 0016: a non-existent time 422, an ambiguous one asks the occurrence, a past one 422 `MARKETING_TIME_PAST`); without `marketing.send` it submits for approval when the approval step is on, else 403 |
+| `POST /campaigns/:campaignId/approve` · `POST /campaigns/:campaignId/cancel` | send | approve a submitted campaign · cancel one not yet sent (pending recipients are skipped) |
+| `GET /campaigns/:campaignId/results` | read | sent, delivered, bounced, failed, skipped, unsubscribed, clicked, reservations and guests within the attribution window, left out by reason; `opened` null (not tracked) |
+| `GET /campaigns/:campaignId/image` · `GET /images` · `POST /images` · `GET /images/:assetId/content` | read · edit | the composer's images (the location's file storage, scanned) |
+| `GET /settings` | read | the sender as the composer shows it |
+| `GET /orgs/:orgId/marketing/settings` · `PUT` · `POST …/verify` | settings | the organisation's sender (DR-175), quiet hours, frequency cap, attribution window, approval step, soft opt-in; Verify checks the own domain through the e-mail adapter (503 `MARKETING_VERIFICATION_UNAVAILABLE` without a provider) |
+
+Public routes (no session; rate-limited per IP before the lookup; an unknown token is 404):
+
+| Method and path | What it does |
+|---|---|
+| `GET /public/unsubscribe/:token` | the restaurant, the language and whether the guest is still subscribed; `Cache-Control: no-store` |
+| `POST /public/unsubscribe/:token` | one-click unsubscribe (RFC 8058 `List-Unsubscribe-Post` and the page): records consent withdrawn, source `unsubscribe`, once; no Idempotency-Key or CSRF |
+| `GET /public/marketing/click/:token` | marks the click once and answers 302 to the booking page (`?ref=campaign&cid=<id>`), `Referrer-Policy: no-referrer` |
+| `GET /public/marketing/campaigns/:campaignId/image` | the campaign's image, cacheable for a day; a cancelled campaign is 404 |
+
 ## POST /reservations — in full
 
 **Request**

@@ -35,6 +35,19 @@ Mitigations are detailed in `SECURITY-PLAN.md`.
 | T26 | Platform | Misuse of a Guestit Admin account | stolen admin password | Very high | step-up, strict small admin group, full audit, second factor recommended (DR-17) | admin actions and sign-ins reviewed | Medium until DR-17 is decided |
 | T23 | Operations | Unwanted table changes by the optimizer | the optimizer moves a guest unwantedly | Medium: guest experience | suggestions only: staff confirm every assignment, a confirmed assignment is never moved silently (B11); never time, party or service; audit | override rate, complaints | Low |
 
+## Marketing campaigns (FEAT-026 P1; register DR-175)
+
+| Threat | Mitigation | Test |
+|---|---|---|
+| Guessing or replaying unsubscribe and click tokens | 128-bit random tokens, stored as SHA-256 only; per-IP rate limits before the lookup; an unknown token is 404; unsubscribing twice changes nothing; the click marks once and redirects only to the campaign's own booking page | `rules.test.ts`; `marketing.security.test.ts` (NOT RUN) |
+| Unsubscribing someone else, or the token leaking through logs and referrers | the token only reaches the guest's own e-mail; nginx keeps `/unsubscribe/` out of the access log; the click answers with `Referrer-Policy: no-referrer`; the page is `no-store` | `staff-headers.test.ts`; `marketing.security.test.ts` (NOT RUN) |
+| Link scanners in mail filters following the unsubscribe link | accepted risk, raised with the product owner: the page unsubscribes on opening (one click); the GET of the API never changes anything | DR-175 (i) |
+| Sender spoofing through an own domain | an own address is used as From only after the e-mail adapter verified the domain's DNS records (SPF, DKIM with a per-organisation token, return path); free-mail and guestit domains are refused; until a provider exists Verify answers 503 and the Guestit address is used; only `marketing.settings` (organisation admin) changes it; the display name is the restaurant's name, escaped against header injection | `rules.test.ts` (`selectSender`, `ownAddressProblem`, display name) |
+| Marketing complaints hurting booking e-mails | a separate `marketing` stream on the notification and an `X-Guestit-Stream` header; RFC 8058 headers; rate limit, quiet hours and an organisation-wide frequency cap; a separate sending subdomain waits for DR-06 (O5) | `rules.test.ts`; `jobs.test.ts` |
+| Mailing guests without consent | consent is enforced by the server when the snapshot is made, never a filter; each recipient keeps the consent event that allowed it; soft opt-in off | `rules.test.ts`; `marketing.integration.test.ts` (NOT RUN) |
+| User HTML or scripts in an e-mail or the preview | the text is plain text, escaped into the fixed layout (FEAT-022); the preview frame is a page with a CSP sandbox | `rules.test.ts` (escaping); `marketing.integration.test.ts` (NOT RUN) |
+| A campaign of one tenant read or sent by another | three locks (scope, repository filters, row-level security); SECURITY DEFINER lookups return ids only | `marketing.tenant-isolation.test.ts` (NOT RUN); route scan |
+
 ## Extra attention: multi-tenant leakage
 
 The single worst mistake this system can make is showing data from one

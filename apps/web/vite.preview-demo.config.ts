@@ -2,6 +2,7 @@ import { resolve } from 'node:path';
 import react from '@vitejs/plugin-react';
 import { defineConfig, type Plugin } from 'vite';
 import { bytes, imageForPath, PHOTO_PNG, QR_PNG } from './preview-demo/fixtures/images';
+import { demoMailHtml, KERST_MAIL } from './preview-demo/fixtures/marketing-mail';
 
 /**
  * DEMO ONLY — a clickable preview of the gift card features (FEAT-025) with
@@ -17,7 +18,7 @@ import { bytes, imageForPath, PHOTO_PNG, QR_PNG } from './preview-demo/fixtures/
  */
 
 /**
- * Serves book.html for /book/*, /manage/*, /embed/*, /bon/* and /shop/*, as
+ * Serves book.html for /book/*, /manage/*, /embed/*, /bon/*, /shop/* and /unsubscribe/*, as
  * vite.config.ts does (its plugin is not exported, so the rule is repeated here).
  */
 function publicEntry(): Plugin {
@@ -25,7 +26,11 @@ function publicEntry(): Plugin {
     name: 'preview-demo-public-entry',
     configureServer: (server) =>
       void server.middlewares.use((req, _res, next) => {
-        if (req.url && /^\/(book|manage|embed|bon|shop)(\/|$)/.test(req.url) && !req.url.split('?')[0]!.includes('.'))
+        if (
+          req.url &&
+          /^\/(book|manage|embed|bon|shop|unsubscribe)(\/|$)/.test(req.url) &&
+          !req.url.split('?')[0]!.includes('.')
+        )
           req.url = '/book.html';
         next();
       }),
@@ -54,6 +59,13 @@ function apiImages(): Plugin {
     name: 'preview-demo-api-images',
     configureServer: (server) =>
       void server.middlewares.use('/api', (req, res) => {
+        // The campaign composer's preview frame (FEAT-026) loads the e-mail as a page, not through fetch.
+        if (/\/marketing\/campaigns\/[^/]+\/preview\/page(\?|$)/.test(req.url ?? '')) {
+          res.setHeader('Content-Type', 'text/html; charset=utf-8');
+          res.setHeader('Cache-Control', 'no-store');
+          res.end(demoMailHtml(KERST_MAIL));
+          return;
+        }
         const image = imageForPath(req.url ?? '');
         if (image) {
           res.setHeader('Content-Type', 'image/png');
@@ -71,7 +83,8 @@ function apiImages(): Plugin {
 export default defineConfig({
   root: import.meta.dirname,
   plugins: [react(), injectShim(), publicEntry(), apiImages()],
-  server: { host: '127.0.0.1', port: 4190, strictPort: true },
+  // PREVIEW_DEMO_PORT lets a second worktree run its preview next to another one (default 4190).
+  server: { host: '127.0.0.1', port: Number(process.env.PREVIEW_DEMO_PORT ?? 4190), strictPort: true },
   build: {
     rollupOptions: {
       input: {
