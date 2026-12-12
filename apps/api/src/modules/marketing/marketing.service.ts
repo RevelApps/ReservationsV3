@@ -81,6 +81,14 @@ type LocationScope = { organisationId: string; locationId: string };
 
 /** The preview's links lead nowhere real; the page needs http(s) addresses to show the button and the link. */
 const PREVIEW_BASE = 'https://book.guestit.nl';
+/** P3: an automation's preview has no run yet; its button shows this id in place of a campaign's. */
+const PREVIEW_CAMPAIGN_ID = '00000000-0000-0000-0000-000000000000';
+
+/** What a preview renders: a campaign row, or an automation's message in the same shape (P3, DR-177). */
+export type PreviewSource = Pick<
+  Selectable<CampaignRow>,
+  'channel' | 'content' | 'sms_content' | 'sms_sender' | 'default_language' | 'image_asset_id' | 'cta'
+> & { id: string | null };
 
 /**
  * Marketing campaigns of a location (FEAT-026 P1; registers DR-165, DR-166,
@@ -264,6 +272,8 @@ export class MarketingService extends ScopedRepository {
         ])
         .where('c.organisation_id', '=', scope.organisationId)
         .where('c.location_id', '=', location)
+        // P3 (DR-177): the runs of automations are shown on the Automatisch tab, never as campaigns.
+        .where('c.automation_id', 'is', null)
         .orderBy('c.created_at', 'desc')
         .limit(200)
         .execute();
@@ -370,92 +380,109 @@ export class MarketingService extends ScopedRepository {
 
   /** The e-mail as a guest of this language would get it (FEAT-026 § 5); the sender warning of DR-175 with it. */
   preview(scope: TenantContext, id: string, language: Locale | undefined): Promise<MarketingPreview> {
+    return this.inScope(scope, async (trx) =>
+      this.renderPreview(trx, scope, await this.campaignRow(trx, scope, id), language),
+    );
+  }
+
+  /**
+   * The rendering of a preview, shared with the automations (P3, DR-177): a
+   * campaign row, or an automation's message in the same shape (`id` null:
+   * its image is shown from the location's public widget image address).
+   */
+  async renderPreview(
+    trx: Transaction<DB>,
+    scope: TenantContext,
+    row: PreviewSource,
+    language: Locale | undefined,
+  ): Promise<MarketingPreview> {
     const location = locationOf(scope);
-    return this.inScope(scope, async (trx) => {
-      const row = await this.campaignRow(trx, scope, id);
-      const fallback = row.default_language as Locale;
-      const place = await trx
-        .selectFrom('location')
-        .select(['name', 'public_slug'])
-        .where('id', '=', location)
-        .executeTakeFirstOrThrow();
-      const settings = await marketingSettings(trx, scope.organisationId);
-      if (row.channel === 'sms') {
-        const content = smsContentFor(row.sms_content, language ?? fallback, fallback);
-        if (!content) throw ApiError.notFound();
-        const rendered = renderCampaignSms({
+    const fallback = row.default_language as Locale;
+    const place = await trx
+      .selectFrom('location')
+      .select(['name', 'public_slug'])
+      .where('id', '=', location)
+      .executeTakeFirstOrThrow();
+    const settings = await marketingSettings(trx, scope.organisationId);
+    if (row.channel === 'sms') {
+      const content = smsContentFor(row.sms_content, language ?? fallback, fallback);
+      if (!content) throw ApiError.notFound();
+      const rendered = renderCampaignSms({
+        locale: content.language,
+        text: content.text,
+        restaurant: place.name,
+        guest: { firstName: 'Anna', name: 'Anna de Vries' },
+        optOutUrl: smsOptOutUrl(this.sms.publicBaseUrl, SMS_LINK_TOKEN_SAMPLE),
+        sender: row.sms_sender,
+        replyCapable: this.sms.replyCapable,
+        test: false,
+      });
+      const count = campaignSmsSegments(
+        {
           locale: content.language,
           text: content.text,
           restaurant: place.name,
-          guest: { firstName: 'Anna', name: 'Anna de Vries' },
-          optOutUrl: smsOptOutUrl(this.sms.publicBaseUrl, SMS_LINK_TOKEN_SAMPLE),
+          guest: { firstName: 'Anna', name: null },
           sender: row.sms_sender,
-          replyCapable: this.sms.replyCapable,
           test: false,
-        });
-        const count = campaignSmsSegments(
-          {
-            locale: content.language,
-            text: content.text,
-            restaurant: place.name,
-            guest: { firstName: 'Anna', name: null },
-            sender: row.sms_sender,
-            test: false,
-          },
-          this.sms,
-        );
-        return {
-          language: content.language,
-          channel: 'sms' as const,
-          subject: '',
-          previewText: null,
-          html: '',
-          text: rendered.text,
-          sender: selectSender(settings, place.name, this.sender.fromAddress, place.name),
-          sms: {
-            text: rendered.text,
-            sender: row.sms_sender,
-            stopReply: rendered.stopReply,
-            encoding: count.encoding,
-            characters: count.characters,
-            segments: count.segments,
-          },
-        };
-      }
-      const text = contentFor(row.content, language ?? fallback, fallback);
-      if (!text) throw ApiError.notFound();
-      const published = await publishedEmailDesign(trx, location);
-      const base = (process.env.PUBLIC_BOOKING_BASE_URL || PREVIEW_BASE).replace(/\/+$/, '');
-      const layout = emailLayout({
-        design: published.design,
-        locale: text.language,
-        template: 'marketing_campaign',
-        imageUrl: (assetId) => publicImageUrl(base, published.slug, assetId),
-        manageLink: null,
-      });
-      const rendered = renderCampaign({
-        locale: text.language,
-        content: text.content,
-        restaurant: place.name,
-        guest: { firstName: 'Anna', name: 'Anna de Vries' },
-        layout,
-        imageUrl: row.image_asset_id ? campaignImageUrl(base, row.id) : null,
-        buttonUrl: campaignTarget(base, place.public_slug, row.id, parseCta(row.cta)),
-        unsubscribeUrl: `${base}/unsubscribe/preview`,
-        footerAddress: settings.footerAddress,
-        test: false,
-      });
+        },
+        this.sms,
+      );
       return {
-        language: text.language,
-        channel: 'email' as const,
-        subject: rendered.subject,
-        previewText: text.content.previewText,
-        html: rendered.html,
+        language: content.language,
+        channel: 'sms' as const,
+        subject: '',
+        previewText: null,
+        html: '',
         text: rendered.text,
-        sender: selectSender(settings, place.name, this.sender.fromAddress, rendered.fromName),
-        sms: null,
+        sender: selectSender(settings, place.name, this.sender.fromAddress, place.name),
+        sms: {
+          text: rendered.text,
+          sender: row.sms_sender,
+          stopReply: rendered.stopReply,
+          encoding: count.encoding,
+          characters: count.characters,
+          segments: count.segments,
+        },
       };
+    }
+    const text = contentFor(row.content, language ?? fallback, fallback);
+    if (!text) throw ApiError.notFound();
+    const published = await publishedEmailDesign(trx, location);
+    const base = (process.env.PUBLIC_BOOKING_BASE_URL || PREVIEW_BASE).replace(/\/+$/, '');
+    const layout = emailLayout({
+      design: published.design,
+      locale: text.language,
+      template: 'marketing_campaign',
+      imageUrl: (assetId) => publicImageUrl(base, published.slug, assetId),
+      manageLink: null,
     });
+    const rendered = renderCampaign({
+      locale: text.language,
+      content: text.content,
+      restaurant: place.name,
+      guest: { firstName: 'Anna', name: 'Anna de Vries' },
+      layout,
+      imageUrl: row.image_asset_id
+        ? row.id
+          ? campaignImageUrl(base, row.id)
+          : publicImageUrl(base, published.slug, row.image_asset_id)
+        : null,
+      buttonUrl: campaignTarget(base, place.public_slug, row.id ?? PREVIEW_CAMPAIGN_ID, parseCta(row.cta)),
+      unsubscribeUrl: `${base}/unsubscribe/preview`,
+      footerAddress: settings.footerAddress,
+      test: false,
+    });
+    return {
+      language: text.language,
+      channel: 'email' as const,
+      subject: rendered.subject,
+      previewText: text.content.previewText,
+      html: rendered.html,
+      text: rendered.text,
+      sender: selectSender(settings, place.name, this.sender.fromAddress, rendered.fromName),
+      sms: null,
+    };
   }
 
   /**
@@ -738,27 +765,46 @@ export class MarketingService extends ScopedRepository {
    * window. Opens only while open tracking is on (O3: off, not built in P1).
    */
   results(scope: TenantContext, id: string): Promise<MarketingResults> {
-    const location = locationOf(scope);
     return this.inScope(scope, async (trx) => {
       const campaign = await this.campaignRow(trx, scope, id);
+      return this.tally(trx, scope, [id], campaign.channel === 'sms');
+    });
+  }
+
+  /**
+   * The results of one campaign, or of every run of an automation together
+   * (P3, DR-177): each run's reservations are counted within its own
+   * attribution window from when it started.
+   */
+  async tally(
+    trx: Transaction<DB>,
+    scope: TenantContext,
+    campaignIds: readonly string[],
+    withSms: boolean,
+  ): Promise<MarketingResults> {
+    const location = locationOf(scope);
+    {
       const settings = await marketingSettings(trx, scope.organisationId);
-      const rows = await trx
-        .selectFrom('marketing_recipient as r')
-        .leftJoin('notification as n', (join) =>
-          join.onRef('n.marketing_recipient_id', '=', 'r.id').onRef('n.location_id', '=', 'r.location_id'),
-        )
-        .select([
-          'r.status',
-          'r.skip_reason',
-          'r.clicked_at',
-          'r.unsubscribed_at',
-          'n.status as sent_status',
-          'n.segments',
-        ])
-        .where('r.location_id', '=', location)
-        .where('r.campaign_id', '=', id)
-        .where('r.guest_id', 'is not', null)
-        .execute();
+      const rows =
+        campaignIds.length === 0
+          ? []
+          : await trx
+              .selectFrom('marketing_recipient as r')
+              .leftJoin('notification as n', (join) =>
+                join.onRef('n.marketing_recipient_id', '=', 'r.id').onRef('n.location_id', '=', 'r.location_id'),
+              )
+              .select([
+                'r.status',
+                'r.skip_reason',
+                'r.clicked_at',
+                'r.unsubscribed_at',
+                'n.status as sent_status',
+                'n.segments',
+              ])
+              .where('r.location_id', '=', location)
+              .where('r.campaign_id', 'in', campaignIds)
+              .where('r.guest_id', 'is not', null)
+              .execute();
       const leftOut = Object.fromEntries(LeftOutReasons.options.map((reason) => [reason, 0])) as Record<
         MarketingLeftOutReason,
         number
@@ -792,25 +838,27 @@ export class MarketingService extends ScopedRepository {
         if (row.sent_status === 'failed') totals.failed += 1;
         if (row.sent_status === 'skipped') totals.skipped += 1;
       }
-      const started = campaign.started_at ? new Date(campaign.started_at) : null;
-      let reservations = 0;
-      let guests = 0;
-      if (started) {
-        const until = new Date(started.getTime() + settings.attributionDays * 86_400_000);
-        const booked = await trx
-          .selectFrom('reservation')
-          .select((eb) => [
-            eb.fn.countAll<string>().as('reservations'),
-            sql<string>`count(DISTINCT guest_id)`.as('guests'),
-          ])
-          .where('location_id', '=', location)
-          .where('source_detail', '=', id)
-          .where('created_at', '>=', started)
-          .where('created_at', '<', until)
-          .executeTakeFirstOrThrow();
-        reservations = Number(booked.reservations);
-        guests = Number(booked.guests);
-      }
+      // A booking counts for the campaign (or run) whose id it carries, within the window from when it started.
+      const booked =
+        campaignIds.length === 0
+          ? { reservations: '0', guests: '0' }
+          : await trx
+              .selectFrom('reservation as b')
+              .innerJoin('marketing_campaign as c', (join) =>
+                join.on(sql<boolean>`c.id::text = b.source_detail`).onRef('c.location_id', '=', 'b.location_id'),
+              )
+              .select((eb) => [
+                eb.fn.countAll<string>().as('reservations'),
+                sql<string>`count(DISTINCT b.guest_id)`.as('guests'),
+              ])
+              .where('b.location_id', '=', location)
+              .where('c.id', 'in', campaignIds)
+              .where('c.started_at', 'is not', null)
+              .where(sql<boolean>`b.created_at >= c.started_at`)
+              .where(sql<boolean>`b.created_at < c.started_at + make_interval(days => ${settings.attributionDays})`)
+              .executeTakeFirstOrThrow();
+      const reservations = Number(booked.reservations);
+      const guests = Number(booked.guests);
       return {
         ...totals,
         reservations,
@@ -818,15 +866,14 @@ export class MarketingService extends ScopedRepository {
         attributionDays: settings.attributionDays,
         opened: null,
         leftOut,
-        sms:
-          campaign.channel === 'sms'
-            ? (() => {
-                const priceMillis = smsPriceFor(settings, this.sms.priceMillis);
-                return { segments, costCents: smsCostCents(segments, priceMillis), priceMillis };
-              })()
-            : null,
+        sms: withSms
+          ? (() => {
+              const priceMillis = smsPriceFor(settings, this.sms.priceMillis);
+              return { segments, costCents: smsCostCents(segments, priceMillis), priceMillis };
+            })()
+          : null,
       };
-    });
+    }
   }
 
   /** The campaign's image for the staff preview (marketing.read): clean and of this location, else 404. */
@@ -858,7 +905,7 @@ export class MarketingService extends ScopedRepository {
   }
 
   /** The audience, the image and the attached offer, experience or gift card must be this location's (else 422). */
-  private async checkParts(
+  async checkParts(
     trx: Transaction<DB>,
     scope: TenantContext,
     body: { audienceId: string | null; imageAssetId: string | null; cta: MarketingCta },
@@ -913,7 +960,7 @@ export class MarketingService extends ScopedRepository {
    * restaurant's name, a 10-letter first name and the opt-out line, fits 8
    * segments (else 422 MARKETING_SMS_TOO_LONG).
    */
-  private async checkSms(
+  async checkSms(
     trx: Transaction<DB>,
     scope: TenantContext,
     body: { channel: MarketingChannel; imageAssetId: string | null; sms: CreateMarketingCampaignRequest['sms'] },
@@ -985,7 +1032,9 @@ export class MarketingService extends ScopedRepository {
       .selectAll()
       .where('organisation_id', '=', scope.organisationId)
       .where('location_id', '=', locationOf(scope))
-      .where('id', '=', id);
+      .where('id', '=', id)
+      // P3 (DR-177): an automation's run is not a campaign: its routes answer 404.
+      .where('automation_id', 'is', null);
     if (lock) query = query.forUpdate();
     const row = await query.executeTakeFirst();
     if (!row) throw ApiError.notFound();

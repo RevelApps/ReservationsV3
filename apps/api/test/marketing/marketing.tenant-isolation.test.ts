@@ -1,12 +1,18 @@
 import type { INestApplication } from '@nestjs/common';
-import { MarketingAudiencePreview, MarketingCampaignList, MarketingSmsSettings } from '@guestit/contracts';
+import {
+  MarketingAudiencePreview,
+  MarketingAutomation,
+  MarketingAutomationList,
+  MarketingCampaignList,
+  MarketingSmsSettings,
+} from '@guestit/contracts';
 import { Client } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { idempotency } from '../support/authz';
 import { startTestApp } from '../support/test-app';
 import { startTestDatabase, type TestDatabase } from '../support/test-database';
 import { giftCardRestaurant } from '../gift-cards/gift-cards-setup';
-import { createCampaign, type MarketingRestaurant, seedGuest } from './marketing-setup';
+import { content, createCampaign, type MarketingRestaurant, seedGuest } from './marketing-setup';
 
 // FEAT-026 and the three locks of tenant isolation:
 //   - another organisation's campaign, audience and settings are 404 for
@@ -167,5 +173,42 @@ describe('marketing across tenants (FEAT-026)', () => {
     } finally {
       await app_.end();
     }
+  });
+});
+
+describe('automations across tenants (FEAT-026 P3; DR-177)', () => {
+  it('an automation belongs to one location: another organisation and another location see only their own', async () => {
+    const body = {
+      channel: 'email',
+      days: 1,
+      windowStart: '10:00',
+      windowEnd: '18:00',
+      defaultLanguage: 'nl',
+      content,
+      sms: null,
+      imageAssetId: null,
+      cta: { kind: 'booking' },
+      version: 0,
+    };
+    const saved = await a.admin.send('put', a.path('/marketing/automations/thank_you'), body, {
+      headers: idempotency(),
+    });
+    expect(saved.status, JSON.stringify(saved.body)).toBe(200);
+    const version = MarketingAutomation.parse(saved.body).version;
+    const foreign = `/orgs/${a.scope.organisationId}/locations/${a.scope.locationId}/marketing/automations`;
+    expect((await b.admin.send('get', foreign)).status).toBe(404);
+    for (const action of ['enable', 'approve', 'disable']) {
+      const res = await b.admin.send('post', `${foreign}/thank_you/${action}`, { version }, { headers: idempotency() });
+      expect(res.status, action).toBe(404);
+    }
+    expect((await b.admin.send('put', `${foreign}/thank_you`, body, { headers: idempotency() })).status).toBe(404);
+    // The same organisation's other location has its own, never-saved automation.
+    const other = MarketingAutomationList.parse(
+      (await a.admin.send('get', a.path('/marketing/automations', secondA))).body,
+    );
+    expect(other.items.find((item) => item.kind === 'thank_you')?.version).toBe(0);
+    // Organisation B lists only its own automations, none saved.
+    const rows = await b.admin.send('get', b.path('/marketing/automations'));
+    expect(MarketingAutomationList.parse(rows.body).items.every((item) => item.version === 0)).toBe(true);
   });
 });

@@ -1018,10 +1018,51 @@ export interface MarketingAudience {
   version: Generated<number>;
 }
 
+export interface MarketingAutomation {
+  /**
+   * FEAT-026 P3: email, sms, or email_or_sms (e-mail to a guest who may be e-mailed, else SMS): one message per guest per occurrence.
+   */
+  channel: Generated<string>;
+  content: Generated<Json>;
+  created_at: Generated<Timestamp>;
+  cta: Generated<Json>;
+  days: number;
+  default_language: string;
+  enabled_at: Timestamp | null;
+  enabled_by: string | null;
+  id: Generated<string>;
+  image_asset_id: string | null;
+  kind: string;
+  /**
+   * FEAT-026 P3: the local date (location zone) of the last evaluation; an automation is evaluated once per local date, inside its send window.
+   */
+  last_run_date: Timestamp | null;
+  location_id: string;
+  organisation_id: string;
+  sms_content: Json | null;
+  sms_sender: string | null;
+  status: Generated<string>;
+  submitted_at: Timestamp | null;
+  submitted_by: string | null;
+  updated_at: Generated<Timestamp>;
+  updated_by: string | null;
+  version: Generated<number>;
+  window_end: Generated<string>;
+  window_start: Generated<string>;
+}
+
 export interface MarketingCampaign {
   approved_at: Timestamp | null;
   approved_by: string | null;
   audience_id: string | null;
+  /**
+   * FEAT-026 P3: set on the run of an automation (never listed as a campaign); null for a campaign.
+   */
+  automation_id: string | null;
+  /**
+   * FEAT-026 P3: the local date of the automation run.
+   */
+  automation_run_date: Timestamp | null;
   cancelled_at: Timestamp | null;
   channel: Generated<string>;
   content: Generated<Json>;
@@ -1070,6 +1111,7 @@ export interface MarketingLocationSettings {
 }
 
 export interface MarketingRecipient {
+  automation_id: string | null;
   basis: string;
   campaign_id: string;
   clicked_at: Timestamp | null;
@@ -1079,6 +1121,10 @@ export interface MarketingRecipient {
   id: Generated<string>;
   language: string;
   location_id: string;
+  /**
+   * FEAT-026 P3: why an automation messaged the guest (win-back: the date of the last visit; thank-you: first); unique per automation and guest.
+   */
+  occurrence: string | null;
   organisation_id: string;
   skip_reason: string | null;
   status: Generated<string>;
@@ -2219,6 +2265,7 @@ export interface DB {
   location_setup_step: LocationSetupStep;
   location_widget_settings: LocationWidgetSettings;
   marketing_audience: MarketingAudience;
+  marketing_automation: MarketingAutomation;
   marketing_campaign: MarketingCampaign;
   marketing_location_settings: MarketingLocationSettings;
   marketing_recipient: MarketingRecipient;

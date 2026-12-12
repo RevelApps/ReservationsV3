@@ -48,6 +48,7 @@ export * from './gift-cards/shop.ts';
 export * from './gift-cards/terms.ts';
 export * from './marketing/marketing.ts';
 export * from './marketing/sms.ts';
+export * from './marketing/automation.ts';
 export * from './settings/setup.ts';
 export * from './tenancy/location.ts';
 export * from './waitlist/waitlist.ts';

@@ -18,6 +18,8 @@ import {
   giftCardOrderSweep,
   dispatchMarketingCampaigns,
   sendCampaignBatch,
+  sweepMarketingAutomations,
+  runMarketingAutomations,
   DEFAULT_SMS_PRICE_MILLIS,
   NotificationPlanner,
   checkOutDueReservations,
@@ -172,6 +174,9 @@ export async function startTestWorker(
           replyCapable: true,
           priceMillis: DEFAULT_SMS_PRICE_MILLIS,
         }),
+      marketingAutomationSweep: () => sweepMarketingAutomations(db, queue, now(), logger),
+      marketingAutomationRun: (_payload, context) =>
+        runMarketingAutomations(db, context.scope!, now(), logger, { smsAvailable: Boolean(options.sms) }),
       idempotencyPurge: () => purgeIdempotency(db, { delete: false }, now(), logger),
       notificationSend: (payload, context) =>
         notifications.deliver(context.scope!, payload.notificationId, context.attempt),

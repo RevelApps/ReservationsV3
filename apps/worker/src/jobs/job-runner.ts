@@ -33,6 +33,8 @@ import {
   dispatchMarketingCampaigns,
   marketingFromAddress,
   sendCampaignBatch,
+  sweepMarketingAutomations,
+  runMarketingAutomations,
   ATTACHMENT_SCAN_RETRY,
   attachmentPurgeFromEnv,
   clamdScanner,
@@ -159,6 +161,12 @@ export class JobRunner implements OnApplicationBootstrap, OnApplicationShutdown 
       marketingDispatch: () => dispatchMarketingCampaigns(db, queue, new Date(), this.logger),
       marketingCampaignSend: (payload, context) =>
         sendCampaignBatch(db, planner, context.scope!, payload.campaignId, new Date(), this.logger, campaignSms),
+      // FEAT-026 P3 (DR-177): the automations create runs that the campaign batch above sends.
+      marketingAutomationSweep: () => sweepMarketingAutomations(db, queue, new Date(), this.logger),
+      marketingAutomationRun: (_payload, context) =>
+        runMarketingAutomations(db, context.scope!, new Date(), this.logger, {
+          smsAvailable: smsTransport.available,
+        }),
       smsUsageClose: () => closeSmsUsage(db, new Date(), this.logger),
       trialLifecycle: () => trialLifecycle(db, queue, trialConfig, new Date(), this.logger, store),
       attachmentScan: (payload, context) => {

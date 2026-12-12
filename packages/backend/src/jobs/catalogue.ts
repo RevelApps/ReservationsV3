@@ -119,6 +119,30 @@ export const JOBS = {
     policy: 'stately',
   }),
   /**
+   * FEAT-026 P3 (DR-177): hourly, lists the locations with a marketing automation switched on and enqueues one
+   * `marketing.automation-run` each, in the same transaction.
+   */
+  marketingAutomationSweep: define({
+    name: 'marketing.automation-sweep',
+    scope: 'platform',
+    payload: z.strictObject({}),
+    retry: { retryLimit: 2, retryDelay: 30, retryDelayMax: 120, expireInSeconds: 240 },
+    policy: 'stately',
+    schedule: '7 * * * *',
+  }),
+  /**
+   * FEAT-026 P3 (DR-177): evaluates a location's automations once per local date inside their send window and
+   * creates the day's runs (sent by `marketing.campaign-send`), one recipient per guest per automation per
+   * occurrence. Singleton per location; idempotent.
+   */
+  marketingAutomationRun: define({
+    name: 'marketing.automation-run',
+    scope: 'tenant',
+    payload: z.strictObject({}),
+    retry: { retryLimit: 3, retryDelay: 60, retryDelayMax: 600, expireInSeconds: 300 },
+    policy: 'stately',
+  }),
+  /**
    * Block B36 (SYS-005; DR-100 c): closes the SMS usage of the previous month
    * from the 5th on; daily, so a missed run closes it the next day.
    */

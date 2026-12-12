@@ -129,6 +129,17 @@ describe('JobRuntime', () => {
       'marketing.campaign-send',
       expect.objectContaining({ deadLetter: 'dead.marketing.campaign-send', policy: 'stately' }),
     );
+    // FEAT-026 P3 (DR-177): automations are evaluated hourly, each location as its own singleton job.
+    expect(raw.schedule).toHaveBeenCalledWith(
+      'marketing.automation-sweep',
+      '7 * * * *',
+      { payload: {} },
+      { tz: 'UTC' },
+    );
+    expect(raw.createQueue).toHaveBeenCalledWith(
+      'marketing.automation-run',
+      expect.objectContaining({ deadLetter: 'dead.marketing.automation-run', policy: 'stately' }),
+    );
     expect(raw.createQueue).toHaveBeenCalledWith(
       'sms.usage-close',
       expect.objectContaining({ deadLetter: 'dead.sms.usage-close' }),
@@ -147,6 +158,8 @@ describe('JobRuntime', () => {
     // FEAT-026: campaigns are sent by the worker, through the one notification path.
     expect(worked).toContain('marketing.dispatch');
     expect(worked).toContain('marketing.campaign-send');
+    expect(worked).toContain('marketing.automation-sweep');
+    expect(worked).toContain('marketing.automation-run');
 
     const fake = fakeBoss();
     const { logger } = captureLogger();

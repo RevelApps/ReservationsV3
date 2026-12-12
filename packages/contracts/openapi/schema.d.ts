@@ -4814,6 +4814,125 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/orgs/{orgId}/locations/{locationId}/marketing/automations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The location’s automations (win-back, thank-you after the first visit), each with its message, condition, send window, status and what it sent in the last 30 days; never saved = the defaults, off (marketing.read). */
+        get: operations["listMarketingAutomations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/locations/{locationId}/marketing/automations/{kind}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Saves an automation while it is off (marketing.edit), version-checked (0 for the first save): channel, days (win-back 14–730, thank-you 1–14), the local send window and the message composed like a campaign. Audited marketingautomation.update (without the text). */
+        put: operations["updateMarketingAutomation"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/locations/{locationId}/marketing/automations/{kind}/enable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Switches a saved automation on (marketing.edit at the door): with marketing.send it is on; without it, and with the organisation’s approval step on, it waits for approval; otherwise 403. It reacts only to what happens from today on. Audited marketingautomation.enable or marketingautomation.submit. */
+        post: operations["enableMarketingAutomation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/locations/{locationId}/marketing/automations/{kind}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Approves an automation waiting for approval (marketing.send). Audited marketingautomation.approve. */
+        post: operations["approveMarketingAutomation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/locations/{locationId}/marketing/automations/{kind}/disable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Switches an automation off, or withdraws it from approval (marketing.edit): today’s messages not yet queued are skipped. Audited marketingautomation.disable. */
+        post: operations["disableMarketingAutomation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/locations/{locationId}/marketing/automations/{kind}/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The saved message of one language as a guest would get it — the e-mail (or with ?channel=sms the SMS with its opt-out line and count) — with the sender warning (marketing.read). */
+        get: operations["previewMarketingAutomation"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/locations/{locationId}/marketing/automations/{kind}/results": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every run of the automation together: sent, delivered, bounced, unsubscribed, clicked, and the reservations and guests through its button within each run’s attribution window (marketing.read). */
+        get: operations["getMarketingAutomationResults"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/orgs/{orgId}/marketing/settings": {
         parameters: {
             query?: never;
@@ -14207,6 +14326,267 @@ export interface components {
         UpdateMarketingTestNumberRequest: {
             phone: string | null;
         };
+        MarketingAutomationSummary: {
+            sent: number;
+            reservations: number;
+        };
+        MarketingAutomation: {
+            /** @enum {string} */
+            kind: "win_back" | "thank_you";
+            /** @enum {string} */
+            status: "off" | "awaiting_approval" | "on";
+            /** @enum {string} */
+            channel: "email" | "sms" | "email_or_sms";
+            days: number;
+            windowStart: string;
+            windowEnd: string;
+            /** @enum {string} */
+            defaultLanguage: "nl" | "en" | "de" | "fr";
+            content: {
+                nl?: {
+                    subject: string;
+                    previewText: string | null;
+                    heading: string | null;
+                    body: string;
+                    buttonLabel: string;
+                };
+                en?: {
+                    subject: string;
+                    previewText: string | null;
+                    heading: string | null;
+                    body: string;
+                    buttonLabel: string;
+                };
+                de?: {
+                    subject: string;
+                    previewText: string | null;
+                    heading: string | null;
+                    body: string;
+                    buttonLabel: string;
+                };
+                fr?: {
+                    subject: string;
+                    previewText: string | null;
+                    heading: string | null;
+                    body: string;
+                    buttonLabel: string;
+                };
+            };
+            sms: {
+                sender: string | null;
+                content: {
+                    nl?: {
+                        text: string;
+                    };
+                    en?: {
+                        text: string;
+                    };
+                    de?: {
+                        text: string;
+                    };
+                    fr?: {
+                        text: string;
+                    };
+                };
+            } | null;
+            imageAssetId: string | null;
+            cta: {
+                /** @constant */
+                kind: "booking";
+            } | {
+                /** @constant */
+                kind: "offer";
+                /** Format: uuid */
+                id: string;
+            } | {
+                /** @constant */
+                kind: "experience";
+                /** Format: uuid */
+                id: string;
+            } | {
+                /** @constant */
+                kind: "gift_card";
+                /** Format: uuid */
+                id: string;
+            };
+            enabledAt: string | null;
+            submittedAt: string | null;
+            lastRunDate: string | null;
+            version: number;
+            updatedAt: string | null;
+            summary: {
+                sent: number;
+                reservations: number;
+            };
+        };
+        MarketingAutomationList: {
+            items: {
+                /** @enum {string} */
+                kind: "win_back" | "thank_you";
+                /** @enum {string} */
+                status: "off" | "awaiting_approval" | "on";
+                /** @enum {string} */
+                channel: "email" | "sms" | "email_or_sms";
+                days: number;
+                windowStart: string;
+                windowEnd: string;
+                /** @enum {string} */
+                defaultLanguage: "nl" | "en" | "de" | "fr";
+                content: {
+                    nl?: {
+                        subject: string;
+                        previewText: string | null;
+                        heading: string | null;
+                        body: string;
+                        buttonLabel: string;
+                    };
+                    en?: {
+                        subject: string;
+                        previewText: string | null;
+                        heading: string | null;
+                        body: string;
+                        buttonLabel: string;
+                    };
+                    de?: {
+                        subject: string;
+                        previewText: string | null;
+                        heading: string | null;
+                        body: string;
+                        buttonLabel: string;
+                    };
+                    fr?: {
+                        subject: string;
+                        previewText: string | null;
+                        heading: string | null;
+                        body: string;
+                        buttonLabel: string;
+                    };
+                };
+                sms: {
+                    sender: string | null;
+                    content: {
+                        nl?: {
+                            text: string;
+                        };
+                        en?: {
+                            text: string;
+                        };
+                        de?: {
+                            text: string;
+                        };
+                        fr?: {
+                            text: string;
+                        };
+                    };
+                } | null;
+                imageAssetId: string | null;
+                cta: {
+                    /** @constant */
+                    kind: "booking";
+                } | {
+                    /** @constant */
+                    kind: "offer";
+                    /** Format: uuid */
+                    id: string;
+                } | {
+                    /** @constant */
+                    kind: "experience";
+                    /** Format: uuid */
+                    id: string;
+                } | {
+                    /** @constant */
+                    kind: "gift_card";
+                    /** Format: uuid */
+                    id: string;
+                };
+                enabledAt: string | null;
+                submittedAt: string | null;
+                lastRunDate: string | null;
+                version: number;
+                updatedAt: string | null;
+                summary: {
+                    sent: number;
+                    reservations: number;
+                };
+            }[];
+        };
+        UpdateMarketingAutomationRequest: {
+            /** @enum {string} */
+            channel: "email" | "sms" | "email_or_sms";
+            days: number;
+            windowStart: string;
+            windowEnd: string;
+            /** @enum {string} */
+            defaultLanguage: "nl" | "en" | "de" | "fr";
+            content: {
+                nl?: {
+                    subject: string;
+                    previewText: string | null;
+                    heading: string | null;
+                    body: string;
+                    buttonLabel: string;
+                };
+                en?: {
+                    subject: string;
+                    previewText: string | null;
+                    heading: string | null;
+                    body: string;
+                    buttonLabel: string;
+                };
+                de?: {
+                    subject: string;
+                    previewText: string | null;
+                    heading: string | null;
+                    body: string;
+                    buttonLabel: string;
+                };
+                fr?: {
+                    subject: string;
+                    previewText: string | null;
+                    heading: string | null;
+                    body: string;
+                    buttonLabel: string;
+                };
+            };
+            sms: {
+                sender: string | null;
+                content: {
+                    nl?: {
+                        text: string;
+                    };
+                    en?: {
+                        text: string;
+                    };
+                    de?: {
+                        text: string;
+                    };
+                    fr?: {
+                        text: string;
+                    };
+                };
+            } | null;
+            imageAssetId: string | null;
+            cta: {
+                /** @constant */
+                kind: "booking";
+            } | {
+                /** @constant */
+                kind: "offer";
+                /** Format: uuid */
+                id: string;
+            } | {
+                /** @constant */
+                kind: "experience";
+                /** Format: uuid */
+                id: string;
+            } | {
+                /** @constant */
+                kind: "gift_card";
+                /** Format: uuid */
+                id: string;
+            };
+            version: number;
+        };
     };
     responses: never;
     parameters: {
@@ -14266,6 +14646,8 @@ export interface components {
         VoucherToken: string;
         /** @description The 256-bit token of the order’s return page (base64url, 43 characters); opens the status only. */
         GiftCardOrderToken: string;
+        /** @description The automation (FEAT-026 P3): win_back or thank_you. */
+        MarketingAutomationKind: "win_back" | "thank_you";
         MarketingAudienceId: string;
         MarketingCampaignId: string;
         /** @description The 128-bit link token of one campaign e-mail (base64url, 22 characters); stored hashed. */
@@ -40823,6 +41205,555 @@ export interface operations {
             };
             /** @description VALIDATION_FAILED, MARKETING_MOBILE_INVALID */
             422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    listMarketingAutomations: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orgId: components["parameters"]["OrgId"];
+                locationId: components["parameters"]["LocationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The automations */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MarketingAutomationList"];
+                };
+            };
+            /** @description No valid session (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description In scope, but without marketing.read (FORBIDDEN) */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Location, audience or campaign outside the caller’s scope, or unknown (NOT_FOUND) */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    updateMarketingAutomation: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every mutation (400 IDEMPOTENCY_KEY_REQUIRED without it). Since block B15 the first successful answer is stored for 24 hours per caller and key and replayed (header Idempotent-Replayed: true); the same key with another request is 409 IDEMPOTENCY_MISMATCH, a repeat while the first runs 409 IDEMPOTENCY_IN_PROGRESS. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /** @description CSRF token of the session (from the last SessionResponse or the __Host-guestit_csrf cookie). 403 CSRF_INVALID without it. */
+                "X-CSRF-Token": components["parameters"]["CsrfToken"];
+            };
+            path: {
+                orgId: components["parameters"]["OrgId"];
+                locationId: components["parameters"]["LocationId"];
+                /** @description The automation (FEAT-026 P3): win_back or thank_you. */
+                kind: components["parameters"]["MarketingAutomationKind"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateMarketingAutomationRequest"];
+            };
+        };
+        responses: {
+            /** @description The automation */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MarketingAutomation"];
+                };
+            };
+            /** @description Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED) */
+            400: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description No valid session (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description FORBIDDEN (without marketing.edit), CSRF_INVALID or TRIAL_READ_ONLY */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Location, audience or campaign outside the caller’s scope, or unknown (NOT_FOUND) */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description STALE_VERSION, MARKETING_AUTOMATION_NOT_OFF (switch it off first), MARKETING_SMS_UNAVAILABLE, IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS */
+            409: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description VALIDATION_FAILED, MARKETING_AUTOMATION_DAYS, MARKETING_SMS_TOO_LONG */
+            422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    enableMarketingAutomation: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every mutation (400 IDEMPOTENCY_KEY_REQUIRED without it). Since block B15 the first successful answer is stored for 24 hours per caller and key and replayed (header Idempotent-Replayed: true); the same key with another request is 409 IDEMPOTENCY_MISMATCH, a repeat while the first runs 409 IDEMPOTENCY_IN_PROGRESS. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /** @description CSRF token of the session (from the last SessionResponse or the __Host-guestit_csrf cookie). 403 CSRF_INVALID without it. */
+                "X-CSRF-Token": components["parameters"]["CsrfToken"];
+            };
+            path: {
+                orgId: components["parameters"]["OrgId"];
+                locationId: components["parameters"]["LocationId"];
+                /** @description The automation (FEAT-026 P3): win_back or thank_you. */
+                kind: components["parameters"]["MarketingAutomationKind"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MarketingVersionRequest"];
+            };
+        };
+        responses: {
+            /** @description The automation */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MarketingAutomation"];
+                };
+            };
+            /** @description Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED) */
+            400: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description No valid session (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description FORBIDDEN (without marketing.edit, or without marketing.send while approval is off), CSRF_INVALID */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Location, audience or campaign outside the caller’s scope, or unknown (NOT_FOUND) */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description STALE_VERSION, MARKETING_AUTOMATION_NOT_OFF, MARKETING_AUTOMATION_NOT_SAVED, MARKETING_SMS_UNAVAILABLE, IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS */
+            409: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description VALIDATION_FAILED */
+            422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    approveMarketingAutomation: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every mutation (400 IDEMPOTENCY_KEY_REQUIRED without it). Since block B15 the first successful answer is stored for 24 hours per caller and key and replayed (header Idempotent-Replayed: true); the same key with another request is 409 IDEMPOTENCY_MISMATCH, a repeat while the first runs 409 IDEMPOTENCY_IN_PROGRESS. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /** @description CSRF token of the session (from the last SessionResponse or the __Host-guestit_csrf cookie). 403 CSRF_INVALID without it. */
+                "X-CSRF-Token": components["parameters"]["CsrfToken"];
+            };
+            path: {
+                orgId: components["parameters"]["OrgId"];
+                locationId: components["parameters"]["LocationId"];
+                /** @description The automation (FEAT-026 P3): win_back or thank_you. */
+                kind: components["parameters"]["MarketingAutomationKind"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MarketingVersionRequest"];
+            };
+        };
+        responses: {
+            /** @description The automation */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MarketingAutomation"];
+                };
+            };
+            /** @description Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED) */
+            400: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description No valid session (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description FORBIDDEN (without marketing.send), CSRF_INVALID or TRIAL_READ_ONLY */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Location, audience or campaign outside the caller’s scope, or unknown (NOT_FOUND) */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description STALE_VERSION, MARKETING_NOT_AWAITING_APPROVAL, IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS */
+            409: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description VALIDATION_FAILED */
+            422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    disableMarketingAutomation: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every mutation (400 IDEMPOTENCY_KEY_REQUIRED without it). Since block B15 the first successful answer is stored for 24 hours per caller and key and replayed (header Idempotent-Replayed: true); the same key with another request is 409 IDEMPOTENCY_MISMATCH, a repeat while the first runs 409 IDEMPOTENCY_IN_PROGRESS. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /** @description CSRF token of the session (from the last SessionResponse or the __Host-guestit_csrf cookie). 403 CSRF_INVALID without it. */
+                "X-CSRF-Token": components["parameters"]["CsrfToken"];
+            };
+            path: {
+                orgId: components["parameters"]["OrgId"];
+                locationId: components["parameters"]["LocationId"];
+                /** @description The automation (FEAT-026 P3): win_back or thank_you. */
+                kind: components["parameters"]["MarketingAutomationKind"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MarketingVersionRequest"];
+            };
+        };
+        responses: {
+            /** @description The automation */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MarketingAutomation"];
+                };
+            };
+            /** @description Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED) */
+            400: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description No valid session (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description FORBIDDEN (without marketing.edit), CSRF_INVALID or TRIAL_READ_ONLY */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Location, audience or campaign outside the caller’s scope, or unknown (NOT_FOUND) */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description STALE_VERSION, MARKETING_AUTOMATION_OFF, IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS */
+            409: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description VALIDATION_FAILED */
+            422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    previewMarketingAutomation: {
+        parameters: {
+            query?: {
+                language?: "nl" | "en" | "de" | "fr";
+                channel?: "email" | "sms";
+            };
+            header?: never;
+            path: {
+                orgId: components["parameters"]["OrgId"];
+                locationId: components["parameters"]["LocationId"];
+                /** @description The automation (FEAT-026 P3): win_back or thank_you. */
+                kind: components["parameters"]["MarketingAutomationKind"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The preview */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MarketingPreview"];
+                };
+            };
+            /** @description No valid session (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description In scope, but without marketing.read (FORBIDDEN) */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Location, audience or campaign outside the caller’s scope, or unknown (NOT_FOUND) */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    getMarketingAutomationResults: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orgId: components["parameters"]["OrgId"];
+                locationId: components["parameters"]["LocationId"];
+                /** @description The automation (FEAT-026 P3): win_back or thank_you. */
+                kind: components["parameters"]["MarketingAutomationKind"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The results */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MarketingResults"];
+                };
+            };
+            /** @description No valid session (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description In scope, but without marketing.read (FORBIDDEN) */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Location, audience or campaign outside the caller’s scope, or unknown (NOT_FOUND) */
+            404: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
                     [name: string]: unknown;

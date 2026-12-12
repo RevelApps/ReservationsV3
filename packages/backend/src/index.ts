@@ -44,6 +44,7 @@ export * from './marketing/sender-domain.ts';
 export * from './marketing/audience.ts';
 export * from './marketing/message.ts';
 export * from './marketing/campaign-send.ts';
+export * from './marketing/automation.ts';
 export * from './files/object-store.ts';
 export * from './files/malware-scanner.ts';
 export * from './files/attachment-jobs.ts';

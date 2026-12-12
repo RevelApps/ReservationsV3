@@ -30,6 +30,8 @@ import {
   PublicCampaignImageController,
   PublicUnsubscribeController,
 } from './marketing-public.controller';
+import { MarketingAutomationsController } from './marketing-automations.controller';
+import { MarketingAutomationsService } from './marketing-automations.service';
 import { MarketingPublicService } from './marketing-public.service';
 import { MarketingService } from './marketing.service';
 import { MarketingSettingsService } from './marketing-settings.service';
@@ -52,6 +54,7 @@ import { MarketingSmsService } from './marketing-sms.service';
   controllers: [
     MarketingAudiencesController,
     MarketingCampaignsController,
+    MarketingAutomationsController,
     MarketingImagesController,
     LocationMarketingSettingsController,
     MarketingSmsController,
@@ -62,6 +65,7 @@ import { MarketingSmsService } from './marketing-sms.service';
   ],
   providers: [
     MarketingService,
+    MarketingAutomationsService,
     MarketingSettingsService,
     MarketingSmsService,
     MarketingPublicService,

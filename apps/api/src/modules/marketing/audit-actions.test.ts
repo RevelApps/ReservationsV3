@@ -17,6 +17,9 @@ const FILES = [
   // P2 (DR-176): the SMS budget and the own test number.
   join(__dirname, 'marketing-sms.service.ts'),
   join(__dirname, '../../../../../packages/backend/src/marketing/campaign-send.ts'),
+  // P3 (DR-177): the automations and their evaluation.
+  join(__dirname, 'marketing-automations.service.ts'),
+  join(__dirname, '../../../../../packages/backend/src/marketing/automation.ts'),
 ];
 
 /**
@@ -41,6 +44,9 @@ describe('marketing audit actions (FEAT-026)', () => {
     expect(all.length).toBeGreaterThanOrEqual(14);
     expect(all).toContain('marketinglocationsettings.update');
     expect(all).toContain('user.mobile_phone.update');
+    for (const action of ['update', 'approve', 'disable', 'run'])
+      expect(all).toContain(`marketingautomation.${action}`);
+    expect(all.filter((a) => a.startsWith('marketingautomation.') && a.endsWith('.schedule'))).toHaveLength(1);
     expect(all.filter((a) => a.startsWith('marketingcampaign.') && a.endsWith('.schedule'))).toHaveLength(1);
     for (const action of all) expect(action, action).toMatch(DB_ACTION);
   });

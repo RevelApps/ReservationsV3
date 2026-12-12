@@ -393,6 +393,12 @@ import {
   UpdateMarketingSettingsRequest,
 } from '../marketing/marketing.ts';
 import {
+  MarketingAutomation,
+  MarketingAutomationList,
+  MarketingAutomationSummary,
+  UpdateMarketingAutomationRequest,
+} from '../marketing/automation.ts';
+import {
   CreateGiftCardOrderRequest,
   GiftCardCheckout,
   GiftCardShopSettings,
@@ -6769,9 +6775,20 @@ function registerMarketing(registry: OpenAPIRegistry): void {
     MarketingSmsSettings,
     UpdateMarketingSmsSettingsRequest,
     UpdateMarketingTestNumberRequest,
+    MarketingAutomationSummary,
+    MarketingAutomation,
+    MarketingAutomationList,
+    UpdateMarketingAutomationRequest,
   })) {
     registry.registerComponent('schemas', name, component(schema));
   }
+  registry.registerComponent('parameters', 'MarketingAutomationKind', {
+    name: 'kind',
+    in: 'path',
+    required: true,
+    description: 'The automation (FEAT-026 P3): win_back or thank_you.',
+    schema: { type: 'string', enum: ['win_back', 'thank_you'] },
+  });
   for (const [component_, name] of [
     ['MarketingAudienceId', 'audienceId'],
     ['MarketingCampaignId', 'campaignId'],
@@ -7207,6 +7224,127 @@ function registerMarketing(registry: OpenAPIRegistry): void {
       ...write('marketing.edit'),
       422: err('VALIDATION_FAILED, MARKETING_MOBILE_INVALID'),
     } as never,
+  });
+  // Automations (FEAT-026 P3; DR-177).
+  const oneAutomation = params('OrgId', 'LocationId', 'MarketingAutomationKind', 'IdempotencyKey', 'CsrfToken');
+  registry.registerPath({
+    method: 'get',
+    path: `${base}/automations`,
+    operationId: 'listMarketingAutomations',
+    tags,
+    summary:
+      'The location’s automations (win-back, thank-you after the first visit), each with its message, condition, ' +
+      'send window, status and what it sent in the last 30 days; never saved = the defaults, off (marketing.read).',
+    security,
+    parameters: params('OrgId', 'LocationId'),
+    responses: {
+      200: withRequestId('The automations', 'MarketingAutomationList'),
+      ...read('marketing.read'),
+    } as never,
+  });
+  registry.registerPath({
+    method: 'put',
+    path: `${base}/automations/{kind}`,
+    operationId: 'updateMarketingAutomation',
+    tags,
+    summary:
+      'Saves an automation while it is off (marketing.edit), version-checked (0 for the first save): channel, ' +
+      'days (win-back 14–730, thank-you 1–14), the local send window and the message composed like a campaign. ' +
+      'Audited marketingautomation.update (without the text).',
+    security,
+    parameters: oneAutomation,
+    request: { body: { required: true, content: json('UpdateMarketingAutomationRequest') } as never },
+    responses: {
+      200: withRequestId('The automation', 'MarketingAutomation'),
+      ...write('marketing.edit'),
+      409: err(
+        'STALE_VERSION, MARKETING_AUTOMATION_NOT_OFF (switch it off first), MARKETING_SMS_UNAVAILABLE, ' +
+          'IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS',
+      ),
+      422: err('VALIDATION_FAILED, MARKETING_AUTOMATION_DAYS, MARKETING_SMS_TOO_LONG'),
+    } as never,
+  });
+  registry.registerPath({
+    method: 'post',
+    path: `${base}/automations/{kind}/enable`,
+    operationId: 'enableMarketingAutomation',
+    tags,
+    summary:
+      'Switches a saved automation on (marketing.edit at the door): with marketing.send it is on; without it, and ' +
+      'with the organisation’s approval step on, it waits for approval; otherwise 403. It reacts only to what ' +
+      'happens from today on. Audited marketingautomation.enable or marketingautomation.submit.',
+    security,
+    parameters: oneAutomation,
+    request: { body: { required: true, content: json('MarketingVersionRequest') } as never },
+    responses: {
+      200: withRequestId('The automation', 'MarketingAutomation'),
+      ...write('marketing.edit'),
+      403: err('FORBIDDEN (without marketing.edit, or without marketing.send while approval is off), CSRF_INVALID'),
+      409: err(
+        'STALE_VERSION, MARKETING_AUTOMATION_NOT_OFF, MARKETING_AUTOMATION_NOT_SAVED, MARKETING_SMS_UNAVAILABLE, ' +
+          'IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS',
+      ),
+    } as never,
+  });
+  registry.registerPath({
+    method: 'post',
+    path: `${base}/automations/{kind}/approve`,
+    operationId: 'approveMarketingAutomation',
+    tags,
+    summary: 'Approves an automation waiting for approval (marketing.send). Audited marketingautomation.approve.',
+    security,
+    parameters: oneAutomation,
+    request: { body: { required: true, content: json('MarketingVersionRequest') } as never },
+    responses: {
+      200: withRequestId('The automation', 'MarketingAutomation'),
+      ...write('marketing.send'),
+      409: err('STALE_VERSION, MARKETING_NOT_AWAITING_APPROVAL, IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS'),
+    } as never,
+  });
+  registry.registerPath({
+    method: 'post',
+    path: `${base}/automations/{kind}/disable`,
+    operationId: 'disableMarketingAutomation',
+    tags,
+    summary:
+      'Switches an automation off, or withdraws it from approval (marketing.edit): today’s messages not yet ' +
+      'queued are skipped. Audited marketingautomation.disable.',
+    security,
+    parameters: oneAutomation,
+    request: { body: { required: true, content: json('MarketingVersionRequest') } as never },
+    responses: {
+      200: withRequestId('The automation', 'MarketingAutomation'),
+      ...write('marketing.edit'),
+      409: err('STALE_VERSION, MARKETING_AUTOMATION_OFF, IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS'),
+    } as never,
+  });
+  registry.registerPath({
+    method: 'get',
+    path: `${base}/automations/{kind}/preview`,
+    operationId: 'previewMarketingAutomation',
+    tags,
+    summary:
+      'The saved message of one language as a guest would get it — the e-mail (or with ?channel=sms the SMS with ' +
+      'its opt-out line and count) — with the sender warning (marketing.read).',
+    security,
+    parameters: [
+      ...(params('OrgId', 'LocationId', 'MarketingAutomationKind') as unknown as object[]),
+      { name: 'language', in: 'query', required: false, schema: { type: 'string', enum: ['nl', 'en', 'de', 'fr'] } },
+      { name: 'channel', in: 'query', required: false, schema: { type: 'string', enum: ['email', 'sms'] } },
+    ] as never,
+    responses: { 200: withRequestId('The preview', 'MarketingPreview'), ...read('marketing.read') } as never,
+  });
+  registry.registerPath({
+    method: 'get',
+    path: `${base}/automations/{kind}/results`,
+    operationId: 'getMarketingAutomationResults',
+    tags,
+    summary:
+      'Every run of the automation together: sent, delivered, bounced, unsubscribed, clicked, and the reservations ' +
+      'and guests through its button within each run’s attribution window (marketing.read).',
+    security,
+    parameters: params('OrgId', 'LocationId', 'MarketingAutomationKind'),
+    responses: { 200: withRequestId('The results', 'MarketingResults'), ...read('marketing.read') } as never,
   });
   const settings = '/orgs/{orgId}/marketing/settings';
   const orgRead = {
