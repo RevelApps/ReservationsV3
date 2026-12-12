@@ -285,17 +285,30 @@ audited (never the text or an address) and, where it updates, version-checked; o
 | `POST /campaigns/:campaignId/test` | edit | a test of one language to the signed-in user's own address (masked in the answer) |
 | `POST /campaigns/:campaignId/schedule` | edit | `now`, or `later` at a local date and time (ADR 0016: a non-existent time 422, an ambiguous one asks the occurrence, a past one 422 `MARKETING_TIME_PAST`); without `marketing.send` it submits for approval when the approval step is on, else 403 |
 | `POST /campaigns/:campaignId/approve` · `POST /campaigns/:campaignId/cancel` | send | approve a submitted campaign · cancel one not yet sent (pending recipients are skipped) |
-| `GET /campaigns/:campaignId/results` | read | sent, delivered, bounced, failed, skipped, unsubscribed, clicked, reservations and guests within the attribution window, left out by reason; `opened` null (not tracked) |
+| `GET /campaigns/:campaignId/results` | read | sent, delivered, bounced, failed, skipped, unsubscribed, clicked, reservations and guests within the attribution window, left out by reason; `opened` null (not tracked); for an SMS campaign also `sms {segments, costCents, priceMillis}` (P2) |
 | `GET /campaigns/:campaignId/image` · `GET /images` · `POST /images` · `GET /images/:assetId/content` | read · edit | the composer's images (the location's file storage, scanned) |
 | `GET /settings` | read | the sender as the composer shows it |
+| `GET /sms` | read | *P2 (DR-176):* the location's SMS budget for this UTC month, what is used and reserved (segments and cents), the price per segment, the opt-out lines as they are counted, whether STOP works, the restaurant's name, and the signed-in user's own test number masked |
+| `PUT /sms` | settings | the monthly SMS budget `{budgetCents 0–1000000, version}`; version 0 creates the row; a stale version is 409 |
+| `PUT /sms/test-number` | edit | the signed-in user's own mobile number for SMS tests `{phone}` (E.164 mobile, 422 `MARKETING_MOBILE_INVALID`; null clears it); audited masked |
 | `GET /orgs/:orgId/marketing/settings` · `PUT` · `POST …/verify` | settings | the organisation's sender (DR-175), quiet hours, frequency cap, attribution window, approval step, soft opt-in; Verify checks the own domain through the e-mail adapter (503 `MARKETING_VERIFICATION_UNAVAILABLE` without a provider) |
+
+*P2 (DR-176): SMS campaigns.* A campaign has `channel` (`email` by default) and, for `sms`,
+`sms {sender, content: {<language>: {text}}}` with an empty `content` and no image. The audience
+preview takes `channel`. The preview of an SMS returns `sms {text, sender, stopReply, encoding,
+characters, segments}` as the guest gets it. An SMS test (`POST …/test`, body `{language}` only)
+goes to the user's saved own number: 409 `MARKETING_SMS_NO_TEST_NUMBER` without one, 429
+`MARKETING_SMS_TEST_LIMIT` after 5 in 24 hours. Create and change answer 422
+`MARKETING_SMS_TOO_LONG` above 8 segments and `MARKETING_SMS_NO_IMAGE` with an image. Test,
+schedule and approve answer 409 `MARKETING_SMS_BUDGET_EXCEEDED` when the campaign does not fit in
+what is left of the month's budget, and 409 `MARKETING_SMS_UNAVAILABLE` without an SMS provider.
 
 Public routes (no session; rate-limited per IP before the lookup; an unknown token is 404):
 
 | Method and path | What it does |
 |---|---|
-| `GET /public/unsubscribe/:token` | the restaurant, the masked address, the language and whether the guest is still subscribed; **changes nothing** (link scanners open links; DR-175 i, changed 2026-12-12); `Cache-Control: no-store` |
-| `POST /public/unsubscribe/:token` | unsubscribe — the mail client's one-click POST (RFC 8058 `List-Unsubscribe-Post`) and the page's confirm button: records consent withdrawn, source `unsubscribe`, once; no Idempotency-Key or CSRF |
+| `GET /public/unsubscribe/:token` | the restaurant, the masked address (or phone), the language, the `channel` and whether the guest is still subscribed; **changes nothing** (link scanners open links; DR-175 i, changed 2026-12-12); `Cache-Control: no-store`. The SMS opt-out link `/u/<token>` of the public site uses the same route (P2) |
+| `POST /public/unsubscribe/:token` | unsubscribe — the mail client's one-click POST (RFC 8058 `List-Unsubscribe-Post`) and the page's confirm button: records consent withdrawn (`marketing` for an e-mail, `sms` for an SMS; DR-176 b), source `unsubscribe`, once; no Idempotency-Key or CSRF |
 | `GET /public/marketing/click/:token` | marks the click once and answers 302 to the booking page (`?ref=campaign&cid=<id>`), `Referrer-Policy: no-referrer` |
 | `GET /public/marketing/campaigns/:campaignId/image` | the campaign's image, cacheable for a day; a cancelled campaign is 404 |
 

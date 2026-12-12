@@ -1,5 +1,32 @@
 # Development status
 
+**FEAT-026 P2 SMS campaigns, 2026-12-12 (`feature/FEAT-026-marketing`):** committed, not merged.
+Channel choice in the composer (E-mail or Sms); SMS text per language with a live character and
+segment counter (one counter in contracts: GSM-7 160/153, UCS-2 70/67), an optional alphanumeric
+sender of at most 11 characters, the opt-out line added and counted (`Afmelden: <short link>`, plus
+`of antwoord STOP` from the shared number), placeholders, a cost estimate (reachable × segments ×
+price) against the location's monthly SMS budget, the SMS preview and a test to the signed-in
+user's own saved mobile number (5 a day). Consent: marketing consent and SMS not withdrawn and a
+mobile number; never soft opt-in; guests without a mobile number counted. Sending through the one
+notification path on the marketing stream, channel `sms`, quiet hours and frequency cap shared with
+e-mail; segments stored and recorded in the usage ledger as `marketing`; a campaign over budget
+cannot be tested, scheduled or approved (409 `MARKETING_SMS_BUDGET_EXCEEDED`), the batch skips
+recipients over budget. The short opt-out link `/u/<token>` uses the confirm page and writes the
+`sms` consent event. CM.com adapter (`MESSAGING_PROVIDER=cm`, fake-fetch tests only). Results show
+SMS segments and cost; Guestit Admin → SMS usage shows the campaign share. Migration
+`20270101060000_marketing_sms` (reversible). Interpretations and questions in register **DR-176**
+(price placeholder €0.09, budget 0 = no SMS, UTC month, SMS opt-out also stops booking SMS, no
+`sms_enabled` requirement, unverified test number, CM.com status reports and inbound STOP not mapped).
+**Checks:** typecheck of contracts, backend, api (with tests), worker and web clean; unit: contracts
+94, backend 245, api src 443, worker 1, web marketing + admin SMS + public + i18n 59 passed; eslint
+and prettier clean on the touched code; browser checks `marketing.spec.ts` 14 of 14 (dev server);
+preview smoke (port 4191) marketing, unsubscribe and opt-out 12 passed, 3 skipped (phone);
+`check_migrations.py` OK (73). **NOT RUN (no PostgreSQL, Docker not started on instruction):**
+`marketing-sms.integration.test.ts` and the SMS cases added to the tenant-isolation, security and
+concurrency suites; the migration suite; `npm run verify` as a whole (the touched workspaces were
+checked one at a time). Next: run the database suites; CM.com test account (DR-07) and the status
+report and inbound STOP mapping; the product owner's answers on DR-176.
+
 **FEAT-026 P1 e-mail campaigns, 2026-12-12:** Marketing menu (`Campagnes` first, `Doelgroepen`,
 `Automatisch` for P3), composer with live count, preview per language and test send, sending now or
 at a local time with an optional approval step, batch sending on a marketing stream with rate

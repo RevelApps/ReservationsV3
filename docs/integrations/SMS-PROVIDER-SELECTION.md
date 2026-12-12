@@ -97,6 +97,41 @@ quote.**
 4. Only then switch production on (CLAUDE.md § 7: production switches stay off
    until the provider is verified).
 
+## 6. CM.com adapter as built (FEAT-026 P2, 2026-12-12; register DR-176)
+
+`packages/backend/src/notifications/cm-sms.ts`, behind `MESSAGING_PROVIDER=cm` with
+`SMS_PROVIDER_API_KEY` (the product token) and `SMS_SENDER_ID` (the default sender). It uses
+`fetch` only; its unit tests use a fake fetch and CM.com is never called from tests.
+
+**Confirmed from CM.com's developer documentation (checked 2026-12-12), and what the adapter does:**
+
+- `POST https://gw.messaging.cm.com/v1.0/message`, JSON, product token in the
+  `X-CM-PRODUCTTOKEN` header (the token in the body is deprecated);
+- the body `messages.msg[]` with `from`, `to[].number`, `body {type: "auto", content}`,
+  `reference`, `allowedChannels ["SMS"]` and `minimum/maximumNumberOfMessageParts` (we allow 1–8);
+- the answer holds `errorCode` (0 = OK) and per message `status` (`Accepted`/`Rejected`),
+  `parts` and `messageErrorCode`; HTTP 200 can still hold a rejected message, 400 means the
+  whole request failed. The adapter treats a network failure, a timeout (15 s) or a 5xx as
+  retryable and any rejection as final (`provider_rejected`), logging only codes;
+- acceptance is not delivery; status reports carry our `reference` and a status code, no part
+  count and no signature (IP ranges only), one webhook URL per account, retried for days;
+- segments are counted by us at send (`parts` from the answer when present), as approved with
+  DR-166 (DR-100 4).
+
+**Not confirmed — to verify on the test account before staging (DR-07):**
+
+- whether `to.number` accepts `+31…`; the documentation's examples use `0031…`, which the adapter
+  sends;
+- the maximum length of `reference` (we send the notification id, a 36-character UUID);
+- whether replies to the shared 097 number reach an inbound webhook as documented, and in what
+  shape (STOP for campaigns depends on it);
+- the Dutch price per segment (the code uses a placeholder of EUR 0.09, `MARKETING_SMS_PRICE_MILLIS`);
+- the IP ranges at the time of go-live.
+
+**Not built yet:** the CM.com status-report and inbound mapping (the messaging webhook still accepts
+only the simulated provider). Until then, with `cm`, campaign results show *sent* only and STOP
+replies do not arrive; production stays off (§ 5).
+
 ## Sources (checked 2026-12-10)
 
 - CM.com SMS pricing (NL): https://www.cm.com/nl-nl/prijzen/sms/

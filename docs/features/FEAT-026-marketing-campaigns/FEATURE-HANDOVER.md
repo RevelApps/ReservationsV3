@@ -1,15 +1,15 @@
 # FEAT-026 — Handover specification
 
 **Feature ID:** FEAT-026 — Marketing and campaigns (Marketing & campagnes)
-**Version:** 0.2 (P1 built 2026-12-12)
+**Version:** 0.3 (P1 and P2 built 2026-12-12)
 **Implementation prompt:** `FEATURE-PROMPT.md` (same directory)
 
 | | |
 |---|---|
 | Specification status | **Approved** — product owner 2026-12-10 (O1–O7 answered; SMS provider CM.com with a shared 097 number) |
 | Handover status | Handed over 2026-12-10 (product owner in chat) |
-| Implementation status | **P1 (e-mail campaigns) built** on branch `feature/FEAT-026-marketing`, not merged; integration, tenant-isolation, security and concurrency suites written and NOT RUN (no PostgreSQL on the build machine). P2 (SMS) and P3 (automations) not started |
-| Register | DR-165 (scope and phasing), DR-166 (SMS provider), DR-175 (sender and P1 interpretations), DR-06 (providers) |
+| Implementation status | **P1 (e-mail campaigns) and P2 (SMS campaigns) built** on branch `feature/FEAT-026-marketing`, not merged; integration, tenant-isolation, security and concurrency suites written and NOT RUN (no PostgreSQL on the build machine). P3 (automations) not started. CM.com status reports and inbound STOP not mapped yet (DR-176 h) |
+| Register | DR-165 (scope and phasing), DR-166 (SMS provider), DR-175 (sender and P1 interpretations), DR-176 (P2 SMS interpretations), DR-06 (providers) |
 | Provider research | `../../integrations/SMS-PROVIDER-SELECTION.md` |
 
 ## 1. Items
@@ -26,8 +26,8 @@
 | 8 | Notification pipeline | MODIFIED | marketing stream added to the one sending path; transactional behaviour UNCHANGED |
 | 9 | One-click unsubscribe (link, headers, public page) | NEW | `marketing_unsubscribe_token` |
 | 10 | SMS sending, delivery reports, STOP handling | EXISTING | block B36; real provider per DR-166 |
-| 11 | SMS usage ledger category `marketing` | MODIFIED — P2 | `sms-usage.ts`; not changed in P1 |
-| 12 | SMS composer, segment counter, budget cap | NEW — P2 | |
+| 11 | SMS usage ledger category `marketing` | MODIFIED — P2 (built) | `sms-usage.ts`; `sms_usage_ledger.category` |
+| 12 | SMS composer, segment counter, budget cap | NEW — P2 (built) | § 5 |
 | 13 | Campaign attribution via `?ref=campaign` | NEW | `source_detail`, same mechanism as FEAT-009 |
 | 14 | Results and reports | NEW | per campaign in P1 (results tab); the reports module is unchanged |
 | 15 | Automations (birthday, win-back, thank-you, gift-card expiry) | NEW — P3 | |
@@ -93,3 +93,36 @@ ledger, STOP handling for campaigns, a real SMS provider (DR-166, DR-06).
 **Decided 2026-12-12:** the unsubscribe page no longer acts on opening; the guest confirms (link scanners).
 **Open with the product owner (DR-175):** the sending subdomain
 (O5), per-location audiences, the display name, open tracking not built, revenue in the results, the public image URL.
+
+## 5. P2 as built (2026-12-12)
+
+SMS campaigns on the same branch, after P1 and the merge of FEAT-025 (b87c555). Interpretations in register
+DR-176; the provider is CM.com per DR-166.
+
+| Part | Kind | Where |
+|---|---|---|
+| Migration `20270101060000_marketing_sms.sql` (reversible; the down step names what it drops and why) | NEW | `marketing_campaign.channel` `email|sms` with `sms_sender`, `sms_content`, `sms_estimate_segments`; recipient skip reason `budget`; `marketing_location_settings` (monthly SMS budget per location, version-checked, RLS); `marketing_settings.sms_price_millis`; `sms_usage_ledger.category` (`service|marketing`, unique per location, month and category); `app_admin_sms_usage` with the marketing share; `user_.mobile_phone` (the own test number) |
+| Contracts | MODIFIED | `marketing.ts` (channel, `MarketingSms`, SMS preview, SMS results, `MarketingSmsSettings`, test number), `sms.ts` (limits, sender pattern, mobile number, cost), `integrations/messaging.ts` (`smsCount`: the one GSM-7/UCS-2 counter) |
+| SMS counter | MODIFIED | `smsCount` in contracts: GSM-7 160/153 (extension characters count twice), UCS-2 70/67 (an emoji counts twice); the server and the composer use the same function |
+| Audience and consent | MODIFIED | `rules.ts` (`classifyRecipient(…, 'sms')`), `audience.ts` (phone, SMS consent, budget queries) |
+| Sending | MODIFIED | the one notification path: `intents.ts` (`marketing()` with channel `sms`, masked phone, segments), `sender.ts` (`sendCampaignSms`), `campaign-send.ts` (SMS snapshot, budget skip), `message.ts` (`renderCampaignSms`, opt-out line); quiet hours and the frequency cap are shared with e-mail |
+| Usage ledger | MODIFIED | `recordSmsUsage(…, 'marketing')` at send; the webhook adds segments only for messages without them, so nothing is counted twice |
+| CM.com adapter | NEW | `packages/backend/src/notifications/cm-sms.ts`; `MESSAGING_PROVIDER=cm` with `SMS_PROVIDER_API_KEY` (product token) and `SMS_SENDER_ID`; fake-fetch unit tests only, never called from tests |
+| API | NEW / MODIFIED | `GET/PUT …/marketing/sms` (budget, use, price), `PUT …/marketing/sms/test-number`; preview, test, schedule, approve and results know the channel; 409 `MARKETING_SMS_BUDGET_EXCEEDED`, `MARKETING_SMS_UNAVAILABLE`, `MARKETING_SMS_NO_TEST_NUMBER`; 429 `MARKETING_SMS_TEST_LIMIT`; 422 `MARKETING_SMS_TOO_LONG` |
+| Public opt-out `/u/<token>` | NEW | the same confirm page as e-mail, SMS wording (no "booking e-mails keep coming"); nginx, Vite and the headers test serve it like `/unsubscribe/` |
+| Screens | MODIFIED | the composer's channel choice; `SmsFields.tsx` (SMS text per language with the live counter and the opt-out line, sender name, cost estimate against the budget, the `Sms` budget tab, the own test number); SMS preview and results; Guestit Admin → SMS usage shows the campaign share |
+| Preview demo | MODIFIED | an SMS draft, the budget tab and `/u/DemoSmsAfmeldToken012345` (`apps/web/preview-demo/`) |
+| Booking SMS, confirmations, reminders, the B36 webhook and STOP handling | UNCHANGED | |
+
+**Tests:** `sms.test.ts` (who may get an SMS, the text, GSM-7 opt-out lines in nl/en/de/fr, the counter, price,
+budget, the UTC month), `cm-sms.test.ts` (request shape, rejection without personal data, 400 vs 5xx vs offline),
+`messaging.test.ts` (provider `cm`), contract tests, the route scan, web tests (`marketing.test.tsx` SMS cases,
+`sms-usage.test.tsx`), the browser check (SMS composer and `/u/` page) and the preview smoke test.
+`marketing-sms.integration.test.ts` and the SMS cases added to the tenant-isolation, security and concurrency
+suites are written and **NOT RUN**.
+
+**Not done in P2:** mapping CM.com status reports (delivered stays 0 with CM.com) and inbound STOP on the 097
+number (DR-176 h); a route for the per-organisation price override; verifying the test number by code.
+**Open with the product owner (DR-176):** the price per segment (placeholder €0.09), whether the SMS opt-out may
+also stop booking SMS, marketing SMS without the location's `sms_enabled`, the unverified test number, the budget
+month in UTC.

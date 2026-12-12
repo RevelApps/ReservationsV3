@@ -48,6 +48,17 @@ Mitigations are detailed in `SECURITY-PLAN.md`.
 | User HTML or scripts in an e-mail or the preview | the text is plain text, escaped into the fixed layout (FEAT-022); the preview frame is a page with a CSP sandbox | `rules.test.ts` (escaping); `marketing.integration.test.ts` (NOT RUN) |
 | A campaign of one tenant read or sent by another | three locks (scope, repository filters, row-level security); SECURITY DEFINER lookups return ids only | `marketing.tenant-isolation.test.ts` (NOT RUN); route scan |
 
+## SMS campaigns: SMS pumping and toll fraud (FEAT-026 P2; register DR-176)
+
+| Threat | Mitigation | Test |
+|---|---|---|
+| SMS pumping: an account (or a stolen session) sends large campaigns to numbers that earn the attacker money | a monthly SMS budget per location, 0 by default (no SMS until an organisation admin sets one), changed only with `marketing.settings`, version-checked and audited; test, schedule and approve are refused with 409 when the campaign does not fit; the batch skips recipients over budget; a per-location advisory lock serialises the budget checks | `sms.test.ts` (budget); `marketing-sms.integration.test.ts`, `marketing.concurrency.test.ts` (NOT RUN) |
+| Toll fraud through the test send (any number, premium or foreign) | the test goes only to the signed-in user's own saved number, never one from the request (the request schema rejects a `phone` field); the number must be an E.164 mobile number (a Dutch one `+316…`), at most 5 tests per user per 24 hours (429), each counted in the budget; saving the number is audited masked | `marketing.test.ts` (contracts); `marketing.security.test.ts`, `marketing-sms.integration.test.ts` (NOT RUN) |
+| Residual: a staff member saves a number that is not theirs | ownership is **not verified** (no code by SMS); the 5-a-day limit, the budget and the audit bound the damage — question for the product owner (DR-176 f) | — |
+| Campaign SMS to guests without consent, or after STOP | the server needs marketing consent and an SMS consent not withdrawn and a mobile number when the snapshot is made, and checks the SMS consent again at send; never soft opt-in for SMS; STOP is honoured by block B36 (with CM.com inbound STOP is not mapped yet — DR-176 h) | `sms.test.ts`; `marketing-sms.integration.test.ts` (NOT RUN) |
+| Opt-out link followed by a link scanner, or the token leaking | the same confirm page as e-mail: the GET changes nothing; 128-bit token stored as SHA-256 only; nginx keeps `/u/` out of the access log; the masked phone is the only personal data on the page | `staff-headers.test.ts`; `marketing.test.tsx`; `browser-checks/marketing.spec.ts` |
+| The provider's product token or a guest's number in logs or errors | the token comes from `SMS_PROVIDER_API_KEY` only and is sent as a header; a CM.com rejection is logged as codes (`http_<status>_error_<code>_message_<code>`) without the number or the text | `cm-sms.test.ts` |
+
 ## Extra attention: multi-tenant leakage
 
 The single worst mistake this system can make is showing data from one

@@ -194,6 +194,15 @@ The public unsubscribe page and the campaign button (`/public/unsubscribe/:token
 `/public/marketing/click/:token`) need no session: the token is the
 authorisation, stored as a hash only, and opens one recipient's consent only.
 
+*Since FEAT-026 P2 (register DR-176):* SMS campaigns use the same four
+permissions. `GET …/marketing/sms` (the location's SMS budget, use and price)
+is `marketing.read`; changing the monthly budget (`PUT …/marketing/sms`) is
+`marketing.settings`, so a location manager reads the budget but cannot raise
+it; saving one's **own** test number (`PUT …/marketing/sms/test-number`) is
+`marketing.edit` and only ever changes the signed-in user's own account. An
+SMS test goes only to that saved number, never to a number in the request.
+The SMS opt-out link (`/u/<token>`) is the same public token route as e-mail.
+
 *Since FEAT-016 (register DR-141, DR-150):* `audit.activity_read` ("view activity log")
 opens Reports → Log and the History tab of the reservation panel: every change
 to a reservation at the location with who did it and the old → new values

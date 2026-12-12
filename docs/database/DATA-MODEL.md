@@ -1357,6 +1357,35 @@ well. Nothing is deleted: audiences are archived, campaigns cancelled.
   campaign image (a cancelled campaign is not found), the dispatch sweep's list of due
   campaigns, and the organisation-wide count for the frequency cap.
 
+### SMS campaigns (FEAT-026 P2; register DR-176)
+
+Migration `20270101060000_marketing_sms.sql` (reversible; the down step merges marketing ledger
+rows into the service rows, turns the skip reason `budget` into `cancelled` and deletes SMS
+campaigns with their notifications, recipients and tokens, each with its reason).
+
+- `marketing_campaign.channel` is `email | sms`. An SMS campaign has `sms_content` (JSON: per
+  language `{text}`), an optional `sms_sender` (1–11 letters, digits or spaces with at least one
+  letter; null = the provider's shared number), `sms_estimate_segments` (the segments reserved when
+  it is scheduled or approved), an empty `content` and no image; an e-mail campaign has none of
+  the SMS columns (`marketing_campaign_sms_check`).
+- `marketing_recipient.skip_reason` gains `budget` (the month's SMS budget was used up when the
+  batch reached the guest).
+- `marketing_location_settings`: one row per location (primary key `location_id`,
+  `organisation_id`): `sms_budget_cents` (0–1,000,000; 0 = no SMS campaigns), `version`,
+  `updated_at`, `updated_by`. No row reads as budget 0, version 0. Row-level security as every
+  tenant table; `guestit_app` cannot delete or truncate it.
+- `marketing_settings.sms_price_millis`: an organisation's price per segment in thousandths of a
+  euro (1–10,000), null = `MARKETING_SMS_PRICE_MILLIS` (default 90).
+- `sms_usage_ledger.category` is `service | marketing` (default `service`); the unique key is
+  `(location_id, month, category)`. Campaign SMS (tests included) are recorded as `marketing`
+  with their segments at send. `app_admin_sms_usage(month)` now returns one line per location
+  with `marketing_messages` and `marketing_segments` beside the totals.
+- `notification.segments` is filled at send for a campaign SMS (the provider's parts, or our
+  count); `notification.channel` is `sms` and `stream` `marketing`.
+- `user_.mobile_phone` (E.164, nullable): the staff member's own mobile number, the only number an
+  SMS campaign test goes to. **Personal data** of the staff member; set by the staff member only,
+  audited masked, never shown unmasked.
+
 ### Feature entities (defined in their specifications)
 ReservationType (FEAT-003 P1; built in block B29, above) · ReservationAttachment with scan state and object
 key (FEAT-005 P1, T12; built in block B30, above) · ReservationInvoiceDetails and the details saved
