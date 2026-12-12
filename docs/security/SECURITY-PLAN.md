@@ -49,7 +49,9 @@ See `AUTHORIZATION-MATRIX.md`: capability-based, server-side, scope per role,
   One exception (FEAT-021 part (b), DR-158): `/embed/<slug>` answers with
   `frame-ancestors` set to the location's allowed hosts and no
   `X-Frame-Options`; with no hosts it stays `'none'`; when the api cannot be
-  asked the web server answers 500 (fails closed). Widget images are scanned
+  asked the web server answers 500 (fails closed). nginx serves the page from
+  the `/embed/` location itself, never through an internal redirect that would
+  swap in another location's headers (register DR-172). Widget images are scanned
   before they show and served with `nosniff` and a sandbox policy. Tests:
   `apps/web/e2e/security-headers.e2e.ts`, `apps/web/e2e/widget-embed.e2e.ts`.
 

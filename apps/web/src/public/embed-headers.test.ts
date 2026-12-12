@@ -34,4 +34,47 @@ describe('embed headers', () => {
     expect(embed).not.toContain('security-headers.conf');
     expect(nginx).toContain('proxy_pass $api_upstream/public/frame-policy/$embed_slug;');
   });
+
+  // DR-172: the last parameter of try_files is an internal redirect; the
+  // locations are matched again and only the headers of the location that
+  // finally serves the file are sent. /book.html must therefore be served by
+  // the public location itself — an earlier parameter, with =404 last.
+  describe('the public entries serve /book.html without an internal redirect', () => {
+    const nginx = readFileSync(resolve(import.meta.dirname, '../../nginx.conf'), 'utf8');
+    const locations = new Map(
+      [...nginx.matchAll(/location\s+([^{]+?)\s*\{([^}]*)\}/g)].map((match) => [match[1]!, match[2]!] as const),
+    );
+    const tryFiles = (block: string) => /try_files\s+([^;]+);/.exec(block)?.[1]?.trim().split(/\s+/) ?? [];
+
+    it.each(['/embed/', '/book/', '/manage/'])('%s', (prefix) => {
+      const block = locations.get(prefix) ?? '';
+      expect(tryFiles(block)).toEqual(['$uri', '/book.html', '=404']);
+    });
+
+    it('/embed/ keeps the embed headers and not the security headers', () => {
+      const block = locations.get('/embed/') ?? '';
+      expect(block).toContain('include /etc/nginx/guestit/embed-headers.conf;');
+      expect(block).not.toContain('security-headers.conf');
+    });
+
+    it('/book/ and /manage/ keep the server-level security headers', () => {
+      const start = nginx.indexOf('server {');
+      const server = nginx.slice(start, nginx.indexOf('  location ', start));
+      expect(server).toContain('include /etc/nginx/guestit/security-headers.conf;');
+      for (const prefix of ['/book/', '/manage/']) {
+        const block = locations.get(prefix) ?? '';
+        expect(block).not.toMatch(/add_header|include/);
+      }
+      expect(locations.get('/manage/')).toContain('access_log off;');
+    });
+
+    it('no location that sets its own headers falls back by an internal redirect', () => {
+      for (const [prefix, block] of locations) {
+        if (!/add_header|include/.test(block)) continue;
+        const fallback = tryFiles(block).at(-1);
+        if (fallback === undefined) continue;
+        expect({ prefix, fallback }).toEqual({ prefix, fallback: expect.stringMatching(/^=\d{3}$/) });
+      }
+    });
+  });
 });
