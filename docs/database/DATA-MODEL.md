@@ -1349,6 +1349,16 @@ well. Nothing is deleted: audiences are archived, campaigns cancelled.
 - `marketing_unsubscribe_token`: the link of one message — `token_hash` (SHA-256 of a
   128-bit token, unique; the token itself is never stored), `recipient_id`, `used_at`.
 - `consent_event.source` gains `unsubscribe`.
+- FEAT-026 P3 (DR-177; migration `20270101070000_marketing_automations`): `marketing_automation` — one row per
+  location and kind (`win_back`, `thank_you`): `status` (`off`, `awaiting_approval`, `on`), `channel`
+  (`email`, `sms`, `email_or_sms`), `days`, the local send window `window_start`/`window_end`, the message
+  as a campaign's (`default_language`, `content`, `sms_sender`, `sms_content`, `image_asset_id`, `cta`),
+  `enabled_at`/`enabled_by`, `submitted_at`/`submitted_by`, `last_run_date` (local), `version`. Scope:
+  organisation_id + location_id, RLS. `marketing_campaign` gains `automation_id` and `automation_run_date` (a
+  run; unique per automation, date and channel; never listed as a campaign); `marketing_recipient` gains
+  `automation_id` and `occurrence` (win-back: the last visit's business date; thank-you: `first`), unique per
+  automation, guest and occurrence. Migration `20270101080000_cm_webhook`: `public_request.kind` gains
+  `cm_webhook`.
 - `consent_event.kind` gains `marketing_sms` (DR-176, product owner decision 2026-12-12; migration
   `20270101090000_marketing_sms_consent`): the withdrawal of marketing SMS only, written by the SMS opt-out
   link. A marketing SMS is withheld when the latest `marketing_sms` or the latest `sms` event is a no; a

@@ -203,6 +203,17 @@ it; saving one's **own** test number (`PUT …/marketing/sms/test-number`) is
 SMS test goes only to that saved number, never to a number in the request.
 The SMS opt-out link (`/u/<token>`) is the same public token route as e-mail.
 
+*Since FEAT-026 P3 (register DR-177):* automations use the same permissions.
+Reading the automations, a preview and the results is `marketing.read`;
+saving one (only while off) and switching it off is `marketing.edit`;
+switching one on is `marketing.send` — or, with the organisation's approval
+step on, a holder of `marketing.edit` submits it and a holder of
+`marketing.send` approves it, as for campaigns. The evaluation itself runs as
+the system (audited `marketingautomation.run`). CM.com's callbacks
+(`/integrations/cm/:token/…`) are public routes protected by a secret path
+token, an optional IP allowlist and the public rate limit; they change only a
+message Guestit sent or the SMS consent of the replying number.
+
 *Since FEAT-016 (register DR-141, DR-150):* `audit.activity_read` ("view activity log")
 opens Reports → Log and the History tab of the reservation panel: every change
 to a reservation at the location with who did it and the old → new values

@@ -312,6 +312,31 @@ Public routes (no session; rate-limited per IP before the lookup; an unknown tok
 | `GET /public/marketing/click/:token` | marks the click once and answers 302 to the booking page (`?ref=campaign&cid=<id>`), `Referrer-Policy: no-referrer` |
 | `GET /public/marketing/campaigns/:campaignId/image` | the campaign's image, cacheable for a day; a cancelled campaign is 404 |
 
+### Automations (FEAT-026 P3; register DR-177)
+
+Under `/orgs/:orgId/locations/:locationId/marketing/automations`; schemas in
+`packages/contracts/src/marketing/automation.ts`. `:kind` is `win_back` or `thank_you` (anything else is 404).
+
+| Route | Permission | Notes |
+|---|---|---|
+| `GET /` | `marketing.read` | both automations; one never saved shows its defaults, `version` 0, off |
+| `PUT /:kind` | `marketing.edit` | saves while off (409 `MARKETING_AUTOMATION_NOT_OFF`), version-checked (0 for the first save), Idempotency-Key; 422 `MARKETING_AUTOMATION_DAYS` outside the kind's range |
+| `POST /:kind/enable` | `marketing.edit` | on with `marketing.send`; else `awaiting_approval` when the approval step is on, else 403; 409 `MARKETING_AUTOMATION_NOT_SAVED`, `MARKETING_SMS_UNAVAILABLE` |
+| `POST /:kind/approve` | `marketing.send` | 409 `MARKETING_NOT_AWAITING_APPROVAL` |
+| `POST /:kind/disable` | `marketing.edit` | cancels the runs still sending; 409 `MARKETING_AUTOMATION_OFF` |
+| `GET /:kind/preview?language&channel` | `marketing.read` | the rendered message (`MarketingPreview`) |
+| `GET /:kind/results` | `marketing.read` | every run together (`MarketingResults`) |
+
+The runs an automation creates are campaign rows that the campaign routes never show.
+
+### CM.com callbacks (FEAT-026 P3; register DR-177)
+
+`POST /integrations/cm/:token/status` (a status report) and `POST /integrations/cm/:token/inbound` (an incoming
+SMS): public, no session; the path token is `CM_WEBHOOK_TOKEN`, compared in constant time; optional IP
+allowlist; public rate limit `cm_webhook`. 200 `{ results: [{ eventId, outcome, reason }] }` for every valid
+body (`applied`, `duplicate` or `ignored`); 404 when CM.com is not the provider, the token is unset or wrong,
+or the caller is outside the allowlist; 422 for a body that is not CM.com's shape; 429 over the rate limit.
+
 ## POST /reservations — in full
 
 **Request**

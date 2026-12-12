@@ -1,15 +1,15 @@
 # FEAT-026 — Handover specification
 
 **Feature ID:** FEAT-026 — Marketing and campaigns (Marketing & campagnes)
-**Version:** 0.3 (P1 and P2 built 2026-12-12)
+**Version:** 0.4 (P1, P2 and P3 built 2026-12-12)
 **Implementation prompt:** `FEATURE-PROMPT.md` (same directory)
 
 | | |
 |---|---|
 | Specification status | **Approved** — product owner 2026-12-10 (O1–O7 answered; SMS provider CM.com with a shared 097 number) |
 | Handover status | Handed over 2026-12-10 (product owner in chat) |
-| Implementation status | **P1 (e-mail campaigns) and P2 (SMS campaigns) built** on branch `feature/FEAT-026-marketing`, not merged; integration, tenant-isolation, security and concurrency suites written and NOT RUN (no PostgreSQL on the build machine). P3 (automations) not started. CM.com status reports and inbound STOP not mapped yet (DR-176 h) |
-| Register | DR-165 (scope and phasing), DR-166 (SMS provider), DR-175 (sender and P1 interpretations), DR-176 (P2 SMS interpretations), DR-06 (providers) |
+| Implementation status | **P1 (e-mail campaigns), P2 (SMS campaigns) and P3 (automations; CM.com status reports and inbound STOP) built** on branch `feature/FEAT-026-marketing`, not merged; integration, tenant-isolation, security, concurrency and migration suites written and NOT RUN (no PostgreSQL on the build machine) |
+| Register | DR-165 (scope and phasing), DR-166 (SMS provider), DR-175 (sender and P1 interpretations), DR-176 (P2 SMS interpretations; the opt-out link decided 2026-12-12), DR-177 (P3 automations and CM.com callbacks), DR-06 (providers) |
 | Provider research | `../../integrations/SMS-PROVIDER-SELECTION.md` |
 
 ## 1. Items
@@ -126,3 +126,39 @@ number (DR-176 h); a route for the per-organisation price override; verifying th
 **Open with the product owner (DR-176):** the price per segment (placeholder €0.09), whether the SMS opt-out may
 also stop booking SMS, marketing SMS without the location's `sms_enabled`, the unverified test number, the budget
 month in UTC.
+
+**Decided after P2 (product owner, 2026-12-12; DR-176 b):** the SMS opt-out link withdraws marketing SMS only
+(consent kind `marketing_sms`, migration `20270101090000_marketing_sms_consent`); booking SMS keep arriving. A
+STOP reply keeps its B36 meaning (every SMS from the shared number).
+
+## 6. P3 as built (2026-12-12)
+
+Automations, and CM.com's status reports and inbound STOP, on the same branch. Interpretations in register
+DR-177.
+
+| Part | Kind | Where |
+|---|---|---|
+| Migration `20270101070000_marketing_automations.sql` (reversible; the down step names what it drops) | NEW | `marketing_automation` (one per location and kind, RLS, version-checked); `marketing_campaign.automation_id` / `automation_run_date` (a run, unique per automation, date and channel); `marketing_recipient.automation_id` / `occurrence` (unique per automation, guest and occurrence); `app_marketing_automation_locations()` for the sweep |
+| Migration `20270101080000_cm_webhook.sql` (reversible) | NEW | the public rate-limit kind `cm_webhook` |
+| Contracts | NEW | `marketing/automation.ts` (kinds, channel, status, day ranges, send window, update request, preview query); `integrations/cm.ts` (CM.com's status report and incoming message, accepted loosely) |
+| Evaluation | NEW | `packages/backend/src/marketing/automation.ts`: due range, send window, candidates (win-back, thank-you), the per-guest channel, run creation; jobs `marketing.automation-sweep` (platform, hourly at minute 7) and `marketing.automation-run` (tenant, singleton per location) in the catalogue |
+| Sending | UNCHANGED | a run is a campaign row sent by `marketing.dispatch` / `marketing.campaign-send`: consent, quiet hours, frequency cap, SMS budget and the one notification path as for campaigns |
+| API | NEW | `GET …/marketing/automations`, `PUT …/automations/:kind`, `POST …/:kind/enable|approve|disable`, `GET …/:kind/preview`, `GET …/:kind/results`; runs are hidden from the campaign routes |
+| CM.com callbacks | NEW | `POST /integrations/cm/:token/status` and `/inbound` (`cm-webhook.controller.ts`, `cm-webhook.service.ts`; mapping in `packages/backend/src/notifications/cm-webhook.ts`), applied through the B36 webhook path; `CM_WEBHOOK_TOKEN`, `CM_WEBHOOK_ALLOWED_IPS` |
+| Usage ledger | MODIFIED | booking SMS sent through CM.com are counted at send from CM.com's parts |
+| Screens | NEW / MODIFIED | Marketing → **Automatisch**: cards (win-back, thank-you; birthday and gift card explained), the side panel with the switch, the editor (only while off), the preview and the results (`AutomationsPanel.tsx`; `ResultsTiles` shared with campaigns) |
+| Preview demo | MODIFIED | win-back on with results, thank-you never saved (`preview-demo/fixtures/marketing-automations.ts`) |
+| Birthday automation | NOT BUILT | no date of birth in the guest profile (DR-177 a) |
+| Gift card expiry automation | NOT BUILT | FEAT-025 already reminds (DR-177 a) |
+
+**Tests:** `automation.test.ts` (due range, window, channel per guest, contract), `jobs.test.ts` (catalogue),
+`cm-webhook.test.ts` (token, allowlist, number and time handling, status and inbound mapping with fake
+payloads), contract tests, the route scan, the audit-action guard, `idempotency.test.ts` (the token is masked
+in the log), web tests (`marketing.test.tsx` automation cases), the browser check (Automations at 768, 1024
+and 1440 px) and the preview smoke. `marketing-automations.integration.test.ts` (including two evaluations at
+once), the automation cases in `marketing.tenant-isolation.test.ts`, `cm-webhook.integration.test.ts` and the
+migration suite are written and **NOT RUN**.
+
+**Open with the product owner (DR-177):** a date of birth for a birthday automation; whether switching off
+needs `marketing.send`; no backlog when switched on; "e-mail and/or SMS" built as e-mail-else-SMS; the
+re-evaluation of a day; booking SMS counted at CM.com's acceptance. **Not confirmed with CM.com:** see DR-177.

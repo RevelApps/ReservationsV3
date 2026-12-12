@@ -1,5 +1,32 @@
 # Development status
 
+**FEAT-026 P3 automations and CM.com callbacks, 2026-12-12 (`feature/FEAT-026-marketing`):** committed,
+not merged. Marketing → **Automatisch**: per location a **win-back** message (no visit for N days, default 120)
+and a **thank-you** message (N days after the first visit, default the next day), each off by default, with
+channel e-mail, SMS or e-mail-else-SMS, the message composed like a campaign, the condition in days and a
+local send window; switching on needs `marketing.send` or the approval step; results per automation. An hourly
+platform job enqueues a tenant job per location, which evaluates once per local date inside the window and
+creates runs sent by the existing campaign pipeline (consent, quiet hours, frequency cap, SMS budget, the one
+notification path); one recipient per automation, guest and occurrence. Birthday not built (no date of birth),
+gift card expiry not duplicated (FEAT-025 reminds). CM.com: `POST /integrations/cm/<token>/status` and
+`/inbound` behind a secret path token, an optional IP allowlist and the public rate limit; delivered/failed
+mapped onto the message, STOP to the shared number withdraws SMS consent (B36), booking SMS through CM.com
+counted in the usage ledger at send. **Product owner decision 2026-12-12 (DR-176 b):** the SMS opt-out link now
+withdraws marketing SMS only (`marketing_sms`); booking SMS keep arriving. Migrations
+`20270101070000_marketing_automations`, `20270101080000_cm_webhook`, `20270101090000_marketing_sms_consent`
+(all reversible). Interpretations and questions in register **DR-177** (birthday field, who may switch off, no
+backlog, e-mail-else-SMS, re-evaluation of a day, ledger at acceptance; CM.com points not confirmed).
+**Checks:** typecheck of contracts, backend, api (with tests), worker and web (app and preview demo) clean;
+unit: backend marketing + notifications, contracts, api marketing, guests, tenancy, idempotency, notifications
+and public-booking all passed (largest runs 234 and 208); web suite 65 files / 691 passed; eslint and prettier
+clean on the touched code; browser checks `marketing.spec.ts` 17 of 17 (built app); preview smoke (port 4191)
+46 passed, 11 skipped (phone, DR-142); `check_migrations.py` OK (76). **NOT RUN (no PostgreSQL; no Docker on
+this machine):** `marketing-automations.integration.test.ts` (with two evaluations at once),
+`cm-webhook.integration.test.ts`, the new case in `messaging.integration.test.ts`, the updated
+`marketing-sms.integration.test.ts`, the automation cases in `marketing.tenant-isolation.test.ts`, the migration
+suite, `npm run verify` as a whole. Next: run the database suites; a CM.com test account (DR-07) to confirm the
+callback shapes; the product owner's answers on DR-176 and DR-177.
+
 **FEAT-026 P2 SMS campaigns, 2026-12-12 (`feature/FEAT-026-marketing`):** committed, not merged.
 Channel choice in the composer (E-mail or Sms); SMS text per language with a live character and
 segment counter (one counter in contracts: GSM-7 160/153, UCS-2 70/67), an optional alphanumeric

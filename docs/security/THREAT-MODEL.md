@@ -55,9 +55,26 @@ Mitigations are detailed in `SECURITY-PLAN.md`.
 | SMS pumping: an account (or a stolen session) sends large campaigns to numbers that earn the attacker money | a monthly SMS budget per location, 0 by default (no SMS until an organisation admin sets one), changed only with `marketing.settings`, version-checked and audited; test, schedule and approve are refused with 409 when the campaign does not fit; the batch skips recipients over budget; a per-location advisory lock serialises the budget checks | `sms.test.ts` (budget); `marketing-sms.integration.test.ts`, `marketing.concurrency.test.ts` (NOT RUN) |
 | Toll fraud through the test send (any number, premium or foreign) | the test goes only to the signed-in user's own saved number, never one from the request (the request schema rejects a `phone` field); the number must be an E.164 mobile number (a Dutch one `+316…`), at most 5 tests per user per 24 hours (429), each counted in the budget; saving the number is audited masked | `marketing.test.ts` (contracts); `marketing.security.test.ts`, `marketing-sms.integration.test.ts` (NOT RUN) |
 | Residual: a staff member saves a number that is not theirs | ownership is **not verified** (no code by SMS); the 5-a-day limit, the budget and the audit bound the damage — question for the product owner (DR-176 f) | — |
-| Campaign SMS to guests without consent, or after STOP | the server needs marketing consent and an SMS consent not withdrawn and a mobile number when the snapshot is made, and checks the SMS consent again at send; never soft opt-in for SMS; STOP is honoured by block B36 (with CM.com inbound STOP is not mapped yet — DR-176 h) | `sms.test.ts`; `marketing-sms.integration.test.ts` (NOT RUN) |
+| Campaign SMS to guests without consent, or after STOP | the server needs marketing consent and an SMS consent not withdrawn and a mobile number when the snapshot is made, and checks the SMS consent again at send; never soft opt-in for SMS; STOP is honoured by block B36, with CM.com through its inbound callback (DR-177); the SMS opt-out link withdraws marketing SMS (`marketing_sms`, DR-176 b), checked at the snapshot and at send | `sms.test.ts`; `marketing-sms.integration.test.ts` (NOT RUN) |
 | Opt-out link followed by a link scanner, or the token leaking | the same confirm page as e-mail: the GET changes nothing; 128-bit token stored as SHA-256 only; nginx keeps `/u/` out of the access log; the masked phone is the only personal data on the page | `staff-headers.test.ts`; `marketing.test.tsx`; `browser-checks/marketing.spec.ts` |
 | The provider's product token or a guest's number in logs or errors | the token comes from `SMS_PROVIDER_API_KEY` only and is sent as a header; a CM.com rejection is logged as codes (`http_<status>_error_<code>_message_<code>`) without the number or the text | `cm-sms.test.ts` |
+
+## CM.com callbacks: webhook spoofing (FEAT-026 P3; register DR-177)
+
+| Threat | Mitigation | Test |
+|---|---|---|
+| Forged status reports mark messages delivered or failed, or a forged STOP withdraws a guest's SMS consent | CM.com signs nothing: the URL carries a secret token (32–128 characters, secret store only), compared as SHA-256 digests with `timingSafeEqual`; optional allowlist of CM.com's address ranges; a wrong token or address answers 404 like an unknown path and is audited without the token; the body is a hint — only a message Guestit sent through CM.com, matched by our reference, changes, and only to a newer state; an incoming message counts only when it was sent to our own number | `cm-webhook.test.ts`; `cm-webhook.integration.test.ts` (NOT RUN) |
+| Token leaking through logs | the request log replaces the path segment with `:token`; the audit stores the reason only; rotating = set a new token, restart, change both URLs at CM.com | `idempotency.test.ts` (log path) |
+| Flooding the callback | public rate limit per IP (`cm_webhook`, the shared public limiter), at most 100 reports per body (contract `integrations/cm.ts`); repeated reports are duplicates by event id | `cm-webhook.test.ts` (duplicate event ids); the rate limit itself has no CM-specific test |
+| Residual: a leaked token lets anyone who also passes the allowlist (if set) post reports for messages whose reference they know | references are random UUIDs; reports can only move a message forward; STOP needs our number as receiver; set the allowlist in production and rotate on suspicion | — |
+
+## Automations (FEAT-026 P3; register DR-177)
+
+| Threat | Mitigation | Test |
+|---|---|---|
+| An automation messages many guests without a sender's approval | switching on needs `marketing.send` or the approval step; editing only while off; every change audited | `marketing-automations.integration.test.ts` (NOT RUN) |
+| A guest messaged twice for the same reason, or against consent | one recipient row per automation, guest and occurrence (unique index); consent, cap, quiet hours and SMS budget as for campaigns | `automation.test.ts`; `marketing-automations.integration.test.ts` (NOT RUN, includes two evaluations at once) |
+| One tenant's automation reads another's guests | runs as a tenant job in the location's scope with RLS; the sweep sees location ids and zones only | `marketing.tenant-isolation.test.ts` (NOT RUN) |
 
 ## Extra attention: multi-tenant leakage
 
