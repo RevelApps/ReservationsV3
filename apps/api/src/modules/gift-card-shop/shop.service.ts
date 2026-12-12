@@ -181,7 +181,7 @@ export class GiftCardShopService extends ScopedRepository implements Idempotency
         })
         .execute();
       // No buyer contact details in the audit trail: the order row holds them.
-      await this.write(trx, scope, GUEST_ACTOR, 'gift_card_order.create', id, null, {
+      await this.write(trx, scope, GUEST_ACTOR, 'giftcardorder.create', id, null, {
         productId: product.id,
         kind: product.kind,
         amountCents: value,
@@ -322,7 +322,7 @@ export class GiftCardShopService extends ScopedRepository implements Idempotency
           trx,
           scope,
           SYSTEM_ACTOR,
-          'gift_card_order.paid',
+          'giftcardorder.paid',
           orderId,
           { status: locked.status },
           {
@@ -372,7 +372,7 @@ export class GiftCardShopService extends ScopedRepository implements Idempotency
       trx,
       scope,
       SYSTEM_ACTOR,
-      'gift_card_order.issue',
+      'giftcardorder.issue',
       order.id,
       { status: order.status },
       {
@@ -391,7 +391,7 @@ export class GiftCardShopService extends ScopedRepository implements Idempotency
     actor: AuditActor,
   ): Promise<void> {
     await this.update(trx, scope, orderId, { status });
-    await this.write(trx, scope, actor, `gift_card_order.${status}`, orderId, null, { status });
+    await this.write(trx, scope, actor, `giftcardorder.${status}`, orderId, null, { status });
   }
 
   // ── Staff: the shop switch and the refund ────────────────────────────────
@@ -454,7 +454,7 @@ export class GiftCardShopService extends ScopedRepository implements Idempotency
           organisationId: scope.organisationId,
           locationId: location,
           ...actor,
-          action: 'gift_card_shop.update',
+          action: 'giftcardshop.update',
           entityType: 'gift_card_shop',
           entityId: location,
           before: { enabled: row?.enabled ?? false, termsExtra: termsBefore },
@@ -530,7 +530,7 @@ export class GiftCardShopService extends ScopedRepository implements Idempotency
           locationId,
           actorType: 'staff',
           actorId: userId,
-          action: 'gift_card_shop.paynl_service_id',
+          action: 'giftcardshop.paynl_service_id',
           entityType: 'gift_card_shop',
           entityId: locationId,
           before: { paynlServiceId: before },
@@ -641,7 +641,7 @@ export class GiftCardShopService extends ScopedRepository implements Idempotency
         throw refundFailed();
       }
       const detail = await this.giftCards.cancelLocked(trx, scope, card, body.reason, actor, {
-        action: 'gift_card.refund',
+        action: 'giftcard.refund',
         extra: {
           orderId: paid.id,
           refundedCents: paid.amount_cents,
@@ -654,7 +654,7 @@ export class GiftCardShopService extends ScopedRepository implements Idempotency
         trx,
         scope,
         actor,
-        'gift_card_order.refund',
+        'giftcardorder.refund',
         paid.id,
         { status: paid.status },
         {

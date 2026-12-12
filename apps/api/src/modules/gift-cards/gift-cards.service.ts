@@ -173,7 +173,7 @@ export class GiftCardsService extends ScopedRepository implements IdempotencyRep
         .returning('id')
         .executeTakeFirstOrThrow();
       const product = await this.product(trx, scope, row.id);
-      await this.write(trx, scope, actor, 'gift_card_product.create', 'gift_card_product', row.id, null, product);
+      await this.write(trx, scope, actor, 'giftcardproduct.create', 'gift_card_product', row.id, null, product);
       return product;
     });
   }
@@ -212,7 +212,7 @@ export class GiftCardsService extends ScopedRepository implements IdempotencyRep
         .where('id', '=', id)
         .execute();
       const after = await this.product(trx, scope, id);
-      await this.write(trx, scope, actor, 'gift_card_product.update', 'gift_card_product', id, before, after);
+      await this.write(trx, scope, actor, 'giftcardproduct.update', 'gift_card_product', id, before, after);
       return after;
     });
   }
@@ -235,7 +235,7 @@ export class GiftCardsService extends ScopedRepository implements IdempotencyRep
         .where('id', '=', id)
         .execute();
       const after = await this.product(trx, scope, id, { archived: true });
-      await this.write(trx, scope, actor, 'gift_card_product.archive', 'gift_card_product', id, before, after);
+      await this.write(trx, scope, actor, 'giftcardproduct.archive', 'gift_card_product', id, before, after);
       return after;
     });
   }
@@ -312,7 +312,7 @@ export class GiftCardsService extends ScopedRepository implements IdempotencyRep
         trx,
         scope,
         actor,
-        'gift_card_product.location_type',
+        'giftcardproduct.location_type',
         'gift_card_product',
         productId,
         { reservationTypeId: row?.reservation_type_id ?? null },
@@ -526,7 +526,7 @@ export class GiftCardsService extends ScopedRepository implements IdempotencyRep
 
   /**
    * Issues one card, inside the caller's transaction: the card, its `issue`
-   * entry, the `gift_card.sell` audit row and the voucher e-mail job, all or
+   * entry, the `giftcard.sell` audit row and the voucher e-mail job, all or
    * nothing (FEAT-025 § 3.3). The one issue path: the sale at the counter and
    * the online shop (P2, `paymentMethod: online`) both come here. The value
    * was decided by `quote` (or, for a paid order, when it was ordered).
@@ -594,7 +594,7 @@ export class GiftCardsService extends ScopedRepository implements IdempotencyRep
       now,
     });
     const detail = await this.detail(trx, scope, await this.card(trx, scope, card.id));
-    await this.write(trx, scope, actor, 'gift_card.sell', 'gift_card', card.id, null, {
+    await this.write(trx, scope, actor, 'giftcard.sell', 'gift_card', card.id, null, {
       ...auditView(detail),
       ...auditExtra,
     });
@@ -657,7 +657,7 @@ export class GiftCardsService extends ScopedRepository implements IdempotencyRep
           .execute();
       }
       const detail = await this.detail(trx, scope, await this.card(trx, scope, id));
-      await this.write(trx, scope, actor, 'gift_card.redeem', 'gift_card', id, null, {
+      await this.write(trx, scope, actor, 'giftcard.redeem', 'gift_card', id, null, {
         amountCents: amount,
         balanceAfterCents: after,
         reservationId,
@@ -718,7 +718,7 @@ export class GiftCardsService extends ScopedRepository implements IdempotencyRep
       });
       await this.bump(trx, scope, id, 'active', now);
       const detail = await this.detail(trx, scope, await this.card(trx, scope, id));
-      await this.write(trx, scope, actor, 'gift_card.reverse', 'gift_card', id, null, {
+      await this.write(trx, scope, actor, 'giftcard.reverse', 'gift_card', id, null, {
         entryId: target.id,
         amountCents: amount,
         balanceAfterCents: after,
@@ -783,7 +783,7 @@ export class GiftCardsService extends ScopedRepository implements IdempotencyRep
         .where('id', '=', id)
         .execute();
       const detail = await this.detail(trx, scope, await this.card(trx, scope, id));
-      await this.write(trx, scope, actor, 'gift_card.extend', 'gift_card', id, null, {
+      await this.write(trx, scope, actor, 'giftcard.extend', 'gift_card', id, null, {
         expiresOnBefore: current,
         expiresOn: body.expiresOn,
         restoredCents: restore,
@@ -810,7 +810,7 @@ export class GiftCardsService extends ScopedRepository implements IdempotencyRep
   /**
    * Cancels a card the caller has locked: a `cancel` entry writing off the
    * balance, the status, the audit row. The one cancel path, shared by staff's
-   * cancel and the shop's refund of a card bought online (P2: `gift_card.refund`, with the order).
+   * cancel and the shop's refund of a card bought online (P2: `giftcard.refund`, with the order).
    */
   async cancelLocked(
     trx: Transaction<DB>,
@@ -818,7 +818,7 @@ export class GiftCardsService extends ScopedRepository implements IdempotencyRep
     card: CardRow,
     reason: string,
     actor: AuditActor,
-    audit: { action: string; extra: Record<string, unknown> } = { action: 'gift_card.cancel', extra: {} },
+    audit: { action: string; extra: Record<string, unknown> } = { action: 'giftcard.cancel', extra: {} },
   ): Promise<GiftCardDetail> {
     const location = locationOf(scope);
     if (card.status !== 'active') throw notActive(card.status as GiftCardStatus);
@@ -876,7 +876,7 @@ export class GiftCardsService extends ScopedRepository implements IdempotencyRep
         this.clock.now(),
       );
       // No address, masked or not, in the audit (FEAT-025 § 7).
-      await this.write(trx, scope, actor, 'gift_card.voucher_resend', 'gift_card', row.id, null, {
+      await this.write(trx, scope, actor, 'giftcard.voucher_resend', 'gift_card', row.id, null, {
         notificationId: queued.notificationId,
       });
       return { toMasked: queued.toMasked ?? '' };
@@ -918,7 +918,7 @@ export class GiftCardsService extends ScopedRepository implements IdempotencyRep
         code: formatGiftCardCode(code),
         pageUrl: voucherPageUrl(process.env.PUBLIC_BOOKING_BASE_URL ?? '', token),
       });
-      await this.write(trx, scope, actor, 'gift_card.voucher_pdf', 'gift_card', row.id, null, {});
+      await this.write(trx, scope, actor, 'giftcard.voucher_pdf', 'gift_card', row.id, null, {});
       return { bytes, name: `voucher-${row.code_last4}.pdf` };
     });
   }
@@ -1231,7 +1231,7 @@ export class GiftCardsService extends ScopedRepository implements IdempotencyRep
         .execute();
       await this.bump(trx, scope, id, card.status as GiftCardStatus, now);
       const detail = await this.detail(trx, scope, await this.card(trx, scope, id));
-      await this.write(trx, scope, actor, 'gift_card.claim_release', 'gift_card', id, null, {
+      await this.write(trx, scope, actor, 'giftcard.claim_release', 'gift_card', id, null, {
         claimId,
         reservationId: claim.reservation_id,
       });
@@ -1301,7 +1301,7 @@ export class GiftCardsService extends ScopedRepository implements IdempotencyRep
       trx,
       scope,
       { actorType: 'guest', actorId: null },
-      claim.kind === 'package' ? 'gift_card.claim_reserve' : 'gift_card.claim_note',
+      claim.kind === 'package' ? 'giftcard.claim_reserve' : 'giftcard.claim_note',
       'gift_card',
       claim.cardId,
       null,

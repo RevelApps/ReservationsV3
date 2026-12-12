@@ -186,7 +186,7 @@ describe('resend (FEAT-025 § 4, card panel)', () => {
     expect(mails[1]!.text).toContain(sold.code!);
     expect(linkToken(mails[1]!.text)).toBe(linkToken(mails[0]!.text));
     const audit = await owner.query(
-      `SELECT row_to_json(a)::text AS details FROM audit_event a WHERE action = 'gift_card.voucher_resend' AND entity_id = $1`,
+      `SELECT row_to_json(a)::text AS details FROM audit_event a WHERE action = 'giftcard.voucher_resend' AND entity_id = $1`,
       [sold.card.id],
     );
     expect(audit.rows).toHaveLength(1);
@@ -233,7 +233,7 @@ describe('the voucher PDF (FEAT-025 § 3.3)', () => {
       expect((await binary(client, path)).status, role).toBe(403);
     }
     const audit = await owner.query(
-      `SELECT count(*)::int AS n FROM audit_event WHERE action = 'gift_card.voucher_pdf' AND entity_id = $1`,
+      `SELECT count(*)::int AS n FROM audit_event WHERE action = 'giftcard.voucher_pdf' AND entity_id = $1`,
       [sold.card.id],
     );
     expect(audit.rows[0].n).toBe(1);

@@ -46,7 +46,7 @@ adapter and a production switch:
    the amount the server computes from the product; the browser never sends a
    price. The card is issued only when the provider reports the order paid —
    through the one issue path of the gift card module, in one transaction with
-   the `issue` ledger entry, the `gift_card.sell` audit row (system actor,
+   the `issue` ledger entry, the `giftcard.sell` audit row (system actor,
    payment label `online`), the voucher e-mail job and the order's change to
    `issued`, under a row lock on the order (exactly once).
 3. **A callback is a hint, never proof.** The exchange endpoint reads only an

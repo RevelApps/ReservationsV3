@@ -254,7 +254,7 @@ describe('extend, cancel and totals (FEAT-025 § 3.5)', () => {
     const { rows } = await owner.query(`SELECT action FROM audit_event WHERE entity_id = $1 ORDER BY occurred_at`, [
       sold.card.id,
     ]);
-    expect(rows.map((row) => row.action)).toEqual(['gift_card.sell', 'gift_card.extend', 'gift_card.cancel']);
+    expect(rows.map((row) => row.action)).toEqual(['giftcard.sell', 'giftcard.extend', 'giftcard.cancel']);
   });
 
   it('lists newest first with search on the last four, and totals that add up', async () => {
@@ -345,7 +345,7 @@ describe('shared products made by HQ (FEAT-025 § 3.1; DR-171 d)', () => {
     const audit = await owner.query(`SELECT action, location_id FROM audit_event WHERE entity_id = $1`, [
       sharedCard.id,
     ]);
-    expect(audit.rows).toEqual([{ action: 'gift_card_product.create', location_id: null }]);
+    expect(audit.rows).toEqual([{ action: 'giftcardproduct.create', location_id: null }]);
   });
 
   it('HQ changes a shared product with its version and archives it; it leaves every list', async () => {
@@ -385,7 +385,7 @@ describe('shared products made by HQ (FEAT-025 § 3.1; DR-171 d)', () => {
     const audit = await owner.query(`SELECT action FROM audit_event WHERE entity_id = $1 ORDER BY occurred_at`, [
       sharedCard.id,
     ]);
-    expect(audit.rows.map((row) => row.action)).toEqual(['gift_card_product.create', 'gift_card_product.update']);
+    expect(audit.rows.map((row) => row.action)).toEqual(['giftcardproduct.create', 'giftcardproduct.update']);
   });
 
   it('a location cannot change a shared product, and HQ cannot reach a location’s own product', async () => {
@@ -584,7 +584,7 @@ describe('a location’s own reservation type for a shared package (DR-174 h)', 
     expect(first.body.version).toBe(2);
     const { rows } = await owner.query(
       `SELECT location_id, before_json, after_json FROM audit_event
-        WHERE action = 'gift_card_product.location_type' AND entity_id = $1 ORDER BY occurred_at, id`,
+        WHERE action = 'giftcardproduct.location_type' AND entity_id = $1 ORDER BY occurred_at, id`,
       [shared.id],
     );
     expect(rows).toHaveLength(2);
