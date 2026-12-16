@@ -47,19 +47,34 @@ effect.
 | Dev runner | concurrently | 10.0.6 |
 | Logging (block B02) | pino | 10.4.0 |
 
-**Override.** `minimatch` is overridden to 11.0.3 for the range `>=7.0.0
-<11.0.1` (advisory GHSA-g3hv-75wg-m249, denial of service; used only by the
-lint tooling). With it, `npm audit` reported 0 vulnerabilities until block B03.
+**Override.** Every `minimatch` range that reaches below 11.0.10 is overridden
+to 11.0.10 (published 2026-11-30), the first release outside all four
+advisories in the table below. The earlier override, 11.0.3 for
+GHSA-g3hv-75wg-m249, had itself become a vulnerable version. Remove the
+override when eslint, @nestjs/cli, typescript-eslint and @sentry/node ask for
+11.0.10 or later themselves.
 
-**Known advisory (block B03).** testcontainers 12.2.1 → archiver 7 →
-archiver-utils 5 → glob 10.5.0 is affected by GHSA-3g3m-2fjr-6pw4 (moderate;
-an aborted glob may keep walking the file system). It is a development
-dependency used only when Testcontainers copies files into a container, which
-the test helper never does. The fixed glob is a new major version (14.x) that
-archiver-utils does not declare, and the Testcontainers path cannot be
-exercised on the build machine, so no override is forced. The CI
-`security-scan` gate (`--audit-level=high`) stays green; revisit when
-testcontainers or archiver update.
+### `npm audit` findings, 2026-12-16
+
+`npm audit` on `880d497` reported 16 findings (1 critical, 11 high,
+4 moderate); `npm audit --omit=dev` reported 1 low. Now: no critical, high or
+low, 5 moderate in the development tree, 0 in the production tree.
+
+| Finding | Where it lives | Reachable here | Outcome |
+|---|---|---|---|
+| cross-spawn 7.0.6 (critical): GHSA-ghv9-86vm-4v8m, GHSA-m6qr-m48x-3xhh, GHSA-w3gc-668g-rf8f | development only: eslint; testcontainers → glob → foreground-child | no: all three need Windows; development, CI and images run macOS or Linux | fixed: 7.1.2 in the lockfile |
+| minimatch 11.0.3 (high): GHSA-cf2h-pxjq-68xw, GHSA-c859-jr93-m5j4, GHSA-hqmv-qgp3-jx75 | development only | no: the patterns come from our own configuration, never from a request | fixed: override 11.0.10 |
+| eslint, @eslint/config-array, @nestjs/cli, typescript-eslint and five @typescript-eslint packages (high) | development only | no advisory of their own; listed because they use minimatch | fixed by the override, versions unchanged |
+| minimatch 11.0.9 (low): GHSA-3924-r96c-gp9w | **production**: the api and worker images contain @sentry/node → @sentry/bundler-plugins → glob → minimatch | no: the files are in the image, but importing `@sentry/node` loads none of them; only its separate build-plugin entry points do, and we do not use those | fixed: override 11.0.10, one shared copy |
+| glob 10.5.0 (moderate): GHSA-3g3m-2fjr-6pw4, GHSA-c6wh-w8c3-cv3g; with archiver, archiver-utils, zip-stream and testcontainers | development only: testcontainers 12.2.1 → archiver 7 | no: Testcontainers calls archiver only to copy files, directories or text into or out of a container, which our tests never do, and archiver walks directories with `readdir-glob`, not with this `glob` | **open, accepted** (register DR-87) |
+
+**Open: testcontainers.** 12.2.3 drops archiver and with it all five moderate
+findings, but it was published on 2026-12-14 and the selection rule asks for
+14 days. From 2026-12-28, set `testcontainers` and
+`@testcontainers/postgresql` to 12.2.3 in `apps/api` and `apps/web`, then run
+a database test without `TEST_DATABASE_ADMIN_URL` so that it really starts a
+container. No `glob` override: the fixed glob is a newer major version that
+archiver-utils does not declare.
 
 ## Deviations from the Phase 0 proposal
 
