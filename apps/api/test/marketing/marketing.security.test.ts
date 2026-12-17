@@ -7,6 +7,7 @@ import { idempotency } from '../support/authz';
 import { startTestApp } from '../support/test-app';
 import { startTestDatabase, type TestDatabase } from '../support/test-database';
 import { giftCardRestaurant } from '../gift-cards/gift-cards-setup';
+import { messagingEnv } from '../messaging/messaging-setup';
 import { createCampaign, type MarketingRestaurant, scheduleNow } from './marketing-setup';
 
 // FEAT-026 security (THREAT-MODEL § marketing):
@@ -20,6 +21,7 @@ import { createCampaign, type MarketingRestaurant, scheduleNow } from './marketi
 //   - staff routes still need the CSRF token; the one-click POST does not.
 
 let tdb: TestDatabase;
+let restoreEnv: (() => void) | undefined;
 let app: INestApplication;
 let owner: Client;
 let r: MarketingRestaurant;
@@ -42,6 +44,8 @@ const settingsBody = (version: number, extra: Record<string, unknown> = {}) => (
 
 beforeAll(async () => {
   tdb = await startTestDatabase();
+  // The sender-domain records and SMS come from MESSAGING_PROVIDER when the module starts: the simulated provider.
+  restoreEnv = messagingEnv();
   app = await startTestApp({ url: tdb.appUrl, memberships: false });
   owner = new Client({ connectionString: tdb.migrationUrl });
   await owner.connect();
@@ -49,6 +53,7 @@ beforeAll(async () => {
 }, 180_000);
 
 afterAll(async () => {
+  restoreEnv?.();
   await owner?.end();
   await app?.close();
   await tdb?.stop();

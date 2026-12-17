@@ -1,5 +1,33 @@
 # Development status
 
+**FEAT-026 database suites, first full run and fixes, 2026-12-17 (`fix/FEAT-026-database-suites`, on top of
+`feature/FEAT-026-marketing` `3b072e2`):** committed, not merged. The FEAT-026 test files had never run against
+PostgreSQL (NEXT-DEVELOPER-HANDOVER § 3). First run on a local PostgreSQL: lint, typecheck and unit green; the
+13 new migrations apply, roll back and apply again; `db:types` against the migrated schema differs from the
+hand-edited `db.generated.ts` in comments and order only (no type change). Failures found and fixed:
+**two product bugs** — (1) the frequency cap counted a guest's queued campaign messages by
+`marketing_recipient.updated_at`, which the `app_set_updated_at` trigger fills from the database clock, while
+the window is computed from the job's clock (ADR 0016): with the two clocks apart two campaigns both passed a cap
+of one. New migration `20270101100000_marketing_cap_clock.sql` (reversible) counts by `notification.created_at`
+(the sender's clock). (2) The API reported a refinement's own error code (`MARKETING_MOBILE_INVALID`,
+`MARKETING_QUIET_EMPTY`, …) as Zod's generic `custom`, so the screens showed a general error instead of their own
+text; `ZodBody` now reports a refinement's code when its message is an error code (`zod-body.test.ts`, 3 tests).
+The premium-rate number itself was always refused (422). **Test set-up mistakes, fixed without weakening an
+assertion:** consent source `widget` is not an allowed value (now `booking`); the test worker runs no timed
+jobs, so the marketing tests now run `marketing.dispatch` every 300 ms (`dispatchCampaigns`); the automation
+visit helper creates the zone a reservation needs; the settings round-trip reads `ownAddress.address`; the test
+mail is looked up at the signed-in admin's address (`adminEmail` added to the gift card restaurant helper); the
+audit query uses `after_json`/`before_json`; the CM.com refusal is read from `platform_audit_event`; the security
+file switches on the simulated provider (`messagingEnv`) like the other marketing files; the cap test waits for
+delivery after "sent"; the marketing-SMS opt-out test books on the next day (the zone was full); the gift card
+reminder test waits up to 45 s for the voucher (the queue of the earlier tests). **One expectation corrected:**
+the masked SMS test number is `+31******321` — the one masking rule `maskPhone` on `main` keeps three digits, the
+test expected four. **Results:** verify green (web 691, api 446, backend 277, contracts 94, others 25 + 1);
+migration 22/22 (files one at a time), contract 70/70, tenant-isolation 136/136, security 261/261, concurrency
+50/50, integration 904 passed, 3 skipped; `attachments.storage` NOT RUN (needs Docker). E2E and `ci:local`
+NOT RUN. Still open before merge: the product owner's approval of the destructive down step of
+`20270101060000_marketing_sms.sql` and the open items of NEXT-DEVELOPER-HANDOVER § 5.
+
 **FEAT-026 P3 automations and CM.com callbacks, 2026-12-12 (`feature/FEAT-026-marketing`):** committed,
 not merged. Marketing → **Automatisch**: per location a **win-back** message (no visit for N days, default 120)
 and a **thank-you** message (N days after the first visit, default the next day), each off by default, with

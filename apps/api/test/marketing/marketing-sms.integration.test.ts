@@ -19,10 +19,11 @@ import { eventually, FakeSmsTransport, PUBLIC_BASE_URL, startTestWorker } from '
 import { giftCardRestaurant } from '../gift-cards/gift-cards-setup';
 import { messagingEnv } from '../messaging/messaging-setup';
 import {
+  dispatchCampaigns,
   type MarketingRestaurant,
   scheduleNow,
-  seedGuest,
   type SeededGuest,
+  seedGuest,
   smsCampaign,
   smsOptOutToken,
 } from './marketing-setup';
@@ -48,6 +49,7 @@ let tdb: TestDatabase;
 let app: INestApplication;
 let owner: Client;
 let worker: Awaited<ReturnType<typeof startTestWorker>>;
+let dispatcher: { stop: () => void } | undefined;
 let r: MarketingRestaurant;
 let mobile: SeededGuest;
 let restoreEnv: () => void = () => {};
@@ -65,6 +67,7 @@ beforeAll(async () => {
   restoreEnv = messagingEnv();
   app = await startTestApp({ url: tdb.appUrl, memberships: false, clock });
   worker = await startTestWorker(tdb.appUrl, { now: () => clock.now(), sms });
+  dispatcher = dispatchCampaigns(worker, () => clock.now());
   owner = new Client({ connectionString: tdb.migrationUrl });
   await owner.connect();
   r = await giftCardRestaurant(app, 'mkt-sms');
@@ -78,6 +81,7 @@ beforeAll(async () => {
 }, 180_000);
 
 afterAll(async () => {
+  dispatcher?.stop();
   restoreEnv();
   await worker?.stop();
   await owner?.end();
@@ -216,8 +220,8 @@ describe('SMS campaigns (FEAT-026 P2)', () => {
       { headers: idempotency() },
     );
     expect(saved.status, JSON.stringify(saved.body)).toBe(200);
-    expect(MarketingSmsSettings.parse(saved.body).testNumberMasked).toMatch(/4321$/);
-    expect(MarketingSmsSettings.parse(saved.body).testNumberMasked).not.toContain('8765');
+    // Masked by the one masking rule (maskPhone): the country code and the last three digits.
+    expect(MarketingSmsSettings.parse(saved.body).testNumberMasked).toBe('+31******321');
 
     for (let i = 0; i < 5; i += 1) {
       const sent = await r.admin.send(
@@ -227,7 +231,7 @@ describe('SMS campaigns (FEAT-026 P2)', () => {
         { headers: idempotency() },
       );
       expect(sent.status, JSON.stringify(sent.body)).toBe(200);
-      expect(MarketingTestQueued.parse(sent.body).toMasked).toMatch(/4321$/);
+      expect(MarketingTestQueued.parse(sent.body).toMasked).toBe('+31******321');
     }
     const sixth = await r.admin.send(
       'post',

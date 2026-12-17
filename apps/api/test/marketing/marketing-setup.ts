@@ -1,4 +1,6 @@
 import { MarketingCampaign } from '@guestit/contracts';
+import { dispatchMarketingCampaigns } from '@guestit/backend';
+import type { Logger } from '@guestit/observability/node';
 import type { Client } from 'pg';
 import { expect } from 'vitest';
 import { idempotency } from '../support/authz';
@@ -13,6 +15,33 @@ import type { GiftCardRestaurant, Staff } from '../gift-cards/gift-cards-setup';
  * consent event.
  */
 export type MarketingRestaurant = GiftCardRestaurant;
+
+/**
+ * The test worker runs no timed jobs (`schedules: false`), so nothing picks up
+ * a campaign whose batch is due. In production `marketing.dispatch` runs every
+ * minute; here it runs every 300 ms until `stop()`. The worker's own job then
+ * sends the batch, as in production.
+ */
+export function dispatchCampaigns(
+  worker: {
+    db: Parameters<typeof dispatchMarketingCampaigns>[0];
+    queue: Parameters<typeof dispatchMarketingCampaigns>[1];
+  },
+  now: () => Date,
+) {
+  const quiet = { info: () => undefined, warn: () => undefined, error: () => undefined } as unknown as Logger;
+  let busy = false;
+  const timer = setInterval(() => {
+    if (busy) return;
+    busy = true;
+    dispatchMarketingCampaigns(worker.db, worker.queue, now(), quiet)
+      .catch(() => undefined)
+      .finally(() => {
+        busy = false;
+      });
+  }, 300);
+  return { stop: () => clearInterval(timer) };
+}
 
 export interface SeededGuest {
   id: string;
@@ -60,7 +89,7 @@ export async function seedGuest(
   if (options.consent !== undefined && options.consent !== null) {
     const consent = await owner.query<{ id: string }>(
       `INSERT INTO consent_event (organisation_id, guest_id, kind, granted, source, occurred_at)
-       VALUES ($1, $2, 'marketing', $3, 'widget', now() - interval '1 day') RETURNING id`,
+       VALUES ($1, $2, 'marketing', $3, 'booking', now() - interval '1 day') RETURNING id`,
       [organisationId, id, options.consent],
     );
     consentEventId = consent.rows[0]!.id;
@@ -68,7 +97,7 @@ export async function seedGuest(
   if (options.smsConsent !== undefined && options.smsConsent !== null) {
     await owner.query(
       `INSERT INTO consent_event (organisation_id, guest_id, kind, granted, source, occurred_at)
-       VALUES ($1, $2, 'sms', $3, 'widget', now() - interval '1 day')`,
+       VALUES ($1, $2, 'sms', $3, 'booking', now() - interval '1 day')`,
       [organisationId, id, options.smsConsent],
     );
   }

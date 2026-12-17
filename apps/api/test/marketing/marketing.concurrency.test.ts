@@ -11,6 +11,7 @@ import { giftCardRestaurant } from '../gift-cards/gift-cards-setup';
 import { messagingEnv } from '../messaging/messaging-setup';
 import {
   createCampaign,
+  dispatchCampaigns,
   type MarketingRestaurant,
   scheduleNow,
   seedGuest,
@@ -31,6 +32,7 @@ let tdb: TestDatabase;
 let app: INestApplication;
 let owner: Client;
 let worker: Awaited<ReturnType<typeof startTestWorker>>;
+let dispatcher: { stop: () => void } | undefined;
 let r: MarketingRestaurant;
 let restoreEnv: () => void = () => {};
 const clock = new FakeClock(new Date('2027-05-12T10:00:00.000Z'));
@@ -43,12 +45,14 @@ beforeAll(async () => {
   restoreEnv = messagingEnv();
   app = await startTestApp({ url: tdb.appUrl, memberships: false, clock });
   worker = await startTestWorker(tdb.appUrl, { now: () => clock.now() });
+  dispatcher = dispatchCampaigns(worker, () => clock.now());
   owner = new Client({ connectionString: tdb.migrationUrl });
   await owner.connect();
   r = await giftCardRestaurant(app, 'mkt-con');
 }, 180_000);
 
 afterAll(async () => {
+  dispatcher?.stop();
   restoreEnv();
   await worker?.stop();
   await owner?.end();
@@ -147,7 +151,8 @@ describe('marketing under concurrency (FEAT-026)', () => {
         expect(done.status).toBe('sent');
       }
     }, 30_000);
-    expect(worker.transport.to(guest.email!)).toHaveLength(1);
+    // "sent" means every e-mail is queued; the notification job delivers it a moment later.
+    await eventually(() => expect(worker.transport.to(guest.email!)).toHaveLength(1));
     const capped = await owner.query(
       `SELECT count(*)::int AS n FROM marketing_recipient WHERE guest_id = $1 AND skip_reason = 'frequency_cap'`,
       [guest.id],

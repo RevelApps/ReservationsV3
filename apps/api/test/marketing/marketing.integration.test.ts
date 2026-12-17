@@ -19,10 +19,11 @@ import { eventually, PUBLIC_BASE_URL, startTestWorker } from '../support/test-wo
 import { giftCardRestaurant } from '../gift-cards/gift-cards-setup';
 import {
   createCampaign,
+  dispatchCampaigns,
   type MarketingRestaurant,
   scheduleNow,
-  seedGuest,
   type SeededGuest,
+  seedGuest,
   unsubscribeToken,
 } from './marketing-setup';
 
@@ -45,6 +46,7 @@ let tdb: TestDatabase;
 let app: INestApplication;
 let owner: Client;
 let worker: Awaited<ReturnType<typeof startTestWorker>>;
+let dispatcher: { stop: () => void } | undefined;
 let r: MarketingRestaurant;
 let yes: SeededGuest;
 let none: SeededGuest;
@@ -59,6 +61,7 @@ beforeAll(async () => {
   tdb = await startTestDatabase();
   app = await startTestApp({ url: tdb.appUrl, memberships: false, clock });
   worker = await startTestWorker(tdb.appUrl, { now: () => clock.now() });
+  dispatcher = dispatchCampaigns(worker, () => clock.now());
   owner = new Client({ connectionString: tdb.migrationUrl });
   await owner.connect();
   r = await giftCardRestaurant(app, 'mkt-int');
@@ -68,6 +71,7 @@ beforeAll(async () => {
 }, 180_000);
 
 afterAll(async () => {
+  dispatcher?.stop();
   await worker?.stop();
   await owner?.end();
   await app?.close();
@@ -134,13 +138,9 @@ describe('marketing campaigns (FEAT-026 P1)', () => {
     );
     expect(res.status, JSON.stringify(res.body)).toBe(200);
     MarketingTestQueued.parse(res.body);
-    const own = await owner.query<{ email: string }>(
-      `SELECT u.email FROM user_ u JOIN membership m ON m.user_id = u.id
-       WHERE m.organisation_id = $1 LIMIT 1`,
-      [r.scope.organisationId],
-    );
+    // The test goes to the signed-in staff member who asked for it.
     const mail = await eventually(() => {
-      const sent = worker.transport.to(own.rows[0]!.email).find((m) => m.subject.startsWith('[TEST]'));
+      const sent = worker.transport.to(r.adminEmail).find((m) => m.subject.startsWith('[TEST]'));
       expect(sent).toBeDefined();
       return sent!;
     });
@@ -239,7 +239,7 @@ describe('marketing campaigns (FEAT-026 P1)', () => {
       [yes.id],
     );
     expect(events.rows).toEqual([
-      { granted: true, source: 'widget' },
+      { granted: true, source: 'booking' },
       { granted: false, source: 'unsubscribe' },
     ]);
     const page = await request(app.getHttpServer())
@@ -255,8 +255,8 @@ describe('marketing campaigns (FEAT-026 P1)', () => {
     expect(results.leftOut.unsubscribed).toBe(1);
 
     // The audit holds no address and no text.
-    const audit = await owner.query<{ action: string; after: unknown }>(
-      `SELECT action, after FROM audit_event WHERE organisation_id = $1 AND action LIKE 'marketing%'`,
+    const audit = await owner.query<{ action: string; before_json: unknown; after_json: unknown }>(
+      `SELECT action, before_json, after_json FROM audit_event WHERE organisation_id = $1 AND action LIKE 'marketing%'`,
       [r.scope.organisationId],
     );
     expect(audit.rows.length).toBeGreaterThan(0);

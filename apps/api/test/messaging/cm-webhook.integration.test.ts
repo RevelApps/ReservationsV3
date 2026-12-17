@@ -85,7 +85,8 @@ describe('CM.com callbacks (FEAT-026 P3 part B)', () => {
     const res = await post('/integrations/cm/not-the-token/status', statusReport('x', 2));
     expect(res.status).toBe(404);
     const audit = await owner.query<{ after_json: unknown }>(
-      `SELECT after_json FROM audit_event WHERE action = 'integration.messaging_webhook_rejected'
+      // A refused webhook has no tenant: it is a platform audit event, like the signed webhook's refusal.
+      `SELECT after_json FROM platform_audit_event WHERE action = 'integration.messaging_webhook_rejected'
        ORDER BY occurred_at DESC LIMIT 1`,
     );
     expect(audit.rows[0]?.after_json).toEqual({ provider: 'cm', reason: 'token' });

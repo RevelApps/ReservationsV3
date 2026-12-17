@@ -402,7 +402,8 @@ describe('opting out by SMS (acceptance 3; DR-100 b)', () => {
   // marketing SMS only (kind marketing_sms); booking confirmations and reminders keep arriving.
   it('a marketing-SMS withdrawal (the opt-out link) leaves booking SMS untouched', async () => {
     const to = phone();
-    const first = await book(r, { guest: { name: 'Alleen Marketing', phone: to }, time: '18:30' });
+    // The next day: the earlier tests of this file fill the zone on the 29th.
+    const first = await book(r, { guest: { name: 'Alleen Marketing', phone: to }, date: '2026-09-30', time: '18:30' });
     await sentSms(first.id);
     const { rows } = await owner.query<{ guest_id: string; organisation_id: string }>(
       'SELECT guest_id, organisation_id FROM reservation WHERE id = $1',
@@ -414,7 +415,7 @@ describe('opting out by SMS (acceptance 3; DR-100 b)', () => {
       [rows[0]!.organisation_id, rows[0]!.guest_id, clock.now()],
     );
     clock.advance(1000);
-    const second = await book(r, { guest: { name: 'Alleen Marketing', phone: to }, time: '18:45' });
+    const second = await book(r, { guest: { name: 'Alleen Marketing', phone: to }, date: '2026-09-30', time: '18:45' });
     const row = await sentSms(second.id);
     expect(row.skip_reason).toBeNull();
     expect(sms.to(to)).toHaveLength(2);

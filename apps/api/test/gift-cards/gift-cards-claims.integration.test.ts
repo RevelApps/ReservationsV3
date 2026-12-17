@@ -425,7 +425,8 @@ describe('expiry and the reminder (acceptance 7; § 3.5)', () => {
     clock.advance(new Date('2026-10-27T10:00:00.000Z').getTime() - clock.now().getTime());
     const to = 'remind@example.test';
     const sold = await sell(card.id, { amountCents: 5000, buyerEmail: to });
-    await eventually(() => expect(worker.transport.to(to)).toHaveLength(1)); // the voucher
+    // The worker sends the queued e-mails of the earlier tests first (about two a second): allow 45 s.
+    await eventually(() => expect(worker.transport.to(to)).toHaveLength(1), 45_000); // the voucher
     await staff('post', `/gift-cards/${sold.card.id}/redemptions`, { amountCents: 2000, version: sold.card.version });
     await owner.query(`UPDATE gift_card SET expires_on = '2026-11-30' WHERE id = $1`, [sold.card.id]);
     await sweep(); // 34 days ahead: no reminder yet

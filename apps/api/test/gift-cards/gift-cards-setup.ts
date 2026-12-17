@@ -17,6 +17,8 @@ export type Staff = Awaited<ReturnType<typeof signIn>>;
 export interface GiftCardRestaurant {
   scope: { organisationId: string; locationId: string };
   admin: Staff;
+  /** The e-mail address of the signed-in organisation admin (`admin`). */
+  adminEmail: string;
   path: (suffix: string, locationId?: string) => string;
   /** A user with a standard role at the first (or the given) location. */
   staff: (role: string, locationId?: string) => Promise<Staff>;
@@ -35,6 +37,7 @@ export async function giftCardRestaurant(app: INestApplication, key: string): Pr
   return {
     scope: { organisationId: org.organisationId, locationId: org.locationId },
     admin,
+    adminEmail: owner.email,
     path,
     async staff(role, locationId = org.locationId) {
       const user = await createStaff(app);

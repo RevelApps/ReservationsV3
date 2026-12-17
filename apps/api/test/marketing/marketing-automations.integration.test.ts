@@ -16,7 +16,7 @@ import { FakeClock, startTestApp } from '../support/test-app';
 import { startTestDatabase, type TestDatabase } from '../support/test-database';
 import { eventually, startTestWorker } from '../support/test-worker';
 import { giftCardRestaurant } from '../gift-cards/gift-cards-setup';
-import { content, type MarketingRestaurant, seedGuest, type SeededGuest } from './marketing-setup';
+import { content, dispatchCampaigns, type MarketingRestaurant, type SeededGuest, seedGuest } from './marketing-setup';
 
 // FEAT-026 P3 (DR-177) against the real api, worker and database:
 //   - both automations are listed with their defaults (off, version 0) until saved;
@@ -35,6 +35,7 @@ let tdb: TestDatabase;
 let app: INestApplication;
 let owner: Client;
 let worker: Awaited<ReturnType<typeof startTestWorker>>;
+let dispatcher: { stop: () => void } | undefined;
 let db: Database;
 let r: MarketingRestaurant;
 let anna: SeededGuest;
@@ -64,9 +65,14 @@ const body = (version: number, extra: Record<string, unknown> = {}) => ({
 
 /** A finished visit of a guest at the location on a local business date. */
 async function visit(guestId: string, date: string, status: 'done' | 'expected' = 'done') {
-  const zone = await owner.query<{ id: string }>('SELECT id FROM zone WHERE location_id = $1 LIMIT 1', [
-    r.scope.locationId,
-  ]);
+  // A new restaurant has no zone yet, and a reservation needs one.
+  const zone = await owner.query<{ id: string }>(
+    `WITH found AS (SELECT id FROM zone WHERE location_id = $2 LIMIT 1),
+          made AS (INSERT INTO zone (organisation_id, location_id, name)
+                   SELECT $1, $2, 'Zaal' WHERE NOT EXISTS (SELECT 1 FROM found) RETURNING id)
+     SELECT id FROM found UNION ALL SELECT id FROM made`,
+    [r.scope.organisationId, r.scope.locationId],
+  );
   await owner.query(
     `INSERT INTO reservation (organisation_id, location_id, start_at, business_date, time_zone, duration_min,
                               party_size, zone_id, booking_status, visit_status, channel, source, guest_id,
@@ -96,6 +102,7 @@ beforeAll(async () => {
   tdb = await startTestDatabase();
   app = await startTestApp({ url: tdb.appUrl, memberships: false, clock });
   worker = await startTestWorker(tdb.appUrl, { now: () => clock.now() });
+  dispatcher = dispatchCampaigns(worker, () => clock.now());
   db = createDatabase(tdb.appUrl, { maxConnections: 2 });
   owner = new Client({ connectionString: tdb.migrationUrl });
   await owner.connect();
@@ -111,6 +118,7 @@ beforeAll(async () => {
 }, 180_000);
 
 afterAll(async () => {
+  dispatcher?.stop();
   await worker?.stop();
   await db?.destroy();
   await owner?.end();
@@ -248,7 +256,9 @@ describe('marketing automations (FEAT-026 P3)', () => {
     expect(refused.status).toBe(403);
     const settings = `/orgs/${r.scope.organisationId}/marketing/settings`;
     const now = (await r.admin.send('get', settings)).body as Record<string, unknown> & { version: number };
-    const { replyTo, footerAddress, ownFromAddress, quietStart, quietEnd, frequencyCap, frequencyDays } = now;
+    const { replyTo, footerAddress, quietStart, quietEnd, frequencyCap, frequencyDays } = now;
+    // The GET answer shows the own address as ownAddress.address; the PUT takes it as ownFromAddress.
+    const ownFromAddress = (now.ownAddress as { address: string } | null)?.address ?? null;
     const saved = await r.admin.send(
       'put',
       settings,
