@@ -2,6 +2,7 @@ import { Controller, Get, Inject, Query } from '@nestjs/common';
 import {
   type DayStrip,
   DayStripQuery,
+  type GiftCardReport,
   type LocationReport,
   type OptimizerKpis,
   type OrganisationReport,
@@ -12,6 +13,7 @@ import {
 import { ZodBody } from '../../common/zod-body';
 import { RequirePermission } from '../tenancy/access';
 import { Ctx, type RequestContext } from '../tenancy/request-context';
+import { GiftCardReportService } from './gift-card-report.service';
 import { OptimizerKpiService } from './optimizer-kpis.service';
 import { ReportingService } from './reporting.service';
 import { TodayService } from './today.service';
@@ -29,6 +31,7 @@ export class ReportingController {
     @Inject(ReportingService) private readonly reports: ReportingService,
     @Inject(OptimizerKpiService) private readonly kpis: OptimizerKpiService,
     @Inject(TodayService) private readonly today: TodayService,
+    @Inject(GiftCardReportService) private readonly giftCards: GiftCardReportService,
   ) {}
 
   /** The Today screen (FEAT-014 item 4, FEAT-017; DR-144, DR-154): every staff member who sees reservations. */
@@ -65,5 +68,28 @@ export class ReportingController {
     @Query(new ZodBody(ReportQuery)) query: ReportQuery,
   ): Promise<OrganisationReport> {
     return this.reports.organisation(ctx.scope, query);
+  }
+
+  /**
+   * Gift cards and the outstanding liability of the location (FEAT-025 item 12; DR-171 g):
+   * report.read here, and giftcard.read in the same scope (checked by the service).
+   */
+  @Get('locations/:locationId/reports/gift-cards')
+  @RequirePermission('report.read')
+  giftCardsAtLocation(
+    @Ctx() ctx: RequestContext,
+    @Query(new ZodBody(ReportQuery)) query: ReportQuery,
+  ): Promise<GiftCardReport> {
+    return this.giftCards.location(ctx.scope, ctx.userId, query);
+  }
+
+  /** The organisation's gift cards: both permissions held organisation-wide (as REP-004). */
+  @Get('reports/gift-cards')
+  @RequirePermission('report.read')
+  giftCardsOfOrganisation(
+    @Ctx() ctx: RequestContext,
+    @Query(new ZodBody(ReportQuery)) query: ReportQuery,
+  ): Promise<GiftCardReport> {
+    return this.giftCards.organisation(ctx.scope, ctx.userId, query);
   }
 }

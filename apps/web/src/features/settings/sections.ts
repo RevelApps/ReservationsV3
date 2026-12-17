@@ -27,11 +27,13 @@ export type SectionKey =
   | 'rtypes'
   | 'offers'
   | 'bx'
+  | 'gcards'
   | 'menus'
   | 'widget'
   | 'wed'
   | 'emails'
   | 'messages'
+  | 'mkt'
   | 'google'
   | 'pos'
   | 'intg'
@@ -78,6 +80,8 @@ export const SETTINGS_GROUPS: { group: string; sections: Section[] }[] = [
       { key: 'phases', icon: 'check', read: 'reservation.read', write: 'settings.modify' },
       { key: 'offers', icon: 'pct', read: 'settings.modify', write: 'settings.modify' },
       { key: 'bx', icon: 'gift', read: 'settings.modify', write: 'settings.modify' },
+      // FEAT-025 § 4 (P1 slice 3b): what the location sells as gift cards and packages.
+      { key: 'gcards', icon: 'gift', read: 'giftcard.manage', write: 'giftcard.manage' },
       // FEAT-024 P9 (DR-161 ab): menu cards as PDF, as in v48.
       { key: 'menus', icon: 'clip', read: 'settings.modify', write: 'settings.modify' },
     ],
@@ -92,6 +96,8 @@ export const SETTINGS_GROUPS: { group: string; sections: Section[] }[] = [
       // FEAT-024 P10 (DR-161 af): reviews guests leave through the review request.
       { key: 'reviews', icon: 'star', read: 'guest.read', write: 'guest.modify' },
       { key: 'messages', icon: 'list', read: 'reservation.read', write: 'reservation.read' },
+      // FEAT-026 (DR-175): the organisation's campaign sender, quiet hours, frequency cap and approval step.
+      { key: 'mkt', icon: 'mail', read: 'marketing.settings', write: 'marketing.settings' },
     ],
   },
   {

@@ -7,6 +7,7 @@ import { OfferTranslations, WidgetCorners, WidgetHeadings, WidgetStyle } from '.
 import { PublicSibling } from '../hq/hq.ts';
 import { PublicMenu } from '../settings/menus.ts';
 import { ExperienceChoice, RewardBasis } from '../experiences/experiences.ts';
+import { GiftCardCode } from '../gift-cards/gift-cards.ts';
 
 /**
  * The public booking API and guest self-service (block B15; RES-002, RES-013,
@@ -246,6 +247,13 @@ export const PublicReservationRequest = z.strictObject({
     .string()
     .regex(/^[a-z0-9_.-]{1,50}$/)
     .optional(),
+  /**
+   * FEAT-026 (§ 8): the campaign whose button opened the page (`?ref=campaign&cid=<id>`).
+   * With `ref = campaign` and a campaign of this location it is stored as
+   * `source_detail`, so the campaign's results count the booking; anything
+   * else is ignored (never an error: a guest must always be able to book).
+   */
+  campaignId: z.uuid().optional(),
   /** An active, online offer valid for this booking (block B22a; SET-004); null = none. */
   offerId: z.uuid().nullable().optional(),
   /**
@@ -262,6 +270,13 @@ export const PublicReservationRequest = z.strictObject({
    * EXPERIENCE_UNAVAILABLE with the reason in `details`).
    */
   experience: ExperienceChoice.optional(),
+  /**
+   * FEAT-025 slice 3 (DR-170): a gift card or package code. A package is
+   * reserved for this booking in its transaction (its reservation type is
+   * used, the date must be on or before its last day); a gift card is only
+   * noted. A code that cannot be used: 404 GIFT_CARD_NOT_FOUND, nothing booked.
+   */
+  giftCardCode: GiftCardCode.optional(),
 });
 export type PublicReservationRequest = z.infer<typeof PublicReservationRequest>;
 

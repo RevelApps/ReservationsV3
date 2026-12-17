@@ -398,6 +398,29 @@ describe('opting out by SMS (acceptance 3; DR-100 b)', () => {
     await sentSms(second.id);
   });
 
+  // FEAT-026, DR-176 (product owner decision 2026-12-12): the SMS opt-out LINK of a marketing SMS withdraws
+  // marketing SMS only (kind marketing_sms); booking confirmations and reminders keep arriving.
+  it('a marketing-SMS withdrawal (the opt-out link) leaves booking SMS untouched', async () => {
+    const to = phone();
+    // The next day: the earlier tests of this file fill the zone on the 29th.
+    const first = await book(r, { guest: { name: 'Alleen Marketing', phone: to }, date: '2026-09-30', time: '18:30' });
+    await sentSms(first.id);
+    const { rows } = await owner.query<{ guest_id: string; organisation_id: string }>(
+      'SELECT guest_id, organisation_id FROM reservation WHERE id = $1',
+      [first.id],
+    );
+    await owner.query(
+      `INSERT INTO consent_event (organisation_id, guest_id, kind, granted, source, occurred_at)
+       VALUES ($1, $2, 'marketing_sms', false, 'unsubscribe', $3)`,
+      [rows[0]!.organisation_id, rows[0]!.guest_id, clock.now()],
+    );
+    clock.advance(1000);
+    const second = await book(r, { guest: { name: 'Alleen Marketing', phone: to }, date: '2026-09-30', time: '18:45' });
+    const row = await sentSms(second.id);
+    expect(row.skip_reason).toBeNull();
+    expect(sms.to(to)).toHaveLength(2);
+  });
+
   // FEAT-017 (DR-155): a reply that is not an opt-out is now stored as a message of a known guest; from an
   // unknown number it still changes nothing (formerly answered 'not_opt_out').
   it('a reply from an unknown number changes nothing', async () => {

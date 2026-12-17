@@ -11,7 +11,8 @@ import { useSmsUsage } from './queries';
  * of one UTC month, for manual invoicing. A month closes on the 5th of the
  * next month and never changes afterwards; a late report counts in the
  * current month. Read-only; `trial.convert` (platform_admin), the server
- * decides.
+ * decides. FEAT-026 P2 (DR-176): the marketing SMS of campaigns are shown
+ * apart, as part of the totals, so they can be invoiced on their own.
  */
 export function SmsUsagePage() {
   const { t, i18n } = useTranslation();
@@ -80,6 +81,7 @@ export function SmsUsagePage() {
                       <th>{t('admin.sms.restaurant')}</th>
                       <th className="num">{t('admin.sms.messages')}</th>
                       <th className="num">{t('admin.sms.segments')}</th>
+                      <th className="num">{t('admin.sms.marketing')}</th>
                       <th className="admhide">{t('admin.sms.closedAt')}</th>
                     </tr>
                   </thead>
@@ -92,6 +94,12 @@ export function SmsUsagePage() {
                         </td>
                         <td className="num mono">{number.format(line.messages)}</td>
                         <td className="num mono">{number.format(line.segments)}</td>
+                        <td className="num mono" data-marketing={line.locationId}>
+                          {t('admin.sms.marketingLine', {
+                            messages: number.format(line.marketingMessages),
+                            segments: number.format(line.marketingSegments),
+                          })}
+                        </td>
                         <td className="t-sm admhide">{line.closedAt ? date.format(new Date(line.closedAt)) : '—'}</td>
                       </tr>
                     ))}
@@ -105,6 +113,7 @@ export function SmsUsagePage() {
                       <td className="num mono" data-testid="sms-usage-total-segments">
                         <b>{number.format(report.totals.segments)}</b>
                       </td>
+                      <td />
                       <td className="admhide" />
                     </tr>
                   </tfoot>

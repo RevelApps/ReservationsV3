@@ -16,12 +16,16 @@ const apiProxy: Record<string, ProxyOptions> = {
 };
 
 /**
- * Serves book.html for /book/*, /manage/* and /embed/* (FEAT-021) in dev and
- * preview, like the production web server (DR-30; ADR 0012).
+ * Serves book.html for /book/*, /manage/*, /embed/* (FEAT-021), /bon/*, /shop/* (FEAT-025), /unsubscribe/* and /u/* (FEAT-026) in
+ * dev and preview, like the production web server (DR-30; ADR 0012).
  */
 function publicEntry(): Plugin {
   const rewrite = (req: { url?: string }, _res: unknown, next: () => void) => {
-    if (req.url && /^\/(book|manage|embed)(\/|$)/.test(req.url) && !req.url.split('?')[0]!.includes('.'))
+    if (
+      req.url &&
+      /^\/(book|manage|embed|bon|shop|unsubscribe|u)(\/|$)/.test(req.url) &&
+      !req.url.split('?')[0]!.includes('.')
+    )
       req.url = '/book.html';
     next();
   };
@@ -92,10 +96,13 @@ function demoInbox(file = process.env.DEMO_INBOX_FILE): Plugin {
  * for /embed/<slug> (FEAT-021 part (b); DR-158) embed-headers.conf with the
  * frame-ancestors the api answers for that slug — what nginx does with
  * auth_request. When the api cannot be asked, the embed page fails closed
- * (500), as in production.
+ * (500), as in production. The staff app (every other path) gets
+ * staff-headers.conf, which allows the camera for the voucher QR scan
+ * (FEAT-025; DR-171 f), as nginx's `location /` does.
  */
 function previewSecurityHeaders(): Plugin {
   const headers = securityHeaders();
+  const staff = securityHeaders(resolve(import.meta.dirname, 'staff-headers.conf'));
   const embed = securityHeaders(resolve(import.meta.dirname, 'embed-headers.conf'));
   const api = process.env.API_PROXY_TARGET ?? 'http://localhost:3000';
   return {
@@ -106,7 +113,8 @@ function previewSecurityHeaders(): Plugin {
         const path = (req as { originalUrl?: string }).originalUrl ?? req.url ?? '';
         const slug = /^\/embed\/([a-z0-9-]{1,63})(?:[/?#]|$)/.exec(path)?.[1];
         if (!path.startsWith('/embed/')) {
-          for (const [name, value] of headers) res.setHeader(name, value);
+          const page = /^\/(book|manage|bon|shop|unsubscribe|u)\//.test(path) ? headers : staff;
+          for (const [name, value] of page) res.setHeader(name, value);
           next();
           return;
         }

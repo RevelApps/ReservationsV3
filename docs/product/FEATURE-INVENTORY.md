@@ -292,6 +292,7 @@ table. **Status:** `NEW IN PRODUCTION`
 ### REP-004 — Cross-location reporting
 - **Permission:** `report.read` (organisation scope for REP-004)
 - **Status:** REP-001..003 PROTOTYPE VERIFIED; REP-004 `NEW IN PRODUCTION`
+- **Gift cards (FEAT-025 handover item 12, register DR-171 g):** a gift card section in Reports and in the HQ report — sold (gift cards and packages apart), redeemed, reversed, expired, cancelled, the outstanding liability reconciled as issued − redeemed + reversed − expired − cancelled, per product, twelve months, packages booked with a code; `report.read` plus `giftcard.read`; no VAT computed. `NEW`
 
 ---
 

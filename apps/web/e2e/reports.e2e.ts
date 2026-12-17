@@ -41,7 +41,7 @@ test.describe('reports', () => {
   test('the organisation administrator compares the locations', async ({ page }) => {
     await signedIn(page, env.people.admin);
     await page.goto(`/l/${UTRECHT}/hq/reports`);
-    const table = page.getByRole('table', { name: 'Per vestiging' });
+    const table = page.getByRole('table', { name: 'Per vestiging', exact: true });
     await expect(table.getByRole('row')).toHaveCount(4); // header, two locations, total
     await expect(table.getByRole('row').last()).toContainText('Totaal');
   });

@@ -41,7 +41,9 @@ test('the staff app answers with the security headers, and nothing may frame it 
   expect(headers['x-content-type-options']).toBe('nosniff');
   expect(headers['strict-transport-security']).toContain('max-age=31536000');
   expect(headers['referrer-policy']).toBe('strict-origin-when-cross-origin');
-  expect(headers['permissions-policy']).toContain('camera=()');
+  // The staff app may use the camera for the voucher QR scan (FEAT-025; DR-171 f); nothing else.
+  expect(headers['permissions-policy']).toContain('camera=(self)');
+  expect(headers['permissions-policy']).toContain('microphone=()');
 });
 
 test('the main staff screens run under the policy without a violation', async ({ page }) => {
@@ -81,6 +83,7 @@ test('the public booking page runs under the policy without a violation, and not
   const violations = await watchViolations(page);
   const response = await page.goto(`/book/${location!.public_slug}`);
   expect(response!.headers()['content-security-policy']).toContain("frame-ancestors 'none'");
+  expect(response!.headers()['permissions-policy']).toContain('camera=()');
   await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
   expect(await violations()).toEqual([]);
   await context.close();

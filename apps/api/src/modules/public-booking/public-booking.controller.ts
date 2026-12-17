@@ -8,6 +8,7 @@ import {
   Param,
   Post,
   Query,
+  Req,
   Res,
   StreamableFile,
   UseGuards,
@@ -23,6 +24,8 @@ import {
   ManageChangeRequest,
   type ManageView,
   type MonthAvailability,
+  type PublicGiftCardCheck,
+  PublicGiftCardCheckRequest,
   PublicAvailabilityMonthQuery,
   PublicAvailabilityQuery,
   type PublicHold,
@@ -34,7 +37,10 @@ import {
   type ManageReview,
   SubmitReviewRequest,
 } from '@guestit/contracts';
-import type { Response } from 'express';
+import type { Request, Response } from 'express';
+import { ApiError } from '../../common/api-error';
+import { GiftCardsService } from '../gift-cards/gift-cards.service';
+import { PublicAbuseGuard } from './public-abuse';
 import { ZodBody } from '../../common/zod-body';
 import { IdempotentReplay } from '../idempotency/idempotency';
 import { Public } from '../tenancy/access';
@@ -68,6 +74,8 @@ export class PublicBookingController {
     @Inject(PublicBookingService) private readonly booking: PublicBookingService,
     @Inject(WidgetAssetsService) private readonly assets: WidgetAssetsService,
     @Inject(MenusService) private readonly menus: MenusService,
+    @Inject(GiftCardsService) private readonly giftCards: GiftCardsService,
+    @Inject(PublicAbuseGuard) private readonly abuse: PublicAbuseGuard,
   ) {}
 
   /**
@@ -122,6 +130,29 @@ export class PublicBookingController {
     @Body(new ZodBody(ExperienceEventRequest)) body: ExperienceEventRequest,
   ): Promise<void> {
     await this.booking.experienceEvent(scope, body);
+  }
+
+  /**
+   * FEAT-025 slice 3 (DR-170): the widget checks a gift card or package code
+   * (in the body, never the path). A code that matches nothing usable is
+   * counted against the IP; after five, the check answers 429 for a while.
+   */
+  @Post('gift-card-check')
+  @HttpCode(HttpStatus.OK)
+  @PublicKindOf('gift_card_check')
+  async giftCardCheck(
+    @PublicScoped() scope: PublicScope,
+    @Body(new ZodBody(PublicGiftCardCheckRequest)) body: { code: string },
+    @Req() request: Request,
+  ): Promise<PublicGiftCardCheck> {
+    try {
+      return await this.giftCards.publicCheck(scope, body);
+    } catch (error) {
+      if (error instanceof ApiError && error.code === 'GIFT_CARD_NOT_FOUND') {
+        await this.abuse.miss(request.ip ?? null, scope.locationId);
+      }
+      throw error;
+    }
   }
 
   @Post('holds')

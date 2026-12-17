@@ -1,4 +1,8 @@
 import {
+  DEFAULT_MARKETING_FROM_ADDRESS,
+  formatGiftCardCode,
+  isMobileNumber,
+  smsCount,
   rewardCount,
   rewardTotal,
   type JobScope,
@@ -15,7 +19,13 @@ import { withTenantContext } from '../database/tenant-context.ts';
 import { JOBS } from '../jobs/catalogue.ts';
 import type { JobQueue } from '../jobs/queue.ts';
 import { sha256 } from '../links/links.ts';
-import { emailLayout, MESSAGES_WITH_ACTIONS, publicImageUrl, publishedEmailDesign } from './email-design.ts';
+import {
+  emailLayout,
+  MESSAGES_WITH_ACTIONS,
+  publicImageUrl,
+  publishedEmailDesign,
+  type GiftCardTemplate,
+} from './email-design.ts';
 import { toLocal } from '../time/time.ts';
 import {
   EmailDeliveryOffError,
@@ -27,6 +37,27 @@ import {
 import { REMINDER_LEAD_MS } from './intents.ts';
 import { hasSms, renderMessage, renderReplySms, renderSms, type MessageValues } from './render.ts';
 import { effectiveTemplate } from './templates.ts';
+import { marketingSettings } from '../marketing/audience.ts';
+import {
+  campaignImageUrl,
+  contentFor,
+  renderCampaign,
+  renderCampaignSms,
+  smsContentFor,
+  smsOptOutUrl,
+} from '../marketing/message.ts';
+import { recordSmsUsage } from './sms-usage.ts';
+import { mintMarketingToken, selectSender, unsubscribeHeaders } from '../marketing/rules.ts';
+import { openValue } from '../crypto/sealed.ts';
+import { CmRejectedError } from './cm-sms.ts';
+import {
+  voucherImageUrl,
+  voucherLinkBinding,
+  voucherMessage,
+  voucherPageUrl,
+  voucherQrUrl,
+  type VoucherKind,
+} from '../gift-cards/voucher.ts';
 
 export interface NotificationSenderOptions {
   /** PUBLIC_BOOKING_BASE_URL: where the guest's manage link leads. */
@@ -34,6 +65,14 @@ export interface NotificationSenderOptions {
   now: () => Date;
   /** Block B36: the SMS provider; without one every SMS is logged as `sms_unavailable`. */
   sms?: SmsTransport;
+  /**
+   * FEAT-025 (DR-168): the key derived from ENCRYPTION_KEY that opens the
+   * sealed gift card codes and voucher links; without it a voucher e-mail is
+   * skipped (`code_unavailable`) and staff can resend it once it is set.
+   */
+  encryptionKey?: Buffer | null;
+  /** FEAT-026 (DR-175): MARKETING_FROM_ADDRESS, the default sender of campaign e-mails (book@guestit.nl). */
+  marketingFromAddress?: string;
 }
 
 export type SendOutcome = 'sent' | 'skipped' | 'already_done';
@@ -60,6 +99,8 @@ const MINUTE = 60_000;
 /** A short class of a send failure for the log; never the provider's text (it may hold the address). */
 export function sendErrorCode(error: unknown): string {
   if (error instanceof EmailDeliveryOffError) return 'provider_not_configured';
+  // FEAT-026 P2: CM.com refused the message itself (number, sender, balance); retrying does not help.
+  if (error instanceof CmRejectedError) return 'provider_rejected';
   const message = error instanceof Error ? error.message : '';
   return /^5\d\d\b/.test(message) ? 'provider_rejected' : 'provider_unavailable';
 }
@@ -91,7 +132,8 @@ export class NotificationSender {
     try {
       return await withTenantContext(this.db, tenant, (trx) => this.send(trx, tenant, notificationId, now));
     } catch (error) {
-      const last = attempt >= JOBS.notificationSend.retry.retryLimit;
+      // A message the provider refused is failed at once: the retries would be refused the same way.
+      const last = attempt >= JOBS.notificationSend.retry.retryLimit || error instanceof CmRejectedError;
       await withTenantContext(this.db, tenant, (trx) =>
         trx
           .updateTable('notification')
@@ -134,6 +176,14 @@ export class NotificationSender {
     const locale = row.language as NotificationLocale;
     // FEAT-017 (DR-155): a staff reply carries staff's own text, not a template.
     if (row.template === 'staff_reply') return this.sendReply(trx, tenant, id, locale, smsTransport, now);
+    // FEAT-025 (DR-168): the voucher e-mail of a gift card, with its code opened from the sealed copy.
+    if (row.template === 'gift_card_voucher' || row.template === 'gift_card_expiry_reminder') {
+      return this.sendVoucher(trx, tenant, id, row.gift_card_id!, locale, now, row.template);
+    }
+    // FEAT-026 (DR-165, DR-175): a campaign e-mail on the marketing stream.
+    if (row.template === 'marketing_campaign') {
+      return this.sendCampaign(trx, tenant, id, row.marketing_recipient_id!, locale, now);
+    }
     const template = row.template as NotificationTemplateKey;
     const prepared = row.reservation_id
       ? await this.forReservation(
@@ -221,8 +271,9 @@ export class NotificationSender {
     }
     const values = { ...prepared.values };
     if (prepared.link) values.link = await this.manageLink(trx, tenant, prepared.link, now);
-    const sent = await transport.send({ to: prepared.phone, text: renderSms(locale, template, values) });
+    const sent = await transport.send({ to: prepared.phone, text: renderSms(locale, template, values), reference: id });
     await this.markSent(trx, tenant.locationId, id, now, transport.provider, sent.messageId);
+    await this.ledgerAtSend(trx, tenant, id, sent.parts, now);
     return 'sent';
   }
 
@@ -262,9 +313,388 @@ export class NotificationSender {
       await this.mark(trx, tenant.locationId, id, { status: 'skipped', skip_reason: 'opted_out' });
       return 'skipped';
     }
-    const sent = await transport.send({ to: message.address, text: renderReplySms(locale, message.body) });
+    const sent = await transport.send({
+      to: message.address,
+      text: renderReplySms(locale, message.body),
+      reference: id,
+    });
     await this.markSent(trx, tenant.locationId, id, now, transport.provider, sent.messageId);
+    await this.ledgerAtSend(trx, tenant, id, sent.parts, now);
     return 'sent';
+  }
+
+  /**
+   * FEAT-025 (DR-164, DR-168): the voucher e-mail. Sent only while the card is
+   * active and has a buyer address; the code and the page token are opened
+   * from their sealed copies here and exist only in the message itself.
+   */
+  private async sendVoucher(
+    trx: Transaction<DB>,
+    tenant: { organisationId: string; locationId: string },
+    id: string,
+    giftCardId: string,
+    locale: NotificationLocale,
+    now: Date,
+    template: GiftCardTemplate,
+  ): Promise<SendOutcome> {
+    const card = await trx
+      .selectFrom('gift_card as c')
+      .innerJoin('location as l', 'l.id', 'c.location_id')
+      // Voucher design (DR-171 e): the product's colour, and its image only while clean and of this location.
+      .leftJoin('gift_card_product as p', 'p.id', 'c.product_id')
+      .leftJoin('widget_asset as a', (join) =>
+        join
+          .onRef('a.id', '=', 'p.design_image_id')
+          .onRef('a.location_id', '=', 'c.location_id')
+          .on('a.scan_status', '=', 'clean'),
+      )
+      .select([
+        'p.design_colour',
+        'a.id as design_image_id',
+        'c.id',
+        'c.kind',
+        'c.status',
+        'c.product_name',
+        'c.package_guests',
+        'c.package_includes',
+        'c.currency',
+        'c.initial_cents',
+        sql<string>`to_char(c.expires_on, 'YYYY-MM-DD')`.as('expires_on'),
+        'c.buyer_name',
+        'c.buyer_email',
+        'c.recipient_name',
+        'c.message',
+        'c.code_sealed',
+        'c.public_token_sealed',
+        'l.name as restaurant',
+        // The balance: the last entry of the ledger (FEAT-025 § 3.2).
+        sql<number>`(SELECT e.balance_after_cents FROM gift_card_entry e WHERE e.gift_card_id = c.id ORDER BY e.seq DESC LIMIT 1)`.as(
+          'balance',
+        ),
+      ])
+      .where('c.location_id', '=', tenant.locationId)
+      .where('c.id', '=', giftCardId)
+      .executeTakeFirst();
+    // A reminder for a card spent meanwhile is stale too.
+    if (
+      !card ||
+      card.status !== 'active' ||
+      (template === 'gift_card_expiry_reminder' && !(Number(card.balance) > 0))
+    ) {
+      await this.mark(trx, tenant.locationId, id, { status: 'skipped', skip_reason: 'stale' });
+      return 'skipped';
+    }
+    if (!card.buyer_email) {
+      await this.mark(trx, tenant.locationId, id, { status: 'skipped', skip_reason: 'no_address' });
+      return 'skipped';
+    }
+    const key = this.options.encryptionKey ?? null;
+    const code = key ? openValue(key, card.id, card.code_sealed) : null;
+    const token = key ? openValue(key, voucherLinkBinding(card.id), card.public_token_sealed) : null;
+    if (!code || !token) {
+      await this.mark(trx, tenant.locationId, id, { status: 'skipped', skip_reason: 'code_unavailable' });
+      return 'skipped';
+    }
+    if (!this.transport) throw new EmailDeliveryOffError();
+    const base = this.options.publicBaseUrl.replace(/\/+$/, '');
+    const voucher = voucherMessage(
+      {
+        locale,
+        restaurant: card.restaurant,
+        kind: card.kind as VoucherKind,
+        productName: card.product_name,
+        packageGuests: card.package_guests,
+        packageIncludes: card.package_includes,
+        currency: card.currency,
+        initialCents: card.initial_cents,
+        expiresOn: card.expires_on,
+        recipientName: card.recipient_name,
+        message: card.message,
+        code: formatGiftCardCode(code),
+        pageUrl: voucherPageUrl(base, token),
+        balanceCents: Number(card.balance),
+        colour: card.design_colour,
+        imageUrl: card.design_image_id ? voucherImageUrl(base, token) : null,
+      },
+      card.buyer_name,
+      voucherQrUrl(base, token),
+      template === 'gift_card_expiry_reminder' ? 'reminder' : 'voucher',
+    );
+    const published = await publishedEmailDesign(trx, tenant.locationId);
+    const layout = emailLayout({
+      design: published.design,
+      locale,
+      template,
+      imageUrl: (assetId) => publicImageUrl(this.options.publicBaseUrl, published.slug, assetId),
+      manageLink: null,
+    });
+    const rendered = renderMessage(locale, voucher.text, voucher.values, { ...layout, voucher: voucher.block });
+    const sent = await this.transport.send({
+      to: card.buyer_email,
+      subject: rendered.subject,
+      text: rendered.text,
+      html: rendered.html,
+      fromName: rendered.fromName,
+    });
+    await this.markSent(trx, tenant.locationId, id, now, this.transport.provider ?? 'smtp', sent?.messageId ?? null);
+    return 'sent';
+  }
+
+  /**
+   * FEAT-026 (DR-165, DR-175): one campaign e-mail. A guest's latest marketing
+   * consent is checked once more (an unsubscribe since the batch wins:
+   * `opted_out`); a cancelled campaign sends nothing but its tests. The link
+   * token is minted here, in the send transaction, so a failed send leaves
+   * none. From: the organisation's own address only once verified, otherwise
+   * MARKETING_FROM_ADDRESS with "<restaurant> via Guestit"; with the RFC 8058
+   * one-click headers and on the marketing stream.
+   */
+  private async sendCampaign(
+    trx: Transaction<DB>,
+    tenant: { organisationId: string; locationId: string },
+    id: string,
+    recipientId: string,
+    locale: NotificationLocale,
+    now: Date,
+  ): Promise<SendOutcome> {
+    const r = await trx
+      .selectFrom('marketing_recipient as r')
+      .innerJoin('marketing_campaign as c', (join) =>
+        join.onRef('c.id', '=', 'r.campaign_id').onRef('c.location_id', '=', 'r.location_id'),
+      )
+      .innerJoin('location as l', 'l.id', 'r.location_id')
+      .leftJoin('guest as g', (join) =>
+        join.onRef('g.id', '=', 'r.guest_id').onRef('g.organisation_id', '=', 'r.organisation_id'),
+      )
+      .leftJoin('user_ as u', 'u.id', 'r.test_user_id')
+      .leftJoin('widget_asset as a', (join) =>
+        join
+          .onRef('a.id', '=', 'c.image_asset_id')
+          .onRef('a.location_id', '=', 'c.location_id')
+          .on('a.scan_status', '=', 'clean'),
+      )
+      .select([
+        'r.id',
+        'r.guest_id',
+        'r.test_user_id',
+        'c.id as campaign_id',
+        'c.status as campaign_status',
+        'c.content',
+        'c.cta',
+        'c.default_language',
+        'c.channel',
+        'c.sms_content',
+        'c.sms_sender',
+        'a.id as image_id',
+        'l.name as restaurant',
+        'l.public_slug',
+        'g.email as guest_email',
+        'g.phone as guest_phone',
+        'g.first_name',
+        'g.name',
+        'g.merged_into_id',
+        'g.anonymised_at',
+        'u.email as user_email',
+        'u.mobile_phone as user_phone',
+        sql<boolean | null>`(SELECT ce.granted FROM consent_event ce
+          WHERE ce.organisation_id = r.organisation_id AND ce.guest_id = r.guest_id AND ce.kind = 'marketing'
+          ORDER BY ce.occurred_at DESC, ce.id DESC LIMIT 1)`.as('granted'),
+      ])
+      .where('r.location_id', '=', tenant.locationId)
+      .where('r.id', '=', recipientId)
+      .executeTakeFirst();
+    const test = r?.test_user_id != null;
+    if (!r || (!test && (r.campaign_status === 'cancelled' || r.merged_into_id !== null || r.anonymised_at !== null))) {
+      await this.mark(trx, tenant.locationId, id, { status: 'skipped', skip_reason: 'stale' });
+      return 'skipped';
+    }
+    if (!test && r.granted === false) {
+      await this.mark(trx, tenant.locationId, id, { status: 'skipped', skip_reason: 'opted_out' });
+      return 'skipped';
+    }
+    // P2 (DR-176): an SMS campaign goes through the SMS transport, with its own opt-out link.
+    if (r.channel === 'sms') {
+      return this.sendCampaignSms(trx, tenant, id, { ...r, test, guestId: r.guest_id }, locale, now);
+    }
+    const to = test ? r.user_email : r.guest_email;
+    if (!to) {
+      await this.mark(trx, tenant.locationId, id, { status: 'skipped', skip_reason: 'no_address' });
+      return 'skipped';
+    }
+    const text = contentFor(r.content, locale, r.default_language as NotificationLocale);
+    if (!text) {
+      await this.mark(trx, tenant.locationId, id, { status: 'skipped', skip_reason: 'stale' });
+      return 'skipped';
+    }
+    if (!this.transport) throw new EmailDeliveryOffError();
+    const base = this.options.publicBaseUrl.replace(/\/+$/, '');
+    const { token, hash } = mintMarketingToken();
+    await trx
+      .insertInto('marketing_unsubscribe_token')
+      .values({
+        token_hash: hash,
+        organisation_id: tenant.organisationId,
+        location_id: tenant.locationId,
+        recipient_id: r.id,
+        created_at: now,
+      })
+      .execute();
+    const settings = await marketingSettings(trx, tenant.organisationId);
+    const published = await publishedEmailDesign(trx, tenant.locationId);
+    const layout = emailLayout({
+      design: published.design,
+      locale: text.language,
+      template: 'marketing_campaign',
+      imageUrl: (assetId) => publicImageUrl(this.options.publicBaseUrl, published.slug, assetId),
+      manageLink: null,
+    });
+    const oneClick = `${base}/api/public/unsubscribe/${token}`;
+    const rendered = renderCampaign({
+      locale: text.language,
+      content: text.content,
+      restaurant: r.restaurant,
+      guest: test ? { firstName: null, name: null } : { firstName: r.first_name, name: r.name },
+      layout,
+      imageUrl: r.image_id ? campaignImageUrl(base, r.campaign_id) : null,
+      buttonUrl: `${base}/api/public/marketing/click/${token}`,
+      unsubscribeUrl: `${base}/unsubscribe/${token}`,
+      footerAddress: settings.footerAddress,
+      test,
+    });
+    const sender = selectSender(
+      settings,
+      r.restaurant,
+      this.options.marketingFromAddress ?? DEFAULT_MARKETING_FROM_ADDRESS,
+      rendered.fromName,
+    );
+    const sent = await this.transport.send({
+      to,
+      subject: test ? `[TEST] ${rendered.subject}` : rendered.subject,
+      text: rendered.text,
+      html: rendered.html,
+      fromName: sender.fromName,
+      fromAddress: sender.fromAddress,
+      ...(sender.replyTo ? { replyTo: sender.replyTo } : {}),
+      headers: unsubscribeHeaders(oneClick),
+      stream: 'marketing',
+    });
+    await this.markSent(trx, tenant.locationId, id, now, this.transport.provider ?? 'smtp', sent?.messageId ?? null);
+    return 'sent';
+  }
+
+  /**
+   * FEAT-026 P2 (DR-166, DR-176): one campaign SMS. Besides the marketing
+   * consent (checked by the caller) a withdrawn SMS consent of the number or
+   * the guest stops it (STOP, the SMS opt-out link: `opted_out`); a test goes
+   * to the staff member's own saved number only. The opt-out link is minted in
+   * the send transaction. The segments are the provider's count when it gives
+   * one, else our own; they are stored on the message and booked once in the
+   * usage ledger as `marketing` (the webhook does not book a message with
+   * segments again).
+   */
+  private async sendCampaignSms(
+    trx: Transaction<DB>,
+    tenant: { organisationId: string; locationId: string },
+    id: string,
+    r: {
+      id: string;
+      test: boolean;
+      guestId: string | null;
+      guest_phone: string | null;
+      user_phone: string | null;
+      sms_content: unknown;
+      sms_sender: string | null;
+      default_language: string;
+      restaurant: string;
+      first_name: string | null;
+      name: string | null;
+    },
+    locale: NotificationLocale,
+    now: Date,
+  ): Promise<SendOutcome> {
+    const transport = this.options.sms ?? noSmsTransport;
+    const to = r.test ? r.user_phone : r.guest_phone;
+    if (!to || !isMobileNumber(to)) {
+      await this.mark(trx, tenant.locationId, id, { status: 'skipped', skip_reason: 'no_address' });
+      return 'skipped';
+    }
+    // A marketing SMS stops on a STOP reply (sms, every SMS) and on the opt-out link (marketing_sms only; DR-176
+    // product owner decision 2026-12-12) — booking SMS check only the first.
+    if (
+      !r.test &&
+      ((await smsOptedOut(trx, tenant.organisationId, to, r.guestId)) ||
+        (await smsOptedOut(trx, tenant.organisationId, to, r.guestId, 'marketing_sms')))
+    ) {
+      await this.mark(trx, tenant.locationId, id, { status: 'skipped', skip_reason: 'opted_out' });
+      return 'skipped';
+    }
+    const content = smsContentFor(r.sms_content, locale, r.default_language as NotificationLocale);
+    if (!content) {
+      await this.mark(trx, tenant.locationId, id, { status: 'skipped', skip_reason: 'stale' });
+      return 'skipped';
+    }
+    const { token, hash } = mintMarketingToken();
+    await trx
+      .insertInto('marketing_unsubscribe_token')
+      .values({
+        token_hash: hash,
+        organisation_id: tenant.organisationId,
+        location_id: tenant.locationId,
+        recipient_id: r.id,
+        created_at: now,
+      })
+      .execute();
+    const rendered = renderCampaignSms({
+      locale: content.language,
+      text: content.text,
+      restaurant: r.restaurant,
+      guest: r.test ? { firstName: null, name: null } : { firstName: r.first_name, name: r.name },
+      optOutUrl: smsOptOutUrl(this.options.publicBaseUrl, token),
+      sender: r.sms_sender,
+      replyCapable: transport.replyCapable,
+      test: r.test,
+    });
+    const sent = await transport.send({
+      to,
+      text: rendered.text,
+      ...(r.sms_sender ? { from: r.sms_sender } : {}),
+      reference: id,
+    });
+    const segments = Math.min(50, sent.parts ?? smsCount(rendered.text).segments);
+    await this.markSent(trx, tenant.locationId, id, now, transport.provider, sent.messageId);
+    await trx
+      .updateTable('notification')
+      .set({ segments })
+      .where('location_id', '=', tenant.locationId)
+      .where('id', '=', id)
+      .execute();
+    await recordSmsUsage(trx, tenant, { occurredAt: now, segments }, now, 'marketing');
+    return 'sent';
+  }
+
+  /**
+   * FEAT-026 P3 part B (DR-177): a provider that answers the billable parts at
+   * send (CM.com) has the service SMS counted then, as campaign SMS are; its
+   * status reports carry no parts. A provider without parts at send (the
+   * simulated one) is counted from its delivery report, as before (B36). The
+   * webhook never counts a message twice: it adds only while segments are unset.
+   */
+  private async ledgerAtSend(
+    trx: Transaction<DB>,
+    tenant: { organisationId: string; locationId: string },
+    id: string,
+    parts: number | undefined,
+    now: Date,
+  ): Promise<void> {
+    if (parts === undefined || parts < 1) return;
+    const segments = Math.min(50, parts);
+    await trx
+      .updateTable('notification')
+      .set({ segments })
+      .where('location_id', '=', tenant.locationId)
+      .where('id', '=', id)
+      .execute();
+    await recordSmsUsage(trx, tenant, { occurredAt: now, segments }, now, 'service');
   }
 
   /** A manage link of its own for this message (DR-74 b): only the token's hash is stored. */
@@ -472,6 +902,8 @@ export class NotificationSender {
 
 /**
  * Block B36 (DR-100 b): has this number opted out of SMS in the organisation?
+ * With `marketing_sms` (FEAT-026; DR-176, 2026-12-12): of marketing SMS, by the
+ * SMS opt-out link — asked only for a marketing SMS, never for a booking SMS.
  * The latest SMS consent event of the reservation's guest and of every
  * profile with this number decides; no event = not opted out (an SMS is a
  * service message of a booking, sent while the location has SMS on).
@@ -481,6 +913,7 @@ export async function smsOptedOut(
   organisationId: string,
   phone: string,
   guestId: string | null,
+  kind: 'sms' | 'marketing_sms' = 'sms',
 ): Promise<boolean> {
   const latest = await trx
     .selectFrom('consent_event as c')
@@ -489,7 +922,7 @@ export async function smsOptedOut(
     )
     .select('c.granted')
     .where('c.organisation_id', '=', organisationId)
-    .where('c.kind', '=', 'sms')
+    .where('c.kind', '=', kind)
     .where((eb) => (guestId ? eb.or([eb('g.phone', '=', phone), eb('g.id', '=', guestId)]) : eb('g.phone', '=', phone)))
     .orderBy('c.occurred_at', 'desc')
     .orderBy('c.id', 'desc')

@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { objectStoreConfigFromEnv, type ObjectStore, s3ObjectStore } from '@guestit/backend';
 import { AuditModule } from '../audit/audit.module';
 import { AuthorizationModule } from '../authorization/authorization.module';
+import { GiftCardShopModule } from '../gift-card-shop/shop.module';
 import { GuestsModule } from '../guests/guests.module';
 import { ReservationsModule } from '../reservations/reservations.module';
 import { ImportCommitService } from './import-commit.service';
@@ -18,7 +19,8 @@ import { IMPORT_STORE, ImportService } from './import.service';
  * reservation services (ImportJobsRunner; API_JOBS=off turns that off).
  */
 @Module({
-  imports: [AuditModule, AuthorizationModule, GuestsModule, ReservationsModule],
+  // The api's job consumer also settles online shop orders (FEAT-025 P2).
+  imports: [AuditModule, AuthorizationModule, GuestsModule, ReservationsModule, GiftCardShopModule],
   controllers: [ImportController],
   providers: [
     ImportService,

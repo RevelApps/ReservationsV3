@@ -1804,3 +1804,148 @@
   background-image: radial-gradient(rgb(0 0 0 / 9%) 1px, transparent 1.2px);
   background-size: 18px 18px;
 }
+
+/* FEAT-025 P1 slice 3c: the gift card or package code on the booking page. */
+.pub-giftcard-open {
+  margin: 12px 0 0;
+}
+.pub-giftcard-form {
+  margin-top: 14px;
+}
+.pub-giftcard-form .pub-row {
+  grid-template-columns: minmax(0, 1fr) auto;
+  margin-top: 10px;
+}
+.pub-giftcard-form input {
+  width: 100%;
+  min-height: 48px;
+  border: 1px solid var(--pub-line);
+  border-radius: var(--pub-radius);
+  background: var(--pub-field);
+  color: inherit;
+  font: inherit;
+  letter-spacing: 0.06em;
+  padding: 0 12px;
+  text-transform: uppercase;
+}
+.pub-cta.pub-cta-small {
+  width: auto;
+  margin-top: 0;
+  padding: 0 18px;
+}
+
+/* FEAT-025 P1 slice 3c: the public voucher page /bon/<token>. */
+.pub-voucher-card {
+  margin: 16px 0;
+  padding: 18px;
+  border-radius: var(--pub-radius);
+  background: var(--pub-accent);
+  color: #fff;
+}
+.pub-voucher-card p {
+  margin: 0 0 4px;
+}
+/* The product's design image (DR-171 e), edge to edge on top of the card. */
+.pub-voucher-image {
+  display: block;
+  width: calc(100% + 36px);
+  max-width: none;
+  height: auto;
+  max-height: 240px;
+  object-fit: cover;
+  margin: -18px -18px 14px;
+  border-radius: var(--pub-radius) var(--pub-radius) 0 0;
+}
+.pub-voucher-kind {
+  font-size: 13px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  opacity: 0.85;
+}
+.pub-voucher-amount {
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+.pub-voucher-message {
+  white-space: pre-line;
+  font-style: italic;
+}
+.pub-voucher-qr {
+  display: block;
+  margin: 16px auto 4px;
+  background: #fff;
+  border-radius: 8px;
+}
+.pub-voucher .pub-hint {
+  text-align: center;
+}
+.pub-voucher-book {
+  text-align: center;
+  line-height: 48px;
+  text-decoration: none;
+}
+
+/* FEAT-025 P2: the online shop /shop/<slug> and its return page. */
+.pub-amounts {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.pub-amount-other {
+  font-size: 15px;
+}
+.pub-textarea {
+  width: 100%;
+  min-height: 84px;
+  border: 1px solid var(--pub-line);
+  border-radius: var(--pub-radius);
+  background: var(--pub-field);
+  color: inherit;
+  font: inherit;
+  font-size: 16px;
+  padding: 10px 12px;
+  resize: vertical;
+}
+.pub-shop-total {
+  flex-direction: row;
+  justify-content: space-between;
+  align-items: baseline;
+}
+.pub-shop-total b {
+  font-size: 18px;
+  font-variant-numeric: tabular-nums;
+}
+.pub-shop-error {
+  color: var(--caution-ink);
+  margin-top: -6px;
+}
+.pub-shop-status {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.pub-shop-status p {
+  margin: 0;
+}
+.pub-shop-again {
+  text-align: center;
+  line-height: 48px;
+  text-decoration: none;
+}
+/* FEAT-025 (DR-174 e): the generated terms and the location's own text, on the shop and voucher pages. */
+.pub-terms {
+  margin: 8px 0 0;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.pub-terms .gc-terms-title {
+  font-size: 16px;
+  margin: 0 0 6px;
+}
+.pub-terms .gc-terms-list {
+  margin: 0;
+  padding-left: 20px;
+}
+.pub-terms .gc-terms-extra {
+  margin: 8px 0 0;
+  white-space: pre-line;
+}

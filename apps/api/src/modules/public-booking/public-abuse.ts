@@ -29,7 +29,27 @@ export type PublicKind =
   | 'signup'
   | 'signup_verify'
   /** Block B32 (FEAT-007 P13): the booking page's "shown" and "selected" signals. */
-  | 'experience_event';
+  | 'experience_event'
+  /** FEAT-025: the public voucher page and its QR image. */
+  | 'voucher_view'
+  /** FEAT-025 slice 3: the widget's code check, and a code that matched nothing (counted per IP). */
+  | 'gift_card_check'
+  | 'gift_card_miss'
+  /** FEAT-025 P2 (ADR 0020): the online shop page, an order, the return page, and the provider's exchange call. */
+  | 'shop_view'
+  | 'shop_order'
+  | 'shop_status'
+  | 'payment_exchange'
+  /**
+   * FEAT-026: the unsubscribe page and its one-click POST (mail providers post from shared addresses, so the
+   * limit is high), the campaign button and the campaign image (fetched through image proxies).
+   */
+  | 'unsubscribe_view'
+  | 'unsubscribe'
+  | 'campaign_click'
+  | 'campaign_image'
+  /** FEAT-026 P3 part B (DR-177): CM.com's status reports and replies (server to server, from CM.com's ranges). */
+  | 'cm_webhook';
 
 export const PUBLIC_LIMITS = {
   windowMs: 10 * 60_000,
@@ -42,14 +62,30 @@ export const PUBLIC_LIMITS = {
     signup: 20,
     signup_verify: 30,
     experience_event: 120,
+    voucher_view: 60,
+    gift_card_check: 20,
+    gift_card_miss: 5,
+    shop_view: 120,
+    shop_order: 20,
+    shop_status: 120,
+    payment_exchange: 600,
+    unsubscribe_view: 120,
+    unsubscribe: 1000,
+    campaign_click: 300,
+    campaign_image: 3000,
+    cm_webhook: 6000,
   } as Record<PublicKind, number>,
-  perLocation: { hold: 600, reservation: 300 } as Partial<Record<PublicKind, number>>,
+  perLocation: { hold: 600, reservation: 300, gift_card_check: 300, shop_order: 300 } as Partial<
+    Record<PublicKind, number>
+  >,
   /** Holds and bookings from one IP in the window before a captcha is asked. */
   captchaAfter: 5,
   /** Bookings at one location in the window before every booker there is asked. */
   locationCaptchaAfter: 150,
   /** Sign-ups from one IP in the window before a captcha is asked (block B28a; register DR-81). */
   signupCaptchaAfter: 3,
+  /** Shop orders from one IP in the window before a captcha is asked (FEAT-025 P2). */
+  shopOrderCaptchaAfter: 5,
 } as const;
 
 const WRITES: readonly PublicKind[] = ['hold', 'reservation'];
@@ -125,6 +161,14 @@ export class PublicAbuseGuard {
       .execute();
     const since = new Date(now.getTime() - PUBLIC_LIMITS.windowMs);
     if ((await this.count([kind], since, { ip })) > PUBLIC_LIMITS.perIp[kind]) throw rateLimited();
+    // FEAT-025 slice 3: after five codes that matched nothing, code checks from this IP wait. A coded booking is
+    // held to the booking limits and the captcha above.
+    if (
+      kind === 'gift_card_check' &&
+      (await this.count(['gift_card_miss'], since, { ip })) >= PUBLIC_LIMITS.perIp.gift_card_miss
+    ) {
+      throw rateLimited();
+    }
     const locationLimit = PUBLIC_LIMITS.perLocation[kind];
     if (
       locationId &&
@@ -136,6 +180,8 @@ export class PublicAbuseGuard {
     let suspicious: boolean;
     if (kind === 'signup') {
       suspicious = (await this.count(['signup'], since, { ip })) > PUBLIC_LIMITS.signupCaptchaAfter;
+    } else if (kind === 'shop_order') {
+      suspicious = (await this.count(['shop_order'], since, { ip })) > PUBLIC_LIMITS.shopOrderCaptchaAfter;
     } else {
       if (!WRITES.includes(kind)) return;
       const fromIp = await this.count(WRITES, since, { ip });
@@ -151,6 +197,14 @@ export class PublicAbuseGuard {
         'Please confirm you are not a robot, then try again.',
       );
     }
+  }
+
+  /** FEAT-025 slice 3: a gift card code that matched nothing usable (brute-force protection, § 3.4). */
+  async miss(ip: string | null, locationId: string): Promise<void> {
+    await this.db
+      .insertInto('public_request')
+      .values({ kind: 'gift_card_miss', ip, location_id: locationId, occurred_at: this.clock.now() })
+      .execute();
   }
 
   private async count(

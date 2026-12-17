@@ -1,0 +1,32 @@
+{
+  "subject": {
+    "gift_card": "Je cadeaubon van {restaurant}",
+    "package": "Je arrangement bij {restaurant}"
+  },
+  "body": {
+    "gift_card": "Beste {name},\n\nHierbij je cadeaubon van {restaurant} ter waarde van {value}. Hij is geldig tot en met {expires}.\nVoor: {recipient}\n\n{message}\n\nToon de code hieronder bij je bezoek. Je mag de bon ook doorsturen of uitprinten.",
+    "package": "Beste {name},\n\nHierbij je arrangement bij {restaurant}: {product}, voor {guests} personen. Het is geldig tot en met {expires}.\nVoor: {recipient}\n\n{message}\n\nReserveer je tafel en noem daarbij de code hieronder. Je mag de bon ook doorsturen of uitprinten."
+  },
+  "title": {
+    "gift_card": "Cadeaubon",
+    "package": "Arrangement"
+  },
+  "codeLabel": "Je code",
+  "show": "Bekijk je bon",
+  "forGuests": "Voor {guests} personen",
+  "validUntil": "Geldig tot en met {date}",
+  "forRecipient": "Voor {recipient}",
+  "instruction": "Toon deze code bij je bezoek.",
+  "scan": "Scan voor het saldo en de geldigheid.",
+  "issuedBy": "Uitgegeven door {restaurant} via Guestit.",
+  "reminder": {
+    "subject": {
+      "gift_card": "Je cadeaubon van {restaurant} verloopt op {expires}",
+      "package": "Je arrangement bij {restaurant} verloopt op {expires}"
+    },
+    "body": {
+      "gift_card": "Beste {name},\n\nJe cadeaubon van {restaurant} is nog geldig tot en met {expires}. Er staat nog {balance} op.\nVoor: {recipient}\n\nGebruik hem op tijd: toon de code hieronder bij je bezoek.",
+      "package": "Beste {name},\n\nJe arrangement bij {restaurant}, {product} voor {guests} personen, is nog geldig tot en met {expires}.\nVoor: {recipient}\n\nReserveer op tijd een tafel en noem de code hieronder."
+    }
+  }
+}

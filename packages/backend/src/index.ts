@@ -7,6 +7,10 @@
 export * from './database/database.ts';
 export * from './database/tenant-context.ts';
 export * from './links/links.ts';
+export * from './crypto/sealed.ts';
+export * from './gift-cards/voucher.ts';
+export * from './gift-cards/sweep.ts';
+export * from './gift-cards/order-sweep.ts';
 export * from './jobs/catalogue.ts';
 export * from './jobs/boss.ts';
 export * from './jobs/queue.ts';
@@ -32,7 +36,16 @@ export * from './notifications/templates.ts';
 export * from './notifications/intents.ts';
 export * from './notifications/sender.ts';
 export * from './notifications/messaging.ts';
+export * from './notifications/cm-sms.ts';
+export * from './notifications/cm-webhook.ts';
 export * from './notifications/sms-usage.ts';
+// FEAT-026: marketing campaigns — the pure rules, the sender-domain port, the audience reader and the batch job.
+export * from './marketing/rules.ts';
+export * from './marketing/sender-domain.ts';
+export * from './marketing/audience.ts';
+export * from './marketing/message.ts';
+export * from './marketing/campaign-send.ts';
+export * from './marketing/automation.ts';
 export * from './files/object-store.ts';
 export * from './files/malware-scanner.ts';
 export * from './files/attachment-jobs.ts';

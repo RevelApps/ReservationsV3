@@ -4,6 +4,7 @@ import type { ErrorReporter, Logger } from '@guestit/observability/node';
 import type { TenantContext } from '../../database/tenant-context';
 import { ERROR_REPORTER, LOGGER } from '../../observability/observability.module';
 import { JOBS_CONNECTION } from '../jobs/jobs.module';
+import { GiftCardShopService } from '../gift-card-shop/shop.service';
 import { ImportCommitService } from './import-commit.service';
 
 /** Whether this api process runs the import jobs, and how often it looks for them. */
@@ -20,8 +21,10 @@ export function apiJobsConfigFromEnv(env: NodeJS.ProcessEnv): ApiJobsConfig {
 
 /**
  * The api's own job consumer (block B25; register DR-103 a): runs only the
- * jobs the catalogue gives to the api — the import commit and rollback —
- * because they write through the api's domain services. The worker skips
+ * jobs the catalogue gives to the api — the import commit and rollback, and
+ * the settling of an online shop order (FEAT-025 P2), which needs the payment
+ * provider and the one gift card issue path — because they write through the
+ * api's domain services. The worker skips
  * them. Its pg-boss instance works these queues only: no schedules, no
  * supervision (the worker does both). A commit or rollback whose last
  * attempt fails is marked interrupted / incomplete for a person to resume.
@@ -36,6 +39,7 @@ export class ImportJobsRunner implements OnApplicationBootstrap, OnModuleDestroy
     @Inject(LOGGER) private readonly logger: Logger,
     @Inject(ERROR_REPORTER) private readonly reporter: ErrorReporter,
     @Inject(ImportCommitService) private readonly commits: ImportCommitService,
+    @Inject(GiftCardShopService) private readonly shop: GiftCardShopService,
   ) {}
 
   async onApplicationBootstrap(): Promise<void> {
@@ -69,6 +73,14 @@ export class ImportJobsRunner implements OnApplicationBootstrap, OnModuleDestroy
             }
             throw error;
           }
+        },
+        giftCardOrderSettle: async (payload, context) => {
+          const scope = context.scope;
+          if (!scope?.locationId) throw new Error('a gift card order job needs a location scope');
+          return this.shop.settle(
+            { organisationId: scope.organisationId, locationId: scope.locationId },
+            payload.orderId,
+          );
         },
       },
       {

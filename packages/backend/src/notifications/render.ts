@@ -116,6 +116,40 @@ export interface EmailLayout {
   actions: { change: string; cancel: string } | null;
   /** FEAT-024 P10 (DR-161 af): the review request's "Rate your visit" button (the guest's review page). */
   rate?: string | null;
+  /**
+   * FEAT-025 (DR-168): the voucher card of a gift card e-mail — title, value
+   * or package, details, the code, its QR image and the button to the public
+   * voucher page. Every text is escaped; the image and the button only with
+   * an http(s) address.
+   */
+  voucher?: {
+    title: string;
+    headline: string;
+    lines: string[];
+    codeLabel: string;
+    code: string;
+    qrUrl: string;
+    button: { label: string; url: string };
+    /** Voucher design (DR-171 e): the product's image on top of the card (http(s) only), or none. */
+    imageUrl?: string | null;
+    /** Voucher design: the product's colour (#RRGGBB only) for the card's border and title; else the look's accent. */
+    accent?: string | null;
+  } | null;
+  /**
+   * FEAT-026 (DR-165): a campaign e-mail — the hidden preview text, one
+   * image, one button and, instead of the standard footer, the marketing
+   * footer with the unsubscribe link. Every text is escaped; the image, the
+   * button and the link only with an http(s) address.
+   */
+  marketing?: {
+    previewText: string | null;
+    imageUrl: string | null;
+    button: { label: string; url: string };
+    unsubscribe: { label: string; url: string };
+    footer: string;
+    /** A test send says so at the top. */
+    banner: string | null;
+  } | null;
 }
 
 /** Cancel is always red with white text (FEAT-022 behaviour 4); 5.9:1. */
@@ -192,6 +226,28 @@ export function renderMessage(
     extra?.rate && safeUrl(extra.rate)
       ? `<div style="margin:8px 0 20px">${button(extra.rate, strings.rate, look.button, look.buttonInk, corners)}</div>`
       : '';
+  const card = extra?.voucher ?? null;
+  // A colour enters a style attribute only in the strict #RRGGBB form.
+  const cardAccent = card?.accent && /^#[0-9A-Fa-f]{6}$/.test(card.accent) ? card.accent : look.accent;
+  const voucher = card
+    ? `<div style="margin:4px 0 20px;border:2px solid ${cardAccent};border-radius:${corners}px;padding:20px">` +
+      (card.imageUrl && safeUrl(card.imageUrl)
+        ? `<img src="${escapeHtml(card.imageUrl)}" alt="" width="476" style="display:block;width:100%;height:auto;` +
+          `border:0;border-radius:${Math.max(corners - 4, 0)}px;margin:0 0 16px">`
+        : '') +
+      `<div style="font-size:13px;text-transform:uppercase;letter-spacing:1px;color:${cardAccent};margin:0 0 6px">${escapeHtml(card.title)}</div>` +
+      `<div style="font-size:24px;font-weight:bold;line-height:1.25;margin:0 0 10px;color:${look.heading}">${escapeHtml(card.headline)}</div>` +
+      card.lines.map((line) => `<div style="margin:0 0 4px">${escapeHtml(line)}</div>`).join('') +
+      `<div style="margin:16px 0 4px;font-size:13px">${escapeHtml(card.codeLabel)}</div>` +
+      `<div style="font-family:'Courier New',Courier,monospace;font-size:22px;font-weight:bold;letter-spacing:2px;margin:0 0 16px">${escapeHtml(card.code)}</div>` +
+      (safeUrl(card.qrUrl)
+        ? `<img src="${escapeHtml(card.qrUrl)}" alt="QR" width="160" height="160" style="display:block;width:160px;height:160px;border:0;margin:0 0 16px">`
+        : '') +
+      (safeUrl(card.button.url)
+        ? button(card.button.url, card.button.label, look.button, look.buttonInk, corners)
+        : '') +
+      '</div>'
+    : '';
   const promo = extra?.promotion && safeUrl(extra.promotion.url) ? extra.promotion : null;
   const promotion = promo
     ? `<div style="margin:4px 0 20px;border:1px solid ${look.accent};border-radius:${corners}px;overflow:hidden">` +
@@ -204,28 +260,61 @@ export function renderMessage(
       button(promo.url, promo.button, look.accent, '#FFFFFF', corners) +
       '</div></div>'
     : '';
+  const campaign = extra?.marketing ?? null;
+  const preheader = campaign?.previewText
+    ? `<div style="display:none;max-height:0;overflow:hidden;opacity:0">${escapeHtml(campaign.previewText)}</div>`
+    : '';
+  const banner = campaign?.banner
+    ? `<div style="margin:0 0 16px;padding:8px 12px;border-radius:${corners}px;background:#FEF3C7;color:#78350F;font-size:13px">${escapeHtml(campaign.banner)}</div>`
+    : '';
+  const campaignImage =
+    campaign?.imageUrl && safeUrl(campaign.imageUrl)
+      ? `<img src="${escapeHtml(campaign.imageUrl)}" alt="" width="504" style="display:block;width:100%;height:auto;` +
+        `border:0;border-radius:${Math.max(corners - 4, 0)}px;margin:0 0 20px">`
+      : '';
+  const campaignButton =
+    campaign && safeUrl(campaign.button.url)
+      ? `<div style="margin:8px 0 20px">${button(campaign.button.url, campaign.button.label, look.button, look.buttonInk, corners)}</div>`
+      : '';
+  const footerHtml =
+    campaign && safeUrl(campaign.unsubscribe.url)
+      ? `${escapeHtml(campaign.footer)} <a href="${escapeHtml(campaign.unsubscribe.url)}" style="color:#6b6b66">${escapeHtml(campaign.unsubscribe.label)}</a>`
+      : escapeHtml(footer);
   const html =
     `<!doctype html><html lang="${locale}"><head><meta charset="utf-8"><title>${escapeHtml(subject)}</title></head>` +
     `<body style="margin:0;padding:24px;background:${look.page};font-family:${look.font};color:${look.text}">` +
+    preheader +
     `<div style="max-width:560px;margin:0 auto;background:${look.card};border-radius:${corners}px;padding:28px 28px 12px">` +
+    banner +
     header +
     heading +
+    campaignImage +
     intro +
     `<div style="font-size:15px;line-height:1.5">${paragraphs}</div>` +
+    voucher +
     actions +
     rate +
+    campaignButton +
     promotion +
     '</div>' +
-    `<p style="max-width:560px;margin:16px auto 0;font-size:12px;color:#6b6b66">${escapeHtml(footer)}</p>` +
+    `<p style="max-width:560px;margin:16px auto 0;font-size:12px;color:#6b6b66">${footerHtml}</p>` +
     '</body></html>';
   const textActions = extra?.actions
     ? `\n\n${strings.change}: ${extra.actions.change}\n${strings.cancel}: ${extra.actions.cancel}`
     : '';
   const textRate = extra?.rate ? `\n\n${strings.rate}: ${extra.rate}` : '';
+  const textVoucher = card
+    ? `\n\n${card.title}: ${card.headline}\n${card.lines.join('\n')}\n${card.codeLabel}: ${card.code}\n${card.button.label}: ${card.button.url}`
+    : '';
   const textPromotion = promo ? `\n\n${promo.title}${promo.text ? `\n${promo.text}` : ''}\n${promo.url}` : '';
+  const textButton = campaign ? `\n\n${campaign.button.label}: ${campaign.button.url}` : '';
+  const textFooter = campaign
+    ? `${campaign.footer}\n${campaign.unsubscribe.label}: ${campaign.unsubscribe.url}`
+    : footer;
+  const textBanner = campaign?.banner ? `${campaign.banner}\n\n` : '';
   return {
     subject,
-    text: `${extra?.heading ? `${extra.heading}\n\n` : ''}${extra?.intro ? `${extra.intro}\n\n` : ''}${fill(template.body, values)}${textActions}${textRate}${textPromotion}\n\n-- \n${footer}\n`,
+    text: `${textBanner}${extra?.heading ? `${extra.heading}\n\n` : ''}${extra?.intro ? `${extra.intro}\n\n` : ''}${fill(template.body, values)}${textVoucher}${textActions}${textRate}${textButton}${textPromotion}\n\n-- \n${textFooter}\n`,
     html,
     fromName: fill(layout.from, values).replace(/["\r\n<>]/g, ''),
   };

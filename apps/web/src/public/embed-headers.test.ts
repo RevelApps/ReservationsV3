@@ -46,7 +46,9 @@ describe('embed headers', () => {
     );
     const tryFiles = (block: string) => /try_files\s+([^;]+);/.exec(block)?.[1]?.trim().split(/\s+/) ?? [];
 
-    it.each(['/embed/', '/book/', '/manage/'])('%s', (prefix) => {
+    const publicEntries = ['/embed/', '/book/', '/manage/', '/bon/', '/shop/', '/unsubscribe/', '/u/'];
+
+    it.each(publicEntries)('%s', (prefix) => {
       const block = locations.get(prefix) ?? '';
       expect(tryFiles(block)).toEqual(['$uri', '/book.html', '=404']);
     });
@@ -57,15 +59,20 @@ describe('embed headers', () => {
       expect(block).not.toContain('security-headers.conf');
     });
 
-    it('/book/ and /manage/ keep the server-level security headers', () => {
+    it('the other public entries keep the server-level security headers', () => {
       const start = nginx.indexOf('server {');
       const server = nginx.slice(start, nginx.indexOf('  location ', start));
       expect(server).toContain('include /etc/nginx/guestit/security-headers.conf;');
-      for (const prefix of ['/book/', '/manage/']) {
+      for (const prefix of publicEntries.filter((entry) => entry !== '/embed/')) {
         const block = locations.get(prefix) ?? '';
-        expect(block).not.toMatch(/add_header|include/);
+        expect(block, prefix).not.toMatch(/add_header|include/);
       }
-      expect(locations.get('/manage/')).toContain('access_log off;');
+    });
+
+    it('the entries with a token in the path keep it out of the access log', () => {
+      for (const prefix of ['/manage/', '/bon/', '/shop/', '/unsubscribe/', '/u/']) {
+        expect(locations.get(prefix), prefix).toContain('access_log off;');
+      }
     });
 
     it('no location that sets its own headers falls back by an internal redirect', () => {

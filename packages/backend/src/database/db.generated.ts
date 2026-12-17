@@ -207,6 +207,9 @@ export interface ConsentEvent {
   granted: boolean;
   guest_id: string;
   id: Generated<string>;
+  /**
+   * marketing = marketing e-mail; sms = every SMS (STOP reply, staff); marketing_sms = marketing SMS only (the SMS opt-out link, DR-176).
+   */
   kind: string;
   occurred_at: Timestamp;
   organisation_id: string;
@@ -371,6 +374,166 @@ export interface FloorTable {
   updated_at: Generated<Timestamp>;
   version: Generated<number>;
   zone_id: string;
+}
+
+export interface GiftCard {
+  buyer_email: string | null;
+  buyer_name: string;
+  code_hmac: Buffer;
+  code_last4: string;
+  code_sealed: string;
+  created_at: Timestamp;
+  created_by: string | null;
+  currency: string;
+  expires_on: Timestamp;
+  id: Generated<string>;
+  initial_cents: number;
+  issued_on: Timestamp;
+  kind: string;
+  language: string;
+  location_id: string;
+  message: string | null;
+  organisation_id: string;
+  package_guests: number | null;
+  package_includes: string | null;
+  payment_method: string;
+  product_id: string;
+  product_name: string;
+  public_token_hash: Buffer;
+  public_token_sealed: string;
+  recipient_name: string | null;
+  /**
+   * FEAT-025: the expires_on a reminder was sent for; a system field, not versioned.
+   */
+  reminded_for: Timestamp | null;
+  shared: Generated<boolean>;
+  status: Generated<string>;
+  updated_at: Timestamp;
+  version: Generated<number>;
+}
+
+export interface GiftCardEntry {
+  actor_user_id: string | null;
+  amount_cents: number;
+  balance_after_cents: number;
+  business_date: Timestamp;
+  expires_on: Timestamp | null;
+  gift_card_id: string;
+  id: Generated<string>;
+  kind: string;
+  location_id: string;
+  occurred_at: Timestamp;
+  organisation_id: string;
+  reason: string | null;
+  reservation_id: string | null;
+  reverses_entry_id: string | null;
+  seq: number;
+}
+
+export interface GiftCardOrder {
+  amount_cents: number;
+  buyer_email: string;
+  buyer_name: string;
+  created_at: Timestamp;
+  currency: string;
+  expires_at: Timestamp;
+  gift_card_id: string | null;
+  id: Generated<string>;
+  kind: string;
+  language: string;
+  location_id: string;
+  message: string | null;
+  organisation_id: string;
+  paid_at: Timestamp | null;
+  product_id: string;
+  product_name: string;
+  provider: string;
+  provider_order_id: string | null;
+  provider_payment_id: string | null;
+  recipient_name: string | null;
+  refunded_at: Timestamp | null;
+  return_token_hash: Buffer;
+  return_token_sealed: string;
+  status: Generated<string>;
+  updated_at: Timestamp;
+  version: Generated<number>;
+}
+
+export interface GiftCardProduct {
+  active: Generated<boolean>;
+  amounts_cents: Generated<number[]>;
+  archived_at: Timestamp | null;
+  created_at: Generated<Timestamp>;
+  created_by: string | null;
+  currency: Generated<string>;
+  custom_max_cents: number | null;
+  custom_min_cents: number | null;
+  description: string | null;
+  /**
+   * FEAT-025: the voucher card colour (#RRGGBB); null = the location's widget accent (DR-171 e).
+   */
+  design_colour: string | null;
+  /**
+   * FEAT-025: a widget image of the product's own location shown on the voucher; never on a shared product (DR-171 e).
+   */
+  design_image_id: string | null;
+  /**
+   * FEAT-025: send the buyer a reminder 30 days before the card's last day (default on).
+   */
+  expiry_reminder: Generated<boolean>;
+  guests: number | null;
+  id: Generated<string>;
+  includes: string | null;
+  kind: string;
+  location_id: string | null;
+  /**
+   * FEAT-025 (DR-174 h): a shared package whose locations may each link one of their own reservation types (default off).
+   */
+  locations_may_link_type: Generated<boolean>;
+  /**
+   * FEAT-025: whether a sale of this product may carry a personal message (default on).
+   */
+  message_enabled: Generated<boolean>;
+  name: string;
+  organisation_id: string;
+  position: Generated<number>;
+  price_cents: number | null;
+  /**
+   * FEAT-025: the reservation type a package is booked with through the widget; a location's own package only.
+   */
+  reservation_type_id: string | null;
+  updated_at: Generated<Timestamp>;
+  validity_months: number;
+  version: Generated<number>;
+}
+
+export interface GiftCardProductLocationType {
+  created_at: Timestamp;
+  location_id: string;
+  organisation_id: string;
+  product_id: string;
+  reservation_type_id: string | null;
+  updated_at: Timestamp;
+  updated_by: string | null;
+  version: Generated<number>;
+}
+
+export interface GiftCardShop {
+  created_at: Timestamp;
+  enabled: Generated<boolean>;
+  location_id: string;
+  organisation_id: string;
+  /**
+   * FEAT-025 (DR-171 j): the location's own PAY. sales location (SL-1234-5678), set by a Guestit Admin only; NULL = the platform default (PAYNL_SERVICE_ID).
+   */
+  paynl_service_id: string | null;
+  /**
+   * FEAT-025 (DR-174 e): the location's own text after the generated gift card terms; NULL = none.
+   */
+  terms_extra: string | null;
+  updated_at: Timestamp;
+  updated_by: string | null;
+  version: Generated<number>;
 }
 
 export interface GoogleIntegration {
@@ -860,6 +1023,171 @@ export interface LocationWidgetSettings {
   version: Generated<number>;
 }
 
+export interface MarketingAudience {
+  archived_at: Timestamp | null;
+  created_at: Generated<Timestamp>;
+  created_by: string | null;
+  filters: Generated<Json>;
+  id: Generated<string>;
+  location_id: string;
+  name: string;
+  organisation_id: string;
+  updated_at: Generated<Timestamp>;
+  version: Generated<number>;
+}
+
+export interface MarketingAutomation {
+  /**
+   * FEAT-026 P3: email, sms, or email_or_sms (e-mail to a guest who may be e-mailed, else SMS): one message per guest per occurrence.
+   */
+  channel: Generated<string>;
+  content: Generated<Json>;
+  created_at: Generated<Timestamp>;
+  cta: Generated<Json>;
+  days: number;
+  default_language: string;
+  enabled_at: Timestamp | null;
+  enabled_by: string | null;
+  id: Generated<string>;
+  image_asset_id: string | null;
+  kind: string;
+  /**
+   * FEAT-026 P3: the local date (location zone) of the last evaluation; an automation is evaluated once per local date, inside its send window.
+   */
+  last_run_date: Timestamp | null;
+  location_id: string;
+  organisation_id: string;
+  sms_content: Json | null;
+  sms_sender: string | null;
+  status: Generated<string>;
+  submitted_at: Timestamp | null;
+  submitted_by: string | null;
+  updated_at: Generated<Timestamp>;
+  updated_by: string | null;
+  version: Generated<number>;
+  window_end: Generated<string>;
+  window_start: Generated<string>;
+}
+
+export interface MarketingCampaign {
+  approved_at: Timestamp | null;
+  approved_by: string | null;
+  audience_id: string | null;
+  /**
+   * FEAT-026 P3: set on the run of an automation (never listed as a campaign); null for a campaign.
+   */
+  automation_id: string | null;
+  /**
+   * FEAT-026 P3: the local date of the automation run.
+   */
+  automation_run_date: Timestamp | null;
+  cancelled_at: Timestamp | null;
+  channel: Generated<string>;
+  content: Generated<Json>;
+  created_at: Generated<Timestamp>;
+  created_by: string | null;
+  cta: Generated<Json>;
+  default_language: string;
+  finished_at: Timestamp | null;
+  id: Generated<string>;
+  image_asset_id: string | null;
+  location_id: string;
+  name: string;
+  /**
+   * When the next batch is due (scheduled or sending only); the dispatch sweep moves it five minutes on when it claims the campaign, the batch job sets it again.
+   */
+  next_batch_at: Timestamp | null;
+  organisation_id: string;
+  scheduled_at: Timestamp | null;
+  /**
+   * FEAT-026 P2: the SMS text per language (plain text); the opt-out line is added when sending.
+   */
+  sms_content: Json | null;
+  /**
+   * FEAT-026 P2: the segments the SMS campaign needed when it was scheduled (budget reservation until it starts).
+   */
+  sms_estimate_segments: number | null;
+  /**
+   * FEAT-026 P2: the alphanumeric sender of an SMS campaign; null = Guestit's shared reply-capable number (STOP works).
+   */
+  sms_sender: string | null;
+  started_at: Timestamp | null;
+  status: Generated<string>;
+  submitted_at: Timestamp | null;
+  submitted_by: string | null;
+  updated_at: Generated<Timestamp>;
+  version: Generated<number>;
+}
+
+export interface MarketingLocationSettings {
+  location_id: string;
+  organisation_id: string;
+  sms_budget_cents: Generated<number>;
+  updated_at: Generated<Timestamp>;
+  updated_by: string | null;
+  version: Generated<number>;
+}
+
+export interface MarketingRecipient {
+  automation_id: string | null;
+  basis: string;
+  campaign_id: string;
+  clicked_at: Timestamp | null;
+  consent_event_id: string | null;
+  created_at: Generated<Timestamp>;
+  guest_id: string | null;
+  id: Generated<string>;
+  language: string;
+  location_id: string;
+  /**
+   * FEAT-026 P3: why an automation messaged the guest (win-back: the date of the last visit; thank-you: first); unique per automation and guest.
+   */
+  occurrence: string | null;
+  organisation_id: string;
+  skip_reason: string | null;
+  status: Generated<string>;
+  test_user_id: string | null;
+  unsubscribed_at: Timestamp | null;
+  updated_at: Generated<Timestamp>;
+}
+
+export interface MarketingSettings {
+  approval_required: Generated<boolean>;
+  attribution_days: Generated<number>;
+  footer_address: string | null;
+  frequency_cap: Generated<number>;
+  frequency_days: Generated<number>;
+  open_tracking: Generated<boolean>;
+  organisation_id: string;
+  own_domain: string | null;
+  own_domain_checked_at: Timestamp | null;
+  own_domain_status: Generated<string>;
+  own_domain_token: string | null;
+  own_domain_verified_at: Timestamp | null;
+  own_from_address: string | null;
+  quiet_end: Generated<string>;
+  quiet_start: Generated<string>;
+  rate_per_minute: Generated<number>;
+  reply_to: string | null;
+  /**
+   * FEAT-026 P2: the organisation's price of one SMS segment in thousandths of a euro, set by Guestit (no staff route); null = MARKETING_SMS_PRICE_MILLIS.
+   */
+  sms_price_millis: number | null;
+  soft_opt_in: Generated<boolean>;
+  updated_at: Generated<Timestamp>;
+  updated_by: string | null;
+  version: Generated<number>;
+}
+
+export interface MarketingUnsubscribeToken {
+  created_at: Generated<Timestamp>;
+  location_id: string;
+  organisation_id: string;
+  recipient_id: string;
+  token_hash: Buffer;
+  used_at: Timestamp | null;
+}
+
 export interface Membership {
   accepted_at: Timestamp | null;
   created_at: Generated<Timestamp>;
@@ -899,10 +1227,18 @@ export interface Notification {
    */
   enqueued_at: Timestamp | null;
   error_code: string | null;
+  /**
+   * FEAT-025: the gift card of a voucher e-mail (template gift_card_voucher); the code is opened from gift_card.code_sealed when it is sent, never stored here (DR-168).
+   */
+  gift_card_id: string | null;
   id: Generated<string>;
   language: string;
   last_attempt_at: Timestamp | null;
   location_id: string;
+  /**
+   * FEAT-026: the campaign recipient of a marketing e-mail (template marketing_campaign).
+   */
+  marketing_recipient_id: string | null;
   organisation_id: string;
   provider: string | null;
   provider_message_id: string | null;
@@ -914,6 +1250,10 @@ export interface Notification {
   sent_at: Timestamp | null;
   skip_reason: string | null;
   status: Generated<string>;
+  /**
+   * FEAT-026 (O5): transactional or marketing; the provider sends the two streams apart, so a campaign never harms the delivery of a confirmation.
+   */
+  stream: Generated<string>;
   template: string;
   to_masked: string | null;
   updated_at: Generated<Timestamp>;
@@ -1396,6 +1736,19 @@ export interface ReservationExperience {
   status: Generated<string>;
 }
 
+export interface ReservationGiftCard {
+  created_at: Timestamp;
+  entry_id: string | null;
+  gift_card_id: string;
+  id: Generated<string>;
+  kind: string;
+  location_id: string;
+  organisation_id: string;
+  reservation_id: string;
+  status: string;
+  updated_at: Timestamp;
+}
+
 export interface ReservationInvoiceDetails {
   address: string | null;
   attn: string | null;
@@ -1590,6 +1943,10 @@ export interface Session {
 }
 
 export interface SmsUsageLedger {
+  /**
+   * FEAT-026 P2: service (booking messages, block B36) or marketing (campaigns), billed apart.
+   */
+  category: Generated<string>;
   closed_at: Timestamp | null;
   created_at: Generated<Timestamp>;
   id: Generated<string>;
@@ -1778,6 +2135,10 @@ export interface User {
    */
   lock_count: Generated<number>;
   locked_until: Timestamp | null;
+  /**
+   * FEAT-026 P2: the staff member's own mobile number, set by the staff member; the only number an SMS campaign test goes to. Personal data.
+   */
+  mobile_phone: string | null;
   name: string;
   status: Generated<string>;
   updated_at: Generated<Timestamp>;
@@ -1898,6 +2259,12 @@ export interface DB {
   external_restaurant_link: ExternalRestaurantLink;
   external_sync_run: ExternalSyncRun;
   floor_table: FloorTable;
+  gift_card: GiftCard;
+  gift_card_entry: GiftCardEntry;
+  gift_card_order: GiftCardOrder;
+  gift_card_product: GiftCardProduct;
+  gift_card_product_location_type: GiftCardProductLocationType;
+  gift_card_shop: GiftCardShop;
   google_integration: GoogleIntegration;
   guest: Guest;
   guest_location_data: GuestLocationData;
@@ -1918,6 +2285,13 @@ export interface DB {
   location_service_settings: LocationServiceSettings;
   location_setup_step: LocationSetupStep;
   location_widget_settings: LocationWidgetSettings;
+  marketing_audience: MarketingAudience;
+  marketing_automation: MarketingAutomation;
+  marketing_campaign: MarketingCampaign;
+  marketing_location_settings: MarketingLocationSettings;
+  marketing_recipient: MarketingRecipient;
+  marketing_settings: MarketingSettings;
+  marketing_unsubscribe_token: MarketingUnsubscribeToken;
   membership: Membership;
   notification: Notification;
   notification_template: NotificationTemplate;
@@ -1943,6 +2317,7 @@ export interface DB {
   reservation_agreement: ReservationAgreement;
   reservation_attachment: ReservationAttachment;
   reservation_experience: ReservationExperience;
+  reservation_gift_card: ReservationGiftCard;
   reservation_invoice_details: ReservationInvoiceDetails;
   reservation_manage_token: ReservationManageToken;
   reservation_phase: ReservationPhase;

@@ -154,7 +154,11 @@ export class WidgetAssetsService extends ScopedRepository {
     return { status: HttpStatus.CREATED, result: { asset: outcome.created, duplicate: false } };
   }
 
-  /** A clean image for the editor's preview (settings.modify, checked by the route), published or not. */
+  /**
+   * A clean image for the editor's preview, published or not (checked by the
+   * route: settings.modify for the widget editor, giftcard.manage for the
+   * gift card product editor, DR-174 a).
+   */
   async content(scope: TenantContext, assetId: string): Promise<{ bytes: Buffer; contentType: ImageType }> {
     const row = await this.inScope(scope, async (trx) => {
       await ownLocation(trx, scope);
@@ -186,6 +190,19 @@ export class WidgetAssetsService extends ScopedRepository {
       const design = published && parseDesign(published.design);
       return design && designAssetIds(design).includes(assetId) ? found : undefined;
     });
+    if (!row) throw ApiError.notFound();
+    return this.bytesOf(row);
+  }
+
+  /**
+   * A clean image of this location for a gift card voucher (FEAT-025, DR-171 e):
+   * the caller has checked that the voucher's product uses it. Not clean, or
+   * not this location's: unknown (404).
+   */
+  async voucherContent(scope: TenantContext, assetId: string): Promise<{ bytes: Buffer; contentType: ImageType }> {
+    const row = await this.inScope(scope, (trx) =>
+      this.rows(trx, scope).where('id', '=', assetId).where('scan_status', '=', 'clean').executeTakeFirst(),
+    );
     if (!row) throw ApiError.notFound();
     return this.bytesOf(row);
   }
