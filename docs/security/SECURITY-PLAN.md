@@ -49,7 +49,9 @@ See `AUTHORIZATION-MATRIX.md`: capability-based, server-side, scope per role,
   One exception (FEAT-021 part (b), DR-158): `/embed/<slug>` answers with
   `frame-ancestors` set to the location's allowed hosts and no
   `X-Frame-Options`; with no hosts it stays `'none'`; when the api cannot be
-  asked the web server answers 500 (fails closed). A second exception
+  asked the web server answers 500 (fails closed). nginx serves the page from
+  the `/embed/` location itself, never through an internal redirect that would
+  swap in another location's headers (register DR-172). A second exception
   (FEAT-025, DR-171 f): the staff app answers `Permissions-Policy` with
   `camera=(self)` (`apps/web/staff-headers.conf`) so staff can scan a voucher
   QR; the public pages (`/book/`, `/embed/`, `/manage/`, `/bon/`) keep

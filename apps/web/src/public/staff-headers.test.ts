@@ -42,8 +42,8 @@ describe('staff headers', () => {
       expect(block(path), path).not.toBe('');
       expect(block(path), path).not.toContain('staff-headers.conf');
     }
-    // try_files falls back to /book.html by an internal redirect, which nginx matches again: that
-    // document needs its own block with the plain policy, or the public pages get the staff headers.
+    // A direct request for /book.html would land in `location /` with the staff headers: that
+    // document needs its own block with the plain policy (the public entries serve it themselves, DR-172).
     const entry = /location = \/book\.html \{([^}]*)\}/.exec(nginx)?.[1] ?? '';
     expect(entry).toContain('include /etc/nginx/guestit/security-headers.conf;');
     expect(entry).not.toContain('staff-headers.conf');

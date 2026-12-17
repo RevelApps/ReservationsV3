@@ -53,7 +53,7 @@
 |---|---|---|---|
 | 4 | Images: logo, top photo (five variants, height, zoom, focus point), package photos | migration `20261231110000_widget_assets_embed.sql`, `widget-assets.service.ts`, `widget-asset-jobs.ts` (scan), `WidgetImageField.tsx`, `PublicShell.tsx`, `BookingFlow.tsx` | implemented; DR-158 (a)–(c) |
 | 5 | Package photo and its position | `design.packages.items[].photo`, `packages.photo` | implemented |
-| 6 | Embed code per placement, allowed domains | `WidgetEmbedTab.tsx`, `public/embed.js`, `widget-embed.service.ts`, `nginx.conf` + `embed-headers.conf`, `vite.config.ts` (preview) | implemented; DR-158 (e)–(g) |
+| 6 | Embed code per placement, allowed domains | `WidgetEmbedTab.tsx`, `public/embed.js`, `widget-embed.service.ts`, `nginx.conf` + `embed-headers.conf`, `vite.config.ts` (preview) | implemented; DR-158 (e)–(g); nginx fallback fixed in DR-172 |
 | — | Direct editing in the preview | `widget-images.tsx` (`edit`), `WidgetPanel.tsx` | implemented; DR-158 (d) |
 | — | Floating-button label | `texts.floatingButton` | implemented |
 
