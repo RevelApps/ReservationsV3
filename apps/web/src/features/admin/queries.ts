@@ -32,6 +32,13 @@ export const useAdminImportTemplates = (enabled: boolean) =>
   useQuery({ queryKey: [...ADMIN_KEY, 'imports', 'templates'], queryFn: api.adminImportTemplates, enabled });
 export const useImportAiSetting = (enabled: boolean) =>
   useQuery({ queryKey: [...ADMIN_KEY, 'imports', 'setting'], queryFn: api.importAiSetting, enabled });
+// FEAT-025 (DR-171 j): one location's PAY. sales location.
+export const useLocationPaymentSettings = (locationId: string, enabled: boolean) =>
+  useQuery({
+    queryKey: [...ADMIN_KEY, 'payment-settings', locationId],
+    queryFn: () => api.locationPaymentSettings(locationId),
+    enabled: enabled && locationId !== '',
+  });
 
 // Block B36: the SMS usage of one month (the current month when none is given).
 export const useSmsUsage = (month: string | undefined, enabled: boolean) =>

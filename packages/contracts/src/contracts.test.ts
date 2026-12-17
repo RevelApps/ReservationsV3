@@ -2,24 +2,52 @@ import { describe, expect, it } from 'vitest';
 import {
   AvailabilityMonthQuery,
   AvailabilityQuery,
+  CreateGiftCardProductRequest,
   CreateLocationRequest,
   CreateReservationRequest,
   DayAvailability,
   ErrorEnvelope,
+  GIFT_CARD_LIMITS,
+  GiftCardListQuery,
+  GiftCardReport,
   HealthResponse,
   IanaTimeZone,
   IdempotencyKey,
   JobScope,
   LoginRequest,
+  LookupGiftCardRequest,
   PinSwitchRequest,
   PublicReservationRequest,
+  PublicVoucher,
   ReadinessResponse,
   RequestId,
   SetPinRequest,
   TrustDeviceRequest,
+  UpdateGiftCardProductRequest,
   UpdateLocationRequest,
   UpdateReservationRequest,
+  voucherTokenFromInput,
 } from './index.ts';
+import {
+  GiftCardPaidWith,
+  GiftCardPaymentMethod,
+  GiftCardProductTypeLink,
+  UpdateGiftCardProductTypeLinkRequest,
+} from './gift-cards/gift-cards.ts';
+import {
+  CreateGiftCardOrderRequest,
+  GIFT_CARD_ORDER_TOKEN_PATTERN,
+  GIFT_CARD_SHOP,
+  GiftCardShopSettings,
+  LocationPaymentSettings,
+  PAYNL_SERVICE_ID_PATTERN,
+  PublicGiftCardOrder,
+  PublicGiftCardOrderStatus,
+  RefundGiftCardRequest,
+  SimulateGiftCardPaymentRequest,
+  UpdateGiftCardShopRequest,
+  UpdateLocationPaymentSettingsRequest,
+} from './gift-cards/shop.ts';
 import { buildOpenApiDocument } from './openapi/registry.ts';
 import { ManageView, PublicLocation } from './public/public-booking.ts';
 import { ReservationQuery } from './reservations/reservation.ts';
@@ -56,6 +84,7 @@ describe('contracts smoke', () => {
       '/admin/imports/templates',
       '/admin/imports/usage',
       '/admin/locations',
+      '/admin/locations/{locationId}/payment-settings',
       '/admin/organisations',
       '/admin/organisations/from-external',
       '/admin/organisations/{orgId}/convert',
@@ -88,6 +117,8 @@ describe('contracts smoke', () => {
       '/client-config',
       '/health',
       '/health/ready',
+      '/integrations/cm/{token}/inbound',
+      '/integrations/cm/{token}/status',
       '/integrations/messaging/{provider}/webhook',
       '/integrations/pos/{posConnectionId}/events',
       '/manage/{token}',
@@ -106,6 +137,9 @@ describe('contracts smoke', () => {
       '/onboarding/settings',
       '/orgs/{orgId}/audit',
       '/orgs/{orgId}/export',
+      '/orgs/{orgId}/gift-card-products',
+      '/orgs/{orgId}/gift-card-products/{productId}',
+      '/orgs/{orgId}/gift-card-products/{productId}/archive',
       '/orgs/{orgId}/guest-merges/{mergeId}/undo',
       '/orgs/{orgId}/guests',
       '/orgs/{orgId}/guests/{guestId}',
@@ -140,6 +174,24 @@ describe('contracts smoke', () => {
       '/orgs/{orgId}/locations/{locationId}/day-strip',
       '/orgs/{orgId}/locations/{locationId}/day-summary',
       '/orgs/{orgId}/locations/{locationId}/floor',
+      '/orgs/{orgId}/locations/{locationId}/gift-card-images',
+      '/orgs/{orgId}/locations/{locationId}/gift-card-images/{assetId}/content',
+      '/orgs/{orgId}/locations/{locationId}/gift-card-products',
+      '/orgs/{orgId}/locations/{locationId}/gift-card-products/{productId}',
+      '/orgs/{orgId}/locations/{locationId}/gift-card-products/{productId}/archive',
+      '/orgs/{orgId}/locations/{locationId}/gift-card-products/{productId}/reservation-type',
+      '/orgs/{orgId}/locations/{locationId}/gift-card-shop',
+      '/orgs/{orgId}/locations/{locationId}/gift-cards',
+      '/orgs/{orgId}/locations/{locationId}/gift-cards/lookup',
+      '/orgs/{orgId}/locations/{locationId}/gift-cards/{giftCardId}',
+      '/orgs/{orgId}/locations/{locationId}/gift-cards/{giftCardId}/cancel',
+      '/orgs/{orgId}/locations/{locationId}/gift-cards/{giftCardId}/claims/{claimId}/release',
+      '/orgs/{orgId}/locations/{locationId}/gift-cards/{giftCardId}/extend',
+      '/orgs/{orgId}/locations/{locationId}/gift-cards/{giftCardId}/redemptions',
+      '/orgs/{orgId}/locations/{locationId}/gift-cards/{giftCardId}/refund',
+      '/orgs/{orgId}/locations/{locationId}/gift-cards/{giftCardId}/reversals',
+      '/orgs/{orgId}/locations/{locationId}/gift-cards/{giftCardId}/voucher-email',
+      '/orgs/{orgId}/locations/{locationId}/gift-cards/{giftCardId}/voucher.pdf',
       '/orgs/{orgId}/locations/{locationId}/holds',
       '/orgs/{orgId}/locations/{locationId}/holds/{holdId}',
       '/orgs/{orgId}/locations/{locationId}/imports',
@@ -160,6 +212,32 @@ describe('contracts smoke', () => {
       '/orgs/{orgId}/locations/{locationId}/imports/{importId}/rollback',
       '/orgs/{orgId}/locations/{locationId}/integrations/google',
       '/orgs/{orgId}/locations/{locationId}/integrations/google/reachability',
+      '/orgs/{orgId}/locations/{locationId}/marketing/audiences',
+      '/orgs/{orgId}/locations/{locationId}/marketing/audiences/preview',
+      '/orgs/{orgId}/locations/{locationId}/marketing/audiences/{audienceId}',
+      '/orgs/{orgId}/locations/{locationId}/marketing/audiences/{audienceId}/archive',
+      '/orgs/{orgId}/locations/{locationId}/marketing/automations',
+      '/orgs/{orgId}/locations/{locationId}/marketing/automations/{kind}',
+      '/orgs/{orgId}/locations/{locationId}/marketing/automations/{kind}/approve',
+      '/orgs/{orgId}/locations/{locationId}/marketing/automations/{kind}/disable',
+      '/orgs/{orgId}/locations/{locationId}/marketing/automations/{kind}/enable',
+      '/orgs/{orgId}/locations/{locationId}/marketing/automations/{kind}/preview',
+      '/orgs/{orgId}/locations/{locationId}/marketing/automations/{kind}/results',
+      '/orgs/{orgId}/locations/{locationId}/marketing/campaigns',
+      '/orgs/{orgId}/locations/{locationId}/marketing/campaigns/{campaignId}',
+      '/orgs/{orgId}/locations/{locationId}/marketing/campaigns/{campaignId}/approve',
+      '/orgs/{orgId}/locations/{locationId}/marketing/campaigns/{campaignId}/cancel',
+      '/orgs/{orgId}/locations/{locationId}/marketing/campaigns/{campaignId}/image',
+      '/orgs/{orgId}/locations/{locationId}/marketing/campaigns/{campaignId}/preview',
+      '/orgs/{orgId}/locations/{locationId}/marketing/campaigns/{campaignId}/preview/page',
+      '/orgs/{orgId}/locations/{locationId}/marketing/campaigns/{campaignId}/results',
+      '/orgs/{orgId}/locations/{locationId}/marketing/campaigns/{campaignId}/schedule',
+      '/orgs/{orgId}/locations/{locationId}/marketing/campaigns/{campaignId}/test',
+      '/orgs/{orgId}/locations/{locationId}/marketing/images',
+      '/orgs/{orgId}/locations/{locationId}/marketing/images/{assetId}/content',
+      '/orgs/{orgId}/locations/{locationId}/marketing/settings',
+      '/orgs/{orgId}/locations/{locationId}/marketing/sms',
+      '/orgs/{orgId}/locations/{locationId}/marketing/sms/test-number',
       '/orgs/{orgId}/locations/{locationId}/menus',
       '/orgs/{orgId}/locations/{locationId}/menus/order',
       '/orgs/{orgId}/locations/{locationId}/menus/{menuId}',
@@ -188,6 +266,7 @@ describe('contracts smoke', () => {
       '/orgs/{orgId}/locations/{locationId}/predictions',
       '/orgs/{orgId}/locations/{locationId}/reports/booking-experiences',
       '/orgs/{orgId}/locations/{locationId}/reports/channels',
+      '/orgs/{orgId}/locations/{locationId}/reports/gift-cards',
       '/orgs/{orgId}/locations/{locationId}/reports/optimizer',
       '/orgs/{orgId}/locations/{locationId}/reports/reservation-types',
       '/orgs/{orgId}/locations/{locationId}/reports/summary',
@@ -204,6 +283,7 @@ describe('contracts smoke', () => {
       '/orgs/{orgId}/locations/{locationId}/reservations/{reservationId}/cancel',
       '/orgs/{orgId}/locations/{locationId}/reservations/{reservationId}/confirm',
       '/orgs/{orgId}/locations/{locationId}/reservations/{reservationId}/delete',
+      '/orgs/{orgId}/locations/{locationId}/reservations/{reservationId}/gift-card',
       '/orgs/{orgId}/locations/{locationId}/reservations/{reservationId}/no-show',
       '/orgs/{orgId}/locations/{locationId}/reservations/{reservationId}/phase',
       '/orgs/{orgId}/locations/{locationId}/reservations/{reservationId}/redemptions',
@@ -260,11 +340,14 @@ describe('contracts smoke', () => {
       '/orgs/{orgId}/locations/{locationId}/zones/{zoneId}',
       '/orgs/{orgId}/locations/{locationId}/zones/{zoneId}/overbooking',
       '/orgs/{orgId}/locations/{locationId}/zones/{zoneId}/removal',
+      '/orgs/{orgId}/marketing/settings',
+      '/orgs/{orgId}/marketing/settings/verify',
       '/orgs/{orgId}/notification-templates',
       '/orgs/{orgId}/notification-templates/{key}/{locale}',
       '/orgs/{orgId}/offers',
       '/orgs/{orgId}/offers/{offerId}',
       '/orgs/{orgId}/optimizer/config',
+      '/orgs/{orgId}/reports/gift-cards',
       '/orgs/{orgId}/reports/summary',
       '/orgs/{orgId}/reservations',
       '/orgs/{orgId}/reservations/week',
@@ -276,11 +359,23 @@ describe('contracts smoke', () => {
       '/public/book/{slug}/availability/month',
       '/public/book/{slug}/experience-events',
       '/public/book/{slug}/experiences',
+      '/public/book/{slug}/gift-card-check',
       '/public/book/{slug}/holds',
       '/public/book/{slug}/images/{assetId}',
       '/public/book/{slug}/menus/{menuId}',
       '/public/book/{slug}/reservations',
       '/public/frame-policy/{slug}',
+      '/public/marketing/campaigns/{campaignId}/image',
+      '/public/marketing/click/{token}',
+      '/public/payments/paynl/exchange',
+      '/public/shop/{slug}',
+      '/public/shop/{slug}/orders',
+      '/public/shop/{slug}/orders/{orderToken}',
+      '/public/shop/{slug}/orders/{orderToken}/simulate',
+      '/public/unsubscribe/{token}',
+      '/public/vouchers/{token}',
+      '/public/vouchers/{token}/image',
+      '/public/vouchers/{token}/qr.png',
     ]);
     expect(doc.paths?.['/health/ready']?.get?.responses).toHaveProperty('503');
   });
@@ -321,12 +416,17 @@ describe('contracts smoke', () => {
         // Auth routes take no Idempotency-Key (register DR-42), nor do the sign-up routes (block B28a; ADR 0017).
         // Nor the signed intakes (blocks B35, B36): the event id makes a repeated delivery harmless.
         // Nor the browser's error relay (block B26, DR-108 c): it changes no data.
+        // Nor the payment provider's exchange call (FEAT-025 P2; ADR 0020): the status is asked from the provider
+        // and the order's state makes a repeat harmless.
+        // Nor the one-click unsubscribe (FEAT-026; RFC 8058): mail clients send none, and a repeat records nothing.
         if (
           method !== 'get' &&
           !path.startsWith('/auth/') &&
           !path.startsWith('/onboarding/') &&
           !path.startsWith('/integrations/') &&
-          path !== '/monitoring/envelope'
+          path !== '/monitoring/envelope' &&
+          path !== '/public/payments/paynl/exchange' &&
+          path !== '/public/unsubscribe/{token}'
         )
           expect(params, `${method} ${path}`).toContain('IdempotencyKey');
         else expect(params, `${method} ${path}`).not.toContain('IdempotencyKey');
@@ -344,6 +444,7 @@ describe('contracts smoke', () => {
       '/public/book/{slug}/holds',
       '/public/book/{slug}/reservations',
       '/public/book/{slug}/experience-events',
+      '/public/book/{slug}/gift-card-check',
       '/manage/{token}/cancel',
       '/manage/{token}/change',
       '/manage/{token}/review',
@@ -362,9 +463,17 @@ describe('contracts smoke', () => {
       '/onboarding/registrations/{registrationId}/provision',
       // The signed intakes (blocks B35, B36).
       '/integrations/pos/{posConnectionId}/events',
+      '/integrations/cm/{token}/inbound',
+      '/integrations/cm/{token}/status',
       '/integrations/messaging/{provider}/webhook',
       // The browser's error relay (block B26, DR-108 c): public, changes no data.
       '/monitoring/envelope',
+      // The online shop and the payment provider's exchange call (FEAT-025 P2; ADR 0020).
+      '/public/shop/{slug}/orders',
+      '/public/shop/{slug}/orders/{orderToken}/simulate',
+      '/public/payments/paynl/exchange',
+      // The one-click unsubscribe (FEAT-026; RFC 8058).
+      '/public/unsubscribe/{token}',
     ];
     for (const [path, item] of Object.entries(doc.paths ?? {})) {
       for (const [method, operation] of Object.entries(item as Record<string, Record<string, unknown>>)) {
@@ -518,5 +627,297 @@ describe('contracts smoke', () => {
     expect(ReservationTypeCountsQuery.safeParse({ from: '2026-12-01', to: '2027-02-28' }).success).toBe(true);
     expect(ReservationTypeCountsQuery.safeParse({ from: '2026-12-01', to: '2027-03-01' }).success).toBe(false);
     expect(ReservationTypeCountsQuery.safeParse({ from: '2026-12-02', to: '2026-12-01' }).success).toBe(false);
+  });
+
+  it('gift cards: the list filters by kind and product; HQ shares products at organisation level (FEAT-025, DR-171 d)', () => {
+    const product = '0192f0a0-0000-7000-8000-00000000000a';
+    expect(GiftCardListQuery.safeParse({ kind: 'package', productId: product }).success).toBe(true);
+    expect(GiftCardListQuery.safeParse({ productId: 'gift-1' }).success).toBe(false);
+    expect(GiftCardListQuery.safeParse({ kind: 'voucher' }).success).toBe(false);
+    expect(GIFT_CARD_LIMITS.sharedProducts).toBe(50);
+    const doc = buildOpenApiDocument('0.0.0-test');
+    const shared = doc.paths?.['/orgs/{orgId}/gift-card-products'];
+    expect(Object.keys(shared ?? {}).sort()).toEqual(['get', 'post']);
+    expect(Object.keys(doc.paths?.['/orgs/{orgId}/gift-card-products/{productId}'] ?? {})).toEqual(['put']);
+    expect(Object.keys(doc.paths?.['/orgs/{orgId}/gift-card-products/{productId}/archive'] ?? {})).toEqual(['post']);
+    // The shared routes have no location in the path.
+    const names = (shared?.post?.parameters ?? []).map((p) => JSON.stringify(p));
+    expect(names.some((n) => n.includes('LocationId'))).toBe(false);
+    expect(JSON.stringify(shared?.post?.responses)).toContain('GIFT_CARD_SHARED_NO_TYPE');
+    const listParams = JSON.stringify(doc.paths?.['/orgs/{orgId}/locations/{locationId}/gift-cards']?.get?.parameters);
+    expect(listParams).toContain('productId');
+  });
+
+  it('gift cards: HQ lets locations link their own reservation type to a shared package (FEAT-025, DR-174 h)', () => {
+    const pkg = {
+      kind: 'package',
+      name: 'Proeverij',
+      description: null,
+      amountsCents: [],
+      customMinCents: null,
+      customMaxCents: null,
+      priceCents: 7500,
+      guests: 2,
+      includes: null,
+      validityMonths: 12,
+    };
+    // Off by default; left out of an update: unchanged.
+    expect(CreateGiftCardProductRequest.parse(pkg).locationsMayLinkType).toBe(false);
+    expect(CreateGiftCardProductRequest.parse({ ...pkg, locationsMayLinkType: true }).locationsMayLinkType).toBe(true);
+    expect(
+      UpdateGiftCardProductRequest.parse({ ...pkg, active: true, version: 1 }).locationsMayLinkType,
+    ).toBeUndefined();
+    // A gift card is never booked with a type, so it cannot carry the switch.
+    const card = { ...pkg, kind: 'gift_card', priceCents: null, guests: null, amountsCents: [2500] };
+    expect(CreateGiftCardProductRequest.safeParse(card).success).toBe(true);
+    const refused = CreateGiftCardProductRequest.safeParse({ ...card, locationsMayLinkType: true });
+    expect(refused.success).toBe(false);
+    expect(refused.error?.issues[0]?.path).toEqual(['locationsMayLinkType']);
+    // The location's link: a type or none, with the version read (0 = never saved).
+    const type = '0192f0a0-0000-7000-8000-0000000000cc';
+    expect(UpdateGiftCardProductTypeLinkRequest.safeParse({ reservationTypeId: type, version: 0 }).success).toBe(true);
+    expect(UpdateGiftCardProductTypeLinkRequest.safeParse({ reservationTypeId: null, version: 3 }).success).toBe(true);
+    expect(UpdateGiftCardProductTypeLinkRequest.safeParse({ reservationTypeId: type }).success).toBe(false);
+    expect(UpdateGiftCardProductTypeLinkRequest.safeParse({ reservationTypeId: 'x', version: 0 }).success).toBe(false);
+    expect(
+      UpdateGiftCardProductTypeLinkRequest.safeParse({ reservationTypeId: null, version: 0, allowed: true }).success,
+    ).toBe(false);
+    expect(
+      GiftCardProductTypeLink.safeParse({
+        productId: '0192f0a0-0000-7000-8000-0000000000dd',
+        allowed: false,
+        reservationTypeId: type,
+        version: 2,
+      }).success,
+    ).toBe(true);
+    const doc = buildOpenApiDocument('0.0.0-test');
+    const path = doc.paths?.['/orgs/{orgId}/locations/{locationId}/gift-card-products/{productId}/reservation-type'];
+    expect(Object.keys(path ?? {}).sort()).toEqual(['get', 'put']);
+    expect(JSON.stringify(path?.put?.responses)).toContain('GIFT_CARD_TYPE_LINK_NOT_ALLOWED');
+    expect(JSON.stringify(path?.put?.parameters)).toContain('IdempotencyKey');
+  });
+
+  it('gift cards: the report — twelve months, cents, both scopes, read-only, the report period (FEAT-025 item 12, DR-171 g)', () => {
+    const zero = { count: 0, cents: 0 };
+    const period = {
+      soldGiftCards: { count: 2, cents: 7500 },
+      soldPackages: zero,
+      redeemedCents: 2000,
+      reversedCents: 500,
+      expiredCents: 0,
+      cancelledCents: 0,
+    };
+    const liability = {
+      asOf: '2026-12-31',
+      issuedCents: 7500,
+      redeemedCents: 2000,
+      reversedCents: 500,
+      expiredCents: 0,
+      cancelledCents: 0,
+      outstandingCents: 6000,
+    };
+    const month = (m: string) => ({
+      month: m,
+      soldCents: 0,
+      redeemedCents: 0,
+      reversedCents: 0,
+      expiredCents: 0,
+      cancelledCents: 0,
+      outstandingCents: 0,
+    });
+    const months = Array.from({ length: 12 }, (_, i) => month(`2026-${String(i + 1).padStart(2, '0')}`));
+    const report = {
+      locationId: null,
+      from: '2026-12-01',
+      to: '2026-12-31',
+      currency: 'EUR',
+      period,
+      liability,
+      products: [],
+      months,
+      packages: { booked: 1, redeemed: 0 },
+      locations: [],
+    };
+    expect(GiftCardReport.safeParse(report).success).toBe(true);
+    expect(GiftCardReport.safeParse({ ...report, months: months.slice(1) }).success).toBe(false);
+    expect(GiftCardReport.safeParse({ ...report, months: [...months.slice(1), month('2026-1')] }).success).toBe(false);
+    expect(
+      GiftCardReport.safeParse({ ...report, period: { ...period, soldPackages: { count: -1, cents: 0 } } }).success,
+    ).toBe(false);
+    expect(GiftCardReport.safeParse({ ...report, liability: { ...liability, outstandingCents: 1.5 } }).success).toBe(
+      false,
+    );
+    const doc = buildOpenApiDocument('0.0.0-test');
+    for (const path of [
+      '/orgs/{orgId}/locations/{locationId}/reports/gift-cards',
+      '/orgs/{orgId}/reports/gift-cards',
+    ]) {
+      expect(Object.keys(doc.paths?.[path] ?? {}), path).toEqual(['get']);
+      const parameters = JSON.stringify(doc.paths?.[path]?.get?.parameters);
+      expect(parameters).toContain('from');
+      expect(parameters).toContain('to');
+      expect(JSON.stringify(doc.paths?.[path]?.get?.responses)).toContain('GiftCardReport');
+    }
+    const organisation = JSON.stringify(doc.paths?.['/orgs/{orgId}/reports/gift-cards']?.get?.parameters);
+    expect(organisation).not.toContain('LocationId');
+  });
+
+  it('gift cards: the voucher design — colour #RRGGBB, an image, the message switch (FEAT-025, DR-171 e)', () => {
+    const card = {
+      kind: 'gift_card',
+      name: 'Bon',
+      description: null,
+      amountsCents: [2500],
+      customMinCents: null,
+      customMaxCents: null,
+      priceCents: null,
+      guests: null,
+      includes: null,
+      validityMonths: 12,
+    };
+    const created = CreateGiftCardProductRequest.parse(card);
+    // Left out: follow the widget accent, no image, the message field on.
+    expect(created).toMatchObject({ designColour: null, designImageId: null, messageEnabled: true });
+    const image = '0192f0a0-0000-7000-8000-0000000000bb';
+    expect(
+      CreateGiftCardProductRequest.safeParse({ ...card, designColour: '#A1b2C3', designImageId: image }).success,
+    ).toBe(true);
+    for (const colour of ['red', '#abc', '#12345G', '#1234567', 'url(x)', '']) {
+      expect(CreateGiftCardProductRequest.safeParse({ ...card, designColour: colour }).success, colour).toBe(false);
+    }
+    expect(CreateGiftCardProductRequest.safeParse({ ...card, designImageId: 'logo.png' }).success).toBe(false);
+    expect(CreateGiftCardProductRequest.safeParse({ ...card, messageEnabled: 'no' }).success).toBe(false);
+    // An update leaves each design field unchanged when it is left out.
+    const update = UpdateGiftCardProductRequest.parse({ ...card, active: true, version: 1 });
+    expect(update.designColour).toBeUndefined();
+    expect(update.designImageId).toBeUndefined();
+    expect(update.messageEnabled).toBeUndefined();
+    expect(
+      UpdateGiftCardProductRequest.safeParse({ ...card, active: true, version: 1, designColour: null }).success,
+    ).toBe(true);
+    // The shared (HQ) routes refuse an image: HQ has no image store; the database checks it too.
+    const doc = buildOpenApiDocument('0.0.0-test');
+    expect(JSON.stringify(doc.paths?.['/orgs/{orgId}/gift-card-products']?.post?.responses)).toContain(
+      'GIFT_CARD_SHARED_NO_IMAGE',
+    );
+    expect(JSON.stringify(doc.paths?.['/orgs/{orgId}/locations/{locationId}/gift-cards']?.post?.responses)).toContain(
+      'GIFT_CARD_MESSAGE_OFF',
+    );
+    expect(Object.keys(doc.paths?.['/public/vouchers/{token}/image']?.get?.responses ?? {}).sort()).toEqual([
+      '200',
+      '404',
+      '429',
+    ]);
+    expect(
+      PublicVoucher.safeParse({
+        restaurant: 'De Haven',
+        kind: 'gift_card',
+        productName: 'Bon',
+        packageGuests: null,
+        packageIncludes: null,
+        currency: 'EUR',
+        initialCents: 2500,
+        balanceCents: 2500,
+        status: 'active',
+        expiresOn: '2027-12-31',
+        recipientName: null,
+        message: null,
+        language: 'nl',
+        bookingUrl: null,
+      }).success,
+    ).toBe(false);
+  });
+
+  it('looks a gift card up by exactly one of the code or the voucher link token (DR-171 f)', () => {
+    const token = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJ-_01234';
+    expect(token).toHaveLength(43);
+    expect(LookupGiftCardRequest.parse({ code: 'abcd-efgh-jklm-npqr' })).toEqual({ code: 'ABCDEFGHJKLMNPQR' });
+    expect(LookupGiftCardRequest.parse({ token })).toEqual({ token });
+    expect(LookupGiftCardRequest.safeParse({ code: 'ABCDEFGHJKLMNPQR', token }).success).toBe(false);
+    expect(LookupGiftCardRequest.safeParse({}).success).toBe(false);
+    expect(LookupGiftCardRequest.safeParse({ token: `${token}A` }).success).toBe(false);
+    expect(LookupGiftCardRequest.safeParse({ token: `${token.slice(1)}+` }).success).toBe(false);
+    const body = JSON.stringify(
+      buildOpenApiDocument('0.0.0-test').components?.schemas?.['LookupGiftCardRequest'] ?? null,
+    );
+    expect(body).toContain('"code"');
+    expect(body).toContain('"token"');
+  });
+
+  it('reads the voucher token from a scanned or pasted page URL, or a bare token; anything else is a code', () => {
+    const token = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJ-_01234';
+    expect(voucherTokenFromInput(token)).toBe(token);
+    expect(voucherTokenFromInput(`  ${token}\n`)).toBe(token);
+    expect(voucherTokenFromInput(`https://book.guestit.nl/bon/${token}`)).toBe(token);
+    expect(voucherTokenFromInput(`https://book.guestit.nl/bon/${token}?utm=qr#top`)).toBe(token);
+    expect(voucherTokenFromInput(`https://book.guestit.nl/bon/${token}/`)).toBe(token);
+    // A code, a token one character too long or short, another path: no token.
+    expect(voucherTokenFromInput('ABCD-EFGH-JKLM-NPQR')).toBeNull();
+    expect(voucherTokenFromInput(`https://book.guestit.nl/bon/${token}A`)).toBeNull();
+    expect(voucherTokenFromInput(`https://book.guestit.nl/bon/${token.slice(1)}`)).toBeNull();
+    expect(voucherTokenFromInput(`https://book.guestit.nl/manage/${token}`)).toBeNull();
+    expect(voucherTokenFromInput('')).toBeNull();
+  });
+
+  it('the online shop: the browser names a choice, never a price; terms are required; the token opens the status only (FEAT-025 P2)', () => {
+    const order = {
+      productId: '0190a0a0-0000-7000-8000-000000000001',
+      amountCents: 2500,
+      buyerName: 'A. Guest',
+      buyerEmail: 'guest@example.com',
+      termsAccepted: true,
+    };
+    expect(CreateGiftCardOrderRequest.parse(order)).toMatchObject({ recipientName: null, message: null });
+    // Server-owned fields and a price are refused (strict body).
+    for (const extra of [{ priceCents: 1 }, { status: 'paid' }, { currency: 'EUR' }, { paymentMethod: 'online' }]) {
+      expect(CreateGiftCardOrderRequest.safeParse({ ...order, ...extra }).success, JSON.stringify(extra)).toBe(false);
+    }
+    expect(CreateGiftCardOrderRequest.safeParse({ ...order, termsAccepted: false }).success).toBe(false);
+    const { termsAccepted: _terms, ...withoutTerms } = order;
+    expect(CreateGiftCardOrderRequest.safeParse(withoutTerms).success).toBe(false);
+    expect(CreateGiftCardOrderRequest.safeParse({ ...order, amountCents: 0 }).success).toBe(false);
+    expect(CreateGiftCardOrderRequest.safeParse({ ...order, buyerEmail: 'not-an-address' }).success).toBe(false);
+
+    expect(GIFT_CARD_ORDER_TOKEN_PATTERN.test('a'.repeat(43))).toBe(true);
+    expect(GIFT_CARD_ORDER_TOKEN_PATTERN.test('a'.repeat(42))).toBe(false);
+    expect(GIFT_CARD_ORDER_TOKEN_PATTERN.test(`${'a'.repeat(42)}+`)).toBe(false);
+    expect(GIFT_CARD_SHOP).toMatchObject({ withdrawalDays: 14, orderMinutes: 60, descriptionMax: 32 });
+
+    // The return page never says refunded, and never carries a code or a full address.
+    expect(PublicGiftCardOrderStatus.options).not.toContain('refunded');
+    expect(Object.keys(PublicGiftCardOrder.shape)).not.toContain('code');
+    expect(Object.keys(PublicGiftCardOrder.shape)).not.toContain('buyerEmail');
+    expect(SimulateGiftCardPaymentRequest.safeParse({ outcome: 'expired' }).success).toBe(false);
+    expect(UpdateGiftCardShopRequest.parse({ enabled: true, version: 0 })).toEqual({ enabled: true, version: 0 });
+    expect(RefundGiftCardRequest.safeParse({ reason: 'withdrawal', version: 0 }).success).toBe(false);
+
+    // Staff never choose online; a card can be labelled online once the shop issued it.
+    expect(GiftCardPaymentMethod.options).not.toContain('online');
+    expect(GiftCardPaidWith.options).toContain('online');
+  });
+
+  it('a location’s PAY. sales location is an SL code, set only through the console body (DR-171 j)', () => {
+    expect(UpdateLocationPaymentSettingsRequest.parse({ paynlServiceId: 'SL-2750-4193', version: 0 })).toEqual({
+      paynlServiceId: 'SL-2750-4193',
+      version: 0,
+    });
+    expect(UpdateLocationPaymentSettingsRequest.parse({ paynlServiceId: null, version: 3 }).paynlServiceId).toBeNull();
+    for (const bad of ['SL-275-4193', 'sl-2750-4193', 'AT-0096-7929', 'SL-2750-41930', ' SL-2750-4193', '']) {
+      expect(UpdateLocationPaymentSettingsRequest.safeParse({ paynlServiceId: bad, version: 1 }).success, bad).toBe(
+        false,
+      );
+    }
+    // Strict: no secret or token can ride along, and the restaurant's switch body cannot carry the code.
+    expect(
+      UpdateLocationPaymentSettingsRequest.safeParse({ paynlServiceId: null, version: 1, apiToken: 'x' }).success,
+    ).toBe(false);
+    expect(
+      UpdateGiftCardShopRequest.safeParse({ enabled: true, version: 1, paynlServiceId: 'SL-2750-4193' }).success,
+    ).toBe(false);
+    expect(Object.keys(LocationPaymentSettings.shape)).not.toContain('apiToken');
+    expect(PAYNL_SERVICE_ID_PATTERN.test('SL-1234-5678')).toBe(true);
+    expect(Object.keys(GiftCardShopSettings.shape)).toEqual(
+      expect.arrayContaining(['paynlServiceId', 'paynlUsesDefault', 'testMode']),
+    );
   });
 });

@@ -95,6 +95,54 @@ export const JOBS = {
     schedule: '* * * * *',
   }),
   /**
+   * FEAT-026 (DR-165): claims the campaigns whose next batch is due (a five-minute lease) and enqueues one
+   * `marketing.campaign-send` each, in the same transaction.
+   */
+  marketingDispatch: define({
+    name: 'marketing.dispatch',
+    scope: 'platform',
+    payload: z.strictObject({}),
+    retry: { retryLimit: 2, retryDelay: 10, retryDelayMax: 30, expireInSeconds: 50 },
+    policy: 'stately',
+    schedule: '* * * * *',
+  }),
+  /**
+   * FEAT-026 (DR-165, O4, O5): one batch of a campaign — the snapshot on the first run, then at most the
+   * organisation's rate per minute queued through the one notification path; waits out the quiet hours.
+   * Singleton per campaign; idempotent.
+   */
+  marketingCampaignSend: define({
+    name: 'marketing.campaign-send',
+    scope: 'tenant',
+    payload: z.strictObject({ campaignId: z.uuid() }),
+    retry: { retryLimit: 3, retryDelay: 30, retryDelayMax: 300, expireInSeconds: 240 },
+    policy: 'stately',
+  }),
+  /**
+   * FEAT-026 P3 (DR-177): hourly, lists the locations with a marketing automation switched on and enqueues one
+   * `marketing.automation-run` each, in the same transaction.
+   */
+  marketingAutomationSweep: define({
+    name: 'marketing.automation-sweep',
+    scope: 'platform',
+    payload: z.strictObject({}),
+    retry: { retryLimit: 2, retryDelay: 30, retryDelayMax: 120, expireInSeconds: 240 },
+    policy: 'stately',
+    schedule: '7 * * * *',
+  }),
+  /**
+   * FEAT-026 P3 (DR-177): evaluates a location's automations once per local date inside their send window and
+   * creates the day's runs (sent by `marketing.campaign-send`), one recipient per guest per automation per
+   * occurrence. Singleton per location; idempotent.
+   */
+  marketingAutomationRun: define({
+    name: 'marketing.automation-run',
+    scope: 'tenant',
+    payload: z.strictObject({}),
+    retry: { retryLimit: 3, retryDelay: 60, retryDelayMax: 600, expireInSeconds: 300 },
+    policy: 'stately',
+  }),
+  /**
    * Block B36 (SYS-005; DR-100 c): closes the SMS usage of the previous month
    * from the 5th on; daily, so a missed run closes it the next day.
    */
@@ -105,6 +153,45 @@ export const JOBS = {
     retry: { retryLimit: 3, retryDelay: 60, retryDelayMax: 600, expireInSeconds: 300 },
     policy: 'stately',
     schedule: '20 2 * * *',
+  }),
+  /**
+   * FEAT-025 P1 slice 3 (DR-170): per location, settles the packages booked through the widget (redeemed
+   * when the guest arrived, released when the booking was cancelled), expires cards past their last day in
+   * the location's business calendar and queues the reminder 30 days ahead. Idempotent.
+   */
+  giftCardSweep: define({
+    name: 'gift_card.sweep',
+    scope: 'platform',
+    payload: z.strictObject({}),
+    retry: { retryLimit: 2, retryDelay: 30, retryDelayMax: 120, expireInSeconds: 240 },
+    policy: 'stately',
+    schedule: '*/10 * * * *',
+  }),
+  /**
+   * FEAT-025 P2 (ADR 0020, Proposed): finds the online shop's unfinished orders (open, or paid without a
+   * card) older than two minutes and queues one `gift_card_order.settle` per order, so a missed exchange call
+   * is caught and an unpaid order expires. Never touches an issued order. Idempotent.
+   */
+  giftCardOrderSweep: define({
+    name: 'gift_card_order.sweep',
+    scope: 'platform',
+    payload: z.strictObject({}),
+    retry: { retryLimit: 2, retryDelay: 30, retryDelayMax: 120, expireInSeconds: 240 },
+    policy: 'stately',
+    schedule: '*/5 * * * *',
+  }),
+  /**
+   * FEAT-025 P2: settles one shop order — asks the payment provider for its status and issues the card at most
+   * once, or marks the order cancelled, expired or failed. Runs in the api, which holds the provider and the
+   * one issue path. Singleton per order.
+   */
+  giftCardOrderSettle: define({
+    name: 'gift_card_order.settle',
+    scope: 'tenant',
+    payload: z.strictObject({ orderId: z.uuid() }),
+    retry: { retryLimit: 3, retryDelay: 60, retryDelayMax: 600, expireInSeconds: 120 },
+    policy: 'stately',
+    process: 'api',
   }),
   /** Keeps audit partitions three months ahead. */
   auditPartitions: define({

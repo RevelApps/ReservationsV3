@@ -114,6 +114,15 @@ const DYNAMIC = [
   'settings.nav.messages',
   'settings.sub.emails',
   'settings.sub.messages',
+  // FEAT-026 (DR-175): Settings → Marketing sender.
+  'settings.nav.mkt',
+  'settings.sub.mkt',
+  // FEAT-026 P3 (DR-177): the automations' kinds, statuses, channels and panel tabs.
+  ...['win_back', 'thank_you', 'birthday', 'gift_card'].map((k) => `mkt.auto.kind.${k}`),
+  ...['win_back', 'thank_you'].flatMap((k) => [`mkt.auto.about.${k}`, `mkt.auto.condition.${k}`, `mkt.auto.days.${k}`]),
+  ...['off', 'awaiting_approval', 'on'].map((k) => `mkt.auto.status.${k}`),
+  ...['email', 'sms', 'email_or_sms'].map((k) => `mkt.auto.channel.${k}`),
+  ...['edit', 'preview', 'results'].map((k) => `mkt.auto.tab.${k}`),
   'res.editor.tab.messages',
   ...['reminderEnabled', 'cancellationEmailEnabled', 'waitlistOfferEmailEnabled', 'smsEnabled'].flatMap((k) => [
     `settings.emails.${k}.title`,

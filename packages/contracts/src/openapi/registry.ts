@@ -8,6 +8,7 @@ import {
   SmsUsageQuery,
   SmsUsageReport,
 } from '../integrations/messaging.ts';
+import { CmWebhookResponse } from '../integrations/cm.ts';
 import {
   IssuedPosSecret,
   IssuePosSecretRequest,
@@ -323,6 +324,7 @@ import { HqDay, HqDayQuery, HqWeek, HqWeekQuery, SiblingLinks, UpdateSiblingLink
 import {
   DayStrip,
   DayStripQuery,
+  GiftCardReport,
   LocationReport,
   OrganisationReport,
   ReportQuery,
@@ -338,6 +340,89 @@ import {
   ReorderMenusRequest,
   UpdateMenuRequest,
 } from '../settings/menus.ts';
+import {
+  ArchiveGiftCardProductRequest,
+  CancelGiftCardRequest,
+  GiftCardVoucherQueued,
+  PublicVoucher,
+  ResendGiftCardVoucherRequest,
+  GiftCardClaim,
+  ReservationGiftCardLine,
+  ReleaseGiftCardClaimRequest,
+  PublicGiftCardCheckRequest,
+  PublicGiftCardCheck,
+  CreateGiftCardProductRequest,
+  ExtendGiftCardRequest,
+  GiftCard,
+  GiftCardDetail,
+  GiftCardEntry,
+  GiftCardList,
+  GiftCardProduct,
+  GiftCardProductList,
+  GiftCardTotals,
+  LookupGiftCardRequest,
+  RedeemGiftCardRequest,
+  ReverseGiftCardEntryRequest,
+  SellGiftCardRequest,
+  SoldGiftCard,
+  UpdateGiftCardProductRequest,
+  GiftCardProductTypeLink,
+  UpdateGiftCardProductTypeLinkRequest,
+} from '../gift-cards/gift-cards.ts';
+import {
+  ArchiveMarketingAudienceRequest,
+  CreateMarketingAudienceRequest,
+  CreateMarketingCampaignRequest,
+  MarketingAudience,
+  MarketingAudienceFilters,
+  MarketingAudienceList,
+  MarketingAudiencePreview,
+  MarketingAudiencePreviewRequest,
+  MarketingCampaign,
+  MarketingCampaignList,
+  MarketingCampaignSummary,
+  MarketingContent,
+  MarketingCta,
+  MarketingDnsRecord,
+  MarketingPreview,
+  MarketingResults,
+  MarketingScheduleRequest,
+  MarketingSender,
+  MarketingSettings,
+  MarketingSmsPreview,
+  MarketingSmsSettings,
+  MarketingSmsText,
+  MarketingSms,
+  UpdateMarketingSmsSettingsRequest,
+  UpdateMarketingTestNumberRequest,
+  MarketingTestQueued,
+  MarketingTestRequest,
+  MarketingVersionRequest,
+  PublicUnsubscribe,
+  UpdateMarketingAudienceRequest,
+  UpdateMarketingCampaignRequest,
+  UpdateMarketingSettingsRequest,
+} from '../marketing/marketing.ts';
+import {
+  MarketingAutomation,
+  MarketingAutomationList,
+  MarketingAutomationSummary,
+  UpdateMarketingAutomationRequest,
+} from '../marketing/automation.ts';
+import {
+  CreateGiftCardOrderRequest,
+  GiftCardCheckout,
+  GiftCardShopSettings,
+  LocationPaymentSettings,
+  PaymentExchangeBody,
+  PublicGiftCardOrder,
+  PublicShop,
+  RefundGiftCardRequest,
+  ShopProduct,
+  SimulateGiftCardPaymentRequest,
+  UpdateGiftCardShopRequest,
+  UpdateLocationPaymentSettingsRequest,
+} from '../gift-cards/shop.ts';
 import { SetupStep, SetupSteps } from '../settings/setup.ts';
 import { ManageReview, ReplyReviewRequest, Review, ReviewList, SubmitReviewRequest } from '../guests/reviews.ts';
 import {
@@ -606,6 +691,9 @@ export function buildRegistry(): OpenAPIRegistry {
   registerImports(registry);
   registerAdmin(registry);
   registerOnboarding(registry);
+  registerGiftCards(registry);
+  registerGiftCardShop(registry);
+  registerMarketing(registry);
   return registry;
 }
 
@@ -4045,6 +4133,7 @@ function registerReporting(registry: OpenAPIRegistry): void {
     Predictions,
     TodayOverview,
     DayStrip,
+    GiftCardReport,
   })) {
     registry.registerComponent('schemas', name, component(schema));
   }
@@ -4119,6 +4208,38 @@ function registerReporting(registry: OpenAPIRegistry): void {
     parameters: params('OrgId'),
     request: { query: ReportQuery as never },
     responses: { 200: withRequestId('The report', 'OrganisationReport'), ...read } as never,
+  });
+  // FEAT-025 handover item 12 (register DR-171 g): the gift card report and the outstanding liability.
+  const giftCardRead = { ...read, 403: err('In scope, but without report.read or giftcard.read (FORBIDDEN)') };
+  registry.registerPath({
+    method: 'get',
+    path: '/orgs/{orgId}/locations/{locationId}/reports/gift-cards',
+    operationId: 'getLocationGiftCardReport',
+    tags: ['reporting'],
+    summary:
+      'Gift cards and packages of the location over business dates `from`–`to` (report.read and giftcard.read; ' +
+      'FEAT-025 § 3.5, § 4): sold (gift cards and packages apart), redeemed, reversed, expired and cancelled in ' +
+      'the period; the outstanding liability at `to` with its reconciliation (issued − redeemed + reversed − ' +
+      'expired − cancelled); per product; twelve months up to `to`; packages booked with a code. Sales, expiry ' +
+      'and cancellations count where the card was sold, redemptions where they were done (DR-171 g). Cents, no VAT.',
+    security,
+    parameters: params('OrgId', 'LocationId'),
+    request: { query: ReportQuery as never },
+    responses: { 200: withRequestId('The report', 'GiftCardReport'), ...giftCardRead } as never,
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/orgs/{orgId}/reports/gift-cards',
+    operationId: 'getOrganisationGiftCardReport',
+    tags: ['reporting'],
+    summary:
+      'Gift cards and packages of the whole organisation (report.read and giftcard.read at organisation scope; ' +
+      'FEAT-025 acceptance 9): the same figures with every card and entry once, and each location’s figures, ' +
+      'which add up to the totals.',
+    security,
+    parameters: params('OrgId'),
+    request: { query: ReportQuery as never },
+    responses: { 200: withRequestId('The report', 'GiftCardReport'), ...giftCardRead } as never,
   });
   registry.registerPath({
     method: 'get',
@@ -4733,6 +4854,31 @@ function registerAdmin(registry: OpenAPIRegistry): void {
     IssuedPosSecret,
     MessagingWebhookResult,
     SmsUsageReport,
+    // FEAT-026 P3 part B (DR-177): CM.com's callbacks as documented by CM.com (accepted loosely; see cm.ts).
+    CmWebhookResponse,
+    CmStatusReportBody: z.object({
+      messages: z.object({
+        msg: z.object({
+          received: z.string().optional(),
+          to: z.string().optional(),
+          reference: z.string().optional(),
+          status: z.object({
+            code: z.int().describe('0 accepted, 1 rejected, 2 delivered, 3 failed, 4 read'),
+            errorCode: z.int().nullable().optional(),
+            errorDescription: z.string().nullable().optional(),
+          }),
+          operator: z.string().nullable().optional(),
+        }),
+      }),
+    }),
+    CmInboundBody: z.object({
+      from: z.object({ number: z.string(), name: z.string().nullable().optional() }),
+      to: z.object({ number: z.string() }),
+      message: z.object({ text: z.string().nullable().optional() }),
+      reference: z.string().nullable().optional(),
+      timeUtc: z.string().nullable().optional(),
+      channel: z.string().nullable().optional(),
+    }),
     // Block B36: the messaging webhook's body as documented (the normalised model of the simulated provider).
     MessagingWebhookEventBody: z.union([
       z.object({
@@ -5201,6 +5347,53 @@ function registerAdmin(registry: OpenAPIRegistry): void {
       503: err('MESSAGING_UNAVAILABLE: no provider or webhook secret configured'),
     } as never,
   });
+  // FEAT-026 P3 part B (DR-177): CM.com's status reports and incoming SMS. CM.com signs nothing.
+  registry.registerComponent('parameters', 'CmWebhookToken', {
+    name: 'token',
+    in: 'path',
+    required: true,
+    description:
+      'The secret path token (CM_WEBHOOK_TOKEN, 32-128 characters), compared in constant time; logged as :token.',
+    schema: { type: 'string' },
+  });
+  const cmRefusals = {
+    404: err(
+      'NOT_FOUND: CM.com is not the provider, CM_WEBHOOK_TOKEN is unset, the token is wrong or the caller is ' +
+        'outside CM_WEBHOOK_ALLOWED_IPS (a refusal is audited, without the token)',
+    ),
+    422: err('VALIDATION_FAILED: not CM.com’s shape'),
+    429: err('RATE_LIMITED (public limit per IP, kind cm_webhook)'),
+  };
+  registry.registerPath({
+    method: 'post',
+    path: '/integrations/cm/{token}/status',
+    operationId: 'receiveCmStatusReport',
+    tags: ['integrations'],
+    summary:
+      'CM.com’s status report (JSON): 2 delivered, 1 rejected and 3 failed set the message — matched by our ' +
+      'reference, the notification id — delivered or undelivered when newer (error class cm_<errorCode>); 0 and 4 ' +
+      'change nothing. The body is a hint: only a message Guestit sent through CM.com changes. Every valid ' +
+      'report answers 200 (CM.com retries anything else for 7 days); a repeat is a duplicate.',
+    security: [],
+    parameters: params('CmWebhookToken'),
+    request: { body: { required: true, content: json('CmStatusReportBody') } as never },
+    responses: { 200: withRequestId('What became of each message', 'CmWebhookResponse'), ...cmRefusals } as never,
+  });
+  registry.registerPath({
+    method: 'post',
+    path: '/integrations/cm/{token}/inbound',
+    operationId: 'receiveCmInboundSms',
+    tags: ['integrations'],
+    summary:
+      'An SMS a guest sent to Guestit’s shared number (CM.com incoming message, JSON). Only a reply to ' +
+      'SMS_SENDER_ID counts; an opt-out word (STOP) withdraws SMS consent for the number’s guest profiles, any ' +
+      'other text goes to the guest’s conversation (B36). The event id is derived from the sender, receiver, ' +
+      'time and text, so CM.com’s retries are duplicates.',
+    security: [],
+    parameters: params('CmWebhookToken'),
+    request: { body: { required: true, content: json('CmInboundBody') } as never },
+    responses: { 200: withRequestId('What became of the reply', 'CmWebhookResponse'), ...cmRefusals } as never,
+  });
   registry.registerPath({
     method: 'get',
     path: '/admin/sms-usage',
@@ -5515,6 +5708,63 @@ function registerWidgetAssetsAndEmbed(registry: OpenAPIRegistry): void {
     summary:
       'A clean widget image for the editor’s preview, also before it is published (settings.modify); private, ' +
       'no-store, nosniff, sandboxed.',
+    security,
+    parameters: params('OrgId', 'LocationId', 'WidgetAssetId'),
+    responses: {
+      200: file('The image'),
+      ...read,
+      409: err('Not (yet) clean: ATTACHMENT_SCANNING while it is checked, ATTACHMENT_BLOCKED when refused'),
+    } as never,
+  });
+  // The same image store for the gift card product editor (FEAT-025, DR-174 a): giftcard.manage, not settings.modify.
+  registry.registerPath({
+    method: 'get',
+    path: `${base}/gift-card-images`,
+    operationId: 'listGiftCardImages',
+    tags: ['gift-cards'],
+    summary:
+      'The location’s widget images for the voucher design of a gift card product (giftcard.manage; DR-174 a): ' +
+      'the same list as widget-assets, without the widget editor’s settings.modify.',
+    security,
+    parameters: params('OrgId', 'LocationId'),
+    responses: { 200: withRequestId('The images', 'WidgetAssetList'), ...read } as never,
+  });
+  registry.registerPath({
+    method: 'post',
+    path: `${base}/gift-card-images`,
+    operationId: 'uploadGiftCardImage',
+    tags: ['gift-cards'],
+    summary:
+      'Upload an image for a gift card product’s voucher design (giftcard.manage; DR-174 a). Stored as a ' +
+      'widget image of the location, with the same rules as widget-assets: JPEG, PNG or WebP of at most ' +
+      '10 MB, detected by content, metadata removed, quarantined until the malware scan; the same bytes again ' +
+      'answer 200 with `duplicate`. Audited widget.image_uploaded.',
+    security,
+    parameters: params('OrgId', 'LocationId', 'IdempotencyKey', 'CsrfToken'),
+    request: {
+      body: { required: true, content: { 'application/octet-stream': binary, ...image } } as never,
+    },
+    responses: {
+      201: withRequestId('Uploaded; quarantined until the scan', 'WidgetAssetUploadResult'),
+      200: withRequestId('The location already has this image (duplicate)', 'WidgetAssetUploadResult'),
+      ...read,
+      400: err('Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED)'),
+      403: err('FORBIDDEN or CSRF_INVALID'),
+      409: err('IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS'),
+      413: err('Over 10 MB (ATTACHMENT_TOO_LARGE)'),
+      415: err('Not a JPEG, PNG or WebP (WIDGET_IMAGE_TYPE)'),
+      422: err('ATTACHMENT_EMPTY, ATTACHMENT_MALFORMED, WIDGET_IMAGE_LIMIT (200 images)'),
+      503: err('Storage is not configured (ATTACHMENTS_UNAVAILABLE)'),
+    } as never,
+  });
+  registry.registerPath({
+    method: 'get',
+    path: `${base}/gift-card-images/{assetId}/content`,
+    operationId: 'getGiftCardImageContent',
+    tags: ['gift-cards'],
+    summary:
+      'A clean widget image for the gift card product editor (giftcard.manage; DR-174 a); private, no-store, ' +
+      'nosniff, sandboxed.',
     security,
     parameters: params('OrgId', 'LocationId', 'WidgetAssetId'),
     responses: {
@@ -5894,5 +6144,1579 @@ function registerMenus(registry: OpenAPIRegistry): void {
       404: err('Unknown slug or menu, hidden, or not clean (NOT_FOUND)'),
       429: err('RATE_LIMITED'),
     } as never,
+  });
+}
+
+/**
+ * Gift cards and packages (FEAT-025 P1; register DR-164). Sold at the
+ * restaurant's own till — no payment through Guestit (B19). The code is in
+ * the answer to a sale only, and travels to the lookup in the body, never in a
+ * URL. Changes take an Idempotency-Key and the CSRF token, and are audited
+ * without the code or the buyer's contact details.
+ */
+function registerGiftCards(registry: OpenAPIRegistry): void {
+  for (const [name, schema] of Object.entries({
+    GiftCardProduct,
+    GiftCardProductList,
+    CreateGiftCardProductRequest,
+    UpdateGiftCardProductRequest,
+    ArchiveGiftCardProductRequest,
+    GiftCardEntry,
+    GiftCard,
+    GiftCardDetail,
+    GiftCardTotals,
+    GiftCardList,
+    SellGiftCardRequest,
+    SoldGiftCard,
+    LookupGiftCardRequest,
+    RedeemGiftCardRequest,
+    ReverseGiftCardEntryRequest,
+    ExtendGiftCardRequest,
+    CancelGiftCardRequest,
+    ResendGiftCardVoucherRequest,
+    GiftCardVoucherQueued,
+    PublicVoucher,
+    GiftCardClaim,
+    ReservationGiftCardLine,
+    ReleaseGiftCardClaimRequest,
+    PublicGiftCardCheckRequest,
+    PublicGiftCardCheck,
+    GiftCardProductTypeLink,
+    UpdateGiftCardProductTypeLinkRequest,
+  })) {
+    registry.registerComponent('schemas', name, component(schema));
+  }
+  for (const [component_, name] of [
+    ['GiftCardProductId', 'productId'],
+    ['GiftCardId', 'giftCardId'],
+    ['GiftCardClaimId', 'claimId'],
+  ] as const) {
+    registry.registerComponent('parameters', component_, {
+      name,
+      in: 'path',
+      required: true,
+      schema: { type: 'string', format: 'uuid' },
+    });
+  }
+  registry.registerComponent('parameters', 'VoucherToken', {
+    name: 'token',
+    in: 'path',
+    required: true,
+    description: 'The 256-bit token of the public voucher link (base64url, 43 characters); never the code.',
+    schema: { type: 'string', pattern: '^[A-Za-z0-9_-]{43}$' },
+  });
+  const err = (description: string) => withRequestId(description, 'ErrorEnvelope');
+  const params = (...names: string[]) => names.map((name) => ({ $ref: `#/components/parameters/${name}` })) as never;
+  const json = (name: string) => ({ 'application/json': { schema: { $ref: `#/components/schemas/${name}` } } });
+  const security = [{ session: [] }];
+  const products = '/orgs/{orgId}/locations/{locationId}/gift-card-products';
+  const cards = '/orgs/{orgId}/locations/{locationId}/gift-cards';
+  const read = (permission: string) => ({
+    401: err('No valid session (UNAUTHENTICATED)'),
+    403: err(`In scope, but without ${permission} (FORBIDDEN)`),
+    404: err('Location, product or card outside the caller’s scope, or unknown (NOT_FOUND)'),
+  });
+  const write = (permission: string) => ({
+    ...read(permission),
+    400: err('Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED)'),
+    403: err(`FORBIDDEN (without ${permission}), CSRF_INVALID or TRIAL_READ_ONLY`),
+    409: err('STALE_VERSION, IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS'),
+    422: err('VALIDATION_FAILED'),
+  });
+  const change = params('OrgId', 'LocationId', 'IdempotencyKey', 'CsrfToken');
+  const oneProduct = params('OrgId', 'LocationId', 'GiftCardProductId', 'IdempotencyKey', 'CsrfToken');
+  const oneCard = params('OrgId', 'LocationId', 'GiftCardId', 'IdempotencyKey', 'CsrfToken');
+  const tags = ['gift-cards'];
+
+  registry.registerPath({
+    method: 'get',
+    path: products,
+    operationId: 'listGiftCardProducts',
+    tags,
+    summary:
+      'The gift cards and packages this location sells, its own and the shared ones of the organisation, in ' +
+      'their order; archived ones left out (giftcard.read).',
+    security,
+    parameters: params('OrgId', 'LocationId'),
+    responses: { 200: withRequestId('The products', 'GiftCardProductList'), ...read('giftcard.read') } as never,
+  });
+  registry.registerPath({
+    method: 'post',
+    path: products,
+    operationId: 'createGiftCardProduct',
+    tags,
+    summary:
+      'A new gift card (fixed amounts and/or a free amount) or package (price, guests, contents) at the end of ' +
+      'the list (giftcard.manage; at most 50). The validity in months is required. Audited gift_card_product.create.',
+    security,
+    parameters: change,
+    request: { body: { required: true, content: json('CreateGiftCardProductRequest') } as never },
+    responses: {
+      200: withRequestId('The product', 'GiftCardProduct'),
+      201: withRequestId('The product', 'GiftCardProduct'),
+      ...write('giftcard.manage'),
+      409: err('GIFT_CARD_PRODUCT_LIMIT, IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS'),
+      422: err(
+        'VALIDATION_FAILED, WIDGET_IMAGE_UNKNOWN (designImageId: not a widget image of this location, or refused by the virus check), ' +
+          'GIFT_CARD_TYPE_LINK_SHARED_ONLY (locationsMayLinkType: a shared package only)',
+      ),
+    } as never,
+  });
+  registry.registerPath({
+    method: 'put',
+    path: `${products}/{productId}`,
+    operationId: 'updateGiftCardProduct',
+    tags,
+    summary:
+      'Changes a product of this location (giftcard.manage), version-checked; the kind stays. Cards already ' +
+      'sold keep what they were sold with. A shared product is changed by HQ only (404 here). Audited ' +
+      'gift_card_product.update.',
+    security,
+    parameters: oneProduct,
+    request: { body: { required: true, content: json('UpdateGiftCardProductRequest') } as never },
+    responses: {
+      200: withRequestId('The product', 'GiftCardProduct'),
+      ...write('giftcard.manage'),
+      422: err('VALIDATION_FAILED, GIFT_CARD_KIND_FIXED, WIDGET_IMAGE_UNKNOWN, GIFT_CARD_TYPE_LINK_SHARED_ONLY'),
+    } as never,
+  });
+  registry.registerPath({
+    method: 'post',
+    path: `${products}/{productId}/archive`,
+    operationId: 'archiveGiftCardProduct',
+    tags,
+    summary:
+      'Stops selling a product (giftcard.manage); it is kept for the cards already sold, never deleted. ' +
+      'Audited gift_card_product.archive.',
+    security,
+    parameters: oneProduct,
+    request: { body: { required: true, content: json('ArchiveGiftCardProductRequest') } as never },
+    responses: { 200: withRequestId('The product', 'GiftCardProduct'), ...write('giftcard.manage') } as never,
+  });
+
+  // DR-174 (h): a location's own reservation type for a shared package, when HQ allows it.
+  const typeLink = `${products}/{productId}/reservation-type`;
+  const notSharedPackage = {
+    404: err('Not a shared package of this organisation (a gift card, a location’s own product, archived or unknown)'),
+  };
+  registry.registerPath({
+    method: 'get',
+    path: typeLink,
+    operationId: 'getGiftCardProductTypeLink',
+    tags,
+    summary:
+      'The reservation type this location linked to a shared package, and whether head office allows a link ' +
+      '(giftcard.manage). While it is not allowed a kept link does not apply: the package books a normal table. ' +
+      '`version: 0` = never saved here.',
+    security,
+    parameters: params('OrgId', 'LocationId', 'GiftCardProductId'),
+    responses: {
+      200: withRequestId('The link', 'GiftCardProductTypeLink'),
+      ...read('giftcard.manage'),
+      ...notSharedPackage,
+    } as never,
+  });
+  registry.registerPath({
+    method: 'put',
+    path: typeLink,
+    operationId: 'updateGiftCardProductTypeLink',
+    tags,
+    summary:
+      'Links one of this location’s active reservation types to a shared package, or none (null = a normal ' +
+      'table), giftcard.manage at the location, version-checked (0 = never saved). A guest booking with the ' +
+      'package’s code here then gets that type’s times and capacity. A type needs head office’s permission on ' +
+      'the product (409 GIFT_CARD_TYPE_LINK_NOT_ALLOWED); clearing does not. Audited ' +
+      'gift_card_product.location_type.',
+    security,
+    parameters: oneProduct,
+    request: { body: { required: true, content: json('UpdateGiftCardProductTypeLinkRequest') } as never },
+    responses: {
+      200: withRequestId('The link', 'GiftCardProductTypeLink'),
+      ...write('giftcard.manage'),
+      ...notSharedPackage,
+      409: err('GIFT_CARD_TYPE_LINK_NOT_ALLOWED, STALE_VERSION, IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS'),
+      422: err('VALIDATION_FAILED (reservationTypeId: unknown — not a type of this location; inactive)'),
+    } as never,
+  });
+
+  // DR-171 (d): HQ's shared products, valid in every location of the organisation.
+  const sharedProducts = '/orgs/{orgId}/gift-card-products';
+  const hqChange = params('OrgId', 'IdempotencyKey', 'CsrfToken');
+  const hqOneProduct = params('OrgId', 'GiftCardProductId', 'IdempotencyKey', 'CsrfToken');
+  const hqNotFound = { 404: err('Organisation or shared product outside the caller’s scope, or unknown (NOT_FOUND)') };
+  registry.registerPath({
+    method: 'get',
+    path: sharedProducts,
+    operationId: 'listSharedGiftCardProducts',
+    tags,
+    summary:
+      'HQ: the gift cards and packages shared with every location of the organisation, in their order; archived ' +
+      'ones left out (giftcard.manage at organisation level).',
+    security,
+    parameters: params('OrgId'),
+    responses: {
+      200: withRequestId('The shared products', 'GiftCardProductList'),
+      ...read('giftcard.manage'),
+      ...hqNotFound,
+    } as never,
+  });
+  registry.registerPath({
+    method: 'post',
+    path: sharedProducts,
+    operationId: 'createSharedGiftCardProduct',
+    tags,
+    summary:
+      'HQ: a new shared gift card or package at the end of the list (giftcard.manage at organisation level; at ' +
+      'most 50). A shared package has no reservation type (types belong to one location); with ' +
+      '`locationsMayLinkType` each location may link one of its own (DR-174 h). Audited ' +
+      'gift_card_product.create.',
+    security,
+    parameters: hqChange,
+    request: { body: { required: true, content: json('CreateGiftCardProductRequest') } as never },
+    responses: {
+      200: withRequestId('The product', 'GiftCardProduct'),
+      201: withRequestId('The product', 'GiftCardProduct'),
+      ...write('giftcard.manage'),
+      ...hqNotFound,
+      409: err('GIFT_CARD_PRODUCT_LIMIT, IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS'),
+      422: err(
+        'VALIDATION_FAILED (locationsMayLinkType on a gift card), GIFT_CARD_SHARED_NO_TYPE, ' +
+          'GIFT_CARD_SHARED_NO_IMAGE (HQ has no image store)',
+      ),
+    } as never,
+  });
+  registry.registerPath({
+    method: 'put',
+    path: `${sharedProducts}/{productId}`,
+    operationId: 'updateSharedGiftCardProduct',
+    tags,
+    summary:
+      'HQ: changes a shared product (giftcard.manage at organisation level), version-checked; the kind stays. ' +
+      'A product of one location is not reached here (404). Turning `locationsMayLinkType` off keeps the ' +
+      'locations’ links, which stop applying (DR-174 h). Audited gift_card_product.update.',
+    security,
+    parameters: hqOneProduct,
+    request: { body: { required: true, content: json('UpdateGiftCardProductRequest') } as never },
+    responses: {
+      200: withRequestId('The product', 'GiftCardProduct'),
+      ...write('giftcard.manage'),
+      ...hqNotFound,
+      422: err('VALIDATION_FAILED, GIFT_CARD_KIND_FIXED, GIFT_CARD_SHARED_NO_TYPE, GIFT_CARD_SHARED_NO_IMAGE'),
+    } as never,
+  });
+  registry.registerPath({
+    method: 'post',
+    path: `${sharedProducts}/{productId}/archive`,
+    operationId: 'archiveSharedGiftCardProduct',
+    tags,
+    summary:
+      'HQ: stops selling a shared product in every location (giftcard.manage at organisation level); kept for ' +
+      'the cards already sold, never deleted. Audited gift_card_product.archive.',
+    security,
+    parameters: hqOneProduct,
+    request: { body: { required: true, content: json('ArchiveGiftCardProductRequest') } as never },
+    responses: {
+      200: withRequestId('The product', 'GiftCardProduct'),
+      ...write('giftcard.manage'),
+      ...hqNotFound,
+    } as never,
+  });
+
+  registry.registerPath({
+    method: 'get',
+    path: cards,
+    operationId: 'listGiftCards',
+    tags,
+    summary:
+      'Cards sold here, and shared cards of the organisation, newest first, 50 per page, with the totals of ' +
+      'the month and the outstanding balance (giftcard.read). q matches the last four of the code or part of ' +
+      'the buyer’s or recipient’s name.',
+    security,
+    parameters: [
+      ...(params('OrgId', 'LocationId') as unknown as object[]),
+      { name: 'q', in: 'query', required: false, schema: { type: 'string', maxLength: 80 } },
+      {
+        name: 'status',
+        in: 'query',
+        required: false,
+        schema: { type: 'string', enum: ['active', 'used', 'expired', 'cancelled'] },
+      },
+      { name: 'kind', in: 'query', required: false, schema: { type: 'string', enum: ['gift_card', 'package'] } },
+      {
+        name: 'productId',
+        in: 'query',
+        required: false,
+        description: 'Only cards sold from this product; the totals stay those of the whole location.',
+        schema: { type: 'string', format: 'uuid' },
+      },
+      { name: 'cursor', in: 'query', required: false, schema: { type: 'string', maxLength: 200 } },
+    ] as never,
+    responses: {
+      200: withRequestId('One page of cards', 'GiftCardList'),
+      ...read('giftcard.read'),
+      422: err('VALIDATION_FAILED (a bad cursor or filter)'),
+    } as never,
+  });
+  registry.registerPath({
+    method: 'post',
+    path: cards,
+    operationId: 'sellGiftCard',
+    tags,
+    summary:
+      'Records a sale paid at the restaurant (giftcard.sell): the card and its issue entry in one transaction. ' +
+      'The answer is the only one that carries the code. Audited gift_card.sell (no code, no e-mail address).',
+    security,
+    parameters: change,
+    request: { body: { required: true, content: json('SellGiftCardRequest') } as never },
+    responses: {
+      200: withRequestId('The card and its code', 'SoldGiftCard'),
+      201: withRequestId('The card and its code', 'SoldGiftCard'),
+      ...write('giftcard.sell'),
+      422: err(
+        'VALIDATION_FAILED, GIFT_CARD_AMOUNT_NOT_OFFERED, GIFT_CARD_PRODUCT_INACTIVE, GIFT_CARD_MESSAGE_OFF (a message for a product without the message field)',
+      ),
+      503: err('No code key is configured (GIFT_CARDS_UNAVAILABLE)'),
+    } as never,
+  });
+  registry.registerPath({
+    method: 'post',
+    path: `${cards}/lookup`,
+    operationId: 'lookupGiftCard',
+    tags,
+    summary:
+      'Finds a card by its code or by the link token of its voucher page (the QR holds the page URL; DR-171 f), ' +
+      'exactly one of the two, sent in the body (giftcard.redeem). Any status is answered so staff see why a card ' +
+      'cannot be used. Unknown, or sold elsewhere and not ' +
+      'shared, is the same 404. A POST, so it takes an Idempotency-Key and the CSRF token like every POST, although it changes nothing.',
+    security,
+    parameters: change,
+    request: { body: { required: true, content: json('LookupGiftCardRequest') } as never },
+    responses: {
+      200: withRequestId('The card', 'GiftCardDetail'),
+      ...read('giftcard.redeem'),
+      422: err('VALIDATION_FAILED (not a code or a token, or both)'),
+      503: err('No code key is configured (GIFT_CARDS_UNAVAILABLE)'),
+    } as never,
+  });
+  registry.registerPath({
+    method: 'get',
+    path: `${cards}/{giftCardId}`,
+    operationId: 'getGiftCard',
+    tags,
+    summary: 'One card with its ledger, who and when (giftcard.read).',
+    security,
+    parameters: params('OrgId', 'LocationId', 'GiftCardId'),
+    responses: { 200: withRequestId('The card', 'GiftCardDetail'), ...read('giftcard.read') } as never,
+  });
+  const cardAction = (
+    path: string,
+    operationId: string,
+    permission: string,
+    body: string,
+    summary: string,
+    codes: string,
+  ) =>
+    registry.registerPath({
+      method: 'post',
+      path: `${cards}/{giftCardId}/${path}`,
+      operationId,
+      tags,
+      summary,
+      security,
+      parameters: oneCard,
+      request: { body: { required: true, content: json(body) } as never },
+      responses: {
+        200: withRequestId('The card', 'GiftCardDetail'),
+        ...write(permission),
+        409: err(`STALE_VERSION, ${codes}, IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS`),
+      } as never,
+    });
+  cardAction(
+    'redemptions',
+    'redeemGiftCard',
+    'giftcard.redeem',
+    'RedeemGiftCardRequest',
+    'Takes an amount off a gift card, at most its balance, or uses a package whole (giftcard.redeem), ' +
+      'under a lock on the card. Audited gift_card.redeem.',
+    'GIFT_CARD_NOT_ACTIVE, GIFT_CARD_EXPIRED, GIFT_CARD_BALANCE_TOO_LOW',
+  );
+  cardAction(
+    'reversals',
+    'reverseGiftCardEntry',
+    'giftcard.redeem',
+    'ReverseGiftCardEntryRequest',
+    'Undoes one redemption with a reason: the same business day with giftcard.redeem, later with ' +
+      'giftcard.adjust. Each redemption is undone at most once. Audited gift_card.reverse.',
+    'GIFT_CARD_ENTRY_NOT_REVERSIBLE, GIFT_CARD_NOT_ACTIVE',
+  );
+  cardAction(
+    'extend',
+    'extendGiftCard',
+    'giftcard.adjust',
+    'ExtendGiftCardRequest',
+    'A later expiry date (giftcard.adjust), also for a card that expired; its balance comes back. ' +
+      'Audited gift_card.extend.',
+    'GIFT_CARD_NOT_EXTENDABLE',
+  );
+  cardAction(
+    'cancel',
+    'cancelGiftCard',
+    'giftcard.adjust',
+    'CancelGiftCardRequest',
+    'Cancels a card with a reason (giftcard.adjust): the remaining balance is written off. Refunding the ' +
+      'buyer happens at the restaurant’s till. Audited gift_card.cancel.',
+    'GIFT_CARD_NOT_ACTIVE',
+  );
+  // FEAT-025 P1 slice 2 (DR-168): the voucher.
+  registry.registerPath({
+    method: 'post',
+    path: `${cards}/{giftCardId}/voucher-email`,
+    operationId: 'resendGiftCardVoucher',
+    tags,
+    summary:
+      'Queues the voucher e-mail to the buyer once more (giftcard.sell), with the code opened from its ' +
+      'sealed copy by the worker. Only an active card with a buyer e-mail address. Audited gift_card.voucher_resend.',
+    security,
+    parameters: oneCard,
+    request: { body: { required: true, content: json('ResendGiftCardVoucherRequest') } as never },
+    responses: {
+      200: withRequestId('Queued again (a repeat with the same key)', 'GiftCardVoucherQueued'),
+      202: withRequestId('Queued', 'GiftCardVoucherQueued'),
+      ...write('giftcard.sell'),
+      409: err('GIFT_CARD_NOT_ACTIVE, IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS'),
+      422: err('GIFT_CARD_NO_EMAIL (the card has no buyer e-mail address)'),
+      503: err('No code or encryption key is configured (GIFT_CARDS_UNAVAILABLE)'),
+    } as never,
+  });
+  registry.registerPath({
+    method: 'get',
+    path: `${cards}/{giftCardId}/voucher.pdf`,
+    operationId: 'getGiftCardVoucherPdf',
+    tags,
+    summary:
+      'The printable voucher with the code and the QR of the public page (giftcard.sell: it shows the code). ' +
+      'Only an active card. Audited gift_card.voucher_pdf; never cached.',
+    security,
+    parameters: params('OrgId', 'LocationId', 'GiftCardId'),
+    responses: {
+      200: {
+        description: 'The PDF',
+        headers: { [REQUEST_ID_HEADER]: { $ref: '#/components/headers/RequestId' } },
+        content: { 'application/pdf': { schema: { type: 'string', format: 'binary' } } },
+      },
+      ...read('giftcard.sell'),
+      409: err('GIFT_CARD_NOT_ACTIVE'),
+      503: err('No code or encryption key is configured (GIFT_CARDS_UNAVAILABLE)'),
+    } as never,
+  });
+  const voucher = {
+    404: err('Unknown or cancelled (NOT_FOUND)'),
+    429: err('RATE_LIMITED (per IP, Retry-After)'),
+  };
+  registry.registerPath({
+    method: 'get',
+    path: '/public/vouchers/{token}',
+    operationId: 'getPublicVoucher',
+    tags: ['public'],
+    summary:
+      'The public voucher page: product, balance and expiry, and what the page needs for the generated terms ' +
+      'plus the selling location’s own terms text (DR-174 e); never the code or the buyer.',
+    parameters: params('VoucherToken'),
+    responses: { 200: withRequestId('The voucher', 'PublicVoucher'), ...voucher } as never,
+  });
+  // FEAT-025 P1 slice 3 (DR-170): packages booked through the widget.
+  registry.registerPath({
+    method: 'get',
+    path: '/orgs/{orgId}/locations/{locationId}/reservations/{reservationId}/gift-card',
+    operationId: 'getReservationGiftCard',
+    tags,
+    summary:
+      'The gift card or package on a reservation (giftcard.read): the reserved package or the noted card, ' +
+      'with its balance; null when there is none.',
+    security,
+    parameters: params('OrgId', 'LocationId', 'ReservationId'),
+    responses: { 200: withRequestId('The line', 'ReservationGiftCardLine'), ...read('giftcard.read') } as never,
+  });
+  registry.registerPath({
+    method: 'post',
+    path: `${cards}/{giftCardId}/claims/{claimId}/release`,
+    operationId: 'releaseGiftCardClaim',
+    tags,
+    summary:
+      'Releases a reserved package from its reservation (giftcard.redeem), for example after a no-show: the ' +
+      'guest can book with it again. Version of the card. Audited gift_card.claim_release.',
+    security,
+    parameters: params('OrgId', 'LocationId', 'GiftCardId', 'GiftCardClaimId', 'IdempotencyKey', 'CsrfToken'),
+    request: { body: { required: true, content: json('ReleaseGiftCardClaimRequest') } as never },
+    responses: {
+      200: withRequestId('The card', 'GiftCardDetail'),
+      ...write('giftcard.redeem'),
+      409: err('STALE_VERSION, GIFT_CARD_CLAIM_NOT_RESERVED, IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS'),
+    } as never,
+  });
+  registry.registerPath({
+    method: 'post',
+    path: '/public/book/{slug}/gift-card-check',
+    operationId: 'checkPublicGiftCard',
+    tags: ['public'],
+    summary:
+      'The booking widget checks a gift card or package code (in the body, never the path): what it is and how ' +
+      'it books. Rate limited per IP and per location; a code that matches nothing is counted, and too many ' +
+      'misses from one IP are refused (429).',
+    parameters: params('PublicSlug', 'IdempotencyKey'),
+    request: { body: { required: true, content: json('PublicGiftCardCheckRequest') } as never },
+    responses: {
+      200: withRequestId('Usable here', 'PublicGiftCardCheck'),
+      400: err('Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED)'),
+      404: err('GIFT_CARD_NOT_FOUND: unknown, used, expired, cancelled, reserved or valid elsewhere — one answer'),
+      422: err('VALIDATION_FAILED (not a code)'),
+      429: err('RATE_LIMITED (per IP and per location; after five misses from one IP), Retry-After'),
+    } as never,
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/public/vouchers/{token}/qr.png',
+    operationId: 'getPublicVoucherQr',
+    tags: ['public'],
+    summary: 'The QR image of the public voucher page, for the voucher e-mail.',
+    parameters: params('VoucherToken'),
+    responses: {
+      200: {
+        description: 'The QR code (PNG)',
+        headers: { [REQUEST_ID_HEADER]: { $ref: '#/components/headers/RequestId' } },
+        content: { 'image/png': { schema: { type: 'string', format: 'binary' } } },
+      },
+      ...voucher,
+    } as never,
+  });
+  // FEAT-025 voucher design (DR-171 e): the product's image on the voucher page and in the e-mail.
+  registry.registerPath({
+    method: 'get',
+    path: '/public/vouchers/{token}/image',
+    operationId: 'getPublicVoucherImage',
+    tags: ['public'],
+    summary:
+      'The design image of the voucher’s product (a widget image of the location that sold it), for the voucher ' +
+      'page and e-mail: only a clean image; no image, or one not (yet) clean, is 404. Cacheable, nosniff, sandboxed.',
+    parameters: params('VoucherToken'),
+    responses: {
+      200: {
+        description: 'The image',
+        headers: { [REQUEST_ID_HEADER]: { $ref: '#/components/headers/RequestId' } },
+        content: Object.fromEntries(
+          ['image/jpeg', 'image/png', 'image/webp'].map((type) => [
+            type,
+            { schema: { type: 'string', format: 'binary' } },
+          ]),
+        ),
+      },
+      ...voucher,
+    } as never,
+  });
+}
+
+/**
+ * The online shop of gift cards and packages (FEAT-025 P2; DR-164, DR-171 b;
+ * ADR 0020, Proposed). Public routes take the slug of the booking page, are
+ * rate limited per IP (and orders per location, with a captcha on abuse) and
+ * take an Idempotency-Key on writes. The provider's exchange call is a hint:
+ * the server asks the provider for the status itself before it acts. Off until
+ * ADR 0020 is accepted and the production switch GIFT_CARD_SHOP_LIVE is set.
+ */
+function registerGiftCardShop(registry: OpenAPIRegistry): void {
+  for (const [name, schema] of Object.entries({
+    ShopProduct,
+    PublicShop,
+    CreateGiftCardOrderRequest,
+    GiftCardCheckout,
+    PublicGiftCardOrder,
+    SimulateGiftCardPaymentRequest,
+    GiftCardShopSettings,
+    UpdateGiftCardShopRequest,
+    RefundGiftCardRequest,
+    PaymentExchangeBody,
+    LocationPaymentSettings,
+    UpdateLocationPaymentSettingsRequest,
+  })) {
+    registry.registerComponent('schemas', name, component(schema));
+  }
+  registry.registerComponent('parameters', 'GiftCardOrderToken', {
+    name: 'orderToken',
+    in: 'path',
+    required: true,
+    description: 'The 256-bit token of the order’s return page (base64url, 43 characters); opens the status only.',
+    schema: { type: 'string', pattern: '^[A-Za-z0-9_-]{43}$' },
+  });
+  const err = (description: string) => withRequestId(description, 'ErrorEnvelope');
+  const params = (...names: string[]) => names.map((name) => ({ $ref: `#/components/parameters/${name}` })) as never;
+  const json = (name: string) => ({ 'application/json': { schema: { $ref: `#/components/schemas/${name}` } } });
+  const tags = ['gift-cards'];
+  const publicTags = ['public'];
+  const shop = '/public/shop/{slug}';
+  const limited = { 429: err('RATE_LIMITED (per IP; orders also per location), Retry-After') };
+
+  registry.registerPath({
+    method: 'get',
+    path: shop,
+    operationId: 'getPublicGiftCardShop',
+    tags: publicTags,
+    summary:
+      'The location’s shop: whether it is open and the products on sale (its own active products and the ' +
+      'shared ones) with their amounts. Closed — switched off, not live, no provider, no code key, or a ' +
+      'restaurant that takes no online sales — answers `open: false` and no products. `termsExtra` is the ' +
+      'location’s own text after the terms the page generates from the products (DR-174 e).',
+    parameters: params('PublicSlug'),
+    responses: {
+      200: withRequestId('The shop', 'PublicShop'),
+      404: err('Unknown or archived booking page (NOT_FOUND)'),
+      ...limited,
+    } as never,
+  });
+  registry.registerPath({
+    method: 'post',
+    path: `${shop}/orders`,
+    operationId: 'createGiftCardOrder',
+    tags: publicTags,
+    summary:
+      'A guest orders a gift card or package: the server computes the amount from the product (never from ' +
+      'the browser), stores the order (`open`, expiring after 60 minutes) and creates the checkout at the ' +
+      'payment provider. Send the guest to `redirectUrl`. The card is issued only once the provider reports ' +
+      'the order paid. Audited gift_card_order.create (no buyer contact details).',
+    parameters: params('PublicSlug', 'IdempotencyKey', 'CaptchaToken'),
+    request: { body: { required: true, content: json('CreateGiftCardOrderRequest') } as never },
+    responses: {
+      201: withRequestId(
+        'The checkout (a repeat with the same key answers the same order and token)',
+        'GiftCardCheckout',
+      ),
+      400: err('Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED)'),
+      403: err('CAPTCHA_REQUIRED (too many orders from one address)'),
+      404: err('Unknown booking page, or a product not sold here (NOT_FOUND)'),
+      409: err('GIFT_CARD_SHOP_CLOSED, IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS'),
+      422: err(
+        'VALIDATION_FAILED (termsAccepted must be true), GIFT_CARD_AMOUNT_NOT_OFFERED, GIFT_CARD_PRODUCT_INACTIVE, ' +
+          'GIFT_CARD_MESSAGE_OFF',
+      ),
+      502: err('The payment provider did not create the checkout (PAYMENT_PROVIDER_UNAVAILABLE); the order is failed'),
+      ...limited,
+    } as never,
+  });
+  registry.registerPath({
+    method: 'get',
+    path: `${shop}/orders/{orderToken}`,
+    operationId: 'getGiftCardOrder',
+    tags: publicTags,
+    summary:
+      'The return page: the order’s status (open, paid, issued, cancelled, expired, failed). An unfinished ' +
+      'order is re-checked with the provider first (idempotent; a card is issued at most once). Never the code.',
+    parameters: params('PublicSlug', 'GiftCardOrderToken'),
+    responses: {
+      200: withRequestId('The order', 'PublicGiftCardOrder'),
+      404: err('Unknown token, or an order of another booking page (NOT_FOUND)'),
+      ...limited,
+    } as never,
+  });
+  registry.registerPath({
+    method: 'post',
+    path: `${shop}/orders/{orderToken}/simulate`,
+    operationId: 'simulateGiftCardPayment',
+    tags: publicTags,
+    summary:
+      'Simulated provider only: the guest’s choice on the fake checkout (paid or cancelled), then the order is ' +
+      'settled as after a real exchange call. 404 with any other provider and always in production.',
+    parameters: params('PublicSlug', 'GiftCardOrderToken', 'IdempotencyKey'),
+    request: { body: { required: true, content: json('SimulateGiftCardPaymentRequest') } as never },
+    responses: {
+      200: withRequestId('The order after the outcome', 'PublicGiftCardOrder'),
+      400: err('Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED)'),
+      404: err('Not the simulated provider, production, or an unknown order (NOT_FOUND)'),
+      422: err('VALIDATION_FAILED'),
+      ...limited,
+    } as never,
+  });
+  registry.registerPath({
+    method: 'post',
+    path: '/public/payments/paynl/exchange',
+    operationId: 'receivePayNlExchange',
+    tags: publicTags,
+    summary:
+      'PAY.’s exchange call (server to server). Only an order id is read from it; the order is looked up, the ' +
+      'status is asked from PAY. itself, and only then acted on — a forged or repeated call changes nothing it ' +
+      'should not. Always answers `TRUE|…` (text) once received, so PAY. stops retrying; an unknown order is ' +
+      'answered the same and ignored. No Idempotency-Key (the order’s state makes a repeat harmless).',
+    request: {
+      body: {
+        required: false,
+        content: {
+          'application/json': { schema: { $ref: '#/components/schemas/PaymentExchangeBody' } },
+          'application/x-www-form-urlencoded': { schema: { $ref: '#/components/schemas/PaymentExchangeBody' } },
+        },
+      } as never,
+    },
+    responses: {
+      200: {
+        description: 'Received: `TRUE|<what happened>`',
+        headers: { [REQUEST_ID_HEADER]: { $ref: '#/components/headers/RequestId' } },
+        content: { 'text/plain': { schema: { type: 'string', pattern: '^TRUE\\|' } } },
+      },
+      ...limited,
+    } as never,
+  });
+
+  // Staff: the location's shop switch and the refund of a card bought online.
+  const security = [{ session: [] }];
+  const read = (permission: string) => ({
+    401: err('No valid session (UNAUTHENTICATED)'),
+    403: err(`In scope, but without ${permission} (FORBIDDEN)`),
+    404: err('Location or card outside the caller’s scope, or unknown (NOT_FOUND)'),
+  });
+  const write = (permission: string) => ({
+    ...read(permission),
+    400: err('Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED)'),
+    403: err(`FORBIDDEN (without ${permission}), CSRF_INVALID or TRIAL_READ_ONLY`),
+    422: err('VALIDATION_FAILED'),
+  });
+  const shopSettings = '/orgs/{orgId}/locations/{locationId}/gift-card-shop';
+  registry.registerPath({
+    method: 'get',
+    path: shopSettings,
+    operationId: 'getGiftCardShopSettings',
+    tags,
+    summary:
+      'The location’s online shop switch, and whether the platform can take online sales at all ' + '(giftcard.read).',
+    security,
+    parameters: params('OrgId', 'LocationId'),
+    responses: { 200: withRequestId('The switch', 'GiftCardShopSettings'), ...read('giftcard.read') } as never,
+  });
+  registry.registerPath({
+    method: 'put',
+    path: shopSettings,
+    operationId: 'updateGiftCardShopSettings',
+    tags,
+    summary:
+      'Switches the location’s online shop on or off and sets its own terms text (giftcard.manage), ' +
+      'version-checked (0 = never saved). `termsExtra` is added after the generated terms (DR-174 e): trimmed, ' +
+      'empty or null = none, left out = unchanged, at most 2000 characters. Guests can buy only while the ' +
+      'platform is available too. Audited gift_card_shop.update.',
+    security,
+    parameters: params('OrgId', 'LocationId', 'IdempotencyKey', 'CsrfToken'),
+    request: { body: { required: true, content: json('UpdateGiftCardShopRequest') } as never },
+    responses: {
+      200: withRequestId('The switch', 'GiftCardShopSettings'),
+      ...write('giftcard.manage'),
+      409: err('STALE_VERSION, IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS'),
+    } as never,
+  });
+  registry.registerPath({
+    method: 'post',
+    path: '/orgs/{orgId}/locations/{locationId}/gift-cards/{giftCardId}/refund',
+    operationId: 'refundGiftCard',
+    tags,
+    summary:
+      'Refunds a card bought online (giftcard.adjust): only an active, unused card (balance equal to its value, ' +
+      'no redemption, not reserved for a booking) of a paid order, within the withdrawal period of 14 days ' +
+      'from the purchase, at the location that sold it. The refund is asked from the provider; on success the ' +
+      'card is cancelled (its balance written off) and the order set `refunded` in one transaction. When the ' +
+      'provider cannot refund through the API, nothing changes: 409 GIFT_CARD_REFUND_UNAVAILABLE — refund in ' +
+      'the provider’s admin, then cancel the card. PAY. is refunded through its refund API with the PAY. order ' +
+      'id stored at checkout (DR-171 j); when PAY. asks to wait (PAY-3000, or 429), nothing changes: 409 ' +
+      'GIFT_CARD_REFUND_RETRY_LATER. Audited gift_card.refund.',
+    security,
+    parameters: params('OrgId', 'LocationId', 'GiftCardId', 'IdempotencyKey', 'CsrfToken'),
+    request: { body: { required: true, content: json('RefundGiftCardRequest') } as never },
+    responses: {
+      200: withRequestId('The card, cancelled', 'GiftCardDetail'),
+      ...write('giftcard.adjust'),
+      409: err(
+        'STALE_VERSION, GIFT_CARD_NOT_ONLINE (not bought online, or sold at another location), GIFT_CARD_NOT_ACTIVE, ' +
+          'GIFT_CARD_REFUND_USED (redeemed or reserved), GIFT_CARD_REFUND_PERIOD_OVER, GIFT_CARD_REFUND_UNAVAILABLE ' +
+          '(refund in the provider’s admin, then cancel the card), GIFT_CARD_REFUND_RETRY_LATER (the provider asks ' +
+          'to wait; try again in a few minutes), IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS',
+      ),
+      502: err(
+        'The provider refused the refund or could not be reached (GIFT_CARD_REFUND_FAILED); nothing changed here — ' +
+          'check the provider’s admin before trying again',
+      ),
+      503: err('No payment provider is configured (PAYMENTS_UNAVAILABLE)'),
+    } as never,
+  });
+
+  // Guestit Admin: the location's payment routing (DR-171 j). Money goes where this says, so a platform role only.
+  const paymentSettings = '/admin/locations/{locationId}/payment-settings';
+  const platformRead = {
+    401: err('No valid session (UNAUTHENTICATED)'),
+    403: err('A Guestit role without trial.convert (FORBIDDEN)'),
+    404: err('No Guestit role, or an unknown location (NOT_FOUND)'),
+  };
+  registry.registerPath({
+    method: 'get',
+    path: paymentSettings,
+    operationId: 'getLocationPaymentSettings',
+    tags: ['admin'],
+    summary:
+      'A location’s PAY. sales location (SL code; null = the platform’s default PAYNL_SERVICE_ID), with the ' +
+      'configured provider and test mode (trial.convert on a Guestit role; DR-171 j).',
+    security,
+    parameters: params('LocationId'),
+    responses: {
+      200: withRequestId('The payment routing', 'LocationPaymentSettings'),
+      ...platformRead,
+    } as never,
+  });
+  registry.registerPath({
+    method: 'put',
+    path: paymentSettings,
+    operationId: 'updateLocationPaymentSettings',
+    tags: ['admin'],
+    summary:
+      'Sets or clears a location’s own PAY. sales location `SL-1234-5678` (trial.convert on a Guestit role, ' +
+      'step-up), version-checked on the location’s shop row (0 = never saved). The restaurant cannot change it. ' +
+      'Audited gift_card_shop.paynl_service_id with the code before and after.',
+    security,
+    parameters: params('LocationId', 'IdempotencyKey', 'CsrfToken'),
+    request: { body: { required: true, content: json('UpdateLocationPaymentSettingsRequest') } as never },
+    responses: {
+      200: withRequestId('The payment routing', 'LocationPaymentSettings'),
+      ...platformRead,
+      400: err('Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED)'),
+      403: err('FORBIDDEN, STEP_UP_REQUIRED or CSRF_INVALID'),
+      409: err('STALE_VERSION, IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS'),
+      422: err('VALIDATION_FAILED (paynlServiceId is not SL-1234-5678)'),
+    } as never,
+  });
+}
+
+/**
+ * Marketing campaigns (FEAT-026 P1; DR-165, DR-166, DR-175). Staff routes per
+ * location (audiences, campaigns, the composer's images, the sender as
+ * shown), the organisation's settings, and the public side of a campaign
+ * e-mail: the unsubscribe page and its one-click POST (RFC 8058), the button
+ * and the image.
+ */
+function registerMarketing(registry: OpenAPIRegistry): void {
+  for (const [name, schema] of Object.entries({
+    MarketingAudienceFilters,
+    MarketingAudience,
+    MarketingAudienceList,
+    CreateMarketingAudienceRequest,
+    UpdateMarketingAudienceRequest,
+    ArchiveMarketingAudienceRequest,
+    MarketingAudiencePreviewRequest,
+    MarketingAudiencePreview,
+    MarketingContent,
+    MarketingCta,
+    MarketingCampaign,
+    MarketingCampaignSummary,
+    MarketingCampaignList,
+    CreateMarketingCampaignRequest,
+    UpdateMarketingCampaignRequest,
+    MarketingTestRequest,
+    MarketingTestQueued,
+    MarketingScheduleRequest,
+    MarketingVersionRequest,
+    MarketingSender,
+    MarketingPreview,
+    MarketingResults,
+    MarketingDnsRecord,
+    MarketingSettings,
+    UpdateMarketingSettingsRequest,
+    PublicUnsubscribe,
+    MarketingSmsText,
+    MarketingSms,
+    MarketingSmsPreview,
+    MarketingSmsSettings,
+    UpdateMarketingSmsSettingsRequest,
+    UpdateMarketingTestNumberRequest,
+    MarketingAutomationSummary,
+    MarketingAutomation,
+    MarketingAutomationList,
+    UpdateMarketingAutomationRequest,
+  })) {
+    registry.registerComponent('schemas', name, component(schema));
+  }
+  registry.registerComponent('parameters', 'MarketingAutomationKind', {
+    name: 'kind',
+    in: 'path',
+    required: true,
+    description: 'The automation (FEAT-026 P3): win_back or thank_you.',
+    schema: { type: 'string', enum: ['win_back', 'thank_you'] },
+  });
+  for (const [component_, name] of [
+    ['MarketingAudienceId', 'audienceId'],
+    ['MarketingCampaignId', 'campaignId'],
+  ] as const) {
+    registry.registerComponent('parameters', component_, {
+      name,
+      in: 'path',
+      required: true,
+      schema: { type: 'string', format: 'uuid' },
+    });
+  }
+  registry.registerComponent('parameters', 'MarketingToken', {
+    name: 'token',
+    in: 'path',
+    required: true,
+    description: 'The 128-bit link token of one campaign e-mail (base64url, 22 characters); stored hashed.',
+    schema: { type: 'string', pattern: '^[A-Za-z0-9_-]{22}$' },
+  });
+  const err = (description: string) => withRequestId(description, 'ErrorEnvelope');
+  const params = (...names: string[]) => names.map((name) => ({ $ref: `#/components/parameters/${name}` })) as never;
+  const json = (name: string) => ({ 'application/json': { schema: { $ref: `#/components/schemas/${name}` } } });
+  const security = [{ session: [] }];
+  const tags = ['marketing'];
+  const base = '/orgs/{orgId}/locations/{locationId}/marketing';
+  const read = (permission: string) => ({
+    401: err('No valid session (UNAUTHENTICATED)'),
+    403: err(`In scope, but without ${permission} (FORBIDDEN)`),
+    404: err('Location, audience or campaign outside the caller’s scope, or unknown (NOT_FOUND)'),
+  });
+  const write = (permission: string) => ({
+    ...read(permission),
+    400: err('Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED)'),
+    403: err(`FORBIDDEN (without ${permission}), CSRF_INVALID or TRIAL_READ_ONLY`),
+    409: err('STALE_VERSION, IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS'),
+    422: err('VALIDATION_FAILED'),
+  });
+  const change = params('OrgId', 'LocationId', 'IdempotencyKey', 'CsrfToken');
+  const oneAudience = params('OrgId', 'LocationId', 'MarketingAudienceId', 'IdempotencyKey', 'CsrfToken');
+  const oneCampaign = params('OrgId', 'LocationId', 'MarketingCampaignId', 'IdempotencyKey', 'CsrfToken');
+  const binary = { schema: { type: 'string', format: 'binary' } };
+  const image = { 'image/jpeg': binary, 'image/png': binary, 'image/webp': binary };
+  const file = (description: string) => ({
+    description,
+    headers: { [REQUEST_ID_HEADER]: { $ref: '#/components/headers/RequestId' } },
+    content: image,
+  });
+  const notDraft = 'MARKETING_CAMPAIGN_NOT_DRAFT (only a draft changes or is sent)';
+
+  // Audiences.
+  registry.registerPath({
+    method: 'get',
+    path: `${base}/audiences`,
+    operationId: 'listMarketingAudiences',
+    tags,
+    summary: 'The location’s saved audiences, newest first; archived ones left out (marketing.read).',
+    security,
+    parameters: params('OrgId', 'LocationId'),
+    responses: { 200: withRequestId('The audiences', 'MarketingAudienceList'), ...read('marketing.read') } as never,
+  });
+  registry.registerPath({
+    method: 'post',
+    path: `${base}/audiences`,
+    operationId: 'createMarketingAudience',
+    tags,
+    summary:
+      'A saved audience: filters on visits, last visit, language and tags (marketing.edit; at most 100). Consent ' +
+      'is never a filter: it is applied on top when counting and sending. Audited marketingaudience.create.',
+    security,
+    parameters: change,
+    request: { body: { required: true, content: json('CreateMarketingAudienceRequest') } as never },
+    responses: {
+      201: withRequestId('The audience', 'MarketingAudience'),
+      ...write('marketing.edit'),
+      409: err('MARKETING_AUDIENCE_LIMIT, IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS'),
+    } as never,
+  });
+  registry.registerPath({
+    method: 'post',
+    path: `${base}/audiences/preview`,
+    operationId: 'previewMarketingAudience',
+    tags,
+    summary:
+      'The live count of filters (marketing.read): guests matched, guests reachable (marketing consent “yes”, or ' +
+      'soft opt-in while it is on) and why the rest is left out. Changes nothing; a POST because the filters are ' +
+      'a body.',
+    security,
+    parameters: change,
+    request: { body: { required: true, content: json('MarketingAudiencePreviewRequest') } as never },
+    responses: {
+      200: withRequestId('The count', 'MarketingAudiencePreview'),
+      ...write('marketing.read'),
+    } as never,
+  });
+  registry.registerPath({
+    method: 'put',
+    path: `${base}/audiences/{audienceId}`,
+    operationId: 'updateMarketingAudience',
+    tags,
+    summary: 'Changes an audience (marketing.edit), version-checked. Audited marketingaudience.update.',
+    security,
+    parameters: oneAudience,
+    request: { body: { required: true, content: json('UpdateMarketingAudienceRequest') } as never },
+    responses: { 200: withRequestId('The audience', 'MarketingAudience'), ...write('marketing.edit') } as never,
+  });
+  registry.registerPath({
+    method: 'post',
+    path: `${base}/audiences/{audienceId}/archive`,
+    operationId: 'archiveMarketingAudience',
+    tags,
+    summary:
+      'Archives an audience (marketing.edit); campaigns that used it keep their snapshot. Audited ' +
+      'marketingaudience.archive.',
+    security,
+    parameters: oneAudience,
+    request: { body: { required: true, content: json('ArchiveMarketingAudienceRequest') } as never },
+    responses: { 200: withRequestId('The audience', 'MarketingAudience'), ...write('marketing.edit') } as never,
+  });
+
+  // Campaigns.
+  registry.registerPath({
+    method: 'get',
+    path: `${base}/campaigns`,
+    operationId: 'listMarketingCampaigns',
+    tags,
+    summary: 'The location’s campaigns, newest first (marketing.read; the last 200).',
+    security,
+    parameters: params('OrgId', 'LocationId'),
+    responses: { 200: withRequestId('The campaigns', 'MarketingCampaignList'), ...read('marketing.read') } as never,
+  });
+  registry.registerPath({
+    method: 'post',
+    path: `${base}/campaigns`,
+    operationId: 'createMarketingCampaign',
+    tags,
+    summary:
+      'A draft e-mail campaign (marketing.edit): plain text per language, rendered into the fixed e-mail layout ' +
+      '(no HTML), one image of the location, one button to the booking page, an optional offer, experience or ' +
+      'gift card. Audited marketingcampaign.create (without the text).',
+    security,
+    parameters: change,
+    request: { body: { required: true, content: json('CreateMarketingCampaignRequest') } as never },
+    responses: {
+      201: withRequestId('The campaign', 'MarketingCampaign'),
+      ...write('marketing.edit'),
+      422: err('VALIDATION_FAILED (an unknown audience, image, offer, experience or gift card of this location)'),
+    } as never,
+  });
+  registry.registerPath({
+    method: 'get',
+    path: `${base}/campaigns/{campaignId}`,
+    operationId: 'getMarketingCampaign',
+    tags,
+    summary: 'One campaign (marketing.read).',
+    security,
+    parameters: params('OrgId', 'LocationId', 'MarketingCampaignId'),
+    responses: { 200: withRequestId('The campaign', 'MarketingCampaign'), ...read('marketing.read') } as never,
+  });
+  registry.registerPath({
+    method: 'put',
+    path: `${base}/campaigns/{campaignId}`,
+    operationId: 'updateMarketingCampaign',
+    tags,
+    summary: 'Changes a draft (marketing.edit), version-checked. Audited marketingcampaign.update.',
+    security,
+    parameters: oneCampaign,
+    request: { body: { required: true, content: json('UpdateMarketingCampaignRequest') } as never },
+    responses: {
+      200: withRequestId('The campaign', 'MarketingCampaign'),
+      ...write('marketing.edit'),
+      409: err(`STALE_VERSION, ${notDraft}, IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS`),
+    } as never,
+  });
+  registry.registerPath({
+    method: 'get',
+    path: `${base}/campaigns/{campaignId}/preview`,
+    operationId: 'previewMarketingCampaign',
+    tags,
+    summary:
+      'The e-mail of one language as a guest would get it (sample guest), with the sender and its warning ' +
+      '(DR-175: no-reply, or where replies go) (marketing.read).',
+    security,
+    parameters: [
+      ...(params('OrgId', 'LocationId', 'MarketingCampaignId') as unknown as object[]),
+      { name: 'language', in: 'query', required: false, schema: { type: 'string', enum: [...SUPPORTED_LOCALES] } },
+    ] as never,
+    responses: { 200: withRequestId('The preview', 'MarketingPreview'), ...read('marketing.read') } as never,
+  });
+  registry.registerPath({
+    method: 'get',
+    path: `${base}/campaigns/{campaignId}/preview/page`,
+    operationId: 'previewMarketingCampaignPage',
+    tags,
+    summary:
+      'The same e-mail as an HTML page for the composer’s preview frame (as FEAT-022): CSP sandbox (no script), ' +
+      'only inline styles and images, framed by this origin only; no-store (marketing.read).',
+    security,
+    parameters: [
+      ...(params('OrgId', 'LocationId', 'MarketingCampaignId') as unknown as object[]),
+      { name: 'language', in: 'query', required: false, schema: { type: 'string', enum: [...SUPPORTED_LOCALES] } },
+    ] as never,
+    responses: {
+      200: {
+        description: 'The e-mail as a page',
+        headers: { [REQUEST_ID_HEADER]: { $ref: '#/components/headers/RequestId' } },
+        content: { 'text/html': { schema: { type: 'string' } } },
+      },
+      ...read('marketing.read'),
+    } as never,
+  });
+  registry.registerPath({
+    method: 'post',
+    path: `${base}/campaigns/{campaignId}/test`,
+    operationId: 'testMarketingCampaign',
+    tags,
+    summary:
+      'Sends one language to the signed-in staff member’s own address through the one notification path, ' +
+      'subject prefixed [TEST] (marketing.edit). Never counted in the results. Audited marketingcampaign.test. ' +
+      'An SMS campaign (FEAT-026 P2) goes only to the staff member’s own saved mobile number, at most 5 per staff ' +
+      'member per day, and counts against the location’s SMS budget.',
+    security,
+    parameters: oneCampaign,
+    request: { body: { required: true, content: json('MarketingTestRequest') } as never },
+    responses: {
+      200: withRequestId('Queued', 'MarketingTestQueued'),
+      ...write('marketing.edit'),
+      409: err(
+        'MARKETING_CAMPAIGN_NOT_DRAFT (cancelled), MARKETING_SMS_UNAVAILABLE, MARKETING_SMS_NO_TEST_NUMBER, ' +
+          'MARKETING_SMS_BUDGET_EXCEEDED (what is left: GET …/marketing/sms), IDEMPOTENCY_MISMATCH, ' +
+          'IDEMPOTENCY_IN_PROGRESS',
+      ),
+      422: err('VALIDATION_FAILED, MARKETING_LANGUAGE_MISSING'),
+      429: err('MARKETING_SMS_TEST_LIMIT (5 SMS tests per staff member per day)'),
+    } as never,
+  });
+  registry.registerPath({
+    method: 'post',
+    path: `${base}/campaigns/{campaignId}/schedule`,
+    operationId: 'scheduleMarketingCampaign',
+    tags,
+    summary:
+      'Send now, or later at a local date and time of the location (ADR 0016). With marketing.send it is ' +
+      'scheduled; without it and with the organisation’s approval step on, it waits for approval; otherwise 403. ' +
+      'Audited marketingcampaign.schedule or marketingcampaign.submit.',
+    security,
+    parameters: oneCampaign,
+    request: { body: { required: true, content: json('MarketingScheduleRequest') } as never },
+    responses: {
+      200: withRequestId('The campaign', 'MarketingCampaign'),
+      ...write('marketing.edit'),
+      403: err('FORBIDDEN (without marketing.edit, or without marketing.send while approval is off), CSRF_INVALID'),
+      409: err(
+        `STALE_VERSION, ${notDraft}, MARKETING_SMS_UNAVAILABLE, MARKETING_SMS_BUDGET_EXCEEDED (an SMS campaign ` +
+          'that does not fit the location’s monthly SMS budget; what is left: GET …/marketing/sms), ' +
+          'IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS',
+      ),
+      422: err(
+        'VALIDATION_FAILED, nonexistent-local-time, ambiguous-local-time (with the two occurrences), ' +
+          'MARKETING_TIME_PAST, MARKETING_SMS_TOO_LONG (more than 8 segments with the opt-out line)',
+      ),
+    } as never,
+  });
+  registry.registerPath({
+    method: 'post',
+    path: `${base}/campaigns/{campaignId}/approve`,
+    operationId: 'approveMarketingCampaign',
+    tags,
+    summary:
+      'Approves a campaign waiting for approval (marketing.send); it is sent at its planned time, or now if that ' +
+      'has passed. Audited marketingcampaign.approve.',
+    security,
+    parameters: oneCampaign,
+    request: { body: { required: true, content: json('MarketingVersionRequest') } as never },
+    responses: {
+      200: withRequestId('The campaign', 'MarketingCampaign'),
+      ...write('marketing.send'),
+      409: err(
+        'STALE_VERSION, MARKETING_NOT_AWAITING_APPROVAL, MARKETING_SMS_UNAVAILABLE, ' +
+          'MARKETING_SMS_BUDGET_EXCEEDED (checked again on approval), IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS',
+      ),
+    } as never,
+  });
+  registry.registerPath({
+    method: 'post',
+    path: `${base}/campaigns/{campaignId}/cancel`,
+    operationId: 'cancelMarketingCampaign',
+    tags,
+    summary:
+      'Stops a campaign before or while it is sent (marketing.send): nothing more is queued, and e-mails queued ' +
+      'but not yet sent are skipped. Audited marketingcampaign.cancel.',
+    security,
+    parameters: oneCampaign,
+    request: { body: { required: true, content: json('MarketingVersionRequest') } as never },
+    responses: {
+      200: withRequestId('The campaign', 'MarketingCampaign'),
+      ...write('marketing.send'),
+      409: err('STALE_VERSION, MARKETING_NOT_CANCELLABLE, IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS'),
+    } as never,
+  });
+  registry.registerPath({
+    method: 'get',
+    path: `${base}/campaigns/{campaignId}/results`,
+    operationId: 'getMarketingCampaignResults',
+    tags,
+    summary:
+      'Sent, delivered, bounced, unsubscribed and clicked, and the reservations and guests through the ' +
+      'campaign’s button within the attribution window (marketing.read). Opens are null (not tracked).',
+    security,
+    parameters: params('OrgId', 'LocationId', 'MarketingCampaignId'),
+    responses: { 200: withRequestId('The results', 'MarketingResults'), ...read('marketing.read') } as never,
+  });
+  registry.registerPath({
+    method: 'get',
+    path: `${base}/campaigns/{campaignId}/image`,
+    operationId: 'getMarketingCampaignImage',
+    tags,
+    summary: 'The campaign’s image for the staff preview (marketing.read); private, no-store, nosniff, sandboxed.',
+    security,
+    parameters: params('OrgId', 'LocationId', 'MarketingCampaignId'),
+    responses: {
+      200: file('The image'),
+      ...read('marketing.read'),
+      409: err('Not (yet) clean: ATTACHMENT_SCANNING while it is checked, ATTACHMENT_BLOCKED when refused'),
+    } as never,
+  });
+
+  // The composer's images: the location's widget image store (as gift card images, DR-174 a).
+  registry.registerPath({
+    method: 'get',
+    path: `${base}/images`,
+    operationId: 'listMarketingImages',
+    tags,
+    summary: 'The location’s widget images for the campaign composer (marketing.edit).',
+    security,
+    parameters: params('OrgId', 'LocationId'),
+    responses: { 200: withRequestId('The images', 'WidgetAssetList'), ...read('marketing.edit') } as never,
+  });
+  registry.registerPath({
+    method: 'post',
+    path: `${base}/images`,
+    operationId: 'uploadMarketingImage',
+    tags,
+    summary:
+      'Upload an image for a campaign (marketing.edit), stored as a widget image of the location with the same ' +
+      'rules: JPEG, PNG or WebP of at most 10 MB, metadata removed, quarantined until the malware scan. Audited ' +
+      'widget.image_uploaded.',
+    security,
+    parameters: change,
+    request: { body: { required: true, content: { 'application/octet-stream': binary, ...image } } as never },
+    responses: {
+      201: withRequestId('Uploaded; quarantined until the scan', 'WidgetAssetUploadResult'),
+      200: withRequestId('The location already has this image (duplicate)', 'WidgetAssetUploadResult'),
+      ...read('marketing.edit'),
+      400: err('Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED)'),
+      403: err('FORBIDDEN or CSRF_INVALID'),
+      409: err('IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS'),
+      413: err('Over 10 MB (ATTACHMENT_TOO_LARGE)'),
+      415: err('Not a JPEG, PNG or WebP (WIDGET_IMAGE_TYPE)'),
+      422: err('ATTACHMENT_EMPTY, ATTACHMENT_MALFORMED, WIDGET_IMAGE_LIMIT (200 images)'),
+      503: err('Storage is not configured (ATTACHMENTS_UNAVAILABLE)'),
+    } as never,
+  });
+  registry.registerPath({
+    method: 'get',
+    path: `${base}/images/{assetId}/content`,
+    operationId: 'getMarketingImageContent',
+    tags,
+    summary: 'A clean widget image for the composer (marketing.edit); private, no-store, nosniff, sandboxed.',
+    security,
+    parameters: params('OrgId', 'LocationId', 'WidgetAssetId'),
+    responses: {
+      200: file('The image'),
+      ...read('marketing.edit'),
+      409: err('Not (yet) clean: ATTACHMENT_SCANNING while it is checked, ATTACHMENT_BLOCKED when refused'),
+    } as never,
+  });
+
+  // Settings: as shown at a location, and the organisation's own.
+  registry.registerPath({
+    method: 'get',
+    path: `${base}/settings`,
+    operationId: 'getLocationMarketingSettings',
+    tags,
+    summary:
+      'The organisation’s marketing settings as the composer shows them at this location: the sender with the ' +
+      'location’s name and its warning (marketing.read).',
+    security,
+    parameters: params('OrgId', 'LocationId'),
+    responses: { 200: withRequestId('The settings', 'MarketingSettings'), ...read('marketing.read') } as never,
+  });
+  // FEAT-026 P2 (DR-176): the location's SMS: budget, price, use this month, and the staff member's test number.
+  registry.registerPath({
+    method: 'get',
+    path: `${base}/sms`,
+    operationId: 'getMarketingSms',
+    tags,
+    summary:
+      'The location’s SMS marketing: whether SMS can be sent, the monthly budget (UTC month), the price per ' +
+      'segment, the segments and cost used and reserved this month, the opt-out line per language, and the ' +
+      'signed-in staff member’s own test number, masked (marketing.read).',
+    security,
+    parameters: params('OrgId', 'LocationId'),
+    responses: { 200: withRequestId('The SMS settings', 'MarketingSmsSettings'), ...read('marketing.read') } as never,
+  });
+  registry.registerPath({
+    method: 'put',
+    path: `${base}/sms`,
+    operationId: 'updateMarketingSmsBudget',
+    tags,
+    summary:
+      'Sets the location’s monthly SMS budget in cents (marketing.settings), version-checked (0 for the first ' +
+      'save). 0 = no SMS campaigns. Audited marketing_location_settings.update.',
+    security,
+    parameters: change,
+    request: { body: { required: true, content: json('UpdateMarketingSmsSettingsRequest') } as never },
+    responses: {
+      200: withRequestId('The SMS settings', 'MarketingSmsSettings'),
+      ...write('marketing.settings'),
+    } as never,
+  });
+  registry.registerPath({
+    method: 'put',
+    path: `${base}/sms/test-number`,
+    operationId: 'updateMarketingTestNumber',
+    tags,
+    summary:
+      'Saves (or with null removes) the signed-in staff member’s own mobile number, the only number an SMS ' +
+      'campaign test goes to (marketing.edit). Audited user.mobile_phone.update (masked).',
+    security,
+    parameters: change,
+    request: { body: { required: true, content: json('UpdateMarketingTestNumberRequest') } as never },
+    responses: {
+      200: withRequestId('The SMS settings', 'MarketingSmsSettings'),
+      ...write('marketing.edit'),
+      422: err('VALIDATION_FAILED, MARKETING_MOBILE_INVALID'),
+    } as never,
+  });
+  // Automations (FEAT-026 P3; DR-177).
+  const oneAutomation = params('OrgId', 'LocationId', 'MarketingAutomationKind', 'IdempotencyKey', 'CsrfToken');
+  registry.registerPath({
+    method: 'get',
+    path: `${base}/automations`,
+    operationId: 'listMarketingAutomations',
+    tags,
+    summary:
+      'The location’s automations (win-back, thank-you after the first visit), each with its message, condition, ' +
+      'send window, status and what it sent in the last 30 days; never saved = the defaults, off (marketing.read).',
+    security,
+    parameters: params('OrgId', 'LocationId'),
+    responses: {
+      200: withRequestId('The automations', 'MarketingAutomationList'),
+      ...read('marketing.read'),
+    } as never,
+  });
+  registry.registerPath({
+    method: 'put',
+    path: `${base}/automations/{kind}`,
+    operationId: 'updateMarketingAutomation',
+    tags,
+    summary:
+      'Saves an automation while it is off (marketing.edit), version-checked (0 for the first save): channel, ' +
+      'days (win-back 14–730, thank-you 1–14), the local send window and the message composed like a campaign. ' +
+      'Audited marketingautomation.update (without the text).',
+    security,
+    parameters: oneAutomation,
+    request: { body: { required: true, content: json('UpdateMarketingAutomationRequest') } as never },
+    responses: {
+      200: withRequestId('The automation', 'MarketingAutomation'),
+      ...write('marketing.edit'),
+      409: err(
+        'STALE_VERSION, MARKETING_AUTOMATION_NOT_OFF (switch it off first), MARKETING_SMS_UNAVAILABLE, ' +
+          'IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS',
+      ),
+      422: err('VALIDATION_FAILED, MARKETING_AUTOMATION_DAYS, MARKETING_SMS_TOO_LONG'),
+    } as never,
+  });
+  registry.registerPath({
+    method: 'post',
+    path: `${base}/automations/{kind}/enable`,
+    operationId: 'enableMarketingAutomation',
+    tags,
+    summary:
+      'Switches a saved automation on (marketing.edit at the door): with marketing.send it is on; without it, and ' +
+      'with the organisation’s approval step on, it waits for approval; otherwise 403. It reacts only to what ' +
+      'happens from today on. Audited marketingautomation.enable or marketingautomation.submit.',
+    security,
+    parameters: oneAutomation,
+    request: { body: { required: true, content: json('MarketingVersionRequest') } as never },
+    responses: {
+      200: withRequestId('The automation', 'MarketingAutomation'),
+      ...write('marketing.edit'),
+      403: err('FORBIDDEN (without marketing.edit, or without marketing.send while approval is off), CSRF_INVALID'),
+      409: err(
+        'STALE_VERSION, MARKETING_AUTOMATION_NOT_OFF, MARKETING_AUTOMATION_NOT_SAVED, MARKETING_SMS_UNAVAILABLE, ' +
+          'IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS',
+      ),
+    } as never,
+  });
+  registry.registerPath({
+    method: 'post',
+    path: `${base}/automations/{kind}/approve`,
+    operationId: 'approveMarketingAutomation',
+    tags,
+    summary: 'Approves an automation waiting for approval (marketing.send). Audited marketingautomation.approve.',
+    security,
+    parameters: oneAutomation,
+    request: { body: { required: true, content: json('MarketingVersionRequest') } as never },
+    responses: {
+      200: withRequestId('The automation', 'MarketingAutomation'),
+      ...write('marketing.send'),
+      409: err('STALE_VERSION, MARKETING_NOT_AWAITING_APPROVAL, IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS'),
+    } as never,
+  });
+  registry.registerPath({
+    method: 'post',
+    path: `${base}/automations/{kind}/disable`,
+    operationId: 'disableMarketingAutomation',
+    tags,
+    summary:
+      'Switches an automation off, or withdraws it from approval (marketing.edit): today’s messages not yet ' +
+      'queued are skipped. Audited marketingautomation.disable.',
+    security,
+    parameters: oneAutomation,
+    request: { body: { required: true, content: json('MarketingVersionRequest') } as never },
+    responses: {
+      200: withRequestId('The automation', 'MarketingAutomation'),
+      ...write('marketing.edit'),
+      409: err('STALE_VERSION, MARKETING_AUTOMATION_OFF, IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS'),
+    } as never,
+  });
+  registry.registerPath({
+    method: 'get',
+    path: `${base}/automations/{kind}/preview`,
+    operationId: 'previewMarketingAutomation',
+    tags,
+    summary:
+      'The saved message of one language as a guest would get it — the e-mail (or with ?channel=sms the SMS with ' +
+      'its opt-out line and count) — with the sender warning (marketing.read).',
+    security,
+    parameters: [
+      ...(params('OrgId', 'LocationId', 'MarketingAutomationKind') as unknown as object[]),
+      { name: 'language', in: 'query', required: false, schema: { type: 'string', enum: ['nl', 'en', 'de', 'fr'] } },
+      { name: 'channel', in: 'query', required: false, schema: { type: 'string', enum: ['email', 'sms'] } },
+    ] as never,
+    responses: { 200: withRequestId('The preview', 'MarketingPreview'), ...read('marketing.read') } as never,
+  });
+  registry.registerPath({
+    method: 'get',
+    path: `${base}/automations/{kind}/results`,
+    operationId: 'getMarketingAutomationResults',
+    tags,
+    summary:
+      'Every run of the automation together: sent, delivered, bounced, unsubscribed, clicked, and the reservations ' +
+      'and guests through its button within each run’s attribution window (marketing.read).',
+    security,
+    parameters: params('OrgId', 'LocationId', 'MarketingAutomationKind'),
+    responses: { 200: withRequestId('The results', 'MarketingResults'), ...read('marketing.read') } as never,
+  });
+  const settings = '/orgs/{orgId}/marketing/settings';
+  const orgRead = {
+    401: err('No valid session (UNAUTHENTICATED)'),
+    403: err('In scope, but without marketing.settings (FORBIDDEN)'),
+    404: err('Organisation outside the caller’s scope (NOT_FOUND)'),
+  };
+  const orgWrite = {
+    ...orgRead,
+    400: err('Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED)'),
+    403: err('FORBIDDEN (without marketing.settings), CSRF_INVALID or TRIAL_READ_ONLY'),
+    409: err('STALE_VERSION, IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS'),
+    422: err('VALIDATION_FAILED'),
+  };
+  registry.registerPath({
+    method: 'get',
+    path: settings,
+    operationId: 'getMarketingSettings',
+    tags,
+    summary:
+      'The organisation’s marketing settings (marketing.settings): the sender (default: Guestit’s no-reply ' +
+      'address, “<restaurant> via Guestit”), the own address with its DNS records and status, reply-to, footer ' +
+      'address, quiet hours, frequency cap, attribution window, approval step and soft opt-in. Version 0 = never ' +
+      'saved (the defaults).',
+    security,
+    parameters: params('OrgId'),
+    responses: { 200: withRequestId('The settings', 'MarketingSettings'), ...orgRead } as never,
+  });
+  registry.registerPath({
+    method: 'put',
+    path: settings,
+    operationId: 'updateMarketingSettings',
+    tags,
+    summary:
+      'Saves the settings (marketing.settings), version-checked (0 for the first save). A new or changed own ' +
+      'address starts unverified and is never used as sender until Verify succeeds. Audited ' +
+      'marketingsettings.update (without the addresses).',
+    security,
+    parameters: params('OrgId', 'IdempotencyKey', 'CsrfToken'),
+    request: { body: { required: true, content: json('UpdateMarketingSettingsRequest') } as never },
+    responses: {
+      200: withRequestId('The settings', 'MarketingSettings'),
+      ...orgWrite,
+      422: err('VALIDATION_FAILED, MARKETING_FREEMAIL_ADDRESS, MARKETING_GUESTIT_ADDRESS'),
+    } as never,
+  });
+  registry.registerPath({
+    method: 'post',
+    path: `${settings}/verify`,
+    operationId: 'verifyMarketingSender',
+    tags,
+    summary:
+      'Asks the e-mail adapter whether the own domain’s DNS records are in place (marketing.settings); verified, ' +
+      'pending or failed. Audited marketingsettings.verify.',
+    security,
+    parameters: params('OrgId', 'IdempotencyKey', 'CsrfToken'),
+    request: { body: { required: true, content: json('MarketingVersionRequest') } as never },
+    responses: {
+      200: withRequestId('The settings', 'MarketingSettings'),
+      ...orgWrite,
+      409: err('STALE_VERSION, MARKETING_NO_OWN_ADDRESS, IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS'),
+      503: err('No e-mail provider is configured (MARKETING_VERIFICATION_UNAVAILABLE)'),
+    } as never,
+  });
+
+  // Public: the e-mail's links.
+  const publicTags = ['public'];
+  const limited = { 429: err('RATE_LIMITED (per IP); Retry-After says when to try again') };
+  const unknown = { 404: err('Unknown link (NOT_FOUND)') };
+  registry.registerPath({
+    method: 'get',
+    path: '/public/unsubscribe/{token}',
+    operationId: 'getPublicUnsubscribe',
+    tags: publicTags,
+    summary: 'The unsubscribe page’s state: the restaurant, the language and whether the guest is still subscribed.',
+    parameters: params('MarketingToken'),
+    responses: { 200: withRequestId('The state', 'PublicUnsubscribe'), ...unknown, ...limited } as never,
+  });
+  registry.registerPath({
+    method: 'post',
+    path: '/public/unsubscribe/{token}',
+    operationId: 'publicUnsubscribe',
+    tags: publicTags,
+    summary:
+      'Unsubscribes from the organisation’s marketing e-mail: the page’s button and the mail client’s one-click ' +
+      'POST (RFC 8058, List-Unsubscribe-Post). Records a consent event (marketing, not granted, source ' +
+      'unsubscribe); a repeat records nothing. No session, CSRF token or Idempotency-Key (mail clients send none).',
+    parameters: params('MarketingToken'),
+    responses: { 200: withRequestId('Unsubscribed', 'PublicUnsubscribe'), ...unknown, ...limited } as never,
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/public/marketing/click/{token}',
+    operationId: 'clickPublicCampaign',
+    tags: publicTags,
+    summary:
+      'The campaign button: counts the click once, then redirects (302) to the booking page (or the shop) with ' +
+      '`ref=campaign` and the campaign id.',
+    parameters: params('MarketingToken'),
+    responses: {
+      302: {
+        description: 'To the booking page',
+        headers: {
+          [REQUEST_ID_HEADER]: { $ref: '#/components/headers/RequestId' },
+          Location: { schema: { type: 'string' } },
+        },
+      },
+      ...unknown,
+      ...limited,
+    } as never,
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/public/marketing/campaigns/{campaignId}/image',
+    operationId: 'getPublicCampaignImage',
+    tags: publicTags,
+    summary:
+      'The campaign’s image in the e-mail: the same address for every recipient, so mail providers’ image ' +
+      'proxies can cache it; a cancelled campaign, no image or one not (yet) clean is 404.',
+    parameters: params('MarketingCampaignId'),
+    responses: { 200: file('The image'), ...unknown, ...limited } as never,
   });
 }

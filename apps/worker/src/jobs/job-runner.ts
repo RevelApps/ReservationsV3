@@ -1,5 +1,6 @@
 import { Injectable, type OnApplicationBootstrap, type OnApplicationShutdown } from '@nestjs/common';
 import {
+  encryptionKeyFromEnv,
   autoCheckout,
   createBoss,
   createDatabase,
@@ -8,6 +9,8 @@ import {
   ensureAuditPartitions,
   releaseExpiredHolds,
   checkOutDueReservations,
+  giftCardSweep,
+  giftCardOrderSweep,
   guestRetention,
   guestRetentionFromEnv,
   idempotencyPurgeFromEnv,
@@ -21,10 +24,17 @@ import {
   smtpTransport,
   messagingFromEnv,
   smsTransportFor,
+  smsPriceMillisFromEnv,
   closeSmsUsage,
   dispatchDueNotifications,
   JobQueue,
   NotificationSender,
+  NotificationPlanner,
+  dispatchMarketingCampaigns,
+  marketingFromAddress,
+  sendCampaignBatch,
+  sweepMarketingAutomations,
+  runMarketingAutomations,
   ATTACHMENT_SCAN_RETRY,
   attachmentPurgeFromEnv,
   clamdScanner,
@@ -74,7 +84,9 @@ import { createErrorReporter, createLogger, type Logger } from '@guestit/observa
  * (off unless `on`: only reports; DR-91 d), and for the external restaurant
  * data (block B34; DR-98 d) EXTERNAL_DATA (off unless `on`: the production
  * switch `reservations.external_data`) and EXTERNAL_DATA_PROVIDER
- * (`simulated` outside production only, until DR-02 documents the real API).
+ * (`simulated` outside production only, until DR-02 documents the real API),
+ * and for campaign e-mails (FEAT-026; DR-175) MARKETING_FROM_ADDRESS (default
+ * book@guestit.nl, a no-reply address).
  */
 @Injectable()
 export class JobRunner implements OnApplicationBootstrap, OnApplicationShutdown {
@@ -119,13 +131,26 @@ export class JobRunner implements OnApplicationBootstrap, OnApplicationShutdown 
     const delivery = new EmailDelivery(db, transport, { appBaseUrl: env.APP_BASE_URL, now: () => new Date() });
     // Block B36 (DR-100 a): the simulated SMS provider, refused in production; none = nothing is sent.
     const messaging = messagingFromEnv(env);
+    const smsTransport = smsTransportFor(messaging);
+    // FEAT-026 P2 (DR-176): how a campaign batch counts SMS segments and their cost.
+    const campaignSms = {
+      publicBaseUrl: env.PUBLIC_BOOKING_BASE_URL ?? '',
+      replyCapable: smsTransport.replyCapable,
+      priceMillis: smsPriceMillisFromEnv(env),
+    };
     const notifications = new NotificationSender(db, transport, {
       publicBaseUrl: env.PUBLIC_BOOKING_BASE_URL ?? '',
       now: () => new Date(),
-      sms: smsTransportFor(messaging),
+      sms: smsTransport,
+      // FEAT-025 (DR-168): opens the sealed gift card codes for the voucher e-mail.
+      encryptionKey: encryptionKeyFromEnv(env),
+      // FEAT-026 (DR-175): the default sender of campaign e-mails (book@guestit.nl, no-reply).
+      marketingFromAddress: marketingFromAddress(env),
     });
     const boss = createBoss({ connectionString: env.DATABASE_URL, role: 'consumer' });
     const queue = new JobQueue(boss);
+    // FEAT-026: the campaign batches queue their e-mails through the one planner.
+    const planner = new NotificationPlanner(queue, { sms: messaging.provider !== null });
     const handlers: JobHandlers = {
       emailDeliver: (payload) => delivery.deliver(payload.outboxId),
       auditPartitions: () => ensureAuditPartitions(db, this.logger),
@@ -133,10 +158,21 @@ export class JobRunner implements OnApplicationBootstrap, OnApplicationShutdown 
       guestRetention: () => guestRetention(db, guestRetentionConfig, new Date(), this.logger),
       autoCheckout: () => autoCheckout(db, new Date(), this.logger, checkOutDueReservations),
       holdExpiry: () => releaseExpiredHolds(db, new Date(), this.logger),
+      giftCardSweep: () => giftCardSweep(db, queue, new Date(), this.logger),
+      giftCardOrderSweep: () => giftCardOrderSweep(db, queue, new Date(), this.logger),
       idempotencyPurge: () => purgeIdempotency(db, idempotencyPurgeConfig, new Date(), this.logger),
       notificationSend: (payload, context) =>
         notifications.deliver(context.scope!, payload.notificationId, context.attempt),
       notificationDispatch: () => dispatchDueNotifications(db, queue, new Date(), this.logger),
+      marketingDispatch: () => dispatchMarketingCampaigns(db, queue, new Date(), this.logger),
+      marketingCampaignSend: (payload, context) =>
+        sendCampaignBatch(db, planner, context.scope!, payload.campaignId, new Date(), this.logger, campaignSms),
+      // FEAT-026 P3 (DR-177): the automations create runs that the campaign batch above sends.
+      marketingAutomationSweep: () => sweepMarketingAutomations(db, queue, new Date(), this.logger),
+      marketingAutomationRun: (_payload, context) =>
+        runMarketingAutomations(db, context.scope!, new Date(), this.logger, {
+          smsAvailable: smsTransport.available,
+        }),
       smsUsageClose: () => closeSmsUsage(db, new Date(), this.logger),
       trialLifecycle: () => trialLifecycle(db, queue, trialConfig, new Date(), this.logger, store),
       attachmentScan: (payload, context) => {

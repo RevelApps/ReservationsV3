@@ -4,6 +4,7 @@ import type { Transaction } from 'kysely';
 import type { DB } from '../database/db.generated.ts';
 import type { JobQueue } from '../jobs/queue.ts';
 import { maskEmail, maskPhone } from './render.ts';
+import type { GiftCardTemplate, MarketingTemplate } from './email-design.ts';
 
 /**
  * Notification intents (block B22b; decision B7; DR-74): what a change means
@@ -98,6 +99,10 @@ export function reminderDue(startAt: Date, bookedAt: Date, minDays: number): Dat
 interface Subject {
   reservationId?: string;
   waitlistEntryId?: string;
+  /** FEAT-025: the gift card of a voucher e-mail. */
+  giftCardId?: string;
+  /** FEAT-026: the campaign recipient of a marketing e-mail. */
+  marketingRecipientId?: string;
   language: Locale;
   email: string | null;
   phone: string | null;
@@ -134,6 +139,79 @@ export class NotificationPlanner {
       { toMasked: maskPhone(subject.phone), skip },
     );
     return { notificationId: id, skipped: skip !== null };
+  }
+
+  /**
+   * FEAT-025 (DR-164, DR-168): the voucher e-mail of a gift card, sent at
+   * once by the one sender as notification `gift_card_voucher`, queued in the
+   * caller's transaction (the sale, or "resend"). The row holds the masked
+   * address only; the worker reads the address and opens the sealed code when
+   * it sends. Without an address it is recorded as skipped (`no_address`).
+   */
+  async voucher(
+    trx: Transaction<DB>,
+    scope: IntentScope,
+    subject: { giftCardId: string; language: Locale; email: string | null },
+    now: Date,
+    /** Slice 3 (DR-170): the expiry reminder is the same message with a reminder text. */
+    template: GiftCardTemplate = 'gift_card_voucher',
+  ): Promise<{ notificationId: string; toMasked: string | null; skipped: boolean }> {
+    const toMasked = subject.email ? maskEmail(subject.email) : null;
+    const skip = subject.email ? null : 'no_address';
+    const id = await this.row(
+      trx,
+      scope,
+      { giftCardId: subject.giftCardId, language: subject.language, email: subject.email, phone: null },
+      template,
+      'email',
+      now,
+      now,
+      { toMasked, skip },
+    );
+    return { notificationId: id, toMasked, skipped: skip !== null };
+  }
+
+  /**
+   * FEAT-026 (DR-165, O5): one campaign e-mail (P2: or SMS) on the marketing stream, sent
+   * by the one sender as notification `marketing_campaign`, queued in the
+   * caller's transaction (the campaign's batch, or a test send). The row holds
+   * the masked address only; the sender checks the guest's consent again and
+   * reads the address when it sends. Without an address it is skipped.
+   */
+  async marketing(
+    trx: Transaction<DB>,
+    scope: IntentScope,
+    subject: {
+      marketingRecipientId: string;
+      language: Locale;
+      email: string | null;
+      /** P2: an SMS campaign sends to the phone, with its counted segments. */
+      channel?: 'email' | 'sms';
+      phone?: string | null;
+      segments?: number;
+    },
+    now: Date,
+  ): Promise<{ notificationId: string; toMasked: string | null; skipped: boolean }> {
+    const channel = subject.channel ?? 'email';
+    const address = channel === 'sms' ? (subject.phone ?? null) : subject.email;
+    const toMasked = address ? (channel === 'sms' ? maskPhone(address) : maskEmail(address)) : null;
+    const skip = address ? null : 'no_address';
+    const id = await this.row(
+      trx,
+      scope,
+      {
+        marketingRecipientId: subject.marketingRecipientId,
+        language: subject.language,
+        email: channel === 'email' ? subject.email : null,
+        phone: channel === 'sms' ? address : null,
+      },
+      'marketing_campaign',
+      channel,
+      now,
+      now,
+      { toMasked, skip, segments: channel === 'sms' && !skip ? (subject.segments ?? null) : null },
+    );
+    return { notificationId: id, toMasked, skipped: skip !== null };
   }
 
   async plan(trx: Transaction<DB>, scope: IntentScope, intent: NotificationIntent, now: Date): Promise<void> {
@@ -303,11 +381,11 @@ export class NotificationPlanner {
     trx: Transaction<DB>,
     scope: IntentScope,
     subject: Subject,
-    template: NotificationTemplateKey | 'staff_reply',
+    template: NotificationTemplateKey | 'staff_reply' | GiftCardTemplate | MarketingTemplate,
     channel: 'email' | 'sms',
     dueAt: Date,
     now: Date,
-    outcome: { toMasked: string | null; skip: string | null },
+    outcome: { toMasked: string | null; skip: string | null; segments?: number | null },
   ): Promise<string> {
     const dueNow = dueAt.getTime() <= now.getTime();
     const queued = outcome.skip === null;
@@ -318,12 +396,18 @@ export class NotificationPlanner {
         location_id: scope.locationId,
         reservation_id: subject.reservationId ?? null,
         waitlist_entry_id: subject.waitlistEntryId ?? null,
+        gift_card_id: subject.giftCardId ?? null,
+        marketing_recipient_id: subject.marketingRecipientId ?? null,
+        // O5 (DR-165): a campaign e-mail goes on the marketing stream, everything else on the transactional one.
+        stream: template === 'marketing_campaign' ? 'marketing' : 'transactional',
         channel,
         template,
         language: subject.language,
         to_masked: outcome.toMasked,
         status: queued ? 'queued' : 'skipped',
         skip_reason: outcome.skip,
+        // FEAT-026 P2: a campaign SMS counts its segments when queued (the budget); the sender sets the final count.
+        segments: outcome.segments ?? null,
         due_at: dueAt,
         enqueued_at: queued && dueNow ? now : null,
         created_at: now,

@@ -171,6 +171,7 @@
       "results": "{count, plural, one {# page trouvée} other {# pages trouvées}}"
     },
     "nav": {
+      "giftCards": "Bons cadeaux",
       "pages": "Menu des pages",
       "management": "Réglages",
       "reportsModule": "Rapports",
@@ -193,7 +194,9 @@
       "today": "Aujourd’hui",
       "messages": "Messages",
       "guests": "Clients",
-      "waitingCount": "{count, plural, one {# client attend} other {# clients attendent}}"
+      "waitingCount": "{count, plural, one {# client attend} other {# clients attendent}}",
+      "marketing": "Marketing",
+      "campaigns": "Campagnes"
     },
     "location": {
       "label": "Établissement",
@@ -1040,6 +1043,7 @@
       "start": "Pour commencer"
     },
     "nav": {
+      "gcards": "Bons cadeaux & formules",
       "general": "Informations du restaurant",
       "hours": "Horaires d'ouverture",
       "avail": "Réservabilité",
@@ -1066,9 +1070,11 @@
       "setup": "Étapes de configuration",
       "intg": "Intégrations",
       "more": "Plus avec Guestit",
-      "reviews": "Avis"
+      "reviews": "Avis",
+      "mkt": "Expéditeur marketing"
     },
     "sub": {
+      "gcards": "Ce que vous vendez : montants, formules, validité et présentation.",
       "general": "Informations, liste d'attente, clients sans réservation et argent.",
       "avail": "Quand les clients peuvent réserver et annuler en ligne.",
       "stay": "Combien de temps une table est occupée.",
@@ -1083,7 +1089,8 @@
       "google": "Réservations via Google Recherche et Maps.",
       "pos": "Clients sans réservation depuis votre caisse.",
       "staff": "Qui travaille ici, avec fonction et droits.",
-      "wed": "Ajustez votre design. Voyez tout de suite ce que voit votre client."
+      "wed": "Ajustez votre design. Voyez tout de suite ce que voit votre client.",
+      "mkt": "De qui viennent les e-mails de campagne, où vont les réponses, heures calmes et fréquence d’envoi par client."
     },
     "inherit": {
       "own": "Valeur propre",
@@ -2851,7 +2858,9 @@
         "service": "Pendant le service",
         "guests": "Clients",
         "setup": "Configuration",
-        "management": "Gestion"
+        "management": "Gestion",
+        "giftcards": "Bons cadeaux",
+        "marketing": "Marketing"
       },
       "roles": {
         "floor_staff": "Personnel de salle",
@@ -2953,6 +2962,38 @@
         "user_manage": {
           "name": "Gérer le personnel",
           "hint": "Inviter des collègues et changer les fonctions et les droits."
+        },
+        "giftcard_read": {
+          "name": "Voir les bons cadeaux",
+          "hint": "Les bons et formules vendus, leur solde et leur historique."
+        },
+        "giftcard_sell": {
+          "name": "Vendre des bons cadeaux",
+          "hint": "Vendre un bon ou une formule au comptoir."
+        },
+        "giftcard_redeem": {
+          "name": "Utiliser des bons cadeaux",
+          "hint": "Débiter un montant ou utiliser une formule, et l’annuler le jour même."
+        },
+        "giftcard_adjust": {
+          "name": "Corriger des bons cadeaux",
+          "hint": "Prolonger ou annuler un bon."
+        },
+        "giftcard_manage": {
+          "name": "Configurer les bons cadeaux",
+          "hint": "Choisir les bons et formules que vous vendez."
+        },
+        "marketing_read": {
+          "name": "Voir les campagnes",
+          "hint": "Consulter les campagnes, les audiences et les résultats."
+        },
+        "marketing_edit": {
+          "name": "Créer des campagnes",
+          "hint": "Rédiger des campagnes et des audiences et envoyer un test."
+        },
+        "marketing_send": {
+          "name": "Envoyer des campagnes",
+          "hint": "Envoyer, planifier, approuver ou arrêter une campagne."
         }
       },
       "add": "Collaborateur",
@@ -4265,6 +4306,53 @@
     }
   },
   "pub": {
+    "voucher": {
+      "image": "Image du bon de {restaurant}",
+      "documentTitle": "Votre bon cadeau",
+      "loading": "Chargement de votre bon…",
+      "invalid": {
+        "title": "Nous ne connaissons pas ce bon",
+        "body": "Le lien n'est pas (ou plus) valable. Contactez le restaurant si vous pensez que c'est une erreur."
+      },
+      "title": "Votre bon cadeau de {restaurant}",
+      "sub": "Présentez ce code lors de votre visite.",
+      "giftCard": "Bon cadeau",
+      "package": "Formule",
+      "guests": "{count, plural, one {Pour # personne} other {Pour # personnes}}",
+      "of": "Reste sur {amount}",
+      "for": "Pour {name}",
+      "status": "Statut",
+      "statuses": {
+        "active": "Valable",
+        "used": "Utilisé",
+        "expired": "Expiré",
+        "cancelled": "Plus valable"
+      },
+      "until": "Valable jusqu'au",
+      "qr": "Code QR de votre bon",
+      "show": "Présentez ce code QR ou le code de votre e-mail lors de votre visite.",
+      "book": "Réserver",
+      "bookHint": "Saisissez le code de votre formule lors de la réservation.",
+      "notUsable": {
+        "used": "Ce bon a été entièrement utilisé.",
+        "expired": "Ce bon a expiré.",
+        "cancelled": "Ce bon n'est plus valable."
+      }
+    },
+    "giftCard": {
+      "open": "J'ai un bon cadeau ou une formule",
+      "label": "Code de votre bon cadeau ou de votre formule",
+      "hint": "Seize caractères, comme sur votre bon. Tirets et espaces acceptés.",
+      "preview": "L'aperçu ne vérifie aucun code.",
+      "apply": "Appliquer",
+      "unknown": "Nous ne connaissons pas ce code, ou il ne peut plus être utilisé. Vérifiez les caractères.",
+      "tooMany": "Trop d'essais. Patientez un instant puis réessayez.",
+      "package": "{count, plural, one {Formule : {name} pour # personne.} other {Formule : {name} pour # personnes.}}",
+      "packageUntil": "Réservable jusqu'au {date} inclus.",
+      "giftCard": "Bon cadeau avec un solde de {amount}.",
+      "giftCardNoted": "Nous prévenons le restaurant que vous l'apportez ; vous l'utilisez lors de votre visite.",
+      "remove": "Retirer"
+    },
     "documentTitle": "Réservez votre table · {name}",
     "loading": "Chargement de la page de réservation…",
     "loadFailed": "La page de réservation n’a pas pu être chargée.",
@@ -4357,6 +4445,7 @@
       "invalidPhone": "Saisissez un numéro de téléphone valide.",
       "fixFields": "Veuillez vérifier les champs signalés.",
       "errors": {
+        "GIFT_CARD_NOT_FOUND": "Ce code ne peut pas (ou plus) être utilisé. Rien n'a été réservé ; retirez le code ou essayez-en un autre.",
         "DUPLICATE_RESERVATION": "Vous avez déjà une réservation à cet horaire.",
         "RATE_LIMITED": "Trop de tentatives. Veuillez réessayer plus tard.",
         "NETWORK": "Pas de connexion. Vérifiez votre connexion internet et réessayez.",
@@ -4501,7 +4590,131 @@
       }
     },
     "continue": "Continuer",
-    "poweredBy": "propulsé par"
+    "poweredBy": "propulsé par",
+    "shop": {
+      "documentTitle": "Bons cadeaux · {name}",
+      "loading": "Chargement de la boutique…",
+      "title": "Bons cadeaux de {name}",
+      "sub": "Choisissez un bon cadeau ou une formule. Vous payez en ligne et le bon arrive par e-mail.",
+      "simulated": "Environnement de test — aucun paiement réel n’est effectué.",
+      "closed": {
+        "title": "La boutique n’est pas disponible pour le moment",
+        "body": "{name} ne vend pas de bons cadeaux en ligne pour le moment.",
+        "book": "Vers la page de réservation"
+      },
+      "products": "Que souhaitez-vous offrir ?",
+      "giftCard": "Bon cadeau",
+      "package": "Formule",
+      "validity": "{count, plural, one {Valable # mois} other {Valable # mois}}",
+      "from": "À partir de {amount}",
+      "packageLine": "{count, plural, one {{price} pour # personne} other {{price} pour # personnes}}",
+      "shared": "Valable dans tous les établissements",
+      "productRequired": "Choisissez un bon cadeau ou une formule.",
+      "amount": "Montant",
+      "other": "Autre montant",
+      "otherLabel": "Votre montant",
+      "otherHint": "Entre {min} et {max}.",
+      "amountRequired": "Choisissez un montant.",
+      "amountRange": "Choisissez un montant entre {min} et {max}.",
+      "details": "Vos coordonnées",
+      "buyerName": "Votre nom",
+      "buyerEmail": "Votre adresse e-mail",
+      "buyerEmailHint": "Le bon est envoyé à cette adresse.",
+      "recipient": "Pour qui (facultatif)",
+      "message": "Message personnel (facultatif)",
+      "messageHint": "Imprimé sur le bon. 500 caractères au plus.",
+      "language": "Langue du bon",
+      "total": "À payer",
+      "terms": "J’accepte les conditions ci-dessus.",
+      "termsRequired": "Acceptez les conditions pour payer.",
+      "mailNote": "Après le paiement, nous envoyons le bon par e-mail.",
+      "pay": "Payer",
+      "busy": "Un instant…",
+      "errors": {
+        "GIFT_CARD_SHOP_CLOSED": "La boutique vient de fermer. Rien n’a été payé.",
+        "GIFT_CARD_AMOUNT_NOT_OFFERED": "Ce montant n’est pas (ou plus) proposé. Choisissez un autre montant.",
+        "GIFT_CARD_PRODUCT_INACTIVE": "Ce produit n’est plus vendu. Choisissez-en un autre.",
+        "GIFT_CARD_MESSAGE_OFF": "Ce produit n’accepte pas de message personnel.",
+        "NOT_FOUND": "Ce produit n’est pas vendu ici. Rechargez la page et choisissez à nouveau.",
+        "PAYMENT_PROVIDER_UNAVAILABLE": "La page de paiement n’a pas pu s’ouvrir. Rien n’a été payé ; réessayez plus tard.",
+        "RATE_LIMITED": "Trop de tentatives. Patientez un instant puis réessayez.",
+        "NETWORK": "Pas de connexion. Vérifiez votre connexion internet et réessayez.",
+        "failed": "Cela n’a pas fonctionné. Veuillez réessayer.",
+        "fixFields": "Vérifiez les champs signalés."
+      },
+      "order": {
+        "documentTitle": "Votre commande",
+        "loading": "Chargement de votre commande…",
+        "notFound": {
+          "title": "Nous ne connaissons pas cette commande",
+          "body": "Le lien n’est pas (ou plus) valable. Contactez le restaurant si vous pensez que c’est une erreur."
+        },
+        "status": {
+          "open": {
+            "title": "Nous attendons votre paiement",
+            "body": "Vous venez de payer ? Le paiement peut mettre un moment à arriver. Cette page se met à jour toute seule."
+          },
+          "paid": {
+            "title": "Paiement reçu",
+            "body": "Nous envoyons votre bon à {email}."
+          },
+          "issued": {
+            "title": "Votre bon a été envoyé",
+            "body": "Nous avons envoyé le bon à {email}. Rien reçu ? Regardez aussi dans vos courriers indésirables."
+          },
+          "cancelled": {
+            "title": "Commande annulée",
+            "body": "Cette commande a été annulée."
+          },
+          "expired": {
+            "title": "Commande expirée",
+            "body": "Le paiement n’a pas été terminé à temps. Aucun bon n’a été envoyé."
+          },
+          "failed": {
+            "title": "Paiement échoué",
+            "body": "Le paiement n’a pas abouti. Aucun bon n’a été envoyé."
+          }
+        },
+        "slow": "Cela prend plus de temps que prévu. Vous recevrez le bon par e-mail dès que le paiement sera confirmé.",
+        "check": "Vérifier à nouveau",
+        "retry": "Réessayer",
+        "product": "Commande",
+        "amount": "Montant",
+        "recipient": "Pour",
+        "simulate": {
+          "title": "Paiement de test",
+          "body": "Ceci est un environnement de test : aucun paiement réel n’est effectué. Choisissez ce qui arrive au paiement.",
+          "paid": "Paiement réussi",
+          "cancel": "Annuler le paiement",
+          "failed": "Cela n’a pas fonctionné. Veuillez réessayer."
+        }
+      }
+    },
+    "unsubscribe": {
+      "documentTitle": "Désinscription",
+      "working": "Désinscription en cours…",
+      "title": "Vous êtes désinscrit",
+      "body": "Vous ne recevrez plus d’actualités ni d’offres par e-mail de {restaurant}.",
+      "bookings": "Les e-mails concernant vos propres réservations continuent.",
+      "again": "Vous changez d’avis ? Dites-le à {restaurant} lors de votre prochaine visite.",
+      "invalid": {
+        "title": "Ce lien ne fonctionne pas",
+        "body": "Le lien de désinscription est inconnu ou incomplet. Utilisez le lien du dernier e-mail."
+      },
+      "loading": "Chargement…",
+      "confirm": {
+        "title": "Se désinscrire des nouvelles et des offres",
+        "body": "Vous ne souhaitez plus recevoir les nouvelles et les offres de {restaurant} ? Confirmez ci-dessous.",
+        "address": "Il s’agit de {address}.",
+        "button": "Confirmer la désinscription"
+      },
+      "sms": {
+        "body": "Vous ne recevrez plus d’actualités ni d’offres par SMS de {restaurant}.",
+        "confirmTitle": "Se désinscrire des SMS",
+        "confirmBody": "Vous ne voulez plus d’actualités ni d’offres par SMS de {restaurant} ? Confirmez ci-dessous.",
+        "bookings": "Les SMS concernant vos propres réservations continuent d’arriver."
+      }
+    }
   },
   "admin": {
     "title": "Guestit Admin",
@@ -4513,7 +4726,8 @@
       "support": "Accès support",
       "workspace": "Vers l’espace de travail",
       "sms": "Utilisation des SMS",
-      "imports": "Import IA"
+      "imports": "Import IA",
+      "payments": "Paiements"
     },
     "orgs": {
       "title": "Organisations",
@@ -4714,6 +4928,26 @@
         "POS_CONNECTION_REMOVED": "Cette connexion a déjà été supprimée."
       }
     },
+    "payments": {
+      "title": "Paiements",
+      "sub": "Le point de vente PAY. (code SL) de chaque établissement : c’est là qu’arrive l’argent de la boutique en ligne.",
+      "unconfirmed": "Pas encore confirmé par PAY. : si le jeton partenaire peut créer des commandes sur le point de vente d’un sous-marchand. Sans code SL propre, un établissement utilise le point de vente par défaut.",
+      "noAccess": "Vous n’avez pas accès aux réglages de paiement.",
+      "salesLocation": "Point de vente PAY.",
+      "salesLocationMeta": "Chaque modification demande votre mot de passe et est enregistrée.",
+      "providerPaynl": "Prestataire de paiement : PAY.",
+      "providerSimulated": "Prestataire de paiement : prestataire de test (ne prélève jamais d’argent)",
+      "providerNone": "Aucun prestataire de paiement n’est configuré.",
+      "defaultSet": "Sans code propre, cet établissement utilise le point de vente par défaut.",
+      "defaultNone": "Il n’y a pas de point de vente par défaut : sans code propre, cet établissement ne peut pas vendre en ligne.",
+      "testMode": "Le mode test de PAY. est activé : aucun argent réel n’est prélevé.",
+      "code": "Code SL",
+      "codeInvalid": "Utilisez la forme SL-1234-5678.",
+      "clear": "Supprimer le code propre",
+      "save": "Enregistrer",
+      "saved": "Le point de vente a été enregistré.",
+      "stale": "Quelqu’un d’autre vient de modifier ceci. Rechargez et réessayez."
+    },
     "trial": {
       "title": "Périodes d'essai",
       "column": "Essai",
@@ -4776,7 +5010,9 @@
       "empty": "Aucune utilisation de SMS ce mois-ci.",
       "noAccess": "Vous n'avez pas accès à l'utilisation des SMS.",
       "openNote": "Ce mois est encore ouvert : les déclarations tardives du fournisseur y sont encore comptées.",
-      "closedNote": "Ce mois a été clôturé le {at}. Les déclarations tardives comptent dans le mois en cours."
+      "closedNote": "Ce mois a été clôturé le {at}. Les déclarations tardives comptent dans le mois en cours.",
+      "marketing": "Dont campagnes",
+      "marketingLine": "{messages} SMS · {segments} segments"
     },
     "imports": {
       "title": "Import IA",
@@ -5152,6 +5388,53 @@
       "arrivedGuests": "Clients venus",
       "expectedGuests": "Clients attendus",
       "file": "rapport"
+    },
+    "gc": {
+      "title": "Bons cadeaux et formules",
+      "sub": "Vendus, utilisés, expirés et ce qui reste dû. Les ventes, expirations et annulations comptent pour l’établissement qui a vendu le bon, les utilisations pour l’établissement où elles ont eu lieu.",
+      "figures": "Chiffres des bons cadeaux",
+      "tile": {
+        "sold": "Vendus",
+        "redeemed": "Utilisés",
+        "expired": "Expirés",
+        "outstanding": "Encore dû"
+      },
+      "soldDetail": "{cards, plural, one {# bon cadeau} other {# bons cadeaux}} · {packages, plural, one {# formule} other {# formules}}",
+      "redeemedDetail": "après annulations d’utilisation",
+      "redeemedReversed": "{amount} annulés",
+      "expiredDetail": "passés en perte après la validité",
+      "cancelledDetail": "plus {amount} annulés",
+      "outstandingDetail": "solde des bons valides à la fin de la période",
+      "liabilityTitle": "Engagement en cours",
+      "line": {
+        "issued": "Émis",
+        "redeemed": "Utilisés",
+        "reversed": "Utilisations annulées",
+        "expired": "Expirés",
+        "cancelled": "Annulés",
+        "outstanding": "Encore dû au {date}"
+      },
+      "locationsTitle": "Bons par établissement",
+      "productsTitle": "Par produit",
+      "monthsTitle": "Par mois",
+      "col": {
+        "product": "Produit",
+        "count": "Nombre",
+        "sold": "Vendus",
+        "redeemed": "Utilisés",
+        "expired": "Expirés",
+        "outstanding": "Dû",
+        "month": "Mois"
+      },
+      "shared": "tous les établissements",
+      "packages": "Formules réservées en ligne : {booked} · utilisées : {redeemed}",
+      "vat": "La TVA n’est pas calculée ici. Une carte cadeau est un moyen de paiement : pas de TVA à la vente ; la TVA s’applique au chiffre d’affaires normal lors de son utilisation. Pour les formules, demandez à votre comptable.",
+      "csv": {
+        "currency": "Devise",
+        "soldCards": "Bons cadeaux vendus",
+        "soldPackages": "Formules vendues",
+        "file": "bons-cadeaux"
+      }
     }
   },
   "predict": {
@@ -5474,10 +5757,10 @@
       "sizeTitle": "Réservations par taille de groupe",
       "sizeAverage": "En moyenne {average} clients par réservation.",
       "size": {
+        "7": "7 personnes ou plus",
         "1-2": "1–2 personnes",
         "3-4": "3–4 personnes",
-        "5-6": "5–6 personnes",
-        "7": "7 personnes ou plus"
+        "5-6": "5–6 personnes"
       },
       "status": "Réservations par statut"
     },
@@ -5762,5 +6045,724 @@
     "added": "Accord enregistré.",
     "registered": "Enregistré : {label}.",
     "removed": "Accord supprimé."
+  },
+  "gc": {
+    "title": "Bons cadeaux",
+    "sub": "Bons vendus, ce qui reste ouvert et ce qui a été utilisé.",
+    "kind": {
+      "gift_card": "Bon cadeau",
+      "package": "Formule"
+    },
+    "status": {
+      "active": "Valable",
+      "used": "Utilisé",
+      "expired": "Expiré",
+      "cancelled": "Annulé"
+    },
+    "payment": {
+      "till": "Caisse",
+      "card": "Carte",
+      "cash": "Espèces",
+      "invoice": "Facture",
+      "other": "Autre",
+      "online": "Payé en ligne"
+    },
+    "totals": {
+      "sold": "Vendu ce mois-ci",
+      "redeemed": "Utilisé ce mois-ci",
+      "outstanding": "Encore ouvert",
+      "outstandingHint": "Solde de tous les bons valables."
+    },
+    "search": {
+      "label": "Trouver un bon",
+      "placeholder": "4 derniers caractères ou un nom"
+    },
+    "tabs": {
+      "label": "Type",
+      "gift_card": "Bons cadeaux",
+      "package": "Formules"
+    },
+    "filter": {
+      "label": "Statut",
+      "all": "Tous",
+      "product": "Produit",
+      "allProducts": "Tous les produits"
+    },
+    "col": {
+      "card": "Bon",
+      "buyer": "Acheteur",
+      "balance": "Solde",
+      "expires": "Valable jusqu'au",
+      "status": "Statut"
+    },
+    "empty": {
+      "title": "Aucun bon vendu",
+      "body": "Vendez votre premier bon au comptoir avec Vendre un bon.",
+      "searchTitle": "Aucun bon trouvé",
+      "searchBody": "Cherchez les quatre derniers caractères du code, ou le nom de l'acheteur ou du bénéficiaire."
+    },
+    "for": "Pour {name}",
+    "of": "sur {amount}",
+    "more": "Plus de bons",
+    "detail": {
+      "label": "Bon",
+      "balance": "Solde",
+      "package": "Formule",
+      "guests": "{count, plural, one {Pour # personne} other {Pour # personnes}}",
+      "expires": "Valable jusqu'au",
+      "buyer": "Acheteur",
+      "recipient": "Bénéficiaire",
+      "message": "Message",
+      "sold": "Vendu",
+      "soldLine": "{date} · {method}",
+      "pdf": "Télécharger le PDF",
+      "resend": "Renvoyer",
+      "resent": "Le bon a été renvoyé à {to}."
+    },
+    "redeem": {
+      "open": "Utiliser",
+      "title": "Utiliser un bon",
+      "sub": "Scannez ou saisissez le code. Vous voyez aussitôt le solde et ce qui peut être utilisé.",
+      "code": "Code",
+      "codeHint": "Seize caractères ; tirets et espaces acceptés. Un lecteur peut aussi saisir le lien du QR code.",
+      "find": "Trouver le bon",
+      "scan": "Scanner le QR",
+      "cameraView": "Image de la caméra pour le QR code du bon",
+      "cameraStarting": "Démarrage de la caméra…",
+      "cameraActive": "Caméra active. Présentez le QR code du bon devant la caméra.",
+      "cameraStop": "Arrêter la caméra",
+      "notVoucherQr": "Ce n’est pas le QR code d’un de nos bons. Essayez le QR code imprimé sur le bon.",
+      "qrUnknown": "Ce bon n’est pas connu ici.",
+      "camera": {
+        "noCamera": "Aucune caméra trouvée. Saisissez le code ou utilisez un lecteur.",
+        "denied": "La caméra ne peut pas être utilisée. Autorisez-la dans le navigateur, ou saisissez le code.",
+        "failed": "La caméra n’a pas pu démarrer. Saisissez le code ou réessayez."
+      },
+      "section": "Utiliser",
+      "amount": "Montant utilisé par le client",
+      "amountHint": "Au plus le solde : {balance}.",
+      "tooMuch": "C'est plus que le solde de {balance}.",
+      "packageHint": "{count, plural, one {La formule pour # personne est utilisée en entier.} other {La formule pour # personnes est utilisée en entier.}}",
+      "submit": "Utiliser",
+      "submitPackage": "Utiliser la formule",
+      "done": "{amount} utilisés. Il reste {left}.",
+      "donePackage": "La formule a été utilisée."
+    },
+    "claims": {
+      "title": "Réservations",
+      "sub": "Une formule réservée via la page de réservation, ou un bon qu'un client apporte.",
+      "status": {
+        "reserved": "Réservée pour une réservation",
+        "redeemed": "Utilisée avec une réservation",
+        "released": "Libérée",
+        "noted": "Noté sur une réservation"
+      },
+      "since": "Depuis le {at}",
+      "release": "Libérer",
+      "released": "La formule a été libérée et peut être réservée à nouveau."
+    },
+    "entries": {
+      "title": "Historique",
+      "kind": {
+        "issue": "Vendu",
+        "redeem": "Utilisé",
+        "reverse": "Annulé (correction)",
+        "extend": "Prolongé",
+        "expire": "Expiré",
+        "cancel": "Annulé"
+      },
+      "undone": "annulé",
+      "system": "automatique",
+      "until": "jusqu'au {date}",
+      "undo": "Annuler",
+      "reason": "Motif",
+      "confirmUndo": "Annuler l'utilisation",
+      "reversed": "L'utilisation a été annulée."
+    },
+    "adjust": {
+      "title": "Corriger",
+      "extend": "Prolonger jusqu'au",
+      "extendSubmit": "Prolonger",
+      "extendHint": "Choisissez une date après le dernier jour actuel.",
+      "extended": "Le bon a été prolongé.",
+      "cancel": "Annuler",
+      "cancelReason": "Motif",
+      "cancelSubmit": "Annuler le bon",
+      "cancelHint": "Le solde est perdu et le code ne fonctionne plus. Cette action est définitive.",
+      "cancelled": "Le bon a été annulé."
+    },
+    "sell": {
+      "open": "Vendre un bon",
+      "title": "Vendre un bon",
+      "sub": "Vendez un bon au comptoir. Le client le reçoit par e-mail ou imprimé.",
+      "what": "Que vendez-vous ?",
+      "product": "Produit",
+      "amount": "Montant",
+      "free": "Autre montant",
+      "freeHint": "Entre {min} et {max}.",
+      "packageLine": "{count, plural, one {{price} pour # personne.} other {{price} pour # personnes.}}",
+      "buyer": "Acheteur",
+      "buyerName": "Nom de l'acheteur",
+      "buyerEmail": "Adresse e-mail de l'acheteur",
+      "buyerEmailHint": "Le bon est envoyé à cette adresse. Laissez vide pour seulement l'imprimer.",
+      "recipient": "Pour qui (facultatif)",
+      "message": "Message (facultatif)",
+      "language": "Langue du bon",
+      "languageDefault": "Langue par défaut de l'établissement",
+      "paid": "Payé par",
+      "paidSub": "Une simple note : Guestit ne prend aucun paiement.",
+      "submit": "Vendre",
+      "noProducts": "Rien à vendre pour l'instant",
+      "noProductsBody": "Créez d'abord un bon cadeau ou une formule dans Paramètres › Bons cadeaux & formules."
+    },
+    "sold": {
+      "title": "Bon de {amount} vendu.",
+      "mailed": "Le bon est en route vers {email}.",
+      "noMail": "Aucun e-mail n'a été envoyé ; téléchargez le PDF pour l'imprimer.",
+      "code": "Code",
+      "codeOnce": "Vous ne voyez ce code que maintenant. Il figure aussi sur le bon et dans l'e-mail.",
+      "codeShown": "Cette vente avait déjà été faite ; le code a été affiché à ce moment-là.",
+      "open": "Ouvrir le bon",
+      "done": "Terminé"
+    },
+    "line": {
+      "package": "Formule",
+      "giftCard": "Bon cadeau",
+      "state": "État",
+      "status": {
+        "reserved": "Réservée",
+        "redeemed": "Utilisée",
+        "released": "Libérée",
+        "noted": "Le client vient avec un bon cadeau"
+      },
+      "redeem": "Utiliser"
+    },
+    "products": {
+      "design": "Présentation du bon",
+      "designHint": "L’aspect du bon sur la page du bon et dans l’e-mail. Le PDF ne reprend que la couleur.",
+      "colourWidget": "Utiliser la couleur du widget de réservation",
+      "colourWidgetHint": "Désactivé : choisissez une couleur propre au bon.",
+      "colour": "Couleur du bon",
+      "image": "Image",
+      "imageChoose": "Ou choisissez une image de votre widget de réservation",
+      "imagePick": "Choisir l’image {n}",
+      "message": "Autoriser un message personnel",
+      "messageHint": "Désactivé : aucun message ne peut être ajouté lors de la vente.",
+      "guide": "Chaque produit a sa propre validité. Archivez un produit que vous ne vendez plus : les bons vendus restent valables.",
+      "addGiftCard": "Ajouter un bon cadeau",
+      "addPackage": "Ajouter une formule",
+      "newGiftCard": "Nouveau bon cadeau",
+      "newPackage": "Nouvelle formule",
+      "col": {
+        "name": "Nom",
+        "price": "Montants ou prix",
+        "validity": "Validité",
+        "status": "Statut"
+      },
+      "none": "Aucun produit",
+      "noneBody": "Ajoutez un bon cadeau à montants fixes ou une formule.",
+      "shared": "du siège",
+      "sharedHint": "Le siège a créé ce produit ; il vaut dans chaque établissement. Modifiez-le là-bas.",
+      "freeRange": "{min}–{max}",
+      "months": "{count, plural, one {# mois} other {# mois}}",
+      "active": "En vente",
+      "inactive": "Archivé",
+      "name": "Nom",
+      "description": "Description",
+      "amounts": "Montants",
+      "fixed": "Montants fixes",
+      "fixedHint": "Séparez les montants par un point-virgule, par exemple 25; 50; 75. Au plus {count}.",
+      "free": "Montant libre",
+      "freeHint": "L'acheteur choisit un montant entre un minimum et un maximum.",
+      "min": "Minimum",
+      "max": "Maximum",
+      "package": "Formule",
+      "price": "Prix",
+      "guests": "Personnes",
+      "includes": "Ce qui est compris",
+      "type": "Type de réservation",
+      "typeNone": "Aucun",
+      "typeHint": "Une réservation de la formule via la page de réservation reçoit ce type.",
+      "validity": "Validité",
+      "validityMonths": "Valable (mois)",
+      "validityHint": "Vous la choisissez vous-même ; il n'y a pas de valeur par défaut.",
+      "reminder": "Rappel avant l'expiration",
+      "reminderHint": "L'acheteur reçoit un e-mail avec le solde 30 jours avant le dernier jour.",
+      "onSale": "En vente",
+      "onSaleHint": "Désactivé : plus en vente. Les bons vendus restent valables.",
+      "save": "Enregistrer",
+      "saved": "{name} a été enregistré.",
+      "archive": "Archiver",
+      "archived": "{name} a été archivé."
+    },
+    "hq": {
+      "noImage": "Un produit pour tous les établissements n’a pas d’image : les images appartiennent à un établissement. Une couleur propre est possible.",
+      "title": "Bons cadeaux & formules pour tous les établissements",
+      "sub": "Des bons et des formules valables dans chaque établissement. Chaque établissement les vend et les encaisse ; seul le siège les modifie.",
+      "editorHint": "Valable dans chaque établissement de l'organisation.",
+      "noType": "Une formule pour tous les établissements n'a pas de type de réservation : les types appartiennent à un établissement.",
+      "linkType": "Les établissements peuvent associer leur propre type de réservation",
+      "linkTypeHint": "Chaque établissement choisit alors l’un de ses propres types de réservation, pour que les clients qui réservent avec le code voient les bons horaires. Désactivé : la formule réserve une table normale."
+    },
+    "errors": {
+      "GIFT_CARD_MESSAGE_OFF": "Ce produit n’accepte pas de message personnel.",
+      "GIFT_CARD_SHARED_NO_IMAGE": "Un produit pour tous les établissements ne peut pas avoir d’image.",
+      "WIDGET_IMAGE_UNKNOWN": "Cette image n’appartient pas à cet établissement ou a été refusée par le contrôle antivirus. Choisissez-en une autre.",
+      "GIFT_CARD_NOT_FOUND": "Ce code n'est pas connu ici. Vérifiez les caractères.",
+      "GIFT_CARD_NOT_ACTIVE": "Ce bon n'est plus valable.",
+      "GIFT_CARD_EXPIRED": "Ce bon a expiré.",
+      "GIFT_CARD_BALANCE_TOO_LOW": "Le solde est inférieur à ce montant.",
+      "GIFT_CARD_PACKAGE_WHOLE": "Une formule s'utilise en entier.",
+      "GIFT_CARD_ENTRY_NOT_REVERSIBLE": "Cette utilisation ne peut plus être annulée. Après le jour même, le droit Corriger les bons cadeaux est nécessaire.",
+      "GIFT_CARD_NOT_EXTENDABLE": "Ce bon ne peut pas être prolongé.",
+      "GIFT_CARD_EXPIRY_NOT_LATER": "Choisissez une date après le dernier jour actuel.",
+      "GIFT_CARD_CLAIM_NOT_RESERVED": "Cette formule a déjà été utilisée ou libérée.",
+      "GIFT_CARD_PRODUCT_INACTIVE": "Ce produit n'est plus vendu.",
+      "GIFT_CARD_AMOUNT_NOT_OFFERED": "Ce produit ne propose pas ce montant.",
+      "GIFT_CARD_OTHER_LOCATION": "Ce bon appartient à un autre établissement.",
+      "GIFT_CARD_NO_EMAIL": "Ce bon n'a pas d'adresse e-mail.",
+      "GIFT_CARD_KIND_FIXED": "Un bon cadeau ne peut pas devenir une formule, ni l'inverse.",
+      "GIFT_CARD_PRODUCT_LIMIT": "Vous avez atteint le nombre maximal de produits.",
+      "GIFT_CARD_SHARED_NO_TYPE": "Une formule pour tous les établissements ne peut pas avoir de type de réservation.",
+      "GIFT_CARD_NOT_ONLINE": "Ce bon n’a pas été acheté en ligne, ou il a été vendu dans un autre établissement. Il ne peut pas être remboursé ici.",
+      "GIFT_CARD_REFUND_USED": "Ce bon a déjà été utilisé ou est réservé pour une réservation. Il ne peut plus être remboursé.",
+      "GIFT_CARD_REFUND_PERIOD_OVER": "Le délai de rétractation après l’achat est écoulé. Le remboursement via Guestit n’est plus possible.",
+      "GIFT_CARD_REFUND_UNAVAILABLE": "Le prestataire de paiement ne peut pas rembourser automatiquement. Remboursez le montant dans l’espace d’administration de PAY., puis annulez le bon ci-dessous.",
+      "GIFT_CARD_REFUND_RETRY_LATER": "PAY. demande d’attendre un peu avant ce remboursement. Rien n’a changé ; réessayez dans quelques minutes.",
+      "GIFT_CARD_REFUND_FAILED": "Le prestataire de paiement a refusé le remboursement ou n’était pas joignable. Rien n’a changé ici ; vérifiez dans l’espace d’administration de PAY. si le remboursement a déjà eu lieu avant de réessayer.",
+      "PAYMENTS_UNAVAILABLE": "Aucun prestataire de paiement n’est configuré : le remboursement n’est pas possible pour le moment.",
+      "GIFT_CARD_TYPE_LINK_NOT_ALLOWED": "Le siège n’autorise pas (ou plus) les établissements à associer leur propre type de réservation à cette formule.",
+      "GIFT_CARD_TYPE_LINK_SHARED_ONLY": "Seule une formule pour tous les établissements permet au siège de l’autoriser."
+    },
+    "shop": {
+      "title": "Boutique en ligne",
+      "sub": "Les clients achètent des bons cadeaux et des formules en ligne et paient tout de suite. Le bon part par e-mail dès que le paiement est reçu.",
+      "switch": "Boutique en ligne activée",
+      "on": "Les clients peuvent acheter en ligne dès que les paiements sont possibles.",
+      "off": "Désactivée : les clients voient que la boutique n’est pas disponible.",
+      "savedOn": "La boutique en ligne est activée.",
+      "savedOff": "La boutique en ligne est désactivée.",
+      "provider": "Prestataire de paiement : {provider}",
+      "providers": {
+        "simulated": "prestataire de test",
+        "paynl": "PAY."
+      },
+      "noProvider": "Aucun prestataire de paiement n’est configuré.",
+      "salesLocation": "Point de vente PAY. : {code} (défini par Guestit)",
+      "salesLocationDefault": "Point de vente PAY. : le point de vente par défaut de Guestit",
+      "salesLocationNone": "Aucun point de vente PAY. défini pour l’instant.",
+      "simulatedNote": "Environnement de test : les clients peuvent tout parcourir, mais aucun paiement réel n’est effectué.",
+      "testModeNote": "Mode test de PAY. : les paiements vont vers l’environnement de test de PAY., aucun argent réel n’est prélevé.",
+      "unavailable": {
+        "noProvider": "La boutique ne peut pas encore ouvrir : aucun prestataire de paiement n’est configuré. Contactez Guestit.",
+        "noSalesLocation": "La boutique ne peut pas encore ouvrir : aucun point de vente PAY. n’est défini pour cet établissement. Contactez Guestit.",
+        "other": "La boutique ne peut pas encore ouvrir : le paiement en ligne n’est pas encore autorisé. Vous pouvez déjà l’activer ; les clients la verront dès que les paiements seront possibles."
+      },
+      "link": "Lien vers la boutique en ligne",
+      "copy": "Copier le lien",
+      "copied": "Le lien a été copié.",
+      "copyFailed": "La copie n’a pas fonctionné. Sélectionnez le lien et copiez-le vous-même.",
+      "noLink": "Le lien apparaît dès que l’adresse publique est configurée.",
+      "terms": {
+        "extra": "Conditions supplémentaires",
+        "hint": "Ajoutées après les conditions que Guestit établit à partir de vos réglages (validité, délai de rétractation, utilisation et formules), qui ne peuvent pas être retirées. {max} caractères au maximum.",
+        "preview": "Voici comment les clients voient les conditions dans la boutique :",
+        "save": "Enregistrer les conditions",
+        "saved": "Les conditions ont été enregistrées."
+      }
+    },
+    "refund": {
+      "title": "Rembourser",
+      "hint": "Pour un bon non utilisé acheté en ligne, dans les {days, plural, one {# jour} other {# jours}} suivant l’achat. L’argent est rendu par le prestataire de paiement et le bon est annulé.",
+      "reason": "Motif du remboursement",
+      "submit": "Rembourser",
+      "done": "Le bon a été remboursé et annulé."
+    },
+    "link": {
+      "title": "Type de réservation pour cet établissement",
+      "none": "Aucun — table normale",
+      "hint": "Les clients qui réservent ici avec le code de cette formule voient les horaires de ce type.",
+      "hqDecides": "Le siège décide si les établissements peuvent associer leur propre type de réservation à cette formule. Pour l’instant, elle réserve une table normale.",
+      "kept": "Associé auparavant : {name}. Il ne s’applique à nouveau que lorsque le siège l’autorise.",
+      "save": "Enregistrer le type",
+      "clear": "Supprimer l’association",
+      "saved": "Le type de réservation pour cet établissement est enregistré."
+    }
+  },
+  "giftCardTerms": {
+    "title": "Conditions",
+    "validity": "{count, plural, one {Valable # mois après l’achat.} other {Valable # mois après l’achat.}}",
+    "validityProduct": "{name} : {count, plural, one {valable # mois après l’achat.} other {valable # mois après l’achat.}}",
+    "validityNone": "Valable sans date de fin.",
+    "validityNoneProduct": "{name} : valable sans date de fin.",
+    "whereHere": "Utilisable chez {restaurant}.",
+    "whereAll": "Utilisable dans tous nos établissements.",
+    "whereMixed": "{names} : utilisable dans tous nos établissements. Les autres bons uniquement chez {restaurant}.",
+    "partial": "Vous n’êtes pas obligé d’utiliser la carte cadeau en une fois : le solde restant reste sur le bon.",
+    "package": "{name} : {count, plural, one {pour # personne} other {pour # personnes}}. Réservez une table à l’avance avec le code du bon.",
+    "packageNoGuests": "{name} : réservez une table à l’avance avec le code du bon.",
+    "email": "Le bon est envoyé par e-mail après le paiement.",
+    "withdrawal": "Un bon acheté en ligne et non utilisé peut être remboursé sans frais dans les {days, plural, one {# jour} other {# jours}} suivant l’achat."
+  },
+  "mkt": {
+    "title": "Marketing",
+    "sub": "Campagnes e-mail et SMS vers les clients qui ont donné leur accord.",
+    "newCampaign": "Nouvelle campagne",
+    "newAudience": "Nouvelle audience",
+    "tabs": {
+      "label": "Marketing",
+      "campaigns": "Campagnes",
+      "audiences": "Audiences",
+      "automations": "Automatique",
+      "sms": "SMS"
+    },
+    "empty": {
+      "title": "Pas encore de campagnes",
+      "body": "Écrivez à vos clients : choisissez une audience, rédigez le texte et envoyez maintenant ou plus tard."
+    },
+    "audiences": {
+      "emptyTitle": "Pas encore d’audiences",
+      "emptyBody": "Sans audience, une campagne va à chaque client qui peut recevoir des messages."
+    },
+    "auto": {
+      "label": "Message automatique",
+      "kind": {
+        "win_back": "Reconquête",
+        "thank_you": "Merci après la première visite",
+        "birthday": "Anniversaire",
+        "gift_card": "Expiration de la carte cadeau"
+      },
+      "about": {
+        "win_back": "Part tout seul vers un client qui n’est pas venu depuis un moment et n’a pas réservé à nouveau.",
+        "thank_you": "Part tout seul vers un client après sa première visite dans cet établissement."
+      },
+      "status": {
+        "off": "Désactivé",
+        "awaiting_approval": "En attente d’approbation",
+        "on": "Activé"
+      },
+      "condition": {
+        "win_back": "{count, plural, one {Aucune visite depuis # jour} other {Aucune visite depuis # jours}}",
+        "thank_you": "{count, plural, one {# jour après la première visite, à partir de {start}} other {# jours après la première visite, à partir de {start}}}"
+      },
+      "channel": {
+        "email": "E-mail",
+        "sms": "SMS",
+        "email_or_sms": "E-mail, sinon SMS"
+      },
+      "window": "Plage d’envoi {start}–{end}",
+      "summary": "30 derniers jours : {sent} envoyés, {reservations} réservations",
+      "lastRun": "Dernière vérification le {date}",
+      "open": "Ouvrir",
+      "tab": {
+        "edit": "Configurer",
+        "preview": "Aperçu",
+        "results": "Résultats"
+      },
+      "enable": "Activer",
+      "submit": "Soumettre pour approbation",
+      "approve": "Approuver et activer",
+      "disable": "Désactiver",
+      "saveFirst": "Enregistrez d’abord le message ; vous pourrez ensuite l’activer.",
+      "awaiting": "Une personne autorisée à envoyer doit approuver ce message automatique avant qu’il fonctionne.",
+      "fromNow": "Une fois activé, seuls les clients dont le moment arrive ensuite reçoivent un message.",
+      "lockedOn": "Désactivez le message automatique pour le modifier.",
+      "when": "Quand",
+      "days": {
+        "win_back": "Jours sans visite",
+        "thank_you": "Jours après la première visite"
+      },
+      "daysRange": "De {min} à {max} jours.",
+      "windowStart": "Envoyer à partir de",
+      "windowEnd": "Envoyer jusqu’à",
+      "windowHint": "Heure locale de l’établissement ({zone}). Les heures calmes et la limite par client s’appliquent aussi.",
+      "windowInvalid": "L’heure de fin doit être après l’heure de début.",
+      "emailOrSmsHint": "Un client qui peut recevoir des e-mails reçoit un e-mail ; sinon un SMS. Jamais les deux.",
+      "saved": "Enregistré.",
+      "previewNote": "Ceci est la version texte ; l’e-mail utilise la même mise en page fixe qu’une campagne.",
+      "resultsSub": "Tous les envois automatiques de ce message, ensemble.",
+      "birthdayNote": "Pas encore possible : le profil client n’a pas de date de naissance.",
+      "giftCardNote": "Inutile : les clients reçoivent déjà un rappel avant l’expiration de leur carte cadeau."
+    },
+    "col": {
+      "campaign": "Campagne",
+      "audience": "Audience",
+      "when": "Quand",
+      "recipients": "Destinataires",
+      "status": "Statut",
+      "updated": "Modifié"
+    },
+    "status": {
+      "draft": "Brouillon",
+      "awaiting_approval": "En attente d’approbation",
+      "scheduled": "Planifiée",
+      "sending": "En cours d’envoi",
+      "sent": "Envoyée",
+      "cancelled": "Annulée"
+    },
+    "panel": {
+      "label": "Campagne",
+      "new": "Nouvelle campagne",
+      "newSub": "Enregistrez d’abord un brouillon ; ensuite aperçu, test et envoi.",
+      "tabs": "Étapes de la campagne",
+      "tab": {
+        "compose": "Rédiger",
+        "preview": "Aperçu et test",
+        "send": "Envoyer",
+        "results": "Résultats"
+      }
+    },
+    "composer": {
+      "basics": "Campagne",
+      "name": "Nom",
+      "nameHint": "Pour vous seulement ; les clients ne le voient pas.",
+      "audience": "Audience",
+      "everyone": "Chaque client qui peut recevoir des messages",
+      "content": "Texte",
+      "languages": "Langues",
+      "subject": "Objet",
+      "previewText": "Texte d’aperçu",
+      "previewTextHint": "Affiché après l’objet dans la plupart des boîtes de réception.",
+      "heading": "Titre",
+      "body": "Message",
+      "placeholders": "Texte simple, sans HTML. Vous pouvez utiliser {list}.",
+      "buttonLabel": "Texte du bouton",
+      "makeDefault": "En faire la langue principale",
+      "removeLanguage": "Retirer cette langue",
+      "defaultLanguage": "Langue principale",
+      "noText": "Pas de texte dans cette langue",
+      "noTextBody": "Les clients de cette langue reçoivent la langue principale.",
+      "addLanguage": "Ajouter cette langue",
+      "create": "Enregistrer le brouillon",
+      "save": "Enregistrer les modifications"
+    },
+    "count": {
+      "line": "{reachable} sur {matched} clients correspondants peuvent recevoir l’e-mail",
+      "loading": "Comptage…",
+      "reachable": "Peuvent recevoir l’e-mail",
+      "noConsent": "{count, plural, one {# sans accord} other {# sans accord}}",
+      "unsubscribed": "{count, plural, one {# désinscrit} other {# désinscrits}}",
+      "noAddress": "{count, plural, one {# sans adresse e-mail} other {# sans adresse e-mail}}",
+      "blocked": "{count, plural, one {# bloqué} other {# bloqués}}",
+      "consentAlways": "L’accord s’applique toujours : un client qui n’a pas accepté ne reçoit jamais d’e-mail.",
+      "lineSms": "{reachable} sur {matched} clients correspondants peuvent recevoir un SMS ({noNumber} sans numéro de mobile)"
+    },
+    "image": {
+      "title": "Image",
+      "sub": "Une image en haut de l’e-mail (JPEG, PNG ou WebP).",
+      "none": "Pas d’image",
+      "option": "Image {n}",
+      "upload": "Téléverser une image"
+    },
+    "cta": {
+      "title": "Bouton",
+      "sub": "Le bouton ouvre votre page de réservation ; la réservation compte pour cette campagne.",
+      "kind": "Mène à",
+      "booking": "La page de réservation",
+      "offer": "Une offre",
+      "experience": "Une Booking Experience",
+      "gift_card": "Un bon cadeau",
+      "item": "Lequel",
+      "choose": "Choisir…"
+    },
+    "sender": {
+      "from": "Envoyé en tant que {from}",
+      "noReply": "Ceci est une adresse no-reply : les réponses des clients à {address} ne sont pas lues. Définissez une adresse de réponse dans Paramètres → Expéditeur marketing.",
+      "repliesTo": "Les réponses des clients vont à {replyTo}.",
+      "own": "Envoyé depuis votre propre adresse vérifiée ; les réponses vous parviennent."
+    },
+    "preview": {
+      "frame": "Aperçu de l’e-mail"
+    },
+    "test": {
+      "title": "E-mail de test",
+      "sub": "Envoie cette langue à votre propre adresse e-mail, exactement comme les clients la reçoivent.",
+      "send": "M’envoyer un test",
+      "sent": "E-mail de test envoyé à {to}.",
+      "subSms": "Envoie cette langue à votre propre numéro de mobile, exactement comme les clients le reçoivent. 5 par jour au maximum ; compte dans le budget.",
+      "sendSms": "M'envoyer un SMS de test",
+      "sentSms": "SMS de test envoyé à {to}.",
+      "titleSms": "SMS de test"
+    },
+    "send": {
+      "title": "Envoyer",
+      "sub": "Les heures calmes et le maximum par client s’appliquent ; les clients sans accord ne la reçoivent jamais.",
+      "subApproval": "Vous ne pouvez pas envoyer de campagnes vous-même : elle part pour approbation à un collègue.",
+      "now": "Maintenant",
+      "later": "Plus tard",
+      "date": "Date",
+      "time": "Heure",
+      "zone": "Heure du restaurant ({zone}).",
+      "occurrence": "Quelle heure",
+      "ambiguous": "Cette heure existe deux fois cette nuit-là (on recule l’horloge). Choisissez laquelle.",
+      "first": "La première (heure d’été)",
+      "second": "La seconde (heure d’hiver)",
+      "rules": "L’envoi se fait par lots ; les e-mails prévus pendant les heures calmes partent ensuite.",
+      "submitNow": "Envoyer maintenant",
+      "submitLater": "Planifier",
+      "submitApproval": "Soumettre pour approbation",
+      "state": "Statut",
+      "submittedAt": "Soumise",
+      "scheduledAt": "Prévue le",
+      "startedAt": "Commencée",
+      "finishedAt": "Terminée",
+      "cancelledAt": "Annulée",
+      "approve": "Approuver et envoyer",
+      "cancel": "Annuler la campagne"
+    },
+    "results": {
+      "notYet": "Les résultats apparaissent une fois la campagne envoyée.",
+      "recipients": "Destinataires",
+      "sent": "Envoyés",
+      "delivered": "Délivrés",
+      "bounced": "Non délivrés",
+      "unsubscribed": "Désinscrits",
+      "clicked": "Cliqués",
+      "reservations": "Réservations",
+      "guests": "Clients",
+      "window": "{count, plural, one {sous # jour} other {sous # jours}}",
+      "noOpens": "Nous ne comptons pas les ouvertures : beaucoup d’applis chargent les images automatiquement, le chiffre ne serait pas fiable.",
+      "leftOut": "Non envoyé à",
+      "segments": "Parties SMS",
+      "cost": "Coût",
+      "price": "{price} par partie",
+      "smsNote": "Livré ne compte que ce que le fournisseur signale. Un SMS n'a pas de clics que nous mesurons."
+    },
+    "leftOut": {
+      "no_consent": "Pas d’accord",
+      "unsubscribed": "Désinscrit",
+      "no_address": "Pas d’adresse e-mail",
+      "merged": "Client fusionné",
+      "anonymised": "Client anonymisé",
+      "blocked": "Bloqué",
+      "frequency_cap": "Maximum par client atteint",
+      "cancelled": "Campagne annulée",
+      "budget": "Budget SMS épuisé",
+      "noMobile": "Pas de numéro de mobile"
+    },
+    "audience": {
+      "label": "Audience",
+      "new": "Nouvelle audience",
+      "sub": "Filtres sur vos clients ; l’accord s’applique toujours en plus.",
+      "name": "Nom",
+      "minVisits": "Au moins autant de visites",
+      "maxVisits": "Au plus autant de visites",
+      "lastVisitWithinDays": "Venu dans les … derniers jours",
+      "noVisitForDays": "Pas venu depuis … jours",
+      "languages": "Langue",
+      "tags": "Étiquettes",
+      "rangeBad": "Le nombre minimum de visites dépasse le maximum.",
+      "save": "Enregistrer l’audience",
+      "archive": "Archiver"
+    },
+    "domain": {
+      "none": "Non connecté",
+      "pending": "Pas encore vérifié",
+      "verified": "Vérifié",
+      "failed": "Introuvable"
+    },
+    "dns": {
+      "title": "Enregistrements DNS",
+      "sub": "Ajoutez ces enregistrements chez le gestionnaire de votre domaine, puis appuyez sur Vérifier. D’ici là, les campagnes partent de l’adresse Guestit.",
+      "purpose": "Rôle",
+      "type": "Type",
+      "host": "Nom",
+      "value": "Valeur",
+      "spf": "SPF",
+      "dkim": "DKIM",
+      "return_path": "Chemin de retour",
+      "dmarc": "DMARC",
+      "advice": "Conseillé",
+      "verify": "Vérifier",
+      "unavailable": "La vérification n’est pas encore disponible dans cet environnement."
+    },
+    "settings": {
+      "sender": "Expéditeur",
+      "senderSub": "Par défaut, les campagnes viennent de {address}, une adresse no-reply, avec le nom de votre restaurant comme expéditeur.",
+      "replyTo": "Adresse de réponse",
+      "replyToHint": "Où vont les réponses des clients. Sans elle, elles sont perdues.",
+      "own": "Votre propre adresse d’expéditeur",
+      "ownHint": "Une adresse de votre propre domaine (pas Gmail, Hotmail, etc.). Utilisée seulement après vérification.",
+      "footer": "Adresse en pied de page",
+      "footerHint": "L’adresse postale en bas de chaque e-mail de campagne.",
+      "rules": "Règles d’envoi",
+      "quietStart": "Calme à partir de",
+      "quietEnd": "Calme jusqu’à",
+      "cap": "Au plus autant de campagnes par client",
+      "capDays": "Sous … jours",
+      "attribution": "Compter les réservations sous … jours",
+      "rate": "{count, plural, one {Envoie au plus # e-mail par minute.} other {Envoie au plus # e-mails par minute.}}",
+      "approval": "Un collègue avec droit d’envoi approuve chaque campagne",
+      "softOptIn": "Écrire aussi aux clients venus qui n’ont jamais répondu (soft opt-in)",
+      "softOptInHint": "Seulement pour les clients venus dans les 24 derniers mois et informés qu’ils pouvaient refuser. Désactivé, sauf si vous êtes sûr que cela s’applique.",
+      "save": "Enregistrer",
+      "saved": "Enregistré."
+    },
+    "errors": {
+      "notDraft": "Cette campagne n’est plus un brouillon ; elle ne peut plus être modifiée.",
+      "notAwaiting": "Cette campagne n’attend plus d’approbation.",
+      "notCancellable": "Une campagne envoyée ou annulée ne peut pas être annulée.",
+      "audienceLimit": "Vous avez atteint le nombre maximum d’audiences. Archivez-en une d’abord.",
+      "noOwnAddress": "Saisissez d’abord votre propre adresse d’expéditeur.",
+      "verificationUnavailable": "La vérification est impossible pour le moment. Réessayez plus tard.",
+      "freemail": "Une adresse d’un service e-mail gratuit ne peut pas être utilisée ; utilisez une adresse de votre domaine.",
+      "guestitAddress": "Une adresse Guestit ne peut pas servir comme la vôtre.",
+      "timePast": "Cette heure est déjà passée.",
+      "languageMissing": "Cette langue n’a pas encore de texte.",
+      "nonexistentTime": "Cette heure n’existe pas à cette date (on avance l’horloge). Choisissez une autre heure.",
+      "smsUnavailable": "Les campagnes SMS ne sont pas encore disponibles ici : aucun fournisseur SMS n'est configuré.",
+      "smsBudget": "Cette campagne ne tient pas dans le budget SMS de ce mois. Augmentez le budget ou choisissez une audience plus petite.",
+      "smsNoTestNumber": "Enregistrez d'abord votre propre numéro de mobile pour les tests.",
+      "smsTestLimit": "Vous avez envoyé le nombre maximal de SMS de test aujourd'hui. Réessayez demain.",
+      "smsTooLong": "Le SMS est trop long : 8 parties au maximum, ligne de désinscription comprise.",
+      "smsNoImage": "Un SMS n'a pas d'image.",
+      "mobileInvalid": "Saisissez un numéro de mobile avec l'indicatif du pays, par exemple +31 6 12345678.",
+      "automationNotOff": "Désactivez d’abord le message automatique pour le modifier.",
+      "automationNotSaved": "Enregistrez d’abord le message automatique.",
+      "automationOff": "Ce message automatique est déjà désactivé."
+    },
+    "channel": {
+      "label": "Canal",
+      "email": "E-mail",
+      "sms": "SMS"
+    },
+    "sms": {
+      "unavailable": "Aucun fournisseur SMS n'est encore configuré : les campagnes SMS ne peuvent pas être envoyées.",
+      "noBudget": "Le budget SMS de cet établissement est de 0 € : définissez un budget dans l'onglet SMS avant d'envoyer.",
+      "sender": "Expéditeur",
+      "senderLabel": "Nom d'expéditeur (facultatif)",
+      "senderShared": "Vide : le SMS vient du numéro partagé et commence par le nom de votre restaurant. Les clients peuvent répondre STOP.",
+      "senderNamed": "Avec un nom, les clients ne peuvent pas répondre : STOP ne fonctionne pas, seul le lien de désinscription.",
+      "senderInvalid": "11 lettres, chiffres ou espaces au maximum, dont au moins une lettre.",
+      "text": "Texte",
+      "textLabel": "Texte du SMS",
+      "counterGsm": "{characters} caractères · {segments, plural, one {# partie} other {# parties}} (caractères standard, {per} par partie)",
+      "counterUnicode": "{characters} caractères · {segments, plural, one {# partie} other {# parties}} (caractères spéciaux ou emoji, {per} par partie)",
+      "tooLong": "Trop long : {max} parties au maximum.",
+      "optOutAdded": "Ajouté automatiquement et compté :",
+      "cost": "Coût estimé",
+      "costLine": "{reachable} clients × {segments, plural, one {# partie} other {# parties}} × {price} = {total}",
+      "budgetLeft": "Il reste {left} sur le budget de {budget} ce mois-ci.",
+      "budgetTitle": "Budget SMS",
+      "budgetSub": "Le maximum que cet établissement dépense en campagnes SMS en {month} (UTC). Une campagne qui n'y tient pas ne peut pas être envoyée.",
+      "used": "Utilisé",
+      "reserved": "Planifié",
+      "left": "Restant",
+      "price": "Prix par partie",
+      "segments": "{count, plural, one {# partie} other {# parties}}",
+      "budgetLabel": "Budget par mois (€)",
+      "budgetHint": "0 € signifie : pas de campagnes SMS.",
+      "budgetSave": "Enregistrer le budget",
+      "budgetSaved": "Budget enregistré.",
+      "budgetReadOnly": "Le budget est de {budget}. Seuls ceux qui gèrent les paramètres marketing peuvent le modifier.",
+      "testNumber": "Les tests vont à votre propre numéro {number}.",
+      "testNumberNone": "Vous n'avez pas encore enregistré de numéro de mobile pour les tests.",
+      "testNumberLabel": "Votre propre numéro de mobile",
+      "testNumberSave": "Enregistrer le numéro",
+      "previewFromName": "Expéditeur : {sender}",
+      "previewFromShared": "Expéditeur : le numéro partagé",
+      "stopWorks": "Les clients peuvent se désinscrire avec le lien ou en répondant STOP.",
+      "stopNamed": "Les clients peuvent se désinscrire avec le lien ; un nom d'expéditeur ne peut pas recevoir de réponses."
+    }
   }
 }

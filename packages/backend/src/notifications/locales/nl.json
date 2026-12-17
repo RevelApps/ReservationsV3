@@ -49,5 +49,12 @@
     "waitlist_offer": "{restaurant}: er is een tafel vrij voor {party} personen om {time}. Bel binnen {minutes} minuten om hem te nemen.",
     "change": "{restaurant}: je reservering is aangepast naar {date} om {time} voor {party} personen. Wijzigen of annuleren: {link}",
     "optOut": "Geen sms meer? Antwoord STOP."
+  },
+  "marketing": {
+    "footer": "Je ontvangt deze e-mail van {restaurant} omdat je hebt aangegeven nieuws en aanbiedingen te willen ontvangen.",
+    "unsubscribe": "Afmelden",
+    "test": "Testbericht: zo ziet je campagne eruit.",
+    "smsOptOut": "Afmelden: {link}",
+    "smsOptOutStop": "Afmelden: {link} of antwoord STOP"
   }
 }

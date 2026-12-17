@@ -11,7 +11,13 @@ import type { DB } from '../database/db.generated.ts';
  * month is closed (from the 5th of the next month) a late report counts in
  * the current month, so a closed month never changes — the database refuses
  * it too (trigger).
+ *
+ * FEAT-026 P2 (DR-176): one row per location, month and category — `service`
+ * (booking messages, segments from the provider's report) or `marketing`
+ * (campaigns, segments counted at send, DR-166) — so marketing is billed apart.
  */
+
+export type SmsUsageCategory = 'service' | 'marketing';
 
 const firstDay = (month: UsageMonth) => `${month}-01`;
 
@@ -24,12 +30,13 @@ export function ledgerMonth(occurredAt: Date, now: Date): UsageMonth {
   return reported;
 }
 
-/** Adds one message and its segments to the location's month (in the tenant's transaction). */
+/** Adds one message and its segments to the location's month and category (in the tenant's transaction). */
 export async function recordSmsUsage(
   trx: Transaction<DB>,
   scope: { organisationId: string; locationId: string },
   report: { occurredAt: Date; segments: number },
   now: Date,
+  category: SmsUsageCategory = 'service',
 ): Promise<UsageMonth> {
   const add = async (month: UsageMonth) =>
     trx
@@ -40,10 +47,11 @@ export async function recordSmsUsage(
         month: firstDay(month),
         messages: 1,
         segments: report.segments,
+        category,
       })
       .onConflict((oc) =>
         oc
-          .columns(['location_id', 'month'])
+          .columns(['location_id', 'month', 'category'])
           .doUpdateSet((eb) => ({
             messages: eb('sms_usage_ledger.messages', '+', 1),
             segments: eb('sms_usage_ledger.segments', '+', report.segments),

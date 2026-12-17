@@ -41,6 +41,7 @@ const line = (
   messages: number,
   segments: number,
   closedAt: string | null,
+  marketing: [number, number] = [0, 0],
 ) => ({
   organisationId,
   organisationName: name,
@@ -48,13 +49,15 @@ const line = (
   locationName: name,
   messages,
   segments,
+  marketingMessages: marketing[0],
+  marketingSegments: marketing[1],
   closedAt,
 });
 
 const october = {
   month: '2026-10',
   status: 'open',
-  items: [line(LOC, ORG, 'De Haven', 3, 4, null)],
+  items: [line(LOC, ORG, 'De Haven', 3, 4, null, [2, 2])],
   totals: { messages: 3, segments: 4 },
 };
 const september = {
@@ -82,6 +85,8 @@ describe('SMS usage', () => {
     expect(await screen.findByTestId('sms-usage-status')).toHaveTextContent('Open');
     expect(screen.getByRole('note')).toHaveTextContent('late meldingen van de provider tellen nog mee');
     expect(screen.getByLabelText('Maand')).toHaveValue('2026-10');
+    // FEAT-026 P2 (DR-176): the campaign SMS shown apart, as part of the line.
+    expect(await screen.findByText('2 sms · 2 segmenten')).toBeInTheDocument();
 
     fireEvent.change(screen.getByLabelText('Maand'), { target: { value: '2026-09' } });
     await waitFor(() => expect(screen.getByTestId('sms-usage-status')).toHaveTextContent('Afgesloten'));

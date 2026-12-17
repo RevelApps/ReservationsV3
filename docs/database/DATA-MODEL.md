@@ -574,7 +574,9 @@ an optional `email` (for the e-mail when a table is offered) and the guest's
 
 ### PublicRequest (block B15; register DR-67)
 The abuse-protection counter of the public routes: `kind` (`availability`,
-`hold`, `reservation`, `manage_view`, `manage_cancel`), `ip`, `location_id`
+`hold`, `reservation`, `manage_view`, `manage_cancel`; later also the sign-up kinds,
+`experience_event` and, since FEAT-025, `voucher_view`, `gift_card_check` and
+`gift_card_miss`), `ip`, `location_id`
 (null when not yet known), `occurred_at`. Not tenant-scoped (recorded before a
 slug or token names a tenant; IPs only, like `auth_attempt`); listed in
 `scripts/check_tenancy.py`. The application role cannot update it. The public
@@ -1271,6 +1273,187 @@ per connection), `occurred_at`, `received_at`, `party_size`, `table_ref`,
 values), `reservation_id` (set exactly when seated or unassigned),
 `processed_at`. No guest data. Row-level security; the application cannot
 delete events.
+
+### Gift cards and packages (FEAT-025 P1; register DR-164, DR-168)
+
+Migration `20261231210000_gift_cards.sql`. Amounts are integer cents; all three tables
+carry `organisation_id` and row-level security.
+
+- `gift_card_product`: what a location sells — `kind` `gift_card` (fixed
+  `amounts_cents` and/or a free range `custom_min_cents`–`custom_max_cents`) or `package`
+  (`price_cents`, `guests`, `includes`), `validity_months` (required, 1–120, no preset),
+  `position`, `active`, `archived_at` (never deleted), `version`. `location_id` is null for
+  a shared product made by HQ: a location sees its own and the shared ones.
+- `gift_card`: one sold card with a frozen snapshot (`kind`, `product_name`,
+  `package_guests`, `package_includes`), `initial_cents`, `currency`, `issued_on` and
+  `expires_on` (local business dates; valid up to and including `expires_on`), `status`
+  (`active | used | expired | cancelled`), buyer name and e-mail, recipient, message,
+  `payment_method` (a label: no money moves through Guestit, decision B19), `shared`, `version`.
+  The code is looked up by `code_hmac` (HMAC-SHA-256 under `GIFT_CARD_CODE_SECRET`, unique)
+  and shown as `code_last4`; `code_sealed` keeps it encrypted (AES-256-GCM under
+  `ENCRYPTION_KEY`, bound to the card id) only for the voucher e-mail and PDF (DR-168). The public
+  link token is looked up by `public_token_hash` (SHA-256) and kept as `public_token_sealed`
+  (bound to `<card id>/link`, so the two sealed values cannot be swapped) for the same voucher.
+  `language` (`nl | en | de | fr`) is the voucher's language. `location_id` is where it was
+  sold; a shared card is visible in every location of its organisation.
+- `gift_card_entry`: the ledger, numbered per card (`seq`, unique with the card): `kind`
+  (`issue | redeem | reverse | extend | expire | cancel`), `amount_cents` (sign fixed per
+  kind), `balance_after_cents` (never negative), `business_date`, `location_id` (where it
+  happened), optional `reservation_id`, `reverses_entry_id` (unique: a redemption is undone
+  once), `reason`, `expires_on` (extend), `actor_user_id`, `occurred_at`. The balance of a
+  card is the `balance_after_cents` of its highest `seq`, written under a row lock on the
+  card. Append-only: no UPDATE or DELETE grant, and a trigger refuses both for every role.
+- P1 slice 2 (migration `20261231220000_gift_card_vouchers.sql`): `notification.gift_card_id`
+  makes the voucher e-mail a notification of its own kind (`gift_card_voucher`; exactly one
+  subject per notification: reservation, waitlist entry or gift card); the row holds the masked
+  address only. `app_resolve_gift_card_token(hash)` (SECURITY DEFINER, ids only) resolves the
+  public voucher page before any tenant context; a cancelled card is not found.
+- P1 slice 3 (migration `20261231230000_gift_card_claims_and_expiry.sql`; DR-170):
+  `gift_card_product.reservation_type_id` (a package's reservation type, own location only;
+  cleared when the type is deleted) and `expiry_reminder` (default on);
+  `gift_card.reminded_for` (the last day a reminder was sent for; a system field, not
+  versioned); `reservation_gift_card`: one per reservation, `kind` `package | gift_card`,
+  `status` `reserved | redeemed | released` for a package and `noted` for a gift card,
+  `entry_id` (the redemption, set exactly when redeemed); a package has at most one
+  `reserved` claim (partial unique index). Notification template
+  `gift_card_expiry_reminder`; `app_gift_card_locations()` (SECURITY DEFINER, ids and zone
+  only) lists the locations the gift card sweep visits.
+- Voucher design (migration `20270101000000_gift_card_design.sql`; DR-171 e):
+  `gift_card_product.design_colour` (`#RRGGBB`, checked; null = the location's widget accent),
+  `design_image_id` (a `widget_asset` of the product's own location, checked by the API;
+  foreign key ON DELETE SET NULL; a check keeps it null on a shared product, `location_id`
+  null) and `message_enabled` (default on: whether a sale may carry a message). The design is
+  read from the product when a voucher is shown, not frozen on the card.
+- A location's own reservation type for a shared package (migration
+  `20270101040000_gift_card_shared_package_type.sql`; DR-174 h):
+  `gift_card_product.locations_may_link_type` (default off; head office's switch; check
+  `gift_card_product_link_type_check` keeps it false unless `kind = 'package'` and `location_id`
+  is null). `gift_card_product_location_type` — per location, the type it linked to a shared
+  package: `organisation_id`, `product_id`, `location_id` (primary key `(product_id,
+  location_id)`), `reservation_type_id` (null = none, a normal table; composite foreign key
+  `(location_id, reservation_type_id)` → `reservation_type (location_id, id)`, so only a type of
+  that location, ON DELETE SET NULL of the type column only), `version`, `updated_by`. Row-level
+  security by location like the gift card tables; no DELETE grant: a link is removed by setting
+  the type to null. That `product_id` is a shared package of the same organisation is checked by
+  the API (404 otherwise). The link applies only while the product's switch is on; turning the
+  switch off keeps the rows.
+- Online shop (migration `20270101010000_gift_card_shop.sql`; FEAT-025 P2, ADR 0020
+  accepted in principle, DR-171 b, DR-174 f): `gift_card_shop` — one row per location (`location_id` primary key),
+  `enabled` (default off; no row = off), `version`, `updated_by`; the location's own shop switch
+  (a small table: no gift card settings row exists, and a product is the wrong level).
+  `terms_extra` (migration `20270101020000_gift_card_shop_terms.sql`, DR-174 e): the location's
+  own terms text, shown after the terms generated from the products; null or 1–2000 characters
+  (check `gift_card_shop_terms_extra_check`); the generated part is not stored.
+  `paynl_service_id` (migration `20270101030000_gift_card_shop_paynl_service.sql`, DR-171 j): the
+  location's own PAY. sales location `SL-1234-5678` (check `gift_card_shop_paynl_service_check`),
+  null = the platform's default `PAYNL_SERVICE_ID`; set only by a Guestit Admin through the
+  console (it routes money; the restaurant's switch never writes it), version-checked on the
+  row. An identifier, not a secret: no PAY. token or secret is stored per location.
+  `gift_card_order` — a guest's order: `product_id`, `kind`, `product_name`, `amount_cents`
+  (computed by the server from the product), `currency`, buyer name and e-mail, recipient,
+  message, `language`, `provider` (`simulated | paynl`), `provider_order_id` (unique per
+  provider) and `provider_payment_id` (PAY.'s `orderId`, also the id sent to PAY.'s refund API,
+  DR-171 j), `status`
+  (`open | paid | issued | cancelled | expired | failed | refunded`), `gift_card_id` (unique; set
+  exactly when issued or refunded, by a check), `return_token_hash` (SHA-256 of the return
+  page's token, unique) and `return_token_sealed` (AES-256-GCM under `ENCRYPTION_KEY`, bound to
+  the order, for an idempotent repeat), `expires_at` (one hour), `paid_at`, `refunded_at`,
+  `version`. No card number, IBAN or provider token is stored. `gift_card.payment_method` gains
+  `online` (a card the shop issued). `app_resolve_gift_card_order(provider, reference)` and
+  `app_gift_card_orders_due(now)` (SECURITY DEFINER, ids only) serve the exchange call and the
+  order sweep before any tenant context. Both tables: row-level security like the gift card
+  tables, no DELETE grant. `public_request.kind` gains `shop_view`, `shop_order`,
+  `shop_status` and `payment_exchange`.
+
+### Marketing campaigns (FEAT-026 P1; registers DR-165, DR-175)
+
+Migration `20270101050000_marketing_campaigns.sql` (reversible). Every table carries
+`organisation_id` and row-level security; the location tables are filtered by location as
+well. Nothing is deleted: audiences are archived, campaigns cancelled.
+
+- `marketing_settings`: one row per organisation (primary key `organisation_id`): `reply_to`,
+  `footer_address`, the own sender `own_from_address` / `own_domain` / `own_domain_token`
+  (16–64 lowercase letters and digits, for the DKIM records) / `own_domain_status`
+  (`none | pending | verified | failed`, checked together with the address) /
+  `own_domain_checked_at` / `own_domain_verified_at` (set exactly when verified),
+  `quiet_start` and `quiet_end` (local times, default 21:00–09:00), `frequency_cap` and
+  `frequency_days` (default 4 per 30), `rate_per_minute` (default 200), `attribution_days`
+  (default 14, 1–60), `approval_required`, `soft_opt_in` and `open_tracking` (all default off),
+  `version`, `updated_by`. No row = the defaults. The default sender address is not stored: it
+  is `MARKETING_FROM_ADDRESS`.
+- `marketing_audience`: a location's saved filter — `name`, `filters` (JSON object: visits,
+  last visit, no visit for, languages, tags; consent is never a filter), `archived_at`,
+  `version`, `created_by`.
+- `marketing_campaign`: one e-mail of a location — `name`, `status`
+  (`draft | awaiting_approval | scheduled | sending | sent | cancelled`), `channel` (`email`),
+  `audience_id` (null = every guest who may be mailed; composite foreign key by location),
+  `default_language`, `content` (plain text per language: subject, preview text, heading,
+  body, button label), `image_asset_id` (a clean `widget_asset` of the location), `cta`
+  (`booking`, or an offer, experience or gift card product by id), `scheduled_at`,
+  `next_batch_at` (set exactly while scheduled or sending; the dispatch sweep's lease),
+  `started_at`, `finished_at`, `submitted_by`/`submitted_at`, `approved_by`/`approved_at`,
+  `cancelled_at` (set exactly when cancelled), `version`.
+- `marketing_recipient`: the snapshot made when sending starts, one row per guest (or test
+  send): `campaign_id`, `guest_id` or `test_user_id` (exactly one), `language`, `basis`
+  (`consent` with the `consent_event_id` that allowed it — the proof — or `soft_opt_in`,
+  `test`, or `none` for a guest left out), `status` (`pending | queued | skipped`),
+  `skip_reason` (`no_consent | unsubscribed | no_address | merged | anonymised | blocked |
+  frequency_cap | cancelled`), `clicked_at`, `unsubscribed_at`. Unique per campaign and guest.
+  Its e-mail is a `notification` row; the address is never stored here.
+- `marketing_unsubscribe_token`: the link of one message — `token_hash` (SHA-256 of a
+  128-bit token, unique; the token itself is never stored), `recipient_id`, `used_at`.
+- `consent_event.source` gains `unsubscribe`.
+- FEAT-026 P3 (DR-177; migration `20270101070000_marketing_automations`): `marketing_automation` — one row per
+  location and kind (`win_back`, `thank_you`): `status` (`off`, `awaiting_approval`, `on`), `channel`
+  (`email`, `sms`, `email_or_sms`), `days`, the local send window `window_start`/`window_end`, the message
+  as a campaign's (`default_language`, `content`, `sms_sender`, `sms_content`, `image_asset_id`, `cta`),
+  `enabled_at`/`enabled_by`, `submitted_at`/`submitted_by`, `last_run_date` (local), `version`. Scope:
+  organisation_id + location_id, RLS. `marketing_campaign` gains `automation_id` and `automation_run_date` (a
+  run; unique per automation, date and channel; never listed as a campaign); `marketing_recipient` gains
+  `automation_id` and `occurrence` (win-back: the last visit's business date; thank-you: `first`), unique per
+  automation, guest and occurrence. Migration `20270101080000_cm_webhook`: `public_request.kind` gains
+  `cm_webhook`.
+- `consent_event.kind` gains `marketing_sms` (DR-176, product owner decision 2026-12-12; migration
+  `20270101090000_marketing_sms_consent`): the withdrawal of marketing SMS only, written by the SMS opt-out
+  link. A marketing SMS is withheld when the latest `marketing_sms` or the latest `sms` event is a no; a
+  booking SMS checks `sms` only (a STOP reply writes `sms`). The down migration turns these rows into `sms`
+  withdrawals, the broader meaning they had before, and deletes nothing. `notification` gains `marketing_recipient_id`
+  (one subject per notification, as before), `stream` (`transactional | marketing`) and the
+  template `marketing_campaign`. `public_request.kind` gains `unsubscribe_view`,
+  `unsubscribe`, `campaign_click` and `campaign_image`.
+- SECURITY DEFINER functions (ids and counts only): `app_resolve_marketing_token(hash)` for the
+  public unsubscribe and click routes, `app_resolve_marketing_campaign(id)` for the public
+  campaign image (a cancelled campaign is not found), the dispatch sweep's list of due
+  campaigns, and the organisation-wide count for the frequency cap.
+
+### SMS campaigns (FEAT-026 P2; register DR-176)
+
+Migration `20270101060000_marketing_sms.sql` (reversible; the down step merges marketing ledger
+rows into the service rows, turns the skip reason `budget` into `cancelled` and deletes SMS
+campaigns with their notifications, recipients and tokens, each with its reason).
+
+- `marketing_campaign.channel` is `email | sms`. An SMS campaign has `sms_content` (JSON: per
+  language `{text}`), an optional `sms_sender` (1–11 letters, digits or spaces with at least one
+  letter; null = the provider's shared number), `sms_estimate_segments` (the segments reserved when
+  it is scheduled or approved), an empty `content` and no image; an e-mail campaign has none of
+  the SMS columns (`marketing_campaign_sms_check`).
+- `marketing_recipient.skip_reason` gains `budget` (the month's SMS budget was used up when the
+  batch reached the guest).
+- `marketing_location_settings`: one row per location (primary key `location_id`,
+  `organisation_id`): `sms_budget_cents` (0–1,000,000; 0 = no SMS campaigns), `version`,
+  `updated_at`, `updated_by`. No row reads as budget 0, version 0. Row-level security as every
+  tenant table; `guestit_app` cannot delete or truncate it.
+- `marketing_settings.sms_price_millis`: an organisation's price per segment in thousandths of a
+  euro (1–10,000), null = `MARKETING_SMS_PRICE_MILLIS` (default 90).
+- `sms_usage_ledger.category` is `service | marketing` (default `service`); the unique key is
+  `(location_id, month, category)`. Campaign SMS (tests included) are recorded as `marketing`
+  with their segments at send. `app_admin_sms_usage(month)` now returns one line per location
+  with `marketing_messages` and `marketing_segments` beside the totals.
+- `notification.segments` is filled at send for a campaign SMS (the provider's parts, or our
+  count); `notification.channel` is `sms` and `stream` `marketing`.
+- `user_.mobile_phone` (E.164, nullable): the staff member's own mobile number, the only number an
+  SMS campaign test goes to. **Personal data** of the staff member; set by the staff member only,
+  audited masked, never shown unmasked.
 
 ### Feature entities (defined in their specifications)
 ReservationType (FEAT-003 P1; built in block B29, above) · ReservationAttachment with scan state and object

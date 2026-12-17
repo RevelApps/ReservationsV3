@@ -14,6 +14,14 @@ import {
   guestRetention,
   autoCheckout,
   releaseExpiredHolds,
+  giftCardSweep,
+  giftCardOrderSweep,
+  dispatchMarketingCampaigns,
+  sendCampaignBatch,
+  sweepMarketingAutomations,
+  runMarketingAutomations,
+  DEFAULT_SMS_PRICE_MILLIS,
+  NotificationPlanner,
   checkOutDueReservations,
   purgeIdempotency,
   dispatchDueNotifications,
@@ -41,6 +49,7 @@ import {
 } from '@guestit/backend';
 import { createLogger } from '@guestit/observability/node';
 import { vi } from 'vitest';
+import { TEST_ENCRYPTION_KEY } from './test-keys';
 
 /** Captures emails instead of sending them; can refuse chosen recipients (SMTP failure). */
 export class FakeMailTransport implements MailTransport {
@@ -69,6 +78,8 @@ export class FakeMailTransport implements MailTransport {
 export class FakeSmsTransport implements SmsTransport {
   readonly available = true;
   readonly provider = 'simulated';
+  /** FEAT-026 P2: like the simulated provider, the default sender is reply-capable. */
+  readonly replyCapable = true;
   readonly sent: (SmsMessage & { messageId: string })[] = [];
   down = false;
   private counter = 0;
@@ -140,9 +151,11 @@ export async function startTestWorker(
   const notifications = new NotificationSender(db, transport, {
     publicBaseUrl: PUBLIC_BASE_URL,
     now,
+    encryptionKey: TEST_ENCRYPTION_KEY,
     ...(options.sms ? { sms: options.sms } : {}),
   });
   const queue = new JobQueue(boss);
+  const planner = new NotificationPlanner(queue, { sms: Boolean(options.sms) });
   const runtime = new JobRuntime(
     boss,
     {
@@ -152,6 +165,18 @@ export async function startTestWorker(
       guestRetention: () => guestRetention(db, DEFAULT_GUEST_RETENTION, now(), logger),
       autoCheckout: () => autoCheckout(db, now(), logger, checkOutDueReservations),
       holdExpiry: () => releaseExpiredHolds(db, now(), logger),
+      giftCardSweep: () => giftCardSweep(db, queue, now(), logger),
+      giftCardOrderSweep: () => giftCardOrderSweep(db, queue, now(), logger),
+      marketingDispatch: () => dispatchMarketingCampaigns(db, queue, now(), logger),
+      marketingCampaignSend: (payload, context) =>
+        sendCampaignBatch(db, planner, context.scope!, payload.campaignId, now(), logger, {
+          publicBaseUrl: PUBLIC_BASE_URL,
+          replyCapable: true,
+          priceMillis: DEFAULT_SMS_PRICE_MILLIS,
+        }),
+      marketingAutomationSweep: () => sweepMarketingAutomations(db, queue, now(), logger),
+      marketingAutomationRun: (_payload, context) =>
+        runMarketingAutomations(db, context.scope!, now(), logger, { smsAvailable: Boolean(options.sms) }),
       idempotencyPurge: () => purgeIdempotency(db, { delete: false }, now(), logger),
       notificationSend: (payload, context) =>
         notifications.deliver(context.scope!, payload.notificationId, context.attempt),

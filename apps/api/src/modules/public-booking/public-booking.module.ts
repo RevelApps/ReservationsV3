@@ -6,6 +6,7 @@ import { ReservationsModule } from '../reservations/reservations.module';
 import { WidgetDesignModule } from '../widget-design/widget-design.module';
 import { MenusModule } from '../menus/menus.module';
 import { ReviewsModule } from '../reviews/reviews.module';
+import { GiftCardsModule } from '../gift-cards/gift-cards.module';
 import {
   CAPTCHA_PROVIDER,
   captchaProviderFromEnv,
@@ -15,7 +16,8 @@ import {
 } from './public-abuse';
 import { FramePolicyController, ManageController, PublicBookingController } from './public-booking.controller';
 import { PublicBookingService } from './public-booking.service';
-import { ManageTokenGuard, PublicBookingGuard, PublicScopeResolver } from './public-scope';
+import { PublicVoucherController } from './public-voucher.controller';
+import { ManageTokenGuard, PublicBookingGuard, PublicScopeResolver, VoucherTokenGuard } from './public-scope';
 
 /**
  * The public booking API and guest self-service (block B15). The captcha
@@ -33,8 +35,9 @@ import { ManageTokenGuard, PublicBookingGuard, PublicScopeResolver } from './pub
     WidgetDesignModule,
     MenusModule,
     ReviewsModule,
+    GiftCardsModule,
   ],
-  controllers: [PublicBookingController, ManageController, FramePolicyController],
+  controllers: [PublicBookingController, ManageController, FramePolicyController, PublicVoucherController],
   providers: [
     { provide: CAPTCHA_PROVIDER, useFactory: () => captchaProviderFromEnv() },
     {
@@ -46,6 +49,7 @@ import { ManageTokenGuard, PublicBookingGuard, PublicScopeResolver } from './pub
     PublicScopeResolver,
     PublicBookingGuard,
     ManageTokenGuard,
+    VoucherTokenGuard,
     PublicBookingService,
   ],
   /** Self-registration (block B28a) shares the limits and the captcha. */

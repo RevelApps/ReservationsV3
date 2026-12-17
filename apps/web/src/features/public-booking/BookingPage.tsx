@@ -12,16 +12,22 @@ import { publicImageUrl, WidgetImages } from './widget-images';
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const REF = /^[a-z0-9_.-]{1,50}$/;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
-/** The optional query of a booking link (ADR 0012): ?ref=google, ?date=YYYY-MM-DD, ?pax=4. */
+/**
+ * The optional query of a booking link (ADR 0012): ?ref=google, ?date=YYYY-MM-DD, ?pax=4; and
+ * FEAT-026: ?ref=campaign&cid=<campaign id> from a campaign e-mail's button.
+ */
 export function startFrom(search: URLSearchParams): FlowStart {
   const pax = Number(search.get('pax'));
   const date = search.get('date');
   const ref = search.get('ref');
+  const cid = search.get('cid')?.toLowerCase();
   return {
     pax: Number.isInteger(pax) && pax >= 1 && pax <= 1000 ? pax : 2,
     date: date && DATE.test(date) ? date : null,
     ref: ref && REF.test(ref) ? ref : undefined,
+    ...(ref === 'campaign' && cid && UUID.test(cid) ? { campaignId: cid } : {}),
   };
 }
 

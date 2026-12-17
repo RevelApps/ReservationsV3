@@ -18,6 +18,7 @@ import { WhyThisTable } from '../assignments/WhyThisTable';
 import { AttachmentSection } from '../attachments/AttachmentSection';
 import { AgreementsSection } from './AgreementsSection';
 import { RewardPanel } from '../experiences/RewardPanel';
+import { ReservationGiftCardLine } from '../gift-cards/ReservationGiftCardLine';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { useCurrent } from '../../app/LocationContext';
@@ -931,6 +932,8 @@ export function ReservationEditor({ reservation, defaults, floor, onClose, onCre
           onDecision={(decision) => change('experienceDecision', decision)}
         />
       ) : null}
+      {/* FEAT-025 P1 slice 3b: the gift card or package the guest comes with (giftcard.read). */}
+      {r ? <ReservationGiftCardLine reservationId={r.id} /> : null}
       {/* FEAT-024 P5 part 3: agreements and benefits (prototype voordelenSectie). */}
       {r ? <AgreementsSection reservation={r} /> : null}
       <div className="edsec">
@@ -1404,6 +1407,7 @@ export function ReservationEditor({ reservation, defaults, floor, onClose, onCre
           onDecision={(decision) => type('experienceDecision', decision)}
         />
       ) : null}
+      <ReservationGiftCardLine reservationId={r.id} />
       <AgreementsSection reservation={r} />
     </>
   ) : null;

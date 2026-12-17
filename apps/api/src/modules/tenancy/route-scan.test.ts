@@ -72,6 +72,7 @@ describe('route scan (blocks B04–B16)', () => {
       'GET /admin/imports/templates',
       'GET /admin/imports/usage',
       'GET /admin/locations',
+      'GET /admin/locations/:locationId/payment-settings',
       'GET /admin/organisations',
       'GET /admin/pos-connections',
       'GET /admin/sms-usage',
@@ -90,6 +91,7 @@ describe('route scan (blocks B04–B16)', () => {
       'GET /onboarding/settings',
       'GET /orgs/:orgId/audit',
       'GET /orgs/:orgId/export',
+      'GET /orgs/:orgId/gift-card-products',
       'GET /orgs/:orgId/guests',
       'GET /orgs/:orgId/guests/:guestId',
       'GET /orgs/:orgId/locations',
@@ -108,6 +110,14 @@ describe('route scan (blocks B04–B16)', () => {
       'GET /orgs/:orgId/locations/:locationId/day-strip',
       'GET /orgs/:orgId/locations/:locationId/day-summary',
       'GET /orgs/:orgId/locations/:locationId/floor',
+      'GET /orgs/:orgId/locations/:locationId/gift-card-images',
+      'GET /orgs/:orgId/locations/:locationId/gift-card-images/:assetId/content',
+      'GET /orgs/:orgId/locations/:locationId/gift-card-products',
+      'GET /orgs/:orgId/locations/:locationId/gift-card-products/:productId/reservation-type',
+      'GET /orgs/:orgId/locations/:locationId/gift-card-shop',
+      'GET /orgs/:orgId/locations/:locationId/gift-cards',
+      'GET /orgs/:orgId/locations/:locationId/gift-cards/:giftCardId',
+      'GET /orgs/:orgId/locations/:locationId/gift-cards/:giftCardId/voucher.pdf',
       'GET /orgs/:orgId/locations/:locationId/imports',
       'GET /orgs/:orgId/locations/:locationId/imports/:importId',
       'GET /orgs/:orgId/locations/:locationId/imports/:importId/exceptions',
@@ -115,6 +125,20 @@ describe('route scan (blocks B04–B16)', () => {
       'GET /orgs/:orgId/locations/:locationId/imports/:importId/report',
       'GET /orgs/:orgId/locations/:locationId/imports/templates',
       'GET /orgs/:orgId/locations/:locationId/integrations/google',
+      'GET /orgs/:orgId/locations/:locationId/marketing/audiences',
+      'GET /orgs/:orgId/locations/:locationId/marketing/automations',
+      'GET /orgs/:orgId/locations/:locationId/marketing/automations/:kind/preview',
+      'GET /orgs/:orgId/locations/:locationId/marketing/automations/:kind/results',
+      'GET /orgs/:orgId/locations/:locationId/marketing/campaigns',
+      'GET /orgs/:orgId/locations/:locationId/marketing/campaigns/:campaignId',
+      'GET /orgs/:orgId/locations/:locationId/marketing/campaigns/:campaignId/image',
+      'GET /orgs/:orgId/locations/:locationId/marketing/campaigns/:campaignId/preview',
+      'GET /orgs/:orgId/locations/:locationId/marketing/campaigns/:campaignId/preview/page',
+      'GET /orgs/:orgId/locations/:locationId/marketing/campaigns/:campaignId/results',
+      'GET /orgs/:orgId/locations/:locationId/marketing/images',
+      'GET /orgs/:orgId/locations/:locationId/marketing/images/:assetId/content',
+      'GET /orgs/:orgId/locations/:locationId/marketing/settings',
+      'GET /orgs/:orgId/locations/:locationId/marketing/sms',
       'GET /orgs/:orgId/locations/:locationId/menus',
       'GET /orgs/:orgId/locations/:locationId/menus/:menuId/file',
       'GET /orgs/:orgId/locations/:locationId/messages',
@@ -131,6 +155,7 @@ describe('route scan (blocks B04–B16)', () => {
       'GET /orgs/:orgId/locations/:locationId/predictions',
       'GET /orgs/:orgId/locations/:locationId/reports/booking-experiences',
       'GET /orgs/:orgId/locations/:locationId/reports/channels',
+      'GET /orgs/:orgId/locations/:locationId/reports/gift-cards',
       'GET /orgs/:orgId/locations/:locationId/reports/optimizer',
       'GET /orgs/:orgId/locations/:locationId/reports/reservation-types',
       'GET /orgs/:orgId/locations/:locationId/reports/summary',
@@ -139,6 +164,7 @@ describe('route scan (blocks B04–B16)', () => {
       'GET /orgs/:orgId/locations/:locationId/reservations/:reservationId',
       'GET /orgs/:orgId/locations/:locationId/reservations/:reservationId/agreements',
       'GET /orgs/:orgId/locations/:locationId/reservations/:reservationId/attachments',
+      'GET /orgs/:orgId/locations/:locationId/reservations/:reservationId/gift-card',
       'GET /orgs/:orgId/locations/:locationId/reservations/:reservationId/reminder',
       'GET /orgs/:orgId/locations/:locationId/reservations/guest/:guestId',
       'GET /orgs/:orgId/locations/:locationId/reviews',
@@ -163,9 +189,11 @@ describe('route scan (blocks B04–B16)', () => {
       'GET /orgs/:orgId/locations/:locationId/widget-embed',
       'GET /orgs/:orgId/locations/:locationId/zones',
       'GET /orgs/:orgId/locations/:locationId/zones/:zoneId/removal',
+      'GET /orgs/:orgId/marketing/settings',
       'GET /orgs/:orgId/notification-templates',
       'GET /orgs/:orgId/offers',
       'GET /orgs/:orgId/optimizer/config',
+      'GET /orgs/:orgId/reports/gift-cards',
       'GET /orgs/:orgId/reports/summary',
       'GET /orgs/:orgId/reservations',
       'GET /orgs/:orgId/reservations/week',
@@ -178,6 +206,14 @@ describe('route scan (blocks B04–B16)', () => {
       'GET /public/book/:slug/images/:assetId',
       'GET /public/book/:slug/menus/:menuId',
       'GET /public/frame-policy/:slug',
+      'GET /public/marketing/campaigns/:campaignId/image',
+      'GET /public/marketing/click/:token',
+      'GET /public/shop/:slug',
+      'GET /public/shop/:slug/orders/:orderToken',
+      'GET /public/unsubscribe/:token',
+      'GET /public/vouchers/:token',
+      'GET /public/vouchers/:token/image',
+      'GET /public/vouchers/:token/qr.png',
       'PATCH /orgs/:orgId/locations/:locationId/integrations/google',
       'PATCH /orgs/:orgId/locations/:locationId/reservations/:reservationId',
       'PATCH /orgs/:orgId/locations/:locationId/waitlist/:entryId',
@@ -204,6 +240,8 @@ describe('route scan (blocks B04–B16)', () => {
       'POST /auth/step-up',
       'POST /auth/step-up/email-code/request',
       'POST /auth/step-up/email-code/verify',
+      'POST /integrations/cm/:token/inbound',
+      'POST /integrations/cm/:token/status',
       'POST /integrations/messaging/:provider/webhook',
       'POST /integrations/pos/:connectionId/events',
       'POST /manage/:token/cancel',
@@ -214,6 +252,8 @@ describe('route scan (blocks B04–B16)', () => {
       'POST /onboarding/registrations/:registrationId/access-request',
       'POST /onboarding/registrations/:registrationId/provision',
       'POST /onboarding/registrations/:registrationId/verify',
+      'POST /orgs/:orgId/gift-card-products',
+      'POST /orgs/:orgId/gift-card-products/:productId/archive',
       'POST /orgs/:orgId/guest-merges/:mergeId/undo',
       'POST /orgs/:orgId/guests',
       'POST /orgs/:orgId/guests/:guestId/anonymise',
@@ -231,6 +271,18 @@ describe('route scan (blocks B04–B16)', () => {
       'POST /orgs/:orgId/locations/:locationId/booking-experiences',
       'POST /orgs/:orgId/locations/:locationId/booking-experiences/:experienceId/activate',
       'POST /orgs/:orgId/locations/:locationId/booking-experiences/:experienceId/pause',
+      'POST /orgs/:orgId/locations/:locationId/gift-card-images',
+      'POST /orgs/:orgId/locations/:locationId/gift-card-products',
+      'POST /orgs/:orgId/locations/:locationId/gift-card-products/:productId/archive',
+      'POST /orgs/:orgId/locations/:locationId/gift-cards',
+      'POST /orgs/:orgId/locations/:locationId/gift-cards/:giftCardId/cancel',
+      'POST /orgs/:orgId/locations/:locationId/gift-cards/:giftCardId/claims/:claimId/release',
+      'POST /orgs/:orgId/locations/:locationId/gift-cards/:giftCardId/extend',
+      'POST /orgs/:orgId/locations/:locationId/gift-cards/:giftCardId/redemptions',
+      'POST /orgs/:orgId/locations/:locationId/gift-cards/:giftCardId/refund',
+      'POST /orgs/:orgId/locations/:locationId/gift-cards/:giftCardId/reversals',
+      'POST /orgs/:orgId/locations/:locationId/gift-cards/:giftCardId/voucher-email',
+      'POST /orgs/:orgId/locations/:locationId/gift-cards/lookup',
       'POST /orgs/:orgId/locations/:locationId/holds',
       'POST /orgs/:orgId/locations/:locationId/imports',
       'POST /orgs/:orgId/locations/:locationId/imports/:importId/analyze',
@@ -244,6 +296,18 @@ describe('route scan (blocks B04–B16)', () => {
       'POST /orgs/:orgId/locations/:locationId/imports/:importId/rollback',
       'POST /orgs/:orgId/locations/:locationId/imports/templates/:templateId/retire',
       'POST /orgs/:orgId/locations/:locationId/integrations/google/reachability',
+      'POST /orgs/:orgId/locations/:locationId/marketing/audiences',
+      'POST /orgs/:orgId/locations/:locationId/marketing/audiences/:audienceId/archive',
+      'POST /orgs/:orgId/locations/:locationId/marketing/audiences/preview',
+      'POST /orgs/:orgId/locations/:locationId/marketing/automations/:kind/approve',
+      'POST /orgs/:orgId/locations/:locationId/marketing/automations/:kind/disable',
+      'POST /orgs/:orgId/locations/:locationId/marketing/automations/:kind/enable',
+      'POST /orgs/:orgId/locations/:locationId/marketing/campaigns',
+      'POST /orgs/:orgId/locations/:locationId/marketing/campaigns/:campaignId/approve',
+      'POST /orgs/:orgId/locations/:locationId/marketing/campaigns/:campaignId/cancel',
+      'POST /orgs/:orgId/locations/:locationId/marketing/campaigns/:campaignId/schedule',
+      'POST /orgs/:orgId/locations/:locationId/marketing/campaigns/:campaignId/test',
+      'POST /orgs/:orgId/locations/:locationId/marketing/images',
       'POST /orgs/:orgId/locations/:locationId/menus',
       'POST /orgs/:orgId/locations/:locationId/menus/:menuId/file',
       'POST /orgs/:orgId/locations/:locationId/messages/:guestId/archive',
@@ -290,20 +354,36 @@ describe('route scan (blocks B04–B16)', () => {
       'POST /orgs/:orgId/locations/:locationId/zone-removals/:removalId/undo',
       'POST /orgs/:orgId/locations/:locationId/zones',
       'POST /orgs/:orgId/locations/:locationId/zones/:zoneId/removal',
+      'POST /orgs/:orgId/marketing/settings/verify',
       'POST /orgs/:orgId/offers',
       'POST /orgs/:orgId/users/invite',
       'POST /public/book/:slug/experience-events',
+      'POST /public/book/:slug/gift-card-check',
       'POST /public/book/:slug/holds',
       'POST /public/book/:slug/reservations',
+      'POST /public/payments/paynl/exchange',
+      'POST /public/shop/:slug/orders',
+      'POST /public/shop/:slug/orders/:orderToken/simulate',
+      'POST /public/unsubscribe/:token',
       'PUT /admin/imports/settings',
+      'PUT /admin/locations/:locationId/payment-settings',
       'PUT /auth/locale',
       'PUT /auth/password',
       'PUT /auth/pin',
+      'PUT /orgs/:orgId/gift-card-products/:productId',
       'PUT /orgs/:orgId/guests/:guestId',
       'PUT /orgs/:orgId/guests/:guestId/invoice-details',
       'PUT /orgs/:orgId/locations/:locationId',
       'PUT /orgs/:orgId/locations/:locationId/booking-experiences/:experienceId',
       'PUT /orgs/:orgId/locations/:locationId/capacity-settings',
+      'PUT /orgs/:orgId/locations/:locationId/gift-card-products/:productId',
+      'PUT /orgs/:orgId/locations/:locationId/gift-card-products/:productId/reservation-type',
+      'PUT /orgs/:orgId/locations/:locationId/gift-card-shop',
+      'PUT /orgs/:orgId/locations/:locationId/marketing/audiences/:audienceId',
+      'PUT /orgs/:orgId/locations/:locationId/marketing/automations/:kind',
+      'PUT /orgs/:orgId/locations/:locationId/marketing/campaigns/:campaignId',
+      'PUT /orgs/:orgId/locations/:locationId/marketing/sms',
+      'PUT /orgs/:orgId/locations/:locationId/marketing/sms/test-number',
       'PUT /orgs/:orgId/locations/:locationId/menus/:menuId',
       'PUT /orgs/:orgId/locations/:locationId/menus/order',
       'PUT /orgs/:orgId/locations/:locationId/notification-templates/:key/:locale',
@@ -331,6 +411,7 @@ describe('route scan (blocks B04–B16)', () => {
       'PUT /orgs/:orgId/locations/:locationId/zones/:zoneId',
       'PUT /orgs/:orgId/locations/:locationId/zones/:zoneId/overbooking',
       'PUT /orgs/:orgId/locations/:locationId/zones/order',
+      'PUT /orgs/:orgId/marketing/settings',
       'PUT /orgs/:orgId/notification-templates/:key/:locale',
       'PUT /orgs/:orgId/offers/:offerId',
       'PUT /orgs/:orgId/optimizer/config',
@@ -344,7 +425,7 @@ describe('route scan (blocks B04–B16)', () => {
     expect(undeclared).toEqual([]);
   });
 
-  it('only health checks, the browser configuration and error relay (block B26), the sign-in routes that precede a session, the public booking and manage routes (with the widget images and the embed frame policy, FEAT-021, and the guest change, FEAT-022; the menu files, FEAT-024) and the sign-up routes are public', async () => {
+  it('only health checks, the browser configuration and error relay (block B26), the sign-in routes that precede a session, the public booking and manage routes (with the widget images and the embed frame policy, FEAT-021, and the guest change, FEAT-022; the menu files, FEAT-024; the gift card shop and the payment provider’s exchange call, FEAT-025 P2; the unsubscribe page, campaign button and image, FEAT-026) and the sign-up routes are public', async () => {
     const open = (await routes()).filter((r) => r.rule?.kind === 'public').map((r) => r.route);
     expect(open.sort()).toEqual([
       'GET /client-config',
@@ -362,6 +443,14 @@ describe('route scan (blocks B04–B16)', () => {
       'GET /public/book/:slug/images/:assetId',
       'GET /public/book/:slug/menus/:menuId',
       'GET /public/frame-policy/:slug',
+      'GET /public/marketing/campaigns/:campaignId/image',
+      'GET /public/marketing/click/:token',
+      'GET /public/shop/:slug',
+      'GET /public/shop/:slug/orders/:orderToken',
+      'GET /public/unsubscribe/:token',
+      'GET /public/vouchers/:token',
+      'GET /public/vouchers/:token/image',
+      'GET /public/vouchers/:token/qr.png',
       'POST /auth/email-code/request',
       'POST /auth/email-code/verify',
       'POST /auth/email/verify',
@@ -369,6 +458,8 @@ describe('route scan (blocks B04–B16)', () => {
       'POST /auth/login',
       'POST /auth/password/forgot',
       'POST /auth/password/reset',
+      'POST /integrations/cm/:token/inbound',
+      'POST /integrations/cm/:token/status',
       'POST /integrations/messaging/:provider/webhook',
       'POST /integrations/pos/:connectionId/events',
       'POST /manage/:token/cancel',
@@ -380,8 +471,13 @@ describe('route scan (blocks B04–B16)', () => {
       'POST /onboarding/registrations/:registrationId/provision',
       'POST /onboarding/registrations/:registrationId/verify',
       'POST /public/book/:slug/experience-events',
+      'POST /public/book/:slug/gift-card-check',
       'POST /public/book/:slug/holds',
       'POST /public/book/:slug/reservations',
+      'POST /public/payments/paynl/exchange',
+      'POST /public/shop/:slug/orders',
+      'POST /public/shop/:slug/orders/:orderToken/simulate',
+      'POST /public/unsubscribe/:token',
     ]);
   });
 
@@ -415,10 +511,10 @@ describe('route scan (blocks B04–B16)', () => {
     }
   });
 
-  it('console routes (blocks B27a, B27b, B28a, B34, B36) are platform routes under /admin; every write demands a step-up', async () => {
+  it('console routes (blocks B27a, B27b, B28a, B34, B36; FEAT-025 DR-171 j) are platform routes under /admin; every write demands a step-up', async () => {
     const admin = (await routes()).filter((r) => r.route.includes(' /admin/'));
-    // FEAT-027 part 7 adds the five AI import routes.
-    expect(admin.length).toBe(23);
+    // FEAT-025 (DR-171 j) adds the two payment-settings routes, FEAT-027 part 7 the five AI import routes.
+    expect(admin.length).toBe(25);
     for (const r of admin) {
       expect(r.rule, r.route).toMatchObject({ kind: 'permission', platform: true });
       if (!r.route.startsWith('GET ')) expect(r.rule, r.route).toMatchObject({ stepUp: true });
@@ -453,6 +549,26 @@ describe('route scan (blocks B04–B16)', () => {
       kind: 'permission',
       permission: 'trial.convert',
       platform: true,
+    });
+  });
+
+  it('a location’s PAY. sales location routes money: only trial.convert on a platform role, the write with step-up (DR-171 j)', async () => {
+    const byRoute = new Map((await routes()).map((r) => [r.route, r.rule]));
+    expect(byRoute.get('GET /admin/locations/:locationId/payment-settings')).toEqual({
+      kind: 'permission',
+      permission: 'trial.convert',
+      platform: true,
+    });
+    expect(byRoute.get('PUT /admin/locations/:locationId/payment-settings')).toEqual({
+      kind: 'permission',
+      permission: 'trial.convert',
+      platform: true,
+      stepUp: true,
+    });
+    // The restaurant's own shop switch stays giftcard.manage and cannot reach the sales location (strict body).
+    expect(byRoute.get('PUT /orgs/:orgId/locations/:locationId/gift-card-shop')).toMatchObject({
+      kind: 'permission',
+      permission: 'giftcard.manage',
     });
   });
 
@@ -508,6 +624,95 @@ describe('route scan (blocks B04–B16)', () => {
     });
     for (const route of ['POST /orgs/:orgId/locations', 'PUT /orgs/:orgId/locations/:locationId']) {
       expect(byRoute.get(route), route).toEqual({ kind: 'permission', permission: 'location.manage' });
+    }
+  });
+
+  it('shared gift card products (FEAT-025, DR-171 d) need giftcard.manage held for the whole organisation, not at a location', async () => {
+    const shared = (await routes()).filter((r) => r.route.split(' ')[1]!.startsWith('/orgs/:orgId/gift-card-products'));
+    expect(shared.map((r) => r.route).sort()).toEqual([
+      'GET /orgs/:orgId/gift-card-products',
+      'POST /orgs/:orgId/gift-card-products',
+      'POST /orgs/:orgId/gift-card-products/:productId/archive',
+      'PUT /orgs/:orgId/gift-card-products/:productId',
+    ]);
+    // No perLocation: a location grant does not reach an organisation route.
+    for (const r of shared) expect(r.rule, r.route).toEqual({ kind: 'permission', permission: 'giftcard.manage' });
+  });
+
+  it('a location links its own reservation type to a shared package (FEAT-025, DR-174 h) with giftcard.manage at the location', async () => {
+    const links = (await routes()).filter((r) => r.route.endsWith('/gift-card-products/:productId/reservation-type'));
+    expect(links.map((r) => r.route).sort()).toEqual([
+      'GET /orgs/:orgId/locations/:locationId/gift-card-products/:productId/reservation-type',
+      'PUT /orgs/:orgId/locations/:locationId/gift-card-products/:productId/reservation-type',
+    ]);
+    for (const r of links) expect(r.rule, r.route).toEqual({ kind: 'permission', permission: 'giftcard.manage' });
+  });
+
+  it('gift card images (FEAT-025, DR-174 a) need giftcard.manage; the widget images and design keep settings.modify', async () => {
+    const all = await routes();
+    const images = all.filter((r) =>
+      r.route.split(' ')[1]!.startsWith('/orgs/:orgId/locations/:locationId/gift-card-images'),
+    );
+    expect(images.map((r) => r.route).sort()).toEqual([
+      'GET /orgs/:orgId/locations/:locationId/gift-card-images',
+      'GET /orgs/:orgId/locations/:locationId/gift-card-images/:assetId/content',
+      'POST /orgs/:orgId/locations/:locationId/gift-card-images',
+    ]);
+    for (const r of images) expect(r.rule, r.route).toEqual({ kind: 'permission', permission: 'giftcard.manage' });
+    // settings.modify is not widened: the widget's own routes still need it, and nothing else.
+    const widget = all.filter((r) => /^\/orgs\/:orgId\/locations\/:locationId\/widget-/.test(r.route.split(' ')[1]!));
+    expect(widget.length).toBeGreaterThan(0);
+    for (const r of widget)
+      expect(r.rule, r.route).toMatchObject({ kind: 'permission', permission: 'settings.modify' });
+  });
+
+  it('marketing (FEAT-026; DR-165, DR-175): reading needs marketing.read, writing marketing.edit, approving and cancelling marketing.send, the organisation settings marketing.settings', async () => {
+    const all = await routes();
+    const rule = (route: string) => all.find((r) => r.route === route)?.rule;
+    const L = '/orgs/:orgId/locations/:locationId/marketing';
+    const expected: Record<string, string> = {
+      [`GET ${L}/audiences`]: 'marketing.read',
+      [`POST ${L}/audiences/preview`]: 'marketing.read',
+      [`GET ${L}/campaigns`]: 'marketing.read',
+      [`GET ${L}/campaigns/:campaignId`]: 'marketing.read',
+      [`GET ${L}/campaigns/:campaignId/image`]: 'marketing.read',
+      [`GET ${L}/campaigns/:campaignId/preview`]: 'marketing.read',
+      [`GET ${L}/campaigns/:campaignId/preview/page`]: 'marketing.read',
+      [`GET ${L}/campaigns/:campaignId/results`]: 'marketing.read',
+      // P3 (DR-177): automations — read, edit (switching on asks marketing.send inside), approve with send.
+      [`GET ${L}/automations`]: 'marketing.read',
+      [`GET ${L}/automations/:kind/preview`]: 'marketing.read',
+      [`GET ${L}/automations/:kind/results`]: 'marketing.read',
+      [`PUT ${L}/automations/:kind`]: 'marketing.edit',
+      [`POST ${L}/automations/:kind/enable`]: 'marketing.edit',
+      [`POST ${L}/automations/:kind/disable`]: 'marketing.edit',
+      [`POST ${L}/automations/:kind/approve`]: 'marketing.send',
+      [`GET ${L}/settings`]: 'marketing.read',
+      // FEAT-026 P2 (DR-176): the SMS budget is a setting; the test number is the staff member's own.
+      [`GET ${L}/sms`]: 'marketing.read',
+      [`PUT ${L}/sms`]: 'marketing.settings',
+      [`PUT ${L}/sms/test-number`]: 'marketing.edit',
+      [`POST ${L}/audiences`]: 'marketing.edit',
+      [`PUT ${L}/audiences/:audienceId`]: 'marketing.edit',
+      [`POST ${L}/audiences/:audienceId/archive`]: 'marketing.edit',
+      [`POST ${L}/campaigns`]: 'marketing.edit',
+      [`PUT ${L}/campaigns/:campaignId`]: 'marketing.edit',
+      [`POST ${L}/campaigns/:campaignId/test`]: 'marketing.edit',
+      // marketing.edit at the door; the service schedules with marketing.send or submits for approval.
+      [`POST ${L}/campaigns/:campaignId/schedule`]: 'marketing.edit',
+      [`GET ${L}/images`]: 'marketing.edit',
+      [`GET ${L}/images/:assetId/content`]: 'marketing.edit',
+      [`POST ${L}/images`]: 'marketing.edit',
+      [`POST ${L}/campaigns/:campaignId/approve`]: 'marketing.send',
+      [`POST ${L}/campaigns/:campaignId/cancel`]: 'marketing.send',
+      'GET /orgs/:orgId/marketing/settings': 'marketing.settings',
+      'PUT /orgs/:orgId/marketing/settings': 'marketing.settings',
+      'POST /orgs/:orgId/marketing/settings/verify': 'marketing.settings',
+    };
+    const marketing = all.filter((r) => /\/marketing(\/|$)/.test(r.route.split(' ')[1]!) && r.rule?.kind !== 'public');
+    expect(marketing.map((r) => r.route).sort()).toEqual(Object.keys(expected).sort());
+    for (const [route, permission] of Object.entries(expected)) {
+      expect(rule(route), route).toEqual({ kind: 'permission', permission });
     }
   });
 

@@ -112,12 +112,23 @@ const GSM_BASIC =
 /** The extension table (an escape plus the character: two septets each). */
 const GSM_EXTENDED = '^{}\\[~]|€\f';
 
+export interface SmsCount {
+  encoding: 'gsm7' | 'ucs2';
+  /** Characters as billed: GSM-7 septets (an extension character counts 2) or UTF-16 code units. */
+  characters: number;
+  /** 0 for an empty text. */
+  segments: number;
+  /** How many characters one segment holds at this length (160/153 or 70/67). */
+  perSegment: number;
+}
+
 /**
- * How many SMS segments a text takes: GSM-7 when every character is in the
- * GSM alphabet (160 septets, or 153 per part when split), otherwise UCS-2
- * (70 UTF-16 units, or 67 per part).
+ * The encoding, billed length and segments of a text (FEAT-026 P2 widens the
+ * block B36 counter for the composer's live counter; one counter for both):
+ * GSM-7 when every character is in the GSM alphabet (160 septets, or 153 per
+ * part when split), otherwise UCS-2 (70 UTF-16 units, or 67 per part).
  */
-export function smsSegments(text: string): number {
+export function smsCount(text: string): SmsCount {
   let septets = 0;
   let gsm = true;
   for (const char of text) {
@@ -128,9 +139,28 @@ export function smsSegments(text: string): number {
       break;
     }
   }
-  if (gsm) return septets <= 160 ? 1 : Math.ceil(septets / 153);
+  if (gsm) {
+    const single = septets <= 160;
+    return {
+      encoding: 'gsm7',
+      characters: septets,
+      segments: septets === 0 ? 0 : single ? 1 : Math.ceil(septets / 153),
+      perSegment: single ? 160 : 153,
+    };
+  }
   const units = text.length;
-  return units <= 70 ? 1 : Math.ceil(units / 67);
+  const single = units <= 70;
+  return {
+    encoding: 'ucs2',
+    characters: units,
+    segments: single ? 1 : Math.ceil(units / 67),
+    perSegment: single ? 70 : 67,
+  };
+}
+
+/** How many SMS segments a text takes (block B36): at least one. */
+export function smsSegments(text: string): number {
+  return Math.max(1, smsCount(text).segments);
 }
 
 // ---------------------------------------------------------------- usage report
@@ -155,6 +185,9 @@ export const SmsUsageLine = z.object({
   messages: z.int().min(0),
   /** Billable segments the provider reported this month. */
   segments: z.int().min(0),
+  /** FEAT-026 P2: of those, the marketing SMS (campaigns), billed apart; segments counted at send (DR-166). */
+  marketingMessages: z.int().min(0),
+  marketingSegments: z.int().min(0),
   closedAt: Instant.nullable(),
 });
 export type SmsUsageLine = z.infer<typeof SmsUsageLine>;

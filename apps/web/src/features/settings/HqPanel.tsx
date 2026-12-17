@@ -3,7 +3,9 @@ import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api } from '../../lib/api/endpoints';
+import { useHqCan } from '../../lib/session/permissions';
 import { Icon } from '../../ui/Icon';
+import { ProductsPanel } from '../gift-cards/ProductsPanel';
 import { DownloadDataCard } from '../hq/DownloadData';
 import { SlideOver } from '../../ui/SlideOver';
 import { ErrorState, LoadingState } from '../../ui/States';
@@ -24,7 +26,8 @@ function bodyOf(s: OrganisationSettings): UpdateOrganisationSettingsRequest {
  * location of the organisation follows until it sets its own — minimum
  * notice, horizon, online maximum party, cancellation window and the widget
  * styling — HQ's offers, which reach every location, and HQ's e-mail texts
- * (block B22b; DR-74 g), which every location without its own text uses. Only for an
+ * (block B22b; DR-74 g), which every location without its own text uses, and
+ * the gift cards and packages shared with every location (FEAT-025, DR-171 d). Only for an
  * organisation membership with settings.modify; the server checks it.
  */
 export function HqPanel() {
@@ -32,6 +35,7 @@ export function HqPanel() {
     <div className="setstack">
       <DefaultsCard />
       <HqOffersCard />
+      <HqGiftCardsCard />
       <HqTemplatesCard />
       <DownloadDataCard />
     </div>
@@ -212,6 +216,30 @@ function HqOffersCard() {
         </SlideOver>
       ) : null}
     </>
+  );
+}
+
+/**
+ * FEAT-025 § 3.1 (DR-171 d): gift cards and packages HQ shares with every
+ * location — the location's own list and editor with `target="hq"`, without
+ * the reservation type. Only with giftcard.manage held for the organisation.
+ */
+function HqGiftCardsCard() {
+  const { t } = useTranslation();
+  const can = useHqCan();
+  if (!can('giftcard.manage')) return null;
+  return (
+    <section aria-labelledby="hq-gift-cards">
+      <div className="screenhead">
+        <div>
+          <h2 className="t-h2" id="hq-gift-cards">
+            {t('gc.hq.title')}
+          </h2>
+          <p className="sub">{t('gc.hq.sub')}</p>
+        </div>
+      </div>
+      <ProductsPanel readOnly={false} target="hq" />
+    </section>
   );
 }
 

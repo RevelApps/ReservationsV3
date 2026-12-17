@@ -1,6 +1,8 @@
 import { TodayPage } from '../features/today/TodayPage';
 import { GuestsPage } from '../features/guests/GuestsPage';
 import { MessagesPage } from '../features/messages/MessagesPage';
+import { GiftCardsPage } from '../features/gift-cards/GiftCardsPage';
+import { MarketingPage } from '../features/marketing/MarketingPage';
 import { Navigate, Outlet, type RouteObject } from 'react-router';
 import { AccountPage } from '../features/account/AccountPage';
 import { AdminLayout } from '../features/admin/AdminLayout';
@@ -8,6 +10,7 @@ import { LinksPage } from '../features/admin/LinksPage';
 import { OrganisationsPage } from '../features/admin/OrganisationsPage';
 import { ImportsPage } from '../features/admin/ImportsPage';
 import { PosPage } from '../features/admin/PosPage';
+import { PaymentsPage } from '../features/admin/PaymentsPage';
 import { SmsUsagePage } from '../features/admin/SmsUsagePage';
 import { SupportAccessPage } from '../features/admin/SupportAccessPage';
 import { AssignPage } from '../features/assignments/AssignPage';
@@ -71,6 +74,10 @@ export const routes: RouteObject[] = [
           { path: 'today', element: <TodayPage /> },
           { path: 'guests', element: <GuestsPage /> },
           { path: 'messages', element: <MessagesPage /> },
+          // FEAT-025 P1 slice 3b: gift cards and packages (giftcard.read).
+          { path: 'gift-cards', element: <GiftCardsPage /> },
+          // FEAT-026 P1: campaigns, audiences (and automations with P3).
+          { path: 'marketing', element: <MarketingPage /> },
           { path: 'reservations', element: <BookingsRoute /> },
           { path: 'assign', element: <AssignPage /> },
           { path: 'floor', element: <FloorPage /> },
@@ -101,6 +108,7 @@ export const routes: RouteObject[] = [
           { path: 'pos', element: <PosPage /> },
           { path: 'sms-usage', element: <SmsUsagePage /> },
           { path: 'imports', element: <ImportsPage /> },
+          { path: 'payments', element: <PaymentsPage /> },
           { path: 'support', element: <SupportAccessPage /> },
           { path: '*', element: <NotFoundPage /> },
         ],
