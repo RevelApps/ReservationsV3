@@ -72,12 +72,13 @@ export function useStaff() {
   return useQuery({ queryKey: useSettingsKey('staff'), queryFn: () => api.staff(scope) });
 }
 
-export function useReservationTypes() {
+export function useReservationTypes(enabled = true) {
   const scope = useScope();
   return useQuery({
     queryKey: useSettingsKey('reservation-types'),
     queryFn: () => api.reservationTypes(scope),
     staleTime: 60_000,
+    enabled,
   });
 }
 

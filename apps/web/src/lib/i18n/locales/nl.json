@@ -171,6 +171,7 @@
       "results": "{count, plural, one {# pagina gevonden} other {# pagina’s gevonden}}"
     },
     "nav": {
+      "giftCards": "Cadeaubonnen",
       "pages": "Paginamenu",
       "management": "Beheer",
       "reportsModule": "Rapportage",
@@ -193,7 +194,9 @@
       "today": "Vandaag",
       "messages": "Berichten",
       "guests": "Gasten",
-      "waitingCount": "{count, plural, one {# gast wacht} other {# gasten wachten}}"
+      "waitingCount": "{count, plural, one {# gast wacht} other {# gasten wachten}}",
+      "marketing": "Marketing",
+      "campaigns": "Campagnes"
     },
     "location": {
       "label": "Locatie",
@@ -1040,6 +1043,7 @@
       "start": "Aan de slag"
     },
     "nav": {
+      "gcards": "Cadeaubonnen & arrangementen",
       "general": "Restaurantgegevens",
       "hours": "Openingstijden",
       "avail": "Boekbaarheid",
@@ -1066,9 +1070,11 @@
       "setup": "Instapstappen",
       "intg": "Integraties",
       "more": "Meer uit Guestit",
-      "reviews": "Reviews"
+      "reviews": "Reviews",
+      "mkt": "Afzender marketing"
     },
     "sub": {
+      "gcards": "Wat je verkoopt: bedragen, arrangementen, geldigheid en ontwerp.",
       "general": "Gegevens, wachtlijst, inloop en geld.",
       "avail": "Wanneer gasten online kunnen boeken en annuleren.",
       "stay": "Hoe lang een tafel bezet is.",
@@ -1083,7 +1089,8 @@
       "google": "Reserveringen via Google Zoeken en Maps.",
       "pos": "Walk-ins uit je kassa.",
       "staff": "Wie hier werkt, met functie en rechten.",
-      "wed": "Pas je ontwerp aan. Bekijk direct wat je gast ziet."
+      "wed": "Pas je ontwerp aan. Bekijk direct wat je gast ziet.",
+      "mkt": "Van wie campagnemails komen, waar antwoorden heen gaan, stille uren en hoe vaak een gast mail mag krijgen."
     },
     "inherit": {
       "own": "Eigen waarde",
@@ -2771,7 +2778,9 @@
         "service": "Tijdens de dienst",
         "guests": "Gasten",
         "setup": "Inrichting",
-        "management": "Beheer"
+        "management": "Beheer",
+        "giftcards": "Cadeaubonnen",
+        "marketing": "Marketing"
       },
       "roles": {
         "floor_staff": "Bediening",
@@ -2873,6 +2882,38 @@
         "user_manage": {
           "name": "Medewerkers beheren",
           "hint": "Collega’s uitnodigen en functies en rechten wijzigen."
+        },
+        "giftcard_read": {
+          "name": "Cadeaubonnen bekijken",
+          "hint": "Verkochte bonnen en arrangementen, het saldo en de geschiedenis."
+        },
+        "giftcard_sell": {
+          "name": "Cadeaubonnen verkopen",
+          "hint": "Een bon of arrangement aan de balie verkopen."
+        },
+        "giftcard_redeem": {
+          "name": "Cadeaubonnen inwisselen",
+          "hint": "Een bedrag afboeken of een arrangement gebruiken, en dat dezelfde dag terugdraaien."
+        },
+        "giftcard_adjust": {
+          "name": "Cadeaubonnen corrigeren",
+          "hint": "Een bon verlengen of annuleren."
+        },
+        "giftcard_manage": {
+          "name": "Cadeaubonnen inrichten",
+          "hint": "Bepalen welke bonnen en arrangementen je verkoopt."
+        },
+        "marketing_read": {
+          "name": "Campagnes bekijken",
+          "hint": "Campagnes, doelgroepen en resultaten inzien."
+        },
+        "marketing_edit": {
+          "name": "Campagnes maken",
+          "hint": "Campagnes en doelgroepen opstellen en een test versturen."
+        },
+        "marketing_send": {
+          "name": "Campagnes versturen",
+          "hint": "Een campagne versturen, inplannen, goedkeuren of stoppen."
         }
       },
       "add": "Medewerker",
@@ -4185,6 +4226,53 @@
     }
   },
   "pub": {
+    "voucher": {
+      "image": "Afbeelding bij de bon van {restaurant}",
+      "documentTitle": "Je cadeaubon",
+      "loading": "Je bon wordt geladen…",
+      "invalid": {
+        "title": "Deze bon kennen we niet",
+        "body": "De link is niet (meer) geldig. Neem contact op met het restaurant als je denkt dat dit niet klopt."
+      },
+      "title": "Je cadeaubon van {restaurant}",
+      "sub": "Toon deze code bij je bezoek.",
+      "giftCard": "Cadeaubon",
+      "package": "Arrangement",
+      "guests": "{count, plural, one {Voor # persoon} other {Voor # personen}}",
+      "of": "Nog over van {amount}",
+      "for": "Voor {name}",
+      "status": "Status",
+      "statuses": {
+        "active": "Geldig",
+        "used": "Gebruikt",
+        "expired": "Verlopen",
+        "cancelled": "Niet meer geldig"
+      },
+      "until": "Geldig tot en met",
+      "qr": "QR-code van je bon",
+      "show": "Laat deze QR-code of de code uit je e-mail zien bij je bezoek.",
+      "book": "Reserveer",
+      "bookHint": "Vul bij het reserveren de code van je arrangement in.",
+      "notUsable": {
+        "used": "Deze bon is helemaal gebruikt.",
+        "expired": "Deze bon is verlopen.",
+        "cancelled": "Deze bon is niet meer geldig."
+      }
+    },
+    "giftCard": {
+      "open": "Ik heb een cadeaubon of arrangement",
+      "label": "Code van je cadeaubon of arrangement",
+      "hint": "Zestien tekens, zoals op je bon. Streepjes en spaties mogen.",
+      "preview": "In het voorbeeld wordt geen code gecontroleerd.",
+      "apply": "Toepassen",
+      "unknown": "Deze code kennen we niet, of hij is niet meer te gebruiken. Controleer de tekens.",
+      "tooMany": "Te veel pogingen. Wacht even en probeer het dan opnieuw.",
+      "package": "{count, plural, one {Arrangement: {name} voor # persoon.} other {Arrangement: {name} voor # personen.}}",
+      "packageUntil": "Te boeken tot en met {date}.",
+      "giftCard": "Cadeaubon met {amount} saldo.",
+      "giftCardNoted": "We laten het restaurant weten dat je hem meeneemt; je gebruikt hem bij je bezoek.",
+      "remove": "Weghalen"
+    },
     "documentTitle": "Reserveer je tafel · {name}",
     "loading": "De reserveringspagina wordt geladen…",
     "loadFailed": "De reserveringspagina kon niet worden geladen.",
@@ -4277,6 +4365,7 @@
       "invalidPhone": "Vul een geldig telefoonnummer in.",
       "fixFields": "Controleer de gemarkeerde velden.",
       "errors": {
+        "GIFT_CARD_NOT_FOUND": "Deze code kan niet (meer) worden gebruikt. Er is niets geboekt; haal de code weg of probeer een andere.",
         "DUPLICATE_RESERVATION": "Je hebt al een reservering op dit tijdstip.",
         "RATE_LIMITED": "Te veel pogingen. Probeer het later opnieuw.",
         "NETWORK": "Geen verbinding. Controleer je internetverbinding en probeer het opnieuw.",
@@ -4421,7 +4510,131 @@
       }
     },
     "continue": "Verder",
-    "poweredBy": "mogelijk gemaakt door"
+    "poweredBy": "mogelijk gemaakt door",
+    "shop": {
+      "documentTitle": "Cadeaubonnen · {name}",
+      "loading": "De webshop wordt geladen…",
+      "title": "Cadeaubonnen van {name}",
+      "sub": "Kies een cadeaubon of arrangement. Je betaalt online en de bon komt per e-mail.",
+      "simulated": "Testomgeving — er wordt niet echt betaald.",
+      "closed": {
+        "title": "De webshop is nu niet beschikbaar",
+        "body": "{name} verkoopt op dit moment geen cadeaubonnen online.",
+        "book": "Naar de reserveringspagina"
+      },
+      "products": "Wat wil je geven?",
+      "giftCard": "Cadeaubon",
+      "package": "Arrangement",
+      "validity": "{count, plural, one {# maand geldig} other {# maanden geldig}}",
+      "from": "Vanaf {amount}",
+      "packageLine": "{count, plural, one {{price} voor # persoon} other {{price} voor # personen}}",
+      "shared": "Te gebruiken in alle vestigingen",
+      "productRequired": "Kies een cadeaubon of arrangement.",
+      "amount": "Bedrag",
+      "other": "Ander bedrag",
+      "otherLabel": "Jouw bedrag",
+      "otherHint": "Tussen {min} en {max}.",
+      "amountRequired": "Kies een bedrag.",
+      "amountRange": "Kies een bedrag tussen {min} en {max}.",
+      "details": "Je gegevens",
+      "buyerName": "Je naam",
+      "buyerEmail": "Je e-mailadres",
+      "buyerEmailHint": "De bon komt naar dit adres.",
+      "recipient": "Voor wie (optioneel)",
+      "message": "Persoonlijke boodschap (optioneel)",
+      "messageHint": "Komt op de bon. Hoogstens 500 tekens.",
+      "language": "Taal van de bon",
+      "total": "Te betalen",
+      "terms": "Ik ga akkoord met de voorwaarden hierboven.",
+      "termsRequired": "Ga akkoord met de voorwaarden om te betalen.",
+      "mailNote": "Na de betaling sturen we de bon per e-mail.",
+      "pay": "Betalen",
+      "busy": "Even geduld…",
+      "errors": {
+        "GIFT_CARD_SHOP_CLOSED": "De webshop is net gesloten. Er is niets betaald.",
+        "GIFT_CARD_AMOUNT_NOT_OFFERED": "Dit bedrag wordt niet (meer) aangeboden. Kies een ander bedrag.",
+        "GIFT_CARD_PRODUCT_INACTIVE": "Dit product wordt niet meer verkocht. Kies een ander.",
+        "GIFT_CARD_MESSAGE_OFF": "Bij dit product kan geen persoonlijke boodschap worden meegegeven.",
+        "NOT_FOUND": "Dit product wordt hier niet verkocht. Ververs de pagina en kies opnieuw.",
+        "PAYMENT_PROVIDER_UNAVAILABLE": "De betaalpagina kon niet worden geopend. Er is niets betaald; probeer het later opnieuw.",
+        "RATE_LIMITED": "Te veel pogingen. Wacht even en probeer het dan opnieuw.",
+        "NETWORK": "Geen verbinding. Controleer je internet en probeer het opnieuw.",
+        "failed": "Dat lukte niet. Probeer het opnieuw.",
+        "fixFields": "Controleer de gemarkeerde velden."
+      },
+      "order": {
+        "documentTitle": "Je bestelling",
+        "loading": "Je bestelling wordt geladen…",
+        "notFound": {
+          "title": "Deze bestelling kennen we niet",
+          "body": "De link is niet (meer) geldig. Neem contact op met het restaurant als je denkt dat dit niet klopt."
+        },
+        "status": {
+          "open": {
+            "title": "We wachten op je betaling",
+            "body": "Heb je net betaald? Het kan even duren voordat de betaling binnen is. Deze pagina werkt zichzelf bij."
+          },
+          "paid": {
+            "title": "Betaling ontvangen",
+            "body": "We sturen je bon naar {email}."
+          },
+          "issued": {
+            "title": "Je bon is verstuurd",
+            "body": "We hebben de bon gemaild naar {email}. Niets ontvangen? Kijk ook bij je ongewenste e-mail."
+          },
+          "cancelled": {
+            "title": "Bestelling geannuleerd",
+            "body": "Deze bestelling is geannuleerd."
+          },
+          "expired": {
+            "title": "Bestelling verlopen",
+            "body": "De betaling is niet op tijd afgerond. Er is geen bon verstuurd."
+          },
+          "failed": {
+            "title": "Betaling mislukt",
+            "body": "De betaling is niet gelukt. Er is geen bon verstuurd."
+          }
+        },
+        "slow": "Dit duurt langer dan verwacht. Je krijgt de bon per e-mail zodra de betaling is bevestigd.",
+        "check": "Opnieuw controleren",
+        "retry": "Probeer opnieuw",
+        "product": "Bestelling",
+        "amount": "Bedrag",
+        "recipient": "Voor",
+        "simulate": {
+          "title": "Testbetaling",
+          "body": "Dit is een testomgeving: er wordt niet echt betaald. Kies wat er met de betaling gebeurt.",
+          "paid": "Betaling gelukt",
+          "cancel": "Betaling annuleren",
+          "failed": "Dat lukte niet. Probeer het opnieuw."
+        }
+      }
+    },
+    "unsubscribe": {
+      "documentTitle": "Afmelden",
+      "working": "Bezig met afmelden…",
+      "title": "Je bent afgemeld",
+      "body": "Je krijgt geen nieuws en aanbiedingen meer per e-mail van {restaurant}.",
+      "bookings": "E-mails over je eigen reserveringen blijven komen.",
+      "again": "Toch weer aanmelden? Zeg het {restaurant} bij je volgende bezoek.",
+      "invalid": {
+        "title": "Deze link werkt niet",
+        "body": "De afmeldlink is onbekend of onvolledig. Gebruik de link in de nieuwste e-mail."
+      },
+      "loading": "Even laden…",
+      "confirm": {
+        "title": "Afmelden voor nieuws en aanbiedingen",
+        "body": "Wil je geen nieuws en aanbiedingen meer ontvangen van {restaurant}? Bevestig het hieronder.",
+        "address": "Dit gaat over {address}.",
+        "button": "Afmelden bevestigen"
+      },
+      "sms": {
+        "body": "Je krijgt geen nieuws en aanbiedingen meer per sms van {restaurant}.",
+        "confirmTitle": "Afmelden voor sms",
+        "confirmBody": "Geen nieuws en aanbiedingen per sms meer van {restaurant}? Bevestig hieronder.",
+        "bookings": "Sms'jes over je eigen reserveringen blijven komen."
+      }
+    }
   },
   "admin": {
     "title": "Guestit Beheer",
@@ -4432,7 +4645,8 @@
       "pos": "Kassakoppelingen",
       "support": "Supporttoegang",
       "workspace": "Naar de werkplek",
-      "sms": "Sms-verbruik"
+      "sms": "Sms-verbruik",
+      "payments": "Betalingen"
     },
     "orgs": {
       "title": "Organisaties",
@@ -4633,6 +4847,26 @@
         "POS_CONNECTION_REMOVED": "Deze koppeling is al verwijderd."
       }
     },
+    "payments": {
+      "title": "Betalingen",
+      "sub": "De PAY.-verkooplocatie (SL-code) per vestiging: hier komt het geld van de webshop binnen.",
+      "unconfirmed": "Nog niet bevestigd door PAY.: of de partnertoken bestellingen mag aanmaken op de verkooplocatie van een submerchant. Zonder eigen SL-code gebruikt een vestiging de standaardlocatie.",
+      "noAccess": "Je hebt geen toegang tot de betaalinstellingen.",
+      "salesLocation": "PAY.-verkooplocatie",
+      "salesLocationMeta": "Elke wijziging vraagt je wachtwoord en wordt vastgelegd.",
+      "providerPaynl": "Betaalprovider: PAY.",
+      "providerSimulated": "Betaalprovider: testprovider (er wordt nooit geld afgeschreven)",
+      "providerNone": "Er is geen betaalprovider ingesteld.",
+      "defaultSet": "Zonder eigen code gebruikt deze vestiging de standaardverkooplocatie.",
+      "defaultNone": "Er is geen standaardverkooplocatie: zonder eigen code kan deze vestiging niet online verkopen.",
+      "testMode": "Testmodus van PAY. staat aan: er wordt geen echt geld afgeschreven.",
+      "code": "SL-code",
+      "codeInvalid": "Gebruik de vorm SL-1234-5678.",
+      "clear": "Eigen code verwijderen",
+      "save": "Opslaan",
+      "saved": "De verkooplocatie is opgeslagen.",
+      "stale": "Iemand anders heeft dit net gewijzigd. Laad opnieuw en probeer het nog eens."
+    },
     "trial": {
       "title": "Proefperiodes",
       "column": "Proefperiode",
@@ -4695,7 +4929,9 @@
       "empty": "Geen sms-verbruik in deze maand.",
       "noAccess": "Je hebt geen toegang tot het sms-verbruik.",
       "openNote": "Deze maand is nog open: late meldingen van de provider tellen nog mee.",
-      "closedNote": "Deze maand is afgesloten op {at}. Late meldingen tellen mee in de lopende maand."
+      "closedNote": "Deze maand is afgesloten op {at}. Late meldingen tellen mee in de lopende maand.",
+      "marketing": "Waarvan campagnes",
+      "marketingLine": "{messages} sms · {segments} segmenten"
     }
   },
   "signup": {
@@ -5012,6 +5248,53 @@
       "arrivedGuests": "Gekomen gasten",
       "expectedGuests": "Verwachte gasten",
       "file": "rapportage"
+    },
+    "gc": {
+      "title": "Cadeaubonnen en arrangementen",
+      "sub": "Verkocht, ingewisseld, verlopen en wat er nog openstaat. Verkoop, verloop en annulering tellen bij de vestiging die de bon verkocht, inwisselingen bij de vestiging waar ze zijn gedaan.",
+      "figures": "Cijfers cadeaubonnen",
+      "tile": {
+        "sold": "Verkocht",
+        "redeemed": "Ingewisseld",
+        "expired": "Verlopen",
+        "outstanding": "Staat nog open"
+      },
+      "soldDetail": "{cards, plural, one {# cadeaubon} other {# cadeaubonnen}} · {packages, plural, one {# arrangement} other {# arrangementen}}",
+      "redeemedDetail": "na terugdraaiingen",
+      "redeemedReversed": "{amount} teruggedraaid",
+      "expiredDetail": "afgeschreven na de geldigheid",
+      "cancelledDetail": "plus {amount} geannuleerd",
+      "outstandingDetail": "saldo van de geldige bonnen aan het eind van de periode",
+      "liabilityTitle": "Openstaande verplichting",
+      "line": {
+        "issued": "Uitgegeven",
+        "redeemed": "Ingewisseld",
+        "reversed": "Teruggedraaid",
+        "expired": "Verlopen",
+        "cancelled": "Geannuleerd",
+        "outstanding": "Staat open op {date}"
+      },
+      "locationsTitle": "Bonnen per vestiging",
+      "productsTitle": "Per product",
+      "monthsTitle": "Per maand",
+      "col": {
+        "product": "Product",
+        "count": "Aantal",
+        "sold": "Verkocht",
+        "redeemed": "Ingewisseld",
+        "expired": "Verlopen",
+        "outstanding": "Open",
+        "month": "Maand"
+      },
+      "shared": "alle vestigingen",
+      "packages": "Arrangementen geboekt via de website: {booked} · ingewisseld: {redeemed}",
+      "vat": "Btw wordt hier niet berekend. Een cadeaubon is een betaalmiddel: bij de verkoop geen btw, de btw valt bij het inwisselen op de gewone omzet. Voor arrangementen: vraag het je boekhouder.",
+      "csv": {
+        "currency": "Valuta",
+        "soldCards": "Verkochte cadeaubonnen",
+        "soldPackages": "Verkochte arrangementen",
+        "file": "cadeaubonnen"
+      }
     }
   },
   "predict": {
@@ -5334,10 +5617,10 @@
       "sizeTitle": "Reserveringen per groepsgrootte",
       "sizeAverage": "Gemiddeld {average} gasten per reservering.",
       "size": {
+        "7": "7 of meer personen",
         "1-2": "1–2 personen",
         "3-4": "3–4 personen",
-        "5-6": "5–6 personen",
-        "7": "7 of meer personen"
+        "5-6": "5–6 personen"
       },
       "status": "Reserveringen per status"
     },
@@ -5622,5 +5905,724 @@
     "added": "Afspraak vastgelegd.",
     "registered": "Geregistreerd: {label}.",
     "removed": "Afspraak verwijderd."
+  },
+  "gc": {
+    "title": "Cadeaubonnen",
+    "sub": "Verkochte bonnen, wat er nog openstaat en wat er is ingewisseld.",
+    "kind": {
+      "gift_card": "Cadeaubon",
+      "package": "Arrangement"
+    },
+    "status": {
+      "active": "Geldig",
+      "used": "Gebruikt",
+      "expired": "Verlopen",
+      "cancelled": "Geannuleerd"
+    },
+    "payment": {
+      "till": "Kassa",
+      "card": "Pin",
+      "cash": "Contant",
+      "invoice": "Factuur",
+      "other": "Anders",
+      "online": "Online betaald"
+    },
+    "totals": {
+      "sold": "Verkocht deze maand",
+      "redeemed": "Ingewisseld deze maand",
+      "outstanding": "Staat nog open",
+      "outstandingHint": "Saldo van alle geldige bonnen."
+    },
+    "search": {
+      "label": "Zoek een bon",
+      "placeholder": "Laatste 4 tekens of een naam"
+    },
+    "tabs": {
+      "label": "Soort",
+      "gift_card": "Cadeaubonnen",
+      "package": "Arrangementen"
+    },
+    "filter": {
+      "label": "Status",
+      "all": "Alle",
+      "product": "Product",
+      "allProducts": "Alle producten"
+    },
+    "col": {
+      "card": "Bon",
+      "buyer": "Koper",
+      "balance": "Saldo",
+      "expires": "Geldig tot",
+      "status": "Status"
+    },
+    "empty": {
+      "title": "Nog geen bonnen verkocht",
+      "body": "Verkoop je eerste bon aan de balie met Bon verkopen.",
+      "searchTitle": "Geen bonnen gevonden",
+      "searchBody": "Zoek op de laatste vier tekens van de code, of op de naam van koper of ontvanger."
+    },
+    "for": "Voor {name}",
+    "of": "van {amount}",
+    "more": "Meer bonnen",
+    "detail": {
+      "label": "Bon",
+      "balance": "Saldo",
+      "package": "Arrangement",
+      "guests": "{count, plural, one {Voor # persoon} other {Voor # personen}}",
+      "expires": "Geldig tot",
+      "buyer": "Koper",
+      "recipient": "Ontvanger",
+      "message": "Boodschap",
+      "sold": "Verkocht",
+      "soldLine": "{date} · {method}",
+      "pdf": "Download pdf",
+      "resend": "Opnieuw mailen",
+      "resent": "De bon is opnieuw verstuurd naar {to}."
+    },
+    "redeem": {
+      "open": "Inwisselen",
+      "title": "Inwisselen",
+      "sub": "Scan of typ de code. Je ziet direct het saldo en wat er te gebruiken is.",
+      "code": "Code",
+      "codeHint": "Zestien tekens; streepjes en spaties mogen. Een scanner mag ook de link van de QR invullen.",
+      "find": "Zoek bon",
+      "scan": "Scan QR",
+      "cameraView": "Camerabeeld voor de QR-code van de bon",
+      "cameraStarting": "Camera wordt gestart…",
+      "cameraActive": "Camera actief. Houd de QR-code van de bon voor de camera.",
+      "cameraStop": "Stop camera",
+      "notVoucherQr": "Dit is geen QR-code van een bon van ons. Probeer de QR-code op de bon.",
+      "qrUnknown": "Deze bon is hier niet bekend.",
+      "camera": {
+        "noCamera": "Er is geen camera gevonden. Typ de code of gebruik een scanner.",
+        "denied": "De camera mag niet worden gebruikt. Geef toestemming in de browser, of typ de code.",
+        "failed": "De camera kon niet starten. Typ de code of probeer het opnieuw."
+      },
+      "section": "Inwisselen",
+      "amount": "Bedrag dat de gast gebruikt",
+      "amountHint": "Hoogstens het saldo: {balance}.",
+      "tooMuch": "Dat is meer dan het saldo van {balance}.",
+      "packageHint": "{count, plural, one {Het arrangement voor # persoon wordt in zijn geheel gebruikt.} other {Het arrangement voor # personen wordt in zijn geheel gebruikt.}}",
+      "submit": "Inwisselen",
+      "submitPackage": "Arrangement inwisselen",
+      "done": "{amount} ingewisseld. Er staat nog {left} op.",
+      "donePackage": "Het arrangement is ingewisseld."
+    },
+    "claims": {
+      "title": "Reserveringen",
+      "sub": "Een arrangement dat via de boekingspagina is gereserveerd, of een bon die een gast meeneemt.",
+      "status": {
+        "reserved": "Gereserveerd voor een reservering",
+        "redeemed": "Ingewisseld bij een reservering",
+        "released": "Vrijgegeven",
+        "noted": "Genoteerd bij een reservering"
+      },
+      "since": "Sinds {at}",
+      "release": "Vrijgeven",
+      "released": "Het arrangement is vrijgegeven en kan opnieuw worden geboekt."
+    },
+    "entries": {
+      "title": "Geschiedenis",
+      "kind": {
+        "issue": "Verkocht",
+        "redeem": "Ingewisseld",
+        "reverse": "Teruggedraaid",
+        "extend": "Verlengd",
+        "expire": "Verlopen",
+        "cancel": "Geannuleerd"
+      },
+      "undone": "teruggedraaid",
+      "system": "automatisch",
+      "until": "tot {date}",
+      "undo": "Terugdraaien",
+      "reason": "Reden",
+      "confirmUndo": "Terugdraaien",
+      "reversed": "De inwisseling is teruggedraaid."
+    },
+    "adjust": {
+      "title": "Corrigeren",
+      "extend": "Verlengen tot",
+      "extendSubmit": "Verlengen",
+      "extendHint": "Kies een datum na de huidige einddatum.",
+      "extended": "De bon is verlengd.",
+      "cancel": "Annuleren",
+      "cancelReason": "Reden",
+      "cancelSubmit": "Bon annuleren",
+      "cancelHint": "Het saldo vervalt en de code werkt niet meer. Dit kan niet ongedaan worden gemaakt.",
+      "cancelled": "De bon is geannuleerd."
+    },
+    "sell": {
+      "open": "Bon verkopen",
+      "title": "Bon verkopen",
+      "sub": "Verkoop een bon aan de balie. De gast krijgt hem per e-mail of geprint.",
+      "what": "Wat verkoop je?",
+      "product": "Product",
+      "amount": "Bedrag",
+      "free": "Ander bedrag",
+      "freeHint": "Tussen {min} en {max}.",
+      "packageLine": "{count, plural, one {{price} voor # persoon.} other {{price} voor # personen.}}",
+      "buyer": "Koper",
+      "buyerName": "Naam van de koper",
+      "buyerEmail": "E-mailadres van de koper",
+      "buyerEmailHint": "De bon gaat naar dit adres. Leeg laten om hem alleen te printen.",
+      "recipient": "Voor wie (optioneel)",
+      "message": "Boodschap (optioneel)",
+      "language": "Taal van de bon",
+      "languageDefault": "Standaardtaal van de vestiging",
+      "paid": "Betaald via",
+      "paidSub": "Alleen een notitie: Guestit neemt geen betaling aan.",
+      "submit": "Verkopen",
+      "noProducts": "Nog niets te verkopen",
+      "noProductsBody": "Maak eerst een cadeaubon of arrangement aan bij Beheer › Cadeaubonnen & arrangementen."
+    },
+    "sold": {
+      "title": "Bon van {amount} verkocht.",
+      "mailed": "De bon is onderweg naar {email}.",
+      "noMail": "Er is geen e-mail gestuurd; download de pdf om hem te printen.",
+      "code": "Code",
+      "codeOnce": "Je ziet deze code alleen nu. Hij staat ook op de bon en in de e-mail.",
+      "codeShown": "Deze verkoop was al gedaan; de code is toen getoond.",
+      "open": "Bon openen",
+      "done": "Klaar"
+    },
+    "line": {
+      "package": "Arrangement",
+      "giftCard": "Cadeaubon",
+      "state": "Stand",
+      "status": {
+        "reserved": "Gereserveerd",
+        "redeemed": "Ingewisseld",
+        "released": "Vrijgegeven",
+        "noted": "Gast komt met een cadeaubon"
+      },
+      "redeem": "Inwisselen"
+    },
+    "products": {
+      "design": "Ontwerp van de bon",
+      "designHint": "Zo ziet de bon eruit op de bonpagina en in de e-mail. Op de pdf komt alleen de kleur.",
+      "colourWidget": "Kleur van de boekingswidget gebruiken",
+      "colourWidgetHint": "Uit: kies een eigen kleur voor de bon.",
+      "colour": "Kleur van de bon",
+      "image": "Afbeelding",
+      "imageChoose": "Of kies een afbeelding van je boekingswidget",
+      "imagePick": "Afbeelding {n} kiezen",
+      "message": "Persoonlijk bericht toestaan",
+      "messageHint": "Uit: bij de verkoop kan geen boodschap worden meegegeven.",
+      "guide": "Elk product heeft een eigen geldigheid. Een product dat je niet meer verkoopt, archiveer je: verkochte bonnen blijven geldig.",
+      "addGiftCard": "Cadeaubon toevoegen",
+      "addPackage": "Arrangement toevoegen",
+      "newGiftCard": "Nieuwe cadeaubon",
+      "newPackage": "Nieuw arrangement",
+      "col": {
+        "name": "Naam",
+        "price": "Bedragen of prijs",
+        "validity": "Geldig",
+        "status": "Status"
+      },
+      "none": "Nog geen producten",
+      "noneBody": "Voeg een cadeaubon met vaste bedragen of een arrangement toe.",
+      "shared": "van het hoofdkantoor",
+      "sharedHint": "Dit product is gemaakt door het hoofdkantoor en geldt in elke vestiging. Wijzigen kan daar.",
+      "freeRange": "{min}–{max}",
+      "months": "{count, plural, one {# maand} other {# maanden}}",
+      "active": "Te koop",
+      "inactive": "Gearchiveerd",
+      "name": "Naam",
+      "description": "Omschrijving",
+      "amounts": "Bedragen",
+      "fixed": "Vaste bedragen",
+      "fixedHint": "Scheid bedragen met een puntkomma, bijvoorbeeld 25; 50; 75. Hoogstens {count}.",
+      "free": "Vrij bedrag",
+      "freeHint": "De koper kiest zelf een bedrag tussen een minimum en een maximum.",
+      "min": "Minimum",
+      "max": "Maximum",
+      "package": "Arrangement",
+      "price": "Prijs",
+      "guests": "Personen",
+      "includes": "Wat is inbegrepen",
+      "type": "Reserveringstype",
+      "typeNone": "Geen",
+      "typeHint": "Wie het arrangement via de boekingspagina boekt, krijgt dit type.",
+      "validity": "Geldigheid",
+      "validityMonths": "Geldig (maanden)",
+      "validityHint": "Je kiest dit zelf; er is geen standaard.",
+      "reminder": "Herinnering voor het verlopen",
+      "reminderHint": "De koper krijgt 30 dagen voor de laatste dag een e-mail met het saldo.",
+      "onSale": "Te koop",
+      "onSaleHint": "Uit: niet meer te verkopen. Verkochte bonnen blijven geldig.",
+      "save": "Opslaan",
+      "saved": "{name} is opgeslagen.",
+      "archive": "Archiveren",
+      "archived": "{name} is gearchiveerd."
+    },
+    "hq": {
+      "noImage": "Een product voor alle locaties heeft geen afbeelding: afbeeldingen horen bij één locatie. Een eigen kleur kan wel.",
+      "title": "Cadeaubonnen & arrangementen voor alle locaties",
+      "sub": "Bonnen en arrangementen die in elke locatie gelden. Elke locatie verkoopt ze en wisselt ze in; alleen het hoofdkantoor wijzigt ze.",
+      "editorHint": "Geldt in elke locatie van de organisatie.",
+      "noType": "Een arrangement voor alle locaties heeft geen reserveringstype: types horen bij één locatie.",
+      "linkType": "Vestigingen mogen een eigen reserveringstype koppelen",
+      "linkTypeHint": "Elke vestiging kiest dan zelf een van haar reserveringstypen, zodat gasten die met de code boeken de juiste tijden zien. Uit: het arrangement boekt een gewone tafel."
+    },
+    "errors": {
+      "GIFT_CARD_MESSAGE_OFF": "Bij dit product kan geen persoonlijk bericht worden meegegeven.",
+      "GIFT_CARD_SHARED_NO_IMAGE": "Een product voor alle locaties kan geen afbeelding hebben.",
+      "WIDGET_IMAGE_UNKNOWN": "Deze afbeelding hoort niet bij deze locatie of is afgekeurd door de viruscontrole. Kies een andere.",
+      "GIFT_CARD_NOT_FOUND": "Deze code is hier niet bekend. Controleer de tekens.",
+      "GIFT_CARD_NOT_ACTIVE": "Deze bon is niet meer geldig.",
+      "GIFT_CARD_EXPIRED": "Deze bon is verlopen.",
+      "GIFT_CARD_BALANCE_TOO_LOW": "Het saldo is lager dan dit bedrag.",
+      "GIFT_CARD_PACKAGE_WHOLE": "Een arrangement wordt in zijn geheel ingewisseld.",
+      "GIFT_CARD_ENTRY_NOT_REVERSIBLE": "Deze inwisseling kan niet meer worden teruggedraaid. Na de dag zelf is het recht Cadeaubonnen corrigeren nodig.",
+      "GIFT_CARD_NOT_EXTENDABLE": "Deze bon kan niet worden verlengd.",
+      "GIFT_CARD_EXPIRY_NOT_LATER": "Kies een datum na de huidige einddatum.",
+      "GIFT_CARD_CLAIM_NOT_RESERVED": "Dit arrangement is al ingewisseld of vrijgegeven.",
+      "GIFT_CARD_PRODUCT_INACTIVE": "Dit product wordt niet meer verkocht.",
+      "GIFT_CARD_AMOUNT_NOT_OFFERED": "Dit bedrag wordt bij dit product niet aangeboden.",
+      "GIFT_CARD_OTHER_LOCATION": "Deze bon hoort bij een andere vestiging.",
+      "GIFT_CARD_NO_EMAIL": "Er is geen e-mailadres bij deze bon.",
+      "GIFT_CARD_KIND_FIXED": "Een cadeaubon kan geen arrangement worden, en andersom.",
+      "GIFT_CARD_PRODUCT_LIMIT": "Je hebt het maximale aantal producten bereikt.",
+      "GIFT_CARD_SHARED_NO_TYPE": "Een arrangement voor alle locaties kan geen reserveringstype hebben.",
+      "GIFT_CARD_NOT_ONLINE": "Deze bon is niet online gekocht, of hij is verkocht in een andere vestiging. Terugbetalen kan hier niet.",
+      "GIFT_CARD_REFUND_USED": "Deze bon is al gebruikt of gereserveerd voor een boeking. Terugbetalen kan niet meer.",
+      "GIFT_CARD_REFUND_PERIOD_OVER": "De bedenktijd na de aankoop is voorbij. Terugbetalen via Guestit kan niet meer.",
+      "GIFT_CARD_REFUND_UNAVAILABLE": "De betaalprovider kan dit niet automatisch terugbetalen. Betaal het bedrag terug in de beheeromgeving van PAY. en annuleer daarna de bon hieronder.",
+      "GIFT_CARD_REFUND_RETRY_LATER": "PAY. vraagt om even te wachten met deze terugbetaling. Er is niets veranderd; probeer het over een paar minuten opnieuw.",
+      "GIFT_CARD_REFUND_FAILED": "De betaalprovider weigerde de terugbetaling of was niet bereikbaar. Er is hier niets veranderd; kijk in de beheeromgeving van PAY. of er al is terugbetaald voordat je het opnieuw probeert.",
+      "PAYMENTS_UNAVAILABLE": "Er is geen betaalprovider ingesteld, dus terugbetalen kan nu niet.",
+      "GIFT_CARD_TYPE_LINK_NOT_ALLOWED": "Het hoofdkantoor staat (niet meer) toe dat vestigingen een eigen reserveringstype aan dit arrangement koppelen.",
+      "GIFT_CARD_TYPE_LINK_SHARED_ONLY": "Alleen bij een arrangement voor alle locaties kan het hoofdkantoor dit toestaan."
+    },
+    "shop": {
+      "title": "Webshop",
+      "sub": "Gasten kopen cadeaubonnen en arrangementen online en betalen direct. De bon gaat per e-mail zodra de betaling binnen is.",
+      "switch": "Webshop aan",
+      "on": "Gasten kunnen online kopen zodra betalen kan.",
+      "off": "Uit: gasten zien dat de webshop niet beschikbaar is.",
+      "savedOn": "De webshop staat aan.",
+      "savedOff": "De webshop staat uit.",
+      "provider": "Betaalprovider: {provider}",
+      "providers": {
+        "simulated": "testprovider",
+        "paynl": "PAY."
+      },
+      "noProvider": "Er is geen betaalprovider ingesteld.",
+      "salesLocation": "PAY.-verkooplocatie: {code} (ingesteld door Guestit)",
+      "salesLocationDefault": "PAY.-verkooplocatie: de standaardlocatie van Guestit",
+      "salesLocationNone": "Nog geen PAY.-verkooplocatie ingesteld.",
+      "simulatedNote": "Testomgeving: gasten kunnen alles doorlopen, maar er wordt niet echt betaald.",
+      "testModeNote": "Testmodus van PAY.: betalingen gaan naar de testomgeving van PAY., er wordt geen echt geld afgeschreven.",
+      "unavailable": {
+        "noProvider": "De webshop kan nog niet open: er is geen betaalprovider ingesteld. Neem contact op met Guestit.",
+        "noSalesLocation": "De webshop kan nog niet open: er is nog geen PAY.-verkooplocatie voor deze vestiging ingesteld. Neem contact op met Guestit.",
+        "other": "De webshop kan nog niet open: online betalen is nog niet vrijgegeven. Je kunt hem alvast aanzetten; gasten zien hem zodra betalen kan."
+      },
+      "link": "Link naar de webshop",
+      "copy": "Kopieer link",
+      "copied": "De link is gekopieerd.",
+      "copyFailed": "Kopiëren lukte niet. Selecteer de link en kopieer hem zelf.",
+      "noLink": "De link verschijnt zodra het publieke adres is ingesteld.",
+      "terms": {
+        "extra": "Aanvullende voorwaarden",
+        "hint": "Komt na de voorwaarden die Guestit uit je instellingen maakt (geldigheid, bedenktijd, gebruik en arrangementen). Die kun je niet weghalen. Hoogstens {max} tekens.",
+        "preview": "Zo zien gasten de voorwaarden in de webshop:",
+        "save": "Voorwaarden opslaan",
+        "saved": "De voorwaarden zijn opgeslagen."
+      }
+    },
+    "refund": {
+      "title": "Terugbetalen",
+      "hint": "Voor een ongebruikte bon die online is gekocht, binnen {days, plural, one {# dag} other {# dagen}} na de aankoop. Het geld gaat terug via de betaalprovider en de bon vervalt.",
+      "reason": "Reden van de terugbetaling",
+      "submit": "Terugbetalen",
+      "done": "De bon is terugbetaald en geannuleerd."
+    },
+    "link": {
+      "title": "Reserveringstype voor deze vestiging",
+      "none": "Geen — gewone tafel",
+      "hint": "Gasten die hier met de code van dit arrangement boeken, zien de tijden van dit type.",
+      "hqDecides": "Het hoofdkantoor bepaalt of vestigingen een eigen reserveringstype aan dit arrangement mogen koppelen. Nu boekt het een gewone tafel.",
+      "kept": "Eerder gekoppeld: {name}. Dat geldt pas weer als het hoofdkantoor het toestaat.",
+      "save": "Type opslaan",
+      "clear": "Koppeling verwijderen",
+      "saved": "Het reserveringstype voor deze vestiging is opgeslagen."
+    }
+  },
+  "giftCardTerms": {
+    "title": "Voorwaarden",
+    "validity": "{count, plural, one {Geldig tot # maand na aankoop.} other {Geldig tot # maanden na aankoop.}}",
+    "validityProduct": "{name}: {count, plural, one {geldig tot # maand na aankoop.} other {geldig tot # maanden na aankoop.}}",
+    "validityNone": "Geldig zonder einddatum.",
+    "validityNoneProduct": "{name}: geldig zonder einddatum.",
+    "whereHere": "Te gebruiken bij {restaurant}.",
+    "whereAll": "Te gebruiken in al onze vestigingen.",
+    "whereMixed": "{names}: te gebruiken in al onze vestigingen. De andere bonnen alleen bij {restaurant}.",
+    "partial": "Je hoeft de cadeaubon niet in één keer te gebruiken: het resterende saldo blijft op de bon staan.",
+    "package": "{name}: {count, plural, one {voor # persoon} other {voor # personen}}. Reserveer vooraf een tafel met de code op de bon.",
+    "packageNoGuests": "{name}: reserveer vooraf een tafel met de code op de bon.",
+    "email": "De bon wordt na de betaling per e-mail verstuurd.",
+    "withdrawal": "Een online gekochte bon die je nog niet hebt gebruikt, kun je binnen {days, plural, one {# dag} other {# dagen}} na de aankoop kosteloos laten terugbetalen."
+  },
+  "mkt": {
+    "title": "Marketing",
+    "sub": "E-mail- en sms-campagnes naar gasten die daar toestemming voor gaven.",
+    "newCampaign": "Nieuwe campagne",
+    "newAudience": "Nieuwe doelgroep",
+    "tabs": {
+      "label": "Marketing",
+      "campaigns": "Campagnes",
+      "audiences": "Doelgroepen",
+      "automations": "Automatisch",
+      "sms": "Sms"
+    },
+    "empty": {
+      "title": "Nog geen campagnes",
+      "body": "Schrijf een e-mail aan je gasten: kies een doelgroep, schrijf de tekst en verstuur nu of later."
+    },
+    "audiences": {
+      "emptyTitle": "Nog geen doelgroepen",
+      "emptyBody": "Zonder doelgroep gaat een campagne naar elke gast die berichten mag krijgen."
+    },
+    "auto": {
+      "label": "Automatisch bericht",
+      "kind": {
+        "win_back": "Terugkom-bericht",
+        "thank_you": "Bedankt na eerste bezoek",
+        "birthday": "Verjaardag",
+        "gift_card": "Cadeaubon verloopt"
+      },
+      "about": {
+        "win_back": "Gaat vanzelf naar een gast die een tijd niet is geweest en niet opnieuw heeft geboekt.",
+        "thank_you": "Gaat vanzelf naar een gast na diens eerste bezoek aan deze locatie."
+      },
+      "status": {
+        "off": "Uit",
+        "awaiting_approval": "Wacht op goedkeuring",
+        "on": "Aan"
+      },
+      "condition": {
+        "win_back": "{count, plural, one {Geen bezoek sinds # dag} other {Geen bezoek sinds # dagen}}",
+        "thank_you": "{count, plural, one {# dag na het eerste bezoek, vanaf {start}} other {# dagen na het eerste bezoek, vanaf {start}}}"
+      },
+      "channel": {
+        "email": "E-mail",
+        "sms": "Sms",
+        "email_or_sms": "E-mail, anders sms"
+      },
+      "window": "Verzendvenster {start}–{end}",
+      "summary": "Laatste 30 dagen: {sent} verstuurd, {reservations} reserveringen",
+      "lastRun": "Laatst gecontroleerd op {date}",
+      "open": "Openen",
+      "tab": {
+        "edit": "Instellen",
+        "preview": "Voorbeeld",
+        "results": "Resultaten"
+      },
+      "enable": "Aanzetten",
+      "submit": "Ter goedkeuring aanbieden",
+      "approve": "Goedkeuren en aanzetten",
+      "disable": "Uitzetten",
+      "saveFirst": "Sla het bericht eerst op; daarna kun je het aanzetten.",
+      "awaiting": "Iemand die mag versturen moet dit automatische bericht goedkeuren voordat het werkt.",
+      "fromNow": "Na het aanzetten krijgen alleen gasten bij wie het moment vanaf dan aanbreekt een bericht.",
+      "lockedOn": "Zet het automatische bericht uit om het te wijzigen.",
+      "when": "Wanneer",
+      "days": {
+        "win_back": "Dagen zonder bezoek",
+        "thank_you": "Dagen na het eerste bezoek"
+      },
+      "daysRange": "Van {min} tot {max} dagen.",
+      "windowStart": "Versturen vanaf",
+      "windowEnd": "Versturen tot",
+      "windowHint": "Lokale tijd van de locatie ({zone}). De stille uren en het maximum per gast gelden ook.",
+      "windowInvalid": "De eindtijd moet na de begintijd liggen.",
+      "emailOrSmsHint": "Een gast die e-mail mag krijgen krijgt een e-mail; anders een sms. Nooit allebei.",
+      "saved": "Opgeslagen.",
+      "previewNote": "Dit is de tekstversie; de e-mail gebruikt dezelfde vaste opmaak als een campagne.",
+      "resultsSub": "Alle keren dat dit bericht vanzelf ging, samen.",
+      "birthdayNote": "Kan nog niet: het gastprofiel heeft geen geboortedatum.",
+      "giftCardNote": "Hoeft niet: gasten krijgen al vanzelf een herinnering voordat hun cadeaubon verloopt."
+    },
+    "col": {
+      "campaign": "Campagne",
+      "audience": "Doelgroep",
+      "when": "Wanneer",
+      "recipients": "Ontvangers",
+      "status": "Status",
+      "updated": "Gewijzigd"
+    },
+    "status": {
+      "draft": "Concept",
+      "awaiting_approval": "Wacht op goedkeuring",
+      "scheduled": "Ingepland",
+      "sending": "Bezig met versturen",
+      "sent": "Verstuurd",
+      "cancelled": "Geannuleerd"
+    },
+    "panel": {
+      "label": "Campagne",
+      "new": "Nieuwe campagne",
+      "newSub": "Sla eerst een concept op; daarna bekijken, testen en versturen.",
+      "tabs": "Stappen van de campagne",
+      "tab": {
+        "compose": "Schrijven",
+        "preview": "Voorbeeld en test",
+        "send": "Versturen",
+        "results": "Resultaten"
+      }
+    },
+    "composer": {
+      "basics": "Campagne",
+      "name": "Naam",
+      "nameHint": "Alleen voor jou; gasten zien dit niet.",
+      "audience": "Doelgroep",
+      "everyone": "Elke gast die berichten mag krijgen",
+      "content": "Tekst",
+      "languages": "Talen",
+      "subject": "Onderwerp",
+      "previewText": "Voorbeeldtekst",
+      "previewTextHint": "Staat in de meeste inboxen achter het onderwerp.",
+      "heading": "Kop",
+      "body": "Bericht",
+      "placeholders": "Gewone tekst, geen HTML. Je kunt {list} gebruiken.",
+      "buttonLabel": "Tekst op de knop",
+      "makeDefault": "Maak dit de hoofdtaal",
+      "removeLanguage": "Verwijder deze taal",
+      "defaultLanguage": "Hoofdtaal",
+      "noText": "Geen tekst in deze taal",
+      "noTextBody": "Gasten met deze taal krijgen de hoofdtaal.",
+      "addLanguage": "Voeg deze taal toe",
+      "create": "Concept opslaan",
+      "save": "Wijzigingen opslaan"
+    },
+    "count": {
+      "line": "{reachable} van {matched} passende gasten mogen mail krijgen",
+      "loading": "Bezig met tellen…",
+      "reachable": "Mogen mail krijgen",
+      "noConsent": "{count, plural, one {# zonder toestemming} other {# zonder toestemming}}",
+      "unsubscribed": "{count, plural, one {# afgemeld} other {# afgemeld}}",
+      "noAddress": "{count, plural, one {# zonder e-mailadres} other {# zonder e-mailadres}}",
+      "blocked": "{count, plural, one {# geblokkeerd} other {# geblokkeerd}}",
+      "consentAlways": "Toestemming geldt altijd: een gast die niet instemde krijgt nooit mail.",
+      "lineSms": "{reachable} van {matched} passende gasten mogen een sms krijgen ({noNumber} zonder mobiel nummer)"
+    },
+    "image": {
+      "title": "Afbeelding",
+      "sub": "Eén afbeelding bovenaan de e-mail (JPEG, PNG of WebP).",
+      "none": "Geen afbeelding",
+      "option": "Afbeelding {n}",
+      "upload": "Afbeelding uploaden"
+    },
+    "cta": {
+      "title": "Knop",
+      "sub": "De knop opent je reserveringspagina; de reservering telt mee voor deze campagne.",
+      "kind": "Leidt naar",
+      "booking": "De reserveringspagina",
+      "offer": "Een aanbieding",
+      "experience": "Een Booking Experience",
+      "gift_card": "Een cadeaubon",
+      "item": "Welke",
+      "choose": "Kies…"
+    },
+    "sender": {
+      "from": "Verstuurd als {from}",
+      "noReply": "Dit is een no-reply-adres: antwoorden van gasten op {address} worden niet gelezen. Stel een antwoordadres in bij Instellingen → Afzender marketing.",
+      "repliesTo": "Antwoorden van gasten gaan naar {replyTo}.",
+      "own": "Verstuurd vanaf je eigen geverifieerde adres; antwoorden komen bij jou."
+    },
+    "preview": {
+      "frame": "Voorbeeld van de e-mail"
+    },
+    "test": {
+      "title": "Test-e-mail",
+      "sub": "Stuurt deze taal naar je eigen e-mailadres, precies zoals gasten hem krijgen.",
+      "send": "Stuur test naar mij",
+      "sent": "Test-e-mail verstuurd naar {to}.",
+      "subSms": "Stuurt deze taal naar je eigen mobiele nummer, precies zoals gasten hem krijgen. Maximaal 5 per dag; telt mee in het budget.",
+      "sendSms": "Stuur test-sms naar mij",
+      "sentSms": "Test-sms verstuurd naar {to}.",
+      "titleSms": "Test-sms"
+    },
+    "send": {
+      "title": "Versturen",
+      "sub": "Stille uren en het maximum per gast gelden; gasten zonder toestemming krijgen hem nooit.",
+      "subApproval": "Je kunt zelf geen campagnes versturen: hij gaat ter goedkeuring naar een collega.",
+      "now": "Nu",
+      "later": "Later",
+      "date": "Datum",
+      "time": "Tijd",
+      "zone": "Tijd van het restaurant ({zone}).",
+      "occurrence": "Welke tijd",
+      "ambiguous": "Deze tijd komt die nacht twee keer voor (de klok gaat terug). Kies welke.",
+      "first": "De eerste (zomertijd)",
+      "second": "De tweede (wintertijd)",
+      "rules": "Versturen gaat in delen; e-mails tijdens de stille uren gaan uit zodra die voorbij zijn.",
+      "submitNow": "Nu versturen",
+      "submitLater": "Inplannen",
+      "submitApproval": "Ter goedkeuring aanbieden",
+      "state": "Status",
+      "submittedAt": "Aangeboden",
+      "scheduledAt": "Gepland op",
+      "startedAt": "Gestart",
+      "finishedAt": "Klaar",
+      "cancelledAt": "Geannuleerd",
+      "approve": "Goedkeuren en versturen",
+      "cancel": "Campagne annuleren"
+    },
+    "results": {
+      "notYet": "Resultaten verschijnen zodra de campagne verstuurd is.",
+      "recipients": "Ontvangers",
+      "sent": "Verstuurd",
+      "delivered": "Afgeleverd",
+      "bounced": "Niet afgeleverd",
+      "unsubscribed": "Afgemeld",
+      "clicked": "Geklikt",
+      "reservations": "Reserveringen",
+      "guests": "Gasten",
+      "window": "{count, plural, one {binnen # dag} other {binnen # dagen}}",
+      "noOpens": "Openingen tellen we niet: veel mailapps laden afbeeldingen automatisch, dus het getal zou niet kloppen.",
+      "leftOut": "Niet verstuurd naar",
+      "segments": "Sms-delen",
+      "cost": "Kosten",
+      "price": "{price} per deel",
+      "smsNote": "Afgeleverd telt alleen wat de provider meldt. Een sms heeft geen klikken die we meten."
+    },
+    "leftOut": {
+      "no_consent": "Geen toestemming",
+      "unsubscribed": "Afgemeld",
+      "no_address": "Geen e-mailadres",
+      "merged": "Samengevoegde gast",
+      "anonymised": "Geanonimiseerde gast",
+      "blocked": "Geblokkeerd",
+      "frequency_cap": "Maximum per gast bereikt",
+      "cancelled": "Campagne geannuleerd",
+      "budget": "Sms-budget op",
+      "noMobile": "Geen mobiel nummer"
+    },
+    "audience": {
+      "label": "Doelgroep",
+      "new": "Nieuwe doelgroep",
+      "sub": "Filters op je gasten; toestemming geldt daar altijd bovenop.",
+      "name": "Naam",
+      "minVisits": "Minstens zoveel bezoeken",
+      "maxVisits": "Hooguit zoveel bezoeken",
+      "lastVisitWithinDays": "Kwam in de laatste … dagen",
+      "noVisitForDays": "Kwam al … dagen niet",
+      "languages": "Taal",
+      "tags": "Labels",
+      "rangeBad": "Het laagste aantal bezoeken is hoger dan het hoogste.",
+      "save": "Doelgroep opslaan",
+      "archive": "Archiveren"
+    },
+    "domain": {
+      "none": "Niet gekoppeld",
+      "pending": "Nog niet geverifieerd",
+      "verified": "Geverifieerd",
+      "failed": "Niet gevonden"
+    },
+    "dns": {
+      "title": "DNS-records",
+      "sub": "Zet deze records bij het bedrijf dat je domein beheert en druk dan op Verifiëren. Tot dan gaan campagnes uit vanaf het Guestit-adres.",
+      "purpose": "Doel",
+      "type": "Type",
+      "host": "Naam",
+      "value": "Waarde",
+      "spf": "SPF",
+      "dkim": "DKIM",
+      "return_path": "Retourpad",
+      "dmarc": "DMARC",
+      "advice": "Aanbevolen",
+      "verify": "Verifiëren",
+      "unavailable": "Verifiëren is in deze omgeving nog niet beschikbaar."
+    },
+    "settings": {
+      "sender": "Afzender",
+      "senderSub": "Standaard komen campagnes van {address}, een no-reply-adres, met je restaurantnaam als afzender.",
+      "replyTo": "Antwoordadres",
+      "replyToHint": "Waar antwoorden van gasten heen gaan. Zonder dit gaan ze verloren.",
+      "own": "Je eigen afzenderadres",
+      "ownHint": "Een adres op je eigen domein (geen Gmail, Hotmail en dergelijke). Pas gebruikt als het geverifieerd is.",
+      "footer": "Adres in de voettekst",
+      "footerHint": "Het postadres onderaan elke campagnemail.",
+      "rules": "Verzendregels",
+      "quietStart": "Stil vanaf",
+      "quietEnd": "Stil tot",
+      "cap": "Hooguit zoveel campagnes per gast",
+      "capDays": "Binnen … dagen",
+      "attribution": "Reserveringen tellen binnen … dagen",
+      "rate": "{count, plural, one {Verstuurt hooguit # e-mail per minuut.} other {Verstuurt hooguit # e-mails per minuut.}}",
+      "approval": "Een collega met verzendrechten keurt elke campagne goed",
+      "softOptIn": "Ook gasten mailen die langskwamen en nooit antwoordden (soft opt-in)",
+      "softOptInHint": "Alleen voor gasten die de laatste 24 maanden kwamen en hoorden dat ze konden weigeren. Uit, tenzij je zeker weet dat dit geldt.",
+      "save": "Opslaan",
+      "saved": "Opgeslagen."
+    },
+    "errors": {
+      "notDraft": "Deze campagne is geen concept meer; je kunt hem niet meer wijzigen.",
+      "notAwaiting": "Deze campagne wacht niet meer op goedkeuring.",
+      "notCancellable": "Een verstuurde of geannuleerde campagne kun je niet annuleren.",
+      "audienceLimit": "Je hebt het maximum aantal doelgroepen bereikt. Archiveer er eerst een.",
+      "noOwnAddress": "Vul eerst je eigen afzenderadres in.",
+      "verificationUnavailable": "Verifiëren lukt nu niet. Probeer het later opnieuw.",
+      "freemail": "Een adres bij een gratis maildienst kan niet; gebruik een adres op je eigen domein.",
+      "guestitAddress": "Een Guestit-adres kan niet als je eigen adres.",
+      "timePast": "Deze tijd is al voorbij.",
+      "languageMissing": "Deze taal heeft nog geen tekst.",
+      "nonexistentTime": "Deze tijd bestaat niet op die datum (de klok gaat vooruit). Kies een andere tijd.",
+      "smsUnavailable": "Sms-campagnes zijn hier nog niet beschikbaar: er is geen sms-provider ingesteld.",
+      "smsBudget": "Deze campagne past niet in het sms-budget van deze maand. Verhoog het budget of kies een kleinere doelgroep.",
+      "smsNoTestNumber": "Sla eerst je eigen mobiele nummer op voor tests.",
+      "smsTestLimit": "Je hebt vandaag het maximum aantal test-sms'en verstuurd. Probeer het morgen opnieuw.",
+      "smsTooLong": "De sms is te lang: maximaal 8 delen, inclusief de afmeldregel.",
+      "smsNoImage": "Een sms heeft geen afbeelding.",
+      "mobileInvalid": "Vul een mobiel nummer in met landcode, bijvoorbeeld +31 6 12345678.",
+      "automationNotOff": "Zet het automatische bericht eerst uit om het te wijzigen.",
+      "automationNotSaved": "Sla het automatische bericht eerst op.",
+      "automationOff": "Dit automatische bericht staat al uit."
+    },
+    "channel": {
+      "label": "Kanaal",
+      "email": "E-mail",
+      "sms": "Sms"
+    },
+    "sms": {
+      "unavailable": "Er is nog geen sms-provider ingesteld: sms-campagnes kunnen niet worden verstuurd.",
+      "noBudget": "Het sms-budget van deze vestiging is € 0: stel een budget in op het tabblad Sms voordat je verstuurt.",
+      "sender": "Afzender",
+      "senderLabel": "Afzendernaam (optioneel)",
+      "senderShared": "Leeg: de sms komt van het gedeelde nummer en begint met de naam van je restaurant. Gasten kunnen met STOP afmelden.",
+      "senderNamed": "Met een naam kunnen gasten niet terugsturen: STOP werkt dan niet, alleen de afmeldlink.",
+      "senderInvalid": "Maximaal 11 letters, cijfers of spaties, met minstens één letter.",
+      "text": "Tekst",
+      "textLabel": "Sms-tekst",
+      "counterGsm": "{characters} tekens · {segments, plural, one {# deel} other {# delen}} (standaardtekens, {per} per deel)",
+      "counterUnicode": "{characters} tekens · {segments, plural, one {# deel} other {# delen}} (bijzondere tekens of emoji, {per} per deel)",
+      "tooLong": "Te lang: maximaal {max} delen.",
+      "optOutAdded": "Wordt automatisch toegevoegd en meegeteld:",
+      "cost": "Geschatte kosten",
+      "costLine": "{reachable} gasten × {segments, plural, one {# deel} other {# delen}} × {price} = {total}",
+      "budgetLeft": "Nog {left} over van het budget van {budget} deze maand.",
+      "budgetTitle": "Sms-budget",
+      "budgetSub": "Het maximum dat deze vestiging in {month} (UTC) aan sms-campagnes uitgeeft. Een campagne die er niet in past, kan niet worden verstuurd.",
+      "used": "Verbruikt",
+      "reserved": "Gepland",
+      "left": "Over",
+      "price": "Prijs per deel",
+      "segments": "{count, plural, one {# deel} other {# delen}}",
+      "budgetLabel": "Budget per maand (€)",
+      "budgetHint": "€ 0 betekent: geen sms-campagnes.",
+      "budgetSave": "Budget opslaan",
+      "budgetSaved": "Budget opgeslagen.",
+      "budgetReadOnly": "Het budget is {budget}. Alleen wie de marketinginstellingen beheert, kan het wijzigen.",
+      "testNumber": "Tests gaan naar je eigen nummer {number}.",
+      "testNumberNone": "Je hebt nog geen mobiel nummer voor tests opgeslagen.",
+      "testNumberLabel": "Je eigen mobiele nummer",
+      "testNumberSave": "Nummer opslaan",
+      "previewFromName": "Afzender: {sender}",
+      "previewFromShared": "Afzender: het gedeelde nummer",
+      "stopWorks": "Gasten kunnen afmelden met de link of door STOP te antwoorden.",
+      "stopNamed": "Gasten kunnen afmelden met de link; op een afzendernaam kan niet worden geantwoord."
+    }
   }
 }

@@ -49,9 +49,29 @@ See `AUTHORIZATION-MATRIX.md`: capability-based, server-side, scope per role,
   One exception (FEAT-021 part (b), DR-158): `/embed/<slug>` answers with
   `frame-ancestors` set to the location's allowed hosts and no
   `X-Frame-Options`; with no hosts it stays `'none'`; when the api cannot be
-  asked the web server answers 500 (fails closed). Widget images are scanned
+  asked the web server answers 500 (fails closed). A second exception
+  (FEAT-025, DR-171 f): the staff app answers `Permissions-Policy` with
+  `camera=(self)` (`apps/web/staff-headers.conf`) so staff can scan a voucher
+  QR; the public pages (`/book/`, `/embed/`, `/manage/`, `/bon/`) keep
+  `camera=()`. Test: `apps/web/src/public/staff-headers.test.ts`. Widget images are scanned
   before they show and served with `nosniff` and a sandbox policy. Tests:
   `apps/web/e2e/security-headers.e2e.ts`, `apps/web/e2e/widget-embed.e2e.ts`.
+
+- **Online payments (FEAT-025 P2; ADR 0020, Proposed).** Only the gift card
+  shop takes money, through the `payments` port; no card number, IBAN or
+  provider token reaches Guestit (the guest pays on the provider's page). The
+  amount is computed by the server. The provider's exchange call
+  (`POST /public/payments/paynl/exchange`) is treated as a hint: only an order
+  id is read, the status is asked from the provider, and the answer is the same
+  for every call. The card is issued once under a row lock. `PAYNL_API_TOKEN`
+  (the partner token, DR-171 j) comes from the secret store and is never
+  logged or answered; provider errors are logged without bodies (a refund
+  refusal keeps only PAY.'s `PAY-…` code or the HTTP status). The simulated
+  provider and PAY.'s test mode are refused in production, and guests can buy
+  in production only with `GIFT_CARD_SHOP_LIVE=true`. A location's PAY. sales
+  location decides where its money goes: only a Guestit Admin with
+  `trial.convert` sets it (step-up, version-checked, audited). Threats T28,
+  T29.
 
 ## Injection and output
 - Parameterised queries or an ORM only; no string concatenation.

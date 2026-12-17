@@ -24,6 +24,28 @@ describe('messagingFromEnv (DR-100 a)', () => {
     expect(() => messagingFromEnv({ MESSAGING_PROVIDER: 'simulated', NODE_ENV: 'production' })).toThrow('production');
   });
 
+  it('cm (FEAT-026 P2): the CM.com transport with the product token and default sender; both required', () => {
+    const setup = messagingFromEnv({
+      MESSAGING_PROVIDER: 'cm',
+      SMS_PROVIDER_API_KEY: ' token ',
+      SMS_SENDER_ID: '+3197010000000',
+      NODE_ENV: 'production',
+    });
+    expect(setup).toEqual({
+      provider: 'cm',
+      webhookSecret: null,
+      cm: { productToken: 'token', sender: '+3197010000000' },
+    });
+    const transport = smsTransportFor(setup);
+    expect(transport).toMatchObject({ available: true, provider: 'cm', replyCapable: true });
+    expect(() => messagingFromEnv({ MESSAGING_PROVIDER: 'cm', SMS_SENDER_ID: 'Guestit' })).toThrow(
+      'SMS_PROVIDER_API_KEY',
+    );
+    expect(() => messagingFromEnv({ MESSAGING_PROVIDER: 'cm', SMS_PROVIDER_API_KEY: 'token' })).toThrow(
+      'SMS_SENDER_ID',
+    );
+  });
+
   it('an unknown provider is no provider; a short webhook secret is refused', () => {
     expect(messagingFromEnv({ MESSAGING_PROVIDER: 'twilio' }).provider).toBeNull();
     expect(() => messagingFromEnv({ MESSAGING_WEBHOOK_SECRET: 'short' })).toThrow('32');

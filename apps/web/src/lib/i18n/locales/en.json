@@ -171,6 +171,7 @@
       "results": "{count, plural, one {# page found} other {# pages found}}"
     },
     "nav": {
+      "giftCards": "Gift cards",
       "pages": "Page menu",
       "management": "Settings",
       "reportsModule": "Reports",
@@ -193,7 +194,9 @@
       "today": "Today",
       "messages": "Messages",
       "guests": "Guests",
-      "waitingCount": "{count, plural, one {# guest waiting} other {# guests waiting}}"
+      "waitingCount": "{count, plural, one {# guest waiting} other {# guests waiting}}",
+      "marketing": "Marketing",
+      "campaigns": "Campaigns"
     },
     "location": {
       "label": "Location",
@@ -1040,6 +1043,7 @@
       "start": "Getting started"
     },
     "nav": {
+      "gcards": "Gift cards & packages",
       "general": "Restaurant details",
       "hours": "Opening hours",
       "avail": "Bookability",
@@ -1066,9 +1070,11 @@
       "setup": "Setup steps",
       "intg": "Integrations",
       "more": "More from Guestit",
-      "reviews": "Reviews"
+      "reviews": "Reviews",
+      "mkt": "Marketing sender"
     },
     "sub": {
+      "gcards": "What you sell: amounts, packages, validity and design.",
       "general": "Details, waitlist, walk-ins and money.",
       "avail": "When guests can book and cancel online.",
       "stay": "How long a table is taken.",
@@ -1083,7 +1089,8 @@
       "google": "Bookings from Google Search and Maps.",
       "pos": "Walk-ins from your POS.",
       "staff": "Who works here, their role and their permissions.",
-      "wed": "Adjust your design. See right away what your guest sees."
+      "wed": "Adjust your design. See right away what your guest sees.",
+      "mkt": "Who campaign e-mails come from, where replies go, quiet hours and how often a guest may be mailed."
     },
     "inherit": {
       "own": "Own value",
@@ -2771,7 +2778,9 @@
         "service": "During service",
         "guests": "Guests",
         "setup": "Setup",
-        "management": "Management"
+        "management": "Management",
+        "giftcards": "Gift cards",
+        "marketing": "Marketing"
       },
       "roles": {
         "floor_staff": "Floor staff",
@@ -2873,6 +2882,38 @@
         "user_manage": {
           "name": "Manage staff",
           "hint": "Invite colleagues and change roles and permissions."
+        },
+        "giftcard_read": {
+          "name": "View gift cards",
+          "hint": "Sold cards and packages, their balance and history."
+        },
+        "giftcard_sell": {
+          "name": "Sell gift cards",
+          "hint": "Sell a card or package at the counter."
+        },
+        "giftcard_redeem": {
+          "name": "Redeem gift cards",
+          "hint": "Take off an amount or use a package, and undo that the same day."
+        },
+        "giftcard_adjust": {
+          "name": "Correct gift cards",
+          "hint": "Extend or cancel a card."
+        },
+        "giftcard_manage": {
+          "name": "Set up gift cards",
+          "hint": "Choose which cards and packages you sell."
+        },
+        "marketing_read": {
+          "name": "View campaigns",
+          "hint": "See campaigns, audiences and results."
+        },
+        "marketing_edit": {
+          "name": "Create campaigns",
+          "hint": "Write campaigns and audiences and send a test."
+        },
+        "marketing_send": {
+          "name": "Send campaigns",
+          "hint": "Send, schedule, approve or stop a campaign."
         }
       },
       "add": "Staff member",
@@ -4185,6 +4226,53 @@
     }
   },
   "pub": {
+    "voucher": {
+      "image": "Image of the voucher from {restaurant}",
+      "documentTitle": "Your gift card",
+      "loading": "Loading your voucher…",
+      "invalid": {
+        "title": "We do not know this voucher",
+        "body": "The link is not (or no longer) valid. Contact the restaurant if you think this is wrong."
+      },
+      "title": "Your gift card from {restaurant}",
+      "sub": "Show this code at your visit.",
+      "giftCard": "Gift card",
+      "package": "Package",
+      "guests": "{count, plural, one {For # guest} other {For # guests}}",
+      "of": "Left of {amount}",
+      "for": "For {name}",
+      "status": "Status",
+      "statuses": {
+        "active": "Valid",
+        "used": "Used",
+        "expired": "Expired",
+        "cancelled": "No longer valid"
+      },
+      "until": "Valid up to and including",
+      "qr": "QR code of your voucher",
+      "show": "Show this QR code or the code from your e-mail at your visit.",
+      "book": "Book a table",
+      "bookHint": "Enter your package's code when you book.",
+      "notUsable": {
+        "used": "This voucher has been used in full.",
+        "expired": "This voucher has expired.",
+        "cancelled": "This voucher is no longer valid."
+      }
+    },
+    "giftCard": {
+      "open": "I have a gift card or package",
+      "label": "Code of your gift card or package",
+      "hint": "Sixteen characters, as on your voucher. Dashes and spaces are fine.",
+      "preview": "The preview does not check codes.",
+      "apply": "Apply",
+      "unknown": "We do not know this code, or it can no longer be used. Check the characters.",
+      "tooMany": "Too many tries. Wait a moment and try again.",
+      "package": "{count, plural, one {Package: {name} for # guest.} other {Package: {name} for # guests.}}",
+      "packageUntil": "Bookable up to and including {date}.",
+      "giftCard": "Gift card with {amount} balance.",
+      "giftCardNoted": "We let the restaurant know you are bringing it; you use it at your visit.",
+      "remove": "Remove"
+    },
     "documentTitle": "Reserve your table · {name}",
     "loading": "Loading the booking page…",
     "loadFailed": "The booking page could not be loaded.",
@@ -4277,6 +4365,7 @@
       "invalidPhone": "Enter a valid phone number.",
       "fixFields": "Please check the fields marked.",
       "errors": {
+        "GIFT_CARD_NOT_FOUND": "This code cannot be used (any more). Nothing was booked; remove the code or try another.",
         "DUPLICATE_RESERVATION": "You already have a reservation at this time.",
         "RATE_LIMITED": "Too many attempts. Please try again later.",
         "NETWORK": "No connection. Check your internet connection and try again.",
@@ -4421,7 +4510,131 @@
       }
     },
     "continue": "Continue",
-    "poweredBy": "powered by"
+    "poweredBy": "powered by",
+    "shop": {
+      "documentTitle": "Gift cards · {name}",
+      "loading": "Loading the shop…",
+      "title": "Gift cards from {name}",
+      "sub": "Choose a gift card or package. You pay online and the voucher arrives by e-mail.",
+      "simulated": "Test environment — no real payment is taken.",
+      "closed": {
+        "title": "The shop is not available right now",
+        "body": "{name} is not selling gift cards online at the moment.",
+        "book": "To the booking page"
+      },
+      "products": "What would you like to give?",
+      "giftCard": "Gift card",
+      "package": "Package",
+      "validity": "{count, plural, one {Valid for # month} other {Valid for # months}}",
+      "from": "From {amount}",
+      "packageLine": "{count, plural, one {{price} for # person} other {{price} for # people}}",
+      "shared": "Valid at every location",
+      "productRequired": "Choose a gift card or package.",
+      "amount": "Amount",
+      "other": "Other amount",
+      "otherLabel": "Your amount",
+      "otherHint": "Between {min} and {max}.",
+      "amountRequired": "Choose an amount.",
+      "amountRange": "Choose an amount between {min} and {max}.",
+      "details": "Your details",
+      "buyerName": "Your name",
+      "buyerEmail": "Your e-mail address",
+      "buyerEmailHint": "The voucher is sent to this address.",
+      "recipient": "For whom (optional)",
+      "message": "Personal message (optional)",
+      "messageHint": "Printed on the voucher. At most 500 characters.",
+      "language": "Language of the voucher",
+      "total": "To pay",
+      "terms": "I accept the terms above.",
+      "termsRequired": "Accept the terms to pay.",
+      "mailNote": "After the payment we send the voucher by e-mail.",
+      "pay": "Pay",
+      "busy": "One moment…",
+      "errors": {
+        "GIFT_CARD_SHOP_CLOSED": "The shop has just closed. Nothing was paid.",
+        "GIFT_CARD_AMOUNT_NOT_OFFERED": "This amount is not (or no longer) offered. Choose another amount.",
+        "GIFT_CARD_PRODUCT_INACTIVE": "This product is no longer sold. Choose another one.",
+        "GIFT_CARD_MESSAGE_OFF": "This product does not take a personal message.",
+        "NOT_FOUND": "This product is not sold here. Reload the page and choose again.",
+        "PAYMENT_PROVIDER_UNAVAILABLE": "The payment page could not be opened. Nothing was paid; please try again later.",
+        "RATE_LIMITED": "Too many attempts. Please wait a moment and try again.",
+        "NETWORK": "No connection. Check your internet and try again.",
+        "failed": "That did not work. Please try again.",
+        "fixFields": "Please check the marked fields."
+      },
+      "order": {
+        "documentTitle": "Your order",
+        "loading": "Loading your order…",
+        "notFound": {
+          "title": "We do not know this order",
+          "body": "The link is not (or no longer) valid. Contact the restaurant if you think this is wrong."
+        },
+        "status": {
+          "open": {
+            "title": "Waiting for your payment",
+            "body": "Just paid? It can take a moment for the payment to come in. This page updates itself."
+          },
+          "paid": {
+            "title": "Payment received",
+            "body": "We are sending your voucher to {email}."
+          },
+          "issued": {
+            "title": "Your voucher has been sent",
+            "body": "We e-mailed the voucher to {email}. Nothing received? Check your spam folder too."
+          },
+          "cancelled": {
+            "title": "Order cancelled",
+            "body": "This order has been cancelled."
+          },
+          "expired": {
+            "title": "Order expired",
+            "body": "The payment was not completed in time. No voucher was sent."
+          },
+          "failed": {
+            "title": "Payment failed",
+            "body": "The payment did not go through. No voucher was sent."
+          }
+        },
+        "slow": "This is taking longer than expected. You will get the voucher by e-mail once the payment is confirmed.",
+        "check": "Check again",
+        "retry": "Try again",
+        "product": "Order",
+        "amount": "Amount",
+        "recipient": "For",
+        "simulate": {
+          "title": "Test payment",
+          "body": "This is a test environment: no real payment is taken. Choose what happens to the payment.",
+          "paid": "Payment succeeded",
+          "cancel": "Cancel payment",
+          "failed": "That did not work. Please try again."
+        }
+      }
+    },
+    "unsubscribe": {
+      "documentTitle": "Unsubscribe",
+      "working": "Unsubscribing…",
+      "title": "You are unsubscribed",
+      "body": "You will no longer receive news and offers by e-mail from {restaurant}.",
+      "bookings": "E-mails about your own reservations keep coming.",
+      "again": "Changed your mind? Let {restaurant} know at your next visit.",
+      "invalid": {
+        "title": "This link does not work",
+        "body": "The unsubscribe link is unknown or incomplete. Use the link in the most recent e-mail."
+      },
+      "loading": "Loading…",
+      "confirm": {
+        "title": "Unsubscribe from news and offers",
+        "body": "No longer want news and offers from {restaurant}? Confirm below.",
+        "address": "This is about {address}.",
+        "button": "Confirm unsubscribe"
+      },
+      "sms": {
+        "body": "You will no longer receive news and offers by text message from {restaurant}.",
+        "confirmTitle": "Unsubscribe from text messages",
+        "confirmBody": "No longer want news and offers by text message from {restaurant}? Confirm below.",
+        "bookings": "Text messages about your own reservations keep coming."
+      }
+    }
   },
   "admin": {
     "title": "Guestit Admin",
@@ -4432,7 +4645,8 @@
       "pos": "POS connections",
       "support": "Support access",
       "workspace": "To the workspace",
-      "sms": "SMS usage"
+      "sms": "SMS usage",
+      "payments": "Payments"
     },
     "orgs": {
       "title": "Organisations",
@@ -4633,6 +4847,26 @@
         "POS_CONNECTION_REMOVED": "This connection has already been removed."
       }
     },
+    "payments": {
+      "title": "Payments",
+      "sub": "Each location’s PAY. sales location (SL code): where the online shop’s money comes in.",
+      "unconfirmed": "Not yet confirmed by PAY.: whether the partner token may create orders on a sub-merchant’s sales location. Without its own SL code a location uses the default one.",
+      "noAccess": "You have no access to the payment settings.",
+      "salesLocation": "PAY. sales location",
+      "salesLocationMeta": "Every change asks for your password and is recorded.",
+      "providerPaynl": "Payment provider: PAY.",
+      "providerSimulated": "Payment provider: test provider (never takes money)",
+      "providerNone": "No payment provider is configured.",
+      "defaultSet": "Without its own code this location uses the default sales location.",
+      "defaultNone": "There is no default sales location: without its own code this location cannot sell online.",
+      "testMode": "PAY. test mode is on: no real money is taken.",
+      "code": "SL code",
+      "codeInvalid": "Use the form SL-1234-5678.",
+      "clear": "Remove own code",
+      "save": "Save",
+      "saved": "The sales location has been saved.",
+      "stale": "Someone else just changed this. Reload and try again."
+    },
     "trial": {
       "title": "Trials",
       "column": "Trial",
@@ -4695,7 +4929,9 @@
       "empty": "No SMS usage in this month.",
       "noAccess": "You have no access to the SMS usage.",
       "openNote": "This month is still open: late provider reports still count in it.",
-      "closedNote": "This month was closed on {at}. Late reports count in the current month."
+      "closedNote": "This month was closed on {at}. Late reports count in the current month.",
+      "marketing": "Of which campaigns",
+      "marketingLine": "{messages} SMS · {segments} segments"
     }
   },
   "signup": {
@@ -5012,6 +5248,53 @@
       "arrivedGuests": "Guests who came",
       "expectedGuests": "Expected guests",
       "file": "report"
+    },
+    "gc": {
+      "title": "Gift cards and packages",
+      "sub": "Sold, redeemed, expired and what is still outstanding. Sales, expiry and cancellations count at the location that sold the card, redemptions at the location where they were made.",
+      "figures": "Gift card figures",
+      "tile": {
+        "sold": "Sold",
+        "redeemed": "Redeemed",
+        "expired": "Expired",
+        "outstanding": "Outstanding"
+      },
+      "soldDetail": "{cards, plural, one {# gift card} other {# gift cards}} · {packages, plural, one {# package} other {# packages}}",
+      "redeemedDetail": "net of reversals",
+      "redeemedReversed": "{amount} reversed",
+      "expiredDetail": "written off after the validity",
+      "cancelledDetail": "plus {amount} cancelled",
+      "outstandingDetail": "balance of the valid cards at the end of the period",
+      "liabilityTitle": "Outstanding liability",
+      "line": {
+        "issued": "Issued",
+        "redeemed": "Redeemed",
+        "reversed": "Reversed",
+        "expired": "Expired",
+        "cancelled": "Cancelled",
+        "outstanding": "Outstanding on {date}"
+      },
+      "locationsTitle": "Cards by location",
+      "productsTitle": "By product",
+      "monthsTitle": "By month",
+      "col": {
+        "product": "Product",
+        "count": "Number",
+        "sold": "Sold",
+        "redeemed": "Redeemed",
+        "expired": "Expired",
+        "outstanding": "Outstanding",
+        "month": "Month"
+      },
+      "shared": "all locations",
+      "packages": "Packages booked online: {booked} · redeemed: {redeemed}",
+      "vat": "VAT is not calculated here. A gift card is a means of payment: no VAT at the sale; VAT falls on the normal revenue when it is redeemed. For packages, ask your accountant.",
+      "csv": {
+        "currency": "Currency",
+        "soldCards": "Gift cards sold",
+        "soldPackages": "Packages sold",
+        "file": "gift-cards"
+      }
     }
   },
   "predict": {
@@ -5334,10 +5617,10 @@
       "sizeTitle": "Reservations per party size",
       "sizeAverage": "On average {average} guests per reservation.",
       "size": {
+        "7": "7 or more people",
         "1-2": "1–2 people",
         "3-4": "3–4 people",
-        "5-6": "5–6 people",
-        "7": "7 or more people"
+        "5-6": "5–6 people"
       },
       "status": "Reservations per status"
     },
@@ -5622,5 +5905,724 @@
     "added": "Agreement recorded.",
     "registered": "Registered: {label}.",
     "removed": "Agreement removed."
+  },
+  "gc": {
+    "title": "Gift cards",
+    "sub": "Cards sold, what is still open and what has been redeemed.",
+    "kind": {
+      "gift_card": "Gift card",
+      "package": "Package"
+    },
+    "status": {
+      "active": "Valid",
+      "used": "Used",
+      "expired": "Expired",
+      "cancelled": "Cancelled"
+    },
+    "payment": {
+      "till": "Till",
+      "card": "Card",
+      "cash": "Cash",
+      "invoice": "Invoice",
+      "other": "Other",
+      "online": "Paid online"
+    },
+    "totals": {
+      "sold": "Sold this month",
+      "redeemed": "Redeemed this month",
+      "outstanding": "Still open",
+      "outstandingHint": "Balance of every valid card."
+    },
+    "search": {
+      "label": "Find a card",
+      "placeholder": "Last 4 characters or a name"
+    },
+    "tabs": {
+      "label": "Kind",
+      "gift_card": "Gift cards",
+      "package": "Packages"
+    },
+    "filter": {
+      "label": "Status",
+      "all": "All",
+      "product": "Product",
+      "allProducts": "All products"
+    },
+    "col": {
+      "card": "Card",
+      "buyer": "Buyer",
+      "balance": "Balance",
+      "expires": "Valid until",
+      "status": "Status"
+    },
+    "empty": {
+      "title": "No cards sold yet",
+      "body": "Sell your first card at the counter with Sell a card.",
+      "searchTitle": "No cards found",
+      "searchBody": "Search by the last four characters of the code, or the buyer's or recipient's name."
+    },
+    "for": "For {name}",
+    "of": "of {amount}",
+    "more": "More cards",
+    "detail": {
+      "label": "Card",
+      "balance": "Balance",
+      "package": "Package",
+      "guests": "{count, plural, one {For # guest} other {For # guests}}",
+      "expires": "Valid until",
+      "buyer": "Buyer",
+      "recipient": "Recipient",
+      "message": "Message",
+      "sold": "Sold",
+      "soldLine": "{date} · {method}",
+      "pdf": "Download PDF",
+      "resend": "Send again",
+      "resent": "The voucher was sent again to {to}."
+    },
+    "redeem": {
+      "open": "Redeem",
+      "title": "Redeem",
+      "sub": "Scan or type the code. You see the balance and what can be used straight away.",
+      "code": "Code",
+      "codeHint": "Sixteen characters; dashes and spaces are fine. A scanner may also fill in the QR link.",
+      "find": "Find card",
+      "scan": "Scan QR",
+      "cameraView": "Camera view for the voucher QR code",
+      "cameraStarting": "Starting the camera…",
+      "cameraActive": "Camera active. Hold the voucher QR code in front of the camera.",
+      "cameraStop": "Stop camera",
+      "notVoucherQr": "This is not one of our voucher QR codes. Try the QR code on the voucher.",
+      "qrUnknown": "This voucher is not known here.",
+      "camera": {
+        "noCamera": "No camera was found. Type the code or use a scanner.",
+        "denied": "The camera may not be used. Allow it in the browser, or type the code.",
+        "failed": "The camera could not start. Type the code or try again."
+      },
+      "section": "Redeem",
+      "amount": "Amount the guest uses",
+      "amountHint": "At most the balance: {balance}.",
+      "tooMuch": "That is more than the balance of {balance}.",
+      "packageHint": "{count, plural, one {The package for # guest is used as a whole.} other {The package for # guests is used as a whole.}}",
+      "submit": "Redeem",
+      "submitPackage": "Redeem package",
+      "done": "{amount} redeemed. {left} is left on it.",
+      "donePackage": "The package has been redeemed."
+    },
+    "claims": {
+      "title": "Reservations",
+      "sub": "A package reserved through the booking page, or a card a guest brings along.",
+      "status": {
+        "reserved": "Reserved for a reservation",
+        "redeemed": "Redeemed with a reservation",
+        "released": "Released",
+        "noted": "Noted on a reservation"
+      },
+      "since": "Since {at}",
+      "release": "Release",
+      "released": "The package has been released and can be booked again."
+    },
+    "entries": {
+      "title": "History",
+      "kind": {
+        "issue": "Sold",
+        "redeem": "Redeemed",
+        "reverse": "Undone",
+        "extend": "Extended",
+        "expire": "Expired",
+        "cancel": "Cancelled"
+      },
+      "undone": "undone",
+      "system": "automatic",
+      "until": "until {date}",
+      "undo": "Undo",
+      "reason": "Reason",
+      "confirmUndo": "Undo",
+      "reversed": "The redemption has been undone."
+    },
+    "adjust": {
+      "title": "Correct",
+      "extend": "Extend until",
+      "extendSubmit": "Extend",
+      "extendHint": "Choose a date after the current last day.",
+      "extended": "The card has been extended.",
+      "cancel": "Cancel",
+      "cancelReason": "Reason",
+      "cancelSubmit": "Cancel card",
+      "cancelHint": "The balance is forfeited and the code stops working. This cannot be undone.",
+      "cancelled": "The card has been cancelled."
+    },
+    "sell": {
+      "open": "Sell a card",
+      "title": "Sell a card",
+      "sub": "Sell a card at the counter. The guest gets it by e-mail or printed.",
+      "what": "What are you selling?",
+      "product": "Product",
+      "amount": "Amount",
+      "free": "Other amount",
+      "freeHint": "Between {min} and {max}.",
+      "packageLine": "{count, plural, one {{price} for # guest.} other {{price} for # guests.}}",
+      "buyer": "Buyer",
+      "buyerName": "Buyer's name",
+      "buyerEmail": "Buyer's e-mail address",
+      "buyerEmailHint": "The voucher goes to this address. Leave empty to only print it.",
+      "recipient": "For whom (optional)",
+      "message": "Message (optional)",
+      "language": "Voucher language",
+      "languageDefault": "The location's default language",
+      "paid": "Paid by",
+      "paidSub": "A note only: Guestit takes no payment.",
+      "submit": "Sell",
+      "noProducts": "Nothing to sell yet",
+      "noProductsBody": "First create a gift card or package in Settings › Gift cards & packages."
+    },
+    "sold": {
+      "title": "Card of {amount} sold.",
+      "mailed": "The voucher is on its way to {email}.",
+      "noMail": "No e-mail was sent; download the PDF to print it.",
+      "code": "Code",
+      "codeOnce": "You only see this code now. It is also on the voucher and in the e-mail.",
+      "codeShown": "This sale had already been made; the code was shown then.",
+      "open": "Open card",
+      "done": "Done"
+    },
+    "line": {
+      "package": "Package",
+      "giftCard": "Gift card",
+      "state": "State",
+      "status": {
+        "reserved": "Reserved",
+        "redeemed": "Redeemed",
+        "released": "Released",
+        "noted": "Guest brings a gift card"
+      },
+      "redeem": "Redeem"
+    },
+    "products": {
+      "design": "Voucher design",
+      "designHint": "How the voucher looks on the voucher page and in the e-mail. The PDF shows the colour only.",
+      "colourWidget": "Use the booking widget colour",
+      "colourWidgetHint": "Off: choose a colour of its own for the voucher.",
+      "colour": "Voucher colour",
+      "image": "Image",
+      "imageChoose": "Or choose an image of your booking widget",
+      "imagePick": "Choose image {n}",
+      "message": "Allow a personal message",
+      "messageHint": "Off: no message can be added when the voucher is sold.",
+      "guide": "Each product has its own validity. Archive a product you no longer sell: cards already sold stay valid.",
+      "addGiftCard": "Add gift card",
+      "addPackage": "Add package",
+      "newGiftCard": "New gift card",
+      "newPackage": "New package",
+      "col": {
+        "name": "Name",
+        "price": "Amounts or price",
+        "validity": "Valid",
+        "status": "Status"
+      },
+      "none": "No products yet",
+      "noneBody": "Add a gift card with fixed amounts or a package.",
+      "shared": "from head office",
+      "sharedHint": "Head office made this product and it applies in every location. Change it there.",
+      "freeRange": "{min}–{max}",
+      "months": "{count, plural, one {# month} other {# months}}",
+      "active": "On sale",
+      "inactive": "Archived",
+      "name": "Name",
+      "description": "Description",
+      "amounts": "Amounts",
+      "fixed": "Fixed amounts",
+      "fixedHint": "Separate amounts with a semicolon, for example 25; 50; 75. At most {count}.",
+      "free": "Free amount",
+      "freeHint": "The buyer chooses an amount between a minimum and a maximum.",
+      "min": "Minimum",
+      "max": "Maximum",
+      "package": "Package",
+      "price": "Price",
+      "guests": "Guests",
+      "includes": "What is included",
+      "type": "Reservation type",
+      "typeNone": "None",
+      "typeHint": "A booking of the package through the booking page gets this type.",
+      "validity": "Validity",
+      "validityMonths": "Valid (months)",
+      "validityHint": "You choose this yourself; there is no default.",
+      "reminder": "Expiry reminder",
+      "reminderHint": "The buyer gets an e-mail with the balance 30 days before the last day.",
+      "onSale": "On sale",
+      "onSaleHint": "Off: no longer sold. Cards already sold stay valid.",
+      "save": "Save",
+      "saved": "{name} has been saved.",
+      "archive": "Archive",
+      "archived": "{name} has been archived."
+    },
+    "hq": {
+      "noImage": "A product for all locations has no image: images belong to one location. A colour of its own is possible.",
+      "title": "Gift cards & packages for all locations",
+      "sub": "Gift cards and packages valid in every location. Every location sells and redeems them; only head office changes them.",
+      "editorHint": "Valid in every location of the organisation.",
+      "noType": "A package for all locations has no reservation type: types belong to one location.",
+      "linkType": "Locations may link a reservation type of their own",
+      "linkTypeHint": "Each location then picks one of its own reservation types, so guests who book with the code see the right times. Off: the package books a normal table."
+    },
+    "errors": {
+      "GIFT_CARD_MESSAGE_OFF": "This product does not take a personal message.",
+      "GIFT_CARD_SHARED_NO_IMAGE": "A product for all locations cannot have an image.",
+      "WIDGET_IMAGE_UNKNOWN": "This image does not belong to this location or was refused by the virus check. Choose another one.",
+      "GIFT_CARD_NOT_FOUND": "This code is not known here. Check the characters.",
+      "GIFT_CARD_NOT_ACTIVE": "This card is no longer valid.",
+      "GIFT_CARD_EXPIRED": "This card has expired.",
+      "GIFT_CARD_BALANCE_TOO_LOW": "The balance is lower than this amount.",
+      "GIFT_CARD_PACKAGE_WHOLE": "A package is redeemed as a whole.",
+      "GIFT_CARD_ENTRY_NOT_REVERSIBLE": "This redemption can no longer be undone. After the day itself the permission Correct gift cards is needed.",
+      "GIFT_CARD_NOT_EXTENDABLE": "This card cannot be extended.",
+      "GIFT_CARD_EXPIRY_NOT_LATER": "Choose a date after the current last day.",
+      "GIFT_CARD_CLAIM_NOT_RESERVED": "This package has already been redeemed or released.",
+      "GIFT_CARD_PRODUCT_INACTIVE": "This product is no longer sold.",
+      "GIFT_CARD_AMOUNT_NOT_OFFERED": "This product does not offer this amount.",
+      "GIFT_CARD_OTHER_LOCATION": "This card belongs to another location.",
+      "GIFT_CARD_NO_EMAIL": "This card has no e-mail address.",
+      "GIFT_CARD_KIND_FIXED": "A gift card cannot become a package, nor the other way round.",
+      "GIFT_CARD_PRODUCT_LIMIT": "You have reached the maximum number of products.",
+      "GIFT_CARD_SHARED_NO_TYPE": "A package for all locations cannot have a reservation type.",
+      "GIFT_CARD_NOT_ONLINE": "This card was not bought online, or it was sold at another location. It cannot be refunded here.",
+      "GIFT_CARD_REFUND_USED": "This card has already been used or is reserved for a booking. It can no longer be refunded.",
+      "GIFT_CARD_REFUND_PERIOD_OVER": "The withdrawal period after the purchase has ended. It can no longer be refunded through Guestit.",
+      "GIFT_CARD_REFUND_UNAVAILABLE": "The payment provider cannot refund this automatically. Refund the amount in the PAY. admin, then cancel the card below.",
+      "GIFT_CARD_REFUND_RETRY_LATER": "PAY. asks to wait a moment before this refund. Nothing changed; please try again in a few minutes.",
+      "GIFT_CARD_REFUND_FAILED": "The payment provider refused the refund or could not be reached. Nothing changed here; check the PAY. admin for a refund before you try again.",
+      "PAYMENTS_UNAVAILABLE": "No payment provider is configured, so a refund is not possible now.",
+      "GIFT_CARD_TYPE_LINK_NOT_ALLOWED": "Head office does not (or no longer) allow locations to link a reservation type of their own to this package.",
+      "GIFT_CARD_TYPE_LINK_SHARED_ONLY": "Only a package for all locations can let head office allow this."
+    },
+    "shop": {
+      "title": "Online shop",
+      "sub": "Guests buy gift cards and packages online and pay straight away. The voucher is e-mailed once the payment is in.",
+      "switch": "Online shop on",
+      "on": "Guests can buy online as soon as payments are possible.",
+      "off": "Off: guests see that the shop is not available.",
+      "savedOn": "The online shop is on.",
+      "savedOff": "The online shop is off.",
+      "provider": "Payment provider: {provider}",
+      "providers": {
+        "simulated": "test provider",
+        "paynl": "PAY."
+      },
+      "noProvider": "No payment provider is configured.",
+      "salesLocation": "PAY. sales location: {code} (set by Guestit)",
+      "salesLocationDefault": "PAY. sales location: Guestit’s default location",
+      "salesLocationNone": "No PAY. sales location set yet.",
+      "simulatedNote": "Test environment: guests can go through everything, but no real payment is taken.",
+      "testModeNote": "PAY. test mode: payments go to PAY.’s test environment, no real money is taken.",
+      "unavailable": {
+        "noProvider": "The shop cannot open yet: no payment provider is configured. Please contact Guestit.",
+        "noSalesLocation": "The shop cannot open yet: no PAY. sales location has been set for this location. Please contact Guestit.",
+        "other": "The shop cannot open yet: online payments have not been released. You can switch it on already; guests see it as soon as payments are possible."
+      },
+      "link": "Link to the online shop",
+      "copy": "Copy link",
+      "copied": "The link has been copied.",
+      "copyFailed": "Copying did not work. Select the link and copy it yourself.",
+      "noLink": "The link appears once the public address is configured.",
+      "terms": {
+        "extra": "Additional terms",
+        "hint": "Shown after the terms Guestit makes from your settings (validity, withdrawal period, use and packages), which cannot be removed. At most {max} characters.",
+        "preview": "This is how guests see the terms in the shop:",
+        "save": "Save terms",
+        "saved": "The terms have been saved."
+      }
+    },
+    "refund": {
+      "title": "Refund",
+      "hint": "For an unused card bought online, within {days, plural, one {# day} other {# days}} of the purchase. The money goes back through the payment provider and the card is cancelled.",
+      "reason": "Reason for the refund",
+      "submit": "Refund",
+      "done": "The card has been refunded and cancelled."
+    },
+    "link": {
+      "title": "Reservation type for this location",
+      "none": "None — a normal table",
+      "hint": "Guests who book here with this package’s code see the times of this type.",
+      "hqDecides": "Head office decides whether locations may link a reservation type of their own to this package. For now it books a normal table.",
+      "kept": "Linked before: {name}. It applies again only once head office allows it.",
+      "save": "Save type",
+      "clear": "Remove the link",
+      "saved": "The reservation type for this location is saved."
+    }
+  },
+  "giftCardTerms": {
+    "title": "Terms",
+    "validity": "{count, plural, one {Valid for # month after purchase.} other {Valid for # months after purchase.}}",
+    "validityProduct": "{name}: {count, plural, one {valid for # month after purchase.} other {valid for # months after purchase.}}",
+    "validityNone": "Valid with no end date.",
+    "validityNoneProduct": "{name}: valid with no end date.",
+    "whereHere": "Can be used at {restaurant}.",
+    "whereAll": "Can be used at all our locations.",
+    "whereMixed": "{names}: can be used at all our locations. The other vouchers only at {restaurant}.",
+    "partial": "You do not have to use the gift card all at once: the remaining balance stays on the voucher.",
+    "package": "{name}: {count, plural, one {for # person} other {for # people}}. Book a table in advance with the code on the voucher.",
+    "packageNoGuests": "{name}: book a table in advance with the code on the voucher.",
+    "email": "The voucher is sent by e-mail after the payment.",
+    "withdrawal": "A voucher bought online that you have not used can be refunded free of charge within {days, plural, one {# day} other {# days}} of the purchase."
+  },
+  "mkt": {
+    "title": "Marketing",
+    "sub": "E-mail and SMS campaigns to guests who agreed to receive them.",
+    "newCampaign": "New campaign",
+    "newAudience": "New audience",
+    "tabs": {
+      "label": "Marketing",
+      "campaigns": "Campaigns",
+      "audiences": "Audiences",
+      "automations": "Automations",
+      "sms": "SMS"
+    },
+    "empty": {
+      "title": "No campaigns yet",
+      "body": "Write an e-mail to your guests: pick an audience, write the text and send it now or later."
+    },
+    "audiences": {
+      "emptyTitle": "No audiences yet",
+      "emptyBody": "Without an audience a campaign goes to every guest who may receive it."
+    },
+    "auto": {
+      "label": "Automation",
+      "kind": {
+        "win_back": "Win-back",
+        "thank_you": "Thank you after first visit",
+        "birthday": "Birthday",
+        "gift_card": "Gift card expiry"
+      },
+      "about": {
+        "win_back": "Goes by itself to a guest who has not visited for a while and has not booked again.",
+        "thank_you": "Goes by itself to a guest after their first visit to this location."
+      },
+      "status": {
+        "off": "Off",
+        "awaiting_approval": "Awaiting approval",
+        "on": "On"
+      },
+      "condition": {
+        "win_back": "{count, plural, one {No visit for # day} other {No visit for # days}}",
+        "thank_you": "{count, plural, one {# day after the first visit, from {start}} other {# days after the first visit, from {start}}}"
+      },
+      "channel": {
+        "email": "E-mail",
+        "sms": "SMS",
+        "email_or_sms": "E-mail, else SMS"
+      },
+      "window": "Send window {start}–{end}",
+      "summary": "Last 30 days: {sent} sent, {reservations} reservations",
+      "lastRun": "Last checked on {date}",
+      "open": "Open",
+      "tab": {
+        "edit": "Set up",
+        "preview": "Preview",
+        "results": "Results"
+      },
+      "enable": "Switch on",
+      "submit": "Submit for approval",
+      "approve": "Approve and switch on",
+      "disable": "Switch off",
+      "saveFirst": "Save the message first; then you can switch it on.",
+      "awaiting": "Someone who may send must approve this automation before it works.",
+      "fromNow": "Once on, only guests whose moment comes from then on get a message.",
+      "lockedOn": "Switch the automation off to change it.",
+      "when": "When",
+      "days": {
+        "win_back": "Days without a visit",
+        "thank_you": "Days after the first visit"
+      },
+      "daysRange": "From {min} to {max} days.",
+      "windowStart": "Send from",
+      "windowEnd": "Send until",
+      "windowHint": "Local time of the location ({zone}). Quiet hours and the limit per guest apply too.",
+      "windowInvalid": "The end time must be after the start time.",
+      "emailOrSmsHint": "A guest who may be e-mailed gets an e-mail; otherwise an SMS. Never both.",
+      "saved": "Saved.",
+      "previewNote": "This is the text version; the e-mail uses the same fixed layout as a campaign.",
+      "resultsSub": "Every time this message went by itself, together.",
+      "birthdayNote": "Not possible yet: the guest profile has no date of birth.",
+      "giftCardNote": "Not needed: guests already get a reminder before their gift card expires."
+    },
+    "col": {
+      "campaign": "Campaign",
+      "audience": "Audience",
+      "when": "When",
+      "recipients": "Recipients",
+      "status": "Status",
+      "updated": "Changed"
+    },
+    "status": {
+      "draft": "Draft",
+      "awaiting_approval": "Awaiting approval",
+      "scheduled": "Scheduled",
+      "sending": "Sending",
+      "sent": "Sent",
+      "cancelled": "Cancelled"
+    },
+    "panel": {
+      "label": "Campaign",
+      "new": "New campaign",
+      "newSub": "Save it as a draft first; then preview, test and send.",
+      "tabs": "Campaign steps",
+      "tab": {
+        "compose": "Write",
+        "preview": "Preview and test",
+        "send": "Send",
+        "results": "Results"
+      }
+    },
+    "composer": {
+      "basics": "Campaign",
+      "name": "Name",
+      "nameHint": "Only for you; guests do not see it.",
+      "audience": "Audience",
+      "everyone": "Every guest who may receive it",
+      "content": "Text",
+      "languages": "Languages",
+      "subject": "Subject",
+      "previewText": "Preview text",
+      "previewTextHint": "Shown after the subject in most inboxes.",
+      "heading": "Heading",
+      "body": "Message",
+      "placeholders": "Plain text, no HTML. You can use {list}.",
+      "buttonLabel": "Button text",
+      "makeDefault": "Make this the main language",
+      "removeLanguage": "Remove this language",
+      "defaultLanguage": "Main language",
+      "noText": "No text in this language",
+      "noTextBody": "Guests with this language get the main language.",
+      "addLanguage": "Add this language",
+      "create": "Save draft",
+      "save": "Save changes"
+    },
+    "count": {
+      "line": "{reachable} of {matched} matching guests may be mailed",
+      "loading": "Counting…",
+      "reachable": "May be mailed",
+      "noConsent": "{count, plural, one {# without consent} other {# without consent}}",
+      "unsubscribed": "{count, plural, one {# unsubscribed} other {# unsubscribed}}",
+      "noAddress": "{count, plural, one {# without e-mail address} other {# without e-mail address}}",
+      "blocked": "{count, plural, one {# blocked} other {# blocked}}",
+      "consentAlways": "Consent always applies: a guest who did not agree is never mailed.",
+      "lineSms": "{reachable} of {matched} matching guests may get a text ({noNumber} without a mobile number)"
+    },
+    "image": {
+      "title": "Image",
+      "sub": "One image at the top of the e-mail (JPEG, PNG or WebP).",
+      "none": "No image",
+      "option": "Image {n}",
+      "upload": "Upload image"
+    },
+    "cta": {
+      "title": "Button",
+      "sub": "The button opens your booking page; the reservation is counted for this campaign.",
+      "kind": "Leads to",
+      "booking": "The booking page",
+      "offer": "An offer",
+      "experience": "A Booking Experience",
+      "gift_card": "A gift card",
+      "item": "Which one",
+      "choose": "Choose…"
+    },
+    "sender": {
+      "from": "Sent as {from}",
+      "noReply": "This is a no-reply address: replies from guests to {address} are not read. Set a reply-to address in Settings → Marketing sender.",
+      "repliesTo": "Replies from guests go to {replyTo}.",
+      "own": "Sent from your own verified address; replies come to you."
+    },
+    "preview": {
+      "frame": "Preview of the e-mail"
+    },
+    "test": {
+      "title": "Test e-mail",
+      "sub": "Sends this language to your own e-mail address, exactly as guests get it.",
+      "send": "Send test to me",
+      "sent": "Test e-mail sent to {to}.",
+      "subSms": "Sends this language to your own mobile number, exactly as guests get it. At most 5 a day; counts against the budget.",
+      "sendSms": "Send test text to me",
+      "sentSms": "Test text sent to {to}.",
+      "titleSms": "Test text"
+    },
+    "send": {
+      "title": "Send",
+      "sub": "Quiet hours and the frequency cap apply; guests without consent never get it.",
+      "subApproval": "You cannot send campaigns yourself: it goes to a colleague for approval.",
+      "now": "Now",
+      "later": "Later",
+      "date": "Date",
+      "time": "Time",
+      "zone": "Time of the restaurant ({zone}).",
+      "occurrence": "Which time",
+      "ambiguous": "This time occurs twice that night (the clocks go back). Choose which one.",
+      "first": "The first (summer time)",
+      "second": "The second (winter time)",
+      "rules": "Sending happens in batches; e-mails due in quiet hours go out when they end.",
+      "submitNow": "Send now",
+      "submitLater": "Schedule",
+      "submitApproval": "Submit for approval",
+      "state": "Status",
+      "submittedAt": "Submitted",
+      "scheduledAt": "Planned for",
+      "startedAt": "Started",
+      "finishedAt": "Finished",
+      "cancelledAt": "Cancelled",
+      "approve": "Approve and send",
+      "cancel": "Cancel campaign"
+    },
+    "results": {
+      "notYet": "Results appear once the campaign is sent.",
+      "recipients": "Recipients",
+      "sent": "Sent",
+      "delivered": "Delivered",
+      "bounced": "Bounced",
+      "unsubscribed": "Unsubscribed",
+      "clicked": "Clicked",
+      "reservations": "Reservations",
+      "guests": "Guests",
+      "window": "{count, plural, one {within # day} other {within # days}}",
+      "noOpens": "Opens are not counted: many mail apps load images automatically, so the number would not be reliable.",
+      "leftOut": "Not sent to",
+      "segments": "SMS parts",
+      "cost": "Cost",
+      "price": "{price} per part",
+      "smsNote": "Delivered counts only what the provider reports. A text has no clicks we measure."
+    },
+    "leftOut": {
+      "no_consent": "No consent",
+      "unsubscribed": "Unsubscribed",
+      "no_address": "No e-mail address",
+      "merged": "Merged guest",
+      "anonymised": "Anonymised guest",
+      "blocked": "Blocked",
+      "frequency_cap": "Frequency cap reached",
+      "cancelled": "Campaign cancelled",
+      "budget": "SMS budget used up",
+      "noMobile": "No mobile number"
+    },
+    "audience": {
+      "label": "Audience",
+      "new": "New audience",
+      "sub": "Filters on your guests; consent always applies on top.",
+      "name": "Name",
+      "minVisits": "At least this many visits",
+      "maxVisits": "At most this many visits",
+      "lastVisitWithinDays": "Came within the last … days",
+      "noVisitForDays": "Did not come for … days",
+      "languages": "Language",
+      "tags": "Tags",
+      "rangeBad": "The lowest number of visits is higher than the highest.",
+      "save": "Save audience",
+      "archive": "Archive"
+    },
+    "domain": {
+      "none": "Not connected",
+      "pending": "Not yet verified",
+      "verified": "Verified",
+      "failed": "Not found"
+    },
+    "dns": {
+      "title": "DNS records",
+      "sub": "Add these records at the company that manages your domain, then press Verify. Until then campaigns go out from the Guestit address.",
+      "purpose": "Purpose",
+      "type": "Type",
+      "host": "Name",
+      "value": "Value",
+      "spf": "SPF",
+      "dkim": "DKIM",
+      "return_path": "Return path",
+      "dmarc": "DMARC",
+      "advice": "Advised",
+      "verify": "Verify",
+      "unavailable": "Verification is not available yet in this environment."
+    },
+    "settings": {
+      "sender": "Sender",
+      "senderSub": "By default campaigns come from {address}, a no-reply address, with your restaurant name as sender.",
+      "replyTo": "Reply-to address",
+      "replyToHint": "Where replies from guests go. Without it they are lost.",
+      "own": "Your own sender address",
+      "ownHint": "An address at your own domain (not Gmail, Hotmail and the like). Used only after it is verified.",
+      "footer": "Address in the footer",
+      "footerHint": "The postal address shown at the bottom of every campaign e-mail.",
+      "rules": "Sending rules",
+      "quietStart": "Quiet from",
+      "quietEnd": "Quiet until",
+      "cap": "At most this many campaigns per guest",
+      "capDays": "Within … days",
+      "attribution": "Count reservations within … days",
+      "rate": "{count, plural, one {Sends at most # e-mail per minute.} other {Sends at most # e-mails per minute.}}",
+      "approval": "A colleague with send rights approves every campaign",
+      "softOptIn": "Also mail guests who visited and never answered (soft opt-in)",
+      "softOptInHint": "Only for guests who visited in the last 24 months and were told they could refuse. Off unless you are sure this applies.",
+      "save": "Save",
+      "saved": "Saved."
+    },
+    "errors": {
+      "notDraft": "This campaign is no longer a draft; it can no longer be changed.",
+      "notAwaiting": "This campaign is no longer waiting for approval.",
+      "notCancellable": "A sent or cancelled campaign cannot be cancelled.",
+      "audienceLimit": "You have reached the maximum number of audiences. Archive one first.",
+      "noOwnAddress": "Enter your own sender address first.",
+      "verificationUnavailable": "Verification is not available right now. Try again later.",
+      "freemail": "An address at a free e-mail service cannot be used; use an address at your own domain.",
+      "guestitAddress": "A Guestit address cannot be used as your own.",
+      "timePast": "This time has already passed.",
+      "languageMissing": "This language has no text yet.",
+      "nonexistentTime": "This time does not exist on that date (the clocks go forward). Choose another time.",
+      "smsUnavailable": "SMS campaigns are not available here yet: no SMS provider is set up.",
+      "smsBudget": "This campaign does not fit in this month's SMS budget. Raise the budget or choose a smaller audience.",
+      "smsNoTestNumber": "Save your own mobile number for tests first.",
+      "smsTestLimit": "You have sent the maximum number of test texts today. Try again tomorrow.",
+      "smsTooLong": "The text is too long: at most 8 parts, the opt-out line included.",
+      "smsNoImage": "A text message has no image.",
+      "mobileInvalid": "Enter a mobile number with its country code, for example +31 6 12345678.",
+      "automationNotOff": "Switch the automation off first to change it.",
+      "automationNotSaved": "Save the automation first.",
+      "automationOff": "This automation is already off."
+    },
+    "channel": {
+      "label": "Channel",
+      "email": "E-mail",
+      "sms": "SMS"
+    },
+    "sms": {
+      "unavailable": "No SMS provider is set up yet: SMS campaigns cannot be sent.",
+      "noBudget": "This location's SMS budget is €0: set a budget on the SMS tab before sending.",
+      "sender": "Sender",
+      "senderLabel": "Sender name (optional)",
+      "senderShared": "Empty: the text comes from the shared number and starts with your restaurant's name. Guests can reply STOP.",
+      "senderNamed": "With a name, guests cannot reply: STOP does not work then, only the opt-out link.",
+      "senderInvalid": "At most 11 letters, digits or spaces, with at least one letter.",
+      "text": "Text",
+      "textLabel": "SMS text",
+      "counterGsm": "{characters} characters · {segments, plural, one {# part} other {# parts}} (standard characters, {per} per part)",
+      "counterUnicode": "{characters} characters · {segments, plural, one {# part} other {# parts}} (special characters or emoji, {per} per part)",
+      "tooLong": "Too long: at most {max} parts.",
+      "optOutAdded": "Added automatically and counted:",
+      "cost": "Estimated cost",
+      "costLine": "{reachable} guests × {segments, plural, one {# part} other {# parts}} × {price} = {total}",
+      "budgetLeft": "{left} left of the {budget} budget this month.",
+      "budgetTitle": "SMS budget",
+      "budgetSub": "The most this location spends on SMS campaigns in {month} (UTC). A campaign that does not fit cannot be sent.",
+      "used": "Used",
+      "reserved": "Scheduled",
+      "left": "Left",
+      "price": "Price per part",
+      "segments": "{count, plural, one {# part} other {# parts}}",
+      "budgetLabel": "Budget per month (€)",
+      "budgetHint": "€0 means: no SMS campaigns.",
+      "budgetSave": "Save budget",
+      "budgetSaved": "Budget saved.",
+      "budgetReadOnly": "The budget is {budget}. Only those who manage the marketing settings can change it.",
+      "testNumber": "Tests go to your own number {number}.",
+      "testNumberNone": "You have not saved a mobile number for tests yet.",
+      "testNumberLabel": "Your own mobile number",
+      "testNumberSave": "Save number",
+      "previewFromName": "Sender: {sender}",
+      "previewFromShared": "Sender: the shared number",
+      "stopWorks": "Guests can opt out with the link or by replying STOP.",
+      "stopNamed": "Guests can opt out with the link; a sender name cannot receive replies."
+    }
   }
 }

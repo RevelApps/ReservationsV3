@@ -3128,3 +3128,135 @@ button.svc:hover {
   flex-direction: row;
   align-items: center;
 }
+/* FEAT-025 (DR-174 e): the preview of the shop terms in the Webshop card. */
+.gc-terms-preview {
+  margin-top: 8px;
+  padding: 12px 14px;
+  border: 1px solid var(--hairline);
+  border-radius: 8px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.gc-terms-preview .gc-terms-title {
+  font-size: 14px;
+  margin: 0 0 6px;
+}
+.gc-terms-preview .gc-terms-list {
+  margin: 0;
+  padding-left: 18px;
+}
+.gc-terms-preview .gc-terms-extra {
+  margin: 8px 0 0;
+  white-space: pre-line;
+}
+
+/* FEAT-026: marketing campaigns — the sender notice (DR-175), the composer and the results. */
+.alert.mkt-sender[data-warning='no_reply'] {
+  /* A caution, not an error: the staff theme's warning colours where they exist. */
+  background: var(--status-warning-bg, var(--caution-soft));
+  color: var(--status-warning-text, var(--caution-ink));
+}
+.mkt-sender p + p {
+  margin-top: 4px;
+}
+.mkt-thumb {
+  display: grid;
+  place-items: center;
+  width: 72px;
+  height: 48px;
+  padding: 0;
+  border-radius: 6px;
+  overflow: hidden;
+  background: var(--surface-0);
+  border: 2px solid var(--hairline);
+  cursor: pointer;
+}
+.mkt-thumb.on {
+  border-color: var(--signal);
+}
+.mkt-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.mkt-envelope {
+  display: grid;
+  gap: 6px;
+  margin: 0 0 10px;
+}
+.mkt-envelope > div {
+  display: grid;
+  grid-template-columns: minmax(90px, 30%) 1fr;
+  gap: 8px;
+}
+.mkt-envelope dt {
+  color: var(--ink-2, var(--color-text-secondary));
+}
+.mkt-envelope dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.mkt-preview {
+  display: block;
+  width: 100%;
+  min-height: 520px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-card);
+  background: #fff;
+}
+.mkt-leftout {
+  margin: 6px 0 0;
+  padding-left: 18px;
+}
+.mkt-results .reportgrid {
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+}
+.mkt-settings {
+  display: grid;
+  gap: 14px;
+  max-width: 860px;
+}
+.mkt-settings .card.edsec {
+  padding: 16px;
+}
+.mkt-domain {
+  margin: 4px 0 14px;
+}
+/* The rule fields line up on their inputs, whatever their labels wrap to. */
+.mkt-rules {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 8px 12px;
+  align-items: end;
+  margin-bottom: 14px;
+}
+.mkt-settings .edsec .mkt-rules > .field {
+  margin-bottom: 0;
+}
+.mkt-break {
+  overflow-wrap: anywhere;
+  word-break: break-all;
+}
+/* FEAT-026 P2 (DR-176): the SMS preview as a message bubble, and the counter and hints of the SMS composer. */
+.mkt-sms-bubble {
+  max-width: 340px;
+  margin: 8px 0;
+  padding: 10px 14px;
+  border-radius: 18px 18px 18px 4px;
+  background: var(--surface-2, #f1f0ea);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.4;
+}
+.marketing .hint,
+.edcard .mkt-sms .hint {
+  font-size: var(--fs-cap);
+  color: var(--ink-2);
+  line-height: 1.4;
+}
+.mkt-sms .field-error {
+  font-size: var(--fs-cap);
+}
+.mkt-sms .mono {
+  overflow-wrap: anywhere;
+}

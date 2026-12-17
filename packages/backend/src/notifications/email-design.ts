@@ -18,6 +18,12 @@ import { type EmailLayout, NOTIFICATION_LOCALES } from './render.ts';
  * promotion card; the Change and Cancel buttons belong to the message kind.
  */
 
+/** FEAT-025: the voucher e-mail and (slice 3) the expiry reminder; their subject is a gift card. */
+export type GiftCardTemplate = 'gift_card_voucher' | 'gift_card_expiry_reminder';
+
+/** FEAT-026: a campaign e-mail of the marketing stream; its subject is a campaign recipient. */
+export type MarketingTemplate = 'marketing_campaign';
+
 /** The messages with the two self-service buttons: every one that has a manage link and a booking to change. */
 export const MESSAGES_WITH_ACTIONS: readonly NotificationTemplateKey[] = [
   'confirmation',
@@ -39,7 +45,8 @@ export interface EmailLayoutInput {
   /** The design to show: the published one (or the draft, in the editor's preview); null = the standard look. */
   design: WidgetDesign | null;
   locale: NotificationLocale;
-  template: NotificationTemplateKey;
+  /** FEAT-025: the voucher e-mail has the design's look and logo, no heading or buttons. */
+  template: NotificationTemplateKey | GiftCardTemplate | MarketingTemplate;
   /** The address of an image of the design. */
   imageUrl: (assetId: string) => string;
   /** The message's manage link; null when it has none. */
@@ -49,7 +56,7 @@ export interface EmailLayoutInput {
 export function emailLayout(input: EmailLayoutInput): EmailLayout {
   const { design, locale, template } = input;
   const actions =
-    input.manageLink && MESSAGES_WITH_ACTIONS.includes(template)
+    input.manageLink && (MESSAGES_WITH_ACTIONS as readonly string[]).includes(template)
       ? { change: `${input.manageLink}#change`, cancel: `${input.manageLink}#cancel` }
       : null;
   // FEAT-024 P10 (DR-161 af): the review request leads to the guest's own review page.

@@ -15,6 +15,7 @@ import { ExperienceReportCard } from '../experiences/ExperienceReportCard';
 import { GoogleChannelCard } from '../integrations/GoogleChannelCard';
 import { ActivityLog } from './ActivityLog';
 import { FigureTiles } from './FigureTiles';
+import { GiftCardReportCard } from './GiftCardReportCard';
 import { DemandCard, OptimizerCard } from './OptimizerCard';
 import { number, PERIODS, type Period, percent } from './format';
 
@@ -148,6 +149,8 @@ function OverviewPage() {
             />
             <GoogleChannelCard from={from} to={to} days={days} locale={locale} />
             <SourcesCard report={report.data} locale={locale} />
+            {/* FEAT-025 item 12: gift cards and the outstanding liability (giftcard.read). */}
+            <GiftCardReportCard from={from} to={to} locale={locale} />
             {/* Ours, beyond the prototype (DR-161 f): each day and service, the table planner and demand. */}
             <DaysCard report={report.data} locale={locale} />
             {optimizer.data ? <OptimizerCard kpis={optimizer.data} locale={locale} /> : null}

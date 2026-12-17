@@ -85,6 +85,8 @@ never reused.
 | FEAT-022 | Confirmation e-mail designed independently of the widget (handover ID FEAT-012) | Messaging | **Approved** — product owner 2026-12-03 | handover-003 | implemented, pending review: e-mail design in the widget editor, Change and Cancel buttons, guest change flow (`feature/FEAT-022-confirmation-email`; DR-159); AC-5 manual mail-client check open |
 | FEAT-023 | Quick "New reservation" panel as in the prototype v48 | Reservations | **Approved** — product owner 2026-12-09 | after handover-003 | implemented, pending review: floating panel, name in parts, automatic table, guest suggestions (`feature/FEAT-023-prototype-parity`; DR-160) |
 | FEAT-024 | The whole staff app as in the prototype v48 | All staff screens | **Approved** — product owner 2026-12-09 | after handover-003 | in progress on `feature/FEAT-024-prototype-parity` (DR-161); status per package in the feature prompt |
+| FEAT-025 | Gift cards and packages (Cadeaubonnen & arrangementen) | Gift cards / Widget / Reservations / Reporting | **Approved** — product owner 2026-12-10 (register DR-164) | handed over 2026-12-10 (product owner in chat: "Ja, begin fase 1") | P1 in progress on `feature/FEAT-025-gift-cards` |
+| FEAT-026 | Marketing and campaigns (Marketing & campagnes): e-mail, SMS, automations | Marketing / Guests / Messaging / Reporting | **Approved** — product owner 2026-12-10 (register DR-165, DR-166) | handed over 2026-12-10 (product owner in chat) | P1 (e-mail campaigns) built on `feature/FEAT-026-marketing`, not merged; integration suites NOT RUN (register DR-175) |
 
 **Version 2.0.** Each FEAT document now starts with a *v2.0 decision update*
 that takes precedence over the rest of the document. Handover status moves to

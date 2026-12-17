@@ -1,4 +1,52 @@
 import {
+  type CreateMarketingAudienceRequest,
+  type CreateMarketingCampaignRequest,
+  MarketingAutomation,
+  type MarketingAutomationKind,
+  MarketingAutomationList,
+  type UpdateMarketingAutomationRequest,
+  MarketingAudience,
+  type MarketingAudienceFilters,
+  MarketingAudienceList,
+  MarketingAudiencePreview,
+  MarketingCampaign,
+  MarketingCampaignList,
+  MarketingPreview,
+  MarketingResults,
+  type MarketingScheduleRequest,
+  type MarketingChannel,
+  MarketingSettings,
+  MarketingSmsSettings,
+  MarketingTestQueued,
+  type UpdateMarketingAudienceRequest,
+  type UpdateMarketingCampaignRequest,
+  type UpdateMarketingSettingsRequest,
+  type UpdateMarketingSmsSettingsRequest,
+} from '@guestit/contracts';
+import {
+  type CancelGiftCardRequest,
+  type CreateGiftCardProductRequest,
+  type ExtendGiftCardRequest,
+  GiftCardDetail,
+  GiftCardList,
+  type GiftCardListQuery,
+  GiftCardProduct,
+  GiftCardProductList,
+  GiftCardProductTypeLink,
+  type UpdateGiftCardProductTypeLinkRequest,
+  GiftCardShopSettings,
+  GiftCardVoucherQueued,
+  LocationPaymentSettings,
+  type LookupGiftCardRequest,
+  type UpdateLocationPaymentSettingsRequest,
+  type RedeemGiftCardRequest,
+  type RefundGiftCardRequest,
+  type UpdateGiftCardShopRequest,
+  ReservationGiftCardLine,
+  type ReverseGiftCardEntryRequest,
+  type SellGiftCardRequest,
+  SoldGiftCard,
+  type UpdateGiftCardProductRequest,
   type SaveWidgetDraftRequest,
   type SaveWidgetEmbedRequest,
   WidgetAssetList,
@@ -118,6 +166,7 @@ import {
   FeasibleDraftList,
   type FeasibleDraftRequest,
   FeasibleList,
+  GiftCardReport,
   LocationReport,
   TodayOverview,
   ConversationList,
@@ -228,6 +277,51 @@ const activityParams = (filter: Omit<ActivityQuery, 'format'>) => ({
 /** A change with the Idempotency-Key of its submit (see useSubmitKey). */
 type Keyed = { idempotencyKey?: string; answers?: readonly string[] };
 
+/** FEAT-025: the gift card answers its screens explain themselves (no generic "someone changed this"). */
+export const GIFT_CARD_ANSWERS = [
+  'GIFT_CARD_NOT_ACTIVE',
+  'GIFT_CARD_EXPIRED',
+  'GIFT_CARD_BALANCE_TOO_LOW',
+  'GIFT_CARD_PACKAGE_WHOLE',
+  'GIFT_CARD_ENTRY_NOT_REVERSIBLE',
+  'GIFT_CARD_NOT_EXTENDABLE',
+  'GIFT_CARD_EXPIRY_NOT_LATER',
+  'GIFT_CARD_CLAIM_NOT_RESERVED',
+  'GIFT_CARD_PRODUCT_INACTIVE',
+  'GIFT_CARD_AMOUNT_NOT_OFFERED',
+  'GIFT_CARD_OTHER_LOCATION',
+  'GIFT_CARD_NO_EMAIL',
+  'GIFT_CARD_KIND_FIXED',
+  'GIFT_CARD_PRODUCT_LIMIT',
+  'GIFT_CARD_SHARED_NO_TYPE',
+  // DR-174 h: head office has not allowed a location's own type on this shared package.
+  'GIFT_CARD_TYPE_LINK_NOT_ALLOWED',
+  // P2 (ADR 0020, Proposed): the refund of a card bought online.
+  'GIFT_CARD_NOT_ONLINE',
+  'GIFT_CARD_REFUND_USED',
+  'GIFT_CARD_REFUND_PERIOD_OVER',
+  'GIFT_CARD_REFUND_UNAVAILABLE',
+  // DR-171 j: PAY. asks to wait before the refund (PAY-3000 or a rate limit).
+  'GIFT_CARD_REFUND_RETRY_LATER',
+] as const;
+
+/** FEAT-026: the campaign answers its screens explain themselves. */
+export const MARKETING_ANSWERS = [
+  'MARKETING_CAMPAIGN_NOT_DRAFT',
+  'MARKETING_NOT_AWAITING_APPROVAL',
+  'MARKETING_NOT_CANCELLABLE',
+  'MARKETING_AUDIENCE_LIMIT',
+  'MARKETING_NO_OWN_ADDRESS',
+  // FEAT-026 P2 (DR-176): SMS.
+  'MARKETING_SMS_UNAVAILABLE',
+  'MARKETING_SMS_BUDGET_EXCEEDED',
+  'MARKETING_SMS_NO_TEST_NUMBER',
+  // FEAT-026 P3 (DR-177): automations.
+  'MARKETING_AUTOMATION_NOT_OFF',
+  'MARKETING_AUTOMATION_NOT_SAVED',
+  'MARKETING_AUTOMATION_OFF',
+] as const;
+
 /** One function per API route the staff app uses (blocks B05, B06, B16). */
 export const api = {
   login: (email: string, password: string) =>
@@ -313,6 +407,17 @@ export const api = {
   createOrganisationFromExternal: (body: CreateOrganisationFromExternalRequest, keyed: Keyed = {}) =>
     apiRequest('POST', '/admin/organisations/from-external', { body, schema: CreatedAdminOrganisation, ...keyed }),
   adminPosConnections: () => apiRequest('GET', '/admin/pos-connections', { schema: AdminPosConnectionList }),
+  // FEAT-025 (DR-171 j): a location's PAY. sales location (trial.convert, step-up on the write).
+  locationPaymentSettings: (locationId: string) =>
+    apiRequest('GET', `/admin/locations/${encodeURIComponent(locationId)}/payment-settings`, {
+      schema: LocationPaymentSettings,
+    }),
+  updateLocationPaymentSettings: (locationId: string, body: UpdateLocationPaymentSettingsRequest, keyed: Keyed = {}) =>
+    apiRequest('PUT', `/admin/locations/${encodeURIComponent(locationId)}/payment-settings`, {
+      body,
+      schema: LocationPaymentSettings,
+      ...keyed,
+    }),
   // Block B36 (SYS-005): the monthly SMS usage report.
   smsUsage: (month?: string) =>
     apiRequest('GET', `/admin/sms-usage${month ? `?month=${encodeURIComponent(month)}` : ''}`, {
@@ -533,6 +638,10 @@ export const api = {
   widgetAssets: (scope: Scope) => apiRequest('GET', at(scope, '/widget-assets'), { schema: WidgetAssetList }),
   uploadWidgetAsset: (scope: Scope, file: Blob) =>
     apiUpload(at(scope, '/widget-assets'), file, WidgetAssetUploadResult),
+  // FEAT-025 (DR-174 a): the same images for the gift card product editor, with giftcard.manage.
+  giftCardImages: (scope: Scope) => apiRequest('GET', at(scope, '/gift-card-images'), { schema: WidgetAssetList }),
+  uploadGiftCardImage: (scope: Scope, file: Blob) =>
+    apiUpload(at(scope, '/gift-card-images'), file, WidgetAssetUploadResult),
   // ---- FEAT-024 P9: menu cards as PDF (register DR-161 ab) ----
   menus: (scope: Scope) => apiRequest('GET', at(scope, '/menus'), { schema: MenuList }),
   /** FEAT-024 P10 (DR-161 ad): the five setup steps, and marking the widget or e-mail step. */
@@ -651,6 +760,141 @@ export const api = {
   inviteStaff: (organisationId: string, body: InviteRequest) =>
     apiRequest('POST', `${org(organisationId)}/users/invite`, { body, schema: Membership }),
   revokeMembership: (membershipId: string) => apiRequest('DELETE', `/memberships/${encodeURIComponent(membershipId)}`),
+  // ---- FEAT-025 P1: gift cards and packages (DR-164, DR-169, DR-170) ----
+  giftCardProducts: (scope: Scope) =>
+    apiRequest('GET', at(scope, '/gift-card-products'), { schema: GiftCardProductList }),
+  createGiftCardProduct: (scope: Scope, body: CreateGiftCardProductRequest, keyed: Keyed = {}) =>
+    apiRequest('POST', at(scope, '/gift-card-products'), {
+      body,
+      schema: GiftCardProduct,
+      answers: GIFT_CARD_ANSWERS,
+      ...keyed,
+    }),
+  updateGiftCardProduct: (scope: Scope, id: string, body: UpdateGiftCardProductRequest, keyed: Keyed = {}) =>
+    apiRequest('PUT', at(scope, `/gift-card-products/${encodeURIComponent(id)}`), {
+      body,
+      schema: GiftCardProduct,
+      answers: GIFT_CARD_ANSWERS,
+      ...keyed,
+    }),
+  archiveGiftCardProduct: (scope: Scope, id: string, version: number) =>
+    apiRequest('POST', at(scope, `/gift-card-products/${encodeURIComponent(id)}/archive`), {
+      body: { version },
+      schema: GiftCardProduct,
+      answers: GIFT_CARD_ANSWERS,
+    }),
+  // DR-174 (h): this location's own reservation type for a shared package, when head office allows it.
+  giftCardProductTypeLink: (scope: Scope, id: string) =>
+    apiRequest('GET', at(scope, `/gift-card-products/${encodeURIComponent(id)}/reservation-type`), {
+      schema: GiftCardProductTypeLink,
+    }),
+  updateGiftCardProductTypeLink: (scope: Scope, id: string, body: UpdateGiftCardProductTypeLinkRequest) =>
+    apiRequest('PUT', at(scope, `/gift-card-products/${encodeURIComponent(id)}/reservation-type`), {
+      body,
+      schema: GiftCardProductTypeLink,
+      answers: GIFT_CARD_ANSWERS,
+    }),
+  // DR-171 (d): HQ's shared products, for every location of the organisation.
+  sharedGiftCardProducts: (organisationId: string) =>
+    apiRequest('GET', `${org(organisationId)}/gift-card-products`, { schema: GiftCardProductList }),
+  createSharedGiftCardProduct: (organisationId: string, body: CreateGiftCardProductRequest, keyed: Keyed = {}) =>
+    apiRequest('POST', `${org(organisationId)}/gift-card-products`, {
+      body,
+      schema: GiftCardProduct,
+      answers: GIFT_CARD_ANSWERS,
+      ...keyed,
+    }),
+  updateSharedGiftCardProduct: (
+    organisationId: string,
+    id: string,
+    body: UpdateGiftCardProductRequest,
+    keyed: Keyed = {},
+  ) =>
+    apiRequest('PUT', `${org(organisationId)}/gift-card-products/${encodeURIComponent(id)}`, {
+      body,
+      schema: GiftCardProduct,
+      answers: GIFT_CARD_ANSWERS,
+      ...keyed,
+    }),
+  archiveSharedGiftCardProduct: (organisationId: string, id: string, version: number) =>
+    apiRequest('POST', `${org(organisationId)}/gift-card-products/${encodeURIComponent(id)}/archive`, {
+      body: { version },
+      schema: GiftCardProduct,
+      answers: GIFT_CARD_ANSWERS,
+    }),
+  giftCards: (scope: Scope, params: GiftCardListQuery = {}) =>
+    apiRequest('GET', at(scope, `/gift-cards${query({ ...params })}`), { schema: GiftCardList }),
+  giftCard: (scope: Scope, id: string) =>
+    apiRequest('GET', at(scope, `/gift-cards/${encodeURIComponent(id)}`), { schema: GiftCardDetail }),
+  /** The only answer with the code (shown once; register DR-168). */
+  sellGiftCard: (scope: Scope, body: SellGiftCardRequest, keyed: Keyed = {}) =>
+    apiRequest('POST', at(scope, '/gift-cards'), { body, schema: SoldGiftCard, answers: GIFT_CARD_ANSWERS, ...keyed }),
+  /** A POST: the code travels in the body, never in a URL. */
+  /** By the typed code, or by the link token of the voucher QR (DR-171 f). */
+  lookupGiftCard: (scope: Scope, body: LookupGiftCardRequest) =>
+    apiRequest('POST', at(scope, '/gift-cards/lookup'), {
+      body,
+      schema: GiftCardDetail,
+      answers: GIFT_CARD_ANSWERS,
+    }),
+  redeemGiftCard: (scope: Scope, id: string, body: RedeemGiftCardRequest, keyed: Keyed = {}) =>
+    apiRequest('POST', at(scope, `/gift-cards/${encodeURIComponent(id)}/redemptions`), {
+      body,
+      schema: GiftCardDetail,
+      answers: GIFT_CARD_ANSWERS,
+      ...keyed,
+    }),
+  reverseGiftCardEntry: (scope: Scope, id: string, body: ReverseGiftCardEntryRequest, keyed: Keyed = {}) =>
+    apiRequest('POST', at(scope, `/gift-cards/${encodeURIComponent(id)}/reversals`), {
+      body,
+      schema: GiftCardDetail,
+      answers: GIFT_CARD_ANSWERS,
+      ...keyed,
+    }),
+  extendGiftCard: (scope: Scope, id: string, body: ExtendGiftCardRequest, keyed: Keyed = {}) =>
+    apiRequest('POST', at(scope, `/gift-cards/${encodeURIComponent(id)}/extend`), {
+      body,
+      schema: GiftCardDetail,
+      answers: GIFT_CARD_ANSWERS,
+      ...keyed,
+    }),
+  cancelGiftCard: (scope: Scope, id: string, body: CancelGiftCardRequest, keyed: Keyed = {}) =>
+    apiRequest('POST', at(scope, `/gift-cards/${encodeURIComponent(id)}/cancel`), {
+      body,
+      schema: GiftCardDetail,
+      answers: GIFT_CARD_ANSWERS,
+      ...keyed,
+    }),
+  /** P2 (ADR 0020, Proposed): refund an unused card bought online; on success it is cancelled. */
+  refundGiftCard: (scope: Scope, id: string, body: RefundGiftCardRequest, keyed: Keyed = {}) =>
+    apiRequest('POST', at(scope, `/gift-cards/${encodeURIComponent(id)}/refund`), {
+      body,
+      schema: GiftCardDetail,
+      answers: GIFT_CARD_ANSWERS,
+      ...keyed,
+    }),
+  /** P2: the location's online shop switch and own terms text, and whether the platform can take online sales at all. */
+  giftCardShop: (scope: Scope) => apiRequest('GET', at(scope, '/gift-card-shop'), { schema: GiftCardShopSettings }),
+  updateGiftCardShop: (scope: Scope, body: UpdateGiftCardShopRequest) =>
+    apiRequest('PUT', at(scope, '/gift-card-shop'), { body, schema: GiftCardShopSettings }),
+  releaseGiftCardClaim: (scope: Scope, id: string, claimId: string, version: number) =>
+    apiRequest(
+      'POST',
+      at(scope, `/gift-cards/${encodeURIComponent(id)}/claims/${encodeURIComponent(claimId)}/release`),
+      { body: { version }, schema: GiftCardDetail, answers: GIFT_CARD_ANSWERS },
+    ),
+  resendGiftCardVoucher: (scope: Scope, id: string) =>
+    apiRequest('POST', at(scope, `/gift-cards/${encodeURIComponent(id)}/voucher-email`), {
+      body: {},
+      schema: GiftCardVoucherQueued,
+      answers: GIFT_CARD_ANSWERS,
+    }),
+  giftCardVoucherPdf: (scope: Scope, id: string) =>
+    apiDownload(at(scope, `/gift-cards/${encodeURIComponent(id)}/voucher.pdf`)),
+  reservationGiftCard: (scope: Scope, reservationId: string) =>
+    apiRequest('GET', at(scope, `/reservations/${encodeURIComponent(reservationId)}/gift-card`), {
+      schema: ReservationGiftCardLine,
+    }),
   // ---- block B32: Booking Experiences (FEAT-007; DR-95) ----
   bookingExperiences: (scope: Scope) =>
     apiRequest('GET', at(scope, '/booking-experiences'), { schema: BookingExperienceList }),
@@ -713,6 +957,12 @@ export const api = {
   /** Every location side by side (report.read at organisation scope). */
   organisationReport: (organisationId: string, from: string, to: string) =>
     apiRequest('GET', `${org(organisationId)}/reports/summary${query({ from, to })}`, { schema: OrganisationReport }),
+  /** FEAT-025 item 12: gift cards and the outstanding liability of the location (report.read + giftcard.read). */
+  giftCardReport: (scope: Scope, from: string, to: string) =>
+    apiRequest('GET', at(scope, `/reports/gift-cards${query({ from, to })}`), { schema: GiftCardReport }),
+  /** The same for the whole organisation, with each location (both permissions organisation-wide). */
+  organisationGiftCardReport: (organisationId: string, from: string, to: string) =>
+    apiRequest('GET', `${org(organisationId)}/reports/gift-cards${query({ from, to })}`, { schema: GiftCardReport }),
   /** Bookings per reservation type (block B29; at most 90 days). */
   reservationTypeCounts: (scope: Scope, from: string, to: string) =>
     apiRequest('GET', at(scope, `/reports/reservation-types${query({ from, to })}`), { schema: ReservationTypeCounts }),
@@ -928,5 +1178,146 @@ export const api = {
   /** The report as CSV (every row, codes only). */
   importReportCsv: (scope: Scope, id: string) =>
     apiDownload(at(scope, `/imports/${encodeURIComponent(id)}/report${query({ format: 'csv' })}`)),
+  // ---- FEAT-026 P1: e-mail campaigns (DR-165, DR-166, DR-175) ----
+  marketingAudiences: (scope: Scope) =>
+    apiRequest('GET', at(scope, '/marketing/audiences'), { schema: MarketingAudienceList }),
+  createMarketingAudience: (scope: Scope, body: CreateMarketingAudienceRequest, keyed: Keyed = {}) =>
+    apiRequest('POST', at(scope, '/marketing/audiences'), {
+      body,
+      schema: MarketingAudience,
+      answers: MARKETING_ANSWERS,
+      ...keyed,
+    }),
+  updateMarketingAudience: (scope: Scope, id: string, body: UpdateMarketingAudienceRequest, keyed: Keyed = {}) =>
+    apiRequest('PUT', at(scope, `/marketing/audiences/${encodeURIComponent(id)}`), {
+      body,
+      schema: MarketingAudience,
+      ...keyed,
+    }),
+  archiveMarketingAudience: (scope: Scope, id: string, version: number) =>
+    apiRequest('POST', at(scope, `/marketing/audiences/${encodeURIComponent(id)}/archive`), {
+      body: { version },
+      schema: MarketingAudience,
+    }),
+  /** The live count; a POST because the filters are a body, but it changes nothing. */
+  previewMarketingAudience: (scope: Scope, filters: MarketingAudienceFilters, channel: MarketingChannel = 'email') =>
+    apiRequest('POST', at(scope, '/marketing/audiences/preview'), {
+      body: { filters, channel },
+      schema: MarketingAudiencePreview,
+    }),
+  marketingCampaigns: (scope: Scope) =>
+    apiRequest('GET', at(scope, '/marketing/campaigns'), { schema: MarketingCampaignList }),
+  marketingCampaign: (scope: Scope, id: string) =>
+    apiRequest('GET', at(scope, `/marketing/campaigns/${encodeURIComponent(id)}`), { schema: MarketingCampaign }),
+  createMarketingCampaign: (scope: Scope, body: CreateMarketingCampaignRequest, keyed: Keyed = {}) =>
+    apiRequest('POST', at(scope, '/marketing/campaigns'), { body, schema: MarketingCampaign, ...keyed }),
+  updateMarketingCampaign: (scope: Scope, id: string, body: UpdateMarketingCampaignRequest, keyed: Keyed = {}) =>
+    apiRequest('PUT', at(scope, `/marketing/campaigns/${encodeURIComponent(id)}`), {
+      body,
+      schema: MarketingCampaign,
+      answers: MARKETING_ANSWERS,
+      ...keyed,
+    }),
+  marketingPreview: (scope: Scope, id: string, language?: string) =>
+    apiRequest('GET', at(scope, `/marketing/campaigns/${encodeURIComponent(id)}/preview${query({ language })}`), {
+      schema: MarketingPreview,
+    }),
+  testMarketingCampaign: (scope: Scope, id: string, language: string) =>
+    apiRequest('POST', at(scope, `/marketing/campaigns/${encodeURIComponent(id)}/test`), {
+      body: { language },
+      schema: MarketingTestQueued,
+      answers: MARKETING_ANSWERS,
+    }),
+  scheduleMarketingCampaign: (scope: Scope, id: string, body: MarketingScheduleRequest, keyed: Keyed = {}) =>
+    apiRequest('POST', at(scope, `/marketing/campaigns/${encodeURIComponent(id)}/schedule`), {
+      body,
+      schema: MarketingCampaign,
+      answers: MARKETING_ANSWERS,
+      ...keyed,
+    }),
+  approveMarketingCampaign: (scope: Scope, id: string, version: number) =>
+    apiRequest('POST', at(scope, `/marketing/campaigns/${encodeURIComponent(id)}/approve`), {
+      body: { version },
+      schema: MarketingCampaign,
+      answers: MARKETING_ANSWERS,
+    }),
+  cancelMarketingCampaign: (scope: Scope, id: string, version: number) =>
+    apiRequest('POST', at(scope, `/marketing/campaigns/${encodeURIComponent(id)}/cancel`), {
+      body: { version },
+      schema: MarketingCampaign,
+      answers: MARKETING_ANSWERS,
+    }),
+  marketingResults: (scope: Scope, id: string) =>
+    apiRequest('GET', at(scope, `/marketing/campaigns/${encodeURIComponent(id)}/results`), {
+      schema: MarketingResults,
+    }),
+  // FEAT-026 P3 (DR-177): the location's automations.
+  marketingAutomations: (scope: Scope) =>
+    apiRequest('GET', at(scope, '/marketing/automations'), { schema: MarketingAutomationList }),
+  updateMarketingAutomation: (
+    scope: Scope,
+    kind: MarketingAutomationKind,
+    body: UpdateMarketingAutomationRequest,
+    keyed: Keyed = {},
+  ) =>
+    apiRequest('PUT', at(scope, `/marketing/automations/${kind}`), {
+      body,
+      schema: MarketingAutomation,
+      answers: MARKETING_ANSWERS,
+      ...keyed,
+    }),
+  switchMarketingAutomation: (
+    scope: Scope,
+    kind: MarketingAutomationKind,
+    action: 'enable' | 'approve' | 'disable',
+    version: number,
+  ) =>
+    apiRequest('POST', at(scope, `/marketing/automations/${kind}/${action}`), {
+      body: { version },
+      schema: MarketingAutomation,
+      answers: MARKETING_ANSWERS,
+    }),
+  marketingAutomationPreview: (
+    scope: Scope,
+    kind: MarketingAutomationKind,
+    language: string,
+    channel: MarketingChannel,
+  ) =>
+    apiRequest('GET', at(scope, `/marketing/automations/${kind}/preview${query({ language, channel })}`), {
+      schema: MarketingPreview,
+    }),
+  marketingAutomationResults: (scope: Scope, kind: MarketingAutomationKind) =>
+    apiRequest('GET', at(scope, `/marketing/automations/${kind}/results`), { schema: MarketingResults }),
+  marketingImages: (scope: Scope) => apiRequest('GET', at(scope, '/marketing/images'), { schema: WidgetAssetList }),
+  uploadMarketingImage: (scope: Scope, file: Blob) =>
+    apiUpload(at(scope, '/marketing/images'), file, WidgetAssetUploadResult),
+  /** FEAT-026 P2 (DR-176): the location's SMS budget, use this month, price and the own test number. */
+  marketingSms: (scope: Scope) => apiRequest('GET', at(scope, '/marketing/sms'), { schema: MarketingSmsSettings }),
+  updateMarketingSmsBudget: (scope: Scope, body: UpdateMarketingSmsSettingsRequest, keyed: Keyed = {}) =>
+    apiRequest('PUT', at(scope, '/marketing/sms'), { body, schema: MarketingSmsSettings, ...keyed }),
+  updateMarketingTestNumber: (scope: Scope, phone: string | null, keyed: Keyed = {}) =>
+    apiRequest('PUT', at(scope, '/marketing/sms/test-number'), {
+      body: { phone },
+      schema: MarketingSmsSettings,
+      ...keyed,
+    }),
+  /** The sender as the composer shows it at this location (marketing.read). */
+  locationMarketingSettings: (scope: Scope) =>
+    apiRequest('GET', at(scope, '/marketing/settings'), { schema: MarketingSettings }),
+  marketingSettings: (organisationId: string) =>
+    apiRequest('GET', `${org(organisationId)}/marketing/settings`, { schema: MarketingSettings }),
+  updateMarketingSettings: (organisationId: string, body: UpdateMarketingSettingsRequest, keyed: Keyed = {}) =>
+    apiRequest('PUT', `${org(organisationId)}/marketing/settings`, {
+      body,
+      schema: MarketingSettings,
+      answers: MARKETING_ANSWERS,
+      ...keyed,
+    }),
+  verifyMarketingSender: (organisationId: string, version: number) =>
+    apiRequest('POST', `${org(organisationId)}/marketing/settings/verify`, {
+      body: { version },
+      schema: MarketingSettings,
+      answers: MARKETING_ANSWERS,
+    }),
 };
 import { EmailCodeChallenge } from '@guestit/contracts';

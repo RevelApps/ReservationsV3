@@ -166,7 +166,9 @@ export function DetailsForm({
       error.code === 'DUPLICATE_RESERVATION' ||
       error.code === 'RATE_LIMITED' ||
       error.code === 'PUBLIC_BOOKING_CLOSED' ||
-      error.code === 'GOOGLE_PAUSED'
+      error.code === 'GOOGLE_PAUSED' ||
+      // FEAT-025 § 3.4: the code can no longer be used (used, expired, reserved meanwhile); nothing was booked.
+      error.code === 'GIFT_CARD_NOT_FOUND'
     ) {
       return setFormError(t(`pub.details.errors.${error.code}`));
     }

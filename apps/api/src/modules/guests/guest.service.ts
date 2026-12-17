@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type {
+  ConsentHistoryKind,
   CreateGuestRequest,
   Guest,
   GuestExport,
@@ -636,7 +637,7 @@ export class GuestService extends ScopedRepository {
         mergedProfiles: merged,
         consentHistory: history.map((event) => ({
           guestId: event.guest_id,
-          kind: event.kind as 'marketing' | 'sms',
+          kind: event.kind as ConsentHistoryKind,
           granted: event.granted,
           source: event.source as 'staff' | 'booking' | 'import' | 'guest',
           occurredAt: new Date(event.occurred_at).toISOString(),

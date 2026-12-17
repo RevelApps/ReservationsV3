@@ -40,6 +40,7 @@ import { LocationNotificationsController, OrganisationTemplatesController } from
         new NotificationPlanner(queue, { sms: messaging.provider !== null }),
     },
   ],
-  exports: [EmailOutbox, NotificationPlanner],
+  // FEAT-026 P3 part B: the CM.com callbacks apply their events through the one webhook path.
+  exports: [EmailOutbox, NotificationPlanner, MessagingWebhookService, MESSAGING],
 })
 export class NotificationsModule {}

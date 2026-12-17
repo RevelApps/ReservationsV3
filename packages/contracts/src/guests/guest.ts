@@ -33,6 +33,12 @@ const trimmed = (max: number) =>
 export const GuestLanguage = Locale;
 export const ConsentKind = z.enum(['marketing', 'sms']);
 export type ConsentKind = z.infer<typeof ConsentKind>;
+/**
+ * The kinds in the consent history (the data export): also `marketing_sms`, the withdrawal of marketing SMS
+ * only that the SMS opt-out link records (FEAT-026; DR-176, product owner 2026-12-12). Staff record only the two above.
+ */
+export const ConsentHistoryKind = z.enum(['marketing', 'sms', 'marketing_sms']);
+export type ConsentHistoryKind = z.infer<typeof ConsentHistoryKind>;
 export const ConsentSource = z.enum(['staff', 'booking', 'import', 'guest']);
 
 /** A reason for a merge, an undo or an export: stored in the audit (decision B21 audit rules). */
@@ -207,7 +213,7 @@ export const UndoMergeResult = z.object({
 export type UndoMergeResult = z.infer<typeof UndoMergeResult>;
 
 export const ConsentEvent = z.object({
-  kind: ConsentKind,
+  kind: ConsentHistoryKind,
   granted: z.boolean(),
   source: ConsentSource,
   occurredAt: Instant,

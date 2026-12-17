@@ -10,25 +10,33 @@ import { useScope } from '../reservations/queries';
 export type UploadProblem = 'type' | 'size' | 'damaged' | 'limit' | 'failed';
 
 /**
+ * Which routes reach the images: the widget editor's (`settings.modify`) or
+ * the gift card product editor's (`giftcard.manage`; FEAT-025, DR-174 a).
+ * Both are the same store of the location.
+ */
+export type ImageRoutes = 'widget' | 'giftCard';
+const PATH: Record<ImageRoutes, string> = { widget: 'widget-assets', giftCard: 'gift-card-images' };
+
+/**
  * The location's widget images (FEAT-021 part (b); DR-146, DR-158). While an
  * image is still being checked for viruses the list is asked again every two
  * seconds, so it appears in the preview as soon as it is clean.
  */
-export function useWidgetAssets() {
+export function useWidgetAssets(routes: ImageRoutes = 'widget') {
   const scope = useScope();
   const queryClient = useQueryClient();
-  const key = useMemo(() => ['widget-assets', scope.locationId], [scope.locationId]);
+  const key = useMemo(() => [PATH[routes], scope.locationId], [routes, scope.locationId]);
   const query = useQuery({
     queryKey: key,
-    queryFn: () => api.widgetAssets(scope),
+    queryFn: () => (routes === 'giftCard' ? api.giftCardImages(scope) : api.widgetAssets(scope)),
     refetchInterval: (q) => (q.state.data?.items.some((item) => item.scanStatus === 'quarantined') ? 2000 : false),
   });
   const byId = useMemo(() => new Map((query.data?.items ?? []).map((item) => [item.id, item])), [query.data]);
   const base = `${API_BASE}/orgs/${encodeURIComponent(scope.organisationId)}/locations/${encodeURIComponent(scope.locationId)}`;
   /** The editor sees a clean image, published or not. */
   const url: ImageUrl = useCallback(
-    (id) => (id && byId.get(id)?.scanStatus === 'clean' ? `${base}/widget-assets/${id}/content` : null),
-    [byId, base],
+    (id) => (id && byId.get(id)?.scanStatus === 'clean' ? `${base}/${PATH[routes]}/${id}/content` : null),
+    [byId, base, routes],
   );
 
   /** Uploads a file; resolves the new (or existing) image, or the reason it was refused. */
@@ -36,7 +44,8 @@ export function useWidgetAssets() {
     if (!(WIDGET_ASSET_LIMITS.types as readonly string[]).includes(file.type)) return { problem: 'type' };
     if (file.size > WIDGET_ASSET_LIMITS.fileBytes) return { problem: 'size' };
     try {
-      const result = await api.uploadWidgetAsset(scope, file);
+      const result =
+        routes === 'giftCard' ? await api.uploadGiftCardImage(scope, file) : await api.uploadWidgetAsset(scope, file);
       queryClient.setQueryData(key, (old: { items: WidgetAsset[] } | undefined) => ({
         items: [result.asset, ...(old?.items ?? []).filter((item) => item.id !== result.asset.id)],
       }));

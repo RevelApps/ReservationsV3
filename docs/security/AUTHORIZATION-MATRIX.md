@@ -75,6 +75,15 @@ mandatory)
 | `support.manage` | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ● |
 | `import.dietary` | ○ | ○ | ○ | ○ | ● | ○ | ○ | ○ |
 | `audit.activity_read` | ○ | ○ | ● | ● | ● | ○ | ● | ● |
+| `giftcard.read` | ● | ● | ● | ● | ● | ● | ● | ● |
+| `giftcard.sell` | ○ | ● | ● | ● | ● | ○ | ○ | ○ |
+| `giftcard.redeem` | ● | ● | ● | ● | ● | ○ | ○ | ○ |
+| `giftcard.adjust` | ○ | ○ | ○ | ● | ● | ○ | ○ | ○ |
+| `giftcard.manage` | ○ | ○ | ○ | ● | ● | ○ | ○ | ○ |
+| `marketing.read` | ○ | ○ | ● | ● | ● | ● | ○ | ● |
+| `marketing.edit` | ○ | ○ | ● | ● | ● | ○ | ○ | ○ |
+| `marketing.send` | ○ | ○ | ○ | ● | ● | ○ | ○ | ○ |
+| `marketing.settings` | ○ | ○ | ○ | ○ | ● | ○ | ○ | ○ |
 
 `reservation.service` covers the floor work of decision B3: visit status
 (arrived, seated, finished) and recording a reward as a redemption. Changing
@@ -108,6 +117,103 @@ of an import need `import.execute`; a commit that carries out a merge planned
 in the dry run needs `guest.merge` as well (otherwise `403`, nothing starts).
 The rollback needs a reason and reverts only what no person changed since the
 import (ADR 0006).
+*Since FEAT-025 P2 (ADR 0020, accepted in principle, DR-174 f):* the location's online shop switch
+and its own terms text (DR-174 e) are
+read with `giftcard.read` and changed with `giftcard.manage`; refunding a card
+bought online is `giftcard.adjust` (like a cancellation). No new permission. The
+public shop routes and the payment provider's exchange call need no session;
+they are scoped by the booking page's slug or by the order the provider names.
+*Since FEAT-025 PAY. sales locations (register DR-171 j; threat T29):* a
+location's own PAY. sales location (`SL-…`) decides where guests' money goes,
+so it is **not** part of the restaurant's `giftcard.manage`: it is read and set
+only on the platform route `GET · PUT /admin/locations/:l/payment-settings` with
+`trial.convert` (only `platform_admin`), the write with step-up, version-checked
+and audited. Support gets `403`, a restaurant role `404`; the restaurant's
+Webshop card shows the code read-only, and its own PUT cannot carry it.
+
+*Since FEAT-025 (register DR-164):* gift cards and packages. `giftcard.read`
+shows the sold cards, their balance and ledger; `giftcard.sell` records a sale
+at the counter (no money moves through Guestit, decision B19), and sends the
+voucher e-mail again or downloads the voucher PDF — both show the code, so
+reading is not enough (P1 slice 2, DR-169); `giftcard.read` also shows the
+card line of a reservation, and `giftcard.redeem` releases a package reserved
+through the widget (for example after a no-show; P1 slice 3, DR-170);
+`giftcard.redeem` takes an amount off a card or uses a package, and reverses
+such a redemption on the same business day; `giftcard.adjust` extends,
+cancels or corrects later; `giftcard.manage` sets up the products. Guestit
+roles only read: selling and redeeming are the restaurant's own acts. The
+code of a card is never shown again after the sale, never logged and never
+part of a URL.
+*Since FEAT-025 voucher images (register DR-174 a):* the gift card product
+editor lists, uploads and shows the location's images through
+`/orgs/:o/locations/:l/gift-card-images` with `giftcard.manage`; the widget
+editor's own image routes (`widget-assets`) keep `settings.modify`, which is not
+widened. Both reach the same image store, so a gift card manager can add an image
+that the widget editor can then choose; the standard roles hold both permissions
+alike, so the split matters only for per-person overrides (FEAT-015).
+*Since FEAT-025 shared products (register DR-171 d):* the products shared with
+every location (`GET · POST /orgs/:o/gift-card-products`, `PUT …/:productId`,
+`POST …/:productId/archive`) need `giftcard.manage` held for the whole
+organisation — in practice the Organisation Admin. A Location Manager, who
+holds it only at a location, gets `403` there, and every location reads the
+shared products but cannot change them (`404` on its own product routes).
+Another organisation is `404`.
+*Since FEAT-025 shared packages with a location's type (register DR-174 h):*
+head office's switch "locations may link a reservation type" is part of the
+shared product (the routes above, `giftcard.manage` for the organisation). The
+location's own link (`GET · PUT /orgs/:o/locations/:l/gift-card-products/:productId/reservation-type`)
+needs `giftcard.manage` at that location — the Location Manager and the
+Organisation Admin with the standard roles; Floor Staff, Hosts and Reservation
+Managers get `403`. A product that is not a shared package of the organisation,
+or another organisation's, is `404`; a type while head office does not allow
+it is `409`.
+*Since FEAT-025 gift card reports (register DR-171 g):* the gift card report
+(`GET /orgs/:o/locations/:l/reports/gift-cards`, and the organisation's
+`GET /orgs/:o/reports/gift-cards`) needs `report.read`, like every report, and
+also `giftcard.read` in the same scope (the money of sold cards, which the gift
+card screens show only with that permission); without either it is `403`. The
+organisation report needs both held for the whole organisation, as REP-004. With
+the standard roles every holder of `report.read` also holds `giftcard.read`;
+Floor Staff hold `giftcard.read` only and do not see reports.
+
+*Since FEAT-026 P1 (registers DR-165, DR-175):* marketing campaigns.
+`marketing.read` opens Marketing (campaigns, audiences, results, the rendered
+preview) and the audience count; `marketing.edit` makes and changes audiences
+and campaign drafts and sends a test to the user's own address;
+`marketing.send` sends or schedules a campaign, approves one awaiting approval
+and cancels a scheduled or sending one. With the organisation's approval step on,
+a holder of `marketing.edit` without `marketing.send` may submit a campaign for
+approval (it stays `awaiting_approval`); with it off that request is `403`.
+`marketing.settings` (the owner only in the standard roles, DR-175) sets the
+sender (own address and its domain verification, reply-to), the quiet hours,
+the frequency cap, the attribution window, the approval step and soft opt-in
+(`/orgs/:o/marketing/settings`, organisation scope); everyone with
+`marketing.read` at a location of the organisation reads them. Campaigns and
+audiences are location-scoped: another location's or organisation's is `404`.
+The public unsubscribe page and the campaign button (`/public/unsubscribe/:token`,
+`/public/marketing/click/:token`) need no session: the token is the
+authorisation, stored as a hash only, and opens one recipient's consent only.
+
+*Since FEAT-026 P2 (register DR-176):* SMS campaigns use the same four
+permissions. `GET …/marketing/sms` (the location's SMS budget, use and price)
+is `marketing.read`; changing the monthly budget (`PUT …/marketing/sms`) is
+`marketing.settings`, so a location manager reads the budget but cannot raise
+it; saving one's **own** test number (`PUT …/marketing/sms/test-number`) is
+`marketing.edit` and only ever changes the signed-in user's own account. An
+SMS test goes only to that saved number, never to a number in the request.
+The SMS opt-out link (`/u/<token>`) is the same public token route as e-mail.
+
+*Since FEAT-026 P3 (register DR-177):* automations use the same permissions.
+Reading the automations, a preview and the results is `marketing.read`;
+saving one (only while off) and switching it off is `marketing.edit`;
+switching one on is `marketing.send` — or, with the organisation's approval
+step on, a holder of `marketing.edit` submits it and a holder of
+`marketing.send` approves it, as for campaigns. The evaluation itself runs as
+the system (audited `marketingautomation.run`). CM.com's callbacks
+(`/integrations/cm/:token/…`) are public routes protected by a secret path
+token, an optional IP allowlist and the public rate limit; they change only a
+message Guestit sent or the SMS consent of the replying number.
+
 *Since FEAT-016 (register DR-141, DR-150):* `audit.activity_read` ("view activity log")
 opens Reports → Log and the History tab of the reservation panel: every change
 to a reservation at the location with who did it and the old → new values
