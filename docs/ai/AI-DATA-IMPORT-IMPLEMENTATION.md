@@ -1,9 +1,9 @@
-# AI data import — implementation (FEAT-025)
+# AI data import — implementation (FEAT-027)
 
-Status: **implemented on branch `feature/FEAT-025-ai-data-import`, not merged.**
-Written 2026-12-11. Decisions: register DR-164 (a–h), ADR 0020, DR-23, DR-24,
+Status: **implemented on branch `feature/FEAT-027-ai-data-import`, not merged.**
+Written 2026-12-11. Decisions: register DR-178 (a–h), ADR 0021, DR-23, DR-24,
 DR-101, DR-103 (`../decisions/DECISION-REGISTER.md`). Feature handover:
-`../features/FEAT-025-ai-data-import/FEATURE-HANDOVER.md`. Earlier design:
+`../features/FEAT-027-ai-data-import/FEATURE-HANDOVER.md`. Earlier design:
 `AI-MIGRATION-ARCHITECTURE.md`, `IMPORT-PIPELINE.md`, `AI-GOVERNANCE.md`.
 
 "Implemented" here means the code exists on the branch and its tests pass on
@@ -13,7 +13,7 @@ export files (DR-24).
 
 ## 1. Executive summary
 
-FEAT-025 extends the existing import of blocks B23–B25. It does not add a
+FEAT-027 extends the existing import of blocks B23–B25. It does not add a
 second pipeline. A restaurant user can now upload almost any export of an
 earlier reservation system: CSV, TSV, text, Excel (old and new), OpenDocument,
 JSON, XML, HTML, Word tables, SQL dumps, PDF, scans and photos, also several
@@ -39,7 +39,7 @@ administrator can turn the AI layer off for everyone at runtime.
 
 | Part | Delivered | Commit |
 |---|---|---|
-| 1 | Decisions recorded: feature prompt and handover, ADR 0020, DR-164 | (docs) |
+| 1 | Decisions recorded: feature prompt and handover, ADR 0021, DR-178 | (docs) |
 | 2 | Claude provider (official SDK), structured output, retries, refusal handling, source recognition, token and cost record per call, production gate | `94a396b` |
 | 3 | Learning templates: structure fingerprint, versions, partial match, retire, rollback unlearns | `d1d01cd` |
 | 4 | File formats, ZIP and multi-part batches, relations between files, document extraction with consent, cancel, 50 MB limit | `93827e1` |
@@ -204,7 +204,7 @@ Manual mapping always works, also with the AI layer off.
   version and retires the old one. A rollback retires the template its import
   taught, and a person can retire one too.
 - **Sharing.** Templates are shared by the organisation's locations and never
-  across organisations; sharing beyond the organisation waits for DR-164 h.
+  across organisations; sharing beyond the organisation waits for DR-178 h.
   Personal data is never used for learning across restaurants.
 
 ## 10. Database schema changes
@@ -214,10 +214,10 @@ up, down and up again on the development database.
 
 | Migration | Change |
 |---|---|
-| `20261231210000_import_ai_usage` | `import_ai_call` (append-only: purpose, provider, model, tokens, cache tokens, cost in micro-dollars, outcome, inference region); job gains `source_json`, usage |
-| `20261231220000_import_templates` | `import_template` (RLS on organisation); mapping entries gain `origin: template` |
-| `20261231230000_import_formats_batches` | `import_batch`; job gains batch fields, consent, extraction, cancel; source gains part, notes, extracted ref; new statuses, failures, source types |
-| `20261231240000_import_admin` | `platform_setting` (`import.ai_enabled`, unscoped, no tenant data); SECURITY DEFINER reads `app_admin_import_usage`, `app_admin_failed_imports`, `app_admin_import_templates` |
+| `20270101110000_import_ai_usage` | `import_ai_call` (append-only: purpose, provider, model, tokens, cache tokens, cost in micro-dollars, outcome, inference region); job gains `source_json`, usage |
+| `20270101120000_import_templates` | `import_template` (RLS on organisation); mapping entries gain `origin: template` |
+| `20270101130000_import_formats_batches` | `import_batch`; job gains batch fields, consent, extraction, cancel; source gains part, notes, extracted ref; new statuses, failures, source types |
+| `20270101140000_import_admin` | `platform_setting` (`import.ai_enabled`, unscoped, no tenant data); SECURITY DEFINER reads `app_admin_import_usage`, `app_admin_failed_imports`, `app_admin_import_templates` |
 
 Details: `../database/DATA-MODEL.md` (ImportJob / ImportRecord, ImportAiCall,
 ImportTemplate, ImportBatch, PlatformSetting).
@@ -293,7 +293,7 @@ overwrite it.
   - Free text becomes a shape token.
   - A final check refuses a request that still holds an email address or
     seven digits.
-- **Unstructured documents (DR-164 b).** Original content goes out only after
+- **Unstructured documents (DR-178 b).** Original content goes out only after
   the user's per-import consent (who and when are recorded), only with
   `AI_IMPORT_DOCUMENTS=true` and only with a verified provider. Local
   extraction comes first.
@@ -421,8 +421,8 @@ real usage and cost per organisation once calls exist.
 - Not run against a real Anthropic account. Not accepted against real exports
   (DR-24).
 - Restaurant configuration (tables, zones, opening hours, types) is reported,
-  not imported (DR-164 g).
-- Templates are not shared beyond an organisation (DR-164 h).
+  not imported (DR-178 g).
+- Templates are not shared beyond an organisation (DR-178 h).
 - Old `.doc` is refused. Encrypted or password-protected files cannot be read.
 - Thresholds (0.90, 60 %) are fixed constants.
 - Cost figures are estimates from a price table.
@@ -435,17 +435,17 @@ real usage and cost per organisation once calls exist.
 |---|---|
 | Real Claude calls in production | DR-23 verification and a processor agreement are outside the code; the gate keeps it off |
 | Accepted compatibility with named platforms | no real export files yet (DR-24); no claim is made |
-| Importing restaurant configuration | needs its own review screens and service paths; DR-164 g to confirm |
-| Template sharing across organisations | DR-164 h to confirm |
-| Local OCR | decided against (DR-164 c): the OCR text would still need structuring by the model |
-| `.doc` reader | the only maintained reader is unmaintained since 2022 (DR-164 c) |
+| Importing restaurant configuration | needs its own review screens and service paths; DR-178 g to confirm |
+| Template sharing across organisations | DR-178 h to confirm |
+| Local OCR | decided against (DR-178 c): the OCR text would still need structuring by the model |
+| `.doc` reader | the only maintained reader is unmaintained since 2022 (DR-178 c) |
 
 ## 21. Future improvement recommendations
 
 1. Run the staging verification procedure (§ 16) with a key, then with real
    exports, and seed verified templates.
-2. After DR-164 g: a configuration import with its own review screens.
-3. After DR-164 h: opt-in structure-only template sharing.
+2. After DR-178 g: a configuration import with its own review screens.
+3. After DR-178 h: opt-in structure-only template sharing.
 4. Per-organisation confidence thresholds, and a monthly AI budget with an
    alert in the console.
 5. Use the measured token counts to choose a cheaper model for mapping (for
@@ -506,15 +506,15 @@ A = added, M = modified.
   `src/lib/i18n/locales/{nl,en,de,fr}.json`, `src/lib/i18n/used-keys.test.ts`,
   `src/styles/settings.css`, `admin.css`, `e2e/imports.e2e.ts`
 
-**Database:** A `db/migrations/20261231210000_import_ai_usage.sql`,
-`20261231220000_import_templates.sql`,
-`20261231230000_import_formats_batches.sql`,
-`20261231240000_import_admin.sql`.
+**Database:** A `db/migrations/20270101110000_import_ai_usage.sql`,
+`20270101120000_import_templates.sql`,
+`20270101130000_import_formats_batches.sql`,
+`20270101140000_import_admin.sql`.
 
 **Documentation:**
 
-- A `docs/adr/0020-anthropic-import-ai-provider.md`,
-  `docs/features/FEAT-025-ai-data-import/FEATURE-PROMPT.md`,
+- A `docs/adr/0021-anthropic-import-ai-provider.md`,
+  `docs/features/FEAT-027-ai-data-import/FEATURE-PROMPT.md`,
   `FEATURE-HANDOVER.md`, `docs/ai/AI-DATA-IMPORT-IMPLEMENTATION.md`
 - M `docs/adr/README.md`, `docs/api/API-CONTRACT.md`,
   `docs/database/DATA-MODEL.md`, `docs/decisions/DECISION-REGISTER.md`,

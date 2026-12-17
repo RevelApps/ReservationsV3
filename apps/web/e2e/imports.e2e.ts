@@ -96,7 +96,7 @@ test('the admin uploads an export, reviews the proposed mapping, corrects a colu
   await shot(page, '03-mapping-saved', detail);
 });
 
-// FEAT-025 (DR-164 c supersedes DR-101 c): an old .xls is read now; an old Word .doc is refused with a way out.
+// FEAT-027 (DR-178 c supersedes DR-101 c): an old .xls is read now; an old Word .doc is refused with a way out.
 test('nonsense is Low, an old .doc is refused, an unsafe XML file is not read', async ({ browser }) => {
   const page = await open(browser);
   await page.goto(`/l/${AMERSFOORT}/settings/import`);

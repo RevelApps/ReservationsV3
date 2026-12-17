@@ -19,11 +19,11 @@ import { SUPPORTED_LOCALES } from '../common/locale.ts';
  */
 
 export const IMPORT_LIMITS = {
-  /** Bytes per uploaded file by default (FEAT-025: AI_IMPORT_MAX_FILE_SIZE_MB overrides it in the api). */
+  /** Bytes per uploaded file by default (FEAT-027: AI_IMPORT_MAX_FILE_SIZE_MB overrides it in the api). */
   fileBytes: 50 * 1024 * 1024,
-  /** FEAT-025: parts (sheets, tables, ZIP entries) one upload may split into. */
+  /** FEAT-027: parts (sheets, tables, ZIP entries) one upload may split into. */
   parts: 25,
-  /** FEAT-025: pages of a document sent to the AI layer for extraction. */
+  /** FEAT-027: pages of a document sent to the AI layer for extraction. */
   documentPages: 100,
   /** Data rows read from one file. */
   rows: 100_000,
@@ -46,7 +46,7 @@ export const IMPORT_LIMITS = {
 export const IMPORT_THRESHOLDS = { high: 0.9, medium: 0.6, mediumSample: 0.95 } as const;
 
 /**
- * The format of one import job's data. FEAT-025 (DR-164 c, e) adds TSV, text,
+ * The format of one import job's data. FEAT-027 (DR-178 c, e) adds TSV, text,
  * old Excel, OpenDocument, HTML and Word tables, SQL INSERT data, PDF and
  * images; a ZIP file is a container whose entries become jobs of these types.
  */
@@ -84,9 +84,9 @@ export const ImportJobStatus = z.enum([
   'rolled_back',
   'rollback_incomplete',
   'failed',
-  // FEAT-025: no table in a document — waiting for the person to allow sending it to the AI layer (DR-164 b).
+  // FEAT-027: no table in a document — waiting for the person to allow sending it to the AI layer (DR-178 b).
   'awaiting_consent',
-  // FEAT-025: stopped by a person before the commit; nothing was written.
+  // FEAT-027: stopped by a person before the commit; nothing was written.
   'cancelled',
 ]);
 export type ImportJobStatus = z.infer<typeof ImportJobStatus>;
@@ -101,11 +101,11 @@ export const ImportFailure = z.enum([
   'xml_unsafe',
   'zip_unsafe',
   'file_missing',
-  // FEAT-025: a document without a table while document extraction is off (AI_IMPORT_DOCUMENTS, DR-23).
+  // FEAT-027: a document without a table while document extraction is off (AI_IMPORT_DOCUMENTS, DR-23).
   'document_ai_off',
-  // FEAT-025: the AI layer could not read the document (refused, failed or nothing found).
+  // FEAT-027: the AI layer could not read the document (refused, failed or nothing found).
   'extraction_failed',
-  // FEAT-025: a SQL file without a single readable INSERT.
+  // FEAT-027: a SQL file without a single readable INSERT.
   'sql_unsupported',
 ]);
 export type ImportFailure = z.infer<typeof ImportFailure>;
@@ -254,7 +254,7 @@ export type SourceSchema = z.infer<typeof SourceSchema>;
 
 export const MappingLevel = z.enum(['high', 'medium', 'low']);
 export type MappingLevel = z.infer<typeof MappingLevel>;
-/** FEAT-025: `template` — taken from a learned template of an earlier, committed import. */
+/** FEAT-027: `template` — taken from a learned template of an earlier, committed import. */
 export const MappingOrigin = z.enum(['ai', 'manual', 'template']);
 export type MappingOrigin = z.infer<typeof MappingOrigin>;
 
@@ -298,7 +298,7 @@ export type ImportMapping = z.infer<typeof ImportMapping>;
  * What became of the AI layer for this job: `off` without a provider
  * (manual mapping, DR-23), `proposed`, `rejected` (the answer failed the
  * checks: nothing of it is used), `unavailable` (the call failed),
- * `template` (FEAT-025: a learned template matched every column; no call made).
+ * `template` (FEAT-027: a learned template matched every column; no call made).
  */
 export const ImportAiOutcome = z.enum(['off', 'proposed', 'rejected', 'unavailable', 'template']);
 export type ImportAiOutcome = z.infer<typeof ImportAiOutcome>;
@@ -638,9 +638,9 @@ export const ImportReport = z.object({
 export type ImportReport = z.infer<typeof ImportReport>;
 
 // ---------------------------------------------------------------------------
-// FEAT-025 (DR-164; ADR 0020): source recognition and AI usage.
+// FEAT-027 (DR-178; ADR 0021): source recognition and AI usage.
 
-/** The kinds of data a file can hold; only guests and reservations are imported (DR-164 g). */
+/** The kinds of data a file can hold; only guests and reservations are imported (DR-178 g). */
 export const IMPORT_CATEGORIES = [
   'guests',
   'reservations',
@@ -657,7 +657,7 @@ export const IMPORTABLE_CATEGORIES: readonly ImportCategory[] = ['guests', 'rese
 /**
  * Which system a file probably comes from (FEATURE-PROMPT § 4). `platform` is
  * null when the evidence is not enough: recognition is never forced and never
- * a precondition for importing (DR-164 f).
+ * a precondition for importing (DR-178 f).
  */
 export const AiSourceRecognition = z.strictObject({
   platform: z.string().trim().min(1).max(60).nullable(),
@@ -687,7 +687,7 @@ export const ImportAiUsage = z.object({
 export type ImportAiUsage = z.infer<typeof ImportAiUsage>;
 
 /**
- * FEAT-025 (DR-164 e, h): the learned template the analysis used. `exact`:
+ * FEAT-027 (DR-178 e, h): the learned template the analysis used. `exact`:
  * the same columns — no AI call; `partial`: most columns are known, the rest
  * were proposed by the AI layer or left for the person.
  */
@@ -725,7 +725,7 @@ export type ImportTemplateList = z.infer<typeof ImportTemplateList>;
 export const RetireImportTemplateRequest = z.strictObject({ rowVersion: z.int().min(0) });
 export type RetireImportTemplateRequest = z.infer<typeof RetireImportTemplateRequest>;
 
-/** FEAT-025: the upload this job is one part of (a ZIP entry, a sheet, a table or one of several files). */
+/** FEAT-027: the upload this job is one part of (a ZIP entry, a sheet, a table or one of several files). */
 export const ImportBatchRef = z.object({
   id: z.uuid(),
   /** The part: an entry's path, a sheet's or table's name. */
@@ -736,7 +736,7 @@ export const ImportBatchRef = z.object({
 });
 export type ImportBatchRef = z.infer<typeof ImportBatchRef>;
 
-/** FEAT-025: what a reader skipped or noticed — codes and counts, never content. */
+/** FEAT-027: what a reader skipped or noticed — codes and counts, never content. */
 export const ImportNoteCode = z.enum([
   'sql_statement_skipped',
   'sql_syntax_unsupported',
@@ -748,7 +748,7 @@ export const ImportNoteCode = z.enum([
 export const ImportNote = z.object({ code: ImportNoteCode, count: z.int().min(1) });
 export type ImportNote = z.infer<typeof ImportNote>;
 
-/** FEAT-025: a document read by the AI layer (DR-164 b). */
+/** FEAT-027: a document read by the AI layer (DR-178 b). */
 export const ImportExtraction = z.object({
   consentedAt: z.iso.datetime().nullable(),
   pages: z.int().min(0).nullable(),
@@ -776,20 +776,20 @@ export const ImportJob = z.object({
     provider: z.string().nullable(),
     modelVersion: z.string().nullable(),
     rejection: ImportAiRejection.nullable(),
-    /** FEAT-025: tokens and estimated cost of this job's AI calls. */
+    /** FEAT-027: tokens and estimated cost of this job's AI calls. */
     usage: ImportAiUsage,
   }),
-  /** FEAT-025: the recognised source system; null before analysis or without the AI layer. */
+  /** FEAT-027: the recognised source system; null before analysis or without the AI layer. */
   source: ImportSourceRecognition.nullable(),
-  /** FEAT-025: the learned template the analysis used; null when none matched. */
+  /** FEAT-027: the learned template the analysis used; null when none matched. */
   template: ImportTemplateUse.nullable(),
-  /** FEAT-025: the batch this job belongs to; null for a single file. */
+  /** FEAT-027: the batch this job belongs to; null for a single file. */
   batch: ImportBatchRef.nullable(),
   notes: z.array(ImportNote),
-  /** FEAT-025: set for a document that needs (or had) extraction by the AI layer. */
+  /** FEAT-027: set for a document that needs (or had) extraction by the AI layer. */
   extraction: ImportExtraction.nullable(),
   /**
-   * FEAT-025 (DR-164 g): the kinds of data found in the file — by its columns
+   * FEAT-027 (DR-178 g): the kinds of data found in the file — by its columns
    * and part name, and by the AI layer's recognition. Restaurant configuration
    * (tables, zones, opening hours, reservation types) is reported as found but
    * not imported in this version. Null before the analysis.
@@ -825,9 +825,9 @@ export type ImportJobList = z.infer<typeof ImportJobList>;
 
 export const ImportUploadQuery = z.strictObject({
   filename: z.string().max(255).optional(),
-  /** FEAT-025: add this file to an earlier upload's batch (several files in one import). */
+  /** FEAT-027: add this file to an earlier upload's batch (several files in one import). */
   batchId: z.uuid().optional(),
-  /** FEAT-025: start a batch even for a single part (the first of several files). */
+  /** FEAT-027: start a batch even for a single part (the first of several files). */
   group: z.enum(['true', 'false']).optional(),
 });
 export type ImportUploadQuery = z.infer<typeof ImportUploadQuery>;
@@ -836,11 +836,11 @@ export const AnalyzeImportRequest = z.strictObject({ version: z.int().min(0) });
 export type AnalyzeImportRequest = z.infer<typeof AnalyzeImportRequest>;
 
 /**
- * FEAT-025 (DR-164 b): the person's explicit permission to send this
+ * FEAT-027 (DR-178 b): the person's explicit permission to send this
  * document's original content to the AI layer — once, for this import only.
  */
 /**
- * FEAT-025 (DR-164 d; DR-103 c unchanged): what the import's new reservations
+ * FEAT-027 (DR-178 d; DR-103 c unchanged): what the import's new reservations
  * would do to the service limits — shown before the commit, never blocking it.
  * Imported reservations are existing commitments and bypass capacity and
  * pacing; this only makes the overbooking visible.
@@ -876,7 +876,7 @@ export type ImportOverbooking = z.infer<typeof ImportOverbooking>;
 export const ExtractImportRequest = z.strictObject({ version: z.int().min(0), consent: z.literal(true) });
 export type ExtractImportRequest = z.infer<typeof ExtractImportRequest>;
 
-/** FEAT-025: stop an import before its commit (nothing has been written). */
+/** FEAT-027: stop an import before its commit (nothing has been written). */
 export const CancelImportRequest = z.strictObject({ version: z.int().min(0) });
 export type CancelImportRequest = z.infer<typeof CancelImportRequest>;
 
@@ -938,7 +938,7 @@ export const AiMappingProposal = z.strictObject({
     )
     .max(500)
     .default([]),
-  /** FEAT-025: the source recognition; optional, and checked on its own (an invalid one is dropped). */
+  /** FEAT-027: the source recognition; optional, and checked on its own (an invalid one is dropped). */
   source: z.unknown().optional(),
 });
 export type AiMappingProposal = z.infer<typeof AiMappingProposal>;

@@ -12,7 +12,7 @@ import { ImportFileError } from './errors.ts';
 import { decodeText, finish, type SourceDocument } from './source.ts';
 
 /**
- * Document extraction (FEAT-025; DR-164 b): a PDF without a text table, a scan,
+ * Document extraction (FEAT-027; DR-178 b): a PDF without a text table, a scan,
  * a photo or prose is read by the AI layer — only with the person's consent
  * for this import, only while AI_IMPORT_DOCUMENTS is on and, in production,
  * the provider is verified. The answer is untrusted input like every AI

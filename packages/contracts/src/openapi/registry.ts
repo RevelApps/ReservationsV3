@@ -4356,7 +4356,7 @@ function registerImports(registry: OpenAPIRegistry): void {
     operationId: 'uploadImport',
     tags: ['imports'],
     summary:
-      'Upload an export file (import.execute; AIMIG-001, IMPORT-001; FEAT-025): the raw bytes of a CSV, TSV, text, ' +
+      'Upload an export file (import.execute; AIMIG-001, IMPORT-001; FEAT-027): the raw bytes of a CSV, TSV, text, ' +
       'XLSX, XLS, ODS, JSON, XML, HTML, DOCX, SQL dump, PDF, image or ZIP file of at most 50 MB ' +
       '(AI_IMPORT_MAX_FILE_SIZE_MB), 100,000 rows and 200 columns per table. The format is detected from the content; ' +
       'an old Word .doc is refused (IMPORT_DOC). A ZIP file, a workbook with several sheets and a file with several ' +
@@ -4403,7 +4403,7 @@ function registerImports(registry: OpenAPIRegistry): void {
     operationId: 'listImportTemplates',
     tags: ['imports'],
     summary:
-      'The organisation’s learned mapping templates, active first (import.execute; FEAT-025, DR-164 e, h): column ' +
+      'The organisation’s learned mapping templates, active first (import.execute; FEAT-027, DR-178 e, h): column ' +
       'names and target fields only. A template is learned when an import is committed and reused by the analysis ' +
       'of a file with the same columns.',
     security,
@@ -4416,7 +4416,7 @@ function registerImports(registry: OpenAPIRegistry): void {
     operationId: 'retireImportTemplate',
     tags: ['imports'],
     summary:
-      'Retire a learned template so it is no longer reused (import.execute; FEAT-025). Audited; the template stays ' +
+      'Retire a learned template so it is no longer reused (import.execute; FEAT-027). Audited; the template stays ' +
       'for the history. A later commit of the same structure learns it again.',
     security,
     parameters: params('OrgId', 'LocationId', 'TemplateId', 'IdempotencyKey', 'CsrfToken'),
@@ -4466,7 +4466,7 @@ function registerImports(registry: OpenAPIRegistry): void {
     tags: ['imports'],
     summary:
       'Allow this document (a PDF without a text table, a scan, a photo or prose) to be read by the AI layer — once, ' +
-      'for this import only (import.execute; FEAT-025, DR-164 b). Its original content leaves Guestit unmasked; only ' +
+      'for this import only (import.execute; FEAT-027, DR-178 b). Its original content leaves Guestit unmasked; only ' +
       'while AI_IMPORT_DOCUMENTS is on and, in production, the provider is verified. The analysis runs again.',
     security,
     parameters: params('OrgId', 'LocationId', 'ImportId', 'IdempotencyKey', 'CsrfToken'),
@@ -4484,8 +4484,8 @@ function registerImports(registry: OpenAPIRegistry): void {
     operationId: 'getImportOverbooking',
     tags: ['imports'],
     summary:
-      'The services the import’s new reservations would take over their guest limit (import.execute; FEAT-025, ' +
-      'DR-164 d): after a dry run, before the commit. Informational only — imported reservations are existing ' +
+      'The services the import’s new reservations would take over their guest limit (import.execute; FEAT-027, ' +
+      'DR-178 d): after a dry run, before the commit. Informational only — imported reservations are existing ' +
       'commitments and bypass capacity and pacing (DR-103 c); the same service classification and limit as every booking.',
     security,
     parameters: params('OrgId', 'LocationId', 'ImportId'),
@@ -4501,7 +4501,7 @@ function registerImports(registry: OpenAPIRegistry): void {
     operationId: 'cancelImport',
     tags: ['imports'],
     summary:
-      'Stop an import before its commit (import.execute; FEAT-025): nothing has been written; the import stays in ' +
+      'Stop an import before its commit (import.execute; FEAT-027): nothing has been written; the import stays in ' +
       'the history as cancelled. A running analysis or dry run finishes without effect.',
     security,
     parameters: params('OrgId', 'LocationId', 'ImportId', 'IdempotencyKey', 'CsrfToken'),
@@ -5013,13 +5013,13 @@ function registerAdmin(registry: OpenAPIRegistry): void {
     null,
     { 200: withRequestId('The connections', 'AdminPosConnectionList'), ...read },
   );
-  // FEAT-025 part 7: the AI import in the console (import.execute on a Guestit role: platform_admin).
+  // FEAT-027 part 7: the AI import in the console (import.execute on a Guestit role: platform_admin).
   path(
     'get',
     '/admin/imports/usage',
     'getAdminImportUsage',
     'Imports, AI calls, tokens and the estimated cost per organisation over the last `days` (1–366, default 30), ' +
-      'most expensive first, at most 500 (import.execute on a Guestit role; FEAT-025). Never content of a file.',
+      'most expensive first, at most 500 (import.execute on a Guestit role; FEAT-027). Never content of a file.',
     [{ name: 'days', in: 'query', required: false, schema: { type: 'integer', minimum: 1, maximum: 366 } }] as never,
     null,
     { 200: withRequestId('The usage', 'AdminImportUsageList'), ...read, 422: err('VALIDATION_FAILED (days)') },
@@ -5029,7 +5029,7 @@ function registerAdmin(registry: OpenAPIRegistry): void {
     '/admin/imports/failed',
     'listAdminFailedImports',
     'The latest 200 failed imports of every organisation: source type, failure code, AI outcome — no file name ' +
-      '(import.execute on a Guestit role; FEAT-025).',
+      '(import.execute on a Guestit role; FEAT-027).',
     params(),
     null,
     { 200: withRequestId('The failed imports', 'AdminFailedImportList'), ...read },
@@ -5039,7 +5039,7 @@ function registerAdmin(registry: OpenAPIRegistry): void {
     '/admin/imports/templates',
     'listAdminImportTemplates',
     'Learned mapping templates of every organisation — structure only: version, status, platform, column counts, ' +
-      'uses (import.execute on a Guestit role; FEAT-025).',
+      'uses (import.execute on a Guestit role; FEAT-027).',
     params(),
     null,
     { 200: withRequestId('The templates', 'AdminImportTemplateList'), ...read },
@@ -5048,7 +5048,7 @@ function registerAdmin(registry: OpenAPIRegistry): void {
     'get',
     '/admin/imports/settings',
     'getImportAiSetting',
-    'The AI import switch (import.execute on a Guestit role; FEAT-025).',
+    'The AI import switch (import.execute on a Guestit role; FEAT-027).',
     params(),
     null,
     { 200: withRequestId('The switch', 'ImportAiSetting'), ...read },
@@ -5057,7 +5057,7 @@ function registerAdmin(registry: OpenAPIRegistry): void {
     'put',
     '/admin/imports/settings',
     'updateImportAiSetting',
-    'Turn the AI import off or on for every organisation (import.execute on a Guestit role, step-up; FEAT-025): ' +
+    'Turn the AI import off or on for every organisation (import.execute on a Guestit role, step-up; FEAT-027): ' +
       'off = no AI call for any import (mapping by hand, no document extraction), effective at the next analysis; ' +
       'it never turns on a provider the worker does not have. Version-checked, audited in the platform audit.',
     change(),

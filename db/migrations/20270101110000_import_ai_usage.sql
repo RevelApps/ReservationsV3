@@ -1,4 +1,4 @@
--- FEAT-025 part 2 (ADR 0020; register DR-164 a): the Anthropic Claude
+-- FEAT-027 part 2 (ADR 0021; register DR-178 a): the Anthropic Claude
 -- provider of the import AI layer.
 --
 --   import_ai_call — append-only: one row per call to the model, with the
@@ -43,7 +43,7 @@ CREATE TABLE import_ai_call (
     length(provider) <= 40 AND length(model) <= 80 AND (inference_geo IS NULL OR length(inference_geo) <= 40))
 );
 COMMENT ON TABLE import_ai_call IS
-  'FEAT-025: one call of an import job to the AI provider — tokens and estimated cost, never file content (ADR 0020). Scope: organisation_id, location_id.';
+  'FEAT-027: one call of an import job to the AI provider — tokens and estimated cost, never file content (ADR 0021). Scope: organisation_id, location_id.';
 CREATE INDEX import_ai_call_job_idx ON import_ai_call (location_id, import_job_id);
 CREATE INDEX import_ai_call_organisation_created_idx ON import_ai_call (organisation_id, created_at DESC);
 ALTER TABLE import_ai_call ENABLE ROW LEVEL SECURITY;

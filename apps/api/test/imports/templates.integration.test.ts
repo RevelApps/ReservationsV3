@@ -22,7 +22,7 @@ import {
   uploaded,
 } from './imports-setup';
 
-// FEAT-025 part 3 (DR-164 e, h): learning templates against a real database.
+// FEAT-027 part 3 (DR-178 e, h): learning templates against a real database.
 //   - a committed import teaches its mapping as a template of the organisation;
 //   - the same columns again reuse it without any AI call (outcome `template`);
 //   - a changed structure reuses the known columns and asks the AI layer for the rest;

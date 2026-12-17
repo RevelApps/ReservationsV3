@@ -163,7 +163,7 @@ export async function dryRunImport(
   if (!deps.store) throw new Error('the import dry run needs object storage (OBJECT_STORAGE_*)');
   let document: SourceDocument | null;
   try {
-    // FEAT-025: the same loader as the analysis (a part of a file, or a document's extracted table).
+    // FEAT-027: the same loader as the analysis (a part of a file, or a document's extracted table).
     document = await loadDocument(deps.store, job);
   } catch (error) {
     if (error instanceof ImportFileError || error instanceof NeedsExtractionError) return fail(deps, scope, job);
@@ -192,7 +192,7 @@ export async function dryRunImport(
       .filter((m) => m.target_field !== null)
       .map((m) => ({ sourceColumn: m.source_column, targetField: m.target_field as TargetField }));
     const valueMappings = mapping.flatMap((m) => m.value_mappings_json as unknown as ValueMapping[]);
-    // FEAT-025: a guest number in this file brings the guest's details from another file of the batch.
+    // FEAT-027: a guest number in this file brings the guest's details from another file of the batch.
     let linkedRows = 0;
     if (job.batch_id) {
       const siblings = await batchSiblings(trx, deps.store!, job);

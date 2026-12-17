@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fakeApi, type Handler, LOC_A, location, me, ok, ORG, renderApp } from '../../test/harness';
 import { ALL_PERMISSIONS } from '../../test/reservation-fixtures';
 
-// FEAT-025 part 6 component tests: several files as one upload, the stages, the parts of an
+// FEAT-027 part 6 component tests: several files as one upload, the stages, the parts of an
 // upload, the permission to read a document with AI, cancelling, what a file held and left out,
 // the overbooking of the preview and the AI cost in the history.
 
@@ -92,7 +92,7 @@ const openJob = async () => {
   return screen.findByTestId('import-detail');
 };
 
-describe('the import wizard (FEAT-025)', () => {
+describe('the import wizard (FEAT-027)', () => {
   it('several files are one upload: the first starts a batch, the next join it; every part is analysed', async () => {
     const batch = (index: number) => ({
       id: BATCH,

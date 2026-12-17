@@ -1,4 +1,4 @@
--- FEAT-025 part 4 (register DR-164 b, c, e): more file formats, batches and
+-- FEAT-027 part 4 (register DR-178 b, c, e): more file formats, batches and
 -- document extraction.
 --
 --   import_batch  — one upload that became several jobs: the entries of a ZIP
@@ -40,7 +40,7 @@ CREATE TABLE import_batch (
   CONSTRAINT import_batch_filename_check CHECK (filename IS NULL OR length(filename) BETWEEN 1 AND 200)
 );
 COMMENT ON TABLE import_batch IS
-  'FEAT-025: one upload that became several import jobs (ZIP entries, sheets, tables, several files). Scope: organisation_id + location_id.';
+  'FEAT-027: one upload that became several import jobs (ZIP entries, sheets, tables, several files). Scope: organisation_id + location_id.';
 ALTER TABLE import_batch ENABLE ROW LEVEL SECURITY;
 CREATE POLICY import_batch_tenant_isolation ON import_batch
   USING (organisation_id = app_current_organisation_id()
@@ -99,7 +99,7 @@ BEGIN
                OR failure IN ('document_ai_off', 'extraction_failed', 'sql_unsupported')
                OR source_type NOT IN ('csv', 'xlsx', 'json', 'xml'))
      OR EXISTS (SELECT 1 FROM import_source WHERE size_bytes > 10485760) THEN
-    RAISE EXCEPTION 'import jobs use FEAT-025 formats, statuses or sizes; remove them before rolling back';
+    RAISE EXCEPTION 'import jobs use FEAT-027 formats, statuses or sizes; remove them before rolling back';
   END IF;
 END $$;
 ALTER TABLE import_source

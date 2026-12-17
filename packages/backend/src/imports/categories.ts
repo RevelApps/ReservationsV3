@@ -1,7 +1,7 @@
 import { IMPORT_CATEGORIES, IMPORTABLE_CATEGORIES, type ImportCategory, type TargetField } from '@guestit/contracts';
 
 /**
- * The kinds of data in a file (FEAT-025; DR-164 g; pure). Guests and
+ * The kinds of data in a file (FEAT-027; DR-178 g; pure). Guests and
  * reservations follow from the mapping; restaurant configuration from the
  * columns and the sheet or table name — a file of tables (a table name with
  * seats and no date), zones, opening hours (a weekday with opening and

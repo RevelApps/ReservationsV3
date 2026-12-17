@@ -37,7 +37,7 @@ const guests = {
   ],
 };
 
-describe('linking the files of a batch (FEAT-025)', () => {
+describe('linking the files of a batch (FEAT-027)', () => {
   it('a guest number brings the name and e-mail from the guests file; an unknown number stays empty', () => {
     const result = linkBatch(reservations, reservationColumns, [guests]);
     expect(result.linked).toBe(1);

@@ -7,7 +7,7 @@ import { finish, type SourceDocument } from './source.ts';
 
 /**
  * One job's data as the analysis, the mapping check and the dry run read it
- * (FEAT-025): the stored file (or its part), or — for a document the AI layer
+ * (FEAT-027): the stored file (or its part), or — for a document the AI layer
  * read — the table it produced, kept privately next to the file, so every
  * step reads exactly the same rows and the model is called once.
  */

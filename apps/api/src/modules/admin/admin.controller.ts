@@ -191,7 +191,7 @@ export class AdminController {
     return this.admin.decideExternalLink(auth.userId, idOf(id), 'unlink', body);
   }
 
-  // FEAT-025 part 7: the AI import — usage and cost, failed imports, templates, the kill switch.
+  // FEAT-027 part 7: the AI import — usage and cost, failed imports, templates, the kill switch.
   // import.execute on a platform grant: platform_admin only (support has no import data).
 
   @Get('imports/usage')

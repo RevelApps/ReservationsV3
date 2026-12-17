@@ -2,7 +2,7 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { error, fakeApi, ok, ORG, renderApp, session } from '../../test/harness';
 
-// FEAT-025 part 7 component tests: the AI import in the Guestit Admin console —
+// FEAT-027 part 7 component tests: the AI import in the Guestit Admin console —
 // the kill switch (step-up, stale version), usage and cost, failed imports and
 // templates; platform_admin only (import.execute on a Guestit role).
 

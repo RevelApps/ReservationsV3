@@ -15,12 +15,12 @@ import { findAll, localName, parseXml, type XmlElement } from './xml.ts';
 import { readZip } from './zip.ts';
 
 /**
- * FEAT-025 readers (DR-164 c, e): every format becomes the same intermediate
+ * FEAT-027 readers (DR-178 c, e): every format becomes the same intermediate
  * document as in block B23 — a header and rows of strings. Nothing in a file
  * is executed: SQL is parsed as data and never run, spreadsheet formulas are
  * read as their cached values, HTML scripts and PDF actions are ignored. A
  * document without a table throws NeedsExtractionError: only the AI layer can
- * read it, with the person's consent (DR-164 b).
+ * read it, with the person's consent (DR-178 b).
  */
 
 export type UploadKind = ImportSourceType | 'zip' | 'doc' | 'unknown';
@@ -382,7 +382,7 @@ export interface SqlData {
 const SQL_CONSTRAINTS = /^(primary|key|unique|constraint|index|foreign|check|fulltext|spatial|exclude|period)\b/i;
 
 /**
- * A safe reader of SQL dumps (DR-164 e): INSERT … VALUES and PostgreSQL COPY …
+ * A safe reader of SQL dumps (DR-178 e): INSERT … VALUES and PostgreSQL COPY …
  * FROM stdin are read as data; CREATE TABLE only for its column names; every
  * other statement is skipped and counted. Nothing is ever executed or sent to
  * a database. A value that is not a literal (a function call, an expression)

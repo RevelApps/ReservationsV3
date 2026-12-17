@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { checkValueMappings, type ColumnChoice } from './mapping.ts';
 
 /**
- * Learning templates (FEAT-025; DR-164 e, h). Pure: no database. A template
+ * Learning templates (FEAT-027; DR-178 e, h). Pure: no database. A template
  * is the approved mapping of one file structure, identified by a fingerprint
  * of its normalised column names — never by values. A file with the same
  * columns (in any order, any case) reuses it without an AI call; a file whose

@@ -23,7 +23,7 @@ export const useExternalLinks = (enabled: boolean) =>
 export const useAdminPosConnections = (enabled: boolean) =>
   useQuery({ queryKey: [...ADMIN_KEY, 'pos'], queryFn: api.adminPosConnections, enabled });
 
-// FEAT-025 part 7: the AI import (import.execute on a Guestit role).
+// FEAT-027 part 7: the AI import (import.execute on a Guestit role).
 export const useAdminImportUsage = (days: number, enabled: boolean) =>
   useQuery({ queryKey: [...ADMIN_KEY, 'imports', 'usage', days], queryFn: () => api.adminImportUsage(days), enabled });
 export const useAdminFailedImports = (enabled: boolean) =>

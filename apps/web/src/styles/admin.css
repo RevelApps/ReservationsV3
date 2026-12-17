@@ -196,7 +196,7 @@
   }
 }
 
-/* FEAT-025 part 7: the AI import switch in the console. */
+/* FEAT-027 part 7: the AI import switch in the console. */
 .admswitch {
   display: flex;
   flex-wrap: wrap;

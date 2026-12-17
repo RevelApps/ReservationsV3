@@ -968,9 +968,9 @@ tenant-scoped with row-level security, the application role cannot delete it.
 `reservation.source` gains `import`. `guest.archived_at` marks a guest archived
 by a rollback: the live email and external-id keys ignore archived guests.
 
-*Built in FEAT-025 (migrations `20261231210000_import_ai_usage`,
-`20261231220000_import_templates`, `20261231230000_import_formats_batches`;
-ADR 0020; register DR-164):*
+*Built in FEAT-027 (migrations `20270101110000_import_ai_usage`,
+`20270101120000_import_templates`, `20270101130000_import_formats_batches`;
+ADR 0021; register DR-178):*
 **ImportAiCall** (`import_ai_call`) — append-only, one row per call of an
 import job to the AI provider: `purpose` (`mapping|extraction`), `provider`,
 `model`, `input_tokens`, `output_tokens`, `cache_read_tokens`,
@@ -998,7 +998,7 @@ with row-level security, never updated or deleted by the application role.
 `import_job` gains `batch_id`, `batch_part` (the sheet, table or ZIP entry
 name) and `batch_index` (all three set together or all null),
 `extraction_consent_by` / `extraction_consent_at` (the person who allowed a
-document to be read by the AI layer, DR-164 b), `extraction_json` (records
+document to be read by the AI layer, DR-178 b), `extraction_json` (records
 found, kinds of information without a target field), `cancelled_by` /
 `cancelled_at` (set exactly when `status = cancelled`). Statuses gain
 `awaiting_consent` and `cancelled`; failures gain `document_ai_off`,
@@ -1010,7 +1010,7 @@ run so the model is called once); source types gain `tsv`, `txt`, `xls`,
 `ods`, `html`, `docx`, `sql`, `pdf` and `image`, and a file may be up to
 200 MB (the api's limit, `AI_IMPORT_MAX_FILE_SIZE_MB`, is 50 MB by default).
 The down migration refuses while any of the new values is in use.
-**PlatformSetting** (`platform_setting`, FEAT-025 part 7) — Guestit-wide
+**PlatformSetting** (`platform_setting`, FEAT-027 part 7) — Guestit-wide
 switches without an organisation (listed in `UNSCOPED_TABLES`): `key` (only
 `import.ai_enabled`, the AI import kill switch), `value_json` (a JSON
 boolean), `version`, `updated_by`, `updated_at`. Seeded by the migration; the

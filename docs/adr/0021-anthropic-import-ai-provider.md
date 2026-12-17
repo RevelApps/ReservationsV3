@@ -1,13 +1,13 @@
-# 0020 — Anthropic Claude as the import AI provider
+# 0021 — Anthropic Claude as the import AI provider
 
-- **Status:** Accepted (product owner, 2026-12-10, register DR-164 a) · **Date:** 2026-12-10 · **Owner:** Product Owner + Architecture
-- **Affects:** FEAT-025; `packages/backend/src/imports/`, the worker's `import.analyze` job, configuration (`AI_PROVIDER`, `ANTHROPIC_*`)
-- **Relates to:** 0005 (AI-assisted import); 0014 (technology stack); register DR-23, DR-101, DR-164; decision B12
+- **Status:** Accepted (product owner, 2026-12-10, register DR-178 a) · **Date:** 2026-12-10 · **Owner:** Product Owner + Architecture
+- **Affects:** FEAT-027; `packages/backend/src/imports/`, the worker's `import.analyze` job, configuration (`AI_PROVIDER`, `ANTHROPIC_*`)
+- **Relates to:** 0005 (AI-assisted import); 0014 (technology stack); register DR-23, DR-101, DR-178; decision B12
 
 ## Context
 ADR 0005 defines the AI layer of the import as a port: a provider receives a
 masked request and its answer is untrusted input. Block B23 built the port with
-a simulated provider only, because no provider had been chosen (DR-23). FEAT-025
+a simulated provider only, because no provider had been chosen (DR-23). FEAT-027
 needs a real model that reads column structures, recognises export platforms
 and, for documents and scans, extracts records from unstructured content.
 
@@ -26,7 +26,7 @@ and, for documents and scans, extracts records from unstructured content.
    Development and tests use synthetic data and a mocked provider.
 4. Structured files are always masked (decision B12). Original content of unstructured
    documents is sent only with an explicit per-import confirmation, when
-   `AI_IMPORT_DOCUMENTS=true` and the provider is verified (DR-164 b).
+   `AI_IMPORT_DOCUMENTS=true` and the provider is verified (DR-178 b).
 5. Every call records model, tokens and the estimated cost on the import.
 
 ## Consequences

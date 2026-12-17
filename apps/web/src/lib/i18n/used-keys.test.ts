@@ -204,11 +204,11 @@ const DYNAMIC = [
     'IMPORT_FAILED',
   ].map((k) => `settings.import.errors.${k}`),
   ...TARGET_FIELD_KEYS.map((k) => `settings.import.fields.${k.replace('.', '_')}`),
-  // FEAT-025: statuses, failures, stages, notes, categories and the template match chosen at runtime
+  // FEAT-027: statuses, failures, stages, notes, categories and the template match chosen at runtime
   ...['awaiting_consent', 'cancelled', 'validating', 'validated'].map((k) => `settings.import.status.${k}`),
   ...['document_ai_off', 'extraction_failed', 'sql_unsupported'].map((k) => `settings.import.failure.${k}`),
   ...['upload', 'analyse', 'map', 'check', 'import'].map((k) => `settings.import.stages.${k}`),
-  // FEAT-025 part 7: the console's AI import (switch state, template status)
+  // FEAT-027 part 7: the console's AI import (switch state, template status)
   ...['on', 'off', 'turnOn', 'turnOff', 'turnedOn', 'turnedOff'].map((k) => `admin.imports.switch.${k}`),
   ...['active', 'retired'].map((k) => `admin.imports.templates.${k}`),
   ...[

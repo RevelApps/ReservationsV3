@@ -125,9 +125,9 @@ describe('upload (AIMIG-001, IMPORT-001)', () => {
     expect(ImportJob.parse(res.body).sourceType).toBe('csv');
   });
 
-  // FEAT-025 (DR-164 c, e) supersedes DR-101 c: old Excel files and images are now accepted (an image
+  // FEAT-027 (DR-178 c, e) supersedes DR-101 c: old Excel files and images are now accepted (an image
   // goes to the document extraction); an old Word file and unknown binary data are refused.
-  it('old Excel and images are accepted (FEAT-025); an old Word file, unknown data and empty files are refused', async () => {
+  it('old Excel and images are accepted (FEAT-027); an old Word file, unknown data and empty files are refused', async () => {
     const xls = await uploadFile(r.admin, r, fixture('old-format.xls'), { filename: 'export.xls' });
     expect([xls.status, ImportJob.parse(xls.body).sourceType]).toEqual([201, 'xls']);
     const png = await uploadFile(r.admin, r, Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]));
@@ -143,7 +143,7 @@ describe('upload (AIMIG-001, IMPORT-001)', () => {
     expect([empty.status, err(empty).code]).toEqual([422, 'IMPORT_EMPTY']);
   });
 
-  it('over 50 MB (FEAT-025: AI_IMPORT_MAX_FILE_SIZE_MB, default 50) is refused before it is stored', async () => {
+  it('over 50 MB (FEAT-027: AI_IMPORT_MAX_FILE_SIZE_MB, default 50) is refused before it is stored', async () => {
     const before = store.objects.size;
     const res = await uploadFile(r.admin, r, Buffer.alloc(IMPORT_LIMITS.fileBytes + 1, 'a'));
     expect([res.status, err(res).code]).toEqual([413, 'IMPORT_TOO_LARGE']);
@@ -184,7 +184,7 @@ describe('analysis with the simulated AI provider (AIMIG-002, AIMIG-003)', () =>
       provider: 'simulated',
       modelVersion: 'simulated-1',
       rejection: null,
-      // FEAT-025: the simulated provider reports no calls to a model.
+      // FEAT-027: the simulated provider reports no calls to a model.
       usage: { calls: 0, inputTokens: 0, outputTokens: 0, costUsd: null },
     });
     expect(job.schema).toMatchObject({ sourceType: 'csv', encoding: 'utf-8', recordCount: 6 });
@@ -302,7 +302,7 @@ describe('AI answers from fixtures (acceptance 1, 2)', () => {
   });
 });
 
-describe('FEAT-025: the Claude provider through the analysis (ADR 0020; mocked SDK client)', () => {
+describe('FEAT-027: the Claude provider through the analysis (ADR 0021; mocked SDK client)', () => {
   /** A fake SDK client: answers every mapping call with all columns unmapped and the given source. */
   function claude(stop: 'end_turn' | 'refusal', source: object) {
     const sent: string[] = [];

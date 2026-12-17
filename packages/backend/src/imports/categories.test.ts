@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { categoriesOf } from './categories.ts';
 
-describe('the kinds of data in a file (FEAT-025; DR-164 g)', () => {
+describe('the kinds of data in a file (FEAT-027; DR-178 g)', () => {
   it('guests and reservations follow from the mapping and are importable', () => {
     expect(categoriesOf(['Naam', 'Datum'], null, ['guest.name', 'reservation.date'])).toEqual({
       found: ['guests', 'reservations'],

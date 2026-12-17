@@ -92,7 +92,7 @@ export class ImportController {
     return this.imports.list(ctx.scope);
   }
 
-  // FEAT-025: learned templates — declared before ':importId' so 'templates' is not read as an import id.
+  // FEAT-027: learned templates — declared before ':importId' so 'templates' is not read as an import id.
   @Get('templates')
   @RequirePermission('import.execute')
   listTemplates(@Ctx() ctx: RequestContext): Promise<ImportTemplateList> {
@@ -110,7 +110,7 @@ export class ImportController {
     return this.templates.retire(ctx.scope, idOf(templateId), body.rowVersion, ctx.userId);
   }
 
-  /** FEAT-025 (DR-164 d): the services the import's new reservations would take over their limit. */
+  /** FEAT-027 (DR-178 d): the services the import's new reservations would take over their limit. */
   @Get(':importId/overbooking')
   @RequirePermission('import.execute')
   overbooking(@Ctx() ctx: RequestContext, @Param('importId') importId: string): Promise<ImportOverbooking> {
@@ -134,7 +134,7 @@ export class ImportController {
     return this.imports.analyze(ctx.scope, idOf(importId), body.version, ctx.userId);
   }
 
-  /** FEAT-025 (DR-164 b): permission to send this document to the AI layer, once. */
+  /** FEAT-027 (DR-178 b): permission to send this document to the AI layer, once. */
   @Post(':importId/extract')
   @HttpCode(HttpStatus.ACCEPTED)
   @RequirePermission('import.execute')
@@ -146,7 +146,7 @@ export class ImportController {
     return this.imports.extract(ctx.scope, idOf(importId), body.version, ctx.userId);
   }
 
-  /** FEAT-025: stop an import before its commit. */
+  /** FEAT-027: stop an import before its commit. */
   @Post(':importId/cancel')
   @HttpCode(HttpStatus.OK)
   @RequirePermission('import.execute')

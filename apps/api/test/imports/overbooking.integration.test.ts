@@ -8,7 +8,7 @@ import { FakeClock, startTestApp } from '../support/test-app';
 import { startTestDatabase, type TestDatabase } from '../support/test-database';
 import { getJob, requestAnalysis, requestDryRun, runAnalysis, runDryRun, saveMapping, uploaded } from './imports-setup';
 
-// FEAT-025 part 5 (DR-164 d; DR-103 c unchanged): the preview shows which services the import's
+// FEAT-027 part 5 (DR-178 d; DR-103 c unchanged): the preview shows which services the import's
 // new reservations take over their guest limit — informational, the commit is not refused.
 
 let tdb: TestDatabase;

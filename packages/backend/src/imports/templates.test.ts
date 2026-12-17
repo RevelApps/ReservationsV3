@@ -8,7 +8,7 @@ import {
   type StoredTemplate,
 } from './templates.ts';
 
-// FEAT-025 part 3 (DR-164 e, h): learning templates — matching by column names only, never values.
+// FEAT-027 part 3 (DR-178 e, h): learning templates — matching by column names only, never values.
 
 const template = (over: Partial<StoredTemplate> = {}): StoredTemplate => {
   const header = ['Naam', 'E-mail', 'Datum', 'Status', 'Notitie'];

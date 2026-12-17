@@ -187,7 +187,7 @@ describe('data import (block B23; AIMIG-001..004)', () => {
     await waitFor(() => expect(screen.getAllByTestId('import-column')).toHaveLength(3), { timeout: 4000 });
   });
 
-  // FEAT-025 (DR-164 c supersedes DR-101 c): old Excel is read now; an old Word file is refused with a way out.
+  // FEAT-027 (DR-178 c supersedes DR-101 c): old Excel is read now; an old Word file is refused with a way out.
   it('explains a refused old Word file', async () => {
     setup({ [`POST ${BASE}/imports`]: () => error(415, 'IMPORT_DOC') });
     await open();
@@ -211,7 +211,7 @@ describe('data import (block B23; AIMIG-001..004)', () => {
     expect(within(naam!).getByText('Nakijken')).toBeVisible();
   });
 
-  it('FEAT-025: shows the saved template used and the recognised source, with its certainty, as an estimate', async () => {
+  it('FEAT-027: shows the saved template used and the recognised source, with its certainty, as an estimate', async () => {
     setup({
       [`GET ${BASE}/imports/${JOB}`]: () =>
         ok(
@@ -244,7 +244,7 @@ describe('data import (block B23; AIMIG-001..004)', () => {
     expect(within(detail).getAllByText('Uit opgeslagen koppeling').length).toBeGreaterThan(0);
   });
 
-  it('FEAT-025: a source below the threshold shows as not recognised', async () => {
+  it('FEAT-027: a source below the threshold shows as not recognised', async () => {
     setup({
       [`GET ${BASE}/imports/${JOB}`]: () =>
         ok(

@@ -14,7 +14,7 @@ import { useScope } from '../reservations/queries';
 import { useSettingsKey } from '../settings/queries';
 
 /**
- * FEAT-025 part 6: the parts of the import screen around the existing
+ * FEAT-027 part 6: the parts of the import screen around the existing
  * mapping, dry run and commit — the stages, the files of one upload, the
  * permission to read a document with AI, cancelling, what the file held and
  * what was left out, the overbooking of the preview and the AI cost.
@@ -90,7 +90,7 @@ export function BatchList({ job, onOpen }: { job: ImportJob; onOpen: (id: string
   );
 }
 
-/** DR-164 b: a document without a table is read by the AI layer only after this explicit permission. */
+/** DR-178 b: a document without a table is read by the AI layer only after this explicit permission. */
 export function ConsentCard({ job }: { job: ImportJob }) {
   const { t } = useTranslation();
   const scope = useScope();
@@ -232,7 +232,7 @@ export function Findings({ job }: { job: ImportJob }) {
   );
 }
 
-/** DR-164 d: informational; the import still goes ahead (imported reservations bypass capacity, DR-103). */
+/** DR-178 d: informational; the import still goes ahead (imported reservations bypass capacity, DR-103). */
 export function Overbooking({ job }: { job: ImportJob }) {
   const { t, i18n } = useTranslation();
   const scope = useScope();

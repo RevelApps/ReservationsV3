@@ -1,5 +1,5 @@
 -- migrate:up
--- FEAT-025 part 7 (DR-164; ADR 0020): the AI import in the Guestit Admin console.
+-- FEAT-027 part 7 (DR-178; ADR 0021): the AI import in the Guestit Admin console.
 --   platform_setting — Guestit-wide switches without an organisation; the only
 --                      key is `import.ai_enabled` (the AI import kill switch:
 --                      off = no AI call for any import, mapping by hand and
@@ -28,7 +28,7 @@ CREATE TABLE platform_setting (
   CONSTRAINT platform_setting_updated_by_fkey FOREIGN KEY (updated_by) REFERENCES user_ (id) ON DELETE RESTRICT
 );
 COMMENT ON TABLE platform_setting IS
-  'FEAT-025: Guestit-wide switches (no organisation); import.ai_enabled is the AI import kill switch.';
+  'FEAT-027: Guestit-wide switches (no organisation); import.ai_enabled is the AI import kill switch.';
 INSERT INTO platform_setting (key, value_json) VALUES ('import.ai_enabled', 'true');
 GRANT SELECT, UPDATE ON platform_setting TO guestit_app;
 REVOKE INSERT, DELETE ON platform_setting FROM guestit_app;

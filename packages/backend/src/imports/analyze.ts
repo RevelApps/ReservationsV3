@@ -47,9 +47,9 @@ export interface ImportAnalysisDeps {
   ai: ImportAiProvider | null;
   logger: Logger;
   now: () => Date;
-  /** FEAT-025: the estimated cost of one AI call in millionths of a dollar (default: the price table). */
+  /** FEAT-027: the estimated cost of one AI call in millionths of a dollar (default: the price table). */
   costOf?: (usage: AiUsage) => number | null;
-  /** FEAT-025 (DR-164 b): documents may be sent to the AI layer, with consent (documentsAllowedFromEnv). */
+  /** FEAT-027 (DR-178 b): documents may be sent to the AI layer, with consent (documentsAllowedFromEnv). */
   documents?: boolean;
 }
 
@@ -92,7 +92,7 @@ export async function analyzeImport(
     });
     return 'skipped';
   }
-  // FEAT-025 part 7: the platform's AI import switch — off means no AI call at all.
+  // FEAT-027 part 7: the platform's AI import switch — off means no AI call at all.
   if ((deps.ai || deps.documents) && !(await importAiSwitchOn(db))) {
     logger.info('import AI switched off by Guestit: the mapping is manual', fields);
     deps = { ...deps, ai: null, documents: false };
@@ -108,7 +108,7 @@ export async function analyzeImport(
   } catch (error) {
     if (error instanceof ImportFileError) return fail(deps, scope, job, error.failure);
     if (!(error instanceof NeedsExtractionError)) throw error;
-    // FEAT-025 (DR-164 b): a document without a table — only the AI layer can read it, with consent.
+    // FEAT-027 (DR-178 b): a document without a table — only the AI layer can read it, with consent.
     const ai = deps.ai;
     if (!deps.documents || !ai?.extract) return fail(deps, scope, job, 'document_ai_off');
     if (!job.extraction_consent_at) return awaitConsent(deps, scope, job);
@@ -140,7 +140,7 @@ export async function analyzeImport(
   const schema = discoverSchema(document);
   const notes = mergeNotes(job.notes_json, [...(document.notes ?? []), ...(extracted?.notes ?? [])]);
 
-  // FEAT-025: a learned template of the organisation — the same columns need no AI call at all.
+  // FEAT-027: a learned template of the organisation — the same columns need no AI call at all.
   const print = fingerprintOf(document.header);
   const stored = await withTenantContext(db, scope, (trx) => loadTemplates(trx, scope.organisationId, print));
   // An extracted document is already in target fields: no template, no mapping call.
@@ -315,7 +315,7 @@ export async function analyzeImport(
   return 'analyzed';
 }
 
-/** FEAT-025: one append-only row per AI call, with its tokens and estimated cost (never content). */
+/** FEAT-027: one append-only row per AI call, with its tokens and estimated cost (never content). */
 export async function insertAiCalls(
   trx: Transaction<DB>,
   scope: { organisationId: string; locationId: string },
@@ -408,7 +408,7 @@ async function fail(
       .where('status', '=', 'analyzing')
       .executeTakeFirst();
     if (Number(updated.numUpdatedRows) === 1) {
-      // FEAT-025: a failed extraction still cost tokens; they are recorded.
+      // FEAT-027: a failed extraction still cost tokens; they are recorded.
       await insertAiCalls(trx, { ...scope, locationId: job.location_id }, job.id, deps, usages, now);
       await auditImport(trx, scope, job, 'import.analysis_failed', { failure }, now);
     }
@@ -417,7 +417,7 @@ async function fail(
   return 'failed';
 }
 
-/** FEAT-025 (DR-164 b): the document waits for the person's permission to send it to the AI layer. */
+/** FEAT-027 (DR-178 b): the document waits for the person's permission to send it to the AI layer. */
 async function awaitConsent(
   deps: ImportAnalysisDeps,
   scope: JobScope,

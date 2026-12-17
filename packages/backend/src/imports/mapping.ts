@@ -89,7 +89,7 @@ export function validateProposal(
     if (mapping.confidence < IMPORT_THRESHOLDS.medium) continue;
     valueMappings.push({ sourceColumn: column!, sourceValue: mapping.sourceValue, targetValue: mapping.targetValue });
   }
-  // FEAT-025: the source recognition is checked on its own; an invalid one is dropped and the mapping stays.
+  // FEAT-027: the source recognition is checked on its own; an invalid one is dropped and the mapping stays.
   const recognition = AiSourceRecognition.safeParse(proposal.source);
   return {
     ok: true,

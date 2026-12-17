@@ -22,8 +22,8 @@ const usd = (micros: number) => Math.round(micros) / 1_000_000;
 const iso = (value: Date | string | null) => (value === null ? null : new Date(value).toISOString());
 
 /**
- * The AI import in the Guestit Admin console (FEAT-025 part 7; DR-164; ADR
- * 0020): AI usage and estimated cost per organisation, the latest failed
+ * The AI import in the Guestit Admin console (FEAT-027 part 7; DR-178; ADR
+ * 0021): AI usage and estimated cost per organisation, the latest failed
  * imports, the learned templates and the AI import kill switch. The reads go
  * through SECURITY DEFINER functions that return counts, codes and structure
  * only — never a file name, a value or a guest. The switch is a platform

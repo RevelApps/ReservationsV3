@@ -15,7 +15,7 @@ export interface SourceDocument {
   sheet: string | null;
   header: string[];
   rows: string[][];
-  /** FEAT-025: what the reader skipped (codes and counts). */
+  /** FEAT-027: what the reader skipped (codes and counts). */
   notes?: ImportNote[];
 }
 
@@ -61,7 +61,7 @@ export function decodeText(bytes: Buffer): { text: string; encoding: string } {
   }
 }
 
-/** The block B23 formats (synchronous). FEAT-025's formats: `readDocument` in formats.ts. */
+/** The block B23 formats (synchronous). FEAT-027's formats: `readDocument` in formats.ts. */
 export function readSource(bytes: Buffer, sourceType: ImportSourceType, part: string | null = null): SourceDocument {
   switch (sourceType) {
     case 'csv':
@@ -381,7 +381,7 @@ const textOf = (element: XmlElement): string =>
         .map((t) => t.text)
         .join('');
 
-/** FEAT-025: the names of an XLSX workbook's sheets, in order. */
+/** FEAT-027: the names of an XLSX workbook's sheets, in order. */
 export function xlsxSheetNames(bytes: Buffer): string[] {
   const entry = readZip(bytes).get('xl/workbook.xml');
   if (!entry) throw new ImportFileError('unreadable');
@@ -398,7 +398,7 @@ function readXlsx(bytes: Buffer, sheetName: string | null = null): SourceDocumen
   const workbook = part('xl/workbook.xml');
   if (!workbook) throw new ImportFileError('unreadable');
   const sheets = findAll(workbook, 'sheet');
-  // FEAT-025: one named sheet of a workbook split into parts; otherwise the first.
+  // FEAT-027: one named sheet of a workbook split into parts; otherwise the first.
   const firstSheet = sheetName === null ? sheets[0] : sheets.find((sheet) => sheet.attributes.name === sheetName);
   if (!firstSheet) throw new ImportFileError('no_records');
   const date1904 = ['1', 'true'].includes(findAll(workbook, 'workbookPr')[0]?.attributes.date1904 ?? '');

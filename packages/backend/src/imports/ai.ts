@@ -2,8 +2,8 @@ import type { AiMappingRequest, TargetField } from '@guestit/contracts';
 import { anthropicConfigFromEnv, anthropicImportAi } from './anthropic.ts';
 
 /**
- * The AI layer's port (block B23; ADR 0005, ADR 0020; register DR-23,
- * DR-101 a, DR-164 a). A provider receives only the masked request
+ * The AI layer's port (block B23; ADR 0005, ADR 0021; register DR-23,
+ * DR-101 a, DR-178 a). A provider receives only the masked request
  * (`masking.ts`) and answers anything at all: its answer is untrusted input
  * and goes through `validateProposal`. Without a provider the AI is off and
  * the mapping is manual. `simulated` answers from a fixed dictionary of
@@ -16,7 +16,7 @@ export interface ImportAiProvider {
   readonly modelVersion: string;
   /** `meter` receives the tokens of every call made, also of a failed or refused one. */
   propose(request: AiMappingRequest, meter?: AiMeter): Promise<unknown>;
-  /** FEAT-025 documents (DR-164 b): records from unstructured content; only providers that can read documents. */
+  /** FEAT-027 documents (DR-178 b): records from unstructured content; only providers that can read documents. */
   extract?(request: AiExtractionRequest, meter?: AiMeter): Promise<unknown>;
 }
 
@@ -65,7 +65,7 @@ export function importAiFromEnv(env: Record<string, string | undefined>): Import
     return 'simulated';
   }
   if (value === 'anthropic') {
-    // ADR 0020 § 3: real AI stays off in production until DR-23 (EU processing, no retention, agreement) is verified.
+    // ADR 0021 § 3: real AI stays off in production until DR-23 (EU processing, no retention, agreement) is verified.
     if (env.NODE_ENV === 'production' && env.AI_PROVIDER_VERIFIED?.trim() !== 'true') {
       throw new Error('AI_PROVIDER=anthropic needs AI_PROVIDER_VERIFIED=true in production (register DR-23)');
     }
@@ -85,7 +85,7 @@ export function importAiProvider(
 }
 
 /**
- * Whether original document content may be sent (DR-164 b): the provider must
+ * Whether original document content may be sent (DR-178 b): the provider must
  * be able to read documents, `AI_IMPORT_DOCUMENTS=true`, and in production the
  * provider must be verified. The per-import confirmation is checked on the job.
  */

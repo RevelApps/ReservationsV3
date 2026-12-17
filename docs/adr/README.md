@@ -44,4 +44,4 @@ consequences for other modules.
 | 0017 | Public tenant provisioning (self-registration) | Accepted |
 | 0018 | File storage and malware scanning (block B30) | Accepted |
 | 0019 | Jobs processed by the api process (block B25; review #4) | Accepted |
-| 0020 | Anthropic Claude as the import AI provider (FEAT-025) | Accepted |
+| 0021 | Anthropic Claude as the import AI provider (FEAT-027) | Accepted |

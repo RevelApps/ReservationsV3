@@ -95,7 +95,7 @@ export class ImportService extends ScopedRepository {
   }
 
   /**
-   * The upload (block B23; FEAT-025 part 4): the bytes decide the format. A
+   * The upload (block B23; FEAT-027 part 4): the bytes decide the format. A
    * ZIP file's entries, a workbook's sheets with data and the tables of an
    * HTML, Word or SQL file each become a job of one batch; several files
    * uploaded together join a batch with `batchId`. Nothing is read further
@@ -281,7 +281,7 @@ export class ImportService extends ScopedRepository {
   }
 
   /**
-   * FEAT-025 (DR-164 b): the person allows this document's original content to
+   * FEAT-027 (DR-178 b): the person allows this document's original content to
    * be sent to the AI layer, once, for this import; the analysis runs again.
    */
   async extract(scope: TenantContext, id: string, version: number, userId: string): Promise<ImportJob> {
@@ -329,7 +329,7 @@ export class ImportService extends ScopedRepository {
     });
   }
 
-  /** FEAT-025: stop an import before its commit; nothing has been written, the history stays. */
+  /** FEAT-027: stop an import before its commit; nothing has been written, the history stays. */
   async cancel(scope: TenantContext, id: string, version: number, userId: string): Promise<ImportJob> {
     const locationId = locationOf(scope);
     const now = this.clock.now();
@@ -480,7 +480,7 @@ export class ImportService extends ScopedRepository {
       (column) => {
         const target = chosen.get(column) ?? null;
         const ai = proposed.get(column);
-        // An AI or template proposal the person kept stays marked as such (FEAT-025: templates too).
+        // An AI or template proposal the person kept stays marked as such (FEAT-027: templates too).
         const keptAi = Boolean(
           ai && (ai.origin === 'ai' || ai.origin === 'template') && ai.target_field === target && target !== null,
         );
@@ -1007,7 +1007,7 @@ export class ImportService extends ScopedRepository {
         'j.template_matched_columns',
         't.version as template_version',
         't.source_platform as template_platform',
-        // FEAT-025: the job's AI calls, summed (tokens and the estimated cost in millionths of a dollar).
+        // FEAT-027: the job's AI calls, summed (tokens and the estimated cost in millionths of a dollar).
         (eb) =>
           eb
             .selectFrom('import_ai_call as c')
@@ -1051,7 +1051,7 @@ export class ImportService extends ScopedRepository {
       .select('j.id')
       .where('s.location_id', '=', row.location_id)
       .where('s.file_hash', '=', row.file_hash)
-      // FEAT-025: another part of the same upload is not "the same file again".
+      // FEAT-027: another part of the same upload is not "the same file again".
       .$if(row.batch_id !== null, (q) =>
         q.where((eb) => eb.or([eb('j.batch_id', 'is', null), eb('j.batch_id', '!=', row.batch_id!)])),
       )
@@ -1062,7 +1062,7 @@ export class ImportService extends ScopedRepository {
     return earlier?.id ?? null;
   }
 
-  /** FEAT-025: the jobs of each batch, in order (one query for a whole list). */
+  /** FEAT-027: the jobs of each batch, in order (one query for a whole list). */
   private async batchJobs(trx: Transaction<DB>, ids: readonly string[]): Promise<BatchJobs> {
     const map: BatchJobs = new Map();
     if (ids.length === 0) return map;
@@ -1111,7 +1111,7 @@ export class ImportService extends ScopedRepository {
       };
     }
     const preview = row.dry_run > 0 && row.counts_json ? (row.counts_json as unknown as ImportPreview) : null;
-    // FEAT-025 (DR-164 g): what the file holds; configuration is reported, not imported.
+    // FEAT-027 (DR-178 g): what the file holds; configuration is reported, not imported.
     const categories = schema
       ? categoriesOf(
           schema.columns.map((column) => column.name),
@@ -1138,7 +1138,7 @@ export class ImportService extends ScopedRepository {
 
 /** States in which the mapping can be saved: after analysis, and again after a dry run (to correct it). */
 const MAPPABLE = new Set(['analyzed', 'mapped', 'validated']);
-/** FEAT-025: an import can be stopped until its commit starts. */
+/** FEAT-027: an import can be stopped until its commit starts. */
 const CANCELLABLE = new Set([
   'uploaded',
   'analyzing',
@@ -1203,7 +1203,7 @@ function notesOf(json: unknown): ImportNote[] {
   return parsed.success ? parsed.data : [];
 }
 
-/** FEAT-025: the document extraction — waiting for consent, consented, or what it found. */
+/** FEAT-027: the document extraction — waiting for consent, consented, or what it found. */
 function extractionOf(row: JobRow): ImportJobSummary['extraction'] {
   if (!row.extraction_json && !row.extraction_consent_at) return null;
   const stored = z
@@ -1219,7 +1219,7 @@ function extractionOf(row: JobRow): ImportJobSummary['extraction'] {
   };
 }
 
-/** FEAT-025: the learned template the analysis used, with how many of the file's columns it knew. */
+/** FEAT-027: the learned template the analysis used, with how many of the file's columns it knew. */
 function templateOf(row: JobRow): ImportJobSummary['template'] {
   if (!row.template_id || !row.template_match || row.template_version === null) return null;
   const schema = SourceSchema.safeParse(row.schema_json);
@@ -1233,7 +1233,7 @@ function templateOf(row: JobRow): ImportJobSummary['template'] {
   };
 }
 
-/** FEAT-025: the stored recognition, re-checked; below SOURCE_THRESHOLD the platform shows as unknown. */
+/** FEAT-027: the stored recognition, re-checked; below SOURCE_THRESHOLD the platform shows as unknown. */
 function sourceOf(json: unknown): ImportJobSummary['source'] {
   const parsed = AiSourceRecognition.safeParse(json);
   if (!parsed.success) return null;

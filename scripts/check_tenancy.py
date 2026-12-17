@@ -54,7 +54,7 @@ UNSCOPED_TABLES = {
     "role_permission": "permissions of a role; visible exactly when its role is (row-level security through role)",
     "platform_membership": ("Guestit roles have no organisation (block B06; DR-45); read-only for the application "
                             "until block B27"),
-    "platform_setting": ("Guestit-wide switches without an organisation (FEAT-025: the AI import kill switch); "
+    "platform_setting": ("Guestit-wide switches without an organisation (FEAT-027: the AI import kill switch); "
                          "no tenant or guest data; changed only by a platform_admin with step-up, never inserted "
                          "or deleted by the application"),
 }

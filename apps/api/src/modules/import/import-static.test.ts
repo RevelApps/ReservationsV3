@@ -31,7 +31,7 @@ const PURE = [
   'zip.ts',
   'errors.ts',
   'templates.ts',
-  // FEAT-025 part 4–5: the new readers and pure helpers.
+  // FEAT-027 part 4–5: the new readers and pure helpers.
   'formats.ts',
   'extraction.ts',
   'batch-link.ts',
@@ -63,7 +63,7 @@ describe('model output never reaches a query (acceptance 1, static)', () => {
     );
     expect(uses).toHaveLength(3);
     expect(uses[0]).toMatch(/let answer: unknown/);
-    // FEAT-025: a second argument, the usage meter (tokens only), may follow; the window shows 40 characters.
+    // FEAT-027: a second argument, the usage meter (tokens only), may follow; the window shows 40 characters.
     expect(uses[1]).toMatch(/answer = await deps\.ai\.propose\(request(\)|, )/);
     expect(uses[2]).toMatch(/validateProposal\(answer, names, document\.header\)/);
   });

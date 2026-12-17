@@ -19,7 +19,7 @@ const UPLOAD_TYPES = new Set([
   'text/xml',
   'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
   'application/vnd.ms-excel',
-  // FEAT-025 (DR-164 c, e): the declared type is only a label; the bytes decide.
+  // FEAT-027 (DR-178 c, e): the declared type is only a label; the bytes decide.
   'application/vnd.oasis.opendocument.spreadsheet',
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
   'application/msword',
@@ -35,7 +35,7 @@ const UPLOAD_TYPES = new Set([
   'application/x-zip-compressed',
 ]);
 
-/** FEAT-025: AI_IMPORT_MAX_FILE_SIZE_MB (1–200; default 50 MB, IMPORT_LIMITS.fileBytes). */
+/** FEAT-027: AI_IMPORT_MAX_FILE_SIZE_MB (1–200; default 50 MB, IMPORT_LIMITS.fileBytes). */
 export function importFileBytes(env: Record<string, string | undefined> = process.env): number {
   const raw = env.AI_IMPORT_MAX_FILE_SIZE_MB?.trim();
   if (!raw) return IMPORT_LIMITS.fileBytes;

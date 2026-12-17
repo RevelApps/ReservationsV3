@@ -11,7 +11,7 @@ import {
 } from './templates.ts';
 
 /**
- * The learned templates in the database (FEAT-025; DR-164 e, h). Every query
+ * The learned templates in the database (FEAT-027; DR-178 e, h). Every query
  * is filtered by the organisation as well as by row-level security; templates
  * never cross organisations. Builder queries only — no SQL from text.
  */
@@ -90,7 +90,7 @@ export type LearnOutcome =
   | { learned: true; templateId: string; version: number; replaced: string | null };
 
 /**
- * Learns the committed job's mapping in force as a template (FEAT-025 § 5):
+ * Learns the committed job's mapping in force as a template (FEAT-027 § 5):
  * column names, target fields and value mappings only. The same mapping again
  * changes nothing; a different mapping for the same structure retires the
  * active version and adds the next. Never fails the commit: a concurrent
@@ -192,7 +192,7 @@ function sameMapping(
 }
 
 /**
- * A rolled-back import unlearns its template (FEAT-025): the active version
+ * A rolled-back import unlearns its template (FEAT-027): the active version
  * it taught is retired, so a wrong mapping is not reused. Earlier versions
  * stay retired; the next commit learns again.
  */

@@ -1,4 +1,4 @@
-// FEAT-025 (DR-164 f): synthetic fixtures for every import format — made-up
+// FEAT-027 (DR-178 f): synthetic fixtures for every import format — made-up
 // people with example.test addresses, never real exports. Regenerate with
 //   node packages/backend/src/imports/fixtures/make-fixtures.mjs
 // The output is committed; the generator documents how each file was made.

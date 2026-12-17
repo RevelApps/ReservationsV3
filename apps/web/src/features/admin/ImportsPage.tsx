@@ -21,7 +21,7 @@ import {
 const PERIODS = [7, 30, 90, 365] as const;
 
 /**
- * Guestit Admin → AI import (FEAT-025 part 7; DR-164; ADR 0020): the AI
+ * Guestit Admin → AI import (FEAT-027 part 7; DR-178; ADR 0021): the AI
  * import kill switch, AI usage and estimated cost per organisation, the
  * latest failed imports and the learned templates. Counts, codes and
  * structure only — never a file name or a guest. import.execute on a Guestit

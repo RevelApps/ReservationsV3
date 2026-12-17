@@ -19,7 +19,7 @@ import {
   uploaded,
 } from './imports-setup';
 
-// FEAT-025 part 3 (DR-164 h): a learned template never crosses organisations —
+// FEAT-027 part 3 (DR-178 h): a learned template never crosses organisations —
 // not in the list, not by id, not in another organisation's analysis, not
 // through row-level security when the filter is missing.
 

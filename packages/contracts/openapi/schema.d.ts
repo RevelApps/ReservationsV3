@@ -3277,7 +3277,7 @@ export interface paths {
         /** The location’s latest 50 imports, newest first (import.execute). */
         get: operations["listImports"];
         put?: never;
-        /** Upload an export file (import.execute; AIMIG-001, IMPORT-001; FEAT-025): the raw bytes of a CSV, TSV, text, XLSX, XLS, ODS, JSON, XML, HTML, DOCX, SQL dump, PDF, image or ZIP file of at most 50 MB (AI_IMPORT_MAX_FILE_SIZE_MB), 100,000 rows and 200 columns per table. The format is detected from the content; an old Word .doc is refused (IMPORT_DOC). A ZIP file, a workbook with several sheets and a file with several tables become one job per part in a batch (`batch`); `batchId` adds a file to an earlier batch and `group=true` starts one. SQL is read as data only, never executed. The response is the first job. The same file as an earlier import is accepted and named in `sameFileAs`. */
+        /** Upload an export file (import.execute; AIMIG-001, IMPORT-001; FEAT-027): the raw bytes of a CSV, TSV, text, XLSX, XLS, ODS, JSON, XML, HTML, DOCX, SQL dump, PDF, image or ZIP file of at most 50 MB (AI_IMPORT_MAX_FILE_SIZE_MB), 100,000 rows and 200 columns per table. The format is detected from the content; an old Word .doc is refused (IMPORT_DOC). A ZIP file, a workbook with several sheets and a file with several tables become one job per part in a batch (`batch`); `batchId` adds a file to an earlier batch and `group=true` starts one. SQL is read as data only, never executed. The response is the first job. The same file as an earlier import is accepted and named in `sameFileAs`. */
         post: operations["uploadImport"];
         delete?: never;
         options?: never;
@@ -3292,7 +3292,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The organisation’s learned mapping templates, active first (import.execute; FEAT-025, DR-164 e, h): column names and target fields only. A template is learned when an import is committed and reused by the analysis of a file with the same columns. */
+        /** The organisation’s learned mapping templates, active first (import.execute; FEAT-027, DR-178 e, h): column names and target fields only. A template is learned when an import is committed and reused by the analysis of a file with the same columns. */
         get: operations["listImportTemplates"];
         put?: never;
         post?: never;
@@ -3311,7 +3311,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Retire a learned template so it is no longer reused (import.execute; FEAT-025). Audited; the template stays for the history. A later commit of the same structure learns it again. */
+        /** Retire a learned template so it is no longer reused (import.execute; FEAT-027). Audited; the template stays for the history. A later commit of the same structure learns it again. */
         post: operations["retireImportTemplate"];
         delete?: never;
         options?: never;
@@ -3362,7 +3362,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Allow this document (a PDF without a text table, a scan, a photo or prose) to be read by the AI layer — once, for this import only (import.execute; FEAT-025, DR-164 b). Its original content leaves Guestit unmasked; only while AI_IMPORT_DOCUMENTS is on and, in production, the provider is verified. The analysis runs again. */
+        /** Allow this document (a PDF without a text table, a scan, a photo or prose) to be read by the AI layer — once, for this import only (import.execute; FEAT-027, DR-178 b). Its original content leaves Guestit unmasked; only while AI_IMPORT_DOCUMENTS is on and, in production, the provider is verified. The analysis runs again. */
         post: operations["extractImport"];
         delete?: never;
         options?: never;
@@ -3377,7 +3377,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The services the import’s new reservations would take over their guest limit (import.execute; FEAT-025, DR-164 d): after a dry run, before the commit. Informational only — imported reservations are existing commitments and bypass capacity and pacing (DR-103 c); the same service classification and limit as every booking. */
+        /** The services the import’s new reservations would take over their guest limit (import.execute; FEAT-027, DR-178 d): after a dry run, before the commit. Informational only — imported reservations are existing commitments and bypass capacity and pacing (DR-103 c); the same service classification and limit as every booking. */
         get: operations["getImportOverbooking"];
         put?: never;
         post?: never;
@@ -3396,7 +3396,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Stop an import before its commit (import.execute; FEAT-025): nothing has been written; the import stays in the history as cancelled. A running analysis or dry run finishes without effect. */
+        /** Stop an import before its commit (import.execute; FEAT-027): nothing has been written; the import stays in the history as cancelled. A running analysis or dry run finishes without effect. */
         post: operations["cancelImport"];
         delete?: never;
         options?: never;
@@ -3788,7 +3788,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Imports, AI calls, tokens and the estimated cost per organisation over the last `days` (1–366, default 30), most expensive first, at most 500 (import.execute on a Guestit role; FEAT-025). Never content of a file. */
+        /** Imports, AI calls, tokens and the estimated cost per organisation over the last `days` (1–366, default 30), most expensive first, at most 500 (import.execute on a Guestit role; FEAT-027). Never content of a file. */
         get: operations["getAdminImportUsage"];
         put?: never;
         post?: never;
@@ -3805,7 +3805,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The latest 200 failed imports of every organisation: source type, failure code, AI outcome — no file name (import.execute on a Guestit role; FEAT-025). */
+        /** The latest 200 failed imports of every organisation: source type, failure code, AI outcome — no file name (import.execute on a Guestit role; FEAT-027). */
         get: operations["listAdminFailedImports"];
         put?: never;
         post?: never;
@@ -3822,7 +3822,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Learned mapping templates of every organisation — structure only: version, status, platform, column counts, uses (import.execute on a Guestit role; FEAT-025). */
+        /** Learned mapping templates of every organisation — structure only: version, status, platform, column counts, uses (import.execute on a Guestit role; FEAT-027). */
         get: operations["listAdminImportTemplates"];
         put?: never;
         post?: never;
@@ -3839,9 +3839,9 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The AI import switch (import.execute on a Guestit role; FEAT-025). */
+        /** The AI import switch (import.execute on a Guestit role; FEAT-027). */
         get: operations["getImportAiSetting"];
-        /** Turn the AI import off or on for every organisation (import.execute on a Guestit role, step-up; FEAT-025): off = no AI call for any import (mapping by hand, no document extraction), effective at the next analysis; it never turns on a provider the worker does not have. Version-checked, audited in the platform audit. */
+        /** Turn the AI import off or on for every organisation (import.execute on a Guestit role, step-up; FEAT-027): off = no AI call for any import (mapping by hand, no document extraction), effective at the next analysis; it never turns on a provider the worker does not have. Version-checked, audited in the platform audit. */
         put: operations["updateImportAiSetting"];
         post?: never;
         delete?: never;

@@ -107,7 +107,7 @@ describe('model', () => {
       convert: true,
       // Block B36: the SMS usage report.
       usage: true,
-      // FEAT-025 part 7: the AI import page.
+      // FEAT-027 part 7: the AI import page.
       imports: true,
     });
     const support = consoleRights(platformMe('support') as never);

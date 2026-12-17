@@ -15,7 +15,7 @@ import { FakeClock, startTestApp } from '../support/test-app';
 import { startTestDatabase, type TestDatabase } from '../support/test-database';
 import { fixture, fixtureAi, getJob, requestAnalysis, runAnalysis, uploaded } from '../imports/imports-setup';
 
-// FEAT-025 part 7: the AI import in the Guestit Admin console.
+// FEAT-027 part 7: the AI import in the Guestit Admin console.
 //   - usage and estimated cost per organisation, the latest failed imports, the learned templates;
 //   - only a platform_admin (import.execute on a Guestit role) sees them — support and restaurant staff do not;
 //   - nothing in them names a file or a guest;

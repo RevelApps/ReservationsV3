@@ -8,13 +8,13 @@ export class ImportFileError extends Error {
   }
 }
 
-/** The model declined the request (`stop_reason: refusal`, FEAT-025): the mapping stays manual. */
+/** The model declined the request (`stop_reason: refusal`, FEAT-027): the mapping stays manual. */
 export class AiRefusedError extends Error {
   override readonly name = 'AiRefusedError';
 }
 
 /**
- * FEAT-025 (DR-164 b): a document without a table — it can only be read by the
+ * FEAT-027 (DR-178 b): a document without a table — it can only be read by the
  * AI layer, with the person's consent. Not a failure of the file.
  */
 export class NeedsExtractionError extends Error {

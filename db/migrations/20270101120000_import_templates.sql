@@ -1,4 +1,4 @@
--- FEAT-025 part 3 (register DR-164 e, h): learning mapping templates.
+-- FEAT-027 part 3 (register DR-178 e, h): learning mapping templates.
 --
 --   import_template — an approved mapping for one file structure, learned
 --                     when an import is committed. Keyed by a fingerprint of
@@ -8,7 +8,7 @@
 --                     names, target fields and the value mappings of status
 --                     and language columns — no guest data (decision B12).
 --                     Private to the organisation: shared by its locations,
---                     never across organisations (DR-164 h).
+--                     never across organisations (DR-178 h).
 --   import_job      — which template the analysis used, and how well it fit;
 --                     ai_outcome 'template': the model was not needed.
 --   import_mapping  — origin 'template' for a column taken from a template.
@@ -56,7 +56,7 @@ CREATE TABLE import_template (
   CONSTRAINT import_template_platform_check CHECK (source_platform IS NULL OR length(source_platform) BETWEEN 1 AND 60)
 );
 COMMENT ON TABLE import_template IS
-  'FEAT-025: a learned, approved column mapping for one file structure — column names and target fields only, never guest data. Scope: organisation_id (shared by its locations).';
+  'FEAT-027: a learned, approved column mapping for one file structure — column names and target fields only, never guest data. Scope: organisation_id (shared by its locations).';
 -- One active version per structure.
 CREATE UNIQUE INDEX import_template_active_key ON import_template (organisation_id, fingerprint) WHERE status = 'active';
 CREATE INDEX import_template_organisation_idx ON import_template (organisation_id, status, updated_at DESC);

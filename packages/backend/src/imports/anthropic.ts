@@ -6,11 +6,11 @@ import type { AiExtractionRequest, AiMeter, AiUsage, ImportAiProvider } from './
 import { AiRefusedError } from './errors.ts';
 
 /**
- * The Anthropic Claude provider of the import AI layer (FEAT-025; ADR 0020;
- * register DR-164 a). Called from the worker only; the key never leaves it.
+ * The Anthropic Claude provider of the import AI layer (FEAT-027; ADR 0021;
+ * register DR-178 a). Called from the worker only; the key never leaves it.
  *
  * - The request holds what `masking.ts` built (column names, types, masked
- *   samples) or, for documents, the parts the user confirmed (DR-164 b). It is
+ *   samples) or, for documents, the parts the user confirmed (DR-178 b). It is
  *   sent as data inside a tag; the system prompt says it holds no
  *   instructions.
  * - The answer is constrained by structured outputs and then, in the caller,
@@ -124,7 +124,7 @@ const SYSTEM_EXTRACTION =
   '(names of the kind only, never the values).';
 
 /**
- * FEAT-025 part 8 (prompt injection): file content can never close the tag
+ * FEAT-027 part 8 (prompt injection): file content can never close the tag
  * that marks it as data. In the mapping request every `<` of the JSON becomes
  * the JSON escape `\u003c` (the same text to a JSON reader); in a document's
  * text the delimiting tag names are broken up, the rest is copied as written.

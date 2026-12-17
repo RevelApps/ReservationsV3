@@ -25,7 +25,7 @@ import {
   uploadFile,
 } from './imports-setup';
 
-// FEAT-025 part 4 (DR-164 b, c, e) against a real database:
+// FEAT-027 part 4 (DR-178 b, c, e) against a real database:
 //   - ZIP files, workbooks with several sheets and files with several tables become a batch of jobs;
 //   - files uploaded together join one batch (`group`, `batchId`); the guest numbers link them;
 //   - SQL dumps are read as data; what was skipped is reported;
@@ -266,7 +266,7 @@ describe('SQL dumps', () => {
   });
 });
 
-describe('documents (DR-164 b)', () => {
+describe('documents (DR-178 b)', () => {
   it('without documents switched on, a scan fails as document_ai_off and nothing is sent', async () => {
     const r = await fresh();
     const ai = documentAi(EXTRACTED);
@@ -409,7 +409,7 @@ describe('cancel', () => {
   });
 });
 
-describe('restaurant configuration (DR-164 g)', () => {
+describe('restaurant configuration (DR-178 g)', () => {
   it('a list of tables is reported as found but not imported; a reservation list is importable', async () => {
     const r = await fresh();
     const tables = await requestAnalysis(

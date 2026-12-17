@@ -20,7 +20,7 @@ export interface ConsoleRights {
   convert: boolean;
   /** Block B36: the SMS usage report for invoicing (trial.convert: the commercial permission; DR-100). */
   usage: boolean;
-  /** FEAT-025 part 7: the AI import usage, failures, templates and switch (import.execute on a Guestit role). */
+  /** FEAT-027 part 7: the AI import usage, failures, templates and switch (import.execute on a Guestit role). */
   imports: boolean;
 }
 

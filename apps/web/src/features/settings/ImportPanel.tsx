@@ -146,7 +146,7 @@ function UploadCard({ onAnalyzing }: { onAnalyzing: (id: string) => void }) {
   const submit = useSubmitKey();
   const [dragging, setDragging] = useState(false);
   const upload = useMutation({
-    // FEAT-025: several files at once are one upload (a batch); a ZIP file, a workbook's sheets and
+    // FEAT-027: several files at once are one upload (a batch); a ZIP file, a workbook's sheets and
     // a file's tables become parts too. Every part is analysed; the first one opens.
     mutationFn: async (files: File[]) => {
       const jobs: ImportJob[] = [];
@@ -366,7 +366,7 @@ function JobDetail({ id, onClose, onOpen }: { id: string; onClose: () => void; o
   );
 }
 
-/** FEAT-025: the recognised source system and the learned template the analysis used. */
+/** FEAT-027: the recognised source system and the learned template the analysis used. */
 function SourceAndTemplate({ job }: { job: ImportJob }) {
   const { t } = useTranslation();
   const { source, template } = job;

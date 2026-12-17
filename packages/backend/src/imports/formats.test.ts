@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { ImportFileError, NeedsExtractionError } from './errors.ts';
 import { detectUpload, expandZip, parseSql, partsOf, pdfTable, readDocument } from './formats.ts';
 
-// FEAT-025 part 4 (DR-164 c, e): the new readers with synthetic fixtures
+// FEAT-027 part 4 (DR-178 c, e): the new readers with synthetic fixtures
 // (fixtures/make-fixtures.mjs). Nothing is executed: SQL is data, HTML
 // scripts and spreadsheet formulas are text, ZIP paths cannot climb out.
 

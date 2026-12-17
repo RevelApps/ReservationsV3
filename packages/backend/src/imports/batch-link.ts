@@ -2,7 +2,7 @@ import type { TargetField } from '@guestit/contracts';
 import type { SourceDocument } from './source.ts';
 
 /**
- * Linking the files of one batch (FEAT-025; DR-164 c): a reservations file
+ * Linking the files of one batch (FEAT-027; DR-178 c): a reservations file
  * that names its guest only by a number (`reservation.guestRef` or
  * `guest.externalId`) gets the guest's details from another file of the same
  * upload that lists guests by that number (`guest.externalId`). The details

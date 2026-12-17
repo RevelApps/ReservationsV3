@@ -25,7 +25,7 @@ interface PlannedReservation {
 }
 
 /**
- * Capacity overbooking in the import preview (FEAT-025; DR-164 d). DR-103
+ * Capacity overbooking in the import preview (FEAT-027; DR-178 d). DR-103
  * stays: imported reservations are existing commitments and bypass capacity
  * and pacing — nothing here refuses or changes them. Before the commit the
  * person sees which services the import's new reservations would take over

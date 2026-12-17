@@ -1,7 +1,7 @@
 import type { Database } from '../database/database.ts';
 
 /**
- * The AI import kill switch (FEAT-025 part 7): a platform setting a Guestit
+ * The AI import kill switch (FEAT-027 part 7): a platform setting a Guestit
  * administrator turns off in the Admin console. Off = no AI call for any
  * import — the mapping is by hand and documents are not extracted — whatever
  * AI_PROVIDER says. Read before every analysis, so it takes effect at once.

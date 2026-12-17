@@ -15,7 +15,7 @@ import { ScopedRepository } from '../tenancy/scoped-repository';
 const LIST_LIMIT = 200;
 
 /**
- * Learned mapping templates (FEAT-025; DR-164 e, h): the organisation's list
+ * Learned mapping templates (FEAT-027; DR-178 e, h): the organisation's list
  * and retiring one. A template holds column names and target fields only.
  * Templates belong to the organisation and are shared by its locations; the
  * request's location only decides the permission (`import.execute`).

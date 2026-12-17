@@ -1,12 +1,12 @@
-# FEAT-025 — Universal AI-powered data import
+# FEAT-027 — Universal AI-powered data import
 
 Status: specified 2026-12-10 · approved by the product owner on 2026-12-10
 (request "Guestit – Universal AI-Powered Data Import Engine" and the six
-decisions given in chat the same day). Register DR-164.
+decisions given in chat the same day). Register DR-178.
 
 ## v2.0 decision update (2026-12-10)
 
-Approved by the product owner on 2026-12-10. Register DR-164 applies and
+Approved by the product owner on 2026-12-10. Register DR-178 applies and
 overrides the text below where they differ. In short: Anthropic Claude is the
 intended AI provider, built completely but off in production until DR-23 is
 verified (a); masking stays for structured files, original content of
@@ -40,7 +40,7 @@ and report. Claude interprets; the backend validates and writes (decision B12,
    may act for several. Supported: CSV, TSV, TXT, XLSX, XLS, ODS, JSON, XML,
    HTML, DOCX, PDF (text and scanned), PNG, JPEG, WebP and SQL dumps, and ZIP
    archives of these. Old binary Word (`.doc`) is refused with the advice to
-   save as `.docx` (DR-164 c). Every file is checked for type, size and
+   save as `.docx` (DR-178 c). Every file is checked for type, size and
    malware; a damaged, encrypted or unreadable file gets a clear message.
 2. **One upload is one batch.** Every file, every worksheet, every table in an
    HTML or Word file, every SQL table and every file in a ZIP becomes its own
@@ -63,7 +63,7 @@ and report. Claude interprets; the backend validates and writes (decision B12,
    a table with a header is treated as a structured file (masked). Only
    unstructured content, scans and images are sent to Claude as they are, and
    only after the user confirms it for this import and when the provider is
-   verified (DR-164 b). Claude returns records in Guestit's fields with the
+   verified (DR-178 b). Claude returns records in Guestit's fields with the
    page they came from; the backend validates them like any other row.
 7. **Results and review.** Detected source, number of files, guests and
    reservations, other data found, missing information, information that
@@ -71,7 +71,7 @@ and report. Claude interprets; the backend validates and writes (decision B12,
    change a mapping, ignore a column, map values, and see example rows as they
    will be imported.
 8. **Preview before writing.** Created, updated, skipped, duplicate and
-   invalid records, clashes and capacity overbooking (DR-164 d), unmapped
+   invalid records, clashes and capacity overbooking (DR-178 d), unmapped
    information, and the totals; the duplicate handling and the table-clash
    choice are chosen here. Nothing is written before the explicit commit.
 9. **Import and report.** Live progress; the result with created, updated,

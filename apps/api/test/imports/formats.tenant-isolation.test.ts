@@ -9,7 +9,7 @@ import { FakeClock, startTestApp } from '../support/test-app';
 import { startTestDatabase, type TestDatabase } from '../support/test-database';
 import { fixture } from './imports-setup';
 
-// FEAT-025 part 4: a batch stays in its location — another restaurant cannot add a file to it,
+// FEAT-027 part 4: a batch stays in its location — another restaurant cannot add a file to it,
 // see its jobs, consent to its extraction or cancel it; row-level security hides it without a filter.
 
 let tdb: TestDatabase;

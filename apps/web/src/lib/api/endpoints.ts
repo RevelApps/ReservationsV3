@@ -318,7 +318,7 @@ export const api = {
   createOrganisationFromExternal: (body: CreateOrganisationFromExternalRequest, keyed: Keyed = {}) =>
     apiRequest('POST', '/admin/organisations/from-external', { body, schema: CreatedAdminOrganisation, ...keyed }),
   adminPosConnections: () => apiRequest('GET', '/admin/pos-connections', { schema: AdminPosConnectionList }),
-  // FEAT-025 part 7: the AI import in the console.
+  // FEAT-027 part 7: the AI import in the console.
   adminImportUsage: (days: number) =>
     apiRequest('GET', `/admin/imports/usage?days=${days}`, { schema: AdminImportUsageList }),
   adminFailedImports: () => apiRequest('GET', '/admin/imports/failed', { schema: AdminFailedImportList }),
@@ -894,21 +894,21 @@ export const api = {
       file,
       ImportJob,
     ),
-  /** FEAT-025 (DR-164 b): the person allows this document to be read by the AI layer, once. */
+  /** FEAT-027 (DR-178 b): the person allows this document to be read by the AI layer, once. */
   extractImport: (scope: Scope, id: string, version: number, keyed: Keyed = {}) =>
     apiRequest('POST', at(scope, `/imports/${encodeURIComponent(id)}/extract`), {
       body: { version, consent: true },
       schema: ImportJob,
       ...keyed,
     }),
-  /** FEAT-025: stop an import before its commit. */
+  /** FEAT-027: stop an import before its commit. */
   cancelImport: (scope: Scope, id: string, version: number, keyed: Keyed = {}) =>
     apiRequest('POST', at(scope, `/imports/${encodeURIComponent(id)}/cancel`), {
       body: { version },
       schema: ImportJob,
       ...keyed,
     }),
-  /** FEAT-025 (DR-164 d): the services the import would take over their limit. */
+  /** FEAT-027 (DR-178 d): the services the import would take over their limit. */
   importOverbooking: (scope: Scope, id: string) =>
     apiRequest('GET', at(scope, `/imports/${encodeURIComponent(id)}/overbooking`), { schema: ImportOverbooking }),
   analyzeImport: (scope: Scope, id: string, version: number, keyed: Keyed = {}) =>

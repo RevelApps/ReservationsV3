@@ -417,7 +417,7 @@ describe('route scan (blocks B04–B16)', () => {
 
   it('console routes (blocks B27a, B27b, B28a, B34, B36) are platform routes under /admin; every write demands a step-up', async () => {
     const admin = (await routes()).filter((r) => r.route.includes(' /admin/'));
-    // FEAT-025 part 7 adds the five AI import routes.
+    // FEAT-027 part 7 adds the five AI import routes.
     expect(admin.length).toBe(23);
     for (const r of admin) {
       expect(r.rule, r.route).toMatchObject({ kind: 'permission', platform: true });
@@ -430,7 +430,7 @@ describe('route scan (blocks B04–B16)', () => {
     }
   });
 
-  it('the AI import console (FEAT-025) needs import.execute on a Guestit role; the switch needs step-up', async () => {
+  it('the AI import console (FEAT-027) needs import.execute on a Guestit role; the switch needs step-up', async () => {
     const byRoute = new Map((await routes()).map((r) => [r.route, r.rule]));
     for (const route of ['usage', 'failed', 'templates', 'settings']) {
       expect(byRoute.get(`GET /admin/imports/${route}`)).toEqual({

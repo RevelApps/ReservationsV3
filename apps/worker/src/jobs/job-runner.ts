@@ -104,9 +104,9 @@ export class JobRunner implements OnApplicationBootstrap, OnApplicationShutdown 
     const attachmentPurgeConfig = attachmentPurgeFromEnv(env);
     const externalConfig = externalDataFromEnv(env);
     const externalProvider = externalProviderFromEnv(env);
-    // FEAT-025 (ADR 0020; DR-164 a): off, `simulated` outside production, or Claude (production only once DR-23 is verified).
+    // FEAT-027 (ADR 0021; DR-178 a): off, `simulated` outside production, or Claude (production only once DR-23 is verified).
     const importAi = importAiProvider(importAiFromEnv(env), env);
-    // FEAT-025 (DR-164 b): documents go to the AI layer only with AI_IMPORT_DOCUMENTS and per-import consent.
+    // FEAT-027 (DR-178 b): documents go to the AI layer only with AI_IMPORT_DOCUMENTS and per-import consent.
     const importDocuments = documentsAllowedFromEnv(env, importAi);
     const importAiCost = (usage: AiUsage) => estimateCostMicros(usage, env);
     const sharedPhoneThreshold = sharedPhoneThresholdFromEnv(env);

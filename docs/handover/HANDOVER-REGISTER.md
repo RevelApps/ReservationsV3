@@ -85,7 +85,7 @@ never reused.
 | FEAT-022 | Confirmation e-mail designed independently of the widget (handover ID FEAT-012) | Messaging | **Approved** — product owner 2026-12-03 | handover-003 | implemented, pending review: e-mail design in the widget editor, Change and Cancel buttons, guest change flow (`feature/FEAT-022-confirmation-email`; DR-159); AC-5 manual mail-client check open |
 | FEAT-023 | Quick "New reservation" panel as in the prototype v48 | Reservations | **Approved** — product owner 2026-12-09 | after handover-003 | implemented, pending review: floating panel, name in parts, automatic table, guest suggestions (`feature/FEAT-023-prototype-parity`; DR-160) |
 | FEAT-024 | The whole staff app as in the prototype v48 | All staff screens | **Approved** — product owner 2026-12-09 | after handover-003 | in progress on `feature/FEAT-024-prototype-parity` (DR-161); status per package in the feature prompt |
-| FEAT-025 | Universal AI-powered data import | Import, Guestit Admin | **Approved** — product owner 2026-12-10 | after handover-003 | in progress on `feature/FEAT-025-ai-data-import` (DR-164) |
+| FEAT-027 | Universal AI-powered data import | Import, Guestit Admin | **Approved** — product owner 2026-12-10 | after handover-003 | in progress on `feature/FEAT-027-ai-data-import` (DR-178) |
 
 **Version 2.0.** Each FEAT document now starts with a *v2.0 decision update*
 that takes precedence over the rest of the document. Handover status moves to

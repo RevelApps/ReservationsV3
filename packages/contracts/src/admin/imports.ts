@@ -2,8 +2,8 @@ import { z } from 'zod';
 import { ImportAiOutcome, ImportFailure, ImportSourceType } from '../imports/imports.ts';
 
 /**
- * The AI import in the Guestit Admin console (FEAT-025 part 7; DR-164; ADR
- * 0020). Platform routes, import.execute on a platform grant (platform_admin):
+ * The AI import in the Guestit Admin console (FEAT-027 part 7; DR-178; ADR
+ * 0021). Platform routes, import.execute on a platform grant (platform_admin):
  *
  *   GET /admin/imports/usage?days        imports, AI calls, tokens and estimated cost per organisation
  *   GET /admin/imports/failed            the latest failed imports (codes, no file name)

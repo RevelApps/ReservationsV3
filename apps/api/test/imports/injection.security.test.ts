@@ -15,7 +15,7 @@ import { FakeClock, startTestApp } from '../support/test-app';
 import { startTestDatabase, type TestDatabase } from '../support/test-database';
 import { fixture, fixtureAi, getJob, requestAnalysis, runAnalysis, uploaded } from './imports-setup';
 
-// FEAT-025 part 8: prompt injection. A file is untrusted input and so is the
+// FEAT-027 part 8: prompt injection. A file is untrusted input and so is the
 // model's answer ("AI interprets, code writes"):
 //   - instructions hidden in a structured file never reach the model as
 //     anything but masked data — no email address, phone number or free text;
