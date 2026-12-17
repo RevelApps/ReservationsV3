@@ -29,13 +29,13 @@
     "@nestjs/cli": "12.0.11",
     "@nestjs/testing": "12.3.2",
     "@swc/core": "1.16.20",
-    "@testcontainers/postgresql": "12.2.1",
+    "@testcontainers/postgresql": "12.2.3",
     "@types/express": "5.0.6",
     "@types/node": "26.6.6",
     "@types/pg": "8.23.1",
     "@types/supertest": "7.2.1",
     "supertest": "7.3.1",
-    "testcontainers": "12.2.1",
+    "testcontainers": "12.2.3",
     "unplugin-swc": "2.0.0",
     "vitest": "5.0.5"
   }

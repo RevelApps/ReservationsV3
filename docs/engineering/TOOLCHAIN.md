@@ -37,11 +37,11 @@ effect.
 | Contracts | zod · @asteasolutions/zod-to-openapi · openapi-typescript · tsup | 4.6.7 · 9.1.0 · 7.13.0 · 9.0.0 |
 | Web | react, react-dom · react-router · @tanstack/react-query | 19.3.1 · 8.5.1 · 5.105.0 |
 | | i18next · react-i18next | 26.5.11 · 17.1.9 |
-| | vite · @vitejs/plugin-react | 8.3.5 · 6.1.2 |
+| | vite · @vitejs/plugin-react | 8.3.8 · 6.1.2 |
 | Tests | vitest · supertest · @playwright/test | 5.0.5 · 7.3.1 · 1.64.1 |
 | | @testing-library/react · @testing-library/jest-dom · jsdom | 16.3.3 · 7.0.1 · 30.1.3 |
 | | unplugin-swc · @swc/core (decorator metadata in tests) | 2.0.0 · 1.16.20 |
-| | testcontainers · @testcontainers/postgresql (image `postgres:16.15-alpine`) | 12.2.1 · 12.2.1 |
+| | testcontainers · @testcontainers/postgresql (image `postgres:16.15-alpine`) | 12.2.3 · 12.2.3 |
 | Lint and format | eslint · @eslint/js · typescript-eslint · eslint-plugin-react-hooks · globals | 10.13.0 · 10.0.1 · 8.72.1 · 7.1.1 · 17.13.0 |
 | | prettier | 3.9.10 |
 | Dev runner | concurrently | 10.0.6 |
@@ -57,8 +57,9 @@ override when eslint, @nestjs/cli, typescript-eslint and @sentry/node ask for
 ### `npm audit` findings, 2026-12-16
 
 `npm audit` on `880d497` reported 16 findings (1 critical, 11 high,
-4 moderate); `npm audit --omit=dev` reported 1 low. Now: no critical, high or
-low, 5 moderate in the development tree, 0 in the production tree.
+4 moderate); `npm audit --omit=dev` reported 1 low. On 2026-12-17 a new
+critical advisory for vite followed. Now: `npm audit` reports 0, with and
+without development dependencies.
 
 | Finding | Where it lives | Reachable here | Outcome |
 |---|---|---|---|
@@ -66,15 +67,15 @@ low, 5 moderate in the development tree, 0 in the production tree.
 | minimatch 11.0.3 (high): GHSA-cf2h-pxjq-68xw, GHSA-c859-jr93-m5j4, GHSA-hqmv-qgp3-jx75 | development only | no: the patterns come from our own configuration, never from a request | fixed: override 11.0.10 |
 | eslint, @eslint/config-array, @nestjs/cli, typescript-eslint and five @typescript-eslint packages (high) | development only | no advisory of their own; listed because they use minimatch | fixed by the override, versions unchanged |
 | minimatch 11.0.9 (low): GHSA-3924-r96c-gp9w | **production**: the api and worker images contain @sentry/node → @sentry/bundler-plugins → glob → minimatch | no: the files are in the image, but importing `@sentry/node` loads none of them; only its separate build-plugin entry points do, and we do not use those | fixed: override 11.0.10, one shared copy |
-| glob 10.5.0 (moderate): GHSA-3g3m-2fjr-6pw4, GHSA-c6wh-w8c3-cv3g; with archiver, archiver-utils, zip-stream and testcontainers | development only: testcontainers 12.2.1 → archiver 7 | no: Testcontainers calls archiver only to copy files, directories or text into or out of a container, which our tests never do, and archiver walks directories with `readdir-glob`, not with this `glob` | **open, accepted** (register DR-87) |
+| glob 10.5.0 (moderate): GHSA-3g3m-2fjr-6pw4, GHSA-c6wh-w8c3-cv3g; with archiver, archiver-utils, zip-stream and testcontainers | development only: testcontainers 12.2.1 → archiver 7 | no: Testcontainers calls archiver only to copy files, directories or text into or out of a container, which our tests never do, and archiver walks directories with `readdir-glob`, not with this `glob` | fixed: testcontainers and @testcontainers/postgresql 12.2.3, which no longer use archiver (exception below); register DR-87 can be closed |
+| vite 8.3.5 (critical, 2026-12-17): GHSA-p4f5-76q4-ffq7, remote code execution through a dev server exposed on the network | development only: `apps/web`; the web image serves the built files with nginx | no: the dev server listens on localhost, the end-to-end tests use `vite preview` | fixed: 8.3.8 (2026-11-11), the version the rest of the tree already used |
 
-**Open: testcontainers.** 12.2.3 drops archiver and with it all five moderate
-findings, but it was published on 2026-12-14 and the selection rule asks for
-14 days. From 2026-12-28, set `testcontainers` and
-`@testcontainers/postgresql` to 12.2.3 in `apps/api` and `apps/web`, then run
-a database test without `TEST_DATABASE_ADMIN_URL` so that it really starts a
-container. No `glob` override: the fixed glob is a newer major version that
-archiver-utils does not declare.
+**Exception to the selection rule (product owner, 2026-12-17).**
+testcontainers and @testcontainers/postgresql 12.2.3 were published on
+2026-12-14, three days before they were adopted, not 14. The change from 12.2.1
+was reviewed (`npm diff`): refactoring, archiver replaced by its own tar
+writer, and a Windows-only fix for credential helpers. No `glob` override was
+needed.
 
 ## Deviations from the Phase 0 proposal
 
