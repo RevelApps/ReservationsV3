@@ -25,8 +25,20 @@ the masked SMS test number is `+31******321` — the one masking rule `maskPhone
 test expected four. **Results:** verify green (web 691, api 446, backend 277, contracts 94, others 25 + 1);
 migration 22/22 (files one at a time), contract 70/70, tenant-isolation 136/136, security 261/261, concurrency
 50/50, integration 904 passed, 3 skipped; `attachments.storage` NOT RUN (needs Docker). E2E and `ci:local`
-NOT RUN. Still open before merge: the product owner's approval of the destructive down step of
-`20270101060000_marketing_sms.sql` and the open items of NEXT-DEVELOPER-HANDOVER § 5.
+NOT RUN in that run. **Product owner approval, 2026-12-17:** the destructive down step of
+`20270101060000_marketing_sms.sql` (it deletes SMS campaigns with their recipients and tokens) is approved
+("APPROVED", in the session). **`npm run ci:local` (3aa53e9, 2026-12-17):** docs-validate PASS, contract-diff
+PASS; pr-hygiene FAIL only because `PR_TITLE` was not set; build-lint-unit FAIL only on the npm engine check
+(this Mac has npm 10.9.2, the project asks ≥ 11.6.0; `npm run verify` is green); migrations FAIL — the
+generated Kysely types differed from the schema in comments and order only, now regenerated and committed;
+security-scan FAIL — `npm audit` reports 17 vulnerabilities (2 critical, 11 high), **the same 17 on `main`
+880d497**, none added by this branch; images NOT RUN (no Docker). Inside test:all: the four older migration
+tests and one assignments race timed out under the load of all suites at once (they pass run on their own:
+migration 22/22, concurrency 50/50); e2e: 6 screen-audit failures that **fail identically on `main`**
+(`/messages` table on phones, `/book` and `/login` not full width on wide screens — pre-existing, logged, not
+fixed here), the reports test matched the new "Bonnen per vestiging" table as well (substring match; now
+`exact: true`, passes 3/3), and the keyboard sign-in test failed once under load (passes on its own; nothing
+in this branch touches the day navigation). Still open: the items of NEXT-DEVELOPER-HANDOVER § 5.
 
 **FEAT-026 P3 automations and CM.com callbacks, 2026-12-12 (`feature/FEAT-026-marketing`):** committed,
 not merged. Marketing → **Automatisch**: per location a **win-back** message (no visit for N days, default 120)

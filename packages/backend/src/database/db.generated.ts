@@ -207,6 +207,9 @@ export interface ConsentEvent {
   granted: boolean;
   guest_id: string;
   id: Generated<string>;
+  /**
+   * marketing = marketing e-mail; sms = every SMS (STOP reply, staff); marketing_sms = marketing SMS only (the SMS opt-out link, DR-176).
+   */
   kind: string;
   occurred_at: Timestamp;
   organisation_id: string;
@@ -399,6 +402,9 @@ export interface GiftCard {
   public_token_hash: Buffer;
   public_token_sealed: string;
   recipient_name: string | null;
+  /**
+   * FEAT-025: the expires_on a reminder was sent for; a system field, not versioned.
+   */
   reminded_for: Timestamp | null;
   shared: Generated<boolean>;
   status: Generated<string>;
@@ -471,6 +477,9 @@ export interface GiftCardProduct {
    * FEAT-025: a widget image of the product's own location shown on the voucher; never on a shared product (DR-171 e).
    */
   design_image_id: string | null;
+  /**
+   * FEAT-025: send the buyer a reminder 30 days before the card's last day (default on).
+   */
   expiry_reminder: Generated<boolean>;
   guests: number | null;
   id: Generated<string>;
@@ -489,6 +498,9 @@ export interface GiftCardProduct {
   organisation_id: string;
   position: Generated<number>;
   price_cents: number | null;
+  /**
+   * FEAT-025: the reservation type a package is booked with through the widget; a location's own package only.
+   */
   reservation_type_id: string | null;
   updated_at: Generated<Timestamp>;
   validity_months: number;
@@ -511,7 +523,13 @@ export interface GiftCardShop {
   enabled: Generated<boolean>;
   location_id: string;
   organisation_id: string;
+  /**
+   * FEAT-025 (DR-171 j): the location's own PAY. sales location (SL-1234-5678), set by a Guestit Admin only; NULL = the platform default (PAYNL_SERVICE_ID).
+   */
   paynl_service_id: string | null;
+  /**
+   * FEAT-025 (DR-174 e): the location's own text after the generated gift card terms; NULL = none.
+   */
   terms_extra: string | null;
   updated_at: Timestamp;
   updated_by: string | null;
@@ -1209,6 +1227,9 @@ export interface Notification {
    */
   enqueued_at: Timestamp | null;
   error_code: string | null;
+  /**
+   * FEAT-025: the gift card of a voucher e-mail (template gift_card_voucher); the code is opened from gift_card.code_sealed when it is sent, never stored here (DR-168).
+   */
   gift_card_id: string | null;
   id: Generated<string>;
   language: string;
@@ -1690,19 +1711,6 @@ export interface ReservationAttachment {
   uploaded_by: string | null;
 }
 
-export interface ReservationGiftCard {
-  created_at: Timestamp;
-  entry_id: string | null;
-  gift_card_id: string;
-  id: Generated<string>;
-  kind: string;
-  location_id: string;
-  organisation_id: string;
-  reservation_id: string;
-  status: string;
-  updated_at: Timestamp;
-}
-
 export interface ReservationExperience {
   booked_date: Timestamp;
   booked_time: string;
@@ -1726,6 +1734,19 @@ export interface ReservationExperience {
    * active, or dropped: staff decided after a move that the reward does not survive (FEAT-007 O2); a dropped agreement holds no cap place and cannot be redeemed.
    */
   status: Generated<string>;
+}
+
+export interface ReservationGiftCard {
+  created_at: Timestamp;
+  entry_id: string | null;
+  gift_card_id: string;
+  id: Generated<string>;
+  kind: string;
+  location_id: string;
+  organisation_id: string;
+  reservation_id: string;
+  status: string;
+  updated_at: Timestamp;
 }
 
 export interface ReservationInvoiceDetails {
