@@ -2415,6 +2415,7 @@
       "formats": "CSV, Excel (.xlsx, .xls), OpenDocument, JSON, XML, HTML, Word (.docx), SQL, PDF, foto’s of ZIP, tot {mb} MB. Meerdere bestanden tegelijk vormen één upload.",
       "choose": "Kies exportbestanden of sleep ze hierheen",
       "uploading": "Uploaden en analyseren…",
+      "noFolder": "Sleep bestanden, geen map.",
       "history": "Eerdere imports",
       "empty": "Nog geen imports.",
       "noName": "Bestand zonder naam",

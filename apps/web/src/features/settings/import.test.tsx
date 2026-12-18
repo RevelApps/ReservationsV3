@@ -1,5 +1,5 @@
 import type { ImportJob, MappingEntry, SourceSchema } from '@guestit/contracts';
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { createEvent, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { error, fakeApi, type Handler, LOC_A, location, me, ok, ORG, renderApp } from '../../test/harness';
 import { ALL_PERMISSIONS } from '../../test/reservation-fixtures';
@@ -337,5 +337,57 @@ describe('data import (block B23; AIMIG-001..004)', () => {
     expect(within(detail).getByRole('alert')).toHaveTextContent('om veiligheidsredenen niet gelezen');
     expect(within(detail).getByText(/eerder geüpload/)).toBeVisible();
     expect(within(detail).queryByRole('button', { name: 'Koppeling opslaan' })).toBeNull();
+  });
+});
+
+describe('dropping a file on the upload box', () => {
+  const drop = (target: Element, files: File[], extra: Record<string, unknown> = {}) => {
+    const event = createEvent.drop(target, { dataTransfer: { files, types: ['Files'], ...extra } });
+    fireEvent(target, event);
+    return event;
+  };
+  const box = () => screen.getByTestId('import-drop');
+  const uploaded = (api: ReturnType<typeof setup>) => api.calls.filter((c) => c.key === `POST ${BASE}/imports`);
+
+  it('uploads a dropped file the same way as a chosen one', async () => {
+    const api = setup({
+      [`POST ${BASE}/imports`]: () => ok(job({ status: 'uploaded', version: 0, schema: null, mapping: null })),
+      [`POST ${BASE}/imports/${JOB}/analyze`]: () =>
+        ok(job({ status: 'analyzing', version: 1, schema: null, mapping: null })),
+    });
+    await open();
+    fireEvent.dragOver(box(), { dataTransfer: { files: [], types: ['Files'] } });
+    expect(box()).toHaveClass('drag');
+    const file = new File(['Datum;Personen\n14-03-2026;4\n'], 'export.csv', { type: 'text/csv' });
+    expect(drop(box(), [file]).defaultPrevented).toBe(true);
+    await waitFor(() => expect(uploaded(api)).toHaveLength(1));
+    expect(uploaded(api)[0]!.body).toBe(file);
+    expect(box()).not.toHaveClass('drag');
+    // Clicking the box still opens the file chooser: the label stays tied to the input.
+    expect(box()).toHaveAttribute('for', screen.getByTestId('import-file').id);
+  });
+
+  it('refuses a folder and says to drop files', async () => {
+    const api = setup();
+    await open();
+    drop(box(), [new File([''], 'map')], { items: [{ webkitGetAsEntry: () => ({ isDirectory: true }) }] });
+    expect(await screen.findByText('Sleep bestanden, geen map.')).toBeVisible();
+    expect(uploaded(api)).toHaveLength(0);
+  });
+
+  it('keeps a file dropped beside the box from opening in the tab, only while the screen is open', async () => {
+    setup();
+    const { router } = renderApp(`/l/${LOC_A}/settings/import`);
+    await screen.findByRole('heading', { name: 'Gegevens importeren', level: 1 });
+    const file = new File(['a'], 'a.csv', { type: 'text/csv' });
+    expect(drop(document.body, [file]).defaultPrevented).toBe(true);
+    const over = createEvent.dragOver(document.body, { dataTransfer: { files: [], types: ['Files'] } });
+    fireEvent(document.body, over);
+    expect(over.defaultPrevented).toBe(true);
+    // A drag that holds no file (text) is left alone.
+    expect(drop(document.body, [], { types: ['text/plain'] }).defaultPrevented).toBe(false);
+    await router.navigate(`/l/${LOC_A}/settings/general`);
+    await waitFor(() => expect(screen.queryByRole('heading', { name: 'Gegevens importeren' })).toBeNull());
+    expect(drop(document.body, [file]).defaultPrevented).toBe(false);
   });
 });
