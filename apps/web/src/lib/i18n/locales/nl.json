@@ -3765,7 +3765,11 @@
       "d2": "2. Account",
       "d2Sub": "Sluiten wist alles onherroepelijk. Exporteer eerst.",
       "close": "Account sluiten",
-      "closeContact": "Neem contact op met Guestit om je account te sluiten."
+      "closeContact": "Neem contact op met Guestit om je account te sluiten.",
+      "guestHours": "Openingstijden voor gasten",
+      "guestHoursSub": "Op de reserveringspagina; wanneer je kunt boeken blijft bij de diensten.",
+      "sumGuestHours": "{count} van 7 dagen open",
+      "sumGuestHoursNone": "Niet getoond"
     },
     "widgetOverview": {
       "title": "Boekingswidget",
@@ -4207,6 +4211,19 @@
         "right": "Rechtsonder",
         "left": "Linksonder"
       }
+    },
+    "openingHours": {
+      "hint": "Gasten zien deze tijden op de reserveringspagina en op de pagina van hun reservering. Ze zijn alleen informatie: wanneer gasten kunnen boeken bepalen de diensten en sluitingsdagen, nooit deze tijden. Meerdere blokken per dag mogen; een blok mag over middernacht lopen.",
+      "closed": "Gesloten",
+      "opens": "{day}: open vanaf",
+      "closes": "{day}: sluit om",
+      "nextDay": "volgende dag",
+      "overlap": "Overlapt een ander blok",
+      "remove": "{day} vanaf {opens} verwijderen",
+      "add": "Blok toevoegen op {day}",
+      "addShort": "Toevoegen",
+      "save": "Openingstijden opslaan",
+      "discard": "Wijzigingen weggooien"
     }
   },
   "notify": {
@@ -4716,6 +4733,13 @@
         "confirmBody": "Geen nieuws en aanbiedingen per sms meer van {restaurant}? Bevestig hieronder.",
         "bookings": "Sms'jes over je eigen reserveringen blijven komen."
       }
+    },
+    "info": {
+      "openingHours": "Openingstijden",
+      "closed": "Gesloten",
+      "block": "{opens}–{closes}",
+      "blockNextDay": "{opens}–{closes} (volgende dag)",
+      "hoursNote": "De tijden om te reserveren kunnen afwijken van de openingstijden."
     }
   },
   "admin": {

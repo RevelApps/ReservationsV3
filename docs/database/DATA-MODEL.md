@@ -178,6 +178,13 @@ public routes have no tenant context.
 true, the public booking page and the guest's reservation page answer no
 phone; staff screens keep the number.
 
+*DR-191 (2):* `location_opening_hours` (`organisation_id`, `location_id`,
+`weekday` ISO 1–7, `opens`, `closes` as `time` in the location's zone,
+`closes_next_day`; key `(location_id, weekday, opens)`) — the opening hours
+shown to guests, several blocks a day, a block may run past midnight. Display
+only: availability never reads them; closing days stay in `service_exception`.
+The application replaces a location's blocks at once and refuses overlaps.
+
 ### User
 Purpose: a person (staff, HQ, Guestit Admin). Global, not tenant-bound.
 Fields: `id`, `email` (citext, unique), `email_verified_at`, `name`, `locale`

@@ -980,6 +980,16 @@ export interface LocationMenuView {
   views: Generated<number>;
 }
 
+export interface LocationOpeningHours {
+  closes: string;
+  closes_next_day: boolean;
+  created_at: Generated<Timestamp>;
+  location_id: string;
+  opens: string;
+  organisation_id: string;
+  weekday: number;
+}
+
 export interface LocationOptimizerConfig {
   created_at: Generated<Timestamp>;
   cutoff_minutes: number | null;
@@ -2362,6 +2372,7 @@ export interface DB {
   location_capacity_settings: LocationCapacitySettings;
   location_menu: LocationMenu;
   location_menu_view: LocationMenuView;
+  location_opening_hours: LocationOpeningHours;
   location_optimizer_config: LocationOptimizerConfig;
   location_reservation_settings: LocationReservationSettings;
   location_service_settings: LocationServiceSettings;

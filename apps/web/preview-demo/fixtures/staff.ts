@@ -74,6 +74,7 @@ function location(id: string, name: string, slug: string, town: string, line: st
     email: `${town.toLowerCase()}@degoudenlepel.example`,
     defaultLanguage: 'nl',
     hidePhoneInGuestMessages: false,
+    openingHours: [],
     vatNumber: null,
     cocNumber: null,
     externallyOwned: false,

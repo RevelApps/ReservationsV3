@@ -16,6 +16,7 @@ const location = {
   town: 'Utrecht',
   phone: '030 123 4567',
   timeZone: 'Europe/Amsterdam',
+  openingHours: [],
   today: TODAY,
   onlineMaxParty: 8,
   groupRequestsEnabled: true,

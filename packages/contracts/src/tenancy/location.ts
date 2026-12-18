@@ -52,6 +52,76 @@ export const Address = z.strictObject({
 });
 export type Address = z.infer<typeof Address>;
 
+/** A wall-clock time in the location's zone, `HH:MM` (00:00–23:59). */
+const ClockTime = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'time: HH:MM between 00:00 and 23:59');
+
+const MINUTES_PER_DAY = 24 * 60;
+const minutesOf = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
+
+/**
+ * DR-191 (2): one block of opening hours, shown to guests only. Opening hours
+ * never allow or refuse a booking — availability comes from the services
+ * alone. A block starts on `weekday` (ISO: 1 = Monday … 7 = Sunday, as a
+ * service) at `opens`; it runs past midnight exactly when `closes` is at or
+ * before `opens`, and then `closesNextDay` is true (00:00–00:00 next day is a
+ * whole day). Several blocks per day are allowed.
+ */
+export const OpeningHoursBlock = z
+  .strictObject({
+    weekday: z.int().min(1).max(7),
+    opens: ClockTime,
+    closes: ClockTime,
+    closesNextDay: z.boolean(),
+  })
+  .refine((block) => block.closesNextDay === block.closes <= block.opens, {
+    message: 'OPENING_HOURS_NEXT_DAY',
+    path: ['closesNextDay'],
+  });
+export type OpeningHoursBlock = z.infer<typeof OpeningHoursBlock>;
+
+/**
+ * The blocks of a week that overlap an earlier one, by index (empty = none).
+ * Blocks are laid out on the week, so a block running past midnight also
+ * collides with the next day's early block (and Sunday night with Monday).
+ * Touching blocks (one closes when the next opens) do not overlap.
+ */
+export function overlappingOpeningHours(blocks: readonly OpeningHoursBlock[]): number[] {
+  const WEEK = 7 * MINUTES_PER_DAY;
+  const spans = blocks
+    .map((block, index) => {
+      const start = (block.weekday - 1) * MINUTES_PER_DAY + minutesOf(block.opens);
+      const length = minutesOf(block.closes) - minutesOf(block.opens) + (block.closesNextDay ? MINUTES_PER_DAY : 0);
+      return { index, start, end: start + length };
+    })
+    .sort((a, b) => a.start - b.start || a.index - b.index);
+  const found = new Set<number>();
+  for (let i = 1; i < spans.length; i += 1) {
+    const latestEnd = Math.max(...spans.slice(0, i).map((span) => span.end));
+    if (spans[i]!.start < latestEnd) found.add(spans[i]!.index);
+  }
+  // Sunday night runs into Monday morning.
+  const last = spans.length > 0 ? Math.max(...spans.map((span) => span.end)) : 0;
+  for (const span of spans) if (last > WEEK && span.start < last - WEEK) found.add(span.index);
+  return [...found].sort((a, b) => a - b);
+}
+
+/** DR-191 (2): the week's opening hours, at most five blocks a day, none overlapping another. */
+export const OpeningHours = z
+  .array(OpeningHoursBlock)
+  .max(35)
+  .superRefine((blocks, context) => {
+    for (const index of overlappingOpeningHours(blocks)) {
+      context.addIssue({ code: 'custom', message: 'OPENING_HOURS_OVERLAP', path: [index] });
+    }
+    for (let weekday = 1; weekday <= 7; weekday += 1) {
+      if (blocks.filter((block) => block.weekday === weekday).length > 5) {
+        context.addIssue({ code: 'custom', message: 'OPENING_HOURS_TOO_MANY', path: [] });
+        return;
+      }
+    }
+  });
+export type OpeningHours = z.infer<typeof OpeningHours>;
+
 const LocationFields = {
   name: trimmed(200),
   slug: Slug,
@@ -68,6 +138,12 @@ const LocationFields = {
    * Off when left out on create, unchanged when left out on update.
    */
   hidePhoneInGuestMessages: z.boolean().optional(),
+  /**
+   * DR-191 (2): the opening hours shown to guests, the whole week at once
+   * (replaces what is stored). None when left out on create, unchanged when
+   * left out on update.
+   */
+  openingHours: OpeningHours.optional(),
 };
 
 /** POST body. Strict: an organisationId, id or version in the body is refused. */
@@ -99,6 +175,8 @@ export const Location = z.object({
   defaultLanguage: Locale,
   /** DR-191 (1): guests never see `phone` while this is true. */
   hidePhoneInGuestMessages: z.boolean(),
+  /** DR-191 (2): shown to guests only, ordered by weekday and opening time; empty = none entered. */
+  openingHours: z.array(OpeningHoursBlock),
   /** Filled only by the import from the third-party system (block B34; DR-98 b); read-only. */
   vatNumber: z.string().nullable(),
   cocNumber: z.string().nullable(),

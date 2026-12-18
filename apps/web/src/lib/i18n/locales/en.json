@@ -3765,7 +3765,11 @@
       "d2": "2. Account",
       "d2Sub": "Closing erases everything for good. Export first.",
       "close": "Close account",
-      "closeContact": "Contact Guestit to close your account."
+      "closeContact": "Contact Guestit to close your account.",
+      "guestHours": "Opening hours for guests",
+      "guestHoursSub": "Shown on the booking page; booking times stay with the services.",
+      "sumGuestHours": "Open {count} of 7 days",
+      "sumGuestHoursNone": "Not shown"
     },
     "widgetOverview": {
       "title": "Booking widget",
@@ -4207,6 +4211,19 @@
         "right": "Bottom right",
         "left": "Bottom left"
       }
+    },
+    "openingHours": {
+      "hint": "Guests see these hours on the booking page and on the page of their reservation. They are information only: when guests can book is set by the services and closing days, never here. Several blocks per day are allowed; a block may run past midnight.",
+      "closed": "Closed",
+      "opens": "{day}: opens",
+      "closes": "{day}: closes",
+      "nextDay": "next day",
+      "overlap": "Overlaps another block",
+      "remove": "Remove {day} from {opens}",
+      "add": "Add a block on {day}",
+      "addShort": "Add",
+      "save": "Save opening hours",
+      "discard": "Discard changes"
     }
   },
   "notify": {
@@ -4716,6 +4733,13 @@
         "confirmBody": "No longer want news and offers by text message from {restaurant}? Confirm below.",
         "bookings": "Text messages about your own reservations keep coming."
       }
+    },
+    "info": {
+      "openingHours": "Opening hours",
+      "closed": "Closed",
+      "block": "{opens}–{closes}",
+      "blockNextDay": "{opens}–{closes} (next day)",
+      "hoursNote": "Booking times may differ from the opening hours."
     }
   },
   "admin": {

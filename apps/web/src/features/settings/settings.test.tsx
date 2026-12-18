@@ -839,7 +839,8 @@ describe('general and reservation rules as parts (FEAT-024 P8)', () => {
     setup({ [`GET ${BASE}`]: () => ok(location(LOC_A, 'Noord Utrecht')) });
     const { router } = renderApp(`/l/${LOC_A}/settings/general?part=wait`);
     const list = await screen.findByRole('table', { name: 'Algemeen' });
-    expect(within(list).getAllByRole('row')).toHaveLength(1 + 9);
+    // Nine parts, and since DR-191 (2) the opening hours shown to guests.
+    expect(within(list).getAllByRole('row')).toHaveLength(1 + 10);
     expect(within(list).getByText('sloten van 15 min · max 8 gasten')).toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'Wachtlijst' })).toBeInTheDocument();
     fireEvent.click(within(list).getByRole('button', { name: 'Boekingen' }));
@@ -1800,6 +1801,48 @@ describe('restaurant details: what guests see (DR-191)', () => {
     renderApp(`/l/${LOC_A}/settings/general`);
     expect(await screen.findByLabelText(/^Telefoon/)).toBeDisabled();
     expect(screen.getByRole('switch', { name: 'Verberg het telefoonnummer voor gasten' })).toBeEnabled();
+  });
+
+  it('opening hours for guests: blocks per day, past midnight allowed, an overlap blocks saving (DR-191 (2))', async () => {
+    const plain = location(LOC_A, 'Noord Utrecht');
+    const api = setup({
+      [`GET ${BASE}`]: () => ok(plain),
+      [`PUT ${BASE}`]: (body) => ok({ ...plain, ...(body as object), version: 2 }),
+    });
+    renderApp(`/l/${LOC_A}/settings/general?part=guestHours`);
+    await screen.findByTestId('opening-hours-editor');
+    expect(screen.getAllByText('Gesloten')).toHaveLength(7);
+    const day = 'vrijdag';
+    fireEvent.click(screen.getByRole('button', { name: new RegExp(`^Blok toevoegen op ${day}$`, 'i') }));
+    fireEvent.change(screen.getByRole('combobox', { name: new RegExp(`${day}: open vanaf`, 'i') }), {
+      target: { value: '18:00' },
+    });
+    fireEvent.change(screen.getByRole('combobox', { name: new RegExp(`${day}: sluit om`, 'i') }), {
+      target: { value: '23:00' },
+    });
+    // A second block, from 22:00 past midnight: it overlaps the first, so saving waits.
+    fireEvent.click(screen.getByRole('button', { name: new RegExp(`^Blok toevoegen op ${day}$`, 'i') }));
+    const opens = screen.getAllByRole('combobox', { name: new RegExp(`${day}: open vanaf`, 'i') });
+    const closes = screen.getAllByRole('combobox', { name: new RegExp(`${day}: sluit om`, 'i') });
+    fireEvent.change(opens[1]!, { target: { value: '22:00' } });
+    fireEvent.change(closes[1]!, { target: { value: '03:00' } });
+    expect(screen.getByText('Overlapt een ander blok')).toBeInTheDocument();
+    expect(screen.getByText('volgende dag')).toBeInTheDocument();
+    const saveButton = screen.getByRole('button', { name: 'Openingstijden opslaan' });
+    expect(saveButton).toBeDisabled();
+    fireEvent.change(screen.getAllByRole('combobox', { name: new RegExp(`${day}: open vanaf`, 'i') })[1]!, {
+      target: { value: '23:00' },
+    });
+    expect(screen.queryByText('Overlapt een ander blok')).not.toBeInTheDocument();
+    fireEvent.click(saveButton);
+    await waitFor(() => expect(api.count(`PUT ${BASE}`)).toBe(1));
+    expect(api.calls.find((c) => c.key === `PUT ${BASE}`)!.body).toMatchObject({
+      openingHours: [
+        { weekday: 5, opens: '18:00', closes: '23:00', closesNextDay: false },
+        { weekday: 5, opens: '23:00', closes: '03:00', closesNextDay: true },
+      ],
+      version: 1,
+    });
   });
 });
 

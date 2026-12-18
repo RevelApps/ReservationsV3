@@ -168,6 +168,7 @@ const location = {
   email: null,
   defaultLanguage: 'nl',
   hidePhoneInGuestMessages: false,
+  openingHours: [],
   vatNumber: null,
   cocNumber: null,
   externallyOwned: false,

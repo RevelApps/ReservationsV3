@@ -10,6 +10,7 @@ import { uiLocale } from '../../lib/session/browser-memory';
 import { LoadingState } from '../../ui/States';
 import { publicApi } from '../public-booking/api';
 import { AgreedExperience } from '../public-booking/ExperienceCard';
+import { LocationInfo } from '../public-booking/LocationInfo';
 import { PublicShell } from '../public-booking/PublicShell';
 import { ManageChange } from './ManageChange';
 
@@ -79,6 +80,7 @@ export function ManagePage() {
         onChanged={(next) => queryClient.setQueryData(['pub', 'manage', token], next)}
         onStale={() => void view.refetch()}
       />
+      <LocationInfo openingHours={view.data.location.openingHours} />
     </PublicShell>
   );
 }

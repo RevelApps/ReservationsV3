@@ -10,6 +10,7 @@ import { dbmate, startTestDatabase, withServerLock, type TestDatabase } from '..
 
 const MIGRATIONS = readdirSync(resolve(__dirname, '../../../../db/migrations')).filter((f) => f.endsWith('.sql'));
 const HIDE_PHONE = '20270103000000_location_hide_phone.sql';
+const OPENING_HOURS = '20270103010000_location_opening_hours.sql';
 /** How many migrations to step back so that `name` is the last one undone. */
 const stepsTo = (name: string) => MIGRATIONS.filter((f) => f >= name).length;
 const back = (url: string, steps: number) => {
@@ -70,5 +71,34 @@ describe('DR-191 migrations', () => {
       dbmate(db.migrationUrl, 'up');
     });
     expect(await columns('location')).toContain('hide_phone_in_guest_messages');
+  }, 120_000);
+
+  it('(2) opening hours: the table checks its rows; down drops it with rows in place, up brings it back', async () => {
+    expect(MIGRATIONS).toContain(OPENING_HOURS);
+    const organisation = (
+      await client.query<{ id: string }>('SELECT organisation_id AS id FROM location WHERE id = $1', [location])
+    ).rows[0]!.id;
+    const insert = (weekday: number, opens: string, closes: string, nextDay: boolean) =>
+      client.query(
+        `INSERT INTO location_opening_hours (organisation_id, location_id, weekday, opens, closes, closes_next_day)
+         VALUES ($1, $2, $3, $4, $5, $6)`,
+        [organisation, location, weekday, opens, closes, nextDay],
+      );
+    await insert(5, '18:00', '23:00', false);
+    // A second block on the same day, past midnight (separate night events).
+    await insert(5, '23:00', '03:00', true);
+    await expect(insert(1, '22:00', '02:00', false)).rejects.toThrow(/location_opening_hours/);
+    await expect(insert(8, '12:00', '13:00', false)).rejects.toThrow(/location_opening_hours/);
+    await expect(insert(1, '12:00:30', '13:00', false)).rejects.toThrow(/location_opening_hours/);
+    await withServerLock(async () => {
+      back(db.migrationUrl, stepsTo(OPENING_HOURS));
+    });
+    expect(await columns('location_opening_hours')).toEqual([]);
+    const kept = await client.query<{ n: number }>('SELECT count(*)::int AS n FROM location WHERE id = $1', [location]);
+    expect(kept.rows).toEqual([{ n: 1 }]);
+    await withServerLock(async () => {
+      dbmate(db.migrationUrl, 'up');
+    });
+    expect(await columns('location_opening_hours')).toContain('closes_next_day');
   }, 120_000);
 });

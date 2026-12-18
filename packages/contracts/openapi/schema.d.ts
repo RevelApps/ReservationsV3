@@ -5292,6 +5292,12 @@ export interface components {
             /** @enum {string} */
             defaultLanguage: "nl" | "en" | "de" | "fr";
             hidePhoneInGuestMessages: boolean;
+            openingHours: {
+                weekday: number;
+                opens: string;
+                closes: string;
+                closesNextDay: boolean;
+            }[];
             vatNumber: string | null;
             cocNumber: string | null;
             externallyOwned: boolean;
@@ -5323,6 +5329,12 @@ export interface components {
                 /** @enum {string} */
                 defaultLanguage: "nl" | "en" | "de" | "fr";
                 hidePhoneInGuestMessages: boolean;
+                openingHours: {
+                    weekday: number;
+                    opens: string;
+                    closes: string;
+                    closesNextDay: boolean;
+                }[];
                 vatNumber: string | null;
                 cocNumber: string | null;
                 externallyOwned: boolean;
@@ -5350,6 +5362,12 @@ export interface components {
             /** @enum {string} */
             defaultLanguage?: "nl" | "en" | "de" | "fr";
             hidePhoneInGuestMessages?: boolean;
+            openingHours?: {
+                weekday: number;
+                opens: string;
+                closes: string;
+                closesNextDay: boolean;
+            }[];
         };
         UpdateLocationRequest: {
             name: string;
@@ -5367,6 +5385,12 @@ export interface components {
             /** @enum {string} */
             defaultLanguage?: "nl" | "en" | "de" | "fr";
             hidePhoneInGuestMessages?: boolean;
+            openingHours?: {
+                weekday: number;
+                opens: string;
+                closes: string;
+                closesNextDay: boolean;
+            }[];
             version: number;
         };
         EmailCodeRequest: {
@@ -8197,6 +8221,12 @@ export interface components {
             town: string;
             phone: string | null;
             timeZone: string;
+            openingHours: {
+                weekday: number;
+                opens: string;
+                closes: string;
+                closesNextDay: boolean;
+            }[];
             /** Format: date */
             today: string;
             onlineMaxParty: number;
@@ -8542,6 +8572,12 @@ export interface components {
                 town: string;
                 phone: string | null;
                 timeZone: string;
+                openingHours: {
+                    weekday: number;
+                    opens: string;
+                    closes: string;
+                    closesNextDay: boolean;
+                }[];
             };
             /** Format: date-time */
             cancelUntil: string;
@@ -12803,6 +12839,12 @@ export interface components {
                 /** @enum {string} */
                 defaultLanguage?: "nl" | "en" | "de" | "fr";
                 hidePhoneInGuestMessages?: boolean;
+                openingHours?: {
+                    weekday: number;
+                    opens: string;
+                    closes: string;
+                    closesNextDay: boolean;
+                }[];
             };
             /** Format: email */
             ownerEmail: string;

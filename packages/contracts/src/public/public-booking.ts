@@ -8,6 +8,7 @@ import { PublicSibling } from '../hq/hq.ts';
 import { PublicMenu } from '../settings/menus.ts';
 import { ExperienceChoice, RewardBasis } from '../experiences/experiences.ts';
 import { GiftCardCode } from '../gift-cards/gift-cards.ts';
+import { OpeningHoursBlock } from '../tenancy/location.ts';
 
 /**
  * The public booking API and guest self-service (block B15; RES-002, RES-013,
@@ -71,6 +72,8 @@ export const PublicLocation = z.object({
   /** Null without a number, and while the location hides it from guests (DR-191 (1)). */
   phone: z.string().nullable(),
   timeZone: z.string(),
+  /** DR-191 (2): the opening hours to show (information only; times to book come from availability). */
+  openingHours: z.array(OpeningHoursBlock),
   /** The location's calendar date now. */
   today: LocalDateString,
   /** Online parties above this become a request (RES-014), or cannot book online when requests are off. */
@@ -336,9 +339,16 @@ export const ManageView = z.object({
   }),
   /**
    * `timeZone` (block B37): the location's IANA zone, to show `cancelUntil` on its wall clock.
-   * `phone` is null while the location hides it from guests (DR-191 (1)).
+   * `phone` is null while the location hides it from guests (DR-191 (1)); `openingHours` are
+   * information only (DR-191 (2)).
    */
-  location: z.object({ name: z.string(), town: z.string(), phone: z.string().nullable(), timeZone: z.string() }),
+  location: z.object({
+    name: z.string(),
+    town: z.string(),
+    phone: z.string().nullable(),
+    timeZone: z.string(),
+    openingHours: z.array(OpeningHoursBlock),
+  }),
   /** The last instant a free cancellation is possible (inclusive). */
   cancelUntil: Instant,
   canCancel: z.boolean(),

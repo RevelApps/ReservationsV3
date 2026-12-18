@@ -3765,7 +3765,11 @@
       "d2": "2. Compte",
       "d2Sub": "La fermeture efface tout définitivement. Exportez d’abord.",
       "close": "Fermer le compte",
-      "closeContact": "Contactez Guestit pour fermer votre compte."
+      "closeContact": "Contactez Guestit pour fermer votre compte.",
+      "guestHours": "Horaires d'ouverture pour les clients",
+      "guestHoursSub": "Affichés sur la page de réservation ; les heures de réservation restent dans les services.",
+      "sumGuestHours": "Ouvert {count} jours sur 7",
+      "sumGuestHoursNone": "Non affichés"
     },
     "widgetOverview": {
       "title": "Widget de réservation",
@@ -4207,6 +4211,19 @@
         "right": "En bas à droite",
         "left": "En bas à gauche"
       }
+    },
+    "openingHours": {
+      "hint": "Les clients voient ces horaires sur la page de réservation et sur la page de leur réservation. Ils sont purement informatifs : les services et les jours de fermeture déterminent quand réserver, jamais ces horaires. Plusieurs plages par jour sont possibles ; une plage peut dépasser minuit.",
+      "closed": "Fermé",
+      "opens": "{day} : ouverture",
+      "closes": "{day} : fermeture",
+      "nextDay": "lendemain",
+      "overlap": "Chevauche une autre plage",
+      "remove": "Supprimer {day} à partir de {opens}",
+      "add": "Ajouter une plage le {day}",
+      "addShort": "Ajouter",
+      "save": "Enregistrer les horaires",
+      "discard": "Annuler les modifications"
     }
   },
   "notify": {
@@ -4716,6 +4733,13 @@
         "confirmBody": "Vous ne voulez plus d’actualités ni d’offres par SMS de {restaurant} ? Confirmez ci-dessous.",
         "bookings": "Les SMS concernant vos propres réservations continuent d’arriver."
       }
+    },
+    "info": {
+      "openingHours": "Horaires d'ouverture",
+      "closed": "Fermé",
+      "block": "{opens}–{closes}",
+      "blockNextDay": "{opens}–{closes} (le lendemain)",
+      "hoursNote": "Les heures de réservation peuvent différer des horaires d'ouverture."
     }
   },
   "admin": {

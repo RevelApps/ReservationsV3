@@ -44,6 +44,7 @@ import { askedReservationTypes, reservationTypeName } from '../reservation-types
 import { googleState } from '../integrations/google/google-records';
 import { loadWidgetRow, loadWidgetSettings } from '../settings/settings-records';
 import { publishedDesign } from '../widget-design/widget-design-records';
+import { openingHoursOf } from '../tenancy/opening-hours-records';
 import { ScopedRepository } from '../tenancy/scoped-repository';
 import { CAPTCHA_PROVIDER } from './public-abuse';
 import type { ManageScope, PublicScope } from './public-scope';
@@ -110,6 +111,7 @@ export class PublicBookingService extends ScopedRepository implements OnModuleIn
         town: location.town,
         phone: guestPhone(location),
         timeZone: location.timezone,
+        openingHours: (await openingHoursOf(trx, [scope.locationId])).get(scope.locationId) ?? [],
         today,
         onlineMaxParty: settings.onlineMaxParty,
         groupRequestsEnabled: settings.groupRequestsEnabled,
@@ -511,6 +513,7 @@ export class PublicBookingService extends ScopedRepository implements OnModuleIn
         town: location.town,
         phone: guestPhone(location),
         timeZone: location.timezone,
+        openingHours: (await openingHoursOf(trx, [scope.locationId])).get(scope.locationId) ?? [],
       },
       cancelUntil: cancelUntil.toISOString(),
       canCancel: open && reservation.visitStatus === 'expected' && this.clock.now().getTime() <= cancelUntil.getTime(),

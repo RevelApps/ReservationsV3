@@ -3765,7 +3765,11 @@
       "d2": "2. Konto",
       "d2Sub": "Schließen löscht alles unwiderruflich. Exportiere zuerst.",
       "close": "Konto schließen",
-      "closeContact": "Kontaktiere Guestit, um dein Konto zu schließen."
+      "closeContact": "Kontaktiere Guestit, um dein Konto zu schließen.",
+      "guestHours": "Öffnungszeiten für Gäste",
+      "guestHoursSub": "Auf der Reservierungsseite; die Buchungszeiten bleiben bei den Services.",
+      "sumGuestHours": "An {count} von 7 Tagen geöffnet",
+      "sumGuestHoursNone": "Nicht angezeigt"
     },
     "widgetOverview": {
       "title": "Buchungs-Widget",
@@ -4207,6 +4211,19 @@
         "right": "Unten rechts",
         "left": "Unten links"
       }
+    },
+    "openingHours": {
+      "hint": "Gäste sehen diese Zeiten auf der Reservierungsseite und auf der Seite ihrer Reservierung. Sie dienen nur zur Information: Wann Gäste buchen können, legen die Services und Schließtage fest, nie diese Zeiten. Mehrere Blöcke pro Tag sind möglich; ein Block darf über Mitternacht gehen.",
+      "closed": "Geschlossen",
+      "opens": "{day}: öffnet",
+      "closes": "{day}: schließt",
+      "nextDay": "nächster Tag",
+      "overlap": "Überschneidet einen anderen Block",
+      "remove": "{day} ab {opens} entfernen",
+      "add": "Block am {day} hinzufügen",
+      "addShort": "Hinzufügen",
+      "save": "Öffnungszeiten speichern",
+      "discard": "Änderungen verwerfen"
     }
   },
   "notify": {
@@ -4716,6 +4733,13 @@
         "confirmBody": "Keine Neuigkeiten und Angebote per SMS mehr von {restaurant}? Bestätigen Sie unten.",
         "bookings": "SMS zu Ihren eigenen Reservierungen erhalten Sie weiterhin."
       }
+    },
+    "info": {
+      "openingHours": "Öffnungszeiten",
+      "closed": "Geschlossen",
+      "block": "{opens}–{closes}",
+      "blockNextDay": "{opens}–{closes} (am nächsten Tag)",
+      "hoursNote": "Die Buchungszeiten können von den Öffnungszeiten abweichen."
     }
   },
   "admin": {
