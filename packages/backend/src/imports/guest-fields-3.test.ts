@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { type FillOptions, type FillProfile, markNotFilled, mergedFillProfile } from './fill.ts';
+import { newGuestTagsOf } from './dry-run.ts';
 import { birthdayOf, normaliseDate, normaliseDateTime } from './normalise.ts';
 import { groupRows, type MappedColumn, parseRows } from './rows.ts';
 import { readSource } from './source.ts';
@@ -254,5 +255,69 @@ describe('DR-189: values the fill rule leaves out are marked not_filled', () => 
       { field: 'guest.country', code: 'not_filled' },
       { field: 'guest.tags', code: 'not_filled' },
     ]);
+  });
+});
+
+describe("DR-189: Zenchef's computed frequency tags are left out", () => {
+  it('drops the labels whatever their case and spaces, keeps the other tags, one notice per row', () => {
+    const rows = parseRows(
+      csv([
+        ['Name', 'Email', 'Tags'],
+        ['Ada', 'ada@example.test', 'Vaste gast, VIP 1'],
+        ['Bob', 'bob@example.test', '  zeer   REGELMATIG |No-show|nieuw'],
+        ['Cas', 'cas@example.test', 'VIP 1,Recentelijk'],
+        ['Dirk', 'dirk@example.test', 'Te Reactiveren,Verloren,Recent,Regelmatig'],
+      ]),
+      columns([
+        ['Name', 'guest.name'],
+        ['Email', 'guest.email'],
+        ['Tags', 'guest.tags'],
+      ]),
+      [],
+      'NL',
+    );
+    expect(rows.map((row) => row.values.tags)).toEqual([['VIP 1'], ['No-show'], ['VIP 1', 'Recentelijk'], []]);
+    expect(rows.map((row) => row.issues)).toEqual([
+      [{ field: 'guest.tags', code: 'computed_value' }],
+      [{ field: 'guest.tags', code: 'computed_value' }],
+      [],
+      [{ field: 'guest.tags', code: 'computed_value' }],
+    ]);
+  });
+
+  it('matches whole values only, never part of one', () => {
+    const rows = parseRows(
+      csv([
+        ['Name', 'Email', 'Tags'],
+        ['Eva', 'eva@example.test', 'Nieuwjaar|Vaste gast VIP|Oud-vaste gast|Recent bezocht'],
+      ]),
+      columns([
+        ['Name', 'guest.name'],
+        ['Email', 'guest.email'],
+        ['Tags', 'guest.tags'],
+      ]),
+      [],
+      'NL',
+    );
+    expect(rows[0]!.values.tags).toEqual(['Nieuwjaar', 'Vaste gast VIP', 'Oud-vaste gast', 'Recent bezocht']);
+    expect(rows[0]!.issues).toEqual([]);
+  });
+
+  it('lists the guest tag names not defined yet (case ignored), of rows that are imported', () => {
+    const rows = parseRows(
+      csv([
+        ['Name', 'Email', 'Tags'],
+        ['Ada', 'ada@example.test', 'VIP 1|Vaste gast|Wijn'],
+        ['Bob', 'bob@example.test', 'vip 1|No-show'],
+      ]),
+      columns([
+        ['Name', 'guest.name'],
+        ['Email', 'guest.email'],
+        ['Tags', 'guest.tags'],
+      ]),
+      [],
+      'NL',
+    );
+    expect(newGuestTagsOf(rows, ['wijn'])).toEqual(['No-show', 'VIP 1']);
   });
 });

@@ -39577,7 +39577,8 @@
                             "shared_value",
                             "ignored_value",
                             "too_long",
-                            "not_filled"
+                            "not_filled",
+                            "computed_value"
                           ]
                         },
                         "count": {
@@ -39592,6 +39593,12 @@
                         "count"
                       ],
                       "additionalProperties": false
+                    }
+                  },
+                  "newGuestTags": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
                     }
                   },
                   "ready": {
@@ -41246,7 +41253,8 @@
                           "shared_value",
                           "ignored_value",
                           "too_long",
-                          "not_filled"
+                          "not_filled",
+                          "computed_value"
                         ]
                       }
                     },
@@ -42139,7 +42147,8 @@
                             "shared_value",
                             "ignored_value",
                             "too_long",
-                            "not_filled"
+                            "not_filled",
+                            "computed_value"
                           ]
                         },
                         "count": {
@@ -42154,6 +42163,12 @@
                         "count"
                       ],
                       "additionalProperties": false
+                    }
+                  },
+                  "newGuestTags": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
                     }
                   },
                   "ready": {

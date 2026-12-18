@@ -2660,7 +2660,8 @@
           "shared_value": "een andere rij of een bestaande gast heeft deze waarde; weggelaten",
           "ignored_value": "niet te lezen; weggelaten",
           "too_long": "samen te lang voor de notitie; weggelaten",
-          "not_filled": "de gast heeft hier al een andere waarde; niet overgenomen"
+          "not_filled": "de gast heeft hier al een andere waarde; niet overgenomen",
+          "computed_value": "berekende tag van het vorige systeem (bezoekfrequentie); niet overgenomen"
         },
         "sameGuest": "Zelfde gast als rij {row}: daar beslist.",
         "whichGuest": "Welke gast is dit?",
@@ -2709,8 +2710,10 @@
           "shared_value": "{field}: {count, plural, one {# rij wordt zonder deze waarde geïmporteerd} other {# rijen worden zonder deze waarde geïmporteerd}}, omdat een andere rij of een bestaande gast dezelfde heeft.",
           "ignored_value": "{field}: {count, plural, one {# rij wordt zonder deze waarde geïmporteerd} other {# rijen worden zonder deze waarde geïmporteerd}}, omdat de waarde niet te lezen is.",
           "too_long": "{field}: {count, plural, one {# rij wordt zonder deze regels geïmporteerd} other {# rijen worden zonder deze regels geïmporteerd}}, omdat de notitie dan te lang wordt.",
-          "not_filled": "{field}: {count, plural, one {# rij heeft een waarde die niet bij de gast komt} other {# rijen hebben een waarde die niet bij de gast komt}}, omdat de gast al een andere heeft (alleen lege velden worden aangevuld)."
-        }
+          "not_filled": "{field}: {count, plural, one {# rij heeft een waarde die niet bij de gast komt} other {# rijen hebben een waarde die niet bij de gast komt}}, omdat de gast al een andere heeft (alleen lege velden worden aangevuld).",
+          "computed_value": "{field}: {count, plural, one {# rij wordt zonder een berekende tag geïmporteerd} other {# rijen worden zonder een berekende tag geïmporteerd}} (bezoekfrequentie van het vorige systeem, zoals Vaste gast of Verloren); de andere tags gaan mee."
+        },
+        "newGuestTags": "{count, plural, one {# gasttag bestaat nog niet en komt bij de gasten} other {# gasttags bestaan nog niet en komen bij de gasten}}: {names}. Controleer of er geen verdwaalde labels tussen zitten."
       },
       "commit": {
         "title": "Importeren",

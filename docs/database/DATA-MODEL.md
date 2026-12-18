@@ -900,7 +900,9 @@ country, birthday or address that could not be read, left out) and
 `too_long` (note lines that would pass the notes limit, left out whole).
 Migration `20270104120000_import_fill_notice` adds `not_filled`: a value of
 the file that does not reach the guest because the profile already has
-another one (fill only where empty).
+another one (fill only where empty). Migration
+`20270104130000_import_computed_notice` adds `computed_value`: a tag the
+source computes itself (Zenchef's visit frequency), left out.
 
 ### Migration entities (AI Migration Engine, `../ai/AI-MIGRATION-ARCHITECTURE.md`)
 

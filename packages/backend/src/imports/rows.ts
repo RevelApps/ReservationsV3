@@ -34,6 +34,30 @@ export interface MappedColumn {
 type Status = (typeof RESERVATION_STATUSES)[number];
 
 /**
+ * DR-189: the visit-frequency labels Zenchef computes and exports as tags
+ * (Dutch interface). They describe the source's own visit count, not
+ * something staff chose, and would go stale: an imported tag list never
+ * carries them, whoever mapped the column. Compared ignoring case and spaces.
+ * Only the Dutch labels: no English, French or German ones are known from
+ * our own documents or tests.
+ */
+export const ZENCHEF_COMPUTED_TAGS: readonly string[] = [
+  'Nieuw',
+  'Recent',
+  'Regelmatig',
+  'Zeer regelmatig',
+  'Vaste gast',
+  'Te reactiveren',
+  'Verloren',
+];
+const COMPUTED_TAG_KEYS = new Set(ZENCHEF_COMPUTED_TAGS.map((tag) => tagKey(tag)));
+function tagKey(tag: string): string {
+  return tag.trim().replace(/\s+/g, ' ').toLowerCase();
+}
+/** Whether a tag is one of the source's computed labels (left out with the notice computed_value). */
+export const isComputedTag = (tag: string) => COMPUTED_TAG_KEYS.has(tagKey(tag));
+
+/**
  * DR-189: optional guest fields whose unreadable value is left out with the
  * notice ignored_value instead of stopping the row. A date that can only be
  * read month first (12/31/1980) is unreadable: never read silently wrong.
@@ -224,9 +248,13 @@ export function parseRows(
         case 'guest.language':
           values.language = value;
           break;
-        case 'guest.tags':
-          values.tags = value.split(',');
+        case 'guest.tags': {
+          // DR-189: the source's computed frequency labels are left out, with one notice for the row.
+          const tags = value.split(',');
+          values.tags = tags.filter((tag) => !isComputedTag(tag));
+          if (values.tags.length < tags.length) issues.push({ field, code: 'computed_value' });
           break;
+        }
         case 'guest.notes':
           values.notes = value;
           break;

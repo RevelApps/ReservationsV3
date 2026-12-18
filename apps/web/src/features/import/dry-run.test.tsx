@@ -398,6 +398,7 @@ describe('the dry run (block B24; AIMIG-005..009)', () => {
           { field: 'guest.noteField', code: 'too_long', count: 1 },
           { field: 'guest.notes', code: 'not_filled', count: 4 },
         ],
+        newGuestTags: ['No-show', 'VIP 1'],
       }),
     };
     const api = setup(zenchef, { [`POST ${BASE}/imports/${JOB}/map`]: () => ok(job({ version: 6 })) });
@@ -422,6 +423,9 @@ describe('the dry run (block B24; AIMIG-005..009)', () => {
     );
     expect(within(dry).getByTestId('import-notice-not_filled')).toHaveTextContent(
       '4 rijen hebben een waarde die niet bij de gast komt, omdat de gast al een andere heeft',
+    );
+    expect(within(dry).getByTestId('import-new-tags')).toHaveTextContent(
+      '2 gasttags bestaan nog niet en komen bij de gasten: No-show, VIP 1.',
     );
     const values = within(dry).getByTestId('import-values');
     const dr = within(values).getByRole('combobox', { name: 'Betekenis van “Dr”' }) as HTMLSelectElement;

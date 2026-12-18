@@ -425,6 +425,8 @@ export const RowIssueCode = z.enum([
   'too_long',
   // DR-189: a value the profile already has otherwise (fill only where empty); it does not reach the guest.
   'not_filled',
+  // DR-189: a value the source computes itself (Zenchef's visit-frequency tags); left out.
+  'computed_value',
 ]);
 export type RowIssueCode = z.infer<typeof RowIssueCode>;
 
@@ -432,7 +434,13 @@ export const RowIssue = z.object({ field: TargetField.nullable(), code: RowIssue
 export type RowIssue = z.infer<typeof RowIssue>;
 
 /** DR-189: the issue codes that leave one value out and still import the row. */
-export const NOTICE_ROW_ISSUES: readonly RowIssueCode[] = ['shared_value', 'ignored_value', 'too_long', 'not_filled'];
+export const NOTICE_ROW_ISSUES: readonly RowIssueCode[] = [
+  'shared_value',
+  'ignored_value',
+  'too_long',
+  'not_filled',
+  'computed_value',
+];
 /** The issues that keep a row from being imported (every issue but a notice). */
 export const blockingIssues = <T extends { code: RowIssueCode }>(issues: readonly T[]): T[] =>
   issues.filter((issue) => !NOTICE_ROW_ISSUES.includes(issue.code));
@@ -534,6 +542,13 @@ export const ImportPreview = z.object({
    * field and code; absent in previews of dry runs made before DR-189.
    */
   notices: z.array(z.object({ field: TargetField, code: RowIssueCode, count: z.int().min(1) })).optional(),
+  /**
+   * DR-189: the guest tag names the import brings that the location has no
+   * guest tag (TagDefinition) for yet, sorted; so a stray label shows before
+   * the commit. The import itself creates no TagDefinitions: the tags are
+   * stored on the profiles. Absent in previews of dry runs made before.
+   */
+  newGuestTags: z.array(z.string()).optional(),
   /** True when nothing is pending: the commit (block B25) may run. */
   ready: z.boolean(),
 });

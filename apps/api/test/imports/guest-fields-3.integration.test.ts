@@ -198,3 +198,53 @@ describe('values that do not reach the guest are counted before the commit (DR-1
     expect(rows).toEqual([{ phone: '+31634567890', country: 'NL', notes: 'Bestaand', last_activity: '2025-01-01' }]);
   });
 });
+
+describe("Zenchef's computed frequency tags (DR-189)", () => {
+  it('are left out and counted in the dry run, whoever mapped the column; other tags are imported', async () => {
+    const r = await restaurant(app, 'guest-fields-3-tags');
+    // The location already defines the guest tag VIP 1 (Settings): it is not listed as new.
+    await owner.query(
+      `INSERT INTO tag_definition (organisation_id, location_id, kind, name, colour)
+       VALUES ($1, $2, 'guest', 'vip 1', '#6F6F69')`,
+      [r.scope.organisationId, r.scope.locationId],
+    );
+    const file = [
+      'Name;Email;Labels',
+      'Ada Aal;ada@example.test;Vaste gast, VIP 1',
+      'Bob Bos;bob@example.test;  zeer   REGELMATIG |No-show',
+      'Cas Cop;cas@example.test;VIP 1',
+      // Whole values only: these contain a label but are not one.
+      'Dirk Dam;dirk@example.test;Nieuwjaar|Vaste gast VIP',
+    ].join('\n');
+    const analysed = await requestAnalysis(r, await uploaded(r, 'tags.csv', Buffer.from(file, 'utf8')));
+    await runAnalysis({ ...deps(), ai: null }, r, analysed.id);
+    // Mapped by a person (not a synonym): the labels are still left out.
+    const mapped = await saveMapping(r, await getJob(r, analysed.id), {
+      mappings: [
+        { sourceColumn: 'Name', targetField: 'guest.name' },
+        { sourceColumn: 'Email', targetField: 'guest.email' },
+        { sourceColumn: 'Labels', targetField: 'guest.tags' },
+      ],
+      valueMappings: [],
+    });
+    const requested = await requestDryRun(r, mapped);
+    expect(await runDryRun(deps(), r, requested.id)).toBe('validated');
+    const job = await getJob(r, requested.id);
+    expect(job.preview?.invalid).toBe(0);
+    expect(job.preview?.notices).toEqual([{ field: 'guest.tags', code: 'computed_value', count: 2 }]);
+    // The tag names the import brings that the location has not defined, to spot a stray label.
+    expect(job.preview?.newGuestTags).toEqual(['Nieuwjaar', 'No-show', 'Vaste gast VIP']);
+
+    await requestCommit(r, job);
+    expect(await commits.runCommit(r.scope, job.id)).toBe('committed');
+    const { rows } = await owner.query(`SELECT name, tags FROM guest WHERE organisation_id = $1 ORDER BY name`, [
+      r.scope.organisationId,
+    ]);
+    expect(rows).toEqual([
+      { name: 'Ada Aal', tags: ['VIP 1'] },
+      { name: 'Bob Bos', tags: ['No-show'] },
+      { name: 'Cas Cop', tags: ['VIP 1'] },
+      { name: 'Dirk Dam', tags: ['Nieuwjaar', 'Vaste gast VIP'] },
+    ]);
+  });
+});

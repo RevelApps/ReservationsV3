@@ -2660,7 +2660,8 @@
           "shared_value": "another row or an existing guest has this value; left out",
           "ignored_value": "could not be read; left out",
           "too_long": "too long together for the note; left out",
-          "not_filled": "the guest already has another value here; not taken over"
+          "not_filled": "the guest already has another value here; not taken over",
+          "computed_value": "tag computed by the previous system (visit frequency); left out"
         },
         "sameGuest": "Same guest as row {row}: decided there.",
         "whichGuest": "Which guest is this?",
@@ -2709,8 +2710,10 @@
           "shared_value": "{field}: {count, plural, one {# row is imported without this value} other {# rows are imported without this value}}, because another row or an existing guest has the same one.",
           "ignored_value": "{field}: {count, plural, one {# row is imported without this value} other {# rows are imported without this value}}, because the value could not be read.",
           "too_long": "{field}: {count, plural, one {# row is imported without these lines} other {# rows are imported without these lines}}, because the note would be too long.",
-          "not_filled": "{field}: {count, plural, one {# row has a value that does not reach the guest} other {# rows have a value that does not reach the guest}}, because the guest already has another one (only empty fields are filled)."
-        }
+          "not_filled": "{field}: {count, plural, one {# row has a value that does not reach the guest} other {# rows have a value that does not reach the guest}}, because the guest already has another one (only empty fields are filled).",
+          "computed_value": "{field}: {count, plural, one {# row is imported without a computed tag} other {# rows are imported without a computed tag}} (the previous system's visit frequency, such as Vaste gast or Verloren); the other tags are kept."
+        },
+        "newGuestTags": "{count, plural, one {# guest tag does not exist yet and is added to the guests} other {# guest tags do not exist yet and are added to the guests}}: {names}. Check that no stray labels are among them."
       },
       "commit": {
         "title": "Import",

@@ -121,6 +121,20 @@ ReservationRow  { externalId, guestRef, date, time, partySize, status,
     row's values came from in `facts_json.fill` (never the values) for this.
   - Every notice (`shared_value`, `ignored_value`, `too_long`, `not_filled`)
     is counted per field in the dry-run summary (`notices`) before the commit.
+- Computed tags (register DR-189): Zenchef exports its own visit-frequency
+  labels as tags (Dutch: Nieuw, Recent, Regelmatig, Zeer regelmatig, Vaste
+  gast, Te reactiveren, Verloren). They describe Zenchef's visit count, not a
+  choice of staff, so a mapped `guest.tags` column never imports them,
+  whoever made the mapping; case and spaces are ignored. A row that had one
+  gets the notice `computed_value` for `guest.tags` (counted per field in the
+  summary); its other tags are imported. Only whole values match (case,
+  surrounding and repeated spaces ignored): "Nieuwjaar" or "Vaste gast VIP"
+  stay. Only the Dutch labels are listed (one constant,
+  `ZENCHEF_COMPUTED_TAGS` in `rows.ts`): no English, French or German ones
+  are known from our own documents or tests. The dry-run summary also lists
+  the guest tag names the import brings that the location has not defined as
+  a guest tag yet (`newGuestTags`), so a stray label shows before the
+  commit; the import itself creates no tag definitions.
 - The rest of a Zenchef guest export (register DR-189, part 2):
   - `country` takes an ISO 3166-1 alpha-2 code or a country name in Dutch,
     English, German or French (NL, Netherlands, Nederland, België, Belgique,
@@ -182,6 +196,7 @@ ReservationRow  { externalId, guestRef, date, time, partySize, status,
 | Country, birthday or address that cannot be read (DR-189) | notice `ignored_value`: the row is imported without it |
 | Note lines over the notes limit (DR-189) | notice `too_long`: the row is imported without those lines, never cut |
 | A guest value the profile already has otherwise (DR-189) | notice `not_filled`: the value does not reach the guest (only empty fields are filled) |
+| A computed frequency tag of the source (DR-189) | notice `computed_value`: the tag is left out, the other tags are imported |
 | Guest already exists (email or phone within the organisation) | merge: fill missing fields, do not overwrite existing ones unless chosen |
 | Reservation already exists (`externalSystem` + `externalId`) | skip (`duplicate`) |
 | Reservation clashes with existing occupancy | show the conflict; import without a table or skip, chosen per job |

@@ -314,6 +314,17 @@ function PreviewSummary({
           </span>
         </div>
       ))}
+      {(preview.newGuestTags ?? []).length > 0 ? (
+        <div className="vmsg waar" role="status" data-testid="import-new-tags">
+          <Icon name="help" />
+          <span>
+            {t('settings.import.dry.newGuestTags', {
+              count: preview.newGuestTags!.length,
+              names: preview.newGuestTags!.join(', '),
+            })}
+          </span>
+        </div>
+      ) : null}
       <div className="impfigs">
         {groups.map(([group, figures]) => (
           <div key={group} className="impfiggroup">

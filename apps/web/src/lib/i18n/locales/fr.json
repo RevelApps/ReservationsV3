@@ -2660,7 +2660,8 @@
           "shared_value": "une autre ligne ou un client existant a cette valeur ; omise",
           "ignored_value": "illisible ; omis",
           "too_long": "trop long ensemble pour la note ; omis",
-          "not_filled": "le client a déjà une autre valeur ici ; non reprise"
+          "not_filled": "le client a déjà une autre valeur ici ; non reprise",
+          "computed_value": "tag calculé par l’ancien système (fréquence des visites) ; non repris"
         },
         "sameGuest": "Même client qu’à la ligne {row} : décidé là-bas.",
         "whichGuest": "De quel client s’agit-il ?",
@@ -2709,8 +2710,10 @@
           "shared_value": "{field} : {count, plural, one {# ligne est importée sans cette valeur} other {# lignes sont importées sans cette valeur}}, car une autre ligne ou un client existant a la même.",
           "ignored_value": "{field} : {count, plural, one {# ligne est importée sans cette valeur} other {# lignes sont importées sans cette valeur}}, car la valeur est illisible.",
           "too_long": "{field} : {count, plural, one {# ligne est importée sans ces lignes} other {# lignes sont importées sans ces lignes}}, car la note serait trop longue.",
-          "not_filled": "{field} : {count, plural, one {# ligne a une valeur qui n’arrive pas au client} other {# lignes ont une valeur qui n’arrive pas au client}}, car le client en a déjà une autre (seuls les champs vides sont complétés)."
-        }
+          "not_filled": "{field} : {count, plural, one {# ligne a une valeur qui n’arrive pas au client} other {# lignes ont une valeur qui n’arrive pas au client}}, car le client en a déjà une autre (seuls les champs vides sont complétés).",
+          "computed_value": "{field} : {count, plural, one {# ligne est importée sans un tag calculé} other {# lignes sont importées sans un tag calculé}} (fréquence des visites de l’ancien système, comme Vaste gast ou Verloren) ; les autres tags sont repris."
+        },
+        "newGuestTags": "{count, plural, one {# tag client n’existe pas encore et est ajouté aux clients} other {# tags clients n’existent pas encore et sont ajoutés aux clients}} : {names}. Vérifiez qu’aucune étiquette égarée ne s’y trouve."
       },
       "commit": {
         "title": "Import",

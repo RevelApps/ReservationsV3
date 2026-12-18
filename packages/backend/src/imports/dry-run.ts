@@ -234,7 +234,23 @@ export async function dryRunImport(
     );
     const dietaryMapped = columns.some((c) => c.targetField === 'guest.dietary');
     const automatic = mapping.length === 0 ? 0 : mapping.filter((m) => m.origin === 'ai').length / mapping.length;
-    return { rows, readings, groups, groupFacts, dietaryMapped, automatic, linkedRows };
+    // DR-189: the guest tags the location has defined (Settings), to list the names the import adds.
+    const definedTags = await trx
+      .selectFrom('tag_definition')
+      .select('name')
+      .where('location_id', '=', job.location_id)
+      .where('kind', '=', 'guest')
+      .execute();
+    return {
+      rows,
+      readings,
+      groups,
+      groupFacts,
+      dietaryMapped,
+      automatic,
+      linkedRows,
+      definedTags: definedTags.map((t) => t.name),
+    };
   });
   if (prepared.linkedRows > 0) {
     logger.info('import rows linked to guests of another file of the batch', { ...fields, rows: prepared.linkedRows });
@@ -278,6 +294,7 @@ export async function dryRunImport(
     statusConversions: statusConversions(rows),
     unmappedValues: unmappedValues(rows),
     notices: noticesOf(rows.map((row) => row.issues)),
+    newGuestTags: newGuestTagsOf(rows, prepared.definedTags),
     dietaryIncluded: options.dietary && prepared.dietaryMapped,
   };
 
@@ -340,6 +357,7 @@ export interface StaticPreview {
   statusConversions: ImportPreview['statusConversions'];
   unmappedValues: ImportPreview['unmappedValues'];
   notices?: ImportPreview['notices'];
+  newGuestTags?: ImportPreview['newGuestTags'];
 }
 
 async function staticOf(
@@ -353,6 +371,7 @@ async function staticOf(
     statusConversions: ImportPreview['statusConversions'];
     unmappedValues: ImportPreview['unmappedValues'];
     notices: NonNullable<ImportPreview['notices']>;
+    newGuestTags: string[];
     dietaryIncluded: boolean;
   },
 ): Promise<StaticPreview> {
@@ -369,6 +388,7 @@ async function staticOf(
     statusConversions: input.statusConversions,
     unmappedValues: input.unmappedValues,
     notices: input.notices,
+    newGuestTags: input.newGuestTags,
     dietary: {
       included: input.dietaryIncluded,
       lawfulBasis: (permission.dietary_lawful_basis as 'consent' | 'other' | null) ?? null,
@@ -887,6 +907,23 @@ function unmappedValues(rows: ParsedRow[]): ImportPreview['unmappedValues'] {
 }
 
 /** DR-189: the values rows are imported without, counted per field and notice. */
+/**
+ * DR-189: the guest tag names of the rows that are imported with a guest
+ * which the location has not defined as a guest tag (case ignored), sorted.
+ */
+export function newGuestTagsOf(rows: readonly ParsedRow[], defined: readonly string[]): string[] {
+  const known = new Set(defined.map((name) => name.trim().toLowerCase()));
+  const found = new Map<string, string>();
+  for (const row of rows) {
+    if (!row.hasGuest || blockingIssues(row.issues).length > 0) continue;
+    for (const tag of row.values.tags) {
+      const key = tag.trim().toLowerCase();
+      if (key && !known.has(key) && !found.has(key)) found.set(key, tag.trim());
+    }
+  }
+  return [...found.values()].sort((a, b) => a.localeCompare(b));
+}
+
 /** DR-189: the notices of a run counted per field and code (the dry run, and again after a decision). */
 export function noticesOf(issueLists: readonly (readonly RowIssue[])[]): NonNullable<ImportPreview['notices']> {
   const counts = new Map<string, NonNullable<ImportPreview['notices']>[number]>();
