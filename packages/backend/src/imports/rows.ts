@@ -34,6 +34,8 @@ export interface RowValues {
   tags: string[];
   notes: string | null;
   marketingConsent: boolean | null;
+  /** DR-187: when the consent was given, as normalised (`YYYY-MM-DD HH:MM` local, or an ISO instant). */
+  marketingConsentAt: string | null;
   dietary: string | null;
   blocked: boolean | null;
   guestExternalId: string | null;
@@ -73,6 +75,7 @@ const EMPTY: RowValues = {
   tags: [],
   notes: null,
   marketingConsent: null,
+  marketingConsentAt: null,
   dietary: null,
   blocked: null,
   guestExternalId: null,
@@ -158,6 +161,9 @@ export function parseRows(
           break;
         case 'guest.marketingConsent':
           values.marketingConsent = value === 'true';
+          break;
+        case 'guest.marketingConsentAt':
+          values.marketingConsentAt = value;
           break;
         case 'guest.dietary':
           values.dietary = value;

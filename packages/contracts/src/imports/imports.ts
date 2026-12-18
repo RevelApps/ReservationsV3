@@ -172,6 +172,8 @@ export const TARGET_FIELDS = {
   'guest.tags': { entity: 'guest', kind: 'list', fits: ['text'] },
   'guest.notes': { entity: 'guest', kind: 'text', fits: TEXTISH },
   'guest.marketingConsent': { entity: 'guest', kind: 'boolean', fits: ['boolean', 'integer', 'text'] },
+  // DR-187: when the guest gave the consent above (the source system's opt-in date).
+  'guest.marketingConsentAt': { entity: 'guest', kind: 'datetime', fits: ['datetime', 'date', 'text'] },
   'guest.dietary': { entity: 'guest', kind: 'text', fits: ['text'] },
   'guest.blocked': { entity: 'guest', kind: 'boolean', fits: ['boolean', 'integer', 'text'] },
   'reservation.externalId': { entity: 'reservation', kind: 'text', fits: TEXTISH },

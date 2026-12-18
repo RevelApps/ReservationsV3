@@ -39,7 +39,8 @@ External formats are translated into one canonical schema; new vendors get an
 
 ```
 GuestRow        { externalId, name, firstName, lastName, email, phone,
-                  language, tags[], notes, marketingConsent, dietary?, blocked }
+                  language, tags[], notes, marketingConsent, marketingConsentAt?,
+                  dietary?, blocked }
 ReservationRow  { externalId, guestRef, date, time, partySize, status,
                   source, areaOrTable, durationMin?, note, tags[],
                   cancelledAt?, noShow?, createdAt? }
@@ -49,6 +50,14 @@ ReservationRow  { externalId, guestRef, date, time, partySize, status,
   when the customer has a legal basis; **off** by default, with explicit
   authorisation per import job and a lawful basis (`../security/SECURITY-PLAN.md`,
   privacy; decision B12).
+- `marketingConsent` (DR-187) becomes a `ConsentEvent` (kind `marketing`,
+  source `import`, the job id in its `guest.consent_granted` audit record),
+  dated by `marketingConsentAt` when that is in the past, otherwise by the
+  moment of the import. Only a **yes**, and only for a profile **the import
+  created** while it has no marketing event yet: a profile that already
+  existed gets none, even without any event, so an import or a merge never
+  overrides an earlier opt-out. A rollback leaves the event (events are never
+  changed) and archives the profile, which no campaign selects.
 - Status values are converted through a mapping table into Guestit statuses
   (`confirmed|request|cancelled|no_show`); unknown values produce a row error,
   never a guess.

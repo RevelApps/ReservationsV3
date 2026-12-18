@@ -136,6 +136,13 @@ const SYNONYMS: Record<TargetField, readonly string[]> = {
     'marketingconsent',
     'marketingtoestemming',
   ],
+  'guest.marketingConsentAt': [
+    'toestemmingsdatum',
+    'optindatum',
+    'consentdate',
+    'marketingconsentat',
+    'registrationdateoptinmail',
+  ],
   'guest.dietary': ['dieet', 'dietary', 'allergie', 'allergieen', 'allergies', 'allergy', 'dieetwensen'],
   'guest.blocked': ['geblokkeerd', 'blocked', 'blacklist', 'zwartelijst'],
   'reservation.externalId': [

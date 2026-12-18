@@ -2533,6 +2533,7 @@
         "guest_tags": "Gastlabels",
         "guest_notes": "Notities over de gast",
         "guest_marketingConsent": "Toestemming nieuwsbrief",
+        "guest_marketingConsentAt": "Datum toestemming nieuwsbrief",
         "guest_dietary": "Dieetwensen en allergieën",
         "guest_blocked": "Geblokkeerd",
         "reservation_externalId": "Reserveringsnummer uit het oude systeem",

@@ -346,6 +346,64 @@ export class GuestService extends ScopedRepository {
   }
 
   /**
+   * DR-187: the marketing consent of a profile this import created, as an
+   * event with source `import` (the job id in its audit record). Only a yes,
+   * and only while the profile has no marketing event yet: a later row of the
+   * same guest never adds a second one, and an import never overrides a
+   * consent or opt-out recorded otherwise. Returns whether it wrote one.
+   */
+  async recordImportedConsent(
+    trx: Transaction<DB>,
+    organisationId: string,
+    guestId: string,
+    occurredAt: Date,
+    actor: AuditActor,
+    importJobId: string,
+  ): Promise<boolean> {
+    const existing = await trx
+      .selectFrom('consent_event')
+      .select('id')
+      .where('organisation_id', '=', organisationId)
+      .where('guest_id', '=', guestId)
+      .where('kind', '=', 'marketing')
+      .limit(1)
+      .executeTakeFirst();
+    if (existing) return false;
+    const now = this.clock.now();
+    await trx
+      .insertInto('consent_event')
+      .values({
+        organisation_id: organisationId,
+        guest_id: guestId,
+        kind: 'marketing',
+        granted: true,
+        source: 'import',
+        recorded_by: actor.actorType === 'staff' ? actor.actorId : null,
+        occurred_at: occurredAt,
+      })
+      .execute();
+    await this.audit.tenant(
+      trx,
+      {
+        organisationId,
+        ...actor,
+        action: 'guest.consent_granted',
+        entityType: 'guest',
+        entityId: guestId,
+        after: {
+          kind: 'marketing',
+          granted: true,
+          source: 'import',
+          occurredAt: occurredAt.toISOString(),
+          importJobId,
+        },
+      },
+      now,
+    );
+    return true;
+  }
+
+  /**
    * Fills the empty fields of an existing profile from an import row (never
    * overwrites; AIMIG-008): only what is still empty now, tags added, an
    * allergy or dietary line appended to the notes. Returns the values before

@@ -2533,6 +2533,7 @@
         "guest_tags": "Gast-Tags",
         "guest_notes": "Notizen zum Gast",
         "guest_marketingConsent": "Newsletter-Einwilligung",
+        "guest_marketingConsentAt": "Datum der Newsletter-Einwilligung",
         "guest_dietary": "Ernährungswünsche und Allergien",
         "guest_blocked": "Gesperrt",
         "reservation_externalId": "Reservierungsnummer aus dem alten System",

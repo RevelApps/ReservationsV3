@@ -54,6 +54,33 @@ describe('parseRows', () => {
     });
   });
 
+  it('reads marketing consent and its date (DR-187); an unreadable date is an issue, not a value', () => {
+    const consent = parseRows(
+      doc(
+        ['Naam', 'E-mail', 'Nieuwsbrief', 'Opt-in datum'],
+        [
+          ['Bram Bakker', 'bram@example.test', 'ja', '24-01-2026 08:06'],
+          ['Carla Claes', 'carla@example.test', 'nee', ''],
+          ['Daan Dekker', 'daan@example.test', '', 'gisteren'],
+        ],
+      ),
+      [
+        { sourceColumn: 'Naam', targetField: 'guest.name' },
+        { sourceColumn: 'E-mail', targetField: 'guest.email' },
+        { sourceColumn: 'Nieuwsbrief', targetField: 'guest.marketingConsent' },
+        { sourceColumn: 'Opt-in datum', targetField: 'guest.marketingConsentAt' },
+      ],
+      [],
+      'NL',
+    );
+    expect(consent.map((row) => [row.values.marketingConsent, row.values.marketingConsentAt])).toEqual([
+      [true, '2026-01-24 08:06'],
+      [false, null],
+      [null, null],
+    ]);
+    expect(consent[2]!.issues).toEqual([{ field: 'guest.marketingConsentAt', code: 'invalid_value' }]);
+  });
+
   it('names what is wrong without the value: invalid, unmapped, required', () => {
     expect(rows[8]!.issues).toEqual([{ field: 'reservation.partySize', code: 'invalid_value' }]);
     expect(rows[11]!.issues).toEqual([{ field: 'reservation.status', code: 'unmapped_value' }]);

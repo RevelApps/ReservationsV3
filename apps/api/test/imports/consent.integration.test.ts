@@ -1,0 +1,222 @@
+import type { INestApplication } from '@nestjs/common';
+import { ImportJob } from '@guestit/contracts';
+import { createDatabase, type Database, locationGuests, memoryObjectStore, withTenantContext } from '@guestit/backend';
+import { Client } from 'pg';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { ImportCommitService } from '../../src/modules/import/import-commit.service';
+import { restaurant, type Restaurant } from '../capacity/capacity-setup';
+import { FakeClock, startTestApp } from '../support/test-app';
+import { startTestDatabase, type TestDatabase } from '../support/test-database';
+import {
+  getJob,
+  requestAnalysis,
+  requestCommit,
+  requestDryRun,
+  runAnalysis,
+  runDryRun,
+  saveMapping,
+  sendResume,
+  sendRollback,
+  uploaded,
+} from './imports-setup';
+
+// DR-187 — the import records marketing consent. A guest export (no
+// reservations) with a consent column and its date, against a real database:
+//   - a mapped yes of a profile the import created is one consent event,
+//     source `import`, dated by the file (past only; otherwise the import
+//     moment), the job id in its audit record;
+//   - no, empty, an unmapped column, or a profile that existed before: none;
+//     an earlier opt-out is never overridden;
+//   - a guest in several rows gets at most one event; a resumed commit none twice;
+//   - the rollback leaves the events and archives the profiles, so no
+//     campaign reaches them (the audience reads live profiles only).
+
+let tdb: TestDatabase;
+let app: INestApplication;
+let owner: Client;
+let worker: Database;
+let commits: ImportCommitService;
+const clock = new FakeClock(new Date('2026-09-24T10:00:00.000Z'));
+const store = memoryObjectStore();
+const deps = () => ({ db: worker, store, now: () => clock.now() });
+
+// Amsterdam is UTC+1 in winter, UTC+2 in summer.
+const FILE = [
+  'Naam;E-mail;Nieuwsbrief;Opt-in datum',
+  'Bram Bakker;bram@example.test;ja;2026-01-24 08:06',
+  'Carla Claes;carla@example.test;nee;2026-02-01 10:00',
+  'Daan Dekker;daan@example.test;;',
+  'Fenna Fokker;fenna@example.test;nee;',
+  'Fenna Fokker;fenna@example.test;ja;2025-06-30',
+  'Anna de Vries;anna@example.test;ja;2026-03-01 09:00',
+  'Gijs Groen;gijs@example.test;ja;2031-01-01 12:00',
+  'Hanna Hof;hanna@example.test;ja;',
+].join('\n');
+
+const WITH_CONSENT = [
+  { sourceColumn: 'Naam', targetField: 'guest.name' },
+  { sourceColumn: 'E-mail', targetField: 'guest.email' },
+  { sourceColumn: 'Nieuwsbrief', targetField: 'guest.marketingConsent' },
+  { sourceColumn: 'Opt-in datum', targetField: 'guest.marketingConsentAt' },
+];
+const WITHOUT_CONSENT = [
+  { sourceColumn: 'Naam', targetField: 'guest.name' },
+  { sourceColumn: 'E-mail', targetField: 'guest.email' },
+  { sourceColumn: 'Nieuwsbrief', targetField: null },
+  { sourceColumn: 'Opt-in datum', targetField: null },
+];
+
+beforeAll(async () => {
+  tdb = await startTestDatabase();
+  app = await startTestApp({ url: tdb.appUrl, memberships: false, clock, imports: { store } });
+  commits = app.get(ImportCommitService);
+  owner = new Client({ connectionString: tdb.migrationUrl });
+  await owner.connect();
+  worker = createDatabase(tdb.appUrl, { maxConnections: 2 });
+}, 180_000);
+
+afterAll(async () => {
+  await worker?.destroy();
+  await owner?.end();
+  await app?.close();
+  await tdb?.stop();
+});
+
+let counter = 0;
+
+/** A restaurant whose guest Anna opted out of marketing before the import. */
+async function withAnna(): Promise<{ r: Restaurant; anna: string }> {
+  counter += 1;
+  const r = await restaurant(app, `consent-${counter}`);
+  const { rows } = await owner.query<{ id: string }>(
+    `INSERT INTO guest (organisation_id, name, email) VALUES ($1, 'Anna de Vries', 'anna@example.test') RETURNING id`,
+    [r.scope.organisationId],
+  );
+  const anna = rows[0]!.id;
+  await owner.query(
+    `INSERT INTO consent_event (organisation_id, guest_id, kind, granted, source, occurred_at)
+     VALUES ($1, $2, 'marketing', true, 'staff', '2025-01-01T10:00:00Z'),
+            ($1, $2, 'marketing', false, 'guest', '2025-05-01T10:00:00Z')`,
+    [r.scope.organisationId, anna],
+  );
+  return { r, anna };
+}
+
+async function ready(r: Restaurant, mappings: object[]): Promise<ImportJob> {
+  const job = await requestAnalysis(r, await uploaded(r, 'consent.csv', Buffer.from(FILE, 'utf8')));
+  await runAnalysis({ ...deps(), ai: null }, r, job.id);
+  const mapped = await saveMapping(r, await getJob(r, job.id), { mappings } as never);
+  const requested = await requestDryRun(r, mapped);
+  expect(await runDryRun(deps(), r, requested.id)).toBe('validated');
+  return getJob(r, requested.id);
+}
+
+async function events(r: Restaurant) {
+  const { rows } = await owner.query<{ email: string; granted: boolean; source: string; occurred_at: Date }>(
+    `SELECT g.email, c.granted, c.source, c.occurred_at FROM consent_event c JOIN guest g ON g.id = c.guest_id
+     WHERE c.organisation_id = $1 AND c.kind = 'marketing' ORDER BY g.email, c.occurred_at`,
+    [r.scope.organisationId],
+  );
+  return rows.map((row) => ({ ...row, occurred_at: row.occurred_at.toISOString() }));
+}
+
+const IMPORTED = [
+  { email: 'bram@example.test', granted: true, source: 'import', occurred_at: '2026-01-24T07:06:00.000Z' },
+  { email: 'fenna@example.test', granted: true, source: 'import', occurred_at: '2025-06-29T22:00:00.000Z' },
+  { email: 'gijs@example.test', granted: true, source: 'import', occurred_at: '2026-09-24T10:00:00.000Z' },
+  { email: 'hanna@example.test', granted: true, source: 'import', occurred_at: '2026-09-24T10:00:00.000Z' },
+];
+const ANNA = [
+  { email: 'anna@example.test', granted: true, source: 'staff', occurred_at: '2025-01-01T10:00:00.000Z' },
+  { email: 'anna@example.test', granted: false, source: 'guest', occurred_at: '2025-05-01T10:00:00.000Z' },
+];
+
+describe('the import records marketing consent (DR-187)', () => {
+  it('a mapped yes of a created profile is one event dated by the file; no, empty and an existing guest are not', async () => {
+    const { r, anna } = await withAnna();
+    const job = await ready(r, WITH_CONSENT);
+    await requestCommit(r, job);
+    expect(await commits.runCommit(r.scope, job.id)).toBe('committed');
+
+    // Bram: the file's date (Amsterdam, winter). Fenna: one event although two rows, the second's
+    // date-only value at midnight (summer). Gijs: a date in the future becomes the import moment.
+    // Hanna: no date, the import moment. Carla (no), Daan (empty): none.
+    expect(await events(r)).toEqual([...ANNA, ...IMPORTED]);
+
+    // Anna existed and had opted out: the import's yes does not override it.
+    const { rows: latest } = await owner.query<{ granted: boolean }>(
+      `SELECT granted FROM consent_event WHERE guest_id = $1 AND kind = 'marketing'
+       ORDER BY occurred_at DESC, id DESC LIMIT 1`,
+      [anna],
+    );
+    expect(latest[0]!.granted).toBe(false);
+
+    // Each event's audit record names the job.
+    const { rows: audits } = await owner.query<{ after: { source: string; importJobId: string } }>(
+      `SELECT after_json AS after FROM audit_event WHERE organisation_id = $1 AND action = 'guest.consent_granted'`,
+      [r.scope.organisationId],
+    );
+    expect(audits).toHaveLength(4);
+    for (const audit of audits) expect(audit.after).toMatchObject({ source: 'import', importJobId: job.id });
+  });
+
+  it('an unmapped consent column records nothing', async () => {
+    const { r } = await withAnna();
+    const job = await ready(r, WITHOUT_CONSENT);
+    await requestCommit(r, job);
+    expect(await commits.runCommit(r.scope, job.id)).toBe('committed');
+    expect(await events(r)).toEqual(ANNA);
+  });
+
+  it('an interrupted commit that resumes writes no event twice', async () => {
+    const { r } = await withAnna();
+    const job = await ready(r, WITH_CONSENT);
+    await requestCommit(r, job);
+    expect(await commits.runCommit(r.scope, job.id, { batchSize: 2, stopAfterBatches: 2 })).toBe('interrupted');
+    const res = await sendResume(r, await getJob(r, job.id));
+    expect(res.status, JSON.stringify(res.body)).toBe(202);
+    expect(await commits.runCommit(r.scope, job.id, { batchSize: 2 })).toBe('committed');
+    expect(await events(r)).toEqual([...ANNA, ...IMPORTED]);
+  });
+
+  it('the rollback leaves the events and archives the profiles, so no campaign reaches them', async () => {
+    const { r } = await withAnna();
+    const job = await ready(r, WITH_CONSENT);
+    await requestCommit(r, job);
+    expect(await commits.runCommit(r.scope, job.id)).toBe('committed');
+    // The audience reads guests known at the location; the import gives none (see DR-187), so the test adds them.
+    await owner.query(
+      `INSERT INTO guest_location_data (organisation_id, location_id, guest_id)
+       SELECT organisation_id, $2, id FROM guest WHERE organisation_id = $1`,
+      [r.scope.organisationId, r.scope.locationId],
+    );
+    const audience = () =>
+      withTenantContext(worker, r.scope, (trx) => locationGuests(trx, r.scope.organisationId, r.scope.locationId!));
+    const before = await audience();
+    expect(
+      before
+        .filter((g) => g.consent?.granted && g.consent.source === 'import')
+        .map((g) => g.email)
+        .sort(),
+    ).toEqual(IMPORTED.map((e) => e.email));
+
+    const done = await getJob(r, job.id);
+    expect((await sendRollback(r, done, 'Wrong file')).status).toBe(202);
+    expect(await commits.runRollback(r.scope, job.id)).toBe('rolled_back');
+
+    // The events stay (they are never changed); the profiles are archived.
+    expect(await events(r)).toEqual([...ANNA, ...IMPORTED]);
+    const { rows } = await owner.query<{ n: number }>(
+      `SELECT count(*)::int AS n FROM guest WHERE organisation_id = $1 AND archived_at IS NOT NULL`,
+      [r.scope.organisationId],
+    );
+    expect(rows[0]!.n).toBe(6);
+    // Only Anna is left for a campaign, with her opt-out.
+    const after = await audience();
+    expect(after.map((g) => ({ email: g.email, granted: g.consent?.granted }))).toEqual([
+      { email: 'anna@example.test', granted: false },
+    ]);
+    // The rollback's counts are the profiles, not the consent events.
+    expect((await getJob(r, job.id)).rollback).toMatchObject({ reverted: 6, skipped: 0, failed: 0 });
+  });
+});

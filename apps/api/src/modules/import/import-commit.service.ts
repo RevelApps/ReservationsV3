@@ -21,6 +21,7 @@ import {
 } from '@guestit/contracts';
 import {
   JobQueue,
+  boundaryInstant,
   learnTemplate,
   retireLearnedFrom,
   type RowPlan,
@@ -426,6 +427,17 @@ export class ImportCommitService extends ScopedRepository {
     const plan = (record.plan_json as unknown as RowPlan['plan']) ?? null;
     if (!plan) return { result: 'error', code: 'no_plan', guestId: null, reservationId: null };
     const guest = await this.commitGuest(trx, scope, context, record, values, plan.guest);
+    // DR-187: only a profile this import created gets the file's consent (never a profile that existed).
+    if (plan.guest.action === 'new' && guest.guestId && values.marketingConsent === true) {
+      await this.guests.recordImportedConsent(
+        trx,
+        scope.organisationId,
+        guest.guestId,
+        await this.consentMoment(trx, context, values.marketingConsentAt),
+        context.actor,
+        context.job.id,
+      );
+    }
     const reservation = plan.reservation;
     if (reservation.action === 'duplicate') return { result: 'duplicate', code: 'in_file', ...ids(guest, null) };
     if (reservation.action === 'error') return { result: 'error', code: 'invalid', ...ids(guest, null) };
@@ -1095,6 +1107,30 @@ export class ImportCommitService extends ScopedRepository {
     return earlier?.guest_id ?? null;
   }
 
+  /**
+   * DR-187: when the consent was given. The file's date in the past, read in
+   * the location's time zone when it has none; otherwise (no date, unreadable,
+   * in the future) the moment of the import.
+   */
+  private async consentMoment(trx: Transaction<DB>, context: CommitContext, value: string | null): Promise<Date> {
+    const now = this.clock.now();
+    if (!value) return now;
+    let at: Date;
+    if (/(Z|[+-]\d{2}:\d{2})$/.test(value)) {
+      at = new Date(value);
+    } else {
+      context.zone ??= (
+        await trx
+          .selectFrom('location')
+          .select('timezone')
+          .where('id', '=', locationOf(context.ctx.scope))
+          .executeTakeFirstOrThrow()
+      ).timezone;
+      at = boundaryInstant(value.slice(0, 10), value.slice(11, 16), context.zone);
+    }
+    return Number.isNaN(at.getTime()) || at > now ? now : at;
+  }
+
   /** A reservation with this number already imported into the location and not rolled back. */
   private async importedBefore(trx: Transaction<DB>, scope: TenantContext, externalId: string): Promise<boolean> {
     const found = await trx
@@ -1240,6 +1276,8 @@ interface CommitContext {
   actor: AuditActor;
   ctx: RequestContext;
   occupancy: OccupancyChoice;
+  /** The location's time zone, read once per batch when a consent date needs it (DR-187). */
+  zone?: string;
 }
 
 interface CommitRecord {
