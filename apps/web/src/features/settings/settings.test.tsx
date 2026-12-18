@@ -314,6 +314,69 @@ describe('group headings that fold (register DR-126)', () => {
     });
   });
 
+  it('table blocks: one block per ticked table, edit one, lift one after a confirmation (DR-191 (T))', async () => {
+    const blockOf = (n: number, tableId: string) => ({
+      id: id(n),
+      locationId: LOC_A,
+      tableId,
+      startsAt: '2026-09-23T15:00:00.000Z',
+      endsAt: '2026-09-23T21:00:00.000Z',
+      localFrom: { date: '2026-09-23', time: '17:00' },
+      localUntil: { date: '2026-09-23', time: '23:00' },
+      reason: 'damaged' as const,
+      note: 'poot los',
+      createdBy: null,
+      version: 1,
+      createdAt: stamps.createdAt,
+      updatedAt: stamps.updatedAt,
+    });
+    const existing = blockOf(41, id(11));
+    const api = setup({
+      ...floorOf([zone(1, 'Restaurant'), zone(2, 'Serre')]),
+      ...noCombos,
+      [`GET ${BASE}/table-blocks`]: () => ok({ items: [existing] }),
+      [`POST ${BASE}/table-blocks`]: (body) => ({
+        status: 201,
+        body: blockOf(42, (body as { tableId: string }).tableId),
+      }),
+      [`PUT ${BASE}/table-blocks/${id(41)}`]: (body) => ok({ ...existing, ...(body as object), version: 2 }),
+      [`DELETE ${BASE}/table-blocks/${id(41)}`]: () => ok(),
+    });
+    renderApp(`/l/${LOC_A}/settings/zones?tab=blocks`);
+    const panel = await screen.findByTestId('table-blocks');
+    expect(await within(panel).findByText('R1')).toBeInTheDocument();
+    expect(within(panel).getByText(/Beschadigd/)).toBeInTheDocument();
+
+    fireEvent.click(within(panel).getByRole('button', { name: 'Blokkade toevoegen' }));
+    const form = within(panel).getByRole('form', { name: 'Nieuwe blokkade' });
+    fireEvent.click(within(form).getByRole('checkbox', { name: 'R2' }));
+    fireEvent.click(within(form).getByRole('checkbox', { name: 'S1' }));
+    fireEvent.change(within(form).getByLabelText('Reden'), { target: { value: 'private_hire' } });
+    fireEvent.click(within(form).getByRole('button', { name: 'Opslaan' }));
+    await waitFor(() => expect(api.count(`POST ${BASE}/table-blocks`)).toBe(2));
+    const posted = api.calls.filter((c) => c.key === `POST ${BASE}/table-blocks`).map((c) => c.body);
+    expect(posted).toEqual([
+      expect.objectContaining({ tableId: id(12), reason: 'private_hire', note: null }),
+      expect.objectContaining({ tableId: id(13), reason: 'private_hire', note: null }),
+    ]);
+
+    fireEvent.click(await within(panel).findByRole('button', { name: 'Blokkade van R1 wijzigen' }));
+    const edit = within(panel).getByRole('form', { name: 'Blokkade wijzigen' });
+    fireEvent.change(within(edit).getByLabelText('Vanaf tijd'), { target: { value: '18:00' } });
+    fireEvent.click(within(edit).getByRole('button', { name: 'Opslaan' }));
+    await waitFor(() => expect(api.count(`PUT ${BASE}/table-blocks/${id(41)}`)).toBe(1));
+    expect(api.calls.find((c) => c.key === `PUT ${BASE}/table-blocks/${id(41)}`)!.body).toMatchObject({
+      tableId: id(11),
+      from: { date: '2026-09-23', time: '18:00' },
+      version: 1,
+    });
+
+    fireEvent.click(await within(panel).findByRole('button', { name: 'Blokkade van R1 opheffen' }));
+    expect(api.count(`DELETE ${BASE}/table-blocks/${id(41)}`)).toBe(0);
+    fireEvent.click(within(panel).getByRole('button', { name: 'Ja, blokkade van R1 opheffen' }));
+    await waitFor(() => expect(api.count(`DELETE ${BASE}/table-blocks/${id(41)}`)).toBe(1));
+  });
+
   it('saves each change of a table on its own and refuses a minimum above the maximum', async () => {
     let version = 1;
     const api = setup({

@@ -213,7 +213,8 @@ const MINUTE = 60_000;
  * system, so the service time and the arrival and service limits are not
  * applied; the table's own occupancy, blocks, fit and the zone limits are.
  */
-const IMPORT_WAIVED = OVERRIDABLE;
+// DR-191 (T): `blocked` is overridable for staff only; an import never lands on a blocked table.
+const IMPORT_WAIVED = OVERRIDABLE.filter((code) => code !== 'blocked');
 
 /** One reservation of an import commit (block B25). */
 export interface ImportReservationInput {

@@ -643,7 +643,10 @@ export type RankedSeat = FeasibleSeat & { /** Not marked "not proposed automatic
  */
 export function rankSeats(feasible: readonly FeasibleSeat[], partySize: number): RankedSeat[] {
   return feasible
-    .map((seat, order) => ({ seat: { ...seat, proposable: !seat.warnings.includes('excluded') }, order }))
+    .map((seat, order) => ({
+      seat: { ...seat, proposable: !seat.warnings.includes('excluded') && !seat.warnings.includes('blocked') },
+      order,
+    }))
     .sort(
       (a, b) =>
         Number(b.seat.proposable) - Number(a.seat.proposable) ||

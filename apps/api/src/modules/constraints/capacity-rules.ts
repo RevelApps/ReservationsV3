@@ -69,6 +69,8 @@ export const OVERRIDABLE = [
   'type-time',
   'type-zone',
   'service-zone',
+  // DR-191 (T): a blocked table, for staff only (never online); the block itself stays.
+  'blocked',
 ] as const;
 export type OverridableCode = (typeof OVERRIDABLE)[number];
 

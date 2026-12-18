@@ -93,6 +93,34 @@ describe('the floor overview per table', () => {
     expect(tableStates(plan, ZONE_KAMER, rows, seats, at('20:30'))[1]!.next).toBeNull();
   });
 
+  it('a table blocked now carries its block; before or after it does not (DR-191 (T))', () => {
+    const blocked = {
+      ...plan,
+      blocks: [
+        {
+          id: '0192f0a0-0000-7000-8000-000000009901',
+          locationId: plan.locationId,
+          tableId: K1,
+          startsAt: new Date(at('18:00')).toISOString(),
+          endsAt: new Date(at('20:00')).toISOString(),
+          localFrom: { date: plan.date, time: '18:00' },
+          localUntil: { date: plan.date, time: '20:00' },
+          reason: 'maintenance' as const,
+          note: null,
+          createdBy: null,
+          version: 1,
+          createdAt: '2026-09-20T10:00:00.000Z',
+          updatedAt: '2026-09-20T10:00:00.000Z',
+        },
+      ],
+    };
+    const [k1, k2] = tableStates(blocked, ZONE_KAMER, [], seats, at('19:00'));
+    expect(k1!.block?.reason).toBe('maintenance');
+    expect(k2!.block).toBeNull();
+    expect(tableStates(blocked, ZONE_KAMER, [], seats, at('20:00'))[0]!.block).toBeNull();
+    expect(tableStates(blocked, ZONE_KAMER, [], seats, at('17:59'))[0]!.block).toBeNull();
+  });
+
   it('nothing without a floor', () => {
     expect(tableStates(undefined, ZONE_KAMER, [], seats, at('19:00'))).toEqual([]);
   });

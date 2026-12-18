@@ -13615,7 +13615,8 @@
                 "type-day",
                 "type-time",
                 "type-zone",
-                "service-zone"
+                "service-zone",
+                "blocked"
               ]
             }
           },
@@ -14011,7 +14012,7 @@
             "properties": {
               "codes": {
                 "minItems": 1,
-                "maxItems": 7,
+                "maxItems": 8,
                 "type": "array",
                 "items": {
                   "type": "string",
@@ -14022,7 +14023,8 @@
                     "type-day",
                     "type-time",
                     "type-zone",
-                    "service-zone"
+                    "service-zone",
+                    "blocked"
                   ]
                 }
               },
@@ -14492,7 +14494,7 @@
                 "properties": {
                   "codes": {
                     "minItems": 1,
-                    "maxItems": 7,
+                    "maxItems": 8,
                     "type": "array",
                     "items": {
                       "type": "string",
@@ -14503,7 +14505,8 @@
                         "type-day",
                         "type-time",
                         "type-zone",
-                        "service-zone"
+                        "service-zone",
+                        "blocked"
                       ]
                     }
                   },
@@ -16994,7 +16997,7 @@
             "properties": {
               "codes": {
                 "minItems": 1,
-                "maxItems": 7,
+                "maxItems": 8,
                 "type": "array",
                 "items": {
                   "type": "string",
@@ -17005,7 +17008,8 @@
                     "type-day",
                     "type-time",
                     "type-zone",
-                    "service-zone"
+                    "service-zone",
+                    "blocked"
                   ]
                 }
               },
@@ -20530,7 +20534,7 @@
             "properties": {
               "codes": {
                 "minItems": 1,
-                "maxItems": 7,
+                "maxItems": 8,
                 "type": "array",
                 "items": {
                   "type": "string",
@@ -20541,7 +20545,8 @@
                     "type-day",
                     "type-time",
                     "type-zone",
-                    "service-zone"
+                    "service-zone",
+                    "blocked"
                   ]
                 }
               },
@@ -20648,7 +20653,7 @@
             "properties": {
               "codes": {
                 "minItems": 1,
-                "maxItems": 7,
+                "maxItems": 8,
                 "type": "array",
                 "items": {
                   "type": "string",
@@ -20659,7 +20664,8 @@
                     "type-day",
                     "type-time",
                     "type-zone",
-                    "service-zone"
+                    "service-zone",
+                    "blocked"
                   ]
                 }
               },
@@ -21161,7 +21167,7 @@
             "properties": {
               "codes": {
                 "minItems": 1,
-                "maxItems": 7,
+                "maxItems": 8,
                 "type": "array",
                 "items": {
                   "type": "string",
@@ -21172,7 +21178,8 @@
                     "type-day",
                     "type-time",
                     "type-zone",
-                    "service-zone"
+                    "service-zone",
+                    "blocked"
                   ]
                 }
               },

@@ -981,7 +981,9 @@
     "dock": {
       "title": "Geen tafel geopend",
       "body": "Klik op een bezette tafel om de reservering te openen, of op een vrije tafel om er iemand te plaatsen."
-    }
+    },
+    "blocked": "Geblokkeerd · {reason} · tot {until}",
+    "tileBlocked": "Tafel {table}, geblokkeerd: {reason}"
   },
   "walkin": {
     "button": "Walk-in",
@@ -1698,7 +1700,8 @@
       "tab": {
         "zones": "Zones",
         "tables": "Tafels",
-        "combos": "Combinaties"
+        "combos": "Combinaties",
+        "blocks": "Blokkades"
       },
       "zoneFilter": "Zone kiezen",
       "order": "Volgorde",
@@ -4235,6 +4238,37 @@
       "addShort": "Toevoegen",
       "save": "Openingstijden opslaan",
       "discard": "Wijzigingen weggooien"
+    },
+    "blocks": {
+      "title": "Tafelblokkades",
+      "sub": "Een tafel die een tijd niet bruikbaar is. Online is hij dan nooit vrij; je team kan er met een reden toch iemand plaatsen.",
+      "add": "Blokkade toevoegen",
+      "addTitle": "Nieuwe blokkade",
+      "editTitle": "Blokkade wijzigen",
+      "tables": "Tafels",
+      "table": "Tafel",
+      "period": "Periode",
+      "fromDate": "Vanaf datum",
+      "fromTime": "Vanaf tijd",
+      "untilDate": "Tot datum",
+      "untilTime": "Tot tijd",
+      "reason": "Reden",
+      "note": "Notitie (alleen voor je team)",
+      "reasons": {
+        "maintenance": "Onderhoud",
+        "private_hire": "Besloten verhuur",
+        "damaged": "Beschadigd",
+        "other": "Anders"
+      },
+      "order": "Het einde moet na het begin liggen.",
+      "save": "Opslaan",
+      "cancel": "Annuleren",
+      "saved": "Blokkade opgeslagen.",
+      "lifted": "Blokkade opgeheven.",
+      "none": "Geen blokkades vanaf vandaag.",
+      "edit": "Blokkade van {table} wijzigen",
+      "lift": "Blokkade van {table} opheffen",
+      "liftConfirm": "Ja, blokkade van {table} opheffen"
     }
   },
   "notify": {

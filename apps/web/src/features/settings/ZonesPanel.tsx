@@ -16,10 +16,11 @@ import { useScope } from '../reservations/queries';
 import { useAutosave } from './autosave';
 import { Problems, SavedState, Stepper, Switch } from './controls';
 import { useLocationSettings, useSettingsKey } from './queries';
+import { TableBlocksPanel } from './TableBlocksPanel';
 
 const ATTRIBUTES: TableAttribute[] = ['window', 'wheelchair', 'quiet'];
 const SHAPES = ['round', 'rectangle', 'square'] as const;
-type Tab = 'zones' | 'tables' | 'combos';
+type Tab = 'zones' | 'tables' | 'combos' | 'blocks';
 type Selection = { kind: 'zone' | 'table' | 'combo'; id: string | 'new' } | null;
 const byLabel = (a: { label: string }, b: { label: string }) => a.label.localeCompare(b.label, 'nl', { numeric: true });
 
@@ -36,7 +37,8 @@ export function ZonesPanel({ readOnly }: { readOnly: boolean }) {
   const { t } = useTranslation();
   const scope = useScope();
   const [params, setParams] = useSearchParams();
-  const tab: Tab = params.get('tab') === 'tables' ? 'tables' : params.get('tab') === 'combos' ? 'combos' : 'zones';
+  const asked = params.get('tab');
+  const tab: Tab = asked === 'tables' || asked === 'combos' || asked === 'blocks' ? asked : 'zones';
   const zones = useQuery({ queryKey: useSettingsKey('zones'), queryFn: () => api.zones(scope) });
   const tables = useQuery({ queryKey: useSettingsKey('tables'), queryFn: () => api.tables(scope) });
   const combos = useQuery({ queryKey: useSettingsKey('combinations'), queryFn: () => api.combinations(scope) });
@@ -153,7 +155,7 @@ export function ZonesPanel({ readOnly }: { readOnly: boolean }) {
           <h1>{t('settings.zones.title')}</h1>
           <p className="sub">{t('settings.zones.subParity', { seats, tables: liveTables.length, largest })}</p>
         </div>
-        {readOnly ? null : tab === 'zones' ? (
+        {readOnly || tab === 'blocks' ? null : tab === 'zones' ? (
           <button type="button" className="btn-primary" onClick={() => open('zone', 'new', { focus: true })}>
             {t('settings.zones.addZoneShort')} <Icon name="plus" />
           </button>
@@ -178,7 +180,7 @@ export function ZonesPanel({ readOnly }: { readOnly: boolean }) {
         )}
       </div>
       <div className="pivot" role="tablist" aria-label={t('settings.zones.title')}>
-        {(['zones', 'tables', 'combos'] as const).map((key) => (
+        {(['zones', 'tables', 'combos', 'blocks'] as const).map((key) => (
           <button
             key={key}
             type="button"
@@ -191,58 +193,61 @@ export function ZonesPanel({ readOnly }: { readOnly: boolean }) {
           </button>
         ))}
       </div>
-      <DockedLayout id="set-zones" empty={{ title: t('dock.zones.title'), body: t('dock.zones.body') }}>
-        <div className="modegrid">
-          <div>
-            {tab === 'zones' ? (
-              <ZoneList
-                zones={liveZones}
-                tables={liveTables}
-                readOnly={readOnly}
-                selectedId={selected?.kind === 'zone' ? selected.id : null}
-                onOpen={(id, options) => open('zone', id, options)}
-              />
-            ) : tab === 'tables' ? (
-              <>
-                {zoneChips}
-                <TableList
-                  tables={liveTables.filter((x) => x.zoneId === zoneId).sort(byLabel)}
-                  readOnly={readOnly}
-                  selectedId={selected?.kind === 'table' ? selected.id : null}
-                  onOpen={(id) => open('table', id)}
-                />
-              </>
-            ) : (
-              <>
-                {zoneChips}
-                <CombinationList
-                  combinations={liveCombos.filter((c) => c.zoneId === zoneId)}
+      {tab === 'blocks' ? <TableBlocksPanel tables={liveTables} readOnly={readOnly} /> : null}
+      {tab === 'blocks' ? null : (
+        <DockedLayout id="set-zones" empty={{ title: t('dock.zones.title'), body: t('dock.zones.body') }}>
+          <div className="modegrid">
+            <div>
+              {tab === 'zones' ? (
+                <ZoneList
+                  zones={liveZones}
                   tables={liveTables}
-                  zone={liveZones.find((z) => z.id === zoneId) ?? null}
                   readOnly={readOnly}
-                  selectedId={selected?.kind === 'combo' ? selected.id : null}
-                  onOpen={(id) => open('combo', id)}
+                  selectedId={selected?.kind === 'zone' ? selected.id : null}
+                  onOpen={(id, options) => open('zone', id, options)}
                 />
-              </>
-            )}
-          </div>
-          {selected === null ? (
-            <div className="introwrap">
-              <SeatIntro
-                tab={tab}
-                largestTable={Math.max(0, ...liveTables.map((x) => x.seats))}
-                largestCombination={Math.max(0, ...liveCombos.map((x) => x.seats))}
-                onTab={go}
-              />
+              ) : tab === 'tables' ? (
+                <>
+                  {zoneChips}
+                  <TableList
+                    tables={liveTables.filter((x) => x.zoneId === zoneId).sort(byLabel)}
+                    readOnly={readOnly}
+                    selectedId={selected?.kind === 'table' ? selected.id : null}
+                    onOpen={(id) => open('table', id)}
+                  />
+                </>
+              ) : (
+                <>
+                  {zoneChips}
+                  <CombinationList
+                    combinations={liveCombos.filter((c) => c.zoneId === zoneId)}
+                    tables={liveTables}
+                    zone={liveZones.find((z) => z.id === zoneId) ?? null}
+                    readOnly={readOnly}
+                    selectedId={selected?.kind === 'combo' ? selected.id : null}
+                    onOpen={(id) => open('combo', id)}
+                  />
+                </>
+              )}
             </div>
+            {selected === null ? (
+              <div className="introwrap">
+                <SeatIntro
+                  tab={tab}
+                  largestTable={Math.max(0, ...liveTables.map((x) => x.seats))}
+                  largestCombination={Math.max(0, ...liveCombos.map((x) => x.seats))}
+                  onTab={go}
+                />
+              </div>
+            ) : null}
+          </div>
+          {selected !== null ? (
+            <SlideOver label={t('settings.zones.title')} onClose={close}>
+              {editor}
+            </SlideOver>
           ) : null}
-        </div>
-        {selected !== null ? (
-          <SlideOver label={t('settings.zones.title')} onClose={close}>
-            {editor}
-          </SlideOver>
-        ) : null}
-      </DockedLayout>
+        </DockedLayout>
+      )}
     </>
   );
 }

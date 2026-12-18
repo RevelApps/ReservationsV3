@@ -981,7 +981,9 @@
     "dock": {
       "title": "Aucune table ouverte",
       "body": "Cliquez sur une table occupée pour ouvrir la réservation, ou sur une table libre pour installer quelqu'un."
-    }
+    },
+    "blocked": "Bloquée · {reason} · jusqu’à {until}",
+    "tileBlocked": "Table {table}, bloquée : {reason}"
   },
   "walkin": {
     "button": "Sans réservation",
@@ -1698,7 +1700,8 @@
       "tab": {
         "zones": "Zones",
         "tables": "Tables",
-        "combos": "Combinaisons"
+        "combos": "Combinaisons",
+        "blocks": "Blocages"
       },
       "zoneFilter": "Choisir une zone",
       "order": "Ordre",
@@ -4235,6 +4238,37 @@
       "addShort": "Ajouter",
       "save": "Enregistrer les horaires",
       "discard": "Annuler les modifications"
+    },
+    "blocks": {
+      "title": "Blocages de tables",
+      "sub": "Une table inutilisable pendant un temps. En ligne, elle n’est jamais libre ; votre équipe peut quand même y placer quelqu’un avec un motif.",
+      "add": "Ajouter un blocage",
+      "addTitle": "Nouveau blocage",
+      "editTitle": "Modifier le blocage",
+      "tables": "Tables",
+      "table": "Table",
+      "period": "Période",
+      "fromDate": "Date de début",
+      "fromTime": "Heure de début",
+      "untilDate": "Date de fin",
+      "untilTime": "Heure de fin",
+      "reason": "Motif",
+      "note": "Note (équipe uniquement)",
+      "reasons": {
+        "maintenance": "Entretien",
+        "private_hire": "Privatisation",
+        "damaged": "Endommagée",
+        "other": "Autre"
+      },
+      "order": "La fin doit être après le début.",
+      "save": "Enregistrer",
+      "cancel": "Annuler",
+      "saved": "Blocage enregistré.",
+      "lifted": "Blocage levé.",
+      "none": "Aucun blocage à partir d’aujourd’hui.",
+      "edit": "Modifier le blocage de {table}",
+      "lift": "Lever le blocage de {table}",
+      "liftConfirm": "Oui, lever le blocage de {table}"
     }
   },
   "notify": {

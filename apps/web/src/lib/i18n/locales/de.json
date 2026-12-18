@@ -981,7 +981,9 @@
     "dock": {
       "title": "Kein Tisch geöffnet",
       "body": "Klicken Sie auf einen besetzten Tisch, um die Reservierung zu öffnen, oder auf einen freien Tisch, um jemanden zu platzieren."
-    }
+    },
+    "blocked": "Gesperrt · {reason} · bis {until}",
+    "tileBlocked": "Tisch {table}, gesperrt: {reason}"
   },
   "walkin": {
     "button": "Walk-in",
@@ -1698,7 +1700,8 @@
       "tab": {
         "zones": "Zonen",
         "tables": "Tische",
-        "combos": "Kombinationen"
+        "combos": "Kombinationen",
+        "blocks": "Sperren"
       },
       "zoneFilter": "Zone wählen",
       "order": "Reihenfolge",
@@ -4235,6 +4238,37 @@
       "addShort": "Hinzufügen",
       "save": "Öffnungszeiten speichern",
       "discard": "Änderungen verwerfen"
+    },
+    "blocks": {
+      "title": "Tischsperren",
+      "sub": "Ein Tisch, der eine Zeit lang nicht nutzbar ist. Online ist er dann nie frei; Ihr Team kann dort mit Begründung trotzdem jemanden platzieren.",
+      "add": "Sperre hinzufügen",
+      "addTitle": "Neue Sperre",
+      "editTitle": "Sperre ändern",
+      "tables": "Tische",
+      "table": "Tisch",
+      "period": "Zeitraum",
+      "fromDate": "Ab Datum",
+      "fromTime": "Ab Uhrzeit",
+      "untilDate": "Bis Datum",
+      "untilTime": "Bis Uhrzeit",
+      "reason": "Grund",
+      "note": "Notiz (nur für das Team)",
+      "reasons": {
+        "maintenance": "Wartung",
+        "private_hire": "Geschlossene Gesellschaft",
+        "damaged": "Beschädigt",
+        "other": "Sonstiges"
+      },
+      "order": "Das Ende muss nach dem Beginn liegen.",
+      "save": "Speichern",
+      "cancel": "Abbrechen",
+      "saved": "Sperre gespeichert.",
+      "lifted": "Sperre aufgehoben.",
+      "none": "Keine Sperren ab heute.",
+      "edit": "Sperre von {table} ändern",
+      "lift": "Sperre von {table} aufheben",
+      "liftConfirm": "Ja, Sperre von {table} aufheben"
     }
   },
   "notify": {

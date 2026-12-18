@@ -170,7 +170,8 @@ export type SeatReason =
   | 'service-zone';
 
 /** Valid, but worth knowing; suggestions skip `excluded` seats (DR-58). */
-export type SeatWarning = 'below-minimum' | 'excluded';
+/** DR-191 (T): `blocked` = a blocked table a staff override waives (never online, never proposed). */
+export type SeatWarning = 'below-minimum' | 'excluded' | 'blocked';
 
 export interface Seat {
   seatId: string;
@@ -293,7 +294,9 @@ export function validateSeat(world: World, candidate: Candidate, seatId: string)
   return {
     ok: reasons.length === 0 && context.candidateReasons.length === 0,
     candidateReasons: context.candidateReasons,
-    overridden: withZoneWaiver(context, seat.zoneId),
+    overridden: warnings.includes('blocked')
+      ? [...withZoneWaiver(context, seat.zoneId), 'blocked']
+      : withZoneWaiver(context, seat.zoneId),
     reasons,
     warnings,
   };
@@ -555,7 +558,11 @@ function judge(context: Context, seat: Seat): { reasons: SeatReason[]; warnings:
     reasons.push('attribute-missing');
   }
   // Operational blocks cover the stay itself, [start, end).
-  if (isSeatBlocked(seat.seatId, context.from, context.to, world.combinations, world.blocks)) reasons.push('blocked');
+  // DR-191 (T): staff may seat a guest at a blocked table with an override (reservation.overbook, a reason, audited).
+  if (isSeatBlocked(seat.seatId, context.from, context.to, world.combinations, world.blocks)) {
+    if (candidate.channel !== 'online' && (candidate.overrides ?? []).includes('blocked')) warnings.push('blocked');
+    else reasons.push('blocked');
+  }
   // Table occupancy, through combinations, with duration and turn time.
   if (seat.tableIds.some((id) => context.taken.has(id))) reasons.push('occupied');
   // Zone capacity with a table: the zone's seats, never the margin (CAP-002, CAP-004).

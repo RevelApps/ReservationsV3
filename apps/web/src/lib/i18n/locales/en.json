@@ -981,7 +981,9 @@
     "dock": {
       "title": "No table opened",
       "body": "Click an occupied table to open the reservation, or a free table to seat someone."
-    }
+    },
+    "blocked": "Blocked · {reason} · until {until}",
+    "tileBlocked": "Table {table}, blocked: {reason}"
   },
   "walkin": {
     "button": "Walk-in",
@@ -1698,7 +1700,8 @@
       "tab": {
         "zones": "Zones",
         "tables": "Tables",
-        "combos": "Combinations"
+        "combos": "Combinations",
+        "blocks": "Blocks"
       },
       "zoneFilter": "Choose a zone",
       "order": "Order",
@@ -4235,6 +4238,37 @@
       "addShort": "Add",
       "save": "Save opening hours",
       "discard": "Discard changes"
+    },
+    "blocks": {
+      "title": "Table blocks",
+      "sub": "A table that cannot be used for a while. Online it is never free; your team can still seat someone there with a reason.",
+      "add": "Add block",
+      "addTitle": "New block",
+      "editTitle": "Edit block",
+      "tables": "Tables",
+      "table": "Table",
+      "period": "Period",
+      "fromDate": "From date",
+      "fromTime": "From time",
+      "untilDate": "Until date",
+      "untilTime": "Until time",
+      "reason": "Reason",
+      "note": "Note (team only)",
+      "reasons": {
+        "maintenance": "Maintenance",
+        "private_hire": "Private hire",
+        "damaged": "Damaged",
+        "other": "Other"
+      },
+      "order": "The end must be after the start.",
+      "save": "Save",
+      "cancel": "Cancel",
+      "saved": "Block saved.",
+      "lifted": "Block lifted.",
+      "none": "No blocks from today.",
+      "edit": "Edit the block of {table}",
+      "lift": "Lift the block of {table}",
+      "liftConfirm": "Yes, lift the block of {table}"
     }
   },
   "notify": {
