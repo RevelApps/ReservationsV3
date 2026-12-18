@@ -423,6 +423,8 @@ export const RowIssueCode = z.enum([
   'ignored_value',
   // DR-189 (part 2): notes over their limit together; the note lines are left out, never cut.
   'too_long',
+  // DR-189: a value the profile already has otherwise (fill only where empty); it does not reach the guest.
+  'not_filled',
 ]);
 export type RowIssueCode = z.infer<typeof RowIssueCode>;
 
@@ -430,7 +432,7 @@ export const RowIssue = z.object({ field: TargetField.nullable(), code: RowIssue
 export type RowIssue = z.infer<typeof RowIssue>;
 
 /** DR-189: the issue codes that leave one value out and still import the row. */
-export const NOTICE_ROW_ISSUES: readonly RowIssueCode[] = ['shared_value', 'ignored_value', 'too_long'];
+export const NOTICE_ROW_ISSUES: readonly RowIssueCode[] = ['shared_value', 'ignored_value', 'too_long', 'not_filled'];
 /** The issues that keep a row from being imported (every issue but a notice). */
 export const blockingIssues = <T extends { code: RowIssueCode }>(issues: readonly T[]): T[] =>
   issues.filter((issue) => !NOTICE_ROW_ISSUES.includes(issue.code));

@@ -9,19 +9,22 @@ import { FakeClock, startTestApp } from '../support/test-app';
 import { dbmate, startTestDatabase, withServerLock, type TestDatabase } from '../support/test-database';
 import { getJob, requestAnalysis, requestDryRun, runAnalysis, runDryRun, saveMapping, uploaded } from './imports-setup';
 
-// DR-189: migrations 20270104100000_import_row_notices (part 1) and
-// 20270104110000_guest_country_birthday (part 2), MIGRATION-STANDARD.md:
+// DR-189: migrations 20270104100000_import_row_notices (part 1),
+// 20270104110000_guest_country_birthday (part 2) and
+// 20270104120000_import_fill_notice, MIGRATION-STANDARD.md:
 //   - their checks hold: an ISO country, a whole birthday on a day the month
-//     has (29 February allowed), the three import notices;
+//     has (29 February allowed), the four import notices;
 //   - their down steps run with data in place: the notices leave the stored
 //     issue lists (the old check is back), the guest keeps everything but
 //     the new columns; up applies again.
 
-const FIRST = '20270104100000'; // the first DR-189 migration
-// Later migrations step down first and come back after, as in the other migration tests.
-const STEPS = readdirSync(resolve(__dirname, '../../../../db/migrations')).filter(
-  (f) => f.endsWith('.sql') && f.slice(0, 14) >= FIRST,
-).length;
+// The first and the newest DR-189 migration. Every migration newer than the newest steps down first and
+// comes back with `up` (whatever other branches add after it), then DR-189's own step down one by one.
+const FIRST = '20270104100000';
+const NEWEST = '20270104120000';
+const MIGRATIONS = readdirSync(resolve(__dirname, '../../../../db/migrations')).filter((f) => f.endsWith('.sql'));
+const NEWER = MIGRATIONS.filter((f) => f.slice(0, 14) > NEWEST).length;
+const OWN_STEPS = MIGRATIONS.filter((f) => f.slice(0, 14) >= FIRST && f.slice(0, 14) <= NEWEST).length;
 
 let tdb: TestDatabase;
 let app: INestApplication;
@@ -69,13 +72,15 @@ const storedIssues = async (jobId: string) =>
     )
   ).rows.map((row) => [...row.issues].sort());
 
-/** A dry run whose rows carry the three notices (invented data). */
+/** A dry run whose rows carry the four notices (invented data). */
 async function withNotices(): Promise<string> {
   const file = [
     'Name;Email;Professional email;Country;Notes;Extra',
     'Ada Aal;ada@example.test;;Atlantis;;x',
     'Bob Bos;;office@example.test;NL;;',
     `Cas Cop;;office@example.test;NL;${'n'.repeat(3999)};lang`,
+    // A later row of Ada: her notes already hold the note line, so these do not reach her.
+    'Ada Aal;ada@example.test;;NL;Tweede notitie;',
   ].join('\n');
   const job = await requestAnalysis(r, await uploaded(r, 'notices.csv', Buffer.from(file, 'utf8')));
   await runAnalysis({ ...deps(), ai: null }, r, job.id);
@@ -120,24 +125,41 @@ describe('DR-189 migrations: guest country and birthday, import notices', () => 
       );
     }
     const check = await issuesCheck();
-    for (const code of ['shared_value', 'ignored_value', 'too_long']) expect(check).toContain(code);
+    for (const code of ['shared_value', 'ignored_value', 'too_long', 'not_filled']) expect(check).toContain(code);
   });
 
   it('step down with data in place, then apply again', async () => {
     const jobId = await withNotices();
-    expect(await storedIssues(jobId)).toEqual([['ignored_value'], ['shared_value'], ['shared_value', 'too_long']]);
+    expect(await storedIssues(jobId)).toEqual([
+      ['ignored_value'],
+      ['shared_value'],
+      ['shared_value', 'too_long'],
+      ['not_filled'],
+    ]);
     await withServerLock(async () => {
-      for (let step = 0; step < STEPS; step++) dbmate(tdb.migrationUrl, 'rollback');
+      for (let step = 0; step < NEWER; step++) dbmate(tdb.migrationUrl, 'rollback');
+      // 20270104120000 first (the newest): only not_filled leaves the issue lists and the check.
+      dbmate(tdb.migrationUrl, 'rollback');
+      const before = await issuesCheck();
+      expect(before).not.toContain('not_filled');
+      expect(before).toContain('too_long');
+      expect(await storedIssues(jobId)).toEqual([
+        ['ignored_value'],
+        ['shared_value'],
+        ['shared_value', 'too_long'],
+        [],
+      ]);
+      for (let step = 1; step < OWN_STEPS; step++) dbmate(tdb.migrationUrl, 'rollback');
       expect(await columns()).toEqual([]);
       const old = await issuesCheck();
       for (const code of ['shared_value', 'ignored_value', 'too_long']) expect(old).not.toContain(code);
-      expect(await storedIssues(jobId)).toEqual([[], [], []]);
+      expect(await storedIssues(jobId)).toEqual([[], [], [], []]);
       expect(
         (await owner.query(`SELECT name FROM guest WHERE organisation_id = $1`, [r.scope.organisationId])).rows,
       ).toEqual([{ name: 'Mia Mol' }]);
       dbmate(tdb.migrationUrl, 'up');
     });
     expect(await columns()).toEqual(['birth_day', 'birth_month', 'country']);
-    expect(await issuesCheck()).toContain('too_long');
+    expect(await issuesCheck()).toContain('not_filled');
   }, 120_000);
 });

@@ -33,6 +33,7 @@ import { ImportFileError, NeedsExtractionError } from './errors.ts';
 import { loadDocument } from './document-store.ts';
 import { type BatchSibling, linkBatch } from './batch-link.ts';
 import { importedInstant } from './normalise.ts';
+import { type FillProfile, markNotFilled } from './fill.ts';
 import {
   type CandidateProfile,
   type GroupFacts,
@@ -212,7 +213,29 @@ export async function dryRunImport(
     useAlternatives(rows, await takenAlternatives(trx, scope.organisationId, rows));
     const readings = await readTimes(trx, job, rows, now);
     const groups = groupRows(rows, deps.sharedPhoneThreshold);
-    const groupFacts = await matchGroups(trx, scope.organisationId, rows, groups, deps.sharedPhoneThreshold);
+    const fillProfiles = new Map<string, FillProfile>();
+    const groupFacts = await matchGroups(
+      trx,
+      scope.organisationId,
+      rows,
+      groups,
+      deps.sharedPhoneThreshold,
+      fillProfiles,
+    );
+    // DR-189: a value the fill rule leaves out is said so (notice not_filled), never dropped silently.
+    markNotFilled(
+      rows,
+      groups,
+      (group) => {
+        const facts = groupFacts.get(group);
+        if (!facts || facts.outcome === 'new') return { kind: 'new' };
+        if (facts.outcome === 'match' && facts.guestId && fillProfiles.has(facts.guestId)) {
+          return { kind: 'existing', profile: fillProfiles.get(facts.guestId)! };
+        }
+        return { kind: 'pending' };
+      },
+      options.dietary,
+    );
     const dietaryMapped = columns.some((c) => c.targetField === 'guest.dietary');
     const automatic = mapping.length === 0 ? 0 : mapping.filter((m) => m.origin === 'ai').length / mapping.length;
     return { rows, readings, groups, groupFacts, dietaryMapped, automatic, linkedRows };
@@ -614,6 +637,7 @@ async function matchGroups(
   rows: ParsedRow[],
   groups: (string | null)[],
   threshold: number,
+  fillProfiles: Map<string, FillProfile>,
 ): Promise<Map<string, GroupFacts>> {
   const keys = new Map<string, { email: string | null; phone: string | null }>();
   rows.forEach((row, i) => {
@@ -644,6 +668,7 @@ async function matchGroups(
       .selectFrom('guest')
       .select([
         'id',
+        'name',
         'email',
         'email_key',
         'phone',
@@ -656,6 +681,8 @@ async function matchGroups(
         'company_name',
         'country',
         'birth_month',
+        'birth_day',
+        'blocked',
         'invoice_details',
       ])
       .where('organisation_id', '=', organisationId)
@@ -663,6 +690,26 @@ async function matchGroups(
       .execute();
     for (const g of found) {
       keysOf.set(g.id, { email: g.email_key, phone: g.phone });
+      const invoice = g.invoice_details as { name?: string; address?: string } | null;
+      fillProfiles.set(g.id, {
+        name: g.name,
+        email: g.email_key,
+        phone: g.phone,
+        language: g.language,
+        notes: g.notes,
+        salutation: g.salutation,
+        firstName: g.first_name,
+        lastName: g.last_name,
+        companyName: g.company_name,
+        country: g.country,
+        birthday:
+          g.birth_month !== null && g.birth_day !== null
+            ? `${String(g.birth_month).padStart(2, '0')}-${String(g.birth_day).padStart(2, '0')}`
+            : null,
+        invoice: invoice ? `${invoice.name ?? ''}\n${invoice.address ?? ''}` : null,
+        existed: true,
+        blocked: g.blocked,
+      });
       profiles.set(g.id, {
         guestId: g.id,
         hasEmail: g.email !== null,

@@ -2659,7 +2659,8 @@
           "nonexistent_time": "deze tijd bestaat niet (de klok gaat vooruit)",
           "shared_value": "een andere rij of een bestaande gast heeft deze waarde; weggelaten",
           "ignored_value": "niet te lezen; weggelaten",
-          "too_long": "samen te lang voor de notitie; weggelaten"
+          "too_long": "samen te lang voor de notitie; weggelaten",
+          "not_filled": "de gast heeft hier al een andere waarde; niet overgenomen"
         },
         "sameGuest": "Zelfde gast als rij {row}: daar beslist.",
         "whichGuest": "Welke gast is dit?",
@@ -2707,7 +2708,8 @@
         "notice": {
           "shared_value": "{field}: {count, plural, one {# rij wordt zonder deze waarde geïmporteerd} other {# rijen worden zonder deze waarde geïmporteerd}}, omdat een andere rij of een bestaande gast dezelfde heeft.",
           "ignored_value": "{field}: {count, plural, one {# rij wordt zonder deze waarde geïmporteerd} other {# rijen worden zonder deze waarde geïmporteerd}}, omdat de waarde niet te lezen is.",
-          "too_long": "{field}: {count, plural, one {# rij wordt zonder deze regels geïmporteerd} other {# rijen worden zonder deze regels geïmporteerd}}, omdat de notitie dan te lang wordt."
+          "too_long": "{field}: {count, plural, one {# rij wordt zonder deze regels geïmporteerd} other {# rijen worden zonder deze regels geïmporteerd}}, omdat de notitie dan te lang wordt.",
+          "not_filled": "{field}: {count, plural, one {# rij heeft een waarde die niet bij de gast komt} other {# rijen hebben een waarde die niet bij de gast komt}}, omdat de gast al een andere heeft (alleen lege velden worden aangevuld)."
         }
       },
       "commit": {

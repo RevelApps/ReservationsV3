@@ -33,6 +33,13 @@ export interface MappedColumn {
 
 type Status = (typeof RESERVATION_STATUSES)[number];
 
+/**
+ * DR-189: optional guest fields whose unreadable value is left out with the
+ * notice ignored_value instead of stopping the row. A date that can only be
+ * read month first (12/31/1980) is unreadable: never read silently wrong.
+ */
+const LEFT_OUT_WHEN_UNREADABLE = new Set<TargetField>(['guest.country', 'guest.birthday', 'guest.lastActivityAt']);
+
 /** The label of the dietary line an import adds to a new profile's notes (block B25). */
 export const DIETARY_LABEL = 'Dieet/allergie:';
 
@@ -99,6 +106,8 @@ export interface ParsedRow {
   statusFrom: string | null;
   hasGuest: boolean;
   hasReservation: boolean;
+  /** DR-189: the fields this row has a value for (to name a value that did not reach the guest). */
+  given?: readonly TargetField[];
 }
 
 const EMPTY: RowValues = {
@@ -181,8 +190,8 @@ export function parseRows(
         alternative[field] = 'ok' in result && result.ok ? result.value : null;
         continue;
       }
-      // DR-189 (part 2): an unreadable country or birthday is left out; the row is imported without it.
-      if ((field === 'guest.country' || field === 'guest.birthday') && 'ok' in result && !result.ok) {
+      // DR-189: an unreadable country, birthday or last activity is left out; the row is imported without it.
+      if (LEFT_OUT_WHEN_UNREADABLE.has(field) && 'ok' in result && !result.ok) {
         issues.push({ field, code: 'ignored_value' });
         continue;
       }
@@ -365,7 +374,17 @@ export function parseRows(
       if (!issues.some((issue) => issue.field === 'guest.name'))
         issues.push({ field: 'guest.name', code: 'required_field' });
     }
-    return { rowNumber: i + 1, values, issues, unmapped, alternative: second, statusFrom, hasGuest, hasReservation };
+    return {
+      rowNumber: i + 1,
+      values,
+      issues,
+      unmapped,
+      alternative: second,
+      statusFrom,
+      hasGuest,
+      hasReservation,
+      given: [...given],
+    };
   });
 }
 

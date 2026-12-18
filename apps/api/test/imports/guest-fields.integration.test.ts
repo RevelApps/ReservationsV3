@@ -208,7 +208,12 @@ describe('guest fields of a Zenchef guest export (DR-189)', () => {
       beyondRetention: 1,
     });
     // Fleur, Gijs (in the file) and Ivo (Kees's) are imported without their professional email.
-    expect(job.preview?.notices).toEqual([{ field: 'guest.emailAlt', code: 'shared_value', count: 3 }]);
+    expect(job.preview?.notices).toEqual([
+      // Anna keeps her own last name and last activity: the file's do not reach her.
+      { field: 'guest.lastName', code: 'not_filled', count: 1 },
+      { field: 'guest.lastActivityAt', code: 'not_filled', count: 1 },
+      { field: 'guest.emailAlt', code: 'shared_value', count: 3 },
+    ]);
   });
 
   it('commits profile fields, tags and the last activity; fills an existing profile only where empty', async () => {

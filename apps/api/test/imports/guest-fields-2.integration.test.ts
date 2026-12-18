@@ -137,9 +137,12 @@ describe('country, birthday, address and note lines of a Zenchef guest export (D
         { field: 'guest.birthday', code: 'ignored_value', count: 1 },
         { field: 'guest.addressLine', code: 'ignored_value', count: 1 },
         { field: 'guest.noteField', code: 'too_long', count: 1 },
+        // Anna keeps her own country and invoice details: the file's do not reach her.
+        { field: 'guest.country', code: 'not_filled', count: 1 },
+        { field: 'guest.addressLine', code: 'not_filled', count: 1 },
       ]),
     );
-    expect(job.preview?.notices).toHaveLength(4);
+    expect(job.preview?.notices).toHaveLength(6);
   });
 
   it('commits them; never a year, never a cut note, never over what a profile has', async () => {

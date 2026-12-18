@@ -391,7 +391,13 @@ describe('the dry run (block B24; AIMIG-005..009)', () => {
           { field: 'guest.salutation', value: 'Dr', count: 2 },
           { field: 'guest.status', value: 'VIP', count: 3 },
         ],
-        notices: [{ field: 'guest.emailAlt', code: 'shared_value', count: 3 }],
+        notices: [
+          { field: 'guest.emailAlt', code: 'shared_value', count: 3 },
+          { field: 'guest.birthday', code: 'ignored_value', count: 2 },
+          { field: 'guest.country', code: 'ignored_value', count: 1 },
+          { field: 'guest.noteField', code: 'too_long', count: 1 },
+          { field: 'guest.notes', code: 'not_filled', count: 4 },
+        ],
       }),
     };
     const api = setup(zenchef, { [`POST ${BASE}/imports/${JOB}/map`]: () => ok(job({ version: 6 })) });
@@ -401,6 +407,21 @@ describe('the dry run (block B24; AIMIG-005..009)', () => {
     );
     expect(within(dry).getByTestId('import-notice-shared_value')).toHaveTextContent(
       'Tweede e-mail (alleen zonder eigen e-mail): 3 rijen worden zonder deze waarde geïmporteerd',
+    );
+    // Every value left out is counted per field before the commit (DR-189).
+    expect(
+      within(dry)
+        .getAllByTestId('import-notice-ignored_value')
+        .map((n) => n.textContent),
+    ).toEqual([
+      'Verjaardag (dag en maand, geen jaar): 2 rijen worden zonder deze waarde geïmporteerd, omdat de waarde niet te lezen is.',
+      'Land: 1 rij wordt zonder deze waarde geïmporteerd, omdat de waarde niet te lezen is.',
+    ]);
+    expect(within(dry).getByTestId('import-notice-too_long')).toHaveTextContent(
+      'Regel in gastnotitie: 1 rij wordt zonder deze regels geïmporteerd, omdat de notitie dan te lang wordt.',
+    );
+    expect(within(dry).getByTestId('import-notice-not_filled')).toHaveTextContent(
+      '4 rijen hebben een waarde die niet bij de gast komt, omdat de gast al een andere heeft',
     );
     const values = within(dry).getByTestId('import-values');
     const dr = within(values).getByRole('combobox', { name: 'Betekenis van “Dr”' }) as HTMLSelectElement;

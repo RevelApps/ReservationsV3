@@ -12307,7 +12307,7 @@ export interface components {
                     /** @enum {string} */
                     field: "guest.externalId" | "guest.name" | "guest.firstName" | "guest.lastName" | "guest.email" | "guest.phone" | "guest.language" | "guest.tags" | "guest.notes" | "guest.marketingConsent" | "guest.dietary" | "guest.blocked" | "guest.salutation" | "guest.companyName" | "guest.status" | "guest.emailAlt" | "guest.phoneAlt" | "guest.lastActivityAt" | "guest.country" | "guest.birthday" | "guest.addressLine" | "guest.postalCode" | "guest.town" | "guest.noteField" | "reservation.externalId" | "reservation.guestRef" | "reservation.date" | "reservation.time" | "reservation.partySize" | "reservation.status" | "reservation.source" | "reservation.areaOrTable" | "reservation.durationMin" | "reservation.note" | "reservation.tags" | "reservation.cancelledAt" | "reservation.noShow" | "reservation.createdAt" | "reservation.noteField";
                     /** @enum {string} */
-                    code: "required_field" | "invalid_value" | "unmapped_value" | "nonexistent_time" | "shared_value" | "ignored_value" | "too_long";
+                    code: "required_field" | "invalid_value" | "unmapped_value" | "nonexistent_time" | "shared_value" | "ignored_value" | "too_long" | "not_filled";
                     count: number;
                 }[];
                 ready: boolean;
@@ -12549,7 +12549,7 @@ export interface components {
                 issues: {
                     field: ("guest.externalId" | "guest.name" | "guest.firstName" | "guest.lastName" | "guest.email" | "guest.phone" | "guest.language" | "guest.tags" | "guest.notes" | "guest.marketingConsent" | "guest.dietary" | "guest.blocked" | "guest.salutation" | "guest.companyName" | "guest.status" | "guest.emailAlt" | "guest.phoneAlt" | "guest.lastActivityAt" | "guest.country" | "guest.birthday" | "guest.addressLine" | "guest.postalCode" | "guest.town" | "guest.noteField" | "reservation.externalId" | "reservation.guestRef" | "reservation.date" | "reservation.time" | "reservation.partySize" | "reservation.status" | "reservation.source" | "reservation.areaOrTable" | "reservation.durationMin" | "reservation.note" | "reservation.tags" | "reservation.cancelledAt" | "reservation.noShow" | "reservation.createdAt" | "reservation.noteField") | null;
                     /** @enum {string} */
-                    code: "required_field" | "invalid_value" | "unmapped_value" | "nonexistent_time" | "shared_value" | "ignored_value" | "too_long";
+                    code: "required_field" | "invalid_value" | "unmapped_value" | "nonexistent_time" | "shared_value" | "ignored_value" | "too_long" | "not_filled";
                 }[];
                 group: string | null;
                 contact: {
@@ -12687,7 +12687,7 @@ export interface components {
                     /** @enum {string} */
                     field: "guest.externalId" | "guest.name" | "guest.firstName" | "guest.lastName" | "guest.email" | "guest.phone" | "guest.language" | "guest.tags" | "guest.notes" | "guest.marketingConsent" | "guest.dietary" | "guest.blocked" | "guest.salutation" | "guest.companyName" | "guest.status" | "guest.emailAlt" | "guest.phoneAlt" | "guest.lastActivityAt" | "guest.country" | "guest.birthday" | "guest.addressLine" | "guest.postalCode" | "guest.town" | "guest.noteField" | "reservation.externalId" | "reservation.guestRef" | "reservation.date" | "reservation.time" | "reservation.partySize" | "reservation.status" | "reservation.source" | "reservation.areaOrTable" | "reservation.durationMin" | "reservation.note" | "reservation.tags" | "reservation.cancelledAt" | "reservation.noShow" | "reservation.createdAt" | "reservation.noteField";
                     /** @enum {string} */
-                    code: "required_field" | "invalid_value" | "unmapped_value" | "nonexistent_time" | "shared_value" | "ignored_value" | "too_long";
+                    code: "required_field" | "invalid_value" | "unmapped_value" | "nonexistent_time" | "shared_value" | "ignored_value" | "too_long" | "not_filled";
                     count: number;
                 }[];
                 ready: boolean;

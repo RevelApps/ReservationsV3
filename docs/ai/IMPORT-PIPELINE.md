@@ -55,6 +55,13 @@ ReservationRow  { externalId, guestRef, date, time, partySize, status,
   never a guess.
 - Date and time are read in the **location timezone**; the businessDate
   follows from the service (`../product/PRODUCT-DECISIONS.md` §5).
+- Dates (register DR-189): `YYYY-MM-DD` (also with `/`, with or without a
+  time) is always year, month, day. A notation with the year last
+  (`31-12-1980`, `31/12/1980`, `31.12.1980`) is read day first. A date that
+  could only be read month first (`12/31/1980`) is never read: it is
+  unreadable, not silently a different day (a required date stops the row;
+  the optional `birthday` and `lastActivityAt` get the notice
+  `ignored_value`).
 - Guest fields of a Zenchef guest export (register DR-189, part 1; only
   columns the guest already has). They extend `GuestRow` with `salutation`,
   `companyName`, `status`, `emailAlt`, `phoneAlt` and `lastActivityAt`, and
@@ -91,8 +98,22 @@ ReservationRow  { externalId, guestRef, date, time, partySize, status,
     in the future gives the moment of the import); an existing profile keeps
     its own. The dry run counts the new profiles whose last activity is
     already past the guest retention period (`guests.beyondRetention`).
+    An unreadable value is left out with the notice `ignored_value`.
   - On an existing profile the salutation and the name parts only fill what
     is empty, and the rollback reverts them.
+- Values that do not reach the guest (register DR-189): a profile is only
+  filled where it is empty, so a value of the file that an existing profile
+  already has otherwise, or that a later row of the same new guest gives
+  after an earlier one, is left out. The dry run marks each such row with the
+  notice `not_filled`, per field (note lines under `notes`/`noteField`). It
+  also counts on a profile that existed the file's last activity (the
+  profile keeps its own) and a block (`blocked`: a fill never blocks a
+  guest). A marketing consent is not a profile field (consent is kept as
+  events) and gets no notice: that is not the fill rule. A group still waiting for a decision
+  (conflict or ambiguous match) is not marked: which profile it fills is
+  only known after the decision. Every notice (`shared_value`, `ignored_value`,
+  `too_long`, `not_filled`) is counted per field in the dry-run summary
+  (`notices`) before the commit.
 - The rest of a Zenchef guest export (register DR-189, part 2):
   - `country` takes an ISO 3166-1 alpha-2 code or a country name in Dutch,
     English, German or French (NL, Netherlands, Nederland, België, Belgique,
@@ -153,6 +174,7 @@ ReservationRow  { externalId, guestRef, date, time, partySize, status,
 | Second email or phone another row or a live guest has (DR-189) | notice `shared_value`: the row is imported without that value |
 | Country, birthday or address that cannot be read (DR-189) | notice `ignored_value`: the row is imported without it |
 | Note lines over the notes limit (DR-189) | notice `too_long`: the row is imported without those lines, never cut |
+| A guest value the profile already has otherwise (DR-189) | notice `not_filled`: the value does not reach the guest (only empty fields are filled) |
 | Guest already exists (email or phone within the organisation) | merge: fill missing fields, do not overwrite existing ones unless chosen |
 | Reservation already exists (`externalSystem` + `externalId`) | skip (`duplicate`) |
 | Reservation clashes with existing occupancy | show the conflict; import without a table or skip, chosen per job |
