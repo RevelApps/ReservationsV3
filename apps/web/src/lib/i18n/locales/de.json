@@ -1169,6 +1169,8 @@
       "timezone": "Zeitzone",
       "defaultLanguage": "Standardsprache",
       "defaultLanguageHint": "Die erste Sprache neuer Mitarbeitender und Ihrer Reservierungsseiten, wenn der Link oder der Browser keine andere Sprache nennt. Gäste und Mitarbeitende wählen selbst.",
+      "hidePhone": "Telefonnummer vor Gästen verbergen",
+      "hidePhoneHint": "Gäste sehen diese Nummer nicht mehr auf der Reservierungsseite, im Gutscheinshop oder auf der Seite ihrer Reservierung. Ihr Team sieht sie weiterhin. E-Mails und SMS an Gäste enthalten sie nie.",
       "publicSlug": "Adresse der Buchungsseite",
       "publicSlugHint": "Kleinbuchstaben, Ziffern und Bindestriche.",
       "service": "Service",

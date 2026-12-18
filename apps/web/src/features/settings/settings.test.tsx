@@ -1772,6 +1772,37 @@ describe('restaurant details linked to the restaurant system (block B34; DR-98 b
   });
 });
 
+describe('restaurant details: what guests see (DR-191)', () => {
+  it('hiding the phone from guests saves the switch with the rest of the details; the number stays for staff', async () => {
+    const shown = { ...location(LOC_A, 'Noord Utrecht'), phone: '030 111 2233' };
+    const api = setup({
+      [`GET ${BASE}`]: () => ok(shown),
+      [`PUT ${BASE}`]: (body) => ok({ ...shown, ...(body as object), version: 2 }),
+    });
+    renderApp(`/l/${LOC_A}/settings/general`);
+    const hide = await screen.findByRole('switch', { name: 'Verberg het telefoonnummer voor gasten' });
+    expect(hide).not.toBeChecked();
+    fireEvent.click(hide);
+    await waitFor(() => expect(api.count(`PUT ${BASE}`)).toBe(1));
+    expect(api.calls.find((c) => c.key === `PUT ${BASE}`)!.body).toMatchObject({
+      phone: '030 111 2233',
+      hidePhoneInGuestMessages: true,
+      version: 1,
+    });
+    await waitFor(() =>
+      expect(screen.getByRole('switch', { name: 'Verberg het telefoonnummer voor gasten' })).toBeChecked(),
+    );
+  });
+
+  it('a linked location may still hide its phone: the switch is Guestit’s own', async () => {
+    const linked = { ...location(LOC_A, 'Brasserie De Zon'), phone: '030 111 2233', externallyOwned: true };
+    setup({ [`GET ${BASE}`]: () => ok(linked) });
+    renderApp(`/l/${LOC_A}/settings/general`);
+    expect(await screen.findByLabelText(/^Telefoon/)).toBeDisabled();
+    expect(screen.getByRole('switch', { name: 'Verberg het telefoonnummer voor gasten' })).toBeEnabled();
+  });
+});
+
 describe('Settings → Staff (FEAT-015; register DR-133, DR-152)', () => {
   const HOST_ROLE = [
     'reservation.read',

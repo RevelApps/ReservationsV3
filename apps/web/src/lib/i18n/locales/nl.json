@@ -1169,6 +1169,8 @@
       "timezone": "Tijdzone",
       "defaultLanguage": "Standaardtaal",
       "defaultLanguageHint": "De eerste taal van nieuwe medewerkers en van je reserveringspagina's, als de link of de browser geen andere taal noemt. Gasten en medewerkers kiezen zelf.",
+      "hidePhone": "Verberg het telefoonnummer voor gasten",
+      "hidePhoneHint": "Gasten zien dit nummer niet meer op de reserveringspagina, in de cadeaukaartwinkel of op de pagina van hun reservering. Je team ziet het wel. E-mails en sms’jes aan gasten bevatten het nooit.",
       "publicSlug": "Adres van de boekingspagina",
       "publicSlugHint": "Kleine letters, cijfers en streepjes.",
       "service": "Service",

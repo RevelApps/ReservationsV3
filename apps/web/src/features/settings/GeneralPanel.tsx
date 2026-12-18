@@ -47,6 +47,7 @@ function detailsOf(location: Location): UpdateLocationRequest {
     phone: location.phone,
     email: location.email,
     defaultLanguage: location.defaultLanguage,
+    hidePhoneInGuestMessages: location.hidePhoneInGuestMessages,
     version: location.version,
   };
 }
@@ -641,6 +642,15 @@ function Venue({
             onCommit={(v) => onSave({ email: nullable(v) })}
           />
         </div>
+        {/* DR-191 (1): staff keep the number; guests no longer see it anywhere. */}
+        <Row title={t('settings.general.hidePhone')} hint={t('settings.general.hidePhoneHint')}>
+          <Switch
+            label={t('settings.general.hidePhone')}
+            checked={location.hidePhoneInGuestMessages}
+            disabled={readOnly}
+            onChange={(v) => onSave({ hidePhoneInGuestMessages: v })}
+          />
+        </Row>
       </div>
       <div className="edsec">
         <h3>{t('settings.general2.v3')}</h3>

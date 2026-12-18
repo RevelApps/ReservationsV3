@@ -371,6 +371,9 @@
               "fr"
             ]
           },
+          "hidePhoneInGuestMessages": {
+            "type": "boolean"
+          },
           "vatNumber": {
             "type": [
               "string",
@@ -425,6 +428,7 @@
           "phone",
           "email",
           "defaultLanguage",
+          "hidePhoneInGuestMessages",
           "vatNumber",
           "cocNumber",
           "externallyOwned",
@@ -523,6 +527,9 @@
                     "fr"
                   ]
                 },
+                "hidePhoneInGuestMessages": {
+                  "type": "boolean"
+                },
                 "vatNumber": {
                   "type": [
                     "string",
@@ -577,6 +584,7 @@
                 "phone",
                 "email",
                 "defaultLanguage",
+                "hidePhoneInGuestMessages",
                 "vatNumber",
                 "cocNumber",
                 "externallyOwned",
@@ -694,6 +702,9 @@
               "de",
               "fr"
             ]
+          },
+          "hidePhoneInGuestMessages": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -805,6 +816,9 @@
               "de",
               "fr"
             ]
+          },
+          "hidePhoneInGuestMessages": {
+            "type": "boolean"
           },
           "version": {
             "type": "integer",
@@ -42617,6 +42631,9 @@
                   "de",
                   "fr"
                 ]
+              },
+              "hidePhoneInGuestMessages": {
+                "type": "boolean"
               }
             },
             "required": [

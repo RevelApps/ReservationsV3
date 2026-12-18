@@ -62,6 +62,12 @@ const LocationFields = {
   email: z.email().max(254).nullable().optional(),
   /** FEAT-019: the first language of new staff and of the guest pages; Dutch when left out on create, unchanged on update. */
   defaultLanguage: Locale.optional(),
+  /**
+   * DR-191 (1): when true, guests never see the location's phone number (booking
+   * page, gift card shop, the guest's own reservation page). Staff still see it.
+   * Off when left out on create, unchanged when left out on update.
+   */
+  hidePhoneInGuestMessages: z.boolean().optional(),
 };
 
 /** POST body. Strict: an organisationId, id or version in the body is refused. */
@@ -91,6 +97,8 @@ export const Location = z.object({
   phone: z.string().nullable(),
   email: z.string().nullable(),
   defaultLanguage: Locale,
+  /** DR-191 (1): guests never see `phone` while this is true. */
+  hidePhoneInGuestMessages: z.boolean(),
   /** Filled only by the import from the third-party system (block B34; DR-98 b); read-only. */
   vatNumber: z.string().nullable(),
   cocNumber: z.string().nullable(),

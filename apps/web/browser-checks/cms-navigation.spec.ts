@@ -21,6 +21,7 @@ async function syntheticApi(page: Page, signedIn = true, account = false) {
     phone: null,
     email: null,
     defaultLanguage: 'nl',
+    hidePhoneInGuestMessages: false,
     vatNumber: null,
     cocNumber: null,
     externallyOwned: false,

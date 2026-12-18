@@ -5291,6 +5291,7 @@ export interface components {
             email: string | null;
             /** @enum {string} */
             defaultLanguage: "nl" | "en" | "de" | "fr";
+            hidePhoneInGuestMessages: boolean;
             vatNumber: string | null;
             cocNumber: string | null;
             externallyOwned: boolean;
@@ -5321,6 +5322,7 @@ export interface components {
                 email: string | null;
                 /** @enum {string} */
                 defaultLanguage: "nl" | "en" | "de" | "fr";
+                hidePhoneInGuestMessages: boolean;
                 vatNumber: string | null;
                 cocNumber: string | null;
                 externallyOwned: boolean;
@@ -5347,6 +5349,7 @@ export interface components {
             email?: string | null;
             /** @enum {string} */
             defaultLanguage?: "nl" | "en" | "de" | "fr";
+            hidePhoneInGuestMessages?: boolean;
         };
         UpdateLocationRequest: {
             name: string;
@@ -5363,6 +5366,7 @@ export interface components {
             email?: string | null;
             /** @enum {string} */
             defaultLanguage?: "nl" | "en" | "de" | "fr";
+            hidePhoneInGuestMessages?: boolean;
             version: number;
         };
         EmailCodeRequest: {
@@ -12798,6 +12802,7 @@ export interface components {
                 email?: string | null;
                 /** @enum {string} */
                 defaultLanguage?: "nl" | "en" | "de" | "fr";
+                hidePhoneInGuestMessages?: boolean;
             };
             /** Format: email */
             ownerEmail: string;

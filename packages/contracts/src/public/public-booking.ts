@@ -68,6 +68,7 @@ export const PublicLocation = z.object({
    */
   bookingClosed: z.boolean(),
   town: z.string(),
+  /** Null without a number, and while the location hides it from guests (DR-191 (1)). */
   phone: z.string().nullable(),
   timeZone: z.string(),
   /** The location's calendar date now. */
@@ -333,7 +334,10 @@ export const ManageView = z.object({
     /** Block B32 (FEAT-007 P4): the agreed Booking Experience, or null. */
     experience: PublicExperience.nullable(),
   }),
-  /** `timeZone` (block B37): the location's IANA zone, to show `cancelUntil` on its wall clock. */
+  /**
+   * `timeZone` (block B37): the location's IANA zone, to show `cancelUntil` on its wall clock.
+   * `phone` is null while the location hides it from guests (DR-191 (1)).
+   */
   location: z.object({ name: z.string(), town: z.string(), phone: z.string().nullable(), timeZone: z.string() }),
   /** The last instant a free cancellation is possible (inclusive). */
   cancelUntil: Instant,

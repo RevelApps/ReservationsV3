@@ -89,7 +89,7 @@ export class PublicBookingService extends ScopedRepository implements OnModuleIn
     return this.inScope(scope, async (trx) => {
       const location = await trx
         .selectFrom('location')
-        .select(['name', 'town', 'phone', 'timezone', 'default_language'])
+        .select(['name', 'town', 'phone', 'hide_phone_in_guest_messages', 'timezone', 'default_language'])
         .where('organisation_id', '=', scope.organisationId)
         .where('id', '=', scope.locationId)
         .executeTakeFirstOrThrow();
@@ -108,7 +108,7 @@ export class PublicBookingService extends ScopedRepository implements OnModuleIn
       return {
         name: location.name,
         town: location.town,
-        phone: location.phone,
+        phone: guestPhone(location),
         timeZone: location.timezone,
         today,
         onlineMaxParty: settings.onlineMaxParty,
@@ -485,7 +485,7 @@ export class PublicBookingService extends ScopedRepository implements OnModuleIn
     if (!reservation) throw ApiError.notFound();
     const location = await trx
       .selectFrom('location')
-      .select(['name', 'town', 'phone', 'timezone'])
+      .select(['name', 'town', 'phone', 'hide_phone_in_guest_messages', 'timezone'])
       .where('organisation_id', '=', scope.organisationId)
       .where('id', '=', scope.locationId)
       .executeTakeFirstOrThrow();
@@ -506,7 +506,12 @@ export class PublicBookingService extends ScopedRepository implements OnModuleIn
         reservationType: await reservationTypeName(trx, scope.locationId, reservation.reservationTypeId),
         experience: publicExperience(reservation),
       },
-      location: { name: location.name, town: location.town, phone: location.phone, timeZone: location.timezone },
+      location: {
+        name: location.name,
+        town: location.town,
+        phone: guestPhone(location),
+        timeZone: location.timezone,
+      },
       cancelUntil: cancelUntil.toISOString(),
       canCancel: open && reservation.visitStatus === 'expected' && this.clock.now().getTime() <= cancelUntil.getTime(),
       canChange: guestMayChange(reservation) && this.clock.now().getTime() <= cancelUntil.getTime(),
@@ -618,6 +623,17 @@ function sourceOf(ref: string | undefined): CreateReservationInput['source'] {
 /** Block B33 (DR-96): a booking through the Google-tagged link is `source = google`, `source_detail = link`. */
 function detailOf(ref: string): string {
   return ref === 'google' ? 'link' : ref;
+}
+
+/**
+ * DR-191 (1): the location's phone as guests may see it — null while the
+ * location hides it. These two public answers (the booking page, which the
+ * gift card shop reads too, and the guest's own reservation page) are the
+ * only places the location's phone leaves the staff app; guest e-mails and
+ * text messages never carry it.
+ */
+function guestPhone(location: { phone: string | null; hide_phone_in_guest_messages: boolean }): string | null {
+  return location.hide_phone_in_guest_messages ? null : location.phone;
 }
 
 /** Block B33 (FEAT-009 P4): Google is paused or off; the plain link keeps working. */

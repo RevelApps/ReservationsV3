@@ -1169,6 +1169,8 @@
       "timezone": "Fuseau horaire",
       "defaultLanguage": "Langue par défaut",
       "defaultLanguageHint": "La première langue des nouveaux collaborateurs et de vos pages de réservation, lorsque le lien ou le navigateur n'indique aucune autre langue. Clients et collaborateurs choisissent eux-mêmes.",
+      "hidePhone": "Masquer le numéro de téléphone aux clients",
+      "hidePhoneHint": "Les clients ne voient plus ce numéro sur la page de réservation, dans la boutique de cartes cadeaux ni sur la page de leur réservation. Votre équipe le voit toujours. Les e-mails et SMS aux clients ne le contiennent jamais.",
       "publicSlug": "Adresse de la page de réservation",
       "publicSlugHint": "Lettres minuscules, chiffres et tirets.",
       "service": "Service",

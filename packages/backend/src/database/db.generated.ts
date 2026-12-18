@@ -902,6 +902,10 @@ export interface Location {
   created_at: Generated<Timestamp>;
   default_language: Generated<string>;
   email: string | null;
+  /**
+   * DR-191 (1): true = guests never see the location phone (public booking page, gift card shop, manage page).
+   */
+  hide_phone_in_guest_messages: Generated<boolean>;
   id: Generated<string>;
   name: string;
   organisation_id: string;

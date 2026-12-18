@@ -174,6 +174,10 @@ name, public slug and town of the other non-archived, opted-in locations of
 the same organisation, only while the organisation's switch is on), because
 public routes have no tenant context.
 
+*DR-191 (1):* `hide_phone_in_guest_messages` (boolean, default false) — while
+true, the public booking page and the guest's reservation page answer no
+phone; staff screens keep the number.
+
 ### User
 Purpose: a person (staff, HQ, Guestit Admin). Global, not tenant-bound.
 Fields: `id`, `email` (citext, unique), `email_verified_at`, `name`, `locale`

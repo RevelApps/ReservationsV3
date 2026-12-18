@@ -117,6 +117,7 @@ export function location(id: string, name: string) {
     phone: null,
     email: null,
     defaultLanguage: 'nl' as const,
+    hidePhoneInGuestMessages: false,
     vatNumber: null,
     cocNumber: null,
     externallyOwned: false,

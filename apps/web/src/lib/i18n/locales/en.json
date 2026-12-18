@@ -1169,6 +1169,8 @@
       "timezone": "Time zone",
       "defaultLanguage": "Default language",
       "defaultLanguageHint": "The first language of new staff and of your booking pages, when the link or the browser names no other language. Guests and staff choose for themselves.",
+      "hidePhone": "Hide the phone number from guests",
+      "hidePhoneHint": "Guests no longer see this number on the booking page, in the gift card shop or on the page of their reservation. Your team still sees it. E-mails and text messages to guests never contain it.",
       "publicSlug": "Booking page address",
       "publicSlugHint": "Lower-case letters, digits and hyphens.",
       "service": "Service",

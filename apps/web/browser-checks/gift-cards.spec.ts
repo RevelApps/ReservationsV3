@@ -114,6 +114,7 @@ async function scenario(page: Page) {
     phone: null,
     email: null,
     defaultLanguage: 'nl',
+    hidePhoneInGuestMessages: false,
     vatNumber: null,
     cocNumber: null,
     externallyOwned: false,
