@@ -9,6 +9,7 @@ import {
 } from '@guestit/contracts';
 import type { MatchSignal } from '../guests/matching.ts';
 import type { Occurrence } from '../time/time.ts';
+import type { FillSources } from './fill.ts';
 import type { RowValues } from './rows.ts';
 
 /**
@@ -79,6 +80,8 @@ export interface RecordFacts {
    * guest retention cutoff; counted for a new profile in the preview.
    */
   retentionDue?: boolean;
+  /** DR-189: the sources of the row's values (never the values), to mark the row again after a decision. */
+  fill?: FillSources;
 }
 
 export interface GroupDecision {

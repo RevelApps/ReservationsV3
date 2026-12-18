@@ -13,7 +13,7 @@ import { getJob, requestAnalysis, requestDryRun, runAnalysis, runDryRun, saveMap
 // 20270104110000_guest_country_birthday (part 2) and
 // 20270104120000_import_fill_notice, MIGRATION-STANDARD.md:
 //   - their checks hold: an ISO country, a whole birthday on a day the month
-//     has (29 February allowed), the four import notices;
+//     has (29 February allowed), the five import notices;
 //   - their down steps run with data in place: the notices leave the stored
 //     issue lists (the old check is back), the guest keeps everything but
 //     the new columns; up applies again.

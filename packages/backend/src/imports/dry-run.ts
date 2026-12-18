@@ -5,6 +5,7 @@ import {
   type JobScope,
   type OccupancyChoice,
   type RESERVATION_STATUSES,
+  type RowIssue,
   type TargetField,
   type ValueMapping,
 } from '@guestit/contracts';
@@ -33,7 +34,7 @@ import { ImportFileError, NeedsExtractionError } from './errors.ts';
 import { loadDocument } from './document-store.ts';
 import { type BatchSibling, linkBatch } from './batch-link.ts';
 import { importedInstant } from './normalise.ts';
-import { type FillProfile, markNotFilled } from './fill.ts';
+import { type FillProfile, fillProfileOf, fillSourcesOf, markNotFilled } from './fill.ts';
 import {
   type CandidateProfile,
   type GroupFacts,
@@ -213,16 +214,11 @@ export async function dryRunImport(
     useAlternatives(rows, await takenAlternatives(trx, scope.organisationId, rows));
     const readings = await readTimes(trx, job, rows, now);
     const groups = groupRows(rows, deps.sharedPhoneThreshold);
-    const fillProfiles = new Map<string, FillProfile>();
-    const groupFacts = await matchGroups(
-      trx,
-      scope.organisationId,
-      rows,
-      groups,
-      deps.sharedPhoneThreshold,
-      fillProfiles,
-    );
-    // DR-189: a value the fill rule leaves out is said so (notice not_filled), never dropped silently.
+    const groupFacts = await matchGroups(trx, scope.organisationId, rows, groups, deps.sharedPhoneThreshold);
+    // DR-189: a value that will not reach the guest is said so (notice not_filled),
+    // never dropped silently. A group waiting for a decision is marked when it is decided.
+    const matched = [...groupFacts.values()].flatMap((f) => (f.outcome === 'match' && f.guestId ? [f.guestId] : []));
+    const fillProfiles = await loadFillProfiles(trx, scope.organisationId, matched);
     markNotFilled(
       rows,
       groups,
@@ -234,7 +230,7 @@ export async function dryRunImport(
         }
         return { kind: 'pending' };
       },
-      options.dietary,
+      { dietary: options.dietary, instantOf: (value) => importedInstant(value, job.timezone, now).getTime() },
     );
     const dietaryMapped = columns.some((c) => c.targetField === 'guest.dietary');
     const automatic = mapping.length === 0 ? 0 : mapping.filter((m) => m.origin === 'ai').length / mapping.length;
@@ -264,6 +260,8 @@ export async function dryRunImport(
       tableId: readings[i]!.tableId,
       zoneId: readings[i]!.zoneId,
       duplicateOf,
+      // DR-189: the sources of the row's values (never the values), to mark it again after a decision.
+      fill: fillSourcesOf(row),
       ...(cutoff && row.values.lastActivityAt
         ? { retentionDue: importedInstant(row.values.lastActivityAt, job.timezone, now) < cutoff }
         : {}),
@@ -279,7 +277,7 @@ export async function dryRunImport(
     mappedAutomatically: Math.round(prepared.automatic * 1000) / 1000,
     statusConversions: statusConversions(rows),
     unmappedValues: unmappedValues(rows),
-    notices: notices(rows),
+    notices: noticesOf(rows.map((row) => row.issues)),
     dietaryIncluded: options.dietary && prepared.dietaryMapped,
   };
 
@@ -637,7 +635,6 @@ async function matchGroups(
   rows: ParsedRow[],
   groups: (string | null)[],
   threshold: number,
-  fillProfiles: Map<string, FillProfile>,
 ): Promise<Map<string, GroupFacts>> {
   const keys = new Map<string, { email: string | null; phone: string | null }>();
   rows.forEach((row, i) => {
@@ -668,7 +665,6 @@ async function matchGroups(
       .selectFrom('guest')
       .select([
         'id',
-        'name',
         'email',
         'email_key',
         'phone',
@@ -681,8 +677,6 @@ async function matchGroups(
         'company_name',
         'country',
         'birth_month',
-        'birth_day',
-        'blocked',
         'invoice_details',
       ])
       .where('organisation_id', '=', organisationId)
@@ -690,26 +684,6 @@ async function matchGroups(
       .execute();
     for (const g of found) {
       keysOf.set(g.id, { email: g.email_key, phone: g.phone });
-      const invoice = g.invoice_details as { name?: string; address?: string } | null;
-      fillProfiles.set(g.id, {
-        name: g.name,
-        email: g.email_key,
-        phone: g.phone,
-        language: g.language,
-        notes: g.notes,
-        salutation: g.salutation,
-        firstName: g.first_name,
-        lastName: g.last_name,
-        companyName: g.company_name,
-        country: g.country,
-        birthday:
-          g.birth_month !== null && g.birth_day !== null
-            ? `${String(g.birth_month).padStart(2, '0')}-${String(g.birth_day).padStart(2, '0')}`
-            : null,
-        invoice: invoice ? `${invoice.name ?? ''}\n${invoice.address ?? ''}` : null,
-        existed: true,
-        blocked: g.blocked,
-      });
       profiles.set(g.id, {
         guestId: g.id,
         hasEmail: g.email !== null,
@@ -764,6 +738,44 @@ interface PlannedRecord {
   group: string | null;
   facts: RecordFacts;
   plan: RowPlan;
+}
+
+/** DR-189: the fill-rule view of live profiles of the organisation, by id. */
+export async function loadFillProfiles(
+  trx: Transaction<DB>,
+  organisationId: string,
+  ids: readonly string[],
+): Promise<Map<string, FillProfile>> {
+  const profiles = new Map<string, FillProfile>();
+  const list = [...new Set(ids)];
+  for (let i = 0; i < list.length; i += 1000) {
+    const found = await trx
+      .selectFrom('guest')
+      .select([
+        'id',
+        'name',
+        'email',
+        'phone',
+        'language',
+        'notes',
+        'tags',
+        'salutation',
+        'first_name',
+        'last_name',
+        'company_name',
+        'country',
+        'birth_month',
+        'birth_day',
+        'invoice_details',
+        'last_activity_at',
+        'blocked',
+      ])
+      .where('organisation_id', '=', organisationId)
+      .where('id', 'in', list.slice(i, i + 1000))
+      .execute();
+    for (const g of found) profiles.set(g.id, fillProfileOf(g));
+  }
+  return profiles;
 }
 
 async function insertRecords(
@@ -875,10 +887,11 @@ function unmappedValues(rows: ParsedRow[]): ImportPreview['unmappedValues'] {
 }
 
 /** DR-189: the values rows are imported without, counted per field and notice. */
-function notices(rows: ParsedRow[]): NonNullable<ImportPreview['notices']> {
+/** DR-189: the notices of a run counted per field and code (the dry run, and again after a decision). */
+export function noticesOf(issueLists: readonly (readonly RowIssue[])[]): NonNullable<ImportPreview['notices']> {
   const counts = new Map<string, NonNullable<ImportPreview['notices']>[number]>();
-  for (const row of rows) {
-    for (const issue of row.issues) {
+  for (const issues of issueLists) {
+    for (const issue of issues) {
       if (!issue.field || !NOTICE_ROW_ISSUES.includes(issue.code)) continue;
       const key = `${issue.field}\u0000${issue.code}`;
       const entry = counts.get(key) ?? { field: issue.field, code: issue.code, count: 0 };

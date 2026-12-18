@@ -105,15 +105,22 @@ ReservationRow  { externalId, guestRef, date, time, partySize, status,
   filled where it is empty, so a value of the file that an existing profile
   already has otherwise, or that a later row of the same new guest gives
   after an earlier one, is left out. The dry run marks each such row with the
-  notice `not_filled`, per field (note lines under `notes`/`noteField`). It
-  also counts on a profile that existed the file's last activity (the
-  profile keeps its own) and a block (`blocked`: a fill never blocks a
-  guest). A marketing consent is not a profile field (consent is kept as
-  events) and gets no notice: that is not the fill rule. A group still waiting for a decision
-  (conflict or ambiguous match) is not marked: which profile it fills is
-  only known after the decision. Every notice (`shared_value`, `ignored_value`,
-  `too_long`, `not_filled`) is counted per field in the dry-run summary
-  (`notices`) before the commit.
+  notice `not_filled`, per field (note lines under `notes`/`noteField`), but
+  only when the value differs from what the profile holds, normalised as the
+  commit does (case and spaces ignored; notes that already contain it; the
+  last activity compared as an instant): an equal value is no loss. It also
+  marks the file's last activity on a profile that existed (the profile
+  keeps its own) and a block (`blocked`: a fill never blocks a guest).
+  - A group waiting for a decision (conflict or ambiguous match) is marked
+    when the decision is made (`resolve` runs the same rule and counts the
+    notices of the run again): a new guest starts from its first row, a link
+    fills the chosen profile, a merge takes no values from the file at all
+    (the merge only joins the two profiles: everything the survivor does not
+    already hold is marked, tags and the dietary line included), a skip leaves
+    the group out and gets no notices. The dry run keeps which columns each
+    row's values came from in `facts_json.fill` (never the values) for this.
+  - Every notice (`shared_value`, `ignored_value`, `too_long`, `not_filled`)
+    is counted per field in the dry-run summary (`notices`) before the commit.
 - The rest of a Zenchef guest export (register DR-189, part 2):
   - `country` takes an ISO 3166-1 alpha-2 code or a country name in Dutch,
     English, German or French (NL, Netherlands, Nederland, België, Belgique,

@@ -76,3 +76,4 @@ export * from './imports/analyze.ts';
 export * from './imports/rows.ts';
 export * from './imports/plan.ts';
 export * from './imports/dry-run.ts';
+export * from './imports/fill.ts';

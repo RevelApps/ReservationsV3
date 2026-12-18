@@ -38,7 +38,15 @@ import {
   checkValueMappings,
   type ColumnChoice,
   computePreview,
+  FILL_NOTICES,
+  type FillRow,
   type GroupDecision,
+  type GroupStart,
+  importedInstant,
+  loadFillProfiles,
+  markNotFilled,
+  mergedFillProfile,
+  noticesOf,
   planRow,
   type RecordFacts,
   type RowValues,
@@ -846,6 +854,7 @@ export class ImportService extends ScopedRepository {
       const found = new Set(affected.map((r) => r.id));
       if (recordIds.some((r) => !found.has(r)))
         throw invalid('IMPORT_UNKNOWN_ROW', 'decisions', 'No such row in this dry run.');
+      const reissued = await this.markDecided(trx, scope, affected, groups, options.dietary, now);
       for (const record of affected) {
         const facts = record.facts_json as unknown as RecordFacts;
         const occurrence = times.get(record.id) ?? (record.occurrence as 'first' | 'second' | null);
@@ -861,11 +870,12 @@ export class ImportService extends ScopedRepository {
           (record.group_key ? groups.get(record.group_key) : undefined) ??
           (await this.storedDecision(trx, id, run, record.group_key, previous.guest));
         const values = record.normalised_json as unknown as RowValues;
+        const issues = reissued.get(record.id) ?? previous.issues ?? [];
         const planned = planRow(
           {
             rowNumber: record.row_number,
             values,
-            issues: previous.issues ?? [],
+            issues,
             hasGuest: previous.entities.guest,
             hasReservation: previous.entities.reservation,
             group: record.group_key,
@@ -882,7 +892,8 @@ export class ImportService extends ScopedRepository {
             guest_action: planned.guestAction,
             reservation_action: planned.reservationAction,
             causes: planned.causes,
-            plan_json: JSON.stringify({ ...planned.plan, issues: previous.issues ?? [], entities: previous.entities }),
+            plan_json: JSON.stringify({ ...planned.plan, issues, entities: previous.entities }),
+            issues: issues.map((issue) => issue.code),
             updated_at: now,
             version: record.version + 1,
           })
@@ -890,7 +901,18 @@ export class ImportService extends ScopedRepository {
           .execute();
       }
 
-      const preview = await computePreview(trx, id, run, job.counts_json as unknown as ImportPreview);
+      // DR-189: the notices again over the whole run (a decision can add or remove them).
+      const stored = await trx
+        .selectFrom('import_record')
+        .select('plan_json')
+        .where('import_job_id', '=', id)
+        .where('run', '=', run)
+        .execute();
+      const fixed = job.counts_json as unknown as ImportPreview;
+      const notices = noticesOf(
+        stored.map((r) => ((r.plan_json as unknown as { issues?: RowIssue[] } | null)?.issues ?? []) as RowIssue[]),
+      );
+      const preview = await computePreview(trx, id, run, { ...fixed, notices });
       await trx
         .updateTable('import_job')
         .set({ counts_json: JSON.stringify(preview), updated_at: now, version: row.version + 1 })
@@ -918,6 +940,70 @@ export class ImportService extends ScopedRepository {
       );
       return this.detail(trx, await this.row(trx, scope, id));
     });
+  }
+
+  /**
+   * DR-189: the notice not_filled of the decided
+   * groups, again, now that it is known which profile each fills (as the dry
+   * run does for a group it matched): nothing is dropped silently. A new
+   * guest starts from its first row; a link fills the chosen profile; a merge
+   * takes no values from the file; a skip leaves the group out (no notices).
+   * Returns the new issue lists by record id.
+   */
+  private async markDecided(
+    trx: Transaction<DB>,
+    scope: TenantContext,
+    affected: {
+      id: string;
+      row_number: number;
+      group_key: string | null;
+      normalised_json: unknown;
+      facts_json: unknown;
+      plan_json: unknown;
+    }[],
+    groups: Map<string, GroupDecision>,
+    dietary: boolean,
+    now: Date,
+  ): Promise<Map<string, RowIssue[]>> {
+    const decided = affected
+      .filter((r) => r.group_key !== null && groups.has(r.group_key))
+      .sort((a, b) => a.row_number - b.row_number);
+    const reissued = new Map<string, RowIssue[]>();
+    if (decided.length === 0) return reissued;
+    const ids = [...groups.values()].flatMap((d) => [d.guestId, d.mergeGuestId].filter((g): g is string => !!g));
+    const profiles = await loadFillProfiles(trx, scope.organisationId, ids);
+    const location = await trx
+      .selectFrom('location')
+      .select('timezone')
+      .where('id', '=', locationOf(scope))
+      .executeTakeFirstOrThrow();
+    const rows: FillRow[] = decided.map((r) => {
+      const plan = r.plan_json as { issues?: RowIssue[]; entities: { guest: boolean } };
+      return {
+        values: r.normalised_json as RowValues,
+        issues: (plan.issues ?? []).filter((issue) => !FILL_NOTICES.includes(issue.code)),
+        hasGuest: plan.entities.guest,
+        sources: (r.facts_json as RecordFacts).fill,
+      };
+    });
+    markNotFilled(
+      rows,
+      decided.map((r) => r.group_key),
+      (group): GroupStart => {
+        const decision = groups.get(group)!;
+        const target = decision.guestId ? profiles.get(decision.guestId) : undefined;
+        if (decision.resolution === 'new') return { kind: 'new' };
+        if (decision.resolution === 'link' && target) return { kind: 'existing', profile: target };
+        const source = decision.mergeGuestId ? profiles.get(decision.mergeGuestId) : undefined;
+        if (decision.resolution === 'merge' && target && source) {
+          return { kind: 'existing', profile: mergedFillProfile(target, source), fills: false };
+        }
+        return { kind: 'pending' };
+      },
+      { dietary, instantOf: (value) => importedInstant(value, location.timezone, now).getTime() },
+    );
+    decided.forEach((r, i) => reissued.set(r.id, rows[i]!.issues));
+    return reissued;
   }
 
   /** The latest dry run, while its preview is current. */

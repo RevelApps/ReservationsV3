@@ -1,4 +1,5 @@
 import type { INestApplication } from '@nestjs/common';
+import { ImportJob } from '@guestit/contracts';
 import { createDatabase, type Database, memoryObjectStore } from '@guestit/backend';
 import { Client } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -7,6 +8,7 @@ import { restaurant } from '../capacity/capacity-setup';
 import { FakeClock, startTestApp } from '../support/test-app';
 import { startTestDatabase, type TestDatabase } from '../support/test-database';
 import {
+  exceptionsOf,
   getJob,
   requestAnalysis,
   requestCommit,
@@ -14,6 +16,7 @@ import {
   runAnalysis,
   runDryRun,
   saveMapping,
+  sendResolve,
   uploaded,
 } from './imports-setup';
 
@@ -22,7 +25,9 @@ import {
 // (notice not_filled, per field), and the commit does exactly that: every
 // marked value is absent from the guest, every other one is there. Dates are
 // ISO or day first; one that could only be month first is left out
-// (ignored_value), never read as another day.
+// (ignored_value), never read as another day. A group waiting for a decision
+// is marked once it is decided; a value equal to the stored one is no loss
+// (no notice).
 
 let tdb: TestDatabase;
 let app: INestApplication;
@@ -127,5 +132,69 @@ describe('values that do not reach the guest are counted before the commit (DR-1
         last_activity: '2021-12-31',
       },
     ]);
+  });
+
+  it('a decision marks what then does not reach the chosen profile; equal values', async () => {
+    const r = await restaurant(app, 'guest-fields-3-decision');
+    // The row's email points at Dirk, its phone at Eva: a conflict, decided by linking Dirk.
+    const { rows: seeded } = await owner.query<{ id: string }>(
+      `INSERT INTO guest (organisation_id, name, email, phone, country, notes, last_activity_at)
+       VALUES ($1, 'Dirk Visser', 'dirk@example.test', NULL, 'NL', 'Bestaand', '2025-01-01T00:00:00Z'),
+              ($1, 'Eva Visser', NULL, '+31634567890', NULL, NULL, '2025-01-01T00:00:00Z')
+       RETURNING id`,
+      [r.scope.organisationId],
+    );
+    const dirk = seeded[0]!.id;
+    const file = [
+      'Name;Email;Phone;Country;Notes;Updated at',
+      // The last activity equals Dirk's own: no notice for it.
+      'Dirk Visser;dirk@example.test;+31634567890;BE;Nieuw;2025-01-01T00:00:00Z',
+    ].join('\n');
+    const analysed = await requestAnalysis(r, await uploaded(r, 'decide.csv', Buffer.from(file, 'utf8')));
+    await runAnalysis({ ...deps(), ai: null }, r, analysed.id);
+    const mapped = await saveMapping(r, await getJob(r, analysed.id), {
+      mappings: [
+        ['Name', 'guest.name'],
+        ['Email', 'guest.email'],
+        ['Phone', 'guest.phone'],
+        ['Country', 'guest.country'],
+        ['Notes', 'guest.notes'],
+        ['Updated at', 'guest.lastActivityAt'],
+      ].map(([sourceColumn, targetField]) => ({ sourceColumn: sourceColumn!, targetField: targetField! })),
+      valueMappings: [],
+    });
+    const requested = await requestDryRun(r, mapped);
+    expect(await runDryRun(deps(), r, requested.id)).toBe('validated');
+    let job = await getJob(r, requested.id);
+    // Waiting for the decision: which profile the row fills is not known yet.
+    expect(job.preview?.pending).toBe(1);
+    expect(job.preview?.notices).toEqual([]);
+
+    const exceptions = await exceptionsOf(r, job.id);
+    const res = await sendResolve(r, job, [
+      { kind: 'identity', group: exceptions.items[0]!.group!, resolution: 'link', guestId: dirk },
+    ]);
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    job = ImportJob.parse(res.body);
+    expect(job.preview?.pending).toBe(0);
+    expect([...(job.preview?.notices ?? [])].sort((a, b) => a.field.localeCompare(b.field))).toEqual([
+      { field: 'guest.country', code: 'not_filled', count: 1 },
+      { field: 'guest.notes', code: 'not_filled', count: 1 },
+    ]);
+    const stored = await owner.query<{ issues: string[] }>(
+      `SELECT issues FROM import_record WHERE import_job_id = $1`,
+      [job.id],
+    );
+    expect([...stored.rows[0]!.issues].sort()).toEqual(['not_filled', 'not_filled']);
+
+    await requestCommit(r, job);
+    expect(await commits.runCommit(r.scope, job.id)).toBe('committed');
+    const { rows } = await owner.query(
+      `SELECT phone, country, notes, to_char(last_activity_at AT TIME ZONE 'UTC', 'YYYY-MM-DD') AS last_activity
+       FROM guest WHERE id = $1`,
+      [dirk],
+    );
+    // Marked values are absent, the unmarked phone filled the empty field.
+    expect(rows).toEqual([{ phone: '+31634567890', country: 'NL', notes: 'Bestaand', last_activity: '2025-01-01' }]);
   });
 });

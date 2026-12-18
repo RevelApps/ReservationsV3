@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { type FillProfile, markNotFilled } from './fill.ts';
+import { type FillOptions, type FillProfile, markNotFilled, mergedFillProfile } from './fill.ts';
 import { birthdayOf, normaliseDate, normaliseDateTime } from './normalise.ts';
 import { groupRows, type MappedColumn, parseRows } from './rows.ts';
 import { readSource } from './source.ts';
@@ -9,6 +9,12 @@ import { readSource } from './source.ts';
 // Invented data only.
 
 const csv = (lines: string[][]) => readSource(Buffer.from(lines.map((l) => l.join(';')).join('\n')), 'csv');
+// A normalised last activity as an instant: local times read as UTC here (the dry run uses the location's zone).
+const OPTS: FillOptions = {
+  dietary: false,
+  instantOf: (value) => Date.parse(/[TZ+]/.test(value.slice(10)) ? value : `${value.replace(' ', 'T')}Z`),
+};
+
 const columns = (pairs: [string, string][]): MappedColumn[] =>
   pairs.map(([sourceColumn, targetField]) => ({ sourceColumn, targetField }) as MappedColumn);
 
@@ -122,6 +128,9 @@ describe('DR-189: values the fill rule leaves out are marked not_filled', () => 
     birthday: null,
     invoice: null,
     existed: true,
+    lastActivity: Date.parse('2025-01-01T00:00:00Z'),
+    blocked: false,
+    tags: [],
   };
   markNotFilled(
     rows,
@@ -132,7 +141,7 @@ describe('DR-189: values the fill rule leaves out are marked not_filled', () => 
         : group === groups[3]
           ? { kind: 'pending' }
           : { kind: 'new' },
-    false,
+    OPTS,
   );
   const notFilled = (i: number) =>
     rows[i]!.issues.filter((issue) => issue.code === 'not_filled').map((issue) => issue.field);
@@ -168,7 +177,7 @@ describe('DR-189: values the fill rule leaves out are marked not_filled', () => 
         [],
         'NL',
       );
-      markNotFilled(parsed, groupRows(parsed, 3), () => ({ kind: 'new' }), included);
+      markNotFilled(parsed, groupRows(parsed, 3), () => ({ kind: 'new' }), { ...OPTS, dietary: included });
       return parsed[1]!.issues;
     };
     expect(dietaryRows(true)).toEqual([{ field: 'guest.notes', code: 'not_filled' }]);
@@ -191,11 +200,59 @@ describe('DR-189: values the fill rule leaves out are marked not_filled', () => 
       [],
       'NL',
     );
-    markNotFilled(parsed, groupRows(parsed, 3), () => ({ kind: 'new' }), false);
+    markNotFilled(parsed, groupRows(parsed, 3), () => ({ kind: 'new' }), OPTS);
     expect(parsed.map((row) => row.issues)).toEqual([[], [{ field: 'guest.blocked', code: 'not_filled' }], []]);
   });
 
-  it('the notice never blocks the row', () => {
+  it('the notices never block the row', () => {
     expect(rows.every((row) => row.issues.every((issue) => issue.code === 'not_filled'))).toBe(true);
+  });
+
+  it('a value equal to what is stored (as normalised) is no loss: no notice, last activity included', () => {
+    const equal = parseRows(
+      csv([
+        ['Name', 'Email', 'Last name', 'Country', 'Notes', 'Updated at'],
+        [' anna ', 'ANNA@example.test', 'De  Vries', 'Nederland', 'een notitie', '2025-01-01T00:00:00Z'],
+      ]),
+      columns([
+        ['Name', 'guest.name'],
+        ['Email', 'guest.email'],
+        ['Last name', 'guest.lastName'],
+        ['Country', 'guest.country'],
+        ['Notes', 'guest.notes'],
+        ['Updated at', 'guest.lastActivityAt'],
+      ]),
+      [],
+      'NL',
+    );
+    markNotFilled(equal, groupRows(equal, 3), () => ({ kind: 'existing', profile: { ...anna, country: 'NL' } }), OPTS);
+    expect(equal[0]!.issues).toEqual([]);
+  });
+
+  it('a merge takes no values from the file: what the survivor lacks is marked too', () => {
+    const merged = mergedFillProfile(
+      { ...anna, country: null, tags: ['VIP'] },
+      { ...anna, name: 'Eva', email: null, phone: '+31634567890', notes: null, tags: [] },
+    );
+    const parsed = parseRows(
+      csv([
+        ['Name', 'Email', 'Phone', 'Country', 'Tags'],
+        ['Anna', 'anna@example.test', '+31634567890', 'BE', 'VIP,Wijn'],
+      ]),
+      columns([
+        ['Name', 'guest.name'],
+        ['Email', 'guest.email'],
+        ['Phone', 'guest.phone'],
+        ['Country', 'guest.country'],
+        ['Tags', 'guest.tags'],
+      ]),
+      [],
+      'NL',
+    );
+    markNotFilled(parsed, groupRows(parsed, 3), () => ({ kind: 'existing', profile: merged, fills: false }), OPTS);
+    expect(parsed[0]!.issues).toEqual([
+      { field: 'guest.country', code: 'not_filled' },
+      { field: 'guest.tags', code: 'not_filled' },
+    ]);
   });
 });

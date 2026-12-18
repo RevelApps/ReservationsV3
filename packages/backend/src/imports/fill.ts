@@ -1,22 +1,28 @@
-import type { TargetField } from '@guestit/contracts';
-import { blockingIssues } from '@guestit/contracts';
-import { DIETARY_LABEL, type ParsedRow } from './rows.ts';
+import type { RowIssue, RowIssueCode, TargetField } from '@guestit/contracts';
+import { blockingIssues, pickLocale } from '@guestit/contracts';
+import { DIETARY_LABEL, type ParsedRow, type RowValues } from './rows.ts';
 
 /**
- * DR-189: values of the file that will not reach the guest because a profile
- * is only filled where it is empty (block B25): a value an existing profile
- * already has differently, or one a later row of the same new guest gives
- * after an earlier row did. Each gets the notice `not_filled`, so the dry run
- * says so before the commit: no value is dropped silently. Pure.
+ * DR-189: values of the file that will not reach the guest. Pure.
  *
- * The commit is simulated per guest group in file order: a group matched to a
- * live profile starts from that profile's values, a new group from the first
- * row that reaches it. A group still waiting for a decision (a conflict or an
- * ambiguous match) is left alone: which profile it fills is not known yet.
- * Tags (merged), the dietary line (appended) and reservation fields are never
- * dropped this way. A marketing consent is not a profile field (consent is
- * kept as events), so it is not this rule and not this notice.
+ * - `not_filled`: a profile is only filled where it is empty (block B25), so
+ *   a value an existing profile already has differently, or one a later row
+ *   of the same new guest gives after an earlier row did, is left out. Only a
+ *   value that differs from what the profile holds (normalised as the commit
+ *   does) is marked: an equal value is no loss. A group merged by a decision
+ *   is never filled from the file (the merge only joins the two profiles), so
+ *   there every value the survivor does not already hold is marked, tags and
+ *   the dietary line included.
+ *
+ * The commit is simulated per guest group in file order: a group matched or
+ * linked to a live profile starts from that profile's values, a new group
+ * from the first row that reaches it. A group still waiting for a decision is
+ * marked when the decision is made (the resolution runs this again); a group
+ * the user skips gets no notices (the user chose to leave it out).
  */
+
+/** The notices this module adds; a new run or a decision recomputes them. */
+export const FILL_NOTICES: readonly RowIssueCode[] = ['not_filled'];
 
 /** A profile as far as the fill rule goes: every value normalised as the row's. */
 export interface FillProfile {
@@ -32,37 +38,159 @@ export interface FillProfile {
   country: string | null;
   /** `MM-DD`. */
   birthday: string | null;
-  /** Name and address of the invoice details, joined; any other invoice field counts as present too. */
+  /** Name and address of the invoice details, joined. */
   invoice: string | null;
   /** Set when the profile existed before the import: its last activity is its own. */
   existed: boolean;
-  /** A new profile's last activity: the first row's (later rows never change it). */
-  lastActivity?: string | null;
-  /** Blocked: set only when the import creates the profile, never by a fill. */
-  blocked?: boolean;
+  /** The last activity as an instant (ms); null: none. */
+  lastActivity: number | null;
+  blocked: boolean;
+  tags: string[];
 }
 
-export type GroupStart = { kind: 'existing'; profile: FillProfile } | { kind: 'new' } | { kind: 'pending' };
+/** What the dry run keeps of a row to mark it again after a decision (no values, only their sources). */
+export interface FillSources {
+  given: TargetField[];
+  fromAlternative: { email: boolean; phone: boolean };
+}
 
-type Key = Exclude<keyof FillProfile, 'existed' | 'lastActivity' | 'blocked'>;
+export interface FillRow {
+  values: RowValues;
+  issues: RowIssue[];
+  hasGuest: boolean;
+  sources?: FillSources;
+}
 
-const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+export type GroupStart =
+  { kind: 'existing'; profile: FillProfile; fills?: boolean } | { kind: 'new' } | { kind: 'pending' };
+
+export interface FillOptions {
+  /** Whether the dietary line is imported (block B25). */
+  dietary: boolean;
+  /** The instant (ms) of a normalised last activity, as the commit reads it. */
+  instantOf: (value: string) => number;
+}
+
+type Key =
+  | 'name'
+  | 'email'
+  | 'phone'
+  | 'language'
+  | 'notes'
+  | 'salutation'
+  | 'firstName'
+  | 'lastName'
+  | 'companyName'
+  | 'country'
+  | 'birthday'
+  | 'invoice';
+
+const KEYS: Key[] = [
+  'name',
+  'email',
+  'phone',
+  'language',
+  'notes',
+  'salutation',
+  'firstName',
+  'lastName',
+  'companyName',
+  'country',
+  'birthday',
+  'invoice',
+];
+
+/** The comparison form: case, surrounding and repeated spaces ignored. */
+const norm = (value: string) => value.trim().replace(/\s+/g, ' ').toLowerCase();
+/** Whether the profile already holds the value (notes: anywhere in them). */
+const holds = (key: Key, has: string, value: string) =>
+  key === 'notes' ? norm(has).includes(norm(value)) : norm(has) === norm(value);
+
+export function fillSourcesOf(row: ParsedRow): FillSources {
+  return {
+    given: [...(row.given ?? [])],
+    fromAlternative: {
+      email: row.alternative.email !== null && row.values.email === row.alternative.email,
+      phone: row.alternative.phone !== null && row.values.phone === row.alternative.phone,
+    },
+  };
+}
+
+/** The profile values of a guest row of the database. */
+export function fillProfileOf(g: {
+  name: string | null;
+  email: string | null;
+  phone: string | null;
+  language: string | null;
+  notes: string | null;
+  salutation: string | null;
+  first_name: string | null;
+  last_name: string | null;
+  company_name: string | null;
+  country: string | null;
+  birth_month: number | null;
+  birth_day: number | null;
+  invoice_details: unknown;
+  last_activity_at: Date | string | null;
+  blocked: boolean;
+  tags: string[];
+}): FillProfile {
+  const invoice = g.invoice_details as { name?: string; address?: string } | null;
+  return {
+    name: g.name,
+    email: g.email,
+    phone: g.phone,
+    language: g.language,
+    notes: g.notes,
+    salutation: g.salutation,
+    firstName: g.first_name,
+    lastName: g.last_name,
+    companyName: g.company_name,
+    country: g.country,
+    birthday:
+      g.birth_month !== null && g.birth_day !== null
+        ? `${String(g.birth_month).padStart(2, '0')}-${String(g.birth_day).padStart(2, '0')}`
+        : null,
+    invoice: invoice ? `${invoice.name ?? ''}\n${invoice.address ?? ''}` : null,
+    existed: true,
+    lastActivity: g.last_activity_at === null ? null : new Date(g.last_activity_at).getTime(),
+    blocked: g.blocked,
+    tags: g.tags,
+  };
+}
+
+/**
+ * The survivor of an import merge as the guest merge makes it: the target's
+ * values win, empty ones come from the source; notes joined, tags combined,
+ * blocked if either was, the latest activity.
+ */
+export function mergedFillProfile(target: FillProfile, source: FillProfile): FillProfile {
+  const merged: FillProfile = { ...target };
+  for (const key of KEYS) merged[key] = target[key] ?? source[key];
+  merged.notes = [target.notes, source.notes].filter(Boolean).join('\n') || null;
+  merged.tags = [...new Set([...target.tags, ...source.tags])];
+  merged.blocked = target.blocked || source.blocked;
+  const activities = [target.lastActivity, source.lastActivity].filter((a): a is number => a !== null);
+  merged.lastActivity = activities.length > 0 ? Math.max(...activities) : null;
+  return merged;
+}
+
+/** A parsed row carries its sources itself; a stored one has them in its facts (none before DR-189). */
+const sourcesOf = (row: FillRow): FillSources | undefined =>
+  row.sources ?? ('alternative' in row ? fillSourcesOf(row as unknown as ParsedRow) : undefined);
 
 /** The fields of a row value, for the notice: the column(s) the value came from. */
-function fieldsOf(row: ParsedRow, key: Key): TargetField[] {
-  const given = new Set(row.given ?? []);
-  const pick = (...fields: TargetField[]) => fields.filter((f) => given.has(f));
+function fieldsOf(row: FillRow, key: Key): TargetField[] {
+  const sources = sourcesOf(row);
+  // Rows of a dry run made before the sources were kept: every field the key can come from.
+  const pick = (...fields: TargetField[]) => (sources ? fields.filter((f) => sources.given.includes(f)) : fields);
   switch (key) {
     case 'name':
       return pick('guest.name');
     case 'email':
-      return row.alternative.email && row.values.email === row.alternative.email
-        ? ['guest.emailAlt']
-        : pick('guest.email');
+      return sources?.fromAlternative.email ? ['guest.emailAlt'] : pick('guest.email');
     case 'phone':
-      return row.alternative.phone && row.values.phone === row.alternative.phone
-        ? ['guest.phoneAlt']
-        : pick('guest.phone');
+      return sources?.fromAlternative.phone ? ['guest.phoneAlt'] : pick('guest.phone');
     case 'language':
       return pick('guest.language');
     case 'notes':
@@ -84,52 +212,45 @@ function fieldsOf(row: ParsedRow, key: Key): TargetField[] {
   }
 }
 
-function valueOf(row: ParsedRow, key: Key): string | null {
+/** A row's value as the commit stores it (null: the row has none for this field). */
+function valueOf(row: FillRow, key: Key): string | null {
   const v = row.values;
   switch (key) {
     case 'invoice':
       return v.invoiceDetails ? `${v.invoiceDetails.name}\n${v.invoiceDetails.address}` : null;
-    case 'name':
-      return (row.given ?? []).includes('guest.name') ? v.name : null;
-    default:
-      return (v[key] as string | null | undefined) ?? null;
+    case 'name': {
+      const sources = sourcesOf(row);
+      return !sources || sources.given.includes('guest.name') ? v.name : null;
+    }
+    case 'language':
+      return v.language ? pickLocale([v.language]) : null;
+    default: {
+      const value = (v[key] as string | null | undefined) ?? null;
+      return value === '' ? null : value;
+    }
   }
 }
 
-const KEYS: Key[] = [
-  'name',
-  'email',
-  'phone',
-  'language',
-  'notes',
-  'salutation',
-  'firstName',
-  'lastName',
-  'companyName',
-  'country',
-  'birthday',
-  'invoice',
-];
-
 /**
- * Adds the notice `not_filled` to the rows whose values the fill rule leaves
- * out (in place). `dietary`: whether the dietary line is imported (block B25);
- * it is added to the notes, so later note lines no longer fill empty notes.
+ * Adds the notice `not_filled` to the rows (in
+ * place), per group in the order given (the file's).
  */
 export function markNotFilled(
-  rows: readonly ParsedRow[],
+  rows: readonly FillRow[],
   groups: readonly (string | null)[],
   startOf: (group: string) => GroupStart,
-  dietary: boolean,
+  options: FillOptions,
 ): void {
-  const state = new Map<string, FillProfile | 'pending'>();
-  const dietaryOf = (row: ParsedRow) =>
-    dietary && row.values.dietary ? `${DIETARY_LABEL} ${row.values.dietary}` : null;
+  const state = new Map<string, { profile: FillProfile; fills: boolean } | 'pending'>();
+  const dietaryOf = (row: FillRow) =>
+    options.dietary && row.values.dietary ? `${DIETARY_LABEL} ${row.values.dietary}` : null;
+  const activityOf = (row: FillRow) =>
+    row.values.lastActivityAt ? options.instantOf(row.values.lastActivityAt) : null;
   rows.forEach((row, i) => {
     const group = groups[i];
     if (!group || !row.hasGuest || blockingIssues(row.issues).length > 0) return;
-    let profile = state.get(group);
-    if (profile === undefined) {
+    let current = state.get(group);
+    if (current === undefined) {
       const start = startOf(group);
       if (start.kind === 'pending') {
         state.set(group, 'pending');
@@ -139,36 +260,46 @@ export function markNotFilled(
         // The first row creates the profile: everything it has reaches it (notes with the dietary line).
         const created = {
           existed: false,
-          lastActivity: row.values.lastActivityAt,
+          lastActivity: activityOf(row),
           blocked: row.values.blocked === true,
+          tags: [...row.values.tags],
         } as FillProfile;
         for (const key of KEYS) created[key] = valueOf(row, key);
         created.notes = [created.notes, dietaryOf(row)].filter(Boolean).join('\n') || null;
-        state.set(group, created);
+        state.set(group, { profile: created, fills: true });
         return;
       }
-      profile = { ...start.profile };
-      state.set(group, profile);
+      current = { profile: { ...start.profile, tags: [...start.profile.tags] }, fills: start.fills ?? true };
+      state.set(group, current);
     }
-    if (profile === 'pending') return;
+    if (current === 'pending') return;
+    const { profile, fills } = current;
     const left = new Set<TargetField>();
+    const notices: RowIssue[] = [];
     for (const key of KEYS) {
       const value = valueOf(row, key);
-      if (value === null || value === '') continue;
+      if (value === null) continue;
       const has = profile[key];
-      if (has === null || has === '') profile[key] = value;
-      else if (!same(has, value)) fieldsOf(row, key).forEach((f) => left.add(f));
+      if (has !== null && has !== '' && holds(key, has, value)) continue;
+      if (fills && (has === null || has === '')) profile[key] = value;
+      else fieldsOf(row, key).forEach((f) => left.add(f));
     }
+    // Tags are combined on a fill; a merge takes none from the file.
+    const newTags = row.values.tags.filter((tag) => !profile.tags.includes(tag));
+    if (fills) profile.tags.push(...newTags);
+    else if (newTags.length > 0) left.add('guest.tags');
     // A fill never blocks a guest: a row's block reaches only the profile its own row creates.
     if (row.values.blocked === true && !profile.blocked) left.add('guest.blocked');
-    // The dietary line is always added to the notes (never left out), after the notes are filled.
+    // The dietary line is added to the notes on a fill (after the notes are filled); a merge adds none.
     const line = dietaryOf(row);
-    if (line && !(profile.notes ?? '').includes(line))
-      profile.notes = profile.notes ? `${profile.notes}\n${line}` : line;
-    // The last activity is only that of a new profile's first row: a profile keeps its own.
-    if (row.values.lastActivityAt && (profile.existed || row.values.lastActivityAt !== profile.lastActivity)) {
-      left.add('guest.lastActivityAt');
+    if (line && !(profile.notes ?? '').includes(line)) {
+      if (fills) profile.notes = profile.notes ? `${profile.notes}\n${line}` : line;
+      else left.add('guest.dietary');
     }
-    for (const field of left) row.issues.push({ field, code: 'not_filled' });
+    // The last activity is a new profile's first row's (or the import moment); a profile keeps its own.
+    const activity = activityOf(row);
+    if (activity !== null && activity !== profile.lastActivity) left.add('guest.lastActivityAt');
+    for (const field of left) notices.push({ field, code: 'not_filled' });
+    row.issues.push(...notices);
   });
 }
