@@ -2548,7 +2548,13 @@
         "reservation_tags": "Tags de réservation",
         "reservation_cancelledAt": "Annulée le",
         "reservation_noShow": "No-show",
-        "reservation_createdAt": "Réservée le"
+        "reservation_createdAt": "Réservée le",
+        "guest_salutation": "Civilité",
+        "guest_companyName": "Nom de l'entreprise",
+        "guest_status": "Évaluation du client (devient un tag client)",
+        "guest_emailAlt": "Deuxième e-mail (seulement sans e-mail propre)",
+        "guest_phoneAlt": "Deuxième téléphone (seulement sans téléphone propre)",
+        "guest_lastActivityAt": "Dernière activité"
       },
       "dry": {
         "title": "Import d’essai",
@@ -2643,7 +2649,8 @@
           "required_field": "manquant",
           "invalid_value": "non valide",
           "unmapped_value": "valeur inconnue",
-          "nonexistent_time": "cette heure n’existe pas (on avance les horloges)"
+          "nonexistent_time": "cette heure n’existe pas (on avance les horloges)",
+          "shared_value": "une autre ligne ou un client existant a cette valeur ; omise"
         },
         "sameGuest": "Même client qu’à la ligne {row} : décidé là-bas.",
         "whichGuest": "De quel client s’agit-il ?",
@@ -2686,7 +2693,11 @@
           "IMPORT_FILE_MISSING": "Le fichier téléversé n’est plus disponible. Téléversez-le à nouveau."
         },
         "invalidRows": "{count, plural, one {# ligne ne peut pas être importée. Corrigez-la dans le fichier source, sinon elle sera laissée de côté.} other {# lignes ne peuvent pas être importées. Corrigez-les dans le fichier source, sinon elles seront laissées de côté.}}",
-        "automatic": "{percent} % des colonnes ont été associées comme Guestit l’a proposé."
+        "automatic": "{percent} % des colonnes ont été associées comme Guestit l’a proposé.",
+        "beyondRetention": "{count, plural, one {# nouveau profil reçoit une dernière activité antérieure à la durée de conservation ; la tâche de conservation le compte aussitôt comme échu.} other {# nouveaux profils reçoivent une dernière activité antérieure à la durée de conservation ; la tâche de conservation les compte aussitôt comme échus.}}",
+        "notice": {
+          "shared_value": "{field} : {count, plural, one {# ligne est importée sans cette valeur} other {# lignes sont importées sans cette valeur}}, car une autre ligne ou un client existant a la même."
+        }
       },
       "commit": {
         "title": "Import",
@@ -2821,6 +2832,12 @@
       "usage": {
         "tokens": "IA : {tokens} jetons",
         "cost": "IA : {tokens} jetons, environ {cost} $"
+      },
+      "rating": {
+        "excellent": "Excellent",
+        "very_good": "Very good",
+        "issue": "Issue",
+        "none": "Pas de tag"
       }
     },
     "translations": {
@@ -5932,7 +5949,8 @@
       "bxNotGiven": "pas encore remis",
       "message": "Envoyer un message",
       "lastChanged": "Dernière modification — {at}",
-      "conflict": "Quelqu’un d’autre a modifié ce client entre-temps ; vous voyez la version la plus récente."
+      "conflict": "Quelqu’un d’autre a modifié ce client entre-temps ; vous voyez la version la plus récente.",
+      "noSalutation": "Aucune"
     },
     "delete": {
       "title": "Supprimer le client",

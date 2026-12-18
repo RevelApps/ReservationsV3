@@ -1,20 +1,24 @@
 import {
   GUEST_LANGUAGES,
+  GUEST_RATINGS,
+  GUEST_SALUTATION_TARGETS,
   RESERVATION_STATUSES,
   type FieldKind,
   type TargetField,
   targetSpec,
+  type ValueMappedField,
   type ValueMapping,
 } from '@guestit/contracts';
 import { emailKey, normalisePhone } from '../guests/identity-keys.ts';
+import { boundaryInstant } from '../time/time.ts';
 import { DATE_PATTERNS } from './schema.ts';
 
 /**
  * Normalisation of one source value for one target field (block B23;
  * AIMIG-004; `docs/ai/IMPORT-PIPELINE.md`). Pure and deterministic: the same
  * functions check the mapping's sample here and convert the rows in block
- * B24. A status or language without a value mapping is `unmapped`, never a
- * guess.
+ * B24. A status, language, salutation or guest rating without a value mapping
+ * is `unmapped`, never a guess.
  */
 export type Normalised = { ok: true; value: string } | { ok: false } | { unmapped: true };
 
@@ -89,6 +93,21 @@ export function normaliseDateTime(raw: string): string | null {
   return `${date} ${time}`;
 }
 
+/**
+ * DR-189: the instant of a normalised date and time from the file (the last
+ * activity): an ISO instant as it is, a local `YYYY-MM-DD HH:mm`
+ * read in the location's zone; none, unreadable or in the future → `now`.
+ */
+export function importedInstant(value: string | null | undefined, zone: string, now: Date): Date {
+  if (!value) return now;
+  const at = /(Z|[+-]\d{2}:\d{2})$/.test(value)
+    ? new Date(value)
+    : /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/.test(value)
+      ? boundaryInstant(value.slice(0, 10), value.slice(11, 16), zone)
+      : new Date(Number.NaN);
+  return Number.isNaN(at.getTime()) || at > now ? now : at;
+}
+
 function integerIn(raw: string, min: number, max: number): string | null {
   const value = raw.trim();
   if (!/^\d{1,6}$/.test(value)) return null;
@@ -147,15 +166,74 @@ export function normaliseValue(kind: FieldKind, raw: string, context: NormaliseC
       return mapped(value, context, RESERVATION_STATUSES);
     case 'language':
       return mapped(value, context, GUEST_LANGUAGES);
+    case 'salutation':
+      return mapped(value, context, GUEST_SALUTATION_TARGETS, KNOWN_VALUES['guest.salutation']);
+    case 'rating':
+      return mapped(value, context, GUEST_RATINGS, KNOWN_VALUES['guest.status']);
   }
 }
 
-/** A canonical value as is; otherwise the column's value mapping; otherwise unmapped. */
-function mapped(value: string, context: NormaliseContext, allowed: readonly string[]): Normalised {
+/** The comparison key of a known value: accents, case, spaces and punctuation ignored ("Very good" → verygood). */
+export const valueKey = (value: string) =>
+  value
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, '');
+
+/**
+ * DR-189: the salutations and guest ratings sources write (Zenchef among
+ * them), applied without the AI: they also hold when masking keeps a column's
+ * values from the model or the AI is off. A column's own value mapping wins;
+ * a value in neither stays `unmapped`. The simulated AI proposes the same.
+ */
+export const KNOWN_VALUES: Record<
+  Extract<ValueMappedField, 'guest.salutation' | 'guest.status'>,
+  Readonly<Record<string, string>>
+> = {
+  'guest.salutation': {
+    mr: 'mr',
+    m: 'mr',
+    mister: 'mr',
+    meneer: 'mr',
+    dhr: 'mr',
+    deheer: 'mr',
+    mrs: 'mrs',
+    ms: 'mrs',
+    miss: 'mrs',
+    mme: 'mrs',
+    madame: 'mrs',
+    mevrouw: 'mrs',
+    mevr: 'mrs',
+    fam: 'family',
+    familie: 'family',
+    family: 'family',
+  },
+  'guest.status': {
+    excellent: 'excellent',
+    uitstekend: 'excellent',
+    verygood: 'very_good',
+    zeergoed: 'very_good',
+    issue: 'issue',
+    probleem: 'issue',
+    normal: 'none',
+    normaal: 'none',
+  },
+};
+
+/** A canonical value as is; otherwise the column's value mapping; otherwise a known value; otherwise unmapped. */
+function mapped(
+  value: string,
+  context: NormaliseContext,
+  allowed: readonly string[],
+  known?: Readonly<Record<string, string>>,
+): Normalised {
   const key = value.toLowerCase();
   if (allowed.includes(key)) return { ok: true, value: key };
   const target = context.values?.get(key);
   if (target !== undefined && allowed.includes(target)) return { ok: true, value: target };
+  const builtIn = known?.[valueKey(value)];
+  if (builtIn !== undefined && allowed.includes(builtIn)) return { ok: true, value: builtIn };
   return { unmapped: true };
 }
 

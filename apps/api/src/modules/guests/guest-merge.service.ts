@@ -24,6 +24,11 @@ interface ProfileSnapshot {
   notes: string | null;
   /** Block B31: the saved invoice details; absent in snapshots of merges made before B31. */
   invoiceDetails?: unknown;
+  /** DR-189: the FEAT-023 name parts; absent in snapshots of merges made before DR-189. */
+  salutation?: string | null;
+  firstName?: string | null;
+  lastName?: string | null;
+  companyName?: string | null;
   blocked: boolean;
   externalSystem: string | null;
   externalId: string | null;
@@ -136,6 +141,11 @@ export class GuestMergeService extends ScopedRepository {
             notes: joinNotes(target.notes, source.notes),
             // Block B31: the survivor's saved invoice details win; empty is filled from the other profile.
             invoice_details: target.invoice_details ?? source.invoice_details,
+            // DR-189: so do the salutation and the name parts.
+            salutation: target.salutation ?? source.salutation,
+            first_name: target.first_name ?? source.first_name,
+            last_name: target.last_name ?? source.last_name,
+            company_name: target.company_name ?? source.company_name,
             blocked: target.blocked || source.blocked,
             external_system: target.external_id ? target.external_system : source.external_system,
             external_id: target.external_id ? target.external_id : source.external_id,
@@ -405,6 +415,10 @@ export class GuestMergeService extends ScopedRepository {
           tags: profile.tags,
           notes: profile.notes,
           ...(profile.invoiceDetails !== undefined ? { invoice_details: profile.invoiceDetails as never } : {}),
+          ...(profile.salutation !== undefined ? { salutation: profile.salutation } : {}),
+          ...(profile.firstName !== undefined ? { first_name: profile.firstName } : {}),
+          ...(profile.lastName !== undefined ? { last_name: profile.lastName } : {}),
+          ...(profile.companyName !== undefined ? { company_name: profile.companyName } : {}),
           blocked: profile.blocked,
           external_system: profile.externalSystem,
           external_id: profile.externalId,
@@ -455,6 +469,10 @@ function snapshot(row: GuestRecord): ProfileSnapshot {
     tags: row.tags,
     notes: row.notes,
     invoiceDetails: row.invoice_details,
+    salutation: row.salutation,
+    firstName: row.first_name,
+    lastName: row.last_name,
+    companyName: row.company_name,
     blocked: row.blocked,
     externalSystem: row.external_system,
     externalId: row.external_id,

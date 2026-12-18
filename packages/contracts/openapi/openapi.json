@@ -3526,6 +3526,40 @@
             "format": "uuid",
             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
           },
+          "salutation": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "mr",
+                  "mrs",
+                  "family",
+                  "company"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "firstName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "lastName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "companyName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "language": {
             "anyOf": [
               {
@@ -3880,6 +3914,58 @@
             "minLength": 1,
             "maxLength": 200
           },
+          "salutation": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "mr",
+                  "mrs",
+                  "family",
+                  "company"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "firstName": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "lastName": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "companyName": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "email": {
             "anyOf": [
               {
@@ -3957,6 +4043,58 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 200
+          },
+          "salutation": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "mr",
+                  "mrs",
+                  "family",
+                  "company"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "firstName": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "lastName": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "companyName": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "email": {
             "anyOf": [
@@ -4290,6 +4428,40 @@
                 "format": "uuid",
                 "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
               },
+              "salutation": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "mr",
+                      "mrs",
+                      "family",
+                      "company"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "firstName": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "lastName": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "companyName": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "language": {
                 "anyOf": [
                   {
@@ -4587,6 +4759,40 @@
                 "format": "uuid",
                 "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
               },
+              "salutation": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "mr",
+                      "mrs",
+                      "family",
+                      "company"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "firstName": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "lastName": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "companyName": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "language": {
                 "anyOf": [
                   {
@@ -4859,6 +5065,40 @@
                 "type": "string",
                 "format": "uuid",
                 "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              "salutation": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "mr",
+                      "mrs",
+                      "family",
+                      "company"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "firstName": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "lastName": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "companyName": {
+                "type": [
+                  "string",
+                  "null"
+                ]
               },
               "language": {
                 "anyOf": [
@@ -5148,6 +5388,40 @@
                 "format": "uuid",
                 "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
               },
+              "salutation": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "mr",
+                      "mrs",
+                      "family",
+                      "company"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "firstName": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "lastName": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "companyName": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "language": {
                 "anyOf": [
                   {
@@ -5422,6 +5696,40 @@
                   "type": "string",
                   "format": "uuid",
                   "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                "salutation": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "mr",
+                        "mrs",
+                        "family",
+                        "company"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "firstName": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "lastName": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "companyName": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
                 },
                 "language": {
                   "anyOf": [
@@ -38457,6 +38765,12 @@
                                 "guest.marketingConsent",
                                 "guest.dietary",
                                 "guest.blocked",
+                                "guest.salutation",
+                                "guest.companyName",
+                                "guest.status",
+                                "guest.emailAlt",
+                                "guest.phoneAlt",
+                                "guest.lastActivityAt",
                                 "reservation.externalId",
                                 "reservation.guestRef",
                                 "reservation.date",
@@ -38595,6 +38909,12 @@
                         "guest.marketingConsent",
                         "guest.dietary",
                         "guest.blocked",
+                        "guest.salutation",
+                        "guest.companyName",
+                        "guest.status",
+                        "guest.emailAlt",
+                        "guest.phoneAlt",
+                        "guest.lastActivityAt",
                         "reservation.externalId",
                         "reservation.guestRef",
                         "reservation.date",
@@ -38746,6 +39066,11 @@
                         "type": "integer",
                         "minimum": 0,
                         "maximum": 9007199254740991
+                      },
+                      "beyondRetention": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
                       }
                     },
                     "required": [
@@ -38883,7 +39208,9 @@
                           "type": "string",
                           "enum": [
                             "reservation.status",
-                            "guest.language"
+                            "guest.language",
+                            "guest.salutation",
+                            "guest.status"
                           ]
                         },
                         "value": {
@@ -38898,6 +39225,72 @@
                       "required": [
                         "field",
                         "value",
+                        "count"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "notices": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "field": {
+                          "type": "string",
+                          "enum": [
+                            "guest.externalId",
+                            "guest.name",
+                            "guest.firstName",
+                            "guest.lastName",
+                            "guest.email",
+                            "guest.phone",
+                            "guest.language",
+                            "guest.tags",
+                            "guest.notes",
+                            "guest.marketingConsent",
+                            "guest.dietary",
+                            "guest.blocked",
+                            "guest.salutation",
+                            "guest.companyName",
+                            "guest.status",
+                            "guest.emailAlt",
+                            "guest.phoneAlt",
+                            "guest.lastActivityAt",
+                            "reservation.externalId",
+                            "reservation.guestRef",
+                            "reservation.date",
+                            "reservation.time",
+                            "reservation.partySize",
+                            "reservation.status",
+                            "reservation.source",
+                            "reservation.areaOrTable",
+                            "reservation.durationMin",
+                            "reservation.note",
+                            "reservation.tags",
+                            "reservation.cancelledAt",
+                            "reservation.noShow",
+                            "reservation.createdAt"
+                          ]
+                        },
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "required_field",
+                            "invalid_value",
+                            "unmapped_value",
+                            "nonexistent_time",
+                            "shared_value"
+                          ]
+                        },
+                        "count": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "field",
+                        "code",
                         "count"
                       ],
                       "additionalProperties": false
@@ -39879,6 +40272,12 @@
                         "guest.marketingConsent",
                         "guest.dietary",
                         "guest.blocked",
+                        "guest.salutation",
+                        "guest.companyName",
+                        "guest.status",
+                        "guest.emailAlt",
+                        "guest.phoneAlt",
+                        "guest.lastActivityAt",
                         "reservation.externalId",
                         "reservation.guestRef",
                         "reservation.date",
@@ -40017,6 +40416,12 @@
                               "guest.marketingConsent",
                               "guest.dietary",
                               "guest.blocked",
+                              "guest.salutation",
+                              "guest.companyName",
+                              "guest.status",
+                              "guest.emailAlt",
+                              "guest.phoneAlt",
+                              "guest.lastActivityAt",
                               "reservation.externalId",
                               "reservation.guestRef",
                               "reservation.date",
@@ -40284,6 +40689,12 @@
                         "guest.marketingConsent",
                         "guest.dietary",
                         "guest.blocked",
+                        "guest.salutation",
+                        "guest.companyName",
+                        "guest.status",
+                        "guest.emailAlt",
+                        "guest.phoneAlt",
+                        "guest.lastActivityAt",
                         "reservation.externalId",
                         "reservation.guestRef",
                         "reservation.date",
@@ -40472,6 +40883,12 @@
                               "guest.marketingConsent",
                               "guest.dietary",
                               "guest.blocked",
+                              "guest.salutation",
+                              "guest.companyName",
+                              "guest.status",
+                              "guest.emailAlt",
+                              "guest.phoneAlt",
+                              "guest.lastActivityAt",
                               "reservation.externalId",
                               "reservation.guestRef",
                               "reservation.date",
@@ -40499,7 +40916,8 @@
                           "required_field",
                           "invalid_value",
                           "unmapped_value",
-                          "nonexistent_time"
+                          "nonexistent_time",
+                          "shared_value"
                         ]
                       }
                     },
@@ -41001,6 +41419,12 @@
                             "guest.marketingConsent",
                             "guest.dietary",
                             "guest.blocked",
+                            "guest.salutation",
+                            "guest.companyName",
+                            "guest.status",
+                            "guest.emailAlt",
+                            "guest.phoneAlt",
+                            "guest.lastActivityAt",
                             "reservation.externalId",
                             "reservation.guestRef",
                             "reservation.date",
@@ -41156,6 +41580,11 @@
                         "type": "integer",
                         "minimum": 0,
                         "maximum": 9007199254740991
+                      },
+                      "beyondRetention": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
                       }
                     },
                     "required": [
@@ -41293,7 +41722,9 @@
                           "type": "string",
                           "enum": [
                             "reservation.status",
-                            "guest.language"
+                            "guest.language",
+                            "guest.salutation",
+                            "guest.status"
                           ]
                         },
                         "value": {
@@ -41308,6 +41739,72 @@
                       "required": [
                         "field",
                         "value",
+                        "count"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "notices": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "field": {
+                          "type": "string",
+                          "enum": [
+                            "guest.externalId",
+                            "guest.name",
+                            "guest.firstName",
+                            "guest.lastName",
+                            "guest.email",
+                            "guest.phone",
+                            "guest.language",
+                            "guest.tags",
+                            "guest.notes",
+                            "guest.marketingConsent",
+                            "guest.dietary",
+                            "guest.blocked",
+                            "guest.salutation",
+                            "guest.companyName",
+                            "guest.status",
+                            "guest.emailAlt",
+                            "guest.phoneAlt",
+                            "guest.lastActivityAt",
+                            "reservation.externalId",
+                            "reservation.guestRef",
+                            "reservation.date",
+                            "reservation.time",
+                            "reservation.partySize",
+                            "reservation.status",
+                            "reservation.source",
+                            "reservation.areaOrTable",
+                            "reservation.durationMin",
+                            "reservation.note",
+                            "reservation.tags",
+                            "reservation.cancelledAt",
+                            "reservation.noShow",
+                            "reservation.createdAt"
+                          ]
+                        },
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "required_field",
+                            "invalid_value",
+                            "unmapped_value",
+                            "nonexistent_time",
+                            "shared_value"
+                          ]
+                        },
+                        "count": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "field",
+                        "code",
                         "count"
                       ],
                       "additionalProperties": false

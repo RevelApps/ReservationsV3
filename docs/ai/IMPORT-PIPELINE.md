@@ -54,6 +54,42 @@ ReservationRow  { externalId, guestRef, date, time, partySize, status,
   never a guess.
 - Date and time are read in the **location timezone**; the businessDate
   follows from the service (`../product/PRODUCT-DECISIONS.md` §5).
+- Guest fields of a Zenchef guest export (register DR-189, part 1; only
+  columns the guest already has). They extend `GuestRow` with `salutation`,
+  `companyName`, `status`, `emailAlt`, `phoneAlt` and `lastActivityAt`:
+  - `salutation` is value-mapped onto `mr|mrs|family|company|none` (`none`
+    imports no salutation). A canonical value passes as is; then the column's
+    own value mapping; then the known values, applied without the AI (also
+    when masking keeps the values from it or the AI is off): Mr, M., Mister,
+    Meneer, Dhr. → `mr`; Mrs, Ms, Miss, Mme, Madame, Mevrouw, Mevr. → `mrs`;
+    Fam., Familie, Family → `family` (case, accents and punctuation ignored).
+    Any other value is `unmapped_value`, as an unknown language.
+  - `firstName` and `lastName` still form `name` and are also kept as
+    `first_name` and `last_name` (a part longer than its column, 100 or 200
+    characters, is left out; the full name keeps it); `companyName` fills
+    `company_name` and never sets the salutation.
+  - `status` (the source's guest rating, e.g. Zenchef "Guest Status") is
+    value-mapped onto `excellent|very_good|issue|none` and becomes the staff-only
+    guest tag `Excellent`, `Very good` or `Issue`; `none` adds no tag. Guest
+    tags are never sent to the guest. Known values, as for the salutation:
+    Excellent, Very good, Issue, Normal (→ `none`) and their Dutch words. A
+    column whose name points at a person (such as "Guest Status") never sends
+    its values to the AI; other values are mapped by hand in the dry run.
+  - `emailAlt` and `phoneAlt` (Zenchef "Professional email/phone") are used
+    only for a row without its own email (phone), and only when no other row
+    of the file has the value (own or second) and no live profile of the
+    organisation has it. Such a value is unique, so it never joins rows or
+    matches a guest. A shared one (an office address) is left out: the row is
+    imported without it, with the notice `shared_value` (counted per field in
+    the preview, `notices`). An invalid own value never falls back to the
+    second one.
+  - `lastActivityAt` (Zenchef "Updated at") is the last activity of a new
+    profile (past only, read in the location's time zone; none, unreadable or
+    in the future gives the moment of the import); an existing profile keeps
+    its own. The dry run counts the new profiles whose last activity is
+    already past the guest retention period (`guests.beyondRetention`).
+  - On an existing profile the salutation and the name parts only fill what
+    is empty, and the rollback reverts them.
 
 ## Mapping
 
@@ -72,6 +108,7 @@ ReservationRow  { externalId, guestRef, date, time, partySize, status,
 | Mandatory field empty | row error `required_field` |
 | Invalid date/time/count | row error `invalid_value` |
 | Unknown status or source | row error `unmapped_value` |
+| Second email or phone another row or a live guest has (DR-189) | notice `shared_value`: the row is imported without that value |
 | Guest already exists (email or phone within the organisation) | merge: fill missing fields, do not overwrite existing ones unless chosen |
 | Reservation already exists (`externalSystem` + `externalId`) | skip (`duplicate`) |
 | Reservation clashes with existing occupancy | show the conflict; import without a table or skip, chosen per job |

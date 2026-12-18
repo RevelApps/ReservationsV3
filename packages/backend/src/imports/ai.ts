@@ -1,5 +1,6 @@
 import type { AiMappingRequest, TargetField } from '@guestit/contracts';
 import { anthropicConfigFromEnv, anthropicImportAi } from './anthropic.ts';
+import { KNOWN_VALUES, valueKey } from './normalise.ts';
 
 /**
  * The AI layer's port (block B23; ADR 0005, ADR 0021; register DR-23,
@@ -138,6 +139,13 @@ const SYNONYMS: Record<TargetField, readonly string[]> = {
   ],
   'guest.dietary': ['dieet', 'dietary', 'allergie', 'allergieen', 'allergies', 'allergy', 'dieetwensen'],
   'guest.blocked': ['geblokkeerd', 'blocked', 'blacklist', 'zwartelijst'],
+  // DR-189: each Zenchef guest-export header has an exact key (a contained word would point elsewhere).
+  'guest.salutation': ['civility', 'salutation', 'aanhef', 'titel', 'title'],
+  'guest.companyName': ['company', 'companyname', 'bedrijf', 'bedrijfsnaam', 'firma'],
+  'guest.status': ['gueststatus', 'guestrating', 'gastwaardering', 'gaststatus'],
+  'guest.emailAlt': ['professionalemail', 'workemail', 'zakelijkemail', 'emailzakelijk'],
+  'guest.phoneAlt': ['professionalphone', 'workphone', 'zakelijktelefoon', 'telefoonzakelijk'],
+  'guest.lastActivityAt': ['updatedat', 'lastupdated', 'laatstgewijzigd', 'lastactivity', 'lastactivityat'],
   'reservation.externalId': [
     'reservationid',
     'reserveringsnummer',
@@ -204,14 +212,11 @@ const VALUE_SYNONYMS: Record<string, Record<string, string>> = {
     nietverschenen: 'no_show',
   },
   'guest.language': { nl: 'nl', nederlands: 'nl', dutch: 'nl', en: 'en', engels: 'en', english: 'en' },
+  // DR-189: salutations and guest ratings as sources write them; the same table normalisation applies without AI.
+  ...KNOWN_VALUES,
 };
 
-const key = (value: string) =>
-  value
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]/g, '');
+const key = valueKey;
 
 /** The simulated model (DR-101 a): exact names score 0.95, a name containing a synonym 0.7. */
 export function simulatedImportAi(): ImportAiProvider {

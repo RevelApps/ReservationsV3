@@ -1,14 +1,14 @@
 import {
   type ExceptionCause,
   type ExceptionItem,
-  GUEST_LANGUAGES,
   type ImportJob,
   type ImportPreview,
   type LawfulBasis,
   type OccupancyChoice,
-  RESERVATION_STATUSES,
   type ResolveDecision,
   type TargetField,
+  VALUE_TARGETS,
+  type ValueMappedField,
   localeTag,
   pickLocale,
 } from '@guestit/contracts';
@@ -56,6 +56,15 @@ const RESOLVE_ERRORS = [
 const MAP_ERRORS = ['STALE_VERSION', 'IMPORT_VALUE_MAPPING', 'IMPORT_BUSY', 'IMPORT_FILE_MISSING'] as const;
 const IDENTITY: readonly ExceptionCause[] = ['identity_conflict', 'identity_ambiguous'];
 const fieldKey = (field: TargetField) => field.replace('.', '_');
+
+/** The label of an allowed value of a value-mapped field (DR-189: salutation and guest status too). */
+const valueLabelKey = (field: ValueMappedField, value: string): string =>
+  ({
+    'reservation.status': `res.booking.${value}`,
+    'guest.language': `settings.templates.lang.${value}`,
+    'guest.salutation': value === 'none' ? 'guests.editor.noSalutation' : `res.salutation.${value}`,
+    'guest.status': `settings.import.rating.${value}`,
+  })[field];
 
 function useDryError(codes: readonly string[]) {
   const { t } = useTranslation();
@@ -283,6 +292,28 @@ function PreviewSummary({
           <span>{t('settings.import.dry.invalidRows', { count: preview.invalid })}</span>
         </div>
       ) : null}
+      {(preview.guests.beyondRetention ?? 0) > 0 ? (
+        <div className="vmsg waar" role="status" data-testid="import-beyond-retention">
+          <Icon name="help" />
+          <span>{t('settings.import.dry.beyondRetention', { count: preview.guests.beyondRetention })}</span>
+        </div>
+      ) : null}
+      {(preview.notices ?? []).map((notice) => (
+        <div
+          key={`${notice.field}-${notice.code}`}
+          className="vmsg waar"
+          role="status"
+          data-testid={`import-notice-${notice.code}`}
+        >
+          <Icon name="help" />
+          <span>
+            {t(`settings.import.dry.notice.${notice.code}`, {
+              count: notice.count,
+              field: t(`settings.import.fields.${fieldKey(notice.field)}`),
+            })}
+          </span>
+        </div>
+      ))}
       <div className="impfigs">
         {groups.map(([group, figures]) => (
           <div key={group} className="impfiggroup">
@@ -406,8 +437,7 @@ function ValueMappingEditor({ job, preview }: { job: ImportJob; preview: ImportP
       <p className="t-sm ink2">{t('settings.import.dry.unmappedHint')}</p>
       <ul>
         {preview.unmappedValues.map((item) => {
-          const options: readonly string[] =
-            item.field === 'reservation.status' ? RESERVATION_STATUSES : GUEST_LANGUAGES;
+          const options = VALUE_TARGETS[item.field];
           const key = keyOf(item.field, item.value);
           return (
             <li key={key} className="rowflex">
@@ -427,9 +457,7 @@ function ValueMappingEditor({ job, preview }: { job: ImportJob; preview: ImportP
                 <option value="">{t('settings.import.dry.choose')}</option>
                 {options.map((option) => (
                   <option key={option} value={option}>
-                    {item.field === 'reservation.status'
-                      ? t(`res.booking.${option}`)
-                      : t(`settings.templates.lang.${option}`)}
+                    {t(valueLabelKey(item.field, option))}
                   </option>
                 ))}
               </select>

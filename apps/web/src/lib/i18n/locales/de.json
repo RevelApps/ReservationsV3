@@ -2548,7 +2548,13 @@
         "reservation_tags": "Reservierungs-Tags",
         "reservation_cancelledAt": "Storniert am",
         "reservation_noShow": "No-Show",
-        "reservation_createdAt": "Gebucht am"
+        "reservation_createdAt": "Gebucht am",
+        "guest_salutation": "Anrede",
+        "guest_companyName": "Firmenname",
+        "guest_status": "Gästebewertung (wird ein Gast-Tag)",
+        "guest_emailAlt": "Zweite E-Mail (nur ohne eigene E-Mail)",
+        "guest_phoneAlt": "Zweites Telefon (nur ohne eigenes Telefon)",
+        "guest_lastActivityAt": "Letzte Aktivität"
       },
       "dry": {
         "title": "Probeimport",
@@ -2643,7 +2649,8 @@
           "required_field": "fehlt",
           "invalid_value": "ungültig",
           "unmapped_value": "unbekannter Wert",
-          "nonexistent_time": "diese Uhrzeit existiert nicht (die Uhren werden vorgestellt)"
+          "nonexistent_time": "diese Uhrzeit existiert nicht (die Uhren werden vorgestellt)",
+          "shared_value": "eine andere Zeile oder ein bestehender Gast hat diesen Wert; weggelassen"
         },
         "sameGuest": "Derselbe Gast wie in Zeile {row}: dort entschieden.",
         "whichGuest": "Welcher Gast ist das?",
@@ -2686,7 +2693,11 @@
           "IMPORT_FILE_MISSING": "Die hochgeladene Datei ist nicht mehr verfügbar. Laden Sie sie erneut hoch."
         },
         "invalidRows": "{count, plural, one {# Zeile kann nicht importiert werden. Korrigieren Sie sie in der Quelldatei, sonst wird sie weggelassen.} other {# Zeilen können nicht importiert werden. Korrigieren Sie sie in der Quelldatei, sonst werden sie weggelassen.}}",
-        "automatic": "{percent} % der Spalten wurden so zugeordnet, wie Guestit vorgeschlagen hat."
+        "automatic": "{percent} % der Spalten wurden so zugeordnet, wie Guestit vorgeschlagen hat.",
+        "beyondRetention": "{count, plural, one {# neues Profil erhält eine letzte Aktivität vor der Aufbewahrungsfrist; der Aufbewahrungsjob zählt es sofort als fällig.} other {# neue Profile erhalten eine letzte Aktivität vor der Aufbewahrungsfrist; der Aufbewahrungsjob zählt sie sofort als fällig.}}",
+        "notice": {
+          "shared_value": "{field}: {count, plural, one {# Zeile wird ohne diesen Wert importiert} other {# Zeilen werden ohne diesen Wert importiert}}, weil eine andere Zeile oder ein bestehender Gast denselben hat."
+        }
       },
       "commit": {
         "title": "Import",
@@ -2821,6 +2832,12 @@
       "usage": {
         "tokens": "KI: {tokens} Tokens",
         "cost": "KI: {tokens} Tokens, etwa ${cost}"
+      },
+      "rating": {
+        "excellent": "Excellent",
+        "very_good": "Very good",
+        "issue": "Issue",
+        "none": "Kein Tag"
       }
     },
     "translations": {
@@ -5932,7 +5949,8 @@
       "bxNotGiven": "noch nicht ausgegeben",
       "message": "Nachricht senden",
       "lastChanged": "Zuletzt geändert — {at}",
-      "conflict": "Jemand anderes hat diesen Gast inzwischen geändert; Sie sehen jetzt die neueste Version."
+      "conflict": "Jemand anderes hat diesen Gast inzwischen geändert; Sie sehen jetzt die neueste Version.",
+      "noSalutation": "Keine"
     },
     "delete": {
       "title": "Gast löschen",

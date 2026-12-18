@@ -1,5 +1,7 @@
 import {
+  blockingIssues,
   type ImportPreview,
+  NOTICE_ROW_ISSUES,
   type JobScope,
   type OccupancyChoice,
   type RESERVATION_STATUSES,
@@ -12,7 +14,9 @@ import type { Database } from '../database/database.ts';
 import type { DB } from '../database/db.generated.ts';
 import { withTenantContext } from '../database/tenant-context.ts';
 import type { ObjectStore } from '../files/object-store.ts';
-import { matchGuests, type MatchOutcome } from '../guests/matching.ts';
+import { liveGuests, matchGuests, type MatchOutcome } from '../guests/matching.ts';
+import { DEFAULT_GUEST_RETENTION, type GuestRetentionConfig } from '../guests/retention.ts';
+import { retentionCutoff } from '../audit/maintenance.ts';
 import {
   currentBusinessDate,
   loadExceptions,
@@ -28,6 +32,7 @@ import { auditImport } from './analyze.ts';
 import { ImportFileError, NeedsExtractionError } from './errors.ts';
 import { loadDocument } from './document-store.ts';
 import { type BatchSibling, linkBatch } from './batch-link.ts';
+import { importedInstant } from './normalise.ts';
 import {
   type CandidateProfile,
   type GroupFacts,
@@ -36,7 +41,7 @@ import {
   type RecordFacts,
   type RowPlan,
 } from './plan.ts';
-import { groupRows, type MappedColumn, type ParsedRow, parseRows } from './rows.ts';
+import { alternativesOf, groupRows, type MappedColumn, type ParsedRow, parseRows, useAlternatives } from './rows.ts';
 import type { SourceDocument } from './source.ts';
 
 /**
@@ -60,6 +65,8 @@ export interface ImportDryRunDeps {
   now: () => Date;
   /** GUEST_SHARED_PHONE_THRESHOLD (DR-26). */
   sharedPhoneThreshold: number;
+  /** RETENTION_GUEST_* (DR-189: the preview counts new profiles already due); default DEFAULT_GUEST_RETENTION. */
+  guestRetention?: GuestRetentionConfig;
 }
 
 export type ImportDryRunOutcome = 'validated' | 'failed' | 'skipped';
@@ -202,6 +209,7 @@ export async function dryRunImport(
       linkedRows = linked.linked;
     }
     const rows = parseRows(table, columns, valueMappings, job.country);
+    useAlternatives(rows, await takenAlternatives(trx, scope.organisationId, rows));
     const readings = await readTimes(trx, job, rows, now);
     const groups = groupRows(rows, deps.sharedPhoneThreshold);
     const groupFacts = await matchGroups(trx, scope.organisationId, rows, groups, deps.sharedPhoneThreshold);
@@ -214,10 +222,13 @@ export async function dryRunImport(
   }
 
   const { rows, readings, groups, groupFacts } = prepared;
+  // DR-189: a last activity from the file before the retention cutoff (only when retention counts from it).
+  const retention = deps.guestRetention ?? DEFAULT_GUEST_RETENTION;
+  const cutoff = retention.start === 'last_activity' ? retentionCutoff(now, retention.months) : null;
   const firstByExternalId = new Map<string, number>();
   const records = rows.map((row, i) => {
     let duplicateOf: number | null = null;
-    if (row.issues.length === 0 && row.values.externalId) {
+    if (blockingIssues(row.issues).length === 0 && row.values.externalId) {
       const first = firstByExternalId.get(row.values.externalId);
       if (first === undefined) firstByExternalId.set(row.values.externalId, row.rowNumber);
       else duplicateOf = first;
@@ -230,6 +241,9 @@ export async function dryRunImport(
       tableId: readings[i]!.tableId,
       zoneId: readings[i]!.zoneId,
       duplicateOf,
+      ...(cutoff && row.values.lastActivityAt
+        ? { retentionDue: importedInstant(row.values.lastActivityAt, job.timezone, now) < cutoff }
+        : {}),
     };
     const plan = planRow({ ...row, group, facts, decision: null, occurrence: null }, options);
     return { row, group, facts, plan };
@@ -242,6 +256,7 @@ export async function dryRunImport(
     mappedAutomatically: Math.round(prepared.automatic * 1000) / 1000,
     statusConversions: statusConversions(rows),
     unmappedValues: unmappedValues(rows),
+    notices: notices(rows),
     dietaryIncluded: options.dietary && prepared.dietaryMapped,
   };
 
@@ -303,6 +318,7 @@ export interface StaticPreview {
   mappedAutomatically: number;
   statusConversions: ImportPreview['statusConversions'];
   unmappedValues: ImportPreview['unmappedValues'];
+  notices?: ImportPreview['notices'];
 }
 
 async function staticOf(
@@ -315,6 +331,7 @@ async function staticOf(
     mappedAutomatically: number;
     statusConversions: ImportPreview['statusConversions'];
     unmappedValues: ImportPreview['unmappedValues'];
+    notices: NonNullable<ImportPreview['notices']>;
     dietaryIncluded: boolean;
   },
 ): Promise<StaticPreview> {
@@ -330,6 +347,7 @@ async function staticOf(
     mappedAutomatically: input.mappedAutomatically,
     statusConversions: input.statusConversions,
     unmappedValues: input.unmappedValues,
+    notices: input.notices,
     dietary: {
       included: input.dietaryIncluded,
       lawfulBasis: (permission.dietary_lawful_basis as 'consent' | 'other' | null) ?? null,
@@ -357,6 +375,8 @@ export async function computePreview(
       count(DISTINCT plan_json->'guest'->>'guestId') FILTER (WHERE guest_action IN ('existing', 'update')) AS guests_existing,
       count(DISTINCT plan_json->'guest'->>'guestId') FILTER (WHERE guest_action = 'update') AS guests_updated,
       count(DISTINCT group_key) FILTER (WHERE guest_action = 'merge') AS guests_merged,
+      count(*) FILTER (WHERE guest_action = 'new' AND group_key = 'g' || row_number
+                         AND (facts_json->>'retentionDue')::boolean) AS beyond_retention,
       count(*) FILTER (WHERE guest_action = 'contact_only') AS contact_only,
       count(*) FILTER (WHERE group_key IS NOT NULL AND group_key <> 'g' || row_number
                          AND guest_action NOT IN ('skip', 'pending')) AS possible_duplicates,
@@ -400,6 +420,7 @@ export async function computePreview(
       merged: n('guests_merged'),
       contactOnly: n('contact_only'),
       possibleDuplicates: n('possible_duplicates'),
+      beyondRetention: n('beyond_retention'),
     },
     reservations: {
       importable: n('importable'),
@@ -468,7 +489,8 @@ async function readTimes(trx: Transaction<DB>, job: JobRow, rows: ParsedRow[], n
 
   for (const [i, row] of rows.entries()) {
     const v = row.values;
-    if (!row.hasReservation || row.issues.length > 0 || !v.date || !v.time || v.partySize === null) continue;
+    if (!row.hasReservation || blockingIssues(row.issues).length > 0 || !v.date || !v.time || v.partySize === null)
+      continue;
     const resolution = resolveLocal(v.date, v.time, job.timezone);
     if (resolution.kind === 'nonexistent') {
       row.issues.push({ field: 'reservation.time', code: 'nonexistent_time' });
@@ -523,7 +545,7 @@ async function markClashes(
   // A repeated external id is a duplicate: never imported, so it neither tests nor holds a table.
   const seen = new Set<string>();
   const duplicate = rows.map((row) => {
-    const id = row.issues.length === 0 ? row.values.externalId : null;
+    const id = blockingIssues(row.issues).length === 0 ? row.values.externalId : null;
     if (!id) return false;
     if (seen.has(id)) return true;
     seen.add(id);
@@ -577,7 +599,7 @@ async function markClashes(
       const end = new Date(reading.endsAt).getTime() + turnMinutes * 60_000;
       reading.clash = !fits || list.some((b) => b.from < end && b.until > start);
       // A row with one reading holds the table for the rows after it.
-      if (!reading.clash && fact.readings.length === 1 && row.issues.length === 0) {
+      if (!reading.clash && fact.readings.length === 1 && blockingIssues(row.issues).length === 0) {
         list.push({ from: start, until: end });
         busy.set(fact.tableId!, list);
       }
@@ -620,7 +642,19 @@ async function matchGroups(
   for (let i = 0; i < idList.length; i += 1000) {
     const found = await trx
       .selectFrom('guest')
-      .select(['id', 'email', 'email_key', 'phone', 'language', 'notes', 'tags'])
+      .select([
+        'id',
+        'email',
+        'email_key',
+        'phone',
+        'language',
+        'notes',
+        'tags',
+        'salutation',
+        'first_name',
+        'last_name',
+        'company_name',
+      ])
       .where('organisation_id', '=', organisationId)
       .where('id', 'in', idList.slice(i, i + 1000))
       .execute();
@@ -632,6 +666,10 @@ async function matchGroups(
         hasPhone: g.phone !== null,
         hasLanguage: g.language !== null,
         hasNotes: g.notes !== null && g.notes !== '',
+        hasSalutation: g.salutation !== null,
+        hasFirstName: g.first_name !== null,
+        hasLastName: g.last_name !== null,
+        hasCompanyName: g.company_name !== null,
         tags: g.tags,
       });
     }
@@ -781,6 +819,49 @@ function unmappedValues(rows: ParsedRow[]): ImportPreview['unmappedValues'] {
     }
   }
   return [...counts.values()].sort((a, b) => b.count - a.count).slice(0, UNMAPPED_LIMIT);
+}
+
+/** DR-189: the values rows are imported without, counted per field and notice. */
+function notices(rows: ParsedRow[]): NonNullable<ImportPreview['notices']> {
+  const counts = new Map<string, NonNullable<ImportPreview['notices']>[number]>();
+  for (const row of rows) {
+    for (const issue of row.issues) {
+      if (!issue.field || !NOTICE_ROW_ISSUES.includes(issue.code)) continue;
+      const key = `${issue.field}\u0000${issue.code}`;
+      const entry = counts.get(key) ?? { field: issue.field, code: issue.code, count: 0 };
+      entry.count += 1;
+      counts.set(key, entry);
+    }
+  }
+  return [...counts.values()];
+}
+
+/**
+ * DR-189: which second emails and phones of the file a live profile of the
+ * organisation already has (the same predicate and keys as the matching), so
+ * `useAlternatives` leaves them out.
+ */
+async function takenAlternatives(
+  trx: Transaction<DB>,
+  organisationId: string,
+  rows: readonly ParsedRow[],
+): Promise<{ emails: Set<string>; phones: Set<string> }> {
+  const wanted = alternativesOf(rows);
+  const emails = new Set<string>();
+  const phones = new Set<string>();
+  for (let i = 0; i < wanted.emails.length; i += INSERT_CHUNK) {
+    const found = await liveGuests(trx, organisationId)
+      .where('email_key', 'in', wanted.emails.slice(i, i + INSERT_CHUNK))
+      .execute();
+    for (const g of found) if (g.email_key) emails.add(g.email_key);
+  }
+  for (let i = 0; i < wanted.phones.length; i += INSERT_CHUNK) {
+    const found = await liveGuests(trx, organisationId)
+      .where('phone', 'in', wanted.phones.slice(i, i + INSERT_CHUNK))
+      .execute();
+    for (const g of found) if (g.phone) phones.add(g.phone);
+  }
+  return { emails, phones };
 }
 
 async function fail(deps: ImportDryRunDeps, scope: JobScope, job: JobRow): Promise<ImportDryRunOutcome> {

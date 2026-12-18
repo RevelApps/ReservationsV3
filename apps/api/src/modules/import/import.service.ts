@@ -498,7 +498,7 @@ export class ImportService extends ScopedRepository {
       throw invalid(
         'IMPORT_VALUE_MAPPING',
         'valueMappings',
-        'A value can only be mapped onto an allowed value of a status or language column.',
+        'A value can only be mapped onto an allowed value of a status, language, salutation or guest status column.',
       );
     }
 

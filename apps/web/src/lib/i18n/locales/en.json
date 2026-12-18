@@ -2548,7 +2548,13 @@
         "reservation_tags": "Booking tags",
         "reservation_cancelledAt": "Cancelled at",
         "reservation_noShow": "No-show",
-        "reservation_createdAt": "Booked at"
+        "reservation_createdAt": "Booked at",
+        "guest_salutation": "Salutation",
+        "guest_companyName": "Company name",
+        "guest_status": "Guest rating (becomes a guest tag)",
+        "guest_emailAlt": "Second email (only without own email)",
+        "guest_phoneAlt": "Second phone (only without own phone)",
+        "guest_lastActivityAt": "Last activity"
       },
       "dry": {
         "title": "Dry run",
@@ -2643,7 +2649,8 @@
           "required_field": "missing",
           "invalid_value": "not valid",
           "unmapped_value": "unknown value",
-          "nonexistent_time": "this time does not exist (the clocks go forward)"
+          "nonexistent_time": "this time does not exist (the clocks go forward)",
+          "shared_value": "another row or an existing guest has this value; left out"
         },
         "sameGuest": "Same guest as row {row}: decided there.",
         "whichGuest": "Which guest is this?",
@@ -2686,7 +2693,11 @@
           "IMPORT_FILE_MISSING": "The uploaded file is no longer available. Upload it again."
         },
         "invalidRows": "{count, plural, one {# row cannot be imported. Correct it in the source file, or it is left out.} other {# rows cannot be imported. Correct them in the source file, or they are left out.}}",
-        "automatic": "{percent}% of the columns were mapped as Guestit proposed."
+        "automatic": "{percent}% of the columns were mapped as Guestit proposed.",
+        "beyondRetention": "{count, plural, one {# new profile gets a last activity from before the retention period; the retention job counts it as due at once.} other {# new profiles get a last activity from before the retention period; the retention job counts them as due at once.}}",
+        "notice": {
+          "shared_value": "{field}: {count, plural, one {# row is imported without this value} other {# rows are imported without this value}}, because another row or an existing guest has the same one."
+        }
       },
       "commit": {
         "title": "Import",
@@ -2821,6 +2832,12 @@
       "usage": {
         "tokens": "AI: {tokens} tokens",
         "cost": "AI: {tokens} tokens, about ${cost}"
+      },
+      "rating": {
+        "excellent": "Excellent",
+        "very_good": "Very good",
+        "issue": "Issue",
+        "none": "No tag"
       }
     },
     "translations": {
@@ -5932,7 +5949,8 @@
       "bxNotGiven": "not given yet",
       "message": "Send message",
       "lastChanged": "Last changed — {at}",
-      "conflict": "Someone else changed this guest in the meantime; you now see the newest version."
+      "conflict": "Someone else changed this guest in the meantime; you now see the newest version.",
+      "noSalutation": "None"
     },
     "delete": {
       "title": "Delete guest",

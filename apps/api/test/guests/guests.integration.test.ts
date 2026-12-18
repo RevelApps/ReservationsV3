@@ -134,6 +134,125 @@ describe('creating and changing a guest (GUEST-001, GUEST-002)', () => {
   });
 });
 
+describe('salutation and name parts on the profile (DR-189)', () => {
+  const put = (guest: Guest, body: Record<string, unknown>) =>
+    admin.send(
+      'put',
+      `${base()}/guests/${guest.id}`,
+      { name: guest.name, email: guest.email, version: guest.version, ...body },
+      { headers: idempotency() },
+    );
+  const audits = async (id: string) =>
+    (
+      await owner.query<{ after_json: { fields: string[] } }>(
+        "SELECT after_json FROM audit_event WHERE entity_id = $1 AND action IN ('guest.created', 'guest.updated') ORDER BY occurred_at, id",
+        [id],
+      )
+    ).rows.map((row) => row.after_json.fields);
+
+  it('creates and edits them, audited by field name; an omitted field keeps its value, null clears it', async () => {
+    const created = await create({
+      name: 'Jan Janssen',
+      email: nextEmail('jan'),
+      salutation: 'mr',
+      firstName: 'Jan',
+      lastName: 'Janssen',
+    });
+    expect(created).toMatchObject({ salutation: 'mr', firstName: 'Jan', lastName: 'Janssen', companyName: null });
+
+    const edited = await put(created, { salutation: 'company', companyName: 'Janssen BV' });
+    expect(edited.status, JSON.stringify(edited.body)).toBe(200);
+    const second = Guest.parse(edited.body);
+    // An older client leaves the parts out: they stay.
+    expect(second).toMatchObject({
+      salutation: 'company',
+      firstName: 'Jan',
+      lastName: 'Janssen',
+      companyName: 'Janssen BV',
+    });
+
+    const older = await put(second, { notes: 'Old client' });
+    expect(older.status, JSON.stringify(older.body)).toBe(200);
+    const third = Guest.parse(older.body);
+    expect(third).toMatchObject({
+      salutation: 'company',
+      firstName: 'Jan',
+      companyName: 'Janssen BV',
+      notes: 'Old client',
+    });
+
+    const cleared = await put(third, { notes: 'Old client', salutation: null, companyName: null });
+    expect(Guest.parse(cleared.body)).toMatchObject({ salutation: null, companyName: null, firstName: 'Jan' });
+
+    expect(await audits(created.id)).toEqual([
+      ['name', 'email', 'salutation', 'first_name', 'last_name'],
+      ['salutation', 'company_name'],
+      ['notes'],
+      ['salutation', 'company_name'],
+    ]);
+    const { rows } = await owner.query('SELECT after_json FROM audit_event WHERE entity_id = $1', [created.id]);
+    expect(JSON.stringify(rows)).not.toContain('Janssen BV');
+  });
+
+  it('refuses an unknown salutation and a name part with spaces around it', async () => {
+    const res = await admin.send(
+      'post',
+      `${base()}/guests`,
+      { name: 'Kim Kok', salutation: 'dr' },
+      { headers: idempotency() },
+    );
+    expect(res.status).toBe(422);
+    const spaces = await admin.send(
+      'post',
+      `${base()}/guests`,
+      { name: 'Kim Kok', firstName: ' Kim' },
+      { headers: idempotency() },
+    );
+    expect(spaces.status).toBe(422);
+  });
+
+  it('a merge keeps the survivor’s parts and fills its empty ones from the other profile; the undo restores both', async () => {
+    const target = await create({ name: 'Lot Lammers', email: nextEmail('lot'), salutation: 'mrs', firstName: 'Lot' });
+    const source = await create({
+      name: 'L. Lammers',
+      email: nextEmail('lot'),
+      salutation: 'company',
+      firstName: 'Lotte',
+      lastName: 'Lammers',
+      companyName: 'Lammers & Co',
+    });
+    const res = await admin.send(
+      'post',
+      `${base()}/guests/${target.id}/merge`,
+      { sourceGuestId: source.id, version: 1, sourceVersion: 1, reason: 'Zelfde persoon' },
+      { headers: idempotency() },
+    );
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    const { mergeId, guest } = MergeResult.parse(res.body);
+    expect(guest).toMatchObject({
+      salutation: 'mrs',
+      firstName: 'Lot',
+      lastName: 'Lammers',
+      companyName: 'Lammers & Co',
+    });
+    const undo = await admin.send(
+      'post',
+      `${base()}/guest-merges/${mergeId}/undo`,
+      { reason: 'Toch twee mensen' },
+      { headers: idempotency() },
+    );
+    expect(undo.status, JSON.stringify(undo.body)).toBe(200);
+    const restored = UndoMergeResult.parse(undo.body);
+    expect(restored.guest).toMatchObject({ salutation: 'mrs', firstName: 'Lot', lastName: null, companyName: null });
+    expect(restored.restored).toMatchObject({
+      salutation: 'company',
+      firstName: 'Lotte',
+      lastName: 'Lammers',
+      companyName: 'Lammers & Co',
+    });
+  });
+});
+
 describe('matching (GUEST-001; acceptances 1, 2, 3; DR-26)', () => {
   it('email links to its guest; email and phone of the same guest give both signals', async () => {
     const guest = await create({ name: 'Carla Claes', email: nextEmail(), phone: '0612345610' });

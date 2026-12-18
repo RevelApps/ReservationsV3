@@ -849,7 +849,12 @@ retention period), `anonymised_at`, `merged_into_id`, `version`,
 (JSON object with the seven invoice fields, or null): the details saved on the
 guest for a one-tap fill on that guest's later reservations (FEAT-006 P4;
 register DR-93), written only through its own route; a merge keeps the
-survivor's copy or takes the other's, anonymisation clears it. Marketing and SMS consent are not
+survivor's copy or takes the other's, anonymisation clears it. FEAT-023 adds
+`salutation`, `first_name`, `last_name` and `company_name`; register DR-189
+makes them part of the profile contract (edited with PUT; an omitted field
+keeps its value), lets a merge fill the survivor's empty ones from the other
+profile (the undo restores both), and lets an import fill them (only where
+empty on an existing profile). Marketing and SMS consent are not
 columns: the current state is derived from `ConsentEvent` (the latest event of
 the guest or of a profile merged into it decides).
 An anonymised guest keeps no name, email, phone, notes, tags or external id
@@ -877,6 +882,11 @@ rolled_back`), `counts_json`, `started_at`, `finished_at`.
 ImportRecord: `id`, `import_job_id`, `row_number`, `raw_json`,
 `normalised_json`, `entity_type`, `entity_id`, `result`
 (`created|updated|skipped|duplicate|error`), `messages_json`.
+The row issue codes (`import_record.issues`) are `required_field`,
+`invalid_value`, `unmapped_value`, `nonexistent_time` and, since register
+DR-189 (migration `20270104100000_import_row_notices`), the notice
+`shared_value`: a second email or phone left out because another row or a
+live guest has it; a notice does not stop the row.
 
 ### Migration entities (AI Migration Engine, `../ai/AI-MIGRATION-ARCHITECTURE.md`)
 

@@ -1,10 +1,13 @@
 import {
+  blockingIssues,
+  type GUEST_RATINGS,
+  GUEST_RATING_TAGS,
   type RESERVATION_STATUSES,
   type RowIssue,
   TARGET_FIELDS,
   type TargetField,
+  type ValueMappedField,
   type ValueMapping,
-  type VALUE_MAPPED_FIELDS,
 } from '@guestit/contracts';
 import { normaliseDateTime, normaliseField, valueMapsOf } from './normalise.ts';
 import type { SourceDocument } from './source.ts';
@@ -25,6 +28,9 @@ export interface MappedColumn {
 
 type Status = (typeof RESERVATION_STATUSES)[number];
 
+/** The lengths the guest's FEAT-023 columns allow (database CHECKs). */
+const NAME_PART_MAX = { firstName: 100, lastName: 200, companyName: 200 } as const;
+
 /** The normalised values of one row (stored as `import_record.normalised_json`). */
 export interface RowValues {
   name: string | null;
@@ -37,6 +43,16 @@ export interface RowValues {
   dietary: string | null;
   blocked: boolean | null;
   guestExternalId: string | null;
+  /** DR-189: the FEAT-023 profile fields (a part too long for its column is left out; the full name keeps it). */
+  salutation: string | null;
+  firstName: string | null;
+  lastName: string | null;
+  companyName: string | null;
+  /**
+   * DR-189: the source's last change of the guest, the last activity of a new
+   * profile (`YYYY-MM-DD HH:MM` local, or an ISO instant).
+   */
+  lastActivityAt: string | null;
   externalId: string | null;
   guestRef: string | null;
   date: string | null;
@@ -57,8 +73,14 @@ export interface ParsedRow {
   rowNumber: number;
   values: RowValues;
   issues: RowIssue[];
-  /** Status and language values without a value mapping. */
-  unmapped: { field: (typeof VALUE_MAPPED_FIELDS)[number]; value: string }[];
+  /** Values of a value-mapped field without a value mapping. */
+  unmapped: { field: ValueMappedField; value: string }[];
+  /**
+   * DR-189: a second (professional) email or phone for a row without its own,
+   * normalised. Never grouped or matched: `useAlternatives` fills it in only
+   * when no other row and no live profile has it.
+   */
+  alternative: { email: string | null; phone: string | null };
   /** The source status word when it was converted (statusConversions). */
   statusFrom: string | null;
   hasGuest: boolean;
@@ -76,6 +98,11 @@ const EMPTY: RowValues = {
   dietary: null,
   blocked: null,
   guestExternalId: null,
+  salutation: null,
+  firstName: null,
+  lastName: null,
+  companyName: null,
+  lastActivityAt: null,
   externalId: null,
   guestRef: null,
   date: null,
@@ -116,14 +143,23 @@ export function parseRows(
     let statusFrom: string | null = null;
     let firstName: string | null = null;
     let lastName: string | null = null;
+    let ratingTag: string | null = null;
+    // DR-189: the second email and phone count only for a row without its own (read after the loop).
+    const given = new Set<TargetField>();
+    const alternative: Partial<Record<'guest.emailAlt' | 'guest.phoneAlt', string | null>> = {};
     for (const column of columns) {
       const raw = (cells[index.get(column.sourceColumn) ?? -1] ?? '').trim();
       if (raw === '') continue;
       const field = column.targetField;
+      given.add(field);
       const result = normaliseField(field, raw, { country, values: valueMaps.get(column.sourceColumn) });
+      if (field === 'guest.emailAlt' || field === 'guest.phoneAlt') {
+        alternative[field] = 'ok' in result && result.ok ? result.value : null;
+        continue;
+      }
       if ('unmapped' in result) {
         issues.push({ field, code: 'unmapped_value' });
-        unmapped.push({ field: field as (typeof VALUE_MAPPED_FIELDS)[number], value: raw });
+        unmapped.push({ field: field as ValueMappedField, value: raw });
         continue;
       }
       if (!result.ok) {
@@ -167,6 +203,20 @@ export function parseRows(
           break;
         case 'guest.externalId':
           values.guestExternalId = value;
+          break;
+        case 'guest.salutation':
+          // `none` (a value mapped to no salutation) imports none.
+          values.salutation = value === 'none' ? null : value;
+          break;
+        case 'guest.companyName':
+          if (value.length > NAME_PART_MAX.companyName) issues.push({ field, code: 'invalid_value' });
+          else values.companyName = value;
+          break;
+        case 'guest.status':
+          ratingTag = GUEST_RATING_TAGS[value as (typeof GUEST_RATINGS)[number]] ?? null;
+          break;
+        case 'guest.lastActivityAt':
+          values.lastActivityAt = value;
           break;
         case 'reservation.externalId':
           values.externalId = value;
@@ -220,6 +270,21 @@ export function parseRows(
       }
     }
     if (values.name === null && (firstName || lastName)) values.name = [firstName, lastName].filter(Boolean).join(' ');
+    // DR-189: the parts are kept too, when they fit their columns (FEAT-023 limits).
+    if (firstName && firstName.length <= NAME_PART_MAX.firstName) values.firstName = firstName;
+    if (lastName && lastName.length <= NAME_PART_MAX.lastName) values.lastName = lastName;
+    if (ratingTag && !values.tags.includes(ratingTag)) values.tags = [...values.tags, ratingTag];
+    // A row without its own email (phone) may use the second one; useAlternatives decides whether it is unique.
+    const second: ParsedRow['alternative'] = { email: null, phone: null };
+    for (const [own, alt, key] of [
+      ['guest.email', 'guest.emailAlt', 'email'],
+      ['guest.phone', 'guest.phoneAlt', 'phone'],
+    ] as const) {
+      if (given.has(own) || !(alt in alternative)) continue;
+      const value = alternative[alt];
+      if (value) second[key] = value;
+      else issues.push({ field: alt, code: 'invalid_value' });
+    }
     if (hasReservation) {
       if (values.status === null) values.status = values.cancelledAt ? 'cancelled' : 'confirmed';
       for (const [field, value] of [
@@ -237,8 +302,54 @@ export function parseRows(
       if (!issues.some((issue) => issue.field === 'guest.name'))
         issues.push({ field: 'guest.name', code: 'required_field' });
     }
-    return { rowNumber: i + 1, values, issues, unmapped, statusFrom, hasGuest, hasReservation };
+    return { rowNumber: i + 1, values, issues, unmapped, alternative: second, statusFrom, hasGuest, hasReservation };
   });
+}
+
+/**
+ * DR-189: a second (professional) email or phone is often an office's,
+ * shared by several guests. It never joins rows or matches a profile: it is
+ * filled in only when no other row of the file has it (as its own or second
+ * value) and no live profile of the organisation has it (`taken`, the email
+ * keys and phones found). Then it is unique, so grouping and matching on it
+ * change nothing. Otherwise the row keeps no value there and gets the notice
+ * `shared_value`. Runs before `groupRows`; changes the rows in place.
+ */
+export function useAlternatives(
+  rows: ParsedRow[],
+  taken: { emails: ReadonlySet<string>; phones: ReadonlySet<string> },
+): void {
+  for (const [key, field] of [
+    ['email', 'guest.emailAlt'],
+    ['phone', 'guest.phoneAlt'],
+  ] as const) {
+    const used = new Map<string, number>();
+    const count = (value: string | null) => {
+      if (value) used.set(value, (used.get(value) ?? 0) + 1);
+    };
+    for (const row of rows) {
+      count(row.values[key]);
+      count(row.alternative[key]);
+    }
+    const known = key === 'email' ? taken.emails : taken.phones;
+    for (const row of rows) {
+      const value = row.alternative[key];
+      if (!value) continue;
+      if (used.get(value) === 1 && !known.has(value)) row.values[key] = value;
+      else row.issues.push({ field, code: 'shared_value' });
+    }
+  }
+}
+
+/** DR-189: the second emails and phones of the rows, for the lookup `useAlternatives` needs. */
+export function alternativesOf(rows: readonly ParsedRow[]): { emails: string[]; phones: string[] } {
+  const emails = new Set<string>();
+  const phones = new Set<string>();
+  for (const row of rows) {
+    if (row.alternative.email) emails.add(row.alternative.email);
+    if (row.alternative.phone) phones.add(row.alternative.phone);
+  }
+  return { emails: [...emails], phones: [...phones] };
 }
 
 /**
@@ -274,7 +385,7 @@ export function groupRows(rows: readonly ParsedRow[], threshold: number): (strin
     emails[drop] = null;
     return true;
   };
-  const usable = (row: ParsedRow) => row.issues.length === 0 && row.hasGuest;
+  const usable = (row: ParsedRow) => blockingIssues(row.issues).length === 0 && row.hasGuest;
   const join = (key: (row: ParsedRow) => string | null, strict: boolean) => {
     const first = new Map<string, number>();
     rows.forEach((row, i) => {

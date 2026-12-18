@@ -218,6 +218,56 @@ describe('Guests', () => {
     await waitFor(() => expect(router.state.location.search).not.toContain('g='));
   });
 
+  it('shows and edits the salutation, the name parts and the company (DR-189)', async () => {
+    const guest = {
+      ...created,
+      id: summary('01', '').id,
+      name: 'Tessa de Vries',
+      salutation: 'mrs',
+      firstName: 'Tessa',
+      lastName: 'de Vries',
+      companyName: 'Vries Events',
+      version: 3,
+    };
+    const id = guest.id;
+    const api = setup({
+      [`GET /orgs/${ORG}/guests/${id}`]: () => ok(guest),
+      [`PUT /orgs/${ORG}/guests/${id}`]: (body) => ok({ ...guest, ...(body as object), version: 4 }),
+      [`GET /orgs/${ORG}/locations/${LOC_A}/reservations/guest/${id}`]: () => ok({ items: [] }),
+    });
+    renderApp(`/l/${LOC_A}/guests?g=${id}`);
+    // The profile shows the salutation before the name and the company below it.
+    const region = await screen.findByRole('region', { name: 'Mevr. Tessa de Vries' });
+    expect(within(region).getByTestId('guest-company')).toHaveTextContent('Vries Events');
+    const salutation = within(region).getByLabelText('Aanhef') as HTMLSelectElement;
+    expect(salutation.value).toBe('mrs');
+    expect(Array.from(salutation.options).map((o) => o.text)).toEqual(['Geen', 'Dhr.', 'Mevr.', 'Fam.', 'Bedrijf']);
+    expect(within(region).getByLabelText('Voornaam')).toHaveValue('Tessa');
+    expect(within(region).getByLabelText('Achternaam')).toHaveValue('de Vries');
+
+    // A choice is saved at once, with every part.
+    fireEvent.change(salutation, { target: { value: 'company' } });
+    await waitFor(() => expect(api.count(`PUT /orgs/${ORG}/guests/${id}`)).toBe(1));
+    expect(api.calls.find((c) => c.key.startsWith('PUT'))!.body).toMatchObject({
+      name: 'Tessa de Vries',
+      salutation: 'company',
+      firstName: 'Tessa',
+      lastName: 'de Vries',
+      companyName: 'Vries Events',
+      version: 3,
+    });
+    // Typed text is saved when the field is left; an emptied part is sent as null.
+    const company = within(region).getByLabelText('Bedrijfsnaam');
+    fireEvent.change(company, { target: { value: '' } });
+    fireEvent.blur(company);
+    await waitFor(() => expect(api.count(`PUT /orgs/${ORG}/guests/${id}`)).toBe(2));
+    expect(api.calls.filter((c) => c.key.startsWith('PUT'))[1]!.body).toMatchObject({
+      salutation: 'company',
+      companyName: null,
+      version: 4,
+    });
+  });
+
   it('without guest.merge there is no Delete in the profile', async () => {
     const id = created.id;
     setup({

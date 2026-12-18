@@ -1,4 +1,4 @@
-import type { Guest, Locale, Reservation } from '@guestit/contracts';
+import { type Guest, type Locale, type Reservation, Salutation } from '@guestit/contracts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -26,6 +26,11 @@ import { useTags } from '../settings/queries';
  */
 interface Form {
   name: string;
+  /** DR-189: the FEAT-023 salutation and name parts ('' = none). */
+  salutation: Salutation | '';
+  firstName: string;
+  lastName: string;
+  companyName: string;
   phone: string;
   email: string;
   tags: string[];
@@ -34,11 +39,17 @@ interface Form {
 
 const formOf = (g: Guest): Form => ({
   name: g.name ?? '',
+  salutation: g.salutation ?? '',
+  firstName: g.firstName ?? '',
+  lastName: g.lastName ?? '',
+  companyName: g.companyName ?? '',
   phone: g.phone ?? '',
   email: g.email ?? '',
   tags: g.tags,
   notes: g.notes ?? '',
 });
+
+const SALUTATIONS = Salutation.options;
 
 export const guestKey = (organisationId: string, id: string) => ['guest', organisationId, id] as const;
 
@@ -107,6 +118,10 @@ function Profile({ guest, onClose }: { guest: Guest; onClose: () => void }) {
       try {
         const saved = await api.updateGuest(location.organisationId, current.id, {
           name: next.name.trim(),
+          salutation: next.salutation || null,
+          firstName: next.firstName.trim() || null,
+          lastName: next.lastName.trim() || null,
+          companyName: next.companyName.trim() || null,
           email: next.email.trim() || null,
           phone: next.phone.trim() || null,
           language: current.language,
@@ -140,6 +155,13 @@ function Profile({ guest, onClose }: { guest: Guest; onClose: () => void }) {
     saveRef.current = save;
   });
   useEffect(() => () => saveRef.current(), []);
+
+  // A choice is saved at once (DR-161 b), as a tag is.
+  const setSalutation = (salutation: Form['salutation']) => {
+    formRef.current = { ...form, salutation };
+    setForm(formRef.current);
+    save();
+  };
 
   const toggleTag = (name: string) => {
     const next = form.tags.includes(name) ? form.tags.filter((x) => x !== name) : [...form.tags, name];
@@ -198,7 +220,10 @@ function Profile({ guest, onClose }: { guest: Guest; onClose: () => void }) {
     onError: (error) => setProblem(describeProblem(error, t).messages),
   });
 
-  const title = form.name.trim() || t('guests.newGuest');
+  // DR-189: the profile shows the salutation before the name, and the company below it.
+  const salutationLabel =
+    form.salutation && form.salutation !== 'company' ? t(`res.salutation.${form.salutation}`) : null;
+  const title = form.name.trim() ? [salutationLabel, form.name.trim()].filter(Boolean).join(' ') : t('guests.newGuest');
   const invoice = guest.invoiceDetails;
   const invoiceRows = invoice
     ? (
@@ -252,6 +277,11 @@ function Profile({ guest, onClose }: { guest: Guest; onClose: () => void }) {
         <div className="spread">
           <div style={{ minWidth: 0 }}>
             <h2 id={`${id}-title`}>{title}</h2>
+            {guest.companyName ? (
+              <p className="meta" data-testid="guest-company">
+                {guest.companyName}
+              </p>
+            ) : null}
             <p className="meta">
               {here && here.visits > 0
                 ? t('guests.editor.meta', {
@@ -350,6 +380,63 @@ function Profile({ guest, onClose }: { guest: Guest; onClose: () => void }) {
                 disabled={!editable}
                 value={form.email}
                 onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))}
+              />
+            </div>
+          </div>
+          <div className="fgrid2" data-testid="guest-name-parts">
+            <div className="field">
+              <label htmlFor={`${id}-salutation`}>{t('res.quick.salutation')}</label>
+              <select
+                id={`${id}-salutation`}
+                className="selin"
+                disabled={!editable}
+                value={form.salutation}
+                onChange={(e) => setSalutation(e.target.value as Form['salutation'])}
+              >
+                <option value="">{t('guests.editor.noSalutation')}</option>
+                {SALUTATIONS.map((s) => (
+                  <option key={s} value={s}>
+                    {t(`res.salutation.${s}`)}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="field">
+              <label htmlFor={`${id}-company`}>{t('res.quick.company')}</label>
+              <input
+                id={`${id}-company`}
+                type="text"
+                autoComplete="off"
+                maxLength={200}
+                disabled={!editable}
+                value={form.companyName}
+                onChange={(e) => setForm((f) => ({ ...f, companyName: e.target.value }))}
+              />
+            </div>
+            <div className="field">
+              <label htmlFor={`${id}-first`}>{t('res.quick.firstName')}</label>
+              <input
+                id={`${id}-first`}
+                type="text"
+                autoComplete="off"
+                autoCapitalize="words"
+                maxLength={100}
+                disabled={!editable}
+                value={form.firstName}
+                onChange={(e) => setForm((f) => ({ ...f, firstName: e.target.value }))}
+              />
+            </div>
+            <div className="field">
+              <label htmlFor={`${id}-last`}>{t('res.quick.lastName')}</label>
+              <input
+                id={`${id}-last`}
+                type="text"
+                autoComplete="off"
+                autoCapitalize="words"
+                maxLength={200}
+                disabled={!editable}
+                value={form.lastName}
+                onChange={(e) => setForm((f) => ({ ...f, lastName: e.target.value }))}
               />
             </div>
           </div>

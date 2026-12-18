@@ -5782,6 +5782,10 @@ export interface components {
             tags: string[];
             /** Format: uuid */
             organisationId: string;
+            salutation?: ("mr" | "mrs" | "family" | "company") | null;
+            firstName?: string | null;
+            lastName?: string | null;
+            companyName?: string | null;
             language: ("nl" | "en" | "de" | "fr") | null;
             notes: string | null;
             invoiceDetails: {
@@ -5839,6 +5843,10 @@ export interface components {
         };
         CreateGuestRequest: {
             name: string;
+            salutation?: ("mr" | "mrs" | "family" | "company") | null;
+            firstName?: string | null;
+            lastName?: string | null;
+            companyName?: string | null;
             email?: string | null;
             phone?: string | null;
             language?: ("nl" | "en" | "de" | "fr") | null;
@@ -5848,6 +5856,10 @@ export interface components {
         };
         UpdateGuestRequest: {
             name: string;
+            salutation?: ("mr" | "mrs" | "family" | "company") | null;
+            firstName?: string | null;
+            lastName?: string | null;
+            companyName?: string | null;
             email?: string | null;
             phone?: string | null;
             language?: ("nl" | "en" | "de" | "fr") | null;
@@ -5908,6 +5920,10 @@ export interface components {
                 tags: string[];
                 /** Format: uuid */
                 organisationId: string;
+                salutation?: ("mr" | "mrs" | "family" | "company") | null;
+                firstName?: string | null;
+                lastName?: string | null;
+                companyName?: string | null;
                 language: ("nl" | "en" | "de" | "fr") | null;
                 notes: string | null;
                 invoiceDetails: {
@@ -5960,6 +5976,10 @@ export interface components {
                 tags: string[];
                 /** Format: uuid */
                 organisationId: string;
+                salutation?: ("mr" | "mrs" | "family" | "company") | null;
+                firstName?: string | null;
+                lastName?: string | null;
+                companyName?: string | null;
                 language: ("nl" | "en" | "de" | "fr") | null;
                 notes: string | null;
                 invoiceDetails: {
@@ -6007,6 +6027,10 @@ export interface components {
                 tags: string[];
                 /** Format: uuid */
                 organisationId: string;
+                salutation?: ("mr" | "mrs" | "family" | "company") | null;
+                firstName?: string | null;
+                lastName?: string | null;
+                companyName?: string | null;
                 language: ("nl" | "en" | "de" | "fr") | null;
                 notes: string | null;
                 invoiceDetails: {
@@ -6058,6 +6082,10 @@ export interface components {
                 tags: string[];
                 /** Format: uuid */
                 organisationId: string;
+                salutation?: ("mr" | "mrs" | "family" | "company") | null;
+                firstName?: string | null;
+                lastName?: string | null;
+                companyName?: string | null;
                 language: ("nl" | "en" | "de" | "fr") | null;
                 notes: string | null;
                 invoiceDetails: {
@@ -6105,6 +6133,10 @@ export interface components {
                 tags: string[];
                 /** Format: uuid */
                 organisationId: string;
+                salutation?: ("mr" | "mrs" | "family" | "company") | null;
+                firstName?: string | null;
+                lastName?: string | null;
+                companyName?: string | null;
                 language: ("nl" | "en" | "de" | "fr") | null;
                 notes: string | null;
                 invoiceDetails: {
@@ -12164,7 +12196,7 @@ export interface components {
                 origin: "ai" | "manual" | "template";
                 entries: {
                     sourceColumn: string;
-                    targetField: ("guest.externalId" | "guest.name" | "guest.firstName" | "guest.lastName" | "guest.email" | "guest.phone" | "guest.language" | "guest.tags" | "guest.notes" | "guest.marketingConsent" | "guest.dietary" | "guest.blocked" | "reservation.externalId" | "reservation.guestRef" | "reservation.date" | "reservation.time" | "reservation.partySize" | "reservation.status" | "reservation.source" | "reservation.areaOrTable" | "reservation.durationMin" | "reservation.note" | "reservation.tags" | "reservation.cancelledAt" | "reservation.noShow" | "reservation.createdAt") | null;
+                    targetField: ("guest.externalId" | "guest.name" | "guest.firstName" | "guest.lastName" | "guest.email" | "guest.phone" | "guest.language" | "guest.tags" | "guest.notes" | "guest.marketingConsent" | "guest.dietary" | "guest.blocked" | "guest.salutation" | "guest.companyName" | "guest.status" | "guest.emailAlt" | "guest.phoneAlt" | "guest.lastActivityAt" | "reservation.externalId" | "reservation.guestRef" | "reservation.date" | "reservation.time" | "reservation.partySize" | "reservation.status" | "reservation.source" | "reservation.areaOrTable" | "reservation.durationMin" | "reservation.note" | "reservation.tags" | "reservation.cancelledAt" | "reservation.noShow" | "reservation.createdAt") | null;
                     confidence: number | null;
                     /** @enum {string} */
                     level: "high" | "medium" | "low";
@@ -12179,7 +12211,7 @@ export interface components {
                     sourceValue: string;
                     targetValue: string;
                 }[];
-                missing: ("guest.externalId" | "guest.name" | "guest.firstName" | "guest.lastName" | "guest.email" | "guest.phone" | "guest.language" | "guest.tags" | "guest.notes" | "guest.marketingConsent" | "guest.dietary" | "guest.blocked" | "reservation.externalId" | "reservation.guestRef" | "reservation.date" | "reservation.time" | "reservation.partySize" | "reservation.status" | "reservation.source" | "reservation.areaOrTable" | "reservation.durationMin" | "reservation.note" | "reservation.tags" | "reservation.cancelledAt" | "reservation.noShow" | "reservation.createdAt")[];
+                missing: ("guest.externalId" | "guest.name" | "guest.firstName" | "guest.lastName" | "guest.email" | "guest.phone" | "guest.language" | "guest.tags" | "guest.notes" | "guest.marketingConsent" | "guest.dietary" | "guest.blocked" | "guest.salutation" | "guest.companyName" | "guest.status" | "guest.emailAlt" | "guest.phoneAlt" | "guest.lastActivityAt" | "reservation.externalId" | "reservation.guestRef" | "reservation.date" | "reservation.time" | "reservation.partySize" | "reservation.status" | "reservation.source" | "reservation.areaOrTable" | "reservation.durationMin" | "reservation.note" | "reservation.tags" | "reservation.cancelledAt" | "reservation.noShow" | "reservation.createdAt")[];
             } | null;
             preview: {
                 run: number;
@@ -12202,6 +12234,7 @@ export interface components {
                     merged: number;
                     contactOnly: number;
                     possibleDuplicates: number;
+                    beyondRetention?: number;
                 };
                 reservations: {
                     importable: number;
@@ -12226,8 +12259,15 @@ export interface components {
                 }[];
                 unmappedValues: {
                     /** @enum {string} */
-                    field: "reservation.status" | "guest.language";
+                    field: "reservation.status" | "guest.language" | "guest.salutation" | "guest.status";
                     value: string;
+                    count: number;
+                }[];
+                notices?: {
+                    /** @enum {string} */
+                    field: "guest.externalId" | "guest.name" | "guest.firstName" | "guest.lastName" | "guest.email" | "guest.phone" | "guest.language" | "guest.tags" | "guest.notes" | "guest.marketingConsent" | "guest.dietary" | "guest.blocked" | "guest.salutation" | "guest.companyName" | "guest.status" | "guest.emailAlt" | "guest.phoneAlt" | "guest.lastActivityAt" | "reservation.externalId" | "reservation.guestRef" | "reservation.date" | "reservation.time" | "reservation.partySize" | "reservation.status" | "reservation.source" | "reservation.areaOrTable" | "reservation.durationMin" | "reservation.note" | "reservation.tags" | "reservation.cancelledAt" | "reservation.noShow" | "reservation.createdAt";
+                    /** @enum {string} */
+                    code: "required_field" | "invalid_value" | "unmapped_value" | "nonexistent_time" | "shared_value";
                     count: number;
                 }[];
                 ready: boolean;
@@ -12369,7 +12409,7 @@ export interface components {
             mappedColumns: number;
             entries: {
                 sourceColumn: string;
-                targetField: ("guest.externalId" | "guest.name" | "guest.firstName" | "guest.lastName" | "guest.email" | "guest.phone" | "guest.language" | "guest.tags" | "guest.notes" | "guest.marketingConsent" | "guest.dietary" | "guest.blocked" | "reservation.externalId" | "reservation.guestRef" | "reservation.date" | "reservation.time" | "reservation.partySize" | "reservation.status" | "reservation.source" | "reservation.areaOrTable" | "reservation.durationMin" | "reservation.note" | "reservation.tags" | "reservation.cancelledAt" | "reservation.noShow" | "reservation.createdAt") | null;
+                targetField: ("guest.externalId" | "guest.name" | "guest.firstName" | "guest.lastName" | "guest.email" | "guest.phone" | "guest.language" | "guest.tags" | "guest.notes" | "guest.marketingConsent" | "guest.dietary" | "guest.blocked" | "guest.salutation" | "guest.companyName" | "guest.status" | "guest.emailAlt" | "guest.phoneAlt" | "guest.lastActivityAt" | "reservation.externalId" | "reservation.guestRef" | "reservation.date" | "reservation.time" | "reservation.partySize" | "reservation.status" | "reservation.source" | "reservation.areaOrTable" | "reservation.durationMin" | "reservation.note" | "reservation.tags" | "reservation.cancelledAt" | "reservation.noShow" | "reservation.createdAt") | null;
             }[];
             uses: number;
             /** Format: date-time */
@@ -12389,7 +12429,7 @@ export interface components {
                 mappedColumns: number;
                 entries: {
                     sourceColumn: string;
-                    targetField: ("guest.externalId" | "guest.name" | "guest.firstName" | "guest.lastName" | "guest.email" | "guest.phone" | "guest.language" | "guest.tags" | "guest.notes" | "guest.marketingConsent" | "guest.dietary" | "guest.blocked" | "reservation.externalId" | "reservation.guestRef" | "reservation.date" | "reservation.time" | "reservation.partySize" | "reservation.status" | "reservation.source" | "reservation.areaOrTable" | "reservation.durationMin" | "reservation.note" | "reservation.tags" | "reservation.cancelledAt" | "reservation.noShow" | "reservation.createdAt") | null;
+                    targetField: ("guest.externalId" | "guest.name" | "guest.firstName" | "guest.lastName" | "guest.email" | "guest.phone" | "guest.language" | "guest.tags" | "guest.notes" | "guest.marketingConsent" | "guest.dietary" | "guest.blocked" | "guest.salutation" | "guest.companyName" | "guest.status" | "guest.emailAlt" | "guest.phoneAlt" | "guest.lastActivityAt" | "reservation.externalId" | "reservation.guestRef" | "reservation.date" | "reservation.time" | "reservation.partySize" | "reservation.status" | "reservation.source" | "reservation.areaOrTable" | "reservation.durationMin" | "reservation.note" | "reservation.tags" | "reservation.cancelledAt" | "reservation.noShow" | "reservation.createdAt") | null;
                 }[];
                 uses: number;
                 /** Format: date-time */
@@ -12434,7 +12474,7 @@ export interface components {
             version: number;
             mappings: {
                 sourceColumn: string;
-                targetField: ("guest.externalId" | "guest.name" | "guest.firstName" | "guest.lastName" | "guest.email" | "guest.phone" | "guest.language" | "guest.tags" | "guest.notes" | "guest.marketingConsent" | "guest.dietary" | "guest.blocked" | "reservation.externalId" | "reservation.guestRef" | "reservation.date" | "reservation.time" | "reservation.partySize" | "reservation.status" | "reservation.source" | "reservation.areaOrTable" | "reservation.durationMin" | "reservation.note" | "reservation.tags" | "reservation.cancelledAt" | "reservation.noShow" | "reservation.createdAt") | null;
+                targetField: ("guest.externalId" | "guest.name" | "guest.firstName" | "guest.lastName" | "guest.email" | "guest.phone" | "guest.language" | "guest.tags" | "guest.notes" | "guest.marketingConsent" | "guest.dietary" | "guest.blocked" | "guest.salutation" | "guest.companyName" | "guest.status" | "guest.emailAlt" | "guest.phoneAlt" | "guest.lastActivityAt" | "reservation.externalId" | "reservation.guestRef" | "reservation.date" | "reservation.time" | "reservation.partySize" | "reservation.status" | "reservation.source" | "reservation.areaOrTable" | "reservation.durationMin" | "reservation.note" | "reservation.tags" | "reservation.cancelledAt" | "reservation.noShow" | "reservation.createdAt") | null;
             }[];
             /** @default [] */
             valueMappings: {
@@ -12467,9 +12507,9 @@ export interface components {
                 /** @enum {string} */
                 cause: "identity_conflict" | "identity_ambiguous" | "ambiguous_time" | "invalid" | "duplicate" | "occupancy_clash" | "table_not_found" | "service_time_conflict" | "dietary_skipped";
                 issues: {
-                    field: ("guest.externalId" | "guest.name" | "guest.firstName" | "guest.lastName" | "guest.email" | "guest.phone" | "guest.language" | "guest.tags" | "guest.notes" | "guest.marketingConsent" | "guest.dietary" | "guest.blocked" | "reservation.externalId" | "reservation.guestRef" | "reservation.date" | "reservation.time" | "reservation.partySize" | "reservation.status" | "reservation.source" | "reservation.areaOrTable" | "reservation.durationMin" | "reservation.note" | "reservation.tags" | "reservation.cancelledAt" | "reservation.noShow" | "reservation.createdAt") | null;
+                    field: ("guest.externalId" | "guest.name" | "guest.firstName" | "guest.lastName" | "guest.email" | "guest.phone" | "guest.language" | "guest.tags" | "guest.notes" | "guest.marketingConsent" | "guest.dietary" | "guest.blocked" | "guest.salutation" | "guest.companyName" | "guest.status" | "guest.emailAlt" | "guest.phoneAlt" | "guest.lastActivityAt" | "reservation.externalId" | "reservation.guestRef" | "reservation.date" | "reservation.time" | "reservation.partySize" | "reservation.status" | "reservation.source" | "reservation.areaOrTable" | "reservation.durationMin" | "reservation.note" | "reservation.tags" | "reservation.cancelledAt" | "reservation.noShow" | "reservation.createdAt") | null;
                     /** @enum {string} */
-                    code: "required_field" | "invalid_value" | "unmapped_value" | "nonexistent_time";
+                    code: "required_field" | "invalid_value" | "unmapped_value" | "nonexistent_time" | "shared_value";
                 }[];
                 group: string | null;
                 contact: {
@@ -12550,7 +12590,7 @@ export interface components {
                 version: number;
                 entries: {
                     sourceColumn: string;
-                    targetField: ("guest.externalId" | "guest.name" | "guest.firstName" | "guest.lastName" | "guest.email" | "guest.phone" | "guest.language" | "guest.tags" | "guest.notes" | "guest.marketingConsent" | "guest.dietary" | "guest.blocked" | "reservation.externalId" | "reservation.guestRef" | "reservation.date" | "reservation.time" | "reservation.partySize" | "reservation.status" | "reservation.source" | "reservation.areaOrTable" | "reservation.durationMin" | "reservation.note" | "reservation.tags" | "reservation.cancelledAt" | "reservation.noShow" | "reservation.createdAt") | null;
+                    targetField: ("guest.externalId" | "guest.name" | "guest.firstName" | "guest.lastName" | "guest.email" | "guest.phone" | "guest.language" | "guest.tags" | "guest.notes" | "guest.marketingConsent" | "guest.dietary" | "guest.blocked" | "guest.salutation" | "guest.companyName" | "guest.status" | "guest.emailAlt" | "guest.phoneAlt" | "guest.lastActivityAt" | "reservation.externalId" | "reservation.guestRef" | "reservation.date" | "reservation.time" | "reservation.partySize" | "reservation.status" | "reservation.source" | "reservation.areaOrTable" | "reservation.durationMin" | "reservation.note" | "reservation.tags" | "reservation.cancelledAt" | "reservation.noShow" | "reservation.createdAt") | null;
                 }[];
             };
             preview: {
@@ -12574,6 +12614,7 @@ export interface components {
                     merged: number;
                     contactOnly: number;
                     possibleDuplicates: number;
+                    beyondRetention?: number;
                 };
                 reservations: {
                     importable: number;
@@ -12598,8 +12639,15 @@ export interface components {
                 }[];
                 unmappedValues: {
                     /** @enum {string} */
-                    field: "reservation.status" | "guest.language";
+                    field: "reservation.status" | "guest.language" | "guest.salutation" | "guest.status";
                     value: string;
+                    count: number;
+                }[];
+                notices?: {
+                    /** @enum {string} */
+                    field: "guest.externalId" | "guest.name" | "guest.firstName" | "guest.lastName" | "guest.email" | "guest.phone" | "guest.language" | "guest.tags" | "guest.notes" | "guest.marketingConsent" | "guest.dietary" | "guest.blocked" | "guest.salutation" | "guest.companyName" | "guest.status" | "guest.emailAlt" | "guest.phoneAlt" | "guest.lastActivityAt" | "reservation.externalId" | "reservation.guestRef" | "reservation.date" | "reservation.time" | "reservation.partySize" | "reservation.status" | "reservation.source" | "reservation.areaOrTable" | "reservation.durationMin" | "reservation.note" | "reservation.tags" | "reservation.cancelledAt" | "reservation.noShow" | "reservation.createdAt";
+                    /** @enum {string} */
+                    code: "required_field" | "invalid_value" | "unmapped_value" | "nonexistent_time" | "shared_value";
                     count: number;
                 }[];
                 ready: boolean;

@@ -7,6 +7,7 @@ import type {
   GuestPage,
   GuestQuery,
   RecordConsentRequest,
+  Salutation,
   UpdateGuestRequest,
   Locale,
 } from '@guestit/contracts';
@@ -48,12 +49,42 @@ interface GuestColumns {
   tags: string[];
   notes: string | null;
   blocked: boolean;
+  /**
+   * DR-189: the FEAT-023 name parts. Absent (undefined) when the request left
+   * them out, so an update keeps the stored value; null clears it.
+   */
+  salutation?: string | null;
+  first_name?: string | null;
+  last_name?: string | null;
+  company_name?: string | null;
 }
 
-const EDITABLE: (keyof GuestColumns)[] = ['name', 'email', 'phone', 'language', 'tags', 'notes', 'blocked'];
+const EDITABLE: (keyof GuestColumns)[] = [
+  'name',
+  'email',
+  'phone',
+  'language',
+  'tags',
+  'notes',
+  'blocked',
+  'salutation',
+  'first_name',
+  'last_name',
+  'company_name',
+];
 
-/** The fields an import may fill on an existing profile, and so revert (block B25). */
-const IMPORT_FILLABLE = new Set(['email', 'phone', 'language', 'notes', 'tags']);
+/** The fields an import may fill on an existing profile, and so revert (block B25; DR-189 the name parts). */
+const IMPORT_FILLABLE = new Set([
+  'email',
+  'phone',
+  'language',
+  'notes',
+  'tags',
+  'salutation',
+  'first_name',
+  'last_name',
+  'company_name',
+]);
 
 /** A guest as an import row gives it (block B25). */
 export interface ImportedGuestFields {
@@ -64,7 +95,22 @@ export interface ImportedGuestFields {
   tags: string[];
   notes: string | null;
   blocked: boolean;
+  /** DR-189: the FEAT-023 fields; an existing profile only gets them where it has none. */
+  salutation: Salutation | null;
+  firstName: string | null;
+  lastName: string | null;
+  companyName: string | null;
+  /** DR-189: the last activity of a new profile from the file; default the moment of the import. */
+  lastActivityAt?: Date;
 }
+
+/** DR-189: the request field and the column of each FEAT-023 name part. */
+const NAME_PARTS = [
+  ['salutation', 'salutation'],
+  ['firstName', 'first_name'],
+  ['lastName', 'last_name'],
+  ['companyName', 'company_name'],
+] as const;
 
 /**
  * Guests of one organisation (block B08; GUEST-001..004, HQ-005). Every method
@@ -324,7 +370,12 @@ export class GuestService extends ScopedRepository {
     try {
       row = await trx
         .insertInto('guest')
-        .values({ organisation_id: organisationId, ...columns, name: fields.name, last_activity_at: now })
+        .values({
+          organisation_id: organisationId,
+          ...columns,
+          name: fields.name,
+          last_activity_at: fields.lastActivityAt ?? now,
+        })
         .returning(['id', 'version'])
         .executeTakeFirstOrThrow();
     } catch (error) {
@@ -364,10 +415,16 @@ export class GuestService extends ScopedRepository {
     if (!current) throw ApiError.notFound();
     requireLive(current);
     const wanted = await this.columns(trx, organisationId, { ...fields, name: fields.name ?? '' });
-    const set: Partial<Record<'email' | 'phone' | 'language' | 'notes' | 'tags', unknown>> = {};
+    const set: Partial<
+      Record<'email' | 'phone' | 'language' | 'notes' | 'tags' | (typeof NAME_PARTS)[number][1], unknown>
+    > = {};
     if (wanted.email && !current.email) set.email = wanted.email;
     if (wanted.phone && !current.phone) set.phone = wanted.phone;
     if (wanted.language && !current.language) set.language = wanted.language;
+    // DR-189: salutation and name parts only where the profile has none.
+    for (const [, column] of NAME_PARTS) {
+      if (wanted[column] && !current[column]) set[column] = wanted[column];
+    }
     let notes = current.notes;
     if (wanted.notes && !notes) notes = wanted.notes;
     if (fields.dietaryLine && !(notes ?? '').includes(fields.dietaryLine)) {
@@ -664,7 +721,7 @@ export class GuestService extends ScopedRepository {
       if (!result.ok) throw ApiError.validation([{ field: 'phone', code: 'invalid_phone' }]);
       phone = result.e164;
     }
-    return {
+    const columns: GuestColumns = {
       name: body.name,
       email: body.email ? body.email.trim() : null,
       phone,
@@ -673,6 +730,12 @@ export class GuestService extends ScopedRepository {
       notes: body.notes ? body.notes : null,
       blocked: body.blocked ?? false,
     };
+    // DR-189: a name part left out stays out (an update keeps it); null or empty clears it.
+    for (const [field, column] of NAME_PARTS) {
+      const value = body[field];
+      if (value !== undefined) columns[column] = value ? value : null;
+    }
+    return columns;
   }
 
   private async sharedPhones(trx: Transaction<DB>, organisationId: string, rows: GuestRecord[]): Promise<Set<string>> {
@@ -710,7 +773,7 @@ export function stale(): ApiError {
 function filled(columns: GuestColumns): string[] {
   return EDITABLE.filter((key) => {
     const value = columns[key];
-    return Array.isArray(value) ? value.length > 0 : value !== null && value !== false;
+    return Array.isArray(value) ? value.length > 0 : value !== null && value !== undefined && value !== false;
   });
 }
 

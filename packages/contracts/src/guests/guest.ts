@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { Locale } from '../common/locale.ts';
+import { Salutation } from '../common/salutation.ts';
 import { InvoiceDetails } from '../reservations/invoice-details.ts';
 
 /**
@@ -59,6 +60,15 @@ const Tags = z.array(trimmed(40)).max(50);
 
 const GuestFields = {
   name: trimmed(200),
+  /**
+   * DR-189 (FEAT-023 columns): the salutation and the name in parts, beside
+   * the full name. Omitted on a PUT keeps the stored value (older clients);
+   * only an explicit null clears it.
+   */
+  salutation: Salutation.nullable().optional(),
+  firstName: trimmed(100).nullable().optional(),
+  lastName: trimmed(200).nullable().optional(),
+  companyName: trimmed(200).nullable().optional(),
   email: z.email().max(254).nullable().optional(),
   phone: PhoneInput.nullable().optional(),
   language: GuestLanguage.nullable().optional(),
@@ -110,6 +120,11 @@ export type GuestSummary = z.infer<typeof GuestSummary>;
 
 export const Guest = GuestSummary.extend({
   organisationId: z.uuid(),
+  /** DR-189: the FEAT-023 name parts; optional so answers of older servers still parse. */
+  salutation: Salutation.nullable().optional(),
+  firstName: z.string().nullable().optional(),
+  lastName: z.string().nullable().optional(),
+  companyName: z.string().nullable().optional(),
   language: GuestLanguage.nullable(),
   notes: z.string().nullable(),
   /**

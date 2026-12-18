@@ -1,10 +1,11 @@
-import type {
-  ExceptionCause,
-  GuestAction,
-  IdentityResolution,
-  OccupancyChoice,
-  ReservationAction,
-  RowIssue,
+import {
+  blockingIssues,
+  type ExceptionCause,
+  type GuestAction,
+  type IdentityResolution,
+  type OccupancyChoice,
+  type ReservationAction,
+  type RowIssue,
 } from '@guestit/contracts';
 import type { MatchSignal } from '../guests/matching.ts';
 import type { Occurrence } from '../time/time.ts';
@@ -26,6 +27,11 @@ export interface CandidateProfile {
   hasPhone: boolean;
   hasLanguage: boolean;
   hasNotes: boolean;
+  /** DR-189: the FEAT-023 fields; absent in facts stored before DR-189 (then the commit decides alone). */
+  hasSalutation?: boolean;
+  hasFirstName?: boolean;
+  hasLastName?: boolean;
+  hasCompanyName?: boolean;
   tags: string[];
   /** Which of the group's keys the profile shares. */
   signals: MatchSignal[];
@@ -64,6 +70,11 @@ export interface RecordFacts {
   zoneId: string | null;
   /** The row number of the first row with the same reservation external id. */
   duplicateOf: number | null;
+  /**
+   * DR-189: the row's last activity (guest.lastActivityAt) lies before the
+   * guest retention cutoff; counted for a new profile in the preview.
+   */
+  retentionDue?: boolean;
 }
 
 export interface GroupDecision {
@@ -126,6 +137,11 @@ function fillFor(values: RowValues, profile: CandidateProfile | undefined, dieta
   if (values.phone && !profile.hasPhone) fill.push('phone');
   if (values.language && !profile.hasLanguage) fill.push('language');
   if (values.notes && !profile.hasNotes) fill.push('notes');
+  // DR-189 (values of records stored before DR-189 lack these keys).
+  if (values.salutation && !profile.hasSalutation) fill.push('salutation');
+  if (values.firstName && !profile.hasFirstName) fill.push('first_name');
+  if (values.lastName && !profile.hasLastName) fill.push('last_name');
+  if (values.companyName && !profile.hasCompanyName) fill.push('company_name');
   if (values.tags.some((tag) => !profile.tags.includes(tag))) fill.push('tags');
   if (dietary && values.dietary) fill.push('dietary');
   return fill;
@@ -146,7 +162,7 @@ export function planRow(input: PlanInput, options: PlanOptions): RowPlan {
   let fill: string[] = [];
   let reservationAction: ReservationAction = input.hasReservation ? 'create' : 'none';
 
-  if (input.issues.length > 0) {
+  if (blockingIssues(input.issues).length > 0) {
     causes.push('invalid');
     return finish(input.hasGuest ? 'skip' : 'none', input.hasReservation ? 'error' : 'none');
   }

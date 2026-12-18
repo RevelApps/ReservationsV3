@@ -219,7 +219,14 @@ export class JobRunner implements OnApplicationBootstrap, OnApplicationShutdown 
         ),
       importDryRun: (payload, context) =>
         dryRunImport(
-          { db, store, logger: this.logger, now: () => new Date(), sharedPhoneThreshold },
+          {
+            db,
+            store,
+            logger: this.logger,
+            now: () => new Date(),
+            sharedPhoneThreshold,
+            guestRetention: guestRetentionConfig,
+          },
           context.scope!,
           payload.importJobId,
         ),

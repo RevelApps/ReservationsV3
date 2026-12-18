@@ -14,10 +14,8 @@ import {
   TARGET_FIELD_KEYS,
   type TargetField,
   targetSpec,
-  type VALUE_MAPPED_FIELDS,
   type ValueMapping,
-  GUEST_LANGUAGES,
-  RESERVATION_STATUSES,
+  VALUE_TARGETS,
 } from '@guestit/contracts';
 import { normaliseField, valueMapsOf } from './normalise.ts';
 import type { SourceDocument } from './source.ts';
@@ -43,10 +41,6 @@ export type ProposalResult =
   | { ok: false; rejection: ImportAiRejection };
 
 const ALLOWED = new Set<string>(TARGET_FIELD_KEYS);
-const VALUE_TARGETS: Record<(typeof VALUE_MAPPED_FIELDS)[number], readonly string[]> = {
-  'reservation.status': RESERVATION_STATUSES,
-  'guest.language': GUEST_LANGUAGES,
-};
 
 /**
  * Validates an AI answer against the columns as they were sent (`sentNames`)

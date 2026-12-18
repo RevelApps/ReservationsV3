@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { SUPPORTED_LOCALES } from '../common/locale.ts';
+import { Salutation } from '../common/salutation.ts';
 
 /**
  * Import: source, parsing and AI-assisted mapping (block B23; AIMIG-001..004,
@@ -139,6 +140,8 @@ export type FieldKind =
   | 'boolean'
   | 'status'
   | 'language'
+  | 'salutation'
+  | 'rating'
   | 'list';
 
 interface TargetFieldSpec {
@@ -174,6 +177,17 @@ export const TARGET_FIELDS = {
   'guest.marketingConsent': { entity: 'guest', kind: 'boolean', fits: ['boolean', 'integer', 'text'] },
   'guest.dietary': { entity: 'guest', kind: 'text', fits: ['text'] },
   'guest.blocked': { entity: 'guest', kind: 'boolean', fits: ['boolean', 'integer', 'text'] },
+  // DR-189: fields of a Zenchef guest export whose columns already exist on the profile.
+  'guest.salutation': { entity: 'guest', kind: 'salutation', fits: ['text'] },
+  'guest.companyName': { entity: 'guest', kind: 'text', fits: TEXTISH },
+  /** The source's guest rating (Zenchef "Guest Status"), kept as a staff-only guest tag. */
+  'guest.status': { entity: 'guest', kind: 'rating', fits: ['text'] },
+  /** A second email (Zenchef "Professional email"), used only when the row has no email of its own. */
+  'guest.emailAlt': { entity: 'guest', kind: 'email', fits: ['email', 'text'] },
+  /** A second phone (Zenchef "Professional phone"), used only when the row has no phone of its own. */
+  'guest.phoneAlt': { entity: 'guest', kind: 'phone', fits: ['phone', 'integer', 'text'] },
+  /** The source's last change of the guest (Zenchef "Updated at"): the last activity of a new profile. */
+  'guest.lastActivityAt': { entity: 'guest', kind: 'datetime', fits: ['datetime', 'date', 'text'] },
   'reservation.externalId': { entity: 'reservation', kind: 'text', fits: TEXTISH },
   'reservation.guestRef': { entity: 'reservation', kind: 'text', fits: TEXTISH },
   'reservation.date': { entity: 'reservation', kind: 'date', fits: ['date', 'datetime', 'text'] },
@@ -199,9 +213,34 @@ export function targetSpec(field: TargetField): TargetFieldSpec {
 }
 
 /** Fields whose values are converted through a value mapping (`IMPORT-PIPELINE.md`: statuses never guessed). */
-export const VALUE_MAPPED_FIELDS = ['reservation.status', 'guest.language'] as const satisfies readonly TargetField[];
+export const VALUE_MAPPED_FIELDS = [
+  'reservation.status',
+  'guest.language',
+  'guest.salutation',
+  'guest.status',
+] as const satisfies readonly TargetField[];
+export type ValueMappedField = (typeof VALUE_MAPPED_FIELDS)[number];
 export const RESERVATION_STATUSES = ['confirmed', 'request', 'cancelled', 'no_show'] as const;
 export const GUEST_LANGUAGES = SUPPORTED_LOCALES;
+/** DR-189: the salutations of the profile (FEAT-023). */
+export const GUEST_SALUTATIONS = Salutation.options;
+/** DR-189: the salutation values a source may map to; `none` imports no salutation. */
+export const GUEST_SALUTATION_TARGETS = [...GUEST_SALUTATIONS, 'none'] as const;
+/** DR-189: a source's guest rating; each but `none` becomes a staff-only guest tag (`GUEST_RATING_TAGS`). */
+export const GUEST_RATINGS = ['excellent', 'very_good', 'issue', 'none'] as const;
+export const GUEST_RATING_TAGS: Record<(typeof GUEST_RATINGS)[number], string | null> = {
+  excellent: 'Excellent',
+  very_good: 'Very good',
+  issue: 'Issue',
+  none: null,
+};
+/** The allowed target values of each value-mapped field: the one list every layer checks against. */
+export const VALUE_TARGETS: Record<ValueMappedField, readonly string[]> = {
+  'reservation.status': RESERVATION_STATUSES,
+  'guest.language': GUEST_LANGUAGES,
+  'guest.salutation': GUEST_SALUTATION_TARGETS,
+  'guest.status': GUEST_RATINGS,
+};
 
 /**
  * Mandatory fields (AI-MIGRATION-ARCHITECTURE § 4.2): a file with reservation
@@ -351,12 +390,25 @@ export const DryRunImportRequest = z.strictObject({
 });
 export type DryRunImportRequest = z.infer<typeof DryRunImportRequest>;
 
-/** Why a row cannot be imported as it is. */
-export const RowIssueCode = z.enum(['required_field', 'invalid_value', 'unmapped_value', 'nonexistent_time']);
+/** Why a row cannot be imported as it is, or (a notice) which of its values it is imported without. */
+export const RowIssueCode = z.enum([
+  'required_field',
+  'invalid_value',
+  'unmapped_value',
+  'nonexistent_time',
+  // DR-189: a second email or phone another row of the file or a live profile has; left out.
+  'shared_value',
+]);
 export type RowIssueCode = z.infer<typeof RowIssueCode>;
 
 export const RowIssue = z.object({ field: TargetField.nullable(), code: RowIssueCode });
 export type RowIssue = z.infer<typeof RowIssue>;
+
+/** DR-189: the issue codes that leave one value out and still import the row. */
+export const NOTICE_ROW_ISSUES: readonly RowIssueCode[] = ['shared_value'];
+/** The issues that keep a row from being imported (every issue but a notice). */
+export const blockingIssues = <T extends { code: RowIssueCode }>(issues: readonly T[]): T[] =>
+  issues.filter((issue) => !NOTICE_ROW_ISSUES.includes(issue.code));
 
 /** The causes the exception review groups rows by. */
 export const EXCEPTION_CAUSES = [
@@ -425,6 +477,13 @@ export const ImportPreview = z.object({
     contactOnly: z.int().min(0),
     /** Rows folded into another row's guest within the file. */
     possibleDuplicates: z.int().min(0),
+    /**
+     * DR-189: of the new profiles, how many take a last activity from the file
+     * (guest.lastActivityAt) older than the guest retention period, so the
+     * retention job would find them due at once. Counts only; absent in
+     * previews of dry runs made before DR-189.
+     */
+    beyondRetention: z.int().min(0).optional(),
   }),
   reservations: z.object({
     importable: z.int().min(0),
@@ -441,8 +500,13 @@ export const ImportPreview = z.object({
   mappedAutomatically: z.number().min(0).max(1),
   causes: z.array(z.object({ cause: ExceptionCause, count: z.int().min(1) })),
   statusConversions: z.array(z.object({ from: z.string(), to: z.enum(RESERVATION_STATUSES), count: z.int().min(1) })),
-  /** Status and language values without a value mapping (map them, then run the dry run again). */
+  /** Values of a value-mapped field without a value mapping (map them, then run the dry run again). */
   unmappedValues: z.array(z.object({ field: z.enum(VALUE_MAPPED_FIELDS), value: z.string(), count: z.int().min(1) })),
+  /**
+   * DR-189: values the rows are imported without (`NOTICE_ROW_ISSUES`), per
+   * field and code; absent in previews of dry runs made before DR-189.
+   */
+  notices: z.array(z.object({ field: TargetField, code: RowIssueCode, count: z.int().min(1) })).optional(),
   /** True when nothing is pending: the commit (block B25) may run. */
   ready: z.boolean(),
 });
@@ -899,7 +963,7 @@ export type MapImportRequest = z.infer<typeof MapImportRequest>;
 export interface AiMappingRequest {
   instructions: string;
   targetFields: readonly TargetField[];
-  valueTargets: Record<(typeof VALUE_MAPPED_FIELDS)[number], readonly string[]>;
+  valueTargets: Record<ValueMappedField, readonly string[]>;
   columns: { name: string; inferredType: InferredType; samples: string[] }[];
 }
 
