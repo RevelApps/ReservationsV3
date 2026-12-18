@@ -571,6 +571,7 @@ describe('reservation types (block B29; FEAT-003 C5, C9–C12)', () => {
     version: 1,
     translations: {},
     availability: { zoneIds: [], days: [] },
+    visibility: 'public' as const,
   });
   const types = [
     type(LUNCH, 'Lunch', '#A8761F'),

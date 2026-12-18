@@ -13616,7 +13616,8 @@
                 "type-time",
                 "type-zone",
                 "service-zone",
-                "blocked"
+                "blocked",
+                "type-period"
               ]
             }
           },
@@ -14012,7 +14013,7 @@
             "properties": {
               "codes": {
                 "minItems": 1,
-                "maxItems": 8,
+                "maxItems": 9,
                 "type": "array",
                 "items": {
                   "type": "string",
@@ -14024,7 +14025,8 @@
                     "type-time",
                     "type-zone",
                     "service-zone",
-                    "blocked"
+                    "blocked",
+                    "type-period"
                   ]
                 }
               },
@@ -14494,7 +14496,7 @@
                 "properties": {
                   "codes": {
                     "minItems": 1,
-                    "maxItems": 8,
+                    "maxItems": 9,
                     "type": "array",
                     "items": {
                       "type": "string",
@@ -14506,7 +14508,8 @@
                         "type-time",
                         "type-zone",
                         "service-zone",
-                        "blocked"
+                        "blocked",
+                        "type-period"
                       ]
                     }
                   },
@@ -16997,7 +17000,7 @@
             "properties": {
               "codes": {
                 "minItems": 1,
-                "maxItems": 8,
+                "maxItems": 9,
                 "type": "array",
                 "items": {
                   "type": "string",
@@ -17009,7 +17012,8 @@
                     "type-time",
                     "type-zone",
                     "service-zone",
-                    "blocked"
+                    "blocked",
+                    "type-period"
                   ]
                 }
               },
@@ -18099,6 +18103,30 @@
                     "minimum": 1,
                     "maximum": 7
                   }
+                },
+                "validFrom": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "date",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "validUntil": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "date",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
                 }
               },
               "required": [
@@ -20534,7 +20562,7 @@
             "properties": {
               "codes": {
                 "minItems": 1,
-                "maxItems": 8,
+                "maxItems": 9,
                 "type": "array",
                 "items": {
                   "type": "string",
@@ -20546,7 +20574,8 @@
                     "type-time",
                     "type-zone",
                     "service-zone",
-                    "blocked"
+                    "blocked",
+                    "type-period"
                   ]
                 }
               },
@@ -20653,7 +20682,7 @@
             "properties": {
               "codes": {
                 "minItems": 1,
-                "maxItems": 8,
+                "maxItems": 9,
                 "type": "array",
                 "items": {
                   "type": "string",
@@ -20665,7 +20694,8 @@
                     "type-time",
                     "type-zone",
                     "service-zone",
-                    "blocked"
+                    "blocked",
+                    "type-period"
                   ]
                 }
               },
@@ -21167,7 +21197,7 @@
             "properties": {
               "codes": {
                 "minItems": 1,
-                "maxItems": 8,
+                "maxItems": 9,
                 "type": "array",
                 "items": {
                   "type": "string",
@@ -21179,7 +21209,8 @@
                     "type-time",
                     "type-zone",
                     "service-zone",
-                    "blocked"
+                    "blocked",
+                    "type-period"
                   ]
                 }
               },
@@ -28797,6 +28828,30 @@
                   ],
                   "additionalProperties": false
                 }
+              },
+              "validFrom": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "validUntil": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
               }
             },
             "required": [
@@ -28804,6 +28859,13 @@
               "days"
             ],
             "additionalProperties": false
+          },
+          "visibility": {
+            "type": "string",
+            "enum": [
+              "public",
+              "staff"
+            ]
           },
           "position": {
             "type": "integer",
@@ -28828,6 +28890,7 @@
           "active",
           "translations",
           "availability",
+          "visibility",
           "position",
           "usage",
           "version"
@@ -28934,6 +28997,30 @@
                         ],
                         "additionalProperties": false
                       }
+                    },
+                    "validFrom": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "validUntil": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     }
                   },
                   "required": [
@@ -28941,6 +29028,13 @@
                     "days"
                   ],
                   "additionalProperties": false
+                },
+                "visibility": {
+                  "type": "string",
+                  "enum": [
+                    "public",
+                    "staff"
+                  ]
                 },
                 "position": {
                   "type": "integer",
@@ -28965,6 +29059,7 @@
                 "active",
                 "translations",
                 "availability",
+                "visibility",
                 "position",
                 "usage",
                 "version"
@@ -29068,6 +29163,30 @@
                   ],
                   "additionalProperties": false
                 }
+              },
+              "validFrom": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "validUntil": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
               }
             },
             "required": [
@@ -29075,6 +29194,13 @@
               "days"
             ],
             "additionalProperties": false
+          },
+          "visibility": {
+            "type": "string",
+            "enum": [
+              "public",
+              "staff"
+            ]
           }
         },
         "required": [
@@ -29174,6 +29300,30 @@
                   ],
                   "additionalProperties": false
                 }
+              },
+              "validFrom": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "validUntil": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
               }
             },
             "required": [
@@ -29181,6 +29331,13 @@
               "days"
             ],
             "additionalProperties": false
+          },
+          "visibility": {
+            "type": "string",
+            "enum": [
+              "public",
+              "staff"
+            ]
           },
           "version": {
             "type": "integer",

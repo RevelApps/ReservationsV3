@@ -1376,7 +1376,14 @@ export class ReservationsService extends ScopedRepository {
       typeRules: { days: false, zones: true },
     };
     // The arrival stays as it is: only the seat is checked again (never the type's zone rule away).
-    const overrides: OverridableCode[] = ['outside-service', 'arrival-cap', 'service-cap', 'type-day', 'type-time'];
+    const overrides: OverridableCode[] = [
+      'outside-service',
+      'arrival-cap',
+      'service-cap',
+      'type-day',
+      'type-time',
+      'type-period',
+    ];
     let checked: Checked | null = null;
     try {
       if ('seatId' in target) {

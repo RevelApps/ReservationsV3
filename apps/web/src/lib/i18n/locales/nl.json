@@ -632,7 +632,8 @@
         "type-day": "Dit reserveringstype is op deze dag niet te reserveren.",
         "type-time": "Dit reserveringstype is op dit tijdstip niet te reserveren.",
         "type-zone": "Dit reserveringstype is in deze zone niet te reserveren.",
-        "service-zone": "Deze dienst plaatst geen gasten in deze zone."
+        "service-zone": "Deze dienst plaatst geen gasten in deze zone.",
+        "type-period": "Dit type is op deze datum niet geldig."
       },
       "errors": {
         "STALE_VERSION": "Iemand anders heeft deze reservering intussen gewijzigd. De gegevens zijn ververst; controleer ze en probeer het opnieuw.",
@@ -740,7 +741,8 @@
       "addFile": "Bijlage toevoegen",
       "businessInvoice": "Zakelijke factuur",
       "allOptions": "Alle opties openen",
-      "newAt": "Nieuwe reservering om {time}"
+      "newAt": "Nieuwe reservering om {time}",
+      "outsidePeriod": "buiten de periode"
     },
     "salutation": {
       "mr": "Dhr.",
@@ -2099,7 +2101,22 @@
       "onDaySub": "Reserveringen met dit type op de geopende dag.",
       "andMore": "En nog {count}.",
       "noneOnDay": "Op deze dag staat dit type op geen enkele reservering.",
-      "neverUsed": "Nooit gebruikt"
+      "neverUsed": "Nooit gebruikt",
+      "period": {
+        "title": "Periode",
+        "fromLabel": "Geldig vanaf",
+        "untilLabel": "Geldig tot en met",
+        "bad": "De einddatum ligt voor de begindatum.",
+        "hint": "Leeg = geen grens. Online alleen binnen de periode; je team kan er met een reden buiten boeken.",
+        "between": "{from} t/m {until}",
+        "from": "vanaf {from}",
+        "until": "t/m {until}"
+      },
+      "visibility": {
+        "label": "Wie kan dit type kiezen",
+        "public": "Gasten en team",
+        "staff": "Alleen het team"
+      }
     },
     "bx": {
       "title": "Booking Experiences",

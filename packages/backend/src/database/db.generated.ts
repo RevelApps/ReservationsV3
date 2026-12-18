@@ -1891,7 +1891,19 @@ export interface ReservationType {
   position: number;
   translations: Generated<Json>;
   updated_at: Generated<Timestamp>;
+  /**
+   * DR-191 (K): first local date the type is offered (inclusive); null = no limit.
+   */
+  valid_from: Timestamp | null;
+  /**
+   * DR-191 (K): last local date the type is offered (inclusive); null = no limit.
+   */
+  valid_until: Timestamp | null;
   version: Generated<number>;
+  /**
+   * DR-191 (K): public = guests and staff; staff = staff form only, never public.
+   */
+  visibility: Generated<string>;
 }
 
 export interface ReservationTypeDay {

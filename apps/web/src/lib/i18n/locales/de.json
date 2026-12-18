@@ -632,7 +632,8 @@
         "type-day": "Dieser Reservierungstyp ist an diesem Tag nicht buchbar.",
         "type-time": "Dieser Reservierungstyp ist zu dieser Uhrzeit nicht buchbar.",
         "type-zone": "Dieser Reservierungstyp ist in diesem Bereich nicht buchbar.",
-        "service-zone": "Dieser Service platziert keine Gäste in diesem Bereich."
+        "service-zone": "Dieser Service platziert keine Gäste in diesem Bereich.",
+        "type-period": "Dieser Typ gilt an diesem Datum nicht."
       },
       "errors": {
         "STALE_VERSION": "Jemand anderes hat diese Reservierung inzwischen geändert. Die Daten wurden aktualisiert; prüfen Sie sie und versuchen Sie es erneut.",
@@ -740,7 +741,8 @@
       "addFile": "Anhang hinzufügen",
       "businessInvoice": "Firmenrechnung",
       "allOptions": "Alle Optionen öffnen",
-      "newAt": "Neue Reservierung um {time}"
+      "newAt": "Neue Reservierung um {time}",
+      "outsidePeriod": "außerhalb des Zeitraums"
     },
     "salutation": {
       "mr": "Herr",
@@ -2099,7 +2101,22 @@
       "onDaySub": "Reservierungen mit diesem Typ am geöffneten Tag.",
       "andMore": "Und {count} weitere.",
       "noneOnDay": "An diesem Tag hat keine Reservierung diesen Typ.",
-      "neverUsed": "Nie verwendet"
+      "neverUsed": "Nie verwendet",
+      "period": {
+        "title": "Zeitraum",
+        "fromLabel": "Gültig ab",
+        "untilLabel": "Gültig bis einschließlich",
+        "bad": "Das Enddatum liegt vor dem Startdatum.",
+        "hint": "Leer = keine Grenze. Online nur im Zeitraum; Ihr Team kann mit Begründung außerhalb buchen.",
+        "between": "{from} bis {until}",
+        "from": "ab {from}",
+        "until": "bis {until}"
+      },
+      "visibility": {
+        "label": "Wer diesen Typ wählen kann",
+        "public": "Gäste und Team",
+        "staff": "Nur das Team"
+      }
     },
     "bx": {
       "title": "Booking Experiences",

@@ -33,6 +33,7 @@ function setup(rows: Reservation[], handlers: Record<string, Handler> = {}) {
             version: 1,
             translations: {},
             availability: { zoneIds: [], days: [] },
+            visibility: 'public' as const,
           },
         ],
       }),

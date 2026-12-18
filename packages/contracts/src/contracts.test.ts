@@ -597,8 +597,16 @@ describe('contracts smoke', () => {
   });
   it('guest payloads carry the name of a type and never its colour (block B29; FEAT-003 C6, decision B13)', () => {
     const offered = PublicLocation.shape.reservationTypes.unwrap().element;
-    // FEAT-019 item 4: plus the name per language; FEAT-020: plus the weekdays it is offered on; still no colour.
-    expect(Object.keys(offered.shape).sort()).toEqual(['id', 'name', 'translations', 'weekdays']);
+    // FEAT-019 item 4: plus the name per language; FEAT-020: plus the weekdays it is offered on;
+    // DR-191 (K): plus its period (never its visibility: staff-only types are not listed); still no colour.
+    expect(Object.keys(offered.shape).sort()).toEqual([
+      'id',
+      'name',
+      'translations',
+      'validFrom',
+      'validUntil',
+      'weekdays',
+    ]);
     expect(PublicLocation.shape.reservationTypes.isOptional()).toBe(true);
     expect(Object.keys(ManageView.shape.reservation.shape)).toContain('reservationType');
     expect(JSON.stringify(buildOpenApiDocument('0.0.0-test').components?.schemas?.PublicLocation)).not.toMatch(

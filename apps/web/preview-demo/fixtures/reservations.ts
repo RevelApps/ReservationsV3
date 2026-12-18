@@ -355,6 +355,7 @@ const type = (id: string, name: string, colour: string, position: number, usage:
   active: true,
   translations: {},
   availability: { zoneIds: [], days: [] },
+  visibility: 'public',
   position,
   usage,
   version: 1,

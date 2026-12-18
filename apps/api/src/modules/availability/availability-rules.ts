@@ -177,6 +177,10 @@ export function dayStatus(input: AvailabilityInput, date: string): DayStatus {
   // FEAT-020: a type not offered on this weekday makes the day closed for it, not full.
   const days = input.typeRule?.days ?? [];
   if (days.length > 0 && !days.some((day) => day.weekday === weekdayOf(date))) return 'closed';
+  // DR-191 (K): so is a date outside the type's period.
+  const from = input.typeRule?.validFrom;
+  const until = input.typeRule?.validUntil;
+  if ((from && date < from) || (until && date > until)) return 'closed';
   const { world } = input;
   if (arrivalTimes(date, world.services, world.exceptions, input.channel, input.slotMinutes).length === 0) {
     return 'closed';

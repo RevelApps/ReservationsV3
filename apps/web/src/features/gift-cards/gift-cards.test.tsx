@@ -178,6 +178,7 @@ function setup(handlers: Record<string, Handler> = {}, permissions = OWNER) {
             usage: 0,
             translations: {},
             availability: { zoneIds: [], days: [] },
+            visibility: 'public' as const,
             version: 1,
           },
         ],

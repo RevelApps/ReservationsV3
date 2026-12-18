@@ -107,6 +107,9 @@ export interface TypeDay {
 export interface TypeRule {
   zoneIds: string[];
   days: TypeDay[];
+  /** DR-191 (K): the arrival's local date must lie in [validFrom, validUntil]; null or absent = no limit. */
+  validFrom?: string | null;
+  validUntil?: string | null;
 }
 
 export interface Candidate {
@@ -151,7 +154,8 @@ export interface Candidate {
 // ---- output ----
 
 /** Why the reservation itself cannot be seated at that moment, whatever the seat. */
-export type CandidateReason = 'outside-service' | 'arrival-cap' | 'service-cap' | 'type-day' | 'type-time';
+export type CandidateReason =
+  'outside-service' | 'arrival-cap' | 'service-cap' | 'type-day' | 'type-time' | 'type-period';
 
 /** Why one seat is not valid. */
 export type SeatReason =
@@ -584,7 +588,9 @@ function judge(context: Context, seat: Seat): { reasons: SeatReason[]; warnings:
  * arrival's calendar date must be one of the type's days (none listed = every
  * day), and the time within that day's arrival window when it has one.
  */
-export function typeReasons(rule: TypeRule, date: string, time: string): ('type-day' | 'type-time')[] {
+export function typeReasons(rule: TypeRule, date: string, time: string): ('type-day' | 'type-time' | 'type-period')[] {
+  // DR-191 (K): dates as YYYY-MM-DD compare as text; both ends inclusive.
+  if ((rule.validFrom && date < rule.validFrom) || (rule.validUntil && date > rule.validUntil)) return ['type-period'];
   if (rule.days.length === 0) return [];
   const day = rule.days.find((d) => d.weekday === weekdayOf(date));
   if (!day) return ['type-day'];

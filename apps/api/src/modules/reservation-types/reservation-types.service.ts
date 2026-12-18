@@ -218,6 +218,18 @@ export class ReservationTypesService extends ScopedRepository {
     id: string,
     availability: ReservationTypeAvailability,
   ): Promise<void> {
+    // DR-191 (K): the period lives on the type; left out = unchanged.
+    if (availability.validFrom !== undefined || availability.validUntil !== undefined) {
+      await trx
+        .updateTable('reservation_type')
+        .set({
+          ...(availability.validFrom !== undefined ? { valid_from: availability.validFrom } : {}),
+          ...(availability.validUntil !== undefined ? { valid_until: availability.validUntil } : {}),
+        })
+        .where('location_id', '=', locationOf(scope))
+        .where('id', '=', id)
+        .execute();
+    }
     const location = locationOf(scope);
     if (availability.zoneIds.length > 0) {
       const known = await trx
@@ -285,7 +297,13 @@ export class ReservationTypesService extends ScopedRepository {
       colour: row.colour,
       active: row.active,
       translations: (row.translations ?? {}) as ReservationType['translations'],
-      availability: rules.get(row.id) ?? { zoneIds: [], days: [] },
+      availability: {
+        zoneIds: rules.get(row.id)?.zoneIds ?? [],
+        days: rules.get(row.id)?.days ?? [],
+        validFrom: rules.get(row.id)?.validFrom ?? null,
+        validUntil: rules.get(row.id)?.validUntil ?? null,
+      },
+      visibility: row.visibility as ReservationType['visibility'],
       position: row.position,
       usage: row.usage ?? 0,
       version: row.version,
@@ -339,6 +357,8 @@ function columns(body: CreateReservationTypeRequest) {
     name: body.name,
     colour: body.colour.toUpperCase(),
     active: body.active,
+    // DR-191 (K): left out = the column default (`public`) on create, unchanged on a save.
+    visibility: body.visibility,
     // Left out: unchanged (Kysely skips undefined); a new type then starts with none.
     translations: body.translations === undefined ? undefined : JSON.stringify(cleanTranslations(body.translations)),
   };

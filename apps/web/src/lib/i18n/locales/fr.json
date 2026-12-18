@@ -632,7 +632,8 @@
         "type-day": "Ce type de réservation n’est pas proposé ce jour-là.",
         "type-time": "Ce type de réservation n’est pas proposé à cette heure.",
         "type-zone": "Ce type de réservation n’est pas réservable dans cette zone.",
-        "service-zone": "Ce service ne place pas de clients dans cette zone."
+        "service-zone": "Ce service ne place pas de clients dans cette zone.",
+        "type-period": "Ce type n’est pas valable à cette date."
       },
       "errors": {
         "STALE_VERSION": "Quelqu'un d'autre a modifié cette réservation entre-temps. Les données ont été actualisées ; vérifiez-les et réessayez.",
@@ -740,7 +741,8 @@
       "addFile": "Ajouter une pièce jointe",
       "businessInvoice": "Facture professionnelle",
       "allOptions": "Ouvrir toutes les options",
-      "newAt": "Nouvelle réservation à {time}"
+      "newAt": "Nouvelle réservation à {time}",
+      "outsidePeriod": "hors de sa période"
     },
     "salutation": {
       "mr": "M.",
@@ -2099,7 +2101,22 @@
       "onDaySub": "Réservations de ce type le jour ouvert.",
       "andMore": "Et {count} de plus.",
       "noneOnDay": "Aucune réservation n'a ce type ce jour-là.",
-      "neverUsed": "Jamais utilisé"
+      "neverUsed": "Jamais utilisé",
+      "period": {
+        "title": "Période",
+        "fromLabel": "Valable à partir du",
+        "untilLabel": "Valable jusqu’au (inclus)",
+        "bad": "La date de fin précède la date de début.",
+        "hint": "Vide = sans limite. En ligne uniquement pendant la période ; votre équipe peut réserver en dehors avec un motif.",
+        "between": "du {from} au {until}",
+        "from": "à partir du {from}",
+        "until": "jusqu’au {until}"
+      },
+      "visibility": {
+        "label": "Qui peut choisir ce type",
+        "public": "Clients et équipe",
+        "staff": "Équipe uniquement"
+      }
     },
     "bx": {
       "title": "Booking Experiences",

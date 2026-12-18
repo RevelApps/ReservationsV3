@@ -21,7 +21,7 @@ import { useCan } from '../../lib/session/permissions';
 import { Icon } from '../../ui/Icon';
 import { PhoneField } from '../../ui/PhoneField';
 import { useToast } from '../../ui/Toast';
-import { daysText, offeredOn, weekdayOf } from '../settings/type-availability';
+import { daysText, inPeriod, offeredOn, weekdayOf } from '../settings/type-availability';
 import { useReservationTypes } from '../settings/queries';
 import { InvoiceSection, invoiceDetailsOf, type InvoiceForm, invoiceFormOf } from './InvoiceSection';
 import { describeProblem } from './labels';
@@ -431,13 +431,15 @@ export function QuickReservationPanel({ date, slot, seat, tap, floor, onClose, o
                 {x.name}
                 {offered
                   ? ''
-                  : ` — ${t('res.quick.onlyOn', {
-                      days: daysText(
-                        t,
-                        (x.availability?.days ?? []).map((d) => d.weekday),
-                        locale,
-                      ),
-                    })}`}
+                  : arrival && !inPeriod(x.availability, arrival.date)
+                    ? ` — ${t('res.quick.outsidePeriod')}`
+                    : ` — ${t('res.quick.onlyOn', {
+                        days: daysText(
+                          t,
+                          (x.availability?.days ?? []).map((d) => d.weekday),
+                          locale,
+                        ),
+                      })}`}
               </option>
             );
           })}

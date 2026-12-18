@@ -13,6 +13,7 @@ const HIDE_PHONE = '20270103000000_location_hide_phone.sql';
 const OPENING_HOURS = '20270103010000_location_opening_hours.sql';
 const SERVICE_ZONE = '20270103020000_service_zone.sql';
 const ZONE_BOOKING_MODE = '20270103030000_zone_booking_mode.sql';
+const TYPE_PERIOD = '20270103040000_reservation_type_period_visibility.sql';
 /** How many migrations to step back so that `name` is the last one undone. */
 const stepsTo = (name: string) => MIGRATIONS.filter((f) => f >= name).length;
 const back = (url: string, steps: number) => {
@@ -171,5 +172,45 @@ describe('DR-191 migrations', () => {
       zone.id,
     ]);
     expect(after.rows[0]!.mode).toBe('instant');
+  }, 120_000);
+  it('(K) type period and visibility: existing types stay public and unlimited; checks hold; down drops both', async () => {
+    expect(MIGRATIONS).toContain(TYPE_PERIOD);
+    const organisation = (
+      await client.query<{ id: string }>('SELECT organisation_id AS id FROM location WHERE id = $1', [location])
+    ).rows[0]!.id;
+    const type = (
+      await client.query<{ id: string; visibility: string; from: string | null; until: string | null }>(
+        `INSERT INTO reservation_type (organisation_id, location_id, name, colour, position)
+         VALUES ($1, $2, 'Kerstdiner', '#A8761F', 0)
+         RETURNING id, visibility, valid_from AS from, valid_until AS until`,
+        [organisation, location],
+      )
+    ).rows[0]!;
+    expect(type).toMatchObject({ visibility: 'public', from: null, until: null });
+    await client.query(
+      `UPDATE reservation_type SET valid_from = '2026-12-25', valid_until = '2026-12-26', visibility = 'staff' WHERE id = $1`,
+      [type.id],
+    );
+    await expect(
+      client.query(`UPDATE reservation_type SET valid_from = '2026-12-27' WHERE id = $1`, [type.id]),
+    ).rejects.toThrow(/reservation_type_period_check/);
+    await expect(
+      client.query(`UPDATE reservation_type SET visibility = 'private_link' WHERE id = $1`, [type.id]),
+    ).rejects.toThrow(/reservation_type_visibility_check/);
+    await withServerLock(async () => {
+      back(db.migrationUrl, stepsTo(TYPE_PERIOD));
+    });
+    const down = await columns('reservation_type');
+    expect(down).not.toContain('valid_from');
+    expect(down).not.toContain('valid_until');
+    expect(down).not.toContain('visibility');
+    await withServerLock(async () => {
+      dbmate(db.migrationUrl, 'up');
+    });
+    const after = await client.query<{ visibility: string; from: string | null }>(
+      'SELECT visibility, valid_from AS from FROM reservation_type WHERE id = $1',
+      [type.id],
+    );
+    expect(after.rows[0]).toMatchObject({ visibility: 'public', from: null });
   }, 120_000);
 });

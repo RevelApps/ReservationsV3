@@ -333,7 +333,16 @@ export class CapacityService extends ScopedRepository {
       groupRequest: extra.groupRequest,
       ...(request.serviceZones === false ? { serviceZones: false } : {}),
       ...(typeRule
-        ? { typeRule: { zoneIds: applies.zones ? typeRule.zoneIds : [], days: applies.days ? typeRule.days : [] } }
+        ? {
+            typeRule: {
+              zoneIds: applies.zones ? typeRule.zoneIds : [],
+              days: applies.days ? typeRule.days : [],
+              // DR-191 (K): the period, like the days: checked when the arrival or the type changes, never on what stays.
+              ...(applies.days
+                ? { validFrom: typeRule.validFrom ?? null, validUntil: typeRule.validUntil ?? null }
+                : {}),
+            },
+          }
         : {}),
     };
     if (lock) {

@@ -18,10 +18,21 @@ export function weekdayOf(date: string): number {
   return day === 0 ? 7 : day;
 }
 
-/** Is the type offered on this date's weekday? No days listed = every day. */
+/** Is the type offered on this date: inside its period (DR-191 (K)) and on its weekday? No days listed = every day. */
 export function offeredOn(availability: ReservationTypeAvailability | undefined, date: string): boolean {
+  if (!inPeriod(availability, date)) return false;
   const days = availability?.days ?? [];
   return days.length === 0 || days.some((d) => d.weekday === weekdayOf(date));
+}
+
+/** DR-191 (K): is the date inside the type's period (both ends inclusive; none = always)? */
+export function inPeriod(
+  availability: Pick<ReservationTypeAvailability, 'validFrom' | 'validUntil'> | undefined,
+  date: string,
+): boolean {
+  const from = availability?.validFrom;
+  const until = availability?.validUntil;
+  return (!from || date >= from) && (!until || date <= until);
 }
 
 /** The name of a weekday in the language: `short` (Mon) or `long` (Monday). 2024-01-01 was a Monday. */
@@ -101,7 +112,11 @@ export function availabilitySummary(
   locale: string,
 ): string {
   const zoneText = zonesSummary(availability, zones, locale);
-  return [daysSummary(t, availability, locale), zoneText ? t('settings.rtypes.avail.inZones', { zones: zoneText }) : '']
+  return [
+    periodSummary(t, availability),
+    daysSummary(t, availability, locale),
+    zoneText ? t('settings.rtypes.avail.inZones', { zones: zoneText }) : '',
+  ]
     .filter(Boolean)
     .join(' · ');
 }
@@ -110,10 +125,26 @@ export function availabilitySummary(
 export function normalised(availability: ReservationTypeAvailability): ReservationTypeAvailability {
   const days = [...availability.days].sort((a, b) => a.weekday - b.weekday);
   const plain = days.length === 7 && days.every((d) => d.from === null && d.until === null);
-  return { zoneIds: availability.zoneIds, days: plain ? [] : days };
+  return {
+    zoneIds: availability.zoneIds,
+    days: plain ? [] : days,
+    // DR-191 (K): always sent, so clearing a date clears it.
+    validFrom: availability.validFrom || null,
+    validUntil: availability.validUntil || null,
+  };
 }
 
 /** A window whose first arrival is not before its last one. */
 export function badWindow(day: Pick<ReservationTypeDay, 'from' | 'until'>): boolean {
   return day.from !== null && day.until !== null && day.from >= day.until;
+}
+
+/** DR-191 (K): the period in words, or empty without one. */
+function periodSummary(t: TFunction, availability: ReservationTypeAvailability): string {
+  const from = availability.validFrom;
+  const until = availability.validUntil;
+  if (from && until) return t('settings.rtypes.period.between', { from, until });
+  if (from) return t('settings.rtypes.period.from', { from });
+  if (until) return t('settings.rtypes.period.until', { until });
+  return '';
 }

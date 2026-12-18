@@ -71,6 +71,8 @@ export const OVERRIDABLE = [
   'service-zone',
   // DR-191 (T): a blocked table, for staff only (never online); the block itself stays.
   'blocked',
+  // DR-191 (K): an arrival date outside the reservation type's period.
+  'type-period',
 ] as const;
 export type OverridableCode = (typeof OVERRIDABLE)[number];
 

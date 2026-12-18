@@ -162,7 +162,13 @@ export function BookingFlow({
         : null;
   // FEAT-020 (AC-1): only the types offered on the date shown; a chosen type the date leaves out no longer counts.
   const typesOfDay = date
-    ? types.filter((type) => type.weekdays.length === 0 || type.weekdays.includes(weekdayOf(date)))
+    ? types.filter(
+        (type) =>
+          (type.weekdays.length === 0 || type.weekdays.includes(weekdayOf(date))) &&
+          // DR-191 (K): only inside the type's period (both ends inclusive).
+          (!type.validFrom || date >= type.validFrom) &&
+          (!type.validUntil || date <= type.validUntil),
+      )
     : types;
   const chosenType = typesOfDay.some((type) => type.id === typeId) ? typeId : null;
   // A package with a type replaces the guest's choice (the server enforces it): no question, no missing type.

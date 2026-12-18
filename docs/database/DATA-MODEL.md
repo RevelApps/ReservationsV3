@@ -722,6 +722,13 @@ carries cannot be deleted (`409 RESERVATION_TYPE_IN_USE`, the foreign key is
 the second lock) and is switched off instead. There is no archived state
 (DR-78 c). A type changes no capacity or duration (FEAT-003 P9).
 
+DR-191 (K): `valid_from` and `valid_until` (`date`, both inclusive, on the
+location's calendar; null = no limit on that side; CHECK from on or before
+until) limit the dates the type is offered; staff may book outside them as an
+override (`type-period`). `visibility` (`public` default, `staff`; CHECK):
+a staff type never reaches a guest and does not count for the widget's type
+question.
+
 FEAT-020 (DR-139, DR-151) replaces P9 for days, times and zones:
 `reservation_type_zone` (`organisation_id`, `location_id`,
 `reservation_type_id`, `zone_id`; key type + zone; composite foreign keys to

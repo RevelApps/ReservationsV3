@@ -145,6 +145,9 @@ export const PublicLocation = z.object({
         translations: ReservationTypeTranslations,
         /** FEAT-020: the weekdays (ISO 1–7) the type is offered on; empty = every day. */
         weekdays: z.array(z.int().min(1).max(7)),
+        /** DR-191 (K): the dates it is offered, both inclusive (local); null = no limit. Staff-only types are never listed. */
+        validFrom: LocalDateString.nullable().optional(),
+        validUntil: LocalDateString.nullable().optional(),
       }),
     )
     .optional(),

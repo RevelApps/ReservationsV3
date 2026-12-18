@@ -94,11 +94,13 @@ export const OverridableCode = z.enum([
   'service-zone',
   // DR-191 (T): a blocked table, staff only.
   'blocked',
+  // DR-191 (K): an arrival date outside the type's period.
+  'type-period',
 ]);
 export type OverridableCode = z.infer<typeof OverridableCode>;
 
 export const OverrideRequest = z.strictObject({
-  codes: z.array(OverridableCode).min(1).max(8),
+  codes: z.array(OverridableCode).min(1).max(9),
   reason: z.string().trim().min(3).max(500),
 });
 

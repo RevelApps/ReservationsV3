@@ -632,7 +632,8 @@
         "type-day": "This reservation type is not offered on this day.",
         "type-time": "This reservation type is not offered at this time.",
         "type-zone": "This reservation type cannot be booked in this zone.",
-        "service-zone": "This service does not seat guests in this zone."
+        "service-zone": "This service does not seat guests in this zone.",
+        "type-period": "This type is not valid on this date."
       },
       "errors": {
         "STALE_VERSION": "Someone else changed this reservation in the meantime. The data has been refreshed; check it and try again.",
@@ -740,7 +741,8 @@
       "addFile": "Add attachment",
       "businessInvoice": "Business invoice",
       "allOptions": "Open all options",
-      "newAt": "New reservation at {time}"
+      "newAt": "New reservation at {time}",
+      "outsidePeriod": "outside its period"
     },
     "salutation": {
       "mr": "Mr",
@@ -2099,7 +2101,22 @@
       "onDaySub": "Reservations with this type on the open day.",
       "andMore": "And {count} more.",
       "noneOnDay": "No reservation has this type on this day.",
-      "neverUsed": "Never used"
+      "neverUsed": "Never used",
+      "period": {
+        "title": "Period",
+        "fromLabel": "Valid from",
+        "untilLabel": "Valid until (inclusive)",
+        "bad": "The end date is before the start date.",
+        "hint": "Empty = no limit. Online only inside the period; your team can book outside it with a reason.",
+        "between": "{from} to {until}",
+        "from": "from {from}",
+        "until": "until {until}"
+      },
+      "visibility": {
+        "label": "Who can choose this type",
+        "public": "Guests and team",
+        "staff": "Team only"
+      }
     },
     "bx": {
       "title": "Booking Experiences",

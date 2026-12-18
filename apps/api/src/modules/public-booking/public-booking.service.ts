@@ -40,7 +40,11 @@ import { loadReservation, loadReservationSettings, type Reservation } from '../r
 import { loadExceptions } from '../services/service-records';
 import { type CreateReservationInput, guestMayChange, ReservationsService } from '../reservations/reservations.service';
 import { currentOnlineOffers } from '../settings/offer-records';
-import { askedReservationTypes, reservationTypeName } from '../reservation-types/reservation-type-records';
+import {
+  askedReservationTypes,
+  refuseStaffType,
+  reservationTypeName,
+} from '../reservation-types/reservation-type-records';
 import { googleState } from '../integrations/google/google-records';
 import { loadWidgetRow, loadWidgetSettings } from '../settings/settings-records';
 import { publishedDesign } from '../widget-design/widget-design-records';
@@ -105,6 +109,8 @@ export class PublicBookingService extends ScopedRepository implements OnModuleIn
         trx,
         scope.locationId,
         (await loadWidgetRow(trx, scope.locationId)).askReservationType,
+        // DR-191 (K): a type whose period has ended is no longer offered.
+        today,
       );
       return {
         name: location.name,
@@ -180,6 +186,7 @@ export class PublicBookingService extends ScopedRepository implements OnModuleIn
   }
 
   async day(scope: PublicScope, query: PublicAvailabilityQuery): Promise<DayAvailability> {
+    await this.guestType(scope, query.type);
     const day = await this.availability.day(scope, { ...query, channel: 'online' });
     await this.countDemand(scope, day);
     return day;
@@ -233,14 +240,21 @@ export class PublicBookingService extends ScopedRepository implements OnModuleIn
     return this.experiences.event(scope, body);
   }
 
-  month(scope: PublicScope, query: PublicAvailabilityMonthQuery): Promise<MonthAvailability> {
+  async month(scope: PublicScope, query: PublicAvailabilityMonthQuery): Promise<MonthAvailability> {
+    await this.guestType(scope, query.type);
     return this.availability.month(scope, { ...query, channel: 'online' });
+  }
+
+  /** DR-191 (K): a staff-only type is unknown to a guest (422 `reservationTypeId` `unknown`). */
+  private async guestType(scope: PublicScope, typeId: string | undefined): Promise<void> {
+    if (typeId) await this.inScope(scope, (trx) => refuseStaffType(trx, scope.locationId, typeId));
   }
 
   /** A hold for a party that books a table; large-party requests book without one (RES-014). */
   async hold(scope: PublicScope, body: PublicHoldRequest): Promise<PublicHold> {
     const settings = await this.inScope(scope, async (trx) => {
       if (await bookingClosed(trx, scope.organisationId)) throw publicBookingClosed();
+      await refuseStaffType(trx, scope.locationId, body.reservationTypeId);
       return loadReservationSettings(trx, scope.locationId);
     });
     if (body.partySize > settings.onlineMaxParty) {
@@ -358,9 +372,10 @@ export class PublicBookingService extends ScopedRepository implements OnModuleIn
       input.allowInactiveType = true;
     } else if (body.reservationTypeId) {
       if (!asks) throw ApiError.validation([{ field: 'reservationTypeId', code: 'unknown' }]);
+      await refuseStaffType(trx, scope.locationId, body.reservationTypeId);
       input.reservationTypeId = body.reservationTypeId;
       input.allowInactiveType = true;
-    } else if (await askedReservationTypes(trx, scope.locationId, asks)) {
+    } else if (await askedReservationTypes(trx, scope.locationId, asks, body.date)) {
       throw ApiError.validation([{ field: 'reservationTypeId', code: 'required' }]);
     }
     await this.refuseDuplicate(trx, scope, body);

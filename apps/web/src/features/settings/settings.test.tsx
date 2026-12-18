@@ -1452,6 +1452,7 @@ describe('reservation types (block B29; FEAT-003 C4, C8, C13; register DR-78 c)'
       version: 1,
       translations: {},
       availability: NONE,
+      visibility: 'public' as const,
     },
     {
       id: T2,
@@ -1463,6 +1464,7 @@ describe('reservation types (block B29; FEAT-003 C4, C8, C13; register DR-78 c)'
       version: 2,
       translations: {},
       availability: NONE,
+      visibility: 'public' as const,
     },
   ];
   const typesApi = (extra: Record<string, Handler> = {}, permissions?: string[]) =>
@@ -1508,8 +1510,9 @@ describe('reservation types (block B29; FEAT-003 C4, C8, C13; register DR-78 c)'
       colour: '#5B7290',
       active: true,
       translations: { de: { name: 'Mittagessen' } },
-      // FEAT-020: a new type starts without restrictions.
-      availability: { zoneIds: [], days: [] },
+      // FEAT-020: a new type starts without restrictions (DR-191 (K): no period either).
+      availability: { zoneIds: [], days: [], validFrom: null, validUntil: null },
+      visibility: 'public' as const,
     });
   });
 
@@ -1566,7 +1569,36 @@ describe('reservation types (block B29; FEAT-003 C4, C8, C13; register DR-78 c)'
         ...[1, 2, 3, 4, 5].map((weekday) => ({ weekday, from: null, until: '19:30' })),
         ...[6, 7].map((weekday) => ({ weekday, from: null, until: '20:00' })),
       ],
+      validFrom: null,
+      validUntil: null,
     });
+  });
+
+  it('DR-191 (K): a period and who may choose the type are saved; an end before the start is not', async () => {
+    const api = typesApi({
+      [`GET ${BASE}/floor`]: () => ok(floor()),
+      [`PUT ${BASE}/reservation-types/${T1}`]: () => ok({ ...types[0], version: 2 }),
+    });
+    renderApp(`/l/${LOC_A}/settings/rtypes`);
+    fireEvent.click(await screen.findByRole('button', { name: 'Lunch' }));
+    const period = await screen.findByRole('group', { name: 'Periode' });
+    const puts = () => api.calls.filter((c) => c.key === `PUT ${BASE}/reservation-types/${T1}`);
+    fireEvent.change(within(period).getByLabelText('Geldig vanaf'), { target: { value: '2026-12-25' } });
+    fireEvent.change(within(period).getByLabelText('Geldig tot en met'), { target: { value: '2026-12-26' } });
+    await waitFor(() =>
+      expect((puts().at(-1)!.body as { availability: object }).availability).toMatchObject({
+        validFrom: '2026-12-25',
+        validUntil: '2026-12-26',
+      }),
+    );
+    fireEvent.change(screen.getByLabelText('Wie kan dit type kiezen'), { target: { value: 'staff' } });
+    await waitFor(() => expect(puts().at(-1)!.body).toMatchObject({ visibility: 'staff' }));
+
+    const sent = puts().length;
+    fireEvent.change(within(period).getByLabelText('Geldig vanaf'), { target: { value: '2026-12-27' } });
+    expect(within(period).getByRole('alert')).toHaveTextContent('De einddatum ligt voor de begindatum.');
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(puts().length).toBe(sent);
   });
 
   it('switching a type off sends its version; order buttons send the whole order', async () => {
