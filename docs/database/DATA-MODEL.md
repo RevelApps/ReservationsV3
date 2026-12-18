@@ -854,7 +854,15 @@ survivor's copy or takes the other's, anonymisation clears it. FEAT-023 adds
 makes them part of the profile contract (edited with PUT; an omitted field
 keeps its value), lets a merge fill the survivor's empty ones from the other
 profile (the undo restores both), and lets an import fill them (only where
-empty on an existing profile). Marketing and SMS consent are not
+empty on an existing profile). Register DR-189 (part 2, migration
+`20270104110000_guest_country_birthday`) adds `country` (ISO 3166-1 alpha-2,
+check `^[A-Z]{2}$`) and the birthday as `birth_month` (1-12) and `birth_day`:
+both or neither, on a day the month has (29 February allowed). The year is
+never stored, so no age is known. They follow the name parts: edited with PUT
+(the contract's `birthday` is `{ month, day }`), filled by a merge and an
+import only where empty, audited by field name, cleared by anonymisation. An
+import may also write `invoice_details` (from address columns), only on a
+profile without any. Marketing and SMS consent are not
 columns: the current state is derived from `ConsentEvent` (the latest event of
 the guest or of a profile merged into it decides).
 An anonymised guest keeps no name, email, phone, notes, tags or external id
@@ -886,7 +894,10 @@ The row issue codes (`import_record.issues`) are `required_field`,
 `invalid_value`, `unmapped_value`, `nonexistent_time` and, since register
 DR-189 (migration `20270104100000_import_row_notices`), the notice
 `shared_value`: a second email or phone left out because another row or a
-live guest has it; a notice does not stop the row.
+live guest has it; a notice does not stop the row. DR-189 part 2 (migration
+`20270104110000_guest_country_birthday`) adds the notices `ignored_value` (a
+country, birthday or address that could not be read, left out) and
+`too_long` (note lines that would pass the notes limit, left out whole).
 
 ### Migration entities (AI Migration Engine, `../ai/AI-MIGRATION-ARCHITECTURE.md`)
 

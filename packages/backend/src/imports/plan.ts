@@ -32,6 +32,10 @@ export interface CandidateProfile {
   hasFirstName?: boolean;
   hasLastName?: boolean;
   hasCompanyName?: boolean;
+  /** DR-189 (part 2). */
+  hasCountry?: boolean;
+  hasBirthday?: boolean;
+  hasInvoiceDetails?: boolean;
   tags: string[];
   /** Which of the group's keys the profile shares. */
   signals: MatchSignal[];
@@ -142,6 +146,10 @@ function fillFor(values: RowValues, profile: CandidateProfile | undefined, dieta
   if (values.firstName && !profile.hasFirstName) fill.push('first_name');
   if (values.lastName && !profile.hasLastName) fill.push('last_name');
   if (values.companyName && !profile.hasCompanyName) fill.push('company_name');
+  // DR-189 (part 2): country, birthday (day and month together) and invoice details, only where empty.
+  if (values.country && !profile.hasCountry) fill.push('country');
+  if (values.birthday && !profile.hasBirthday) fill.push('birthday');
+  if (values.invoiceDetails && !profile.hasInvoiceDetails) fill.push('invoice_details');
   if (values.tags.some((tag) => !profile.tags.includes(tag))) fill.push('tags');
   if (dietary && values.dietary) fill.push('dietary');
   return fill;

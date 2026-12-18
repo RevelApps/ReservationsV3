@@ -1,4 +1,4 @@
-import { parsePhoneNumberFromString, type CountryCode } from 'libphonenumber-js/max';
+import { isSupportedCountry, parsePhoneNumberFromString, type CountryCode } from 'libphonenumber-js/max';
 
 /**
  * The identity keys of a guest (block B08; register DR-26, DR-52). Exactly one
@@ -24,4 +24,9 @@ export function normalisePhone(raw: string, defaultCountry: string): PhoneResult
   const parsed = parsePhoneNumberFromString(raw.trim(), defaultCountry as CountryCode);
   if (!parsed || !parsed.isValid()) return { ok: false };
   return { ok: true, e164: parsed.number };
+}
+
+/** DR-189 (part 2): whether numbers without a country code can be read in this country (e.g. not AQ). */
+export function isPhoneCountry(country: string): boolean {
+  return isSupportedCountry(country);
 }

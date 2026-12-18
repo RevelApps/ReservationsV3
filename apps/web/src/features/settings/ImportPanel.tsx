@@ -6,6 +6,7 @@ import {
   type MappingEntry,
   type MappingLevel,
   missingFields,
+  MULTI_COLUMN_FIELDS,
   TARGET_FIELD_KEYS,
   type TargetField,
   VALUE_TARGETS,
@@ -444,7 +445,11 @@ function MappingEditor({ job }: { job: ImportJob }) {
     },
   });
   const option = (field: TargetField, column: string) => (
-    <option key={field} value={field} disabled={chosen.includes(field) && draft[column] !== field}>
+    <option
+      key={field}
+      value={field}
+      disabled={chosen.includes(field) && draft[column] !== field && !MULTI_COLUMN_FIELDS.includes(field)}
+    >
       {t(`settings.import.fields.${fieldKey(field)}`)}
     </option>
   );

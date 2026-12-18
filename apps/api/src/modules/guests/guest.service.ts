@@ -1,7 +1,9 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type {
+  Birthday,
   ConsentHistoryKind,
   CreateGuestRequest,
+  InvoiceDetails,
   Guest,
   GuestExport,
   GuestPage,
@@ -57,6 +59,10 @@ interface GuestColumns {
   first_name?: string | null;
   last_name?: string | null;
   company_name?: string | null;
+  /** DR-189 (part 2): as the name parts; the birthday is month and day together, never a year. */
+  country?: string | null;
+  birth_month?: number | null;
+  birth_day?: number | null;
 }
 
 const EDITABLE: (keyof GuestColumns)[] = [
@@ -71,9 +77,15 @@ const EDITABLE: (keyof GuestColumns)[] = [
   'first_name',
   'last_name',
   'company_name',
+  'country',
+  'birth_month',
+  'birth_day',
 ];
 
-/** The fields an import may fill on an existing profile, and so revert (block B25; DR-189 the name parts). */
+/**
+ * The fields an import may fill on an existing profile, and so revert (block
+ * B25; DR-189 the name parts, country, birthday and invoice details).
+ */
 const IMPORT_FILLABLE = new Set([
   'email',
   'phone',
@@ -84,6 +96,10 @@ const IMPORT_FILLABLE = new Set([
   'first_name',
   'last_name',
   'company_name',
+  'country',
+  'birth_month',
+  'birth_day',
+  'invoice_details',
 ]);
 
 /** A guest as an import row gives it (block B25). */
@@ -102,6 +118,11 @@ export interface ImportedGuestFields {
   companyName: string | null;
   /** DR-189: the last activity of a new profile from the file; default the moment of the import. */
   lastActivityAt?: Date;
+  /** DR-189 (part 2): only where the profile has none, as the name parts. */
+  country?: string | null;
+  birthday?: Birthday | null;
+  /** DR-189 (part 2): from the file's address columns; only on a profile without invoice details. */
+  invoiceDetails?: InvoiceDetails | null;
 }
 
 /** DR-189: the request field and the column of each FEAT-023 name part. */
@@ -375,6 +396,7 @@ export class GuestService extends ScopedRepository {
           ...columns,
           name: fields.name,
           last_activity_at: fields.lastActivityAt ?? now,
+          invoice_details: fields.invoiceDetails ? JSON.stringify(fields.invoiceDetails) : null,
         })
         .returning(['id', 'version'])
         .executeTakeFirstOrThrow();
@@ -389,7 +411,14 @@ export class GuestService extends ScopedRepository {
         action: 'guest.created',
         entityType: 'guest',
         entityId: row.id,
-        after: { fields: filled({ ...columns, name: fields.name ?? '' }), origin: 'import', importJobId },
+        after: {
+          fields: [
+            ...filled({ ...columns, name: fields.name ?? '' }),
+            ...(fields.invoiceDetails ? ['invoice_details'] : []),
+          ],
+          origin: 'import',
+          importJobId,
+        },
       },
       now,
     );
@@ -416,7 +445,19 @@ export class GuestService extends ScopedRepository {
     requireLive(current);
     const wanted = await this.columns(trx, organisationId, { ...fields, name: fields.name ?? '' });
     const set: Partial<
-      Record<'email' | 'phone' | 'language' | 'notes' | 'tags' | (typeof NAME_PARTS)[number][1], unknown>
+      Record<
+        | 'email'
+        | 'phone'
+        | 'language'
+        | 'notes'
+        | 'tags'
+        | (typeof NAME_PARTS)[number][1]
+        | 'country'
+        | 'birth_month'
+        | 'birth_day'
+        | 'invoice_details',
+        unknown
+      >
     > = {};
     if (wanted.email && !current.email) set.email = wanted.email;
     if (wanted.phone && !current.phone) set.phone = wanted.phone;
@@ -424,6 +465,15 @@ export class GuestService extends ScopedRepository {
     // DR-189: salutation and name parts only where the profile has none.
     for (const [, column] of NAME_PARTS) {
       if (wanted[column] && !current[column]) set[column] = wanted[column];
+    }
+    // DR-189 (part 2): country, birthday (both parts) and invoice details only where the profile has none.
+    if (wanted.country && !current.country) set.country = wanted.country;
+    if (wanted.birth_month && wanted.birth_day && current.birth_month === null) {
+      set.birth_month = wanted.birth_month;
+      set.birth_day = wanted.birth_day;
+    }
+    if (fields.invoiceDetails && current.invoice_details === null) {
+      set.invoice_details = JSON.stringify(fields.invoiceDetails);
     }
     let notes = current.notes;
     if (wanted.notes && !notes) notes = wanted.notes;
@@ -734,6 +784,12 @@ export class GuestService extends ScopedRepository {
     for (const [field, column] of NAME_PARTS) {
       const value = body[field];
       if (value !== undefined) columns[column] = value ? value : null;
+    }
+    // DR-189 (part 2): the same for the country and the birthday.
+    if (body.country !== undefined) columns.country = body.country ?? null;
+    if (body.birthday !== undefined) {
+      columns.birth_month = body.birthday?.month ?? null;
+      columns.birth_day = body.birthday?.day ?? null;
     }
     return columns;
   }

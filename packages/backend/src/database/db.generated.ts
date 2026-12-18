@@ -570,11 +570,23 @@ export interface Guest {
    * Block B25 (DR-103 d): archived by an import rollback — hidden from search, lists and matching; readable from its own reservations.
    */
   archived_at: Timestamp | null;
+  /**
+   * Birthday day of the month, with birth_month; 29 February allowed (DR-189).
+   */
+  birth_day: number | null;
+  /**
+   * Birthday month 1-12, with birth_day; never a year (DR-189).
+   */
+  birth_month: number | null;
   blocked: Generated<boolean>;
   /**
    * FEAT-023: the company of a business guest (salutation company).
    */
   company_name: string | null;
+  /**
+   * ISO 3166-1 alpha-2 (DR-189).
+   */
+  country: string | null;
   created_at: Generated<Timestamp>;
   email: string | null;
   /**

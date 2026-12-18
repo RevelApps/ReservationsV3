@@ -1,5 +1,13 @@
-import { type Guest, type Locale, type Reservation, Salutation } from '@guestit/contracts';
+import {
+  BIRTHDAY_MONTH_DAYS,
+  type Guest,
+  isBirthday,
+  type Locale,
+  type Reservation,
+  Salutation,
+} from '@guestit/contracts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { getCountries } from 'libphonenumber-js/max';
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router';
@@ -31,6 +39,10 @@ interface Form {
   firstName: string;
   lastName: string;
   companyName: string;
+  /** DR-189 (part 2): ISO code ('' = none); birthday month and day ('' = none), never a year. */
+  country: string;
+  birthMonth: string;
+  birthDay: string;
   phone: string;
   email: string;
   tags: string[];
@@ -43,6 +55,9 @@ const formOf = (g: Guest): Form => ({
   firstName: g.firstName ?? '',
   lastName: g.lastName ?? '',
   companyName: g.companyName ?? '',
+  country: g.country ?? '',
+  birthMonth: g.birthday ? String(g.birthday.month) : '',
+  birthDay: g.birthday ? String(g.birthday.day) : '',
   phone: g.phone ?? '',
   email: g.email ?? '',
   tags: g.tags,
@@ -50,6 +65,15 @@ const formOf = (g: Guest): Form => ({
 });
 
 const SALUTATIONS = Salutation.options;
+const MONTHS = Array.from({ length: 12 }, (_, i) => i + 1);
+/** DR-189 (part 2): the countries a guest may have (the phone field's list), named in the user's language. */
+const COUNTRY_CODES: readonly string[] = getCountries();
+
+/** DR-189 (part 2): the birthday of the form, or null when month or day is missing or the day does not exist. */
+const birthdayOf = (form: Form) =>
+  form.birthMonth && form.birthDay && isBirthday(Number(form.birthMonth), Number(form.birthDay))
+    ? { month: Number(form.birthMonth), day: Number(form.birthDay) }
+    : null;
 
 export const guestKey = (organisationId: string, id: string) => ['guest', organisationId, id] as const;
 
@@ -122,6 +146,9 @@ function Profile({ guest, onClose }: { guest: Guest; onClose: () => void }) {
           firstName: next.firstName.trim() || null,
           lastName: next.lastName.trim() || null,
           companyName: next.companyName.trim() || null,
+          country: next.country || null,
+          // Half a birthday (month without day, or the reverse) keeps the stored one.
+          birthday: Boolean(next.birthMonth) === Boolean(next.birthDay) ? birthdayOf(next) : undefined,
           email: next.email.trim() || null,
           phone: next.phone.trim() || null,
           language: current.language,
@@ -162,6 +189,27 @@ function Profile({ guest, onClose }: { guest: Guest; onClose: () => void }) {
     setForm(formRef.current);
     save();
   };
+  // DR-189 (part 2): country and birthday are choices too. A birthday is saved once month and day form
+  // one (or both are cleared); a day the month lacks is not offered.
+  const setChoice = (change: Partial<Pick<Form, 'country' | 'birthMonth' | 'birthDay'>>) => {
+    const next = { ...form, ...change };
+    if (next.birthMonth && next.birthDay && !isBirthday(Number(next.birthMonth), Number(next.birthDay))) {
+      next.birthDay = '';
+    }
+    formRef.current = next;
+    setForm(next);
+    if (Boolean(next.birthMonth) === Boolean(next.birthDay)) save();
+  };
+  const countries = useMemo(() => {
+    const names = new Intl.DisplayNames([locale], { type: 'region' });
+    return COUNTRY_CODES.map((code) => ({ code, name: names.of(code) ?? code })).sort((a, b) =>
+      a.name.localeCompare(b.name, locale),
+    );
+  }, [locale]);
+  const monthNames = useMemo(() => {
+    const format = new Intl.DateTimeFormat(locale, { month: 'long', timeZone: 'UTC' });
+    return MONTHS.map((m) => format.format(new Date(Date.UTC(2000, m - 1, 1))));
+  }, [locale]);
 
   const toggleTag = (name: string) => {
     const next = form.tags.includes(name) ? form.tags.filter((x) => x !== name) : [...form.tags, name];
@@ -280,6 +328,13 @@ function Profile({ guest, onClose }: { guest: Guest; onClose: () => void }) {
             {guest.companyName ? (
               <p className="meta" data-testid="guest-company">
                 {guest.companyName}
+              </p>
+            ) : null}
+            {guest.birthday ? (
+              <p className="meta" data-testid="guest-birthday">
+                {t('guests.editor.birthdayOn', {
+                  date: `${guest.birthday.day} ${monthNames[guest.birthday.month - 1] ?? ''}`,
+                })}
               </p>
             ) : null}
             <p className="meta">
@@ -438,6 +493,63 @@ function Profile({ guest, onClose }: { guest: Guest; onClose: () => void }) {
                 value={form.lastName}
                 onChange={(e) => setForm((f) => ({ ...f, lastName: e.target.value }))}
               />
+            </div>
+          </div>
+          <div className="fgrid2" data-testid="guest-country-birthday">
+            <div className="field">
+              <label htmlFor={`${id}-country`}>{t('guests.editor.country')}</label>
+              <select
+                id={`${id}-country`}
+                className="selin"
+                disabled={!editable}
+                value={form.country}
+                onChange={(e) => setChoice({ country: e.target.value })}
+              >
+                <option value="">{t('guests.editor.noCountry')}</option>
+                {countries.map((c) => (
+                  <option key={c.code} value={c.code}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="field">
+              <span className="label" id={`${id}-birthday`}>
+                {t('guests.editor.birthday')}
+              </span>
+              <div className="rowflex" role="group" aria-labelledby={`${id}-birthday`} style={{ gap: 7 }}>
+                <select
+                  className="selin"
+                  aria-label={t('guests.editor.birthDay')}
+                  disabled={!editable}
+                  value={form.birthDay}
+                  onChange={(e) => setChoice({ birthDay: e.target.value })}
+                >
+                  <option value="">{t('guests.editor.birthDay')}</option>
+                  {Array.from(
+                    { length: form.birthMonth ? (BIRTHDAY_MONTH_DAYS[Number(form.birthMonth) - 1] ?? 31) : 31 },
+                    (_, i) => i + 1,
+                  ).map((d) => (
+                    <option key={d} value={String(d)}>
+                      {d}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  className="selin"
+                  aria-label={t('guests.editor.birthMonth')}
+                  disabled={!editable}
+                  value={form.birthMonth}
+                  onChange={(e) => setChoice({ birthMonth: e.target.value })}
+                >
+                  <option value="">{t('guests.editor.birthMonth')}</option>
+                  {MONTHS.map((m) => (
+                    <option key={m} value={String(m)}>
+                      {monthNames[m - 1]}
+                    </option>
+                  ))}
+                </select>
+              </div>
             </div>
           </div>
           <div className="field" style={{ margin: 0 }}>

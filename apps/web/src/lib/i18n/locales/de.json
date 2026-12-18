@@ -2554,7 +2554,14 @@
         "guest_status": "Gästebewertung (wird ein Gast-Tag)",
         "guest_emailAlt": "Zweite E-Mail (nur ohne eigene E-Mail)",
         "guest_phoneAlt": "Zweites Telefon (nur ohne eigenes Telefon)",
-        "guest_lastActivityAt": "Letzte Aktivität"
+        "guest_lastActivityAt": "Letzte Aktivität",
+        "guest_country": "Land",
+        "guest_birthday": "Geburtstag (Tag und Monat, kein Jahr)",
+        "guest_addressLine": "Adresse (Straße und Hausnummer, für Rechnungsdaten)",
+        "guest_postalCode": "Postleitzahl (für Rechnungsdaten)",
+        "guest_town": "Ort (für Rechnungsdaten)",
+        "guest_noteField": "Zeile in der Gastnotiz",
+        "reservation_noteField": "Zeile in der Reservierungsnotiz"
       },
       "dry": {
         "title": "Probeimport",
@@ -2650,7 +2657,9 @@
           "invalid_value": "ungültig",
           "unmapped_value": "unbekannter Wert",
           "nonexistent_time": "diese Uhrzeit existiert nicht (die Uhren werden vorgestellt)",
-          "shared_value": "eine andere Zeile oder ein bestehender Gast hat diesen Wert; weggelassen"
+          "shared_value": "eine andere Zeile oder ein bestehender Gast hat diesen Wert; weggelassen",
+          "ignored_value": "nicht lesbar; weggelassen",
+          "too_long": "zusammen zu lang für die Notiz; weggelassen"
         },
         "sameGuest": "Derselbe Gast wie in Zeile {row}: dort entschieden.",
         "whichGuest": "Welcher Gast ist das?",
@@ -2696,7 +2705,9 @@
         "automatic": "{percent} % der Spalten wurden so zugeordnet, wie Guestit vorgeschlagen hat.",
         "beyondRetention": "{count, plural, one {# neues Profil erhält eine letzte Aktivität vor der Aufbewahrungsfrist; der Aufbewahrungsjob zählt es sofort als fällig.} other {# neue Profile erhalten eine letzte Aktivität vor der Aufbewahrungsfrist; der Aufbewahrungsjob zählt sie sofort als fällig.}}",
         "notice": {
-          "shared_value": "{field}: {count, plural, one {# Zeile wird ohne diesen Wert importiert} other {# Zeilen werden ohne diesen Wert importiert}}, weil eine andere Zeile oder ein bestehender Gast denselben hat."
+          "shared_value": "{field}: {count, plural, one {# Zeile wird ohne diesen Wert importiert} other {# Zeilen werden ohne diesen Wert importiert}}, weil eine andere Zeile oder ein bestehender Gast denselben hat.",
+          "ignored_value": "{field}: {count, plural, one {# Zeile wird ohne diesen Wert importiert} other {# Zeilen werden ohne diesen Wert importiert}}, weil der Wert nicht lesbar ist.",
+          "too_long": "{field}: {count, plural, one {# Zeile wird ohne diese Zeilen importiert} other {# Zeilen werden ohne diese Zeilen importiert}}, weil die Notiz sonst zu lang wird."
         }
       },
       "commit": {
@@ -5950,7 +5961,13 @@
       "message": "Nachricht senden",
       "lastChanged": "Zuletzt geändert — {at}",
       "conflict": "Jemand anderes hat diesen Gast inzwischen geändert; Sie sehen jetzt die neueste Version.",
-      "noSalutation": "Keine"
+      "noSalutation": "Keine",
+      "country": "Land",
+      "noCountry": "Keins",
+      "birthday": "Geburtstag",
+      "birthDay": "Tag",
+      "birthMonth": "Monat",
+      "birthdayOn": "Geburtstag am {date}"
     },
     "delete": {
       "title": "Gast löschen",

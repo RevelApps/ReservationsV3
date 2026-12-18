@@ -268,6 +268,56 @@ describe('Guests', () => {
     });
   });
 
+  it('shows and edits the country and the birthday, day and month only (DR-189 part 2)', async () => {
+    const guest = {
+      ...created,
+      id: summary('02', '').id,
+      name: 'Bart Peeters',
+      country: 'BE',
+      birthday: { month: 7, day: 14 },
+      version: 5,
+    };
+    const id = guest.id;
+    const api = setup({
+      [`GET /orgs/${ORG}/guests/${id}`]: () => ok(guest),
+      [`PUT /orgs/${ORG}/guests/${id}`]: (body) => ok({ ...guest, ...(body as object), version: 6 }),
+      [`GET /orgs/${ORG}/locations/${LOC_A}/reservations/guest/${id}`]: () => ok({ items: [] }),
+    });
+    renderApp(`/l/${LOC_A}/guests?g=${id}`);
+    const region = await screen.findByRole('region', { name: 'Bart Peeters' });
+    expect(within(region).getByTestId('guest-birthday')).toHaveTextContent('Jarig op 14 juli');
+    const country = within(region).getByLabelText('Land') as HTMLSelectElement;
+    expect(country.value).toBe('BE');
+    expect(country.selectedOptions[0]!.text).toBe('België');
+    const day = within(region).getByLabelText('Dag') as HTMLSelectElement;
+    const month = within(region).getByLabelText('Maand') as HTMLSelectElement;
+    expect([day.value, month.value]).toEqual(['14', '7']);
+    // No year anywhere.
+    expect(within(region).queryByLabelText(/^jaar$/i)).toBeNull();
+
+    // February offers 29 days; a day the new month lacks is cleared and nothing is saved until a day is chosen.
+    fireEvent.change(day, { target: { value: '31' } });
+    await waitFor(() => expect(api.count(`PUT /orgs/${ORG}/guests/${id}`)).toBe(1));
+    expect(api.calls.find((c) => c.key.startsWith('PUT'))!.body).toMatchObject({
+      country: 'BE',
+      birthday: { month: 7, day: 31 },
+      version: 5,
+    });
+    fireEvent.change(month, { target: { value: '2' } });
+    expect(Array.from(day.options).at(-1)!.value).toBe('29');
+    expect(day.value).toBe('');
+    expect(api.count(`PUT /orgs/${ORG}/guests/${id}`)).toBe(1);
+    fireEvent.change(day, { target: { value: '29' } });
+    await waitFor(() => expect(api.count(`PUT /orgs/${ORG}/guests/${id}`)).toBe(2));
+    expect(api.calls.filter((c) => c.key.startsWith('PUT'))[1]!.body).toMatchObject({
+      birthday: { month: 2, day: 29 },
+      version: 6,
+    });
+    fireEvent.change(country, { target: { value: '' } });
+    await waitFor(() => expect(api.count(`PUT /orgs/${ORG}/guests/${id}`)).toBe(3));
+    expect(api.calls.filter((c) => c.key.startsWith('PUT'))[2]!.body).toMatchObject({ country: null });
+  });
+
   it('without guest.merge there is no Delete in the profile', async () => {
     const id = created.id;
     setup({

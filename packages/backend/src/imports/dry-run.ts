@@ -654,6 +654,9 @@ async function matchGroups(
         'first_name',
         'last_name',
         'company_name',
+        'country',
+        'birth_month',
+        'invoice_details',
       ])
       .where('organisation_id', '=', organisationId)
       .where('id', 'in', idList.slice(i, i + 1000))
@@ -670,6 +673,9 @@ async function matchGroups(
         hasFirstName: g.first_name !== null,
         hasLastName: g.last_name !== null,
         hasCompanyName: g.company_name !== null,
+        hasCountry: g.country !== null,
+        hasBirthday: g.birth_month !== null,
+        hasInvoiceDetails: g.invoice_details !== null,
         tags: g.tags,
       });
     }

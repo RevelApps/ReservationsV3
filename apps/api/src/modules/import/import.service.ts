@@ -29,6 +29,7 @@ import {
   type MappingEntry,
   type MappingIssue,
   missingFields,
+  MULTI_COLUMN_FIELDS,
   SourceSchema,
   type TargetField,
   type ValueMapping,
@@ -467,7 +468,8 @@ export class ImportService extends ScopedRepository {
         throw invalid('IMPORT_DUPLICATE_COLUMN', 'mappings', 'Each column can be mapped once.');
       }
       if (mapping.targetField) {
-        if (targets.has(mapping.targetField)) {
+        // DR-189 (part 2): only a note-line field may take several columns.
+        if (targets.has(mapping.targetField) && !MULTI_COLUMN_FIELDS.includes(mapping.targetField)) {
           throw invalid('IMPORT_DUPLICATE_TARGET', 'mappings', 'Each field can be the target of one column only.');
         }
         targets.add(mapping.targetField);

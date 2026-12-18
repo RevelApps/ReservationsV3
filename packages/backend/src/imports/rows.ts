@@ -2,6 +2,10 @@ import {
   blockingIssues,
   type GUEST_RATINGS,
   GUEST_RATING_TAGS,
+  IMPORT_NOTE_LIMITS,
+  type InvoiceDetails,
+  InvoiceDetailsInput,
+  normaliseInvoiceDetails,
   type RESERVATION_STATUSES,
   type RowIssue,
   TARGET_FIELDS,
@@ -9,7 +13,8 @@ import {
   type ValueMappedField,
   type ValueMapping,
 } from '@guestit/contracts';
-import { normaliseDateTime, normaliseField, valueMapsOf } from './normalise.ts';
+import { isPhoneCountry } from '../guests/identity-keys.ts';
+import { countryCode, normaliseDateTime, normaliseField, valueMapsOf } from './normalise.ts';
 import type { SourceDocument } from './source.ts';
 
 /**
@@ -27,6 +32,9 @@ export interface MappedColumn {
 }
 
 type Status = (typeof RESERVATION_STATUSES)[number];
+
+/** The label of the dietary line an import adds to a new profile's notes (block B25). */
+export const DIETARY_LABEL = 'Dieet/allergie:';
 
 /** The lengths the guest's FEAT-023 columns allow (database CHECKs). */
 const NAME_PART_MAX = { firstName: 100, lastName: 200, companyName: 200 } as const;
@@ -53,6 +61,12 @@ export interface RowValues {
    * profile (`YYYY-MM-DD HH:MM` local, or an ISO instant).
    */
   lastActivityAt: string | null;
+  /** DR-189 (part 2): ISO 3166-1 alpha-2. */
+  country?: string | null;
+  /** DR-189 (part 2): `MM-DD`, never a year. */
+  birthday?: string | null;
+  /** DR-189 (part 2): name and address from the address columns, a whole record or none. */
+  invoiceDetails?: InvoiceDetails | null;
   externalId: string | null;
   guestRef: string | null;
   date: string | null;
@@ -103,6 +117,9 @@ const EMPTY: RowValues = {
   lastName: null,
   companyName: null,
   lastActivityAt: null,
+  country: null,
+  birthday: null,
+  invoiceDetails: null,
   externalId: null,
   guestRef: null,
   date: null,
@@ -136,6 +153,7 @@ export function parseRows(
   const valueMaps = valueMapsOf(valueMappings);
   const { guest: hasGuest, reservation: hasReservation } = entitiesOf(columns);
   const mappedFields = new Set(columns.map((c) => c.targetField));
+  const countryColumn = columns.find((c) => c.targetField === 'guest.country');
   return document.rows.map((cells, i) => {
     const values: RowValues = { ...EMPTY, tags: [], reservationTags: [] };
     const issues: RowIssue[] = [];
@@ -147,14 +165,25 @@ export function parseRows(
     // DR-189: the second email and phone count only for a row without its own (read after the loop).
     const given = new Set<TargetField>();
     const alternative: Partial<Record<'guest.emailAlt' | 'guest.phoneAlt', string | null>> = {};
+    // DR-189 (part 2): a phone without a country code is read in the row's country, else the organisation's.
+    const cellOf = (column: MappedColumn) => (cells[index.get(column.sourceColumn) ?? -1] ?? '').trim();
+    const ownCountry = countryColumn ? countryCode(cellOf(countryColumn)) : null;
+    const rowCountry = ownCountry && isPhoneCountry(ownCountry) ? ownCountry : country;
+    const address: Partial<Record<'guest.addressLine' | 'guest.postalCode' | 'guest.town', string>> = {};
+    const noteLines: Record<'guest' | 'reservation', string[]> = { guest: [], reservation: [] };
     for (const column of columns) {
-      const raw = (cells[index.get(column.sourceColumn) ?? -1] ?? '').trim();
+      const raw = cellOf(column);
       if (raw === '') continue;
       const field = column.targetField;
       given.add(field);
-      const result = normaliseField(field, raw, { country, values: valueMaps.get(column.sourceColumn) });
+      const result = normaliseField(field, raw, { country: rowCountry, values: valueMaps.get(column.sourceColumn) });
       if (field === 'guest.emailAlt' || field === 'guest.phoneAlt') {
         alternative[field] = 'ok' in result && result.ok ? result.value : null;
+        continue;
+      }
+      // DR-189 (part 2): an unreadable country or birthday is left out; the row is imported without it.
+      if ((field === 'guest.country' || field === 'guest.birthday') && 'ok' in result && !result.ok) {
+        issues.push({ field, code: 'ignored_value' });
         continue;
       }
       if ('unmapped' in result) {
@@ -218,6 +247,23 @@ export function parseRows(
         case 'guest.lastActivityAt':
           values.lastActivityAt = value;
           break;
+        case 'guest.country':
+          values.country = value;
+          break;
+        case 'guest.birthday':
+          values.birthday = value;
+          break;
+        case 'guest.addressLine':
+        case 'guest.postalCode':
+        case 'guest.town':
+          address[field] = value;
+          break;
+        case 'guest.noteField':
+          noteLines.guest.push(`${column.sourceColumn}: ${value}`);
+          break;
+        case 'reservation.noteField':
+          noteLines.reservation.push(`${column.sourceColumn}: ${value}`);
+          break;
         case 'reservation.externalId':
           values.externalId = value;
           break;
@@ -274,6 +320,23 @@ export function parseRows(
     if (firstName && firstName.length <= NAME_PART_MAX.firstName) values.firstName = firstName;
     if (lastName && lastName.length <= NAME_PART_MAX.lastName) values.lastName = lastName;
     if (ratingTag && !values.tags.includes(ratingTag)) values.tags = [...values.tags, ratingTag];
+    // DR-189 (part 2): the address columns form the invoice details, whole or not at all.
+    if (Object.keys(address).length > 0) {
+      values.invoiceDetails = invoiceDetailsOf(values.companyName ?? values.name, address);
+      if (!values.invoiceDetails) issues.push({ field: 'guest.addressLine', code: 'ignored_value' });
+    }
+    // DR-189 (part 2): note lines after the notes column, within the limit or not at all (never cut).
+    // A new profile's notes also get the dietary line (when dietary import is on): its room is kept.
+    const dietaryRoom = values.dietary ? `\n${DIETARY_LABEL} ${values.dietary}`.length : 0;
+    for (const [entity, key, field, reserved] of [
+      ['guest', 'notes', 'guest.noteField', dietaryRoom],
+      ['reservation', 'note', 'reservation.noteField', 0],
+    ] as const) {
+      if (noteLines[entity].length === 0) continue;
+      const joined = [values[key], ...noteLines[entity]].filter(Boolean).join('\n');
+      if (joined.length + reserved <= IMPORT_NOTE_LIMITS[entity]) values[key] = joined;
+      else issues.push({ field, code: 'too_long' });
+    }
     // A row without its own email (phone) may use the second one; useAlternatives decides whether it is unique.
     const second: ParsedRow['alternative'] = { email: null, phone: null };
     for (const [own, alt, key] of [
@@ -304,6 +367,24 @@ export function parseRows(
     }
     return { rowNumber: i + 1, values, issues, unmapped, alternative: second, statusFrom, hasGuest, hasReservation };
   });
+}
+
+/**
+ * DR-189 (part 2): invoice details from the address columns: the name (the
+ * company, else the guest) and the address "street\npostal code town". All
+ * three parts and a name are needed, and the profile's own rules
+ * (InvoiceDetailsInput) must pass; otherwise none, never half a record.
+ */
+export function invoiceDetailsOf(
+  name: string | null,
+  address: Partial<Record<'guest.addressLine' | 'guest.postalCode' | 'guest.town', string>>,
+): InvoiceDetails | null {
+  const street = address['guest.addressLine'];
+  const postalCode = address['guest.postalCode'];
+  const town = address['guest.town'];
+  if (!name || !street || !postalCode || !town) return null;
+  const parsed = InvoiceDetailsInput.safeParse({ name, address: `${street}\n${postalCode} ${town}` });
+  return parsed.success ? normaliseInvoiceDetails(parsed.data) : null;
 }
 
 /**

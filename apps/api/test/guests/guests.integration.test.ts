@@ -253,6 +253,109 @@ describe('salutation and name parts on the profile (DR-189)', () => {
   });
 });
 
+describe('country and birthday on the profile (DR-189 part 2)', () => {
+  it('shows and changes them; a birthday is day and month, never a year; omitted keeps, null clears', async () => {
+    const guest = await create({
+      name: 'Cor Claes',
+      email: nextEmail('cor'),
+      country: 'BE',
+      birthday: { month: 2, day: 29 },
+    });
+    expect(guest).toMatchObject({ country: 'BE', birthday: { month: 2, day: 29 } });
+    const put = (body: Record<string, unknown>, version: number) =>
+      admin.send(
+        'put',
+        `${base()}/guests/${guest.id}`,
+        { name: 'Cor Claes', email: guest.email, ...body, version },
+        {
+          headers: idempotency(),
+        },
+      );
+    const kept = await put({}, 1);
+    expect(kept.status, JSON.stringify(kept.body)).toBe(200);
+    expect(Guest.parse(kept.body)).toMatchObject({ country: 'BE', birthday: { month: 2, day: 29 } });
+    for (const bad of [{ birthday: { month: 2, day: 30 } }, { birthday: { month: 13, day: 1 } }, { country: 'be' }]) {
+      const refused = await put(bad, 2);
+      expect(refused.status, JSON.stringify(bad)).toBe(422);
+    }
+    const changed = await put({ country: 'NL', birthday: { month: 7, day: 14 } }, 2);
+    expect(Guest.parse(changed.body)).toMatchObject({ country: 'NL', birthday: { month: 7, day: 14 } });
+    const cleared = await put({ country: null, birthday: null }, 3);
+    expect(Guest.parse(cleared.body)).toMatchObject({ country: null, birthday: null });
+    // The audit names the fields, never the values.
+    const { rows } = await owner.query<{ after_json: { fields: string[] } }>(
+      "SELECT after_json FROM audit_event WHERE entity_id = $1 AND action = 'guest.updated' ORDER BY occurred_at",
+      [guest.id],
+    );
+    expect(rows.map((row) => row.after_json.fields)).toEqual([
+      [],
+      ['country', 'birth_month', 'birth_day'],
+      ['country', 'birth_month', 'birth_day'],
+    ]);
+    // The database refuses half a birthday and a day the month lacks.
+    for (const [month, day] of [
+      [4, null],
+      [null, 3],
+      [4, 31],
+      [2, 30],
+    ]) {
+      await expect(
+        owner.query('UPDATE guest SET birth_month = $2, birth_day = $3 WHERE id = $1', [guest.id, month, day]),
+      ).rejects.toThrow(/guest_birthday_check/);
+    }
+    await expect(owner.query("UPDATE guest SET country = 'nl' WHERE id = $1", [guest.id])).rejects.toThrow(
+      /guest_country_check/,
+    );
+  });
+
+  it('a merge keeps the target’s own and fills what it lacks; the undo restores both', async () => {
+    const target = await create({ name: 'Dirk Dam', email: nextEmail('dirk'), country: 'NL' });
+    const source = await create({
+      name: 'D. Dam',
+      email: nextEmail('dirk'),
+      country: 'DE',
+      birthday: { month: 3, day: 9 },
+    });
+    const res = await admin.send(
+      'post',
+      `${base()}/guests/${target.id}/merge`,
+      { sourceGuestId: source.id, version: 1, sourceVersion: 1, reason: 'Zelfde persoon' },
+      { headers: idempotency() },
+    );
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    const { mergeId, guest } = MergeResult.parse(res.body);
+    expect(guest).toMatchObject({ country: 'NL', birthday: { month: 3, day: 9 } });
+    const undo = await admin.send(
+      'post',
+      `${base()}/guest-merges/${mergeId}/undo`,
+      { reason: 'Toch twee mensen' },
+      { headers: idempotency() },
+    );
+    expect(undo.status, JSON.stringify(undo.body)).toBe(200);
+    const restored = UndoMergeResult.parse(undo.body);
+    expect(restored.guest).toMatchObject({ country: 'NL', birthday: null });
+    expect(restored.restored).toMatchObject({ country: 'DE', birthday: { month: 3, day: 9 } });
+  });
+
+  it('"Delete" clears country and birthday', async () => {
+    const guest = await create({
+      name: 'Els Eik',
+      email: nextEmail('els'),
+      country: 'FR',
+      birthday: { month: 12, day: 31 },
+    });
+    const done = await admin.send(
+      'post',
+      `${base()}/guests/${guest.id}/anonymise`,
+      { version: guest.version, reason: 'Verzoek van de gast' },
+      { headers: idempotency() },
+    );
+    expect(done.status, JSON.stringify(done.body)).toBe(204);
+    const { rows } = await owner.query('SELECT country, birth_month, birth_day FROM guest WHERE id = $1', [guest.id]);
+    expect(rows[0]).toEqual({ country: null, birth_month: null, birth_day: null });
+  });
+});
+
 describe('matching (GUEST-001; acceptances 1, 2, 3; DR-26)', () => {
   it('email links to its guest; email and phone of the same guest give both signals', async () => {
     const guest = await create({ name: 'Carla Claes', email: nextEmail(), phone: '0612345610' });

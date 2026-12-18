@@ -28,6 +28,7 @@ import {
   type RowValues,
   exportHeaders,
   importedInstant,
+  DIETARY_LABEL,
 } from '@guestit/backend';
 import { sql, type Transaction } from 'kysely';
 import { ApiError } from '../../common/api-error';
@@ -52,7 +53,6 @@ export const COMMIT_BATCH = 200;
 /** Rows listed in the JSON report; the CSV has every row. */
 const REPORT_ROWS = 1000;
 /** The Dutch label of the dietary line in the guest's notes (register DR-102 a). */
-const DIETARY_LABEL = 'Dieet/allergie:';
 /** A committed or committing job of the same file (rolled back ones do not count). */
 const DUPLICATE_STATES = ['committing', 'committed', 'interrupted', 'rolling_back', 'rollback_incomplete'];
 
@@ -478,6 +478,12 @@ export class ImportCommitService extends ScopedRepository {
       firstName: values.firstName ?? null,
       lastName: values.lastName ?? null,
       companyName: values.companyName ?? null,
+      // DR-189 (part 2): the birthday is stored as `MM-DD`, never with a year.
+      country: values.country ?? null,
+      birthday: values.birthday
+        ? { month: Number(values.birthday.slice(0, 2)), day: Number(values.birthday.slice(3, 5)) }
+        : null,
+      invoiceDetails: values.invoiceDetails ?? null,
     };
     switch (plan.action as GuestAction) {
       case 'new': {

@@ -2,6 +2,7 @@ import {
   GUEST_LANGUAGES,
   GUEST_RATINGS,
   GUEST_SALUTATION_TARGETS,
+  isBirthday,
   RESERVATION_STATUSES,
   type FieldKind,
   type TargetField,
@@ -170,7 +171,80 @@ export function normaliseValue(kind: FieldKind, raw: string, context: NormaliseC
       return mapped(value, context, GUEST_SALUTATION_TARGETS, KNOWN_VALUES['guest.salutation']);
     case 'rating':
       return mapped(value, context, GUEST_RATINGS, KNOWN_VALUES['guest.status']);
+    case 'country':
+      return ok(countryCode(value));
+    case 'birthday':
+      return ok(birthdayOf(value));
   }
+}
+
+// ── DR-189 (part 2): country and birthday ─────────────────────────────────────
+
+/** Region codes of the Unicode data that are no country (the EU, the UN, unknown, private use). */
+const NOT_COUNTRIES = new Set([
+  ...['EU', 'EZ', 'UN', 'QO', 'ZZ', 'XA', 'XB'],
+  // Exceptionally reserved codes, parts of a country with a code of its own (EA and IC are Spain…).
+  ...['AC', 'CP', 'CQ', 'DG', 'EA', 'IC', 'TA'],
+]);
+/** Names the Unicode data does not give but files use. */
+const COUNTRY_ALIASES: Readonly<Record<string, string>> = {
+  holland: 'NL',
+  thenetherlands: 'NL',
+  usa: 'US',
+  unitedstatesofamerica: 'US',
+  uk: 'GB',
+  england: 'GB',
+  greatbritain: 'GB',
+};
+let countryNames: Map<string, string> | null = null;
+
+/** Every country code with its names in Dutch, English, German and French (from the runtime's Unicode data). */
+function countries(): Map<string, string> {
+  if (countryNames) return countryNames;
+  const names = new Map<string, string>(Object.entries(COUNTRY_ALIASES));
+  const displays = ['nl', 'en', 'de', 'fr'].map(
+    (locale) => new Intl.DisplayNames([locale], { type: 'region', fallback: 'none' }),
+  );
+  for (let a = 65; a <= 90; a += 1) {
+    for (let b = 65; b <= 90; b += 1) {
+      const code = String.fromCharCode(a, b);
+      // Old codes (DD, FX, UK…) are aliases of a current one and carry its names: left out.
+      if (NOT_COUNTRIES.has(code) || Intl.getCanonicalLocales(`und-${code}`)[0] !== `und-${code}`) continue;
+      for (const display of displays) {
+        const name = display.of(code);
+        if (!name || name === code) continue;
+        names.set(code.toLowerCase(), code);
+        names.set(valueKey(name), code);
+      }
+    }
+  }
+  countryNames = names;
+  return names;
+}
+
+/** An ISO 3166-1 alpha-2 code from a code or a country name (NL, Netherlands, Nederland, België…); else null. */
+export function countryCode(raw: string): string | null {
+  const value = raw.trim();
+  if (value === '') return null;
+  return countries().get(/^[A-Za-z]{2}$/.test(value) ? value.toLowerCase() : valueKey(value)) ?? null;
+}
+
+/**
+ * A birthday as `MM-DD` from a date (`YYYY-MM-DD`, `DD-MM-YYYY`, with `/` or
+ * `.` too, a time after it ignored) or day and month only (`DD-MM`). The year
+ * is dropped here and never stored; 29 February is a birthday.
+ */
+export function birthdayOf(raw: string): string | null {
+  const value = raw.trim();
+  const iso = /^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})(?:[ T].*)?$/.exec(value);
+  const dayFirst = /^(\d{1,2})[-/.](\d{1,2})(?:[-/.](\d{2}|\d{4}))?(?:[ T].*)?$/.exec(value);
+  const [month, day] = iso
+    ? [Number(iso[2]), Number(iso[3])]
+    : dayFirst
+      ? [Number(dayFirst[2]), Number(dayFirst[1])]
+      : [0, 0];
+  if (!isBirthday(month, day)) return null;
+  return `${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
 }
 
 /** The comparison key of a known value: accents, case, spaces and punctuation ignored ("Very good" → verygood). */

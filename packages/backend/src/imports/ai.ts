@@ -146,6 +146,14 @@ const SYNONYMS: Record<TargetField, readonly string[]> = {
   'guest.emailAlt': ['professionalemail', 'workemail', 'zakelijkemail', 'emailzakelijk'],
   'guest.phoneAlt': ['professionalphone', 'workphone', 'zakelijktelefoon', 'telefoonzakelijk'],
   'guest.lastActivityAt': ['updatedat', 'lastupdated', 'laatstgewijzigd', 'lastactivity', 'lastactivityat'],
+  // DR-189 (part 2).
+  'guest.country': ['country', 'countrycode', 'landcode', 'pays'],
+  'guest.birthday': ['birthdate', 'birthday', 'dateofbirth', 'geboortedatum', 'verjaardag', 'anniversaire'],
+  'guest.addressLine': ['address', 'adres', 'street', 'straat', 'streetaddress', 'addressline', 'adresse'],
+  'guest.postalCode': ['zipcode', 'zip', 'postalcode', 'postcode', 'codepostal'],
+  'guest.town': ['city', 'town', 'plaats', 'woonplaats', 'stad', 'ville'],
+  // Chosen by a person only: which columns become note lines is their call.
+  'guest.noteField': [],
   'reservation.externalId': [
     'reservationid',
     'reserveringsnummer',
@@ -190,7 +198,30 @@ const SYNONYMS: Record<TargetField, readonly string[]> = {
   'reservation.cancelledAt': ['geannuleerdop', 'cancelledat', 'canceledat', 'annuleringsdatum', 'cancellationdate'],
   'reservation.noShow': ['noshow', 'nietverschenen'],
   'reservation.createdAt': ['aangemaakt', 'aangemaaktop', 'created', 'createdat', 'geboektop', 'bookedat', 'bookedon'],
+  'reservation.noteField': [],
 };
+
+/**
+ * DR-189 (part 2): column names that name no import field although they
+ * contain a field's word. Zenchef's guest export has "Has no show" (whether
+ * the guest ever did not turn up, a guest fact): read as reservation.noShow it
+ * would turn a guest file into a reservation file whose every row lacks a
+ * date, a time and a party size.
+ */
+const NEVER_MAPPED = new Set(['hasnoshow', 'hasnoshows', 'noshowcount', 'noshows', 'numberofnoshows']);
+
+/**
+ * DR-189 (part 2): fields whose words match only a whole column name. Short
+ * generic words would match inside other names (city in capacity, plaats in
+ * zitplaats).
+ */
+const EXACT_ONLY = new Set<TargetField>([
+  'guest.country',
+  'guest.birthday',
+  'guest.addressLine',
+  'guest.postalCode',
+  'guest.town',
+]);
 
 const VALUE_SYNONYMS: Record<string, Record<string, string>> = {
   'reservation.status': {
@@ -233,13 +264,15 @@ export function simulatedImportAi(): ImportAiProvider {
       for (const column of request.columns) {
         const name = key(column.name);
         let best: { field: TargetField; confidence: number } | null = null;
-        for (const [field, words] of fields) {
+        for (const [field, words] of NEVER_MAPPED.has(name) ? [] : fields) {
           if (taken.has(field)) continue;
           if (words.includes(name)) {
             best = { field, confidence: 0.95 };
             break;
           }
-          if (!best && words.some((word) => word.length >= 4 && name.includes(word))) best = { field, confidence: 0.7 };
+          if (!best && !EXACT_ONLY.has(field) && words.some((word) => word.length >= 4 && name.includes(word))) {
+            best = { field, confidence: 0.7 };
+          }
         }
         if (!best) {
           unmapped.push(column.name);

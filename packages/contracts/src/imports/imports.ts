@@ -142,6 +142,8 @@ export type FieldKind =
   | 'language'
   | 'salutation'
   | 'rating'
+  | 'country'
+  | 'birthday'
   | 'list';
 
 interface TargetFieldSpec {
@@ -188,6 +190,17 @@ export const TARGET_FIELDS = {
   'guest.phoneAlt': { entity: 'guest', kind: 'phone', fits: ['phone', 'integer', 'text'] },
   /** The source's last change of the guest (Zenchef "Updated at"): the last activity of a new profile. */
   'guest.lastActivityAt': { entity: 'guest', kind: 'datetime', fits: ['datetime', 'date', 'text'] },
+  // DR-189 (part 2): new profile fields and what the import makes of the rest of a Zenchef export.
+  /** A country code or name (NL, Netherlands, Nederland…); also the country of a phone without a country code. */
+  'guest.country': { entity: 'guest', kind: 'country', fits: ['text'] },
+  /** A birth date or day and month; only day and month are kept, never the year. */
+  'guest.birthday': { entity: 'guest', kind: 'birthday', fits: ['date', 'datetime', 'text'] },
+  /** Street and number; with postal code and town the address of the guest's invoice details. */
+  'guest.addressLine': { entity: 'guest', kind: 'text', fits: TEXTISH },
+  'guest.postalCode': { entity: 'guest', kind: 'text', fits: TEXTISH },
+  'guest.town': { entity: 'guest', kind: 'text', fits: ['text'] },
+  /** Any column kept as a line "<column>: <value>" in the guest's notes; several columns may map here. */
+  'guest.noteField': { entity: 'guest', kind: 'text', fits: TEXTISH },
   'reservation.externalId': { entity: 'reservation', kind: 'text', fits: TEXTISH },
   'reservation.guestRef': { entity: 'reservation', kind: 'text', fits: TEXTISH },
   'reservation.date': { entity: 'reservation', kind: 'date', fits: ['date', 'datetime', 'text'] },
@@ -202,6 +215,8 @@ export const TARGET_FIELDS = {
   'reservation.cancelledAt': { entity: 'reservation', kind: 'datetime', fits: ['datetime', 'date', 'text'] },
   'reservation.noShow': { entity: 'reservation', kind: 'boolean', fits: ['boolean', 'integer', 'text'] },
   'reservation.createdAt': { entity: 'reservation', kind: 'datetime', fits: ['datetime', 'date', 'text'] },
+  /** DR-189 (part 2): any column kept as a line "<column>: <value>" in the reservation's note. */
+  'reservation.noteField': { entity: 'reservation', kind: 'text', fits: TEXTISH },
 } as const satisfies Record<string, TargetFieldSpec>;
 
 export type TargetField = keyof typeof TARGET_FIELDS;
@@ -211,6 +226,12 @@ export const TargetField = z.enum(TARGET_FIELD_KEYS);
 export function targetSpec(field: TargetField): TargetFieldSpec {
   return TARGET_FIELDS[field];
 }
+
+/** DR-189 (part 2): the fields several columns may map to (each value becomes one note line). */
+export const MULTI_COLUMN_FIELDS: readonly TargetField[] = ['guest.noteField', 'reservation.noteField'];
+
+/** The longest notes the import writes (the database checks): guest notes 4000, a reservation note 1000. */
+export const IMPORT_NOTE_LIMITS = { guest: 4000, reservation: 1000 } as const;
 
 /** Fields whose values are converted through a value mapping (`IMPORT-PIPELINE.md`: statuses never guessed). */
 export const VALUE_MAPPED_FIELDS = [
@@ -398,6 +419,10 @@ export const RowIssueCode = z.enum([
   'nonexistent_time',
   // DR-189: a second email or phone another row of the file or a live profile has; left out.
   'shared_value',
+  // DR-189 (part 2): a value that could not be read (country, birthday, address); left out.
+  'ignored_value',
+  // DR-189 (part 2): notes over their limit together; the note lines are left out, never cut.
+  'too_long',
 ]);
 export type RowIssueCode = z.infer<typeof RowIssueCode>;
 
@@ -405,7 +430,7 @@ export const RowIssue = z.object({ field: TargetField.nullable(), code: RowIssue
 export type RowIssue = z.infer<typeof RowIssue>;
 
 /** DR-189: the issue codes that leave one value out and still import the row. */
-export const NOTICE_ROW_ISSUES: readonly RowIssueCode[] = ['shared_value'];
+export const NOTICE_ROW_ISSUES: readonly RowIssueCode[] = ['shared_value', 'ignored_value', 'too_long'];
 /** The issues that keep a row from being imported (every issue but a notice). */
 export const blockingIssues = <T extends { code: RowIssueCode }>(issues: readonly T[]): T[] =>
   issues.filter((issue) => !NOTICE_ROW_ISSUES.includes(issue.code));

@@ -2554,7 +2554,14 @@
         "guest_status": "Gastwaardering (wordt een gasttag)",
         "guest_emailAlt": "Tweede e-mail (alleen zonder eigen e-mail)",
         "guest_phoneAlt": "Tweede telefoon (alleen zonder eigen telefoon)",
-        "guest_lastActivityAt": "Laatste activiteit"
+        "guest_lastActivityAt": "Laatste activiteit",
+        "guest_country": "Land",
+        "guest_birthday": "Verjaardag (dag en maand, geen jaar)",
+        "guest_addressLine": "Adres (straat en huisnummer, voor factuurgegevens)",
+        "guest_postalCode": "Postcode (voor factuurgegevens)",
+        "guest_town": "Plaats (voor factuurgegevens)",
+        "guest_noteField": "Regel in gastnotitie",
+        "reservation_noteField": "Regel in reserveringsnotitie"
       },
       "dry": {
         "title": "Proefimport",
@@ -2650,7 +2657,9 @@
           "invalid_value": "niet geldig",
           "unmapped_value": "onbekende waarde",
           "nonexistent_time": "deze tijd bestaat niet (de klok gaat vooruit)",
-          "shared_value": "een andere rij of een bestaande gast heeft deze waarde; weggelaten"
+          "shared_value": "een andere rij of een bestaande gast heeft deze waarde; weggelaten",
+          "ignored_value": "niet te lezen; weggelaten",
+          "too_long": "samen te lang voor de notitie; weggelaten"
         },
         "sameGuest": "Zelfde gast als rij {row}: daar beslist.",
         "whichGuest": "Welke gast is dit?",
@@ -2696,7 +2705,9 @@
         "automatic": "{percent}% van de kolommen is gekoppeld zoals Guestit voorstelde.",
         "beyondRetention": "{count, plural, one {# nieuw profiel krijgt een laatste activiteit van vóór de bewaartermijn; de bewaartaak telt het meteen als verlopen.} other {# nieuwe profielen krijgen een laatste activiteit van vóór de bewaartermijn; de bewaartaak telt ze meteen als verlopen.}}",
         "notice": {
-          "shared_value": "{field}: {count, plural, one {# rij wordt zonder deze waarde geïmporteerd} other {# rijen worden zonder deze waarde geïmporteerd}}, omdat een andere rij of een bestaande gast dezelfde heeft."
+          "shared_value": "{field}: {count, plural, one {# rij wordt zonder deze waarde geïmporteerd} other {# rijen worden zonder deze waarde geïmporteerd}}, omdat een andere rij of een bestaande gast dezelfde heeft.",
+          "ignored_value": "{field}: {count, plural, one {# rij wordt zonder deze waarde geïmporteerd} other {# rijen worden zonder deze waarde geïmporteerd}}, omdat de waarde niet te lezen is.",
+          "too_long": "{field}: {count, plural, one {# rij wordt zonder deze regels geïmporteerd} other {# rijen worden zonder deze regels geïmporteerd}}, omdat de notitie dan te lang wordt."
         }
       },
       "commit": {
@@ -5950,7 +5961,13 @@
       "message": "Bericht sturen",
       "lastChanged": "Laatst gewijzigd — {at}",
       "conflict": "Iemand anders heeft deze gast intussen gewijzigd; je ziet nu de nieuwste versie.",
-      "noSalutation": "Geen"
+      "noSalutation": "Geen",
+      "country": "Land",
+      "noCountry": "Geen",
+      "birthday": "Verjaardag",
+      "birthDay": "Dag",
+      "birthMonth": "Maand",
+      "birthdayOn": "Jarig op {date}"
     },
     "delete": {
       "title": "Gast verwijderen",

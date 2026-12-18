@@ -2554,7 +2554,14 @@
         "guest_status": "Guest rating (becomes a guest tag)",
         "guest_emailAlt": "Second email (only without own email)",
         "guest_phoneAlt": "Second phone (only without own phone)",
-        "guest_lastActivityAt": "Last activity"
+        "guest_lastActivityAt": "Last activity",
+        "guest_country": "Country",
+        "guest_birthday": "Birthday (day and month, no year)",
+        "guest_addressLine": "Address (street and number, for invoice details)",
+        "guest_postalCode": "Postal code (for invoice details)",
+        "guest_town": "Town (for invoice details)",
+        "guest_noteField": "Line in guest notes",
+        "reservation_noteField": "Line in reservation note"
       },
       "dry": {
         "title": "Dry run",
@@ -2650,7 +2657,9 @@
           "invalid_value": "not valid",
           "unmapped_value": "unknown value",
           "nonexistent_time": "this time does not exist (the clocks go forward)",
-          "shared_value": "another row or an existing guest has this value; left out"
+          "shared_value": "another row or an existing guest has this value; left out",
+          "ignored_value": "could not be read; left out",
+          "too_long": "too long together for the note; left out"
         },
         "sameGuest": "Same guest as row {row}: decided there.",
         "whichGuest": "Which guest is this?",
@@ -2696,7 +2705,9 @@
         "automatic": "{percent}% of the columns were mapped as Guestit proposed.",
         "beyondRetention": "{count, plural, one {# new profile gets a last activity from before the retention period; the retention job counts it as due at once.} other {# new profiles get a last activity from before the retention period; the retention job counts them as due at once.}}",
         "notice": {
-          "shared_value": "{field}: {count, plural, one {# row is imported without this value} other {# rows are imported without this value}}, because another row or an existing guest has the same one."
+          "shared_value": "{field}: {count, plural, one {# row is imported without this value} other {# rows are imported without this value}}, because another row or an existing guest has the same one.",
+          "ignored_value": "{field}: {count, plural, one {# row is imported without this value} other {# rows are imported without this value}}, because the value could not be read.",
+          "too_long": "{field}: {count, plural, one {# row is imported without these lines} other {# rows are imported without these lines}}, because the note would be too long."
         }
       },
       "commit": {
@@ -5950,7 +5961,13 @@
       "message": "Send message",
       "lastChanged": "Last changed — {at}",
       "conflict": "Someone else changed this guest in the meantime; you now see the newest version.",
-      "noSalutation": "None"
+      "noSalutation": "None",
+      "country": "Country",
+      "noCountry": "None",
+      "birthday": "Birthday",
+      "birthDay": "Day",
+      "birthMonth": "Month",
+      "birthdayOn": "Birthday on {date}"
     },
     "delete": {
       "title": "Delete guest",

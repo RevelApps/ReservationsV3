@@ -3560,6 +3560,39 @@
               "null"
             ]
           },
+          "country": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "birthday": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "month": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "day": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "month",
+                  "day"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "language": {
             "anyOf": [
               {
@@ -3966,6 +3999,44 @@
               }
             ]
           },
+          "country": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[A-Z]{2}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "birthday": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "month": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 12
+                  },
+                  "day": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 31
+                  }
+                },
+                "required": [
+                  "month",
+                  "day"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "email": {
             "anyOf": [
               {
@@ -4090,6 +4161,44 @@
                 "type": "string",
                 "minLength": 1,
                 "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "country": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[A-Z]{2}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "birthday": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "month": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 12
+                  },
+                  "day": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 31
+                  }
+                },
+                "required": [
+                  "month",
+                  "day"
+                ],
+                "additionalProperties": false
               },
               {
                 "type": "null"
@@ -4462,6 +4571,39 @@
                   "null"
                 ]
               },
+              "country": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "birthday": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "month": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      "day": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "required": [
+                      "month",
+                      "day"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
               "language": {
                 "anyOf": [
                   {
@@ -4793,6 +4935,39 @@
                   "null"
                 ]
               },
+              "country": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "birthday": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "month": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      "day": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "required": [
+                      "month",
+                      "day"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
               "language": {
                 "anyOf": [
                   {
@@ -5098,6 +5273,39 @@
                 "type": [
                   "string",
                   "null"
+                ]
+              },
+              "country": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "birthday": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "month": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      "day": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "required": [
+                      "month",
+                      "day"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
                 ]
               },
               "language": {
@@ -5422,6 +5630,39 @@
                   "null"
                 ]
               },
+              "country": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "birthday": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "month": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      "day": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "required": [
+                      "month",
+                      "day"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
               "language": {
                 "anyOf": [
                   {
@@ -5729,6 +5970,39 @@
                   "type": [
                     "string",
                     "null"
+                  ]
+                },
+                "country": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "birthday": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "month": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "day": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "month",
+                        "day"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
                   ]
                 },
                 "language": {
@@ -38771,6 +39045,12 @@
                                 "guest.emailAlt",
                                 "guest.phoneAlt",
                                 "guest.lastActivityAt",
+                                "guest.country",
+                                "guest.birthday",
+                                "guest.addressLine",
+                                "guest.postalCode",
+                                "guest.town",
+                                "guest.noteField",
                                 "reservation.externalId",
                                 "reservation.guestRef",
                                 "reservation.date",
@@ -38784,7 +39064,8 @@
                                 "reservation.tags",
                                 "reservation.cancelledAt",
                                 "reservation.noShow",
-                                "reservation.createdAt"
+                                "reservation.createdAt",
+                                "reservation.noteField"
                               ]
                             },
                             {
@@ -38915,6 +39196,12 @@
                         "guest.emailAlt",
                         "guest.phoneAlt",
                         "guest.lastActivityAt",
+                        "guest.country",
+                        "guest.birthday",
+                        "guest.addressLine",
+                        "guest.postalCode",
+                        "guest.town",
+                        "guest.noteField",
                         "reservation.externalId",
                         "reservation.guestRef",
                         "reservation.date",
@@ -38928,7 +39215,8 @@
                         "reservation.tags",
                         "reservation.cancelledAt",
                         "reservation.noShow",
-                        "reservation.createdAt"
+                        "reservation.createdAt",
+                        "reservation.noteField"
                       ]
                     }
                   }
@@ -39256,6 +39544,12 @@
                             "guest.emailAlt",
                             "guest.phoneAlt",
                             "guest.lastActivityAt",
+                            "guest.country",
+                            "guest.birthday",
+                            "guest.addressLine",
+                            "guest.postalCode",
+                            "guest.town",
+                            "guest.noteField",
                             "reservation.externalId",
                             "reservation.guestRef",
                             "reservation.date",
@@ -39269,7 +39563,8 @@
                             "reservation.tags",
                             "reservation.cancelledAt",
                             "reservation.noShow",
-                            "reservation.createdAt"
+                            "reservation.createdAt",
+                            "reservation.noteField"
                           ]
                         },
                         "code": {
@@ -39279,7 +39574,9 @@
                             "invalid_value",
                             "unmapped_value",
                             "nonexistent_time",
-                            "shared_value"
+                            "shared_value",
+                            "ignored_value",
+                            "too_long"
                           ]
                         },
                         "count": {
@@ -40278,6 +40575,12 @@
                         "guest.emailAlt",
                         "guest.phoneAlt",
                         "guest.lastActivityAt",
+                        "guest.country",
+                        "guest.birthday",
+                        "guest.addressLine",
+                        "guest.postalCode",
+                        "guest.town",
+                        "guest.noteField",
                         "reservation.externalId",
                         "reservation.guestRef",
                         "reservation.date",
@@ -40291,7 +40594,8 @@
                         "reservation.tags",
                         "reservation.cancelledAt",
                         "reservation.noShow",
-                        "reservation.createdAt"
+                        "reservation.createdAt",
+                        "reservation.noteField"
                       ]
                     },
                     {
@@ -40422,6 +40726,12 @@
                               "guest.emailAlt",
                               "guest.phoneAlt",
                               "guest.lastActivityAt",
+                              "guest.country",
+                              "guest.birthday",
+                              "guest.addressLine",
+                              "guest.postalCode",
+                              "guest.town",
+                              "guest.noteField",
                               "reservation.externalId",
                               "reservation.guestRef",
                               "reservation.date",
@@ -40435,7 +40745,8 @@
                               "reservation.tags",
                               "reservation.cancelledAt",
                               "reservation.noShow",
-                              "reservation.createdAt"
+                              "reservation.createdAt",
+                              "reservation.noteField"
                             ]
                           },
                           {
@@ -40695,6 +41006,12 @@
                         "guest.emailAlt",
                         "guest.phoneAlt",
                         "guest.lastActivityAt",
+                        "guest.country",
+                        "guest.birthday",
+                        "guest.addressLine",
+                        "guest.postalCode",
+                        "guest.town",
+                        "guest.noteField",
                         "reservation.externalId",
                         "reservation.guestRef",
                         "reservation.date",
@@ -40708,7 +41025,8 @@
                         "reservation.tags",
                         "reservation.cancelledAt",
                         "reservation.noShow",
-                        "reservation.createdAt"
+                        "reservation.createdAt",
+                        "reservation.noteField"
                       ]
                     },
                     {
@@ -40889,6 +41207,12 @@
                               "guest.emailAlt",
                               "guest.phoneAlt",
                               "guest.lastActivityAt",
+                              "guest.country",
+                              "guest.birthday",
+                              "guest.addressLine",
+                              "guest.postalCode",
+                              "guest.town",
+                              "guest.noteField",
                               "reservation.externalId",
                               "reservation.guestRef",
                               "reservation.date",
@@ -40902,7 +41226,8 @@
                               "reservation.tags",
                               "reservation.cancelledAt",
                               "reservation.noShow",
-                              "reservation.createdAt"
+                              "reservation.createdAt",
+                              "reservation.noteField"
                             ]
                           },
                           {
@@ -40917,7 +41242,9 @@
                           "invalid_value",
                           "unmapped_value",
                           "nonexistent_time",
-                          "shared_value"
+                          "shared_value",
+                          "ignored_value",
+                          "too_long"
                         ]
                       }
                     },
@@ -41425,6 +41752,12 @@
                             "guest.emailAlt",
                             "guest.phoneAlt",
                             "guest.lastActivityAt",
+                            "guest.country",
+                            "guest.birthday",
+                            "guest.addressLine",
+                            "guest.postalCode",
+                            "guest.town",
+                            "guest.noteField",
                             "reservation.externalId",
                             "reservation.guestRef",
                             "reservation.date",
@@ -41438,7 +41771,8 @@
                             "reservation.tags",
                             "reservation.cancelledAt",
                             "reservation.noShow",
-                            "reservation.createdAt"
+                            "reservation.createdAt",
+                            "reservation.noteField"
                           ]
                         },
                         {
@@ -41770,6 +42104,12 @@
                             "guest.emailAlt",
                             "guest.phoneAlt",
                             "guest.lastActivityAt",
+                            "guest.country",
+                            "guest.birthday",
+                            "guest.addressLine",
+                            "guest.postalCode",
+                            "guest.town",
+                            "guest.noteField",
                             "reservation.externalId",
                             "reservation.guestRef",
                             "reservation.date",
@@ -41783,7 +42123,8 @@
                             "reservation.tags",
                             "reservation.cancelledAt",
                             "reservation.noShow",
-                            "reservation.createdAt"
+                            "reservation.createdAt",
+                            "reservation.noteField"
                           ]
                         },
                         "code": {
@@ -41793,7 +42134,9 @@
                             "invalid_value",
                             "unmapped_value",
                             "nonexistent_time",
-                            "shared_value"
+                            "shared_value",
+                            "ignored_value",
+                            "too_long"
                           ]
                         },
                         "count": {
