@@ -21,3 +21,5 @@
 @import './staff-theme.css';
 @import './responsive.css';
 @import './phone.css';
+/* DR-191 (P): the service list's print view; last, so its @media print wins. */
+@import './print.css';

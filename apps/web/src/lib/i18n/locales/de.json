@@ -821,6 +821,24 @@
       "plannedSms": "Erinnerung: 24 Stunden vorher per E-Mail und SMS.",
       "off": "Keine Erinnerung: Erinnerungen sind für diesen Standort aus.",
       "none": "{count, plural, one {Keine Erinnerung: # Tag im Voraus gebucht, die Schwelle ist {min}.} other {Keine Erinnerung: # Tage im Voraus gebucht, die Schwelle ist {min}.}}"
+    },
+    "print": {
+      "button": "Serviceliste drucken",
+      "heading": "{date} · {service} · {location}",
+      "wholeDay": "Ganzer Tag",
+      "time": "Zeit",
+      "party": "Pers.",
+      "guest": "Gast",
+      "table": "Tisch",
+      "status": "Status",
+      "source": "Quelle",
+      "created": "Erstellt",
+      "resNote": "Notiz: {note}",
+      "guestNote": "Gastprofil: {note}",
+      "tags": "Labels: {tags}",
+      "slotTotal": "{time}: {count, plural, one {# Reservierung} other {# Reservierungen}}, {guests, plural, one {# Gast} other {# Gäste}}",
+      "total": "Gesamt: {count, plural, one {# Reservierung} other {# Reservierungen}}, {guests, plural, one {# Gast} other {# Gäste}}",
+      "noGuestNotes": "Notizen und Labels aus dem Gastprofil fehlen: Sie dürfen Gastprofile nicht lesen."
     }
   },
   "wait": {

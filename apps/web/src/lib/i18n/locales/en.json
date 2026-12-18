@@ -821,6 +821,24 @@
       "plannedSms": "Reminder: 24 hours ahead by e-mail and text message.",
       "off": "No reminder: reminders are off for this location.",
       "none": "{count, plural, one {No reminder: booked # day ahead, the threshold is {min}.} other {No reminder: booked # days ahead, the threshold is {min}.}}"
+    },
+    "print": {
+      "button": "Print the service list",
+      "heading": "{date} · {service} · {location}",
+      "wholeDay": "Whole day",
+      "time": "Time",
+      "party": "Party",
+      "guest": "Guest",
+      "table": "Table",
+      "status": "Status",
+      "source": "Source",
+      "created": "Created",
+      "resNote": "Note: {note}",
+      "guestNote": "Guest profile: {note}",
+      "tags": "Tags: {tags}",
+      "slotTotal": "{time}: {count, plural, one {# reservation} other {# reservations}}, {guests, plural, one {# guest} other {# guests}}",
+      "total": "Total: {count, plural, one {# reservation} other {# reservations}}, {guests, plural, one {# guest} other {# guests}}",
+      "noGuestNotes": "Notes and tags from the guest profile are left out: you may not read guest profiles."
     }
   },
   "wait": {

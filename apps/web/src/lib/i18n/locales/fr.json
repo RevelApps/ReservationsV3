@@ -821,6 +821,24 @@
       "plannedSms": "Rappel : 24 heures avant par e-mail et SMS.",
       "off": "Pas de rappel : les rappels sont désactivés pour ce site.",
       "none": "{count, plural, one {Pas de rappel : réservé # jour à l’avance, le seuil est {min}.} other {Pas de rappel : réservé # jours à l’avance, le seuil est {min}.}}"
+    },
+    "print": {
+      "button": "Imprimer la liste du service",
+      "heading": "{date} · {service} · {location}",
+      "wholeDay": "Journée entière",
+      "time": "Heure",
+      "party": "Couv.",
+      "guest": "Client",
+      "table": "Table",
+      "status": "Statut",
+      "source": "Source",
+      "created": "Créée",
+      "resNote": "Note : {note}",
+      "guestNote": "Profil client : {note}",
+      "tags": "Étiquettes : {tags}",
+      "slotTotal": "{time} : {count, plural, one {# réservation} other {# réservations}}, {guests, plural, one {# client} other {# clients}}",
+      "total": "Total : {count, plural, one {# réservation} other {# réservations}}, {guests, plural, one {# client} other {# clients}}",
+      "noGuestNotes": "Les notes et étiquettes du profil client ne figurent pas : vous ne pouvez pas lire les profils clients."
     }
   },
   "wait": {

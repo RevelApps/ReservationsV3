@@ -821,6 +821,24 @@
       "plannedSms": "Herinnering: 24 uur vooraf per e-mail en sms.",
       "off": "Geen herinnering: herinneringen staan uit voor deze locatie.",
       "none": "{count, plural, one {Geen herinnering: # dag vooruit geboekt, de drempel is {min}.} other {Geen herinnering: # dagen vooruit geboekt, de drempel is {min}.}}"
+    },
+    "print": {
+      "button": "Servicelijst afdrukken",
+      "heading": "{date} · {service} · {location}",
+      "wholeDay": "Hele dag",
+      "time": "Tijd",
+      "party": "Pers.",
+      "guest": "Gast",
+      "table": "Tafel",
+      "status": "Status",
+      "source": "Bron",
+      "created": "Gemaakt",
+      "resNote": "Notitie: {note}",
+      "guestNote": "Gastprofiel: {note}",
+      "tags": "Labels: {tags}",
+      "slotTotal": "{time}: {count, plural, one {# reservering} other {# reserveringen}}, {guests, plural, one {# gast} other {# gasten}}",
+      "total": "Totaal: {count, plural, one {# reservering} other {# reserveringen}}, {guests, plural, one {# gast} other {# gasten}}",
+      "noGuestNotes": "Notities en labels uit het gastprofiel staan er niet bij: je hebt geen recht om gastprofielen te lezen."
     }
   },
   "wait": {
