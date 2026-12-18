@@ -172,6 +172,7 @@ export async function loadWorldRange(
         archived: zone.archived,
         sortOrder: zone.sortOrder,
         overbookPct: zone.overbookPct,
+        bookingMode: zone.bookingMode,
       })),
       tables: tables.map((table) => ({
         id: table.id,

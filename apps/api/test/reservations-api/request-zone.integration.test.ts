@@ -1,0 +1,196 @@
+import type { INestApplication } from '@nestjs/common';
+import { PublicReservationResult, ReservationResult, Zone } from '@guestit/contracts';
+import { Client } from 'pg';
+import request from 'supertest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { restaurant, type Restaurant } from '../capacity/capacity-setup';
+import { idempotency } from '../support/authz';
+import { FakeClock, startTestApp } from '../support/test-app';
+import { startTestDatabase, type TestDatabase } from '../support/test-database';
+
+// DR-191 (B): a request-only zone, against the real api and database. The
+// restaurant (capacity-setup.ts): dinner every day 17:00–22:00, zone Kamer
+// (K1, K2: 4 seats, instant) and zone Serre (S1, S2: 2 seats, S1+S2: 4),
+// which these tests make a request zone — the private room of DR-191.
+
+let tdb: TestDatabase;
+let app: INestApplication;
+let owner: Client;
+let r: Restaurant;
+const clock = new FakeClock(new Date('2026-09-20T10:00:00.000Z'));
+const SLUG = 'pub-req-zone';
+const WED = '2026-09-23';
+let ips = 0;
+let seq = 0;
+
+const server = () => request(app.getHttpServer());
+const ip = () => `198.51.100.${(ips += 1)}`;
+
+const slots = async (date: string, pax: number) => {
+  const res = await server()
+    .get(`/public/book/${SLUG}/availability?date=${date}&pax=${pax}`)
+    .set('X-Forwarded-For', ip());
+  expect(res.status, JSON.stringify(res.body)).toBe(200);
+  return res.body.slots as { time: string; route: 'book' | 'request' }[];
+};
+const routeAt = async (date: string, pax: number, time: string) =>
+  (await slots(date, pax)).find((slot) => slot.time === time)?.route ?? null;
+
+async function bookOnline(time: string, partySize: number) {
+  const res = await server()
+    .post(`/public/book/${SLUG}/reservations`)
+    .set('X-Forwarded-For', ip())
+    .set(idempotency())
+    .send({
+      date: WED,
+      time,
+      partySize,
+      language: 'nl',
+      guest: { name: `Gast ${(seq += 1)}`, email: `gast${seq}@example.nl`, phone: '+31 6 1234 5678' },
+    });
+  return res;
+}
+
+const staffBook = (time: string, partySize: number, seat: object) =>
+  r.admin.send(
+    'post',
+    r.path('/reservations'),
+    { date: WED, time, partySize, channel: 'counter', seat, guest: { name: 'Gast Balie' }, language: 'nl' },
+    { headers: idempotency() },
+  );
+
+async function reservationRow(id: string) {
+  const { rows } = await owner.query<{ status: string; zone: string; tables: number }>(
+    `SELECT r.booking_status AS status, r.zone_id AS zone,
+            (SELECT count(*)::int FROM table_assignment a WHERE a.reservation_id = r.id AND a.active) AS tables
+       FROM reservation r WHERE r.id = $1`,
+    [id],
+  );
+  return rows[0]!;
+}
+
+beforeAll(async () => {
+  process.env.TRUST_PROXY = 'loopback';
+  tdb = await startTestDatabase();
+  app = await startTestApp({ url: tdb.appUrl, memberships: false, clock });
+  r = await restaurant(app, 'req-zone');
+  owner = new Client({ connectionString: tdb.migrationUrl });
+  await owner.connect();
+}, 180_000);
+
+afterAll(async () => {
+  delete process.env.TRUST_PROXY;
+  await owner?.end();
+  await app?.close();
+  await tdb?.stop();
+});
+
+describe('DR-191 (B): a request-only zone', () => {
+  it('a zone books at once by default; switching it to request is saved and audited', async () => {
+    expect(r.serre.bookingMode).toBe('instant');
+    const res = await r.admin.send(
+      'put',
+      r.path(`/zones/${r.serre.id}`),
+      {
+        name: r.serre.name,
+        sortOrder: r.serre.sortOrder,
+        bookingMode: 'request',
+        archived: false,
+        version: r.serre.version,
+      },
+      { headers: idempotency() },
+    );
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    const zone = Zone.parse(res.body);
+    expect(zone.bookingMode).toBe('request');
+    // A later full save without the field keeps the mode.
+    const again = await r.admin.send(
+      'put',
+      r.path(`/zones/${r.serre.id}`),
+      { name: 'Serre', sortOrder: zone.sortOrder, archived: false, version: zone.version },
+      { headers: idempotency() },
+    );
+    expect(Zone.parse(again.body).bookingMode).toBe('request');
+    const { rows } = await owner.query<{ n: number }>(
+      `SELECT count(*)::int AS n FROM audit_event WHERE entity_id = $1 AND after_json->>'bookingMode' = 'request'`,
+      [r.serre.id],
+    );
+    expect(rows[0]!.n).toBeGreaterThanOrEqual(1);
+  });
+
+  it('online, a free table in the request zone is never offered to book at once, and never revealed', async () => {
+    // Kamer is free: 19:00 books at once there.
+    expect(await routeAt(WED, 4, '19:00')).toBe('book');
+    // Kamer full at 19:00 (staff): the only zone left is the request zone, so the guest sees "request".
+    expect((await staffBook('19:00', 4, { type: 'table', id: r.k1.id })).status).toBe(201);
+    expect((await staffBook('19:00', 4, { type: 'table', id: r.k2.id })).status).toBe(201);
+    expect(await routeAt(WED, 4, '19:00')).toBe('request');
+    // A hold never takes a table in the request zone.
+    const hold = await server()
+      .post(`/public/book/${SLUG}/holds`)
+      .set('X-Forwarded-For', ip())
+      .set(idempotency())
+      .send({ date: WED, time: '19:00', partySize: 4 });
+    expect([409, 422]).toContain(hold.status);
+  });
+
+  it('two online bookings for the same slot both arrive as requests without a table; neither pushes the other out', async () => {
+    const first = await bookOnline('19:00', 4);
+    const second = await bookOnline('19:00', 4);
+    expect(first.status, JSON.stringify(first.body)).toBe(201);
+    expect(second.status, JSON.stringify(second.body)).toBe(201);
+    const a = PublicReservationResult.parse(first.body).reservation;
+    const b = PublicReservationResult.parse(second.body).reservation;
+    expect([a.bookingStatus, b.bookingStatus]).toEqual(['request', 'request']);
+    expect(await reservationRow(a.id)).toEqual({ status: 'request', zone: r.serre.id, tables: 0 });
+    expect(await reservationRow(b.id)).toEqual({ status: 'request', zone: r.serre.id, tables: 0 });
+    // The page still says "request" only: what the requests hold is never shown.
+    expect(await routeAt(WED, 4, '19:00')).toBe('request');
+
+    // Staff confirm the first onto S1+S2; confirming the second onto the same combination is refused.
+    const ok = await r.admin.send(
+      'post',
+      r.path(`/reservations/${a.id}/confirm`),
+      { seat: { type: 'combination', id: r.duo.id } },
+      { headers: idempotency() },
+    );
+    expect(ok.status, JSON.stringify(ok.body)).toBe(200);
+    expect(ReservationResult.parse(ok.body).reservation).toMatchObject({
+      bookingStatus: 'confirmed',
+      seatId: r.duo.id,
+    });
+    const clash = await r.admin.send(
+      'post',
+      r.path(`/reservations/${b.id}/confirm`),
+      { seat: { type: 'combination', id: r.duo.id } },
+      { headers: idempotency() },
+    );
+    expect([409, 422]).toContain(clash.status);
+    expect(JSON.stringify(clash.body.error.details)).toContain('overlap');
+    expect(await reservationRow(b.id)).toEqual({ status: 'request', zone: r.serre.id, tables: 0 });
+  });
+
+  it('a staff booking in the request zone is confirmed at once: staff are the approver', async () => {
+    const res = await staffBook('21:00', 4, { type: 'combination', id: r.duo.id });
+    expect(res.status, JSON.stringify(res.body)).toBe(201);
+    expect(ReservationResult.parse(res.body).reservation.bookingStatus).toBe('confirmed');
+  });
+
+  it('whatever the group-request switch, and only when no instant zone can take the party', async () => {
+    await owner.query(
+      `INSERT INTO location_reservation_settings (organisation_id, location_id, group_requests_enabled)
+       VALUES ($1, $2, false)
+       ON CONFLICT (location_id) DO UPDATE SET group_requests_enabled = false`,
+      [r.scope.organisationId, r.scope.locationId],
+    );
+    // With requests switched off, the request zone still takes a request at 19:00 (Kamer is full).
+    const asked = await bookOnline('19:00', 4);
+    expect(asked.status, JSON.stringify(asked.body)).toBe(201);
+    expect(PublicReservationResult.parse(asked.body).reservation.bookingStatus).toBe('request');
+    // 21:30: Kamer is free again, so the guest books at once there.
+    const instant = await bookOnline('21:30', 2);
+    expect(instant.status, JSON.stringify(instant.body)).toBe(201);
+    expect(PublicReservationResult.parse(instant.body).reservation.bookingStatus).toBe('confirmed');
+    expect((await reservationRow(PublicReservationResult.parse(instant.body).reservation.id)).zone).toBe(r.kamer.id);
+  });
+});

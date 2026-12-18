@@ -1834,6 +1834,11 @@
         "round": "Table ronde",
         "rectangle": "Table rectangulaire",
         "square": "Table carrée"
+      },
+      "bookingModeNamed": "{zone} : comment les clients réservent en ligne",
+      "bookingMode": {
+        "instant": "Réservation immédiate",
+        "request": "Sur demande uniquement"
       }
     },
     "emails": {

@@ -1834,6 +1834,11 @@
         "round": "Round table",
         "rectangle": "Rectangular table",
         "square": "Square table"
+      },
+      "bookingModeNamed": "{zone}: how guests book online",
+      "bookingMode": {
+        "instant": "Book at once",
+        "request": "Request only"
       }
     },
     "emails": {

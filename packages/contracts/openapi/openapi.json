@@ -8583,6 +8583,13 @@
             "minimum": -9007199254740991,
             "maximum": 9007199254740991
           },
+          "bookingMode": {
+            "type": "string",
+            "enum": [
+              "instant",
+              "request"
+            ]
+          },
           "archived": {
             "type": "boolean"
           },
@@ -8622,6 +8629,7 @@
           "priority",
           "overbookPct",
           "sortOrder",
+          "bookingMode",
           "archived",
           "version",
           "createdAt",
@@ -8669,6 +8677,13 @@
                   "minimum": -9007199254740991,
                   "maximum": 9007199254740991
                 },
+                "bookingMode": {
+                  "type": "string",
+                  "enum": [
+                    "instant",
+                    "request"
+                  ]
+                },
                 "archived": {
                   "type": "boolean"
                 },
@@ -8708,6 +8723,7 @@
                 "priority",
                 "overbookPct",
                 "sortOrder",
+                "bookingMode",
                 "archived",
                 "version",
                 "createdAt",
@@ -8743,6 +8759,13 @@
             "type": "integer",
             "minimum": 0,
             "maximum": 10000
+          },
+          "bookingMode": {
+            "type": "string",
+            "enum": [
+              "instant",
+              "request"
+            ]
           }
         },
         "required": [
@@ -8770,6 +8793,13 @@
             "type": "integer",
             "minimum": 0,
             "maximum": 10000
+          },
+          "bookingMode": {
+            "type": "string",
+            "enum": [
+              "instant",
+              "request"
+            ]
           },
           "archived": {
             "type": "boolean"
@@ -10152,6 +10182,13 @@
                   "minimum": -9007199254740991,
                   "maximum": 9007199254740991
                 },
+                "bookingMode": {
+                  "type": "string",
+                  "enum": [
+                    "instant",
+                    "request"
+                  ]
+                },
                 "archived": {
                   "type": "boolean"
                 },
@@ -10191,6 +10228,7 @@
                 "priority",
                 "overbookPct",
                 "sortOrder",
+                "bookingMode",
                 "archived",
                 "version",
                 "createdAt",

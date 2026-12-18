@@ -41,6 +41,8 @@ export interface EngineZone {
   overbookPct?: number;
   archived: boolean;
   sortOrder: number;
+  /** DR-191 (B): `request` = online bookings here arrive as requests; absent = `instant`. */
+  bookingMode?: 'instant' | 'request';
 }
 
 export interface EngineTable {
@@ -341,6 +343,34 @@ export function validateZone(world: World, candidate: Candidate, zoneId: string)
   if (!fits && !candidate.groupRequest) reasons.push('no-fitting-seat');
   if (world.capacity && !zoneFits(world, world.capacity, candidate, zoneId, false)) reasons.push('zone-cap');
   return verdict(reasons);
+}
+
+// ---- DR-191 (B): request zones ----
+
+/** Online bookings in this zone arrive as requests; staff bookings are confirmed at once. */
+export function isRequestZone(world: World, zoneId: string): boolean {
+  return world.zones.find((zone) => zone.id === zoneId)?.bookingMode === 'request';
+}
+
+/** What a request in a request zone tolerates: the team judges these when it confirms (as a large-party request). */
+const REQUEST_TOLERATES = new Set<string>(['arrival-cap', 'service-cap', 'zone-cap']);
+
+/**
+ * Can an online booking arrive as a request in this request zone? The zone is
+ * live, open online and for the service, and has a live table or combination
+ * the party fits at (static: never whether one is free). Arrival pacing, the
+ * service limit and the zone's load are left to the team, so the guest learns
+ * nothing about free tables and two requests for the same evening never push
+ * each other out: confirming one onto a table is the full check, which finds
+ * a table the other already took.
+ */
+export function requestZoneOpen(world: World, candidate: Candidate, zoneId: string): boolean {
+  if (!isRequestZone(world, zoneId)) return false;
+  const verdict = validateZone(world, candidate, zoneId);
+  return (
+    verdict.candidateReasons.every((reason) => REQUEST_TOLERATES.has(reason)) &&
+    verdict.reasons.every((reason) => REQUEST_TOLERATES.has(reason))
+  );
 }
 
 // ---- internals ----

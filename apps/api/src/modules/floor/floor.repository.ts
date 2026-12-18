@@ -769,6 +769,8 @@ function zoneColumns(body: CreateZoneRequest) {
     online_bookable: body.onlineBookable ?? true,
     priority: body.priority ?? 0,
     sort_order: body.sortOrder ?? 0,
+    // DR-191 (B): left out = the column default (`instant`) on create, unchanged on update.
+    booking_mode: body.bookingMode,
   };
 }
 
@@ -830,6 +832,7 @@ function toZone(row: Selectable<ZoneRow>): Zone {
     priority: row.priority,
     overbookPct: row.overbook_pct,
     sortOrder: row.sort_order,
+    bookingMode: row.booking_mode as Zone['bookingMode'],
     archived: row.archived_at !== null,
     version: row.version,
     createdAt: iso(row.created_at),

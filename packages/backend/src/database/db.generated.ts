@@ -2308,6 +2308,10 @@ export interface WidgetEmbed {
 
 export interface Zone {
   archived_at: Timestamp | null;
+  /**
+   * DR-191 (B): instant = online books a free table at once; request = online bookings arrive as requests without a table; staff bookings are confirmed at once.
+   */
+  booking_mode: Generated<string>;
   created_at: Generated<Timestamp>;
   id: Generated<string>;
   location_id: string;

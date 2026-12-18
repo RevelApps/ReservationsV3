@@ -607,6 +607,8 @@ export class ReservationsService extends ScopedRepository {
         bookingWindow: input.channel === 'online' ? settings : undefined,
         autoSeat: input.autoSeat,
         autoSeatOrZone: input.autoSeatOrZone,
+        // DR-191 (B): online, without a hold, a booking whose only possible zones are request zones becomes a request.
+        requestZones: input.channel === 'online' && input.autoSeat === true && !input.holdId && !groupRequest,
       });
     } catch (error) {
       // The same request committed while this one waited for the capacity lock: it is that reservation.
@@ -619,6 +621,8 @@ export class ReservationsService extends ScopedRepository {
       throw error;
     }
     if (input.holdId) await this.capacity.claimHold(trx, scope, input.holdId);
+    // DR-191 (B): placed in a request zone, the booking arrives as a request without a table.
+    const status = checked.requestZone ? 'request' : bookingStatus;
     const now = this.clock.now();
     let guestId = input.guestId ?? null;
     let guestLink: CreatedReservation['guestLink'] = input.guestId ? 'given' : 'none';
@@ -644,7 +648,7 @@ export class ReservationsService extends ScopedRepository {
         duration_min: checked.candidate.durationMinutes,
         party_size: checked.candidate.partySize,
         zone_id: checked.zoneId,
-        booking_status: bookingStatus,
+        booking_status: status,
         channel: input.channel,
         source: input.source,
         source_detail: input.sourceDetail ?? null,
@@ -684,7 +688,7 @@ export class ReservationsService extends ScopedRepository {
             time: input.time,
             partySize: checked.candidate.partySize,
             language: input.language ?? 'nl',
-            groupRequest,
+            groupRequest: groupRequest || checked.requestZone === true,
             startsAt: checked.candidate.startsAt,
             durationMinutes: checked.candidate.durationMinutes,
             services: checked.loaded.world.services,

@@ -190,6 +190,10 @@ The application replaces a location's blocks at once and refuses overlaps.
 in; no rows = every zone. The constraint engine applies it (overridable as
 `service-zone`); a zone is archived, never deleted, so its links stay.
 
+*DR-191 (B):* `zone.booking_mode` (`instant` default | `request`) — online,
+a request zone's tables are never booked at once; an online booking that
+only a request zone can take arrives there as a request without a table.
+
 ### User
 Purpose: a person (staff, HQ, Guestit Admin). Global, not tenant-bound.
 Fields: `id`, `email` (citext, unique), `email_verified_at`, `name`, `locale`

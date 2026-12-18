@@ -12,6 +12,7 @@ const MIGRATIONS = readdirSync(resolve(__dirname, '../../../../db/migrations')).
 const HIDE_PHONE = '20270103000000_location_hide_phone.sql';
 const OPENING_HOURS = '20270103010000_location_opening_hours.sql';
 const SERVICE_ZONE = '20270103020000_service_zone.sql';
+const ZONE_BOOKING_MODE = '20270103030000_zone_booking_mode.sql';
 /** How many migrations to step back so that `name` is the last one undone. */
 const stepsTo = (name: string) => MIGRATIONS.filter((f) => f >= name).length;
 const back = (url: string, steps: number) => {
@@ -141,5 +142,34 @@ describe('DR-191 migrations', () => {
       dbmate(db.migrationUrl, 'up');
     });
     expect(await columns('service_zone')).toContain('zone_id');
+  }, 120_000);
+  it('(B) zone booking mode: existing zones stay instant, only instant or request; down drops the column', async () => {
+    expect(MIGRATIONS).toContain(ZONE_BOOKING_MODE);
+    const organisation = (
+      await client.query<{ id: string }>('SELECT organisation_id AS id FROM location WHERE id = $1', [location])
+    ).rows[0]!.id;
+    const zone = (
+      await client.query<{ id: string; mode: string }>(
+        `INSERT INTO zone (organisation_id, location_id, name) VALUES ($1, $2, 'Besloten zaal')
+         RETURNING id, booking_mode AS mode`,
+        [organisation, location],
+      )
+    ).rows[0]!;
+    expect(zone.mode).toBe('instant');
+    await client.query(`UPDATE zone SET booking_mode = 'request' WHERE id = $1`, [zone.id]);
+    await expect(client.query(`UPDATE zone SET booking_mode = 'maybe' WHERE id = $1`, [zone.id])).rejects.toThrow(
+      /zone_booking_mode_check/,
+    );
+    await withServerLock(async () => {
+      back(db.migrationUrl, stepsTo(ZONE_BOOKING_MODE));
+    });
+    expect(await columns('zone')).not.toContain('booking_mode');
+    await withServerLock(async () => {
+      dbmate(db.migrationUrl, 'up');
+    });
+    const after = await client.query<{ mode: string }>('SELECT booking_mode AS mode FROM zone WHERE id = $1', [
+      zone.id,
+    ]);
+    expect(after.rows[0]!.mode).toBe('instant');
   }, 120_000);
 });

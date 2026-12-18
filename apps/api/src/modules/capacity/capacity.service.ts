@@ -15,6 +15,8 @@ import {
   type FeasibleSeat,
   type FeasibleSet,
   feasibleSet,
+  isRequestZone,
+  requestZoneOpen,
   type Seat,
   seatsOf,
   typeAllowsZone,
@@ -83,6 +85,11 @@ export interface CheckExtras {
   autoSeat?: boolean;
   /** FEAT-023 (DR-160 d), with `autoSeat`: no proposable table keeps the booking without one. */
   autoSeatOrZone?: boolean;
+  /**
+   * DR-191 (B), with `autoSeat` online: when no table outside the request zones
+   * can be proposed, the booking arrives as a request in a request zone.
+   */
+  requestZones?: boolean;
 }
 
 /** The outcome of a successful check under the lock. */
@@ -94,6 +101,8 @@ export interface Checked {
   seat: Seat | null;
   zoneId: string;
   overridden: OverridableCode[];
+  /** DR-191 (B): an online booking placed as a request in a request zone (no table). */
+  requestZone?: boolean;
 }
 
 const NIL = '00000000-0000-0000-0000-000000000000';
@@ -234,6 +243,14 @@ export class CapacityService extends ScopedRepository {
       if (extra.groupRequest) {
         const zoneId = chooseZone(world, candidate);
         return { ...base, seat: null, zoneId, overridden: [] };
+      }
+      if (extra.requestZones && candidate.channel === 'online') {
+        const set = feasibleSet(world, candidate);
+        const instant = rankSeats(onlineSeats(world, candidate, set.feasible), candidate.partySize).some(
+          (seat) => seat.proposable,
+        );
+        const zoneId = instant ? null : requestZoneFor(world, candidate);
+        if (zoneId) return { ...base, seat: null, zoneId, overridden: [], requestZone: true };
       }
       if (extra.autoSeatOrZone) {
         // FEAT-023 (DR-160 d): nothing may be proposed — kept without a table, still checked per zone.
@@ -589,7 +606,9 @@ const API_CODE: Record<string, string> = {
 export function chooseSeat(world: World, candidate: Candidate): Seat {
   const set = feasibleSet(world, candidate);
   if (set.candidateReasons.length > 0) refuse(set.candidateReasons, [], 'seatId');
-  const best = rankSeats(set.feasible, candidate.partySize).find((seat) => seat.proposable);
+  const best = rankSeats(onlineSeats(world, candidate, set.feasible), candidate.partySize).find(
+    (seat) => seat.proposable,
+  );
   if (best) {
     const { warnings: _warnings, proposable: _proposable, ...seat } = best;
     return seat;
@@ -597,6 +616,21 @@ export function chooseSeat(world: World, candidate: Candidate): Seat {
   const taken = set.discarded.filter((seat) => seat.reasons.length > 0 && seat.reasons.every((r) => CHANGED.has(r)));
   if (taken.length > 0) refuse([], [...new Set(taken.flatMap((seat) => seat.reasons))], 'seatId');
   throw ApiError.validation([{ field: 'seatId', code: 'no-table' }]);
+}
+
+/** DR-191 (B): online, a table in a request zone is never booked at once, held or chosen by the server. */
+export function onlineSeats<T extends { zoneId: string }>(
+  world: World,
+  candidate: Candidate,
+  seats: readonly T[],
+): T[] {
+  return candidate.channel === 'online' ? seats.filter((seat) => !isRequestZone(world, seat.zoneId)) : [...seats];
+}
+
+/** DR-191 (B): the request zone an online booking arrives in, the first in zone order that is open for it; or null. */
+export function requestZoneFor(world: World, candidate: Candidate): string | null {
+  const zones = [...world.zones].sort((a, b) => a.sortOrder - b.sortOrder || (a.id < b.id ? -1 : 1));
+  return zones.find((zone) => requestZoneOpen(world, candidate, zone.id))?.id ?? null;
 }
 
 export type RankedSeat = FeasibleSeat & { /** Not marked "not proposed automatically" (DR-58). */ proposable: boolean };

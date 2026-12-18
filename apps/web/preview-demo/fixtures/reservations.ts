@@ -74,6 +74,7 @@ export function floor(locationId: string, date: string): FloorType {
       onlineBookable: true,
       priority: 0,
       overbookPct: 0,
+      bookingMode: 'instant' as const,
       sortOrder: z.n - 1,
       ...audit,
     })),

@@ -1834,6 +1834,11 @@
         "round": "Ronde tafel",
         "rectangle": "Rechthoekige tafel",
         "square": "Vierkante tafel"
+      },
+      "bookingModeNamed": "{zone}: hoe gasten online boeken",
+      "bookingMode": {
+        "instant": "Direct boeken",
+        "request": "Alleen aanvraag"
       }
     },
     "emails": {

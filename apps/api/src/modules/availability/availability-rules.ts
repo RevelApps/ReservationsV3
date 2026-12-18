@@ -1,6 +1,14 @@
 import type { AvailabilitySlot, DayStatus, PartyRoute } from '@guestit/contracts';
 import { addDays, boundaryInstant, localDateAt, resolveLocal, timeOf, weekdayOf } from '@guestit/backend';
-import { type Candidate, feasibleSet, type TypeRule, validateZone, type World } from '../constraints/constraint-engine';
+import {
+  type Candidate,
+  feasibleSet,
+  isRequestZone,
+  requestZoneOpen,
+  type TypeRule,
+  validateZone,
+  type World,
+} from '../constraints/constraint-engine';
 import { type BookingWindow, bookingWindowReasons, horizonEnd } from '../services/booking-window';
 import {
   type ChannelKey,
@@ -222,9 +230,21 @@ function tableSlot(
   for (let minutes = rule.maxMinutes; minutes >= rule.minMinutes; minutes -= input.slotMinutes) {
     const set = feasibleSet(input.world, candidateAt(input, date, time, reading.at, minutes));
     // The service limit and arrival pacing do not depend on the stay: no shorter stay helps.
-    if (set.candidateReasons.length > 0) return null;
-    if (set.feasible.some((seat) => !seat.warnings.includes('excluded'))) {
+    if (set.candidateReasons.length > 0) break;
+    // DR-191 (B): online, a table in a request zone is never offered to book at once.
+    const bookable = set.feasible.filter(
+      (seat) => input.channel !== 'online' || !isRequestZone(input.world, seat.zoneId),
+    );
+    if (bookable.some((seat) => !seat.warnings.includes('excluded'))) {
       return slotOf(time, reading, minutes, minutes < rule.maxMinutes, 'book');
+    }
+  }
+  // DR-191 (B): no table to book at once, but a request zone open for the party: the guest sees "request" only,
+  // never whether a table there is free (an experience's fixed stay needs a table, so it never becomes a request).
+  if (input.channel === 'online' && fixedMinutes === undefined) {
+    const candidate = candidateAt(input, date, time, reading.at, rule.maxMinutes);
+    if (input.world.zones.some((zone) => requestZoneOpen(input.world, candidate, zone.id))) {
+      return slotOf(time, reading, rule.maxMinutes, false, 'request');
     }
   }
   return null;

@@ -318,6 +318,23 @@ function ZoneList({
     setDragging(null);
     order(ids, moved, before);
   };
+  const mode = useMutation({
+    mutationFn: ({ zone, bookingMode }: { zone: Zone; bookingMode: Zone['bookingMode'] }) =>
+      api.updateZone(scope, zone.id, {
+        name: zone.name,
+        onlineBookable: zone.onlineBookable,
+        priority: zone.priority,
+        sortOrder: zone.sortOrder,
+        bookingMode,
+        archived: false,
+        version: zone.version,
+      }),
+    onSuccess: () => void refresh(),
+    onError: (error) => {
+      if (isCode(error, 'STALE_VERSION')) void refresh();
+      toast.show(isCode(error, 'STALE_VERSION') ? t('settings.stale') : t(errorKey(error)));
+    },
+  });
   const toggle = useMutation({
     mutationFn: (zone: Zone) =>
       api.updateZone(scope, zone.id, {
@@ -408,6 +425,17 @@ function ZoneList({
                     disabled={readOnly || toggle.isPending}
                     onChange={() => toggle.mutate(zone)}
                   />
+                  {/* DR-191 (B): online at once, or as a request the team confirms. */}
+                  <select
+                    className="selin"
+                    aria-label={t('settings.zones.bookingModeNamed', { zone: zone.name })}
+                    value={zone.bookingMode}
+                    disabled={readOnly || mode.isPending || !zone.onlineBookable}
+                    onChange={(event) => mode.mutate({ zone, bookingMode: event.target.value as Zone['bookingMode'] })}
+                  >
+                    <option value="instant">{t('settings.zones.bookingMode.instant')}</option>
+                    <option value="request">{t('settings.zones.bookingMode.request')}</option>
+                  </select>
                 </td>
                 <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
                   <span className="zacts">

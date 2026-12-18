@@ -223,6 +223,7 @@ describe('group headings that fold (register DR-126)', () => {
     id: id(n),
     name,
     overbookPct: 0,
+    bookingMode: 'instant' as const,
     sortOrder: n,
   });
   const table = (n: number, zoneId: string, label: string) => ({
@@ -292,6 +293,25 @@ describe('group headings that fold (register DR-126)', () => {
     const put = api.calls.find((c) => c.key === `PUT ${BASE}/zones/${id(2)}`)!;
     expect(put.body).toMatchObject({ name: 'Serre', onlineBookable: false, version: 1, archived: false });
     expect(put.headers['Idempotency-Key']).toBeTruthy();
+  });
+
+  it('sets how guests book a zone online: at once or as a request only (DR-191 (B))', async () => {
+    const api = setup({
+      ...floorOf([zone(1, 'Restaurant'), zone(2, 'Serre')]),
+      ...noCombos,
+      [`PUT ${BASE}/zones/${id(2)}`]: (body) => ok({ ...zone(2, 'Serre'), ...(body as object), version: 2 }),
+    });
+    renderApp(`/l/${LOC_A}/settings/zones`);
+    const select = await screen.findByRole('combobox', { name: 'Serre: hoe gasten online boeken' });
+    expect(select).toHaveValue('instant');
+    fireEvent.change(select, { target: { value: 'request' } });
+    await waitFor(() => expect(api.count(`PUT ${BASE}/zones/${id(2)}`)).toBe(1));
+    expect(api.calls.find((c) => c.key === `PUT ${BASE}/zones/${id(2)}`)!.body).toMatchObject({
+      name: 'Serre',
+      bookingMode: 'request',
+      onlineBookable: true,
+      version: 1,
+    });
   });
 
   it('saves each change of a table on its own and refuses a minimum above the maximum', async () => {
@@ -609,6 +629,7 @@ describe('opening hours, closing days and bookability (FEAT-024 P8)', () => {
       name,
       onlineBookable: true,
       overbookPct: 0,
+      bookingMode: 'instant' as const,
       priority: 1,
       sortOrder,
       archived: false,
@@ -862,6 +883,7 @@ describe('general and reservation rules as parts (FEAT-024 P8)', () => {
     name: 'Terras',
     onlineBookable: true,
     overbookPct: 0,
+    bookingMode: 'instant' as const,
     priority: 1,
     sortOrder: 1,
     archived: false,

@@ -661,8 +661,16 @@ test.describe('touch scrolling', () => {
     const common = { locationId: LOC, onlineBookable: true, priority: 1, archived: false, version: 1 };
     const stamps = { createdAt: at, updatedAt: at, archivedAt: null };
     const zones = [
-      { ...common, ...stamps, id: ZONE_SERRE, name: 'Serre', overbookPct: 0, sortOrder: 1 },
-      { ...common, ...stamps, id: ORG, name: 'Terras', overbookPct: 0, sortOrder: 2 },
+      {
+        ...common,
+        ...stamps,
+        id: ZONE_SERRE,
+        name: 'Serre',
+        overbookPct: 0,
+        bookingMode: 'instant' as const,
+        sortOrder: 1,
+      },
+      { ...common, ...stamps, id: ORG, name: 'Terras', overbookPct: 0, bookingMode: 'instant' as const, sortOrder: 2 },
     ];
     const tables = Array.from({ length: 12 }, (_, i) => ({
       ...common,

@@ -6715,6 +6715,8 @@ export interface components {
             priority: number;
             overbookPct: number;
             sortOrder: number;
+            /** @enum {string} */
+            bookingMode: "instant" | "request";
             archived: boolean;
             version: number;
             /** Format: date-time */
@@ -6734,6 +6736,8 @@ export interface components {
                 priority: number;
                 overbookPct: number;
                 sortOrder: number;
+                /** @enum {string} */
+                bookingMode: "instant" | "request";
                 archived: boolean;
                 version: number;
                 /** Format: date-time */
@@ -6748,12 +6752,16 @@ export interface components {
             onlineBookable?: boolean;
             priority?: number;
             sortOrder?: number;
+            /** @enum {string} */
+            bookingMode?: "instant" | "request";
         };
         UpdateZoneRequest: {
             name: string;
             onlineBookable?: boolean;
             priority?: number;
             sortOrder?: number;
+            /** @enum {string} */
+            bookingMode?: "instant" | "request";
             archived: boolean;
             version: number;
         };
@@ -7063,6 +7071,8 @@ export interface components {
                 priority: number;
                 overbookPct: number;
                 sortOrder: number;
+                /** @enum {string} */
+                bookingMode: "instant" | "request";
                 archived: boolean;
                 version: number;
                 /** Format: date-time */
