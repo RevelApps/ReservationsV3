@@ -91,11 +91,12 @@ export const OverridableCode = z.enum([
   'type-day',
   'type-time',
   'type-zone',
+  'service-zone',
 ]);
 export type OverridableCode = z.infer<typeof OverridableCode>;
 
 export const OverrideRequest = z.strictObject({
-  codes: z.array(OverridableCode).min(1).max(6),
+  codes: z.array(OverridableCode).min(1).max(7),
   reason: z.string().trim().min(3).max(500),
 });
 

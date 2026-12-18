@@ -11,6 +11,7 @@ import { dbmate, startTestDatabase, withServerLock, type TestDatabase } from '..
 const MIGRATIONS = readdirSync(resolve(__dirname, '../../../../db/migrations')).filter((f) => f.endsWith('.sql'));
 const HIDE_PHONE = '20270103000000_location_hide_phone.sql';
 const OPENING_HOURS = '20270103010000_location_opening_hours.sql';
+const SERVICE_ZONE = '20270103020000_service_zone.sql';
 /** How many migrations to step back so that `name` is the last one undone. */
 const stepsTo = (name: string) => MIGRATIONS.filter((f) => f >= name).length;
 const back = (url: string, steps: number) => {
@@ -100,5 +101,45 @@ describe('DR-191 migrations', () => {
       dbmate(db.migrationUrl, 'up');
     });
     expect(await columns('location_opening_hours')).toContain('closes_next_day');
+  }, 120_000);
+
+  it('(A) service zones: a link is kept while its zone is archived; down drops the links, the zone and service stay', async () => {
+    expect(MIGRATIONS).toContain(SERVICE_ZONE);
+    const organisation = (
+      await client.query<{ id: string }>('SELECT organisation_id AS id FROM location WHERE id = $1', [location])
+    ).rows[0]!.id;
+    const zone = (
+      await client.query<{ id: string }>(
+        `INSERT INTO zone (organisation_id, location_id, name) VALUES ($1, $2, 'Serre') RETURNING id`,
+        [organisation, location],
+      )
+    ).rows[0]!.id;
+    const service = (
+      await client.query<{ id: string }>(
+        `INSERT INTO service (organisation_id, location_id, weekday, name, start_time, end_time)
+         VALUES ($1, $2, 3, 'Diner', '17:00', '22:00') RETURNING id`,
+        [organisation, location],
+      )
+    ).rows[0]!.id;
+    await client.query(
+      'INSERT INTO service_zone (organisation_id, location_id, service_id, zone_id) VALUES ($1, $2, $3, $4)',
+      [organisation, location, service, zone],
+    );
+    await client.query('UPDATE zone SET archived_at = now() WHERE id = $1', [zone]);
+    // A zone is archived, never deleted: the link holds it.
+    await expect(client.query('DELETE FROM zone WHERE id = $1', [zone])).rejects.toThrow(/service_zone/);
+    await withServerLock(async () => {
+      back(db.migrationUrl, stepsTo(SERVICE_ZONE));
+    });
+    expect(await columns('service_zone')).toEqual([]);
+    const kept = await client.query<{ n: number }>(
+      'SELECT (SELECT count(*) FROM zone WHERE id = $1) + (SELECT count(*) FROM service WHERE id = $2) AS n',
+      [zone, service],
+    );
+    expect(Number(kept.rows[0]!.n)).toBe(2);
+    await withServerLock(async () => {
+      dbmate(db.migrationUrl, 'up');
+    });
+    expect(await columns('service_zone')).toContain('zone_id');
   }, 120_000);
 });

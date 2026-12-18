@@ -6321,6 +6321,14 @@
           "active": {
             "type": "boolean"
           },
+          "zoneIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
           "archived": {
             "type": "boolean"
           },
@@ -6364,6 +6372,7 @@
           "capacity",
           "sortOrder",
           "active",
+          "zoneIds",
           "archived",
           "version",
           "createdAt",
@@ -6582,6 +6591,14 @@
                 "active": {
                   "type": "boolean"
                 },
+                "zoneIds": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  }
+                },
                 "archived": {
                   "type": "boolean"
                 },
@@ -6625,6 +6642,7 @@
                 "capacity",
                 "sortOrder",
                 "active",
+                "zoneIds",
                 "archived",
                 "version",
                 "createdAt",
@@ -6829,6 +6847,15 @@
           },
           "active": {
             "type": "boolean"
+          },
+          "zoneIds": {
+            "maxItems": 100,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
           }
         },
         "required": [
@@ -7028,6 +7055,15 @@
           },
           "active": {
             "type": "boolean"
+          },
+          "zoneIds": {
+            "maxItems": 100,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
           },
           "archived": {
             "type": "boolean"
@@ -13540,7 +13576,8 @@
                 "service-cap",
                 "type-day",
                 "type-time",
-                "type-zone"
+                "type-zone",
+                "service-zone"
               ]
             }
           },
@@ -13936,7 +13973,7 @@
             "properties": {
               "codes": {
                 "minItems": 1,
-                "maxItems": 6,
+                "maxItems": 7,
                 "type": "array",
                 "items": {
                   "type": "string",
@@ -13946,7 +13983,8 @@
                     "service-cap",
                     "type-day",
                     "type-time",
-                    "type-zone"
+                    "type-zone",
+                    "service-zone"
                   ]
                 }
               },
@@ -14416,7 +14454,7 @@
                 "properties": {
                   "codes": {
                     "minItems": 1,
-                    "maxItems": 6,
+                    "maxItems": 7,
                     "type": "array",
                     "items": {
                       "type": "string",
@@ -14426,7 +14464,8 @@
                         "service-cap",
                         "type-day",
                         "type-time",
-                        "type-zone"
+                        "type-zone",
+                        "service-zone"
                       ]
                     }
                   },
@@ -16917,7 +16956,7 @@
             "properties": {
               "codes": {
                 "minItems": 1,
-                "maxItems": 6,
+                "maxItems": 7,
                 "type": "array",
                 "items": {
                   "type": "string",
@@ -16927,7 +16966,8 @@
                     "service-cap",
                     "type-day",
                     "type-time",
-                    "type-zone"
+                    "type-zone",
+                    "service-zone"
                   ]
                 }
               },
@@ -20452,7 +20492,7 @@
             "properties": {
               "codes": {
                 "minItems": 1,
-                "maxItems": 6,
+                "maxItems": 7,
                 "type": "array",
                 "items": {
                   "type": "string",
@@ -20462,7 +20502,8 @@
                     "service-cap",
                     "type-day",
                     "type-time",
-                    "type-zone"
+                    "type-zone",
+                    "service-zone"
                   ]
                 }
               },
@@ -20569,7 +20610,7 @@
             "properties": {
               "codes": {
                 "minItems": 1,
-                "maxItems": 6,
+                "maxItems": 7,
                 "type": "array",
                 "items": {
                   "type": "string",
@@ -20579,7 +20620,8 @@
                     "service-cap",
                     "type-day",
                     "type-time",
-                    "type-zone"
+                    "type-zone",
+                    "service-zone"
                   ]
                 }
               },
@@ -21081,7 +21123,7 @@
             "properties": {
               "codes": {
                 "minItems": 1,
-                "maxItems": 6,
+                "maxItems": 7,
                 "type": "array",
                 "items": {
                   "type": "string",
@@ -21091,7 +21133,8 @@
                     "service-cap",
                     "type-day",
                     "type-time",
-                    "type-zone"
+                    "type-zone",
+                    "service-zone"
                   ]
                 }
               },

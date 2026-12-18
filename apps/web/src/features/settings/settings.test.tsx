@@ -514,6 +514,7 @@ describe('opening hours, closing days and bookability (FEAT-024 P8)', () => {
     capacity: { mode: 'inherit' },
     sortOrder: 0,
     active: true,
+    zoneIds: [] as string[],
     archived: false,
     archivedAt: null,
     version: 1,
@@ -598,6 +599,41 @@ describe('opening hours, closing days and bookability (FEAT-024 P8)', () => {
       endTime: '22:00',
     });
     expect(await screen.findByText('Diner gekopieerd naar donderdag.')).toBeInTheDocument();
+  });
+
+  it('the zones of a service: none ticked is every zone; ticking one saves it (DR-191 (A))', async () => {
+    const zoneOf = (id: string, name: string, sortOrder: number) => ({
+      ...stamps,
+      id,
+      locationId: LOC_A,
+      name,
+      onlineBookable: true,
+      overbookPct: 0,
+      priority: 1,
+      sortOrder,
+      archived: false,
+      archivedAt: null,
+      version: 1,
+    });
+    const binnen = zoneOf(sid(81), 'Binnen', 0);
+    const terras = zoneOf(sid(80), 'Terras', 1);
+    const api = setup({
+      [`GET ${BASE}/services`]: () => ok({ items: week }),
+      [`GET ${BASE}/zones`]: () => ok({ items: [binnen, terras] }),
+      [`PUT ${BASE}/services/${sid(2)}`]: (body) => ok({ ...week[1], ...(body as object), version: 2 }),
+    });
+    renderApp(`/l/${LOC_A}/settings/hours`);
+    fireEvent.click(await screen.findByRole('button', { name: 'Lunch · 12:00–14:30' }));
+    const dialog = await screen.findByRole('dialog');
+    const zones = within(dialog).getByTestId('service-zones');
+    expect(within(zones).getByText('Deze dienst gebruikt alle zones.')).toBeInTheDocument();
+    fireEvent.click(await within(zones).findByRole('checkbox', { name: /Terras/ }));
+    await waitFor(() => expect(api.count(`PUT ${BASE}/services/${sid(2)}`)).toBe(1));
+    expect(api.calls.find((c) => c.key === `PUT ${BASE}/services/${sid(2)}`)!.body).toMatchObject({
+      zoneIds: [terras.id],
+      version: 1,
+    });
+    expect(await within(zones).findByText(/alleen de aangevinkte zones \(1\)/)).toBeInTheDocument();
   });
 
   it('refuses a time that is not hh:mm instead of correcting it', async () => {

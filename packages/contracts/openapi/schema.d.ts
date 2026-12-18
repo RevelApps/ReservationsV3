@@ -6260,6 +6260,7 @@ export interface components {
             };
             sortOrder: number;
             active: boolean;
+            zoneIds: string[];
             archived: boolean;
             version: number;
             /** Format: date-time */
@@ -6318,6 +6319,7 @@ export interface components {
                 };
                 sortOrder: number;
                 active: boolean;
+                zoneIds: string[];
                 archived: boolean;
                 version: number;
                 /** Format: date-time */
@@ -6371,6 +6373,7 @@ export interface components {
             };
             sortOrder?: number;
             active?: boolean;
+            zoneIds?: string[];
         };
         UpdateServiceRequest: {
             weekday: number;
@@ -6416,6 +6419,7 @@ export interface components {
             };
             sortOrder?: number;
             active: boolean;
+            zoneIds?: string[];
             archived: boolean;
             version: number;
         };
@@ -7659,7 +7663,7 @@ export interface components {
                 updatedAt: string;
                 cancelledAt: string | null;
             };
-            overridden: ("outside-service" | "arrival-cap" | "service-cap" | "type-day" | "type-time" | "type-zone")[];
+            overridden: ("outside-service" | "arrival-cap" | "service-cap" | "type-day" | "type-time" | "type-zone" | "service-zone")[];
             /** @enum {string} */
             guestLink?: "given" | "matched" | "created" | "unlinked" | "none";
         };
@@ -7730,7 +7734,7 @@ export interface components {
                 currency: string;
             };
             override?: {
-                codes: ("outside-service" | "arrival-cap" | "service-cap" | "type-day" | "type-time" | "type-zone")[];
+                codes: ("outside-service" | "arrival-cap" | "service-cap" | "type-day" | "type-time" | "type-zone" | "service-zone")[];
                 reason: string;
             };
             invoiceDetails?: {
@@ -7801,7 +7805,7 @@ export interface components {
                     currency: string;
                 };
                 override?: {
-                    codes: ("outside-service" | "arrival-cap" | "service-cap" | "type-day" | "type-time" | "type-zone")[];
+                    codes: ("outside-service" | "arrival-cap" | "service-cap" | "type-day" | "type-time" | "type-zone" | "service-zone")[];
                     reason: string;
                 };
                 invoiceDetails?: {
@@ -8206,7 +8210,7 @@ export interface components {
                 id: string;
             };
             override?: {
-                codes: ("outside-service" | "arrival-cap" | "service-cap" | "type-day" | "type-time" | "type-zone")[];
+                codes: ("outside-service" | "arrival-cap" | "service-cap" | "type-day" | "type-time" | "type-zone" | "service-zone")[];
                 reason: string;
             };
         };
@@ -8890,7 +8894,7 @@ export interface components {
             answer: "accepted" | "declined" | "expired";
             version?: number;
             override?: {
-                codes: ("outside-service" | "arrival-cap" | "service-cap" | "type-day" | "type-time" | "type-zone")[];
+                codes: ("outside-service" | "arrival-cap" | "service-cap" | "type-day" | "type-time" | "type-zone" | "service-zone")[];
                 reason: string;
             };
         };
@@ -8916,7 +8920,7 @@ export interface components {
                 id: string;
             };
             override?: {
-                codes: ("outside-service" | "arrival-cap" | "service-cap" | "type-day" | "type-time" | "type-zone")[];
+                codes: ("outside-service" | "arrival-cap" | "service-cap" | "type-day" | "type-time" | "type-zone" | "service-zone")[];
                 reason: string;
             };
         };
@@ -9033,7 +9037,7 @@ export interface components {
             language?: "nl" | "en" | "de" | "fr";
             note?: string;
             override?: {
-                codes: ("outside-service" | "arrival-cap" | "service-cap" | "type-day" | "type-time" | "type-zone")[];
+                codes: ("outside-service" | "arrival-cap" | "service-cap" | "type-day" | "type-time" | "type-zone" | "service-zone")[];
                 reason: string;
             };
         };

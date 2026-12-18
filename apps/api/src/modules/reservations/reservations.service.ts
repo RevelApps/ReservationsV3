@@ -783,6 +783,8 @@ export class ReservationsService extends ScopedRepository {
             channel: 'counter',
             durationMinutes: input.durationMinutes,
             seatId: input.seatId!,
+            // DR-191 (A): an imported booking keeps the table it names, whatever the service's zones.
+            serviceZones: false,
           },
           { overrides: [...IMPORT_WAIVED] },
         );
@@ -1317,6 +1319,8 @@ export class ReservationsService extends ScopedRepository {
       // FEAT-020: the type after the change; its rules apply to what the change moves (CapacityRequest.typeRules).
       reservationTypeId: patch.reservationTypeId !== undefined ? patch.reservationTypeId : current.reservationTypeId,
       typeRules: { days: typeChanges || moves, zones: typeChanges || this.seatChange(current, patch) },
+      // DR-191 (A): the service's zones apply when the change moves the seat, the zone or the arrival.
+      serviceZones: guest || moves || this.seatChange(current, patch),
       partySize: patch.partySize ?? current.partySize,
       durationMinutes: patch.durationMinutes ?? (patch.partySize === undefined ? current.durationMinutes : undefined),
       channel: current.channel,
@@ -1633,6 +1637,8 @@ export class ReservationsService extends ScopedRepository {
           durationMinutes: current.durationMinutes,
           channel: current.channel,
           ...seat,
+          // DR-191 (A): the service's zones judge a seat or zone named now, never the booking's own place.
+          serviceZones: choice.seatId !== undefined || choice.zoneId !== undefined,
         },
         { reservationId: id, overrides: choice.override?.codes },
       );

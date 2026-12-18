@@ -132,6 +132,18 @@ export interface Candidate {
   groupRequest?: boolean;
   /** FEAT-020: the rules of the reservation's type; without it the type has no effect. */
   typeRule?: TypeRule;
+  /**
+   * DR-191 (A): false skips the zones of the arrival's service — a change that
+   * moves neither the seat, the zone nor the arrival, so a link changed later
+   * never blocks an unrelated edit (PRODUCT-DECISIONS § 6). Applied by default.
+   */
+  serviceZones?: boolean;
+  /**
+   * DR-191 (A): the zone the reservation already sits in (the optimizer). The
+   * service's zone rule never pushes a booking out of it: a link changed later
+   * never moves an existing booking silently.
+   */
+  keepZoneId?: string;
 }
 
 // ---- output ----
@@ -151,7 +163,9 @@ export type SeatReason =
   | 'occupied'
   | 'zone-cap'
   /** FEAT-020: the reservation's type may not sit in this zone (overridable, DR-139). */
-  | 'type-zone';
+  | 'type-zone'
+  /** DR-191 (A): the arrival's service does not seat guests in this zone (overridable). */
+  | 'service-zone';
 
 /** Valid, but worth knowing; suggestions skip `excluded` seats (DR-58). */
 export type SeatWarning = 'below-minimum' | 'excluded';
@@ -284,7 +298,8 @@ export function validateSeat(world: World, candidate: Candidate, seatId: string)
 }
 
 /** Why a zone cannot carry a booking without a table. */
-export type ZoneReason = 'unknown-zone' | 'zone-archived' | 'not-online' | 'no-fitting-seat' | 'zone-cap' | 'type-zone';
+export type ZoneReason =
+  'unknown-zone' | 'zone-archived' | 'not-online' | 'no-fitting-seat' | 'zone-cap' | 'type-zone' | 'service-zone';
 
 export interface ZoneVerdict {
   ok: boolean;
@@ -313,6 +328,7 @@ export function validateZone(world: World, candidate: Candidate, zoneId: string)
   const reasons: ZoneReason[] = [];
   if (zone.archived) reasons.push('zone-archived');
   if (typeForbidsZone(context, zoneId)) reasons.push('type-zone');
+  if (serviceForbidsZone(context, zoneId)) reasons.push('service-zone');
   const online = candidate.channel === 'online';
   if (online && !zone.onlineBookable) reasons.push('not-online');
   const fits = context.seats.some((seat) => {
@@ -339,6 +355,8 @@ interface Context {
   combinations: Map<string, EngineCombination>;
   candidateReasons: CandidateReason[];
   overridden: OverridableCode[];
+  /** DR-191 (A): the zones of the arrival's service; empty = every zone. */
+  serviceZoneIds: string[];
   from: Date;
   to: Date;
   /** Tables held by other bookings in a way that collides with the candidate (turn time included). */
@@ -448,6 +466,7 @@ function prepare(world: World, candidate: Candidate): Context {
     combinations: plan.combinations,
     candidateReasons,
     overridden,
+    serviceZoneIds: serviceZonesOf(world, candidate),
     from,
     to,
     taken: takenTables(world, candidate, from, to),
@@ -485,6 +504,8 @@ function judge(context: Context, seat: Seat): { reasons: SeatReason[]; warnings:
   if (zone.archived) reasons.push('zone-archived');
   // FEAT-020: a zone the reservation's type may not sit in (overridable, DR-139).
   if (typeForbidsZone(context, seat.zoneId)) reasons.push('type-zone');
+  // DR-191 (A): a zone the arrival's service does not seat guests in (overridable).
+  if (serviceForbidsZone(context, seat.zoneId)) reasons.push('service-zone');
   // Online bookable: the seat, its zone and, for a combination, every member (prototype `seatOnline`).
   if (candidate.channel === 'online') {
     const online =
@@ -547,11 +568,38 @@ function typeForbidsZone(context: Context, zoneId: string): boolean {
   return !(context.candidate.overrides ?? []).includes('type-zone');
 }
 
-/** The overridden codes of a check of one seat or zone: the zone rule counts when it was waived for that zone. */
+/**
+ * DR-191 (A): the zones of the service the arrival belongs to — the same
+ * classification the capacity check records (`serviceAt` without a channel:
+ * when two services overlap, the one with priority). Empty = every zone, also
+ * outside every service and when the candidate skips the rule.
+ */
+function serviceZonesOf(world: World, candidate: Candidate): string[] {
+  if (candidate.serviceZones === false) return [];
+  return serviceAt(candidate.date, candidate.time, world.services, world.exceptions)?.day.service.zoneIds ?? [];
+}
+
+/** May the service seat guests in this zone? No zones linked = every zone. */
+export function serviceAllowsZone(serviceZoneIds: readonly string[], zoneId: string): boolean {
+  return serviceZoneIds.length === 0 || serviceZoneIds.includes(zoneId);
+}
+
+/** The service's zone rule refuses the zone, and no override waives it. */
+function serviceForbidsZone(context: Context, zoneId: string): boolean {
+  if (serviceAllowsZone(context.serviceZoneIds, zoneId) || context.candidate.keepZoneId === zoneId) return false;
+  return !(context.candidate.overrides ?? []).includes('service-zone');
+}
+
+/** The overridden codes of a check of one seat or zone: a zone rule counts when it was waived for that zone. */
 function withZoneWaiver(context: Context, zoneId: string): OverridableCode[] {
-  const waived =
-    !typeAllowsZone(context.candidate.typeRule, zoneId) && (context.candidate.overrides ?? []).includes('type-zone');
-  return waived ? [...context.overridden, 'type-zone'] : context.overridden;
+  const overrides = context.candidate.overrides ?? [];
+  const waived: OverridableCode[] = [...context.overridden];
+  if (!typeAllowsZone(context.candidate.typeRule, zoneId) && overrides.includes('type-zone')) waived.push('type-zone');
+  const serviceAllows = serviceAllowsZone(context.serviceZoneIds, zoneId) || context.candidate.keepZoneId === zoneId;
+  if (!serviceAllows && overrides.includes('service-zone')) {
+    waived.push('service-zone');
+  }
+  return waived;
 }
 
 /** Refuse input that contradicts itself instead of guessing (acceptance 4). */

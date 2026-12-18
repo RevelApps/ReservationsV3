@@ -185,6 +185,11 @@ shown to guests, several blocks a day, a block may run past midnight. Display
 only: availability never reads them; closing days stay in `service_exception`.
 The application replaces a location's blocks at once and refuses overlaps.
 
+*DR-191 (A):* `service_zone` (`organisation_id`, `location_id`, `service_id`,
+`zone_id`; key `(service_id, zone_id)`) — the zones a service may seat guests
+in; no rows = every zone. The constraint engine applies it (overridable as
+`service-zone`); a zone is archived, never deleted, so its links stay.
+
 ### User
 Purpose: a person (staff, HQ, Guestit Admin). Global, not tenant-bound.
 Fields: `id`, `email` (citext, unique), `email_verified_at`, `name`, `locale`

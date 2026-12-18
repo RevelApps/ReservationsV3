@@ -25,6 +25,8 @@ export interface WeekService {
   /** false = temporarily closed on every channel; still classifies. */
   active: boolean;
   archived: boolean;
+  /** DR-191 (A): the zones the service may seat guests in; absent or empty = every zone. */
+  zoneIds?: string[];
 }
 
 export interface DateException {

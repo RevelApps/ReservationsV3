@@ -54,6 +54,12 @@ export interface CapacityRequest {
    * (PRODUCT-DECISIONS § 6).
    */
   typeRules?: { days: boolean; zones: boolean };
+  /**
+   * DR-191 (A): false skips the zones of the arrival's service. A change applies
+   * them only when it moves the seat, the zone or the arrival, like the type's
+   * zone rule. Applied by default.
+   */
+  serviceZones?: boolean;
 }
 
 export interface Override {
@@ -308,6 +314,7 @@ export class CapacityService extends ScopedRepository {
       overrides: extra.overrides,
       reservationId: extra.reservationId,
       groupRequest: extra.groupRequest,
+      ...(request.serviceZones === false ? { serviceZones: false } : {}),
       ...(typeRule
         ? { typeRule: { zoneIds: applies.zones ? typeRule.zoneIds : [], days: applies.days ? typeRule.days : [] } }
         : {}),

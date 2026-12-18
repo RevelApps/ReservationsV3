@@ -2009,6 +2009,13 @@ export interface ServiceExceptionShift {
   start_time: string | null;
 }
 
+export interface ServiceZone {
+  location_id: string;
+  organisation_id: string;
+  service_id: string;
+  zone_id: string;
+}
+
 export interface Session {
   absolute_expires_at: Timestamp;
   active_location_id: string | null;
@@ -2425,6 +2432,7 @@ export interface DB {
   service_channel_policy: ServiceChannelPolicy;
   service_exception: ServiceException;
   service_exception_shift: ServiceExceptionShift;
+  service_zone: ServiceZone;
   session: Session;
   sms_usage_ledger: SmsUsageLedger;
   staff_permission_override: StaffPermissionOverride;

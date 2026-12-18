@@ -60,6 +60,11 @@ const ServiceFields = {
   sortOrder: z.int().min(0).max(10_000).optional(),
   /** false = temporarily closed on every channel (default true). */
   active: z.boolean().optional(),
+  /**
+   * DR-191 (A): the zones this service may seat guests in; empty = every zone.
+   * On update, leaving it out keeps the stored set.
+   */
+  zoneIds: z.array(z.uuid()).max(100).optional(),
 };
 
 export const CreateServiceRequest = z.strictObject(ServiceFields);
@@ -87,6 +92,8 @@ export const Service = z.object({
   capacity: ServiceCapacity,
   sortOrder: z.int(),
   active: z.boolean(),
+  /** DR-191 (A): the zones this service may seat guests in, sorted; empty = every zone. */
+  zoneIds: z.array(z.uuid()),
   archived: z.boolean(),
   version: z.int(),
   createdAt: Instant,

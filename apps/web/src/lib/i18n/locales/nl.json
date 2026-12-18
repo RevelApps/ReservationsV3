@@ -631,7 +631,8 @@
         "experienceDecision/required": "Kies bij de Booking Experience of de beloning blijft of vervalt.",
         "type-day": "Dit reserveringstype is op deze dag niet te reserveren.",
         "type-time": "Dit reserveringstype is op dit tijdstip niet te reserveren.",
-        "type-zone": "Dit reserveringstype is in deze zone niet te reserveren."
+        "type-zone": "Dit reserveringstype is in deze zone niet te reserveren.",
+        "service-zone": "Deze dienst plaatst geen gasten in deze zone."
       },
       "errors": {
         "STALE_VERSION": "Iemand anders heeft deze reservering intussen gewijzigd. De gegevens zijn ververst; controleer ze en probeer het opnieuw.",
@@ -3343,7 +3344,12 @@
       "cSec3": "3. Notitie",
       "cSec3Sub": "Alleen voor je team zichtbaar.",
       "closureRemoved": "Sluitingsdag verwijderd.",
-      "closureFoot": "Sluiting"
+      "closureFoot": "Sluiting",
+      "zones": "Zones",
+      "zonesSub": "Vink de zones aan waar gasten van deze dienst mogen zitten. Niets aangevinkt: alle zones. Een wijziging verplaatst nooit een bestaande reservering.",
+      "zoneArchived": "gearchiveerd",
+      "zonesAll": "Deze dienst gebruikt alle zones.",
+      "zonesSome": "Deze dienst gebruikt alleen de aangevinkte zones ({count}); het team kan een gast met een uitzondering toch elders plaatsen."
     },
     "avail2": {
       "title": "Boekbaarheid",

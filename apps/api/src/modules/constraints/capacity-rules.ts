@@ -57,8 +57,9 @@ export interface CapacityInput {
 /**
  * The codes staff may override with `reservation.overbook` and a reason
  * (CAP-007); since FEAT-020 also the reservation type's day, time and zone
- * rules (register DR-139) — the type's zone rule is the only zone limit that
- * can be overridden; zone capacity and table limits never.
+ * rules (register DR-139) and, since DR-191 (A), the service's zones — the
+ * zone rules of the type and the service are the only zone limits that can
+ * be overridden; zone capacity and table limits never.
  */
 export const OVERRIDABLE = [
   'outside-service',
@@ -67,6 +68,7 @@ export const OVERRIDABLE = [
   'type-day',
   'type-time',
   'type-zone',
+  'service-zone',
 ] as const;
 export type OverridableCode = (typeof OVERRIDABLE)[number];
 

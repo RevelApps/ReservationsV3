@@ -631,7 +631,8 @@
         "experienceDecision/required": "Choisissez pour la Booking Experience si la récompense est maintenue ou supprimée.",
         "type-day": "Ce type de réservation n’est pas proposé ce jour-là.",
         "type-time": "Ce type de réservation n’est pas proposé à cette heure.",
-        "type-zone": "Ce type de réservation n’est pas réservable dans cette zone."
+        "type-zone": "Ce type de réservation n’est pas réservable dans cette zone.",
+        "service-zone": "Ce service ne place pas de clients dans cette zone."
       },
       "errors": {
         "STALE_VERSION": "Quelqu'un d'autre a modifié cette réservation entre-temps. Les données ont été actualisées ; vérifiez-les et réessayez.",
@@ -3343,7 +3344,12 @@
       "cSec3": "3. Note",
       "cSec3Sub": "Visible uniquement par votre équipe.",
       "closureRemoved": "Jour de fermeture supprimé.",
-      "closureFoot": "Fermeture"
+      "closureFoot": "Fermeture",
+      "zones": "Zones",
+      "zonesSub": "Cochez les zones où les clients de ce service peuvent être placés. Rien de coché : toutes les zones. Une modification ne déplace jamais une réservation existante.",
+      "zoneArchived": "archivée",
+      "zonesAll": "Ce service utilise toutes les zones.",
+      "zonesSome": "Ce service n'utilise que les zones cochées ({count}) ; l'équipe peut quand même placer un client ailleurs avec une dérogation."
     },
     "avail2": {
       "title": "Disponibilité",

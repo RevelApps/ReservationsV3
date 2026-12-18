@@ -631,7 +631,8 @@
         "experienceDecision/required": "Wählen Sie bei der Booking Experience, ob die Belohnung bleibt oder entfällt.",
         "type-day": "Dieser Reservierungstyp ist an diesem Tag nicht buchbar.",
         "type-time": "Dieser Reservierungstyp ist zu dieser Uhrzeit nicht buchbar.",
-        "type-zone": "Dieser Reservierungstyp ist in diesem Bereich nicht buchbar."
+        "type-zone": "Dieser Reservierungstyp ist in diesem Bereich nicht buchbar.",
+        "service-zone": "Dieser Service platziert keine Gäste in diesem Bereich."
       },
       "errors": {
         "STALE_VERSION": "Jemand anderes hat diese Reservierung inzwischen geändert. Die Daten wurden aktualisiert; prüfen Sie sie und versuchen Sie es erneut.",
@@ -3343,7 +3344,12 @@
       "cSec3": "3. Notiz",
       "cSec3Sub": "Nur für dein Team sichtbar.",
       "closureRemoved": "Schließtag gelöscht.",
-      "closureFoot": "Schließung"
+      "closureFoot": "Schließung",
+      "zones": "Bereiche",
+      "zonesSub": "Kreuzen Sie die Bereiche an, in denen Gäste dieses Services sitzen dürfen. Nichts angekreuzt: alle Bereiche. Eine Änderung verschiebt nie eine bestehende Reservierung.",
+      "zoneArchived": "archiviert",
+      "zonesAll": "Dieser Service nutzt alle Bereiche.",
+      "zonesSome": "Dieser Service nutzt nur die angekreuzten Bereiche ({count}); das Team kann einen Gast mit einer Ausnahme trotzdem woanders platzieren."
     },
     "avail2": {
       "title": "Buchbarkeit",

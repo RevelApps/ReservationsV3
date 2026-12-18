@@ -631,7 +631,8 @@
         "experienceDecision/required": "Choose at the Booking Experience whether the reward stays or is dropped.",
         "type-day": "This reservation type is not offered on this day.",
         "type-time": "This reservation type is not offered at this time.",
-        "type-zone": "This reservation type cannot be booked in this zone."
+        "type-zone": "This reservation type cannot be booked in this zone.",
+        "service-zone": "This service does not seat guests in this zone."
       },
       "errors": {
         "STALE_VERSION": "Someone else changed this reservation in the meantime. The data has been refreshed; check it and try again.",
@@ -3343,7 +3344,12 @@
       "cSec3": "3. Note",
       "cSec3Sub": "Visible to your team only.",
       "closureRemoved": "Closing day deleted.",
-      "closureFoot": "Closure"
+      "closureFoot": "Closure",
+      "zones": "Zones",
+      "zonesSub": "Tick the zones guests of this service may be seated in. Nothing ticked: every zone. Changing this never moves an existing reservation.",
+      "zoneArchived": "archived",
+      "zonesAll": "Every zone is used for this service.",
+      "zonesSome": "Only the ticked zones ({count}) are used for this service; staff can still seat a guest elsewhere with an override."
     },
     "avail2": {
       "title": "Bookability",
