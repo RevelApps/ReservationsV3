@@ -1745,6 +1745,10 @@ export interface Reservation {
   start_at: Timestamp;
   tags: Generated<string[]>;
   time_zone: string;
+  /**
+   * DR-191 (NM): created by staff with notifyGuest=false; no confirmation or reminder was planned at creation.
+   */
+  transferred: Generated<boolean>;
   updated_at: Generated<Timestamp>;
   version: Generated<number>;
   /**

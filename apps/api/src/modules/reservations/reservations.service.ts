@@ -127,6 +127,11 @@ export interface CreateReservationInput extends CapacityRequest {
    * booking at a table.
    */
   seatedNow?: boolean;
+  /**
+   * DR-191 (NM): false = transferred from another system; nothing is planned
+   * for the guest at creation (no confirmation, request_received or reminder).
+   */
+  notifyGuest?: boolean;
 }
 
 /**
@@ -674,6 +679,7 @@ export class ReservationsService extends ScopedRepository {
         manage_token_hash: input.manageTokenHash ?? null,
         manage_token_expires_at: input.manageTokenHash ? plannedEnd : null,
         ...depositColumns(input.deposit ?? { status: 'none' }),
+        transferred: input.notifyGuest === false,
       })
       .returning('id')
       .executeTakeFirstOrThrow();
@@ -744,7 +750,8 @@ export class ReservationsService extends ScopedRepository {
       );
     }
     await this.recordOverride(trx, scope, actor, row.id, checked, input.override);
-    await this.notify(trx, scope, { kind: 'created', reservationId: row.id });
+    // DR-191 (NM): a transferred booking plans nothing for the guest now; the resend stays available.
+    if (input.notifyGuest !== false) await this.notify(trx, scope, { kind: 'created', reservationId: row.id });
     return { ...created, overridden: checked.overridden, guestLink };
   }
 
@@ -2381,6 +2388,8 @@ function snapshot(reservation: Reservation): Record<string, unknown> {
     channel: reservation.channel,
     source: reservation.source,
     sourceDetail: reservation.sourceDetail,
+    // DR-191 (NM): `true` in reservation.create = no confirmation sent at creation.
+    transferred: reservation.transferred,
     guestId: reservation.guestId,
     hasContact: reservation.guest !== null,
     language: reservation.language,

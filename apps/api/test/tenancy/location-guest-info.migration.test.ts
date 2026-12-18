@@ -14,6 +14,7 @@ const OPENING_HOURS = '20270103010000_location_opening_hours.sql';
 const SERVICE_ZONE = '20270103020000_service_zone.sql';
 const ZONE_BOOKING_MODE = '20270103030000_zone_booking_mode.sql';
 const TYPE_PERIOD = '20270103040000_reservation_type_period_visibility.sql';
+const TRANSFERRED = '20270103050000_reservation_transferred.sql';
 /** How many migrations to step back so that `name` is the last one undone. */
 const stepsTo = (name: string) => MIGRATIONS.filter((f) => f >= name).length;
 const back = (url: string, steps: number) => {
@@ -212,5 +213,19 @@ describe('DR-191 migrations', () => {
       [type.id],
     );
     expect(after.rows[0]).toMatchObject({ visibility: 'public', from: null });
+  }, 120_000);
+  it('(NM) reservation.transferred: false for every existing row; down drops the column', async () => {
+    expect(MIGRATIONS).toContain(TRANSFERRED);
+    expect(await columns('reservation')).toContain('transferred');
+    const { rows } = await client.query<{ n: string }>('SELECT count(*) AS n FROM reservation WHERE transferred');
+    expect(Number(rows[0]!.n)).toBe(0);
+    await withServerLock(async () => {
+      back(db.migrationUrl, stepsTo(TRANSFERRED));
+    });
+    expect(await columns('reservation')).not.toContain('transferred');
+    await withServerLock(async () => {
+      dbmate(db.migrationUrl, 'up');
+    });
+    expect(await columns('reservation')).toContain('transferred');
   }, 120_000);
 });

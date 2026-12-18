@@ -180,6 +180,7 @@ function makeReservation(b: Booking, date: string): Reservation {
     channel: b.source === 'widget' ? 'online' : 'counter',
     source: b.source ?? 'phone',
     sourceDetail: null,
+    transferred: false,
     guestId: null,
     guest: { name: b.name, email: b.email ?? null, phone: b.phone },
     language: 'nl',

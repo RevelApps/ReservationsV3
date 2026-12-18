@@ -7315,6 +7315,7 @@ export interface components {
             /** @enum {string} */
             source: "widget" | "google" | "thefork" | "phone" | "walkin" | "manual" | "import";
             sourceDetail: string | null;
+            transferred: boolean;
             guestId: string | null;
             guest: {
                 name: string;
@@ -7448,6 +7449,7 @@ export interface components {
                 /** @enum {string} */
                 source: "widget" | "google" | "thefork" | "phone" | "walkin" | "manual" | "import";
                 sourceDetail: string | null;
+                transferred: boolean;
                 guestId: string | null;
                 guest: {
                     name: string;
@@ -7582,6 +7584,7 @@ export interface components {
                 /** @enum {string} */
                 source: "widget" | "google" | "thefork" | "phone" | "walkin" | "manual" | "import";
                 sourceDetail: string | null;
+                transferred: boolean;
                 guestId: string | null;
                 guest: {
                     name: string;
@@ -7756,6 +7759,7 @@ export interface components {
                 kvkNumber?: string | null;
                 description?: string | null;
             } | null;
+            notifyGuest?: boolean;
         };
         UpdateReservationRequest: {
             requestId?: string;
@@ -7971,6 +7975,7 @@ export interface components {
                 /** @enum {string} */
                 source: "widget" | "google" | "thefork" | "phone" | "walkin" | "manual" | "import";
                 sourceDetail: string | null;
+                transferred: boolean;
                 guestId: string | null;
                 guest: {
                     name: string;
@@ -8103,6 +8108,7 @@ export interface components {
                 /** @enum {string} */
                 source: "widget" | "google" | "thefork" | "phone" | "walkin" | "manual" | "import";
                 sourceDetail: string | null;
+                transferred: boolean;
                 guestId: string | null;
                 guest: {
                     name: string;
@@ -8760,6 +8766,7 @@ export interface components {
                 /** @enum {string} */
                 source: "widget" | "google" | "thefork" | "phone" | "walkin" | "manual" | "import";
                 sourceDetail: string | null;
+                transferred: boolean;
                 guestId: string | null;
                 guest: {
                     name: string;
@@ -9335,6 +9342,7 @@ export interface components {
                 /** @enum {string} */
                 source: "widget" | "google" | "thefork" | "phone" | "walkin" | "manual" | "import";
                 sourceDetail: string | null;
+                transferred: boolean;
                 guestId: string | null;
                 guest: {
                     name: string;

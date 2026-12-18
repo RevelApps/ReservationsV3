@@ -1,5 +1,5 @@
 import type { Reservation } from '@guestit/contracts';
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { fakeApi, type Handler, LOC_A, location, me, ok, ORG, renderApp } from '../../test/harness';
 import {
@@ -118,6 +118,36 @@ describe('the quick panel (FEAT-023)', () => {
       },
     });
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Nieuwe reservering' })).toBeNull());
+  });
+
+  it('DR-191 (NM): "no e-mail (transferred)" is off by default, sends notifyGuest false when ticked, and is not remembered', async () => {
+    const created = reservation(9, {});
+    const api = setup({ [`POST ${BASE}/reservations`]: () => ok({ reservation: created, overridden: [] }) });
+    renderApp(page('&r=new'));
+    let dlg = await panel();
+    const box = () => within(dlg).getByRole('checkbox', { name: 'Geen mail sturen (overgezet)' });
+    expect(box()).not.toBeChecked();
+    fireEvent.click(box());
+    fireEvent.change(within(dlg).getByLabelText('Achternaam, verplicht'), { target: { value: 'Bakker' } });
+    fireEvent.change(within(dlg).getByLabelText('Telefoon, verplicht'), { target: { value: '06 1234 5678' } });
+    await within(dlg).findAllByText(/tafel K1/);
+    fireEvent.click(within(dlg).getByRole('button', { name: 'Opslaan' }));
+    await screen.findByText('Reservering opgeslagen.');
+    const posts = () => api.calls.filter((c) => c.key === `POST ${BASE}/reservations`);
+    expect(posts()[0]!.body).toMatchObject({ notifyGuest: false });
+
+    // A new booking starts with the box off again.
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Nieuwe reservering' })).toBeNull());
+    cleanup();
+    renderApp(page('&r=new'));
+    dlg = await panel();
+    expect(box()).not.toBeChecked();
+    fireEvent.change(within(dlg).getByLabelText('Achternaam, verplicht'), { target: { value: 'Visser' } });
+    fireEvent.change(within(dlg).getByLabelText('Telefoon, verplicht'), { target: { value: '06 1234 5679' } });
+    await within(dlg).findAllByText(/tafel K1/);
+    fireEvent.click(within(dlg).getByRole('button', { name: 'Opslaan' }));
+    await waitFor(() => expect(posts()).toHaveLength(2));
+    expect(Object.keys(posts()[1]!.body as object)).not.toContain('notifyGuest');
   });
 
   it('suggests existing guests from two letters; choosing one links the guest and shows the card', async () => {

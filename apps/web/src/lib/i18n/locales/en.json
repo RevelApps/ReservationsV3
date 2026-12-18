@@ -529,7 +529,8 @@
       "lastChanged": "Last changed — {who}",
       "notSaved": "Not saved",
       "undoChange": "Undo the change",
-      "conflict": "Someone else changed this reservation in the meantime; you now see the latest version."
+      "conflict": "Someone else changed this reservation in the meantime; you now see the latest version.",
+      "transferred": "Transferred: no confirmation sent. You can still send it with ‘Resend confirmation’."
     },
     "field": {
       "date": "Date",
@@ -742,7 +743,8 @@
       "businessInvoice": "Business invoice",
       "allOptions": "Open all options",
       "newAt": "New reservation at {time}",
-      "outsidePeriod": "outside its period"
+      "outsidePeriod": "outside its period",
+      "noMail": "Send no e-mail (transferred)"
     },
     "salutation": {
       "mr": "Mr",

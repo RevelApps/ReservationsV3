@@ -157,6 +157,13 @@ export const CreateReservationRequest = z.strictObject({
   override: OverrideRequest.optional(),
   /** Block B31 (FEAT-006): optional invoice details; a set without any value stores nothing. */
   invoiceDetails: InvoiceDetailsInput.nullable().optional(),
+  /**
+   * DR-191 (NM): `false` = a booking re-entered from another system (the guest
+   * already has its confirmation there): no confirmation, request_received or
+   * reminder is planned at creation; later changes and cancellations follow the
+   * normal rules. Default true. Staff only; the public request refuses it.
+   */
+  notifyGuest: z.boolean().optional(),
 });
 export type CreateReservationRequest = z.infer<typeof CreateReservationRequest>;
 
@@ -466,6 +473,8 @@ export const Reservation = z.object({
   channel: z.enum(['online', 'counter']),
   source: ReservationSource,
   sourceDetail: z.string().nullable(),
+  /** DR-191 (NM): created with `notifyGuest: false` (transferred): no confirmation was sent at creation. */
+  transferred: z.boolean(),
   guestId: z.uuid().nullable(),
   guest: z
     .object({

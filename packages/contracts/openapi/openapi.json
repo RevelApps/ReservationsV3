@@ -11402,6 +11402,9 @@
               "null"
             ]
           },
+          "transferred": {
+            "type": "boolean"
+          },
           "guestId": {
             "anyOf": [
               {
@@ -11968,6 +11971,7 @@
           "channel",
           "source",
           "sourceDetail",
+          "transferred",
           "guestId",
           "guest",
           "language",
@@ -12204,6 +12208,9 @@
                     "string",
                     "null"
                   ]
+                },
+                "transferred": {
+                  "type": "boolean"
                 },
                 "guestId": {
                   "anyOf": [
@@ -12771,6 +12778,7 @@
                 "channel",
                 "source",
                 "sourceDetail",
+                "transferred",
                 "guestId",
                 "guest",
                 "language",
@@ -13012,6 +13020,9 @@
                   "string",
                   "null"
                 ]
+              },
+              "transferred": {
+                "type": "boolean"
               },
               "guestId": {
                 "anyOf": [
@@ -13579,6 +13590,7 @@
               "channel",
               "source",
               "sourceDetail",
+              "transferred",
               "guestId",
               "guest",
               "language",
@@ -14141,6 +14153,9 @@
                 "type": "null"
               }
             ]
+          },
+          "notifyGuest": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -15508,6 +15523,9 @@
                   "null"
                 ]
               },
+              "transferred": {
+                "type": "boolean"
+              },
               "guestId": {
                 "anyOf": [
                   {
@@ -16074,6 +16092,7 @@
               "channel",
               "source",
               "sourceDetail",
+              "transferred",
               "guestId",
               "guest",
               "language",
@@ -16306,6 +16325,9 @@
                   "null"
                 ]
               },
+              "transferred": {
+                "type": "boolean"
+              },
               "guestId": {
                 "anyOf": [
                   {
@@ -16872,6 +16894,7 @@
               "channel",
               "source",
               "sourceDetail",
+              "transferred",
               "guestId",
               "guest",
               "language",
@@ -19709,6 +19732,9 @@
                       "null"
                     ]
                   },
+                  "transferred": {
+                    "type": "boolean"
+                  },
                   "guestId": {
                     "anyOf": [
                       {
@@ -20275,6 +20301,7 @@
                   "channel",
                   "source",
                   "sourceDetail",
+                  "transferred",
                   "guestId",
                   "guest",
                   "language",
@@ -22715,6 +22742,9 @@
                     "null"
                   ]
                 },
+                "transferred": {
+                  "type": "boolean"
+                },
                 "guestId": {
                   "anyOf": [
                     {
@@ -23281,6 +23311,7 @@
                 "channel",
                 "source",
                 "sourceDetail",
+                "transferred",
                 "guestId",
                 "guest",
                 "language",

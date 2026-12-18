@@ -529,7 +529,8 @@
       "lastChanged": "Laatst gewijzigd — {who}",
       "notSaved": "Niet opgeslagen",
       "undoChange": "Wijziging terugdraaien",
-      "conflict": "Iemand anders heeft deze reservering intussen gewijzigd; je ziet nu de nieuwste versie."
+      "conflict": "Iemand anders heeft deze reservering intussen gewijzigd; je ziet nu de nieuwste versie.",
+      "transferred": "Overgezet: geen bevestiging verstuurd. Opnieuw sturen kan met ‘Bevestiging opnieuw’."
     },
     "field": {
       "date": "Datum",
@@ -742,7 +743,8 @@
       "businessInvoice": "Zakelijke factuur",
       "allOptions": "Alle opties openen",
       "newAt": "Nieuwe reservering om {time}",
-      "outsidePeriod": "buiten de periode"
+      "outsidePeriod": "buiten de periode",
+      "noMail": "Geen mail sturen (overgezet)"
     },
     "salutation": {
       "mr": "Dhr.",

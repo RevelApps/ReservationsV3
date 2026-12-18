@@ -529,7 +529,8 @@
       "lastChanged": "Zuletzt geändert — {who}",
       "notSaved": "Nicht gespeichert",
       "undoChange": "Änderung zurücknehmen",
-      "conflict": "Jemand anderes hat diese Reservierung inzwischen geändert; Sie sehen jetzt die neueste Version."
+      "conflict": "Jemand anderes hat diese Reservierung inzwischen geändert; Sie sehen jetzt die neueste Version.",
+      "transferred": "Übernommen: keine Bestätigung gesendet. Sie können sie mit ‚Bestätigung erneut senden‘ noch senden."
     },
     "field": {
       "date": "Datum",
@@ -742,7 +743,8 @@
       "businessInvoice": "Firmenrechnung",
       "allOptions": "Alle Optionen öffnen",
       "newAt": "Neue Reservierung um {time}",
-      "outsidePeriod": "außerhalb des Zeitraums"
+      "outsidePeriod": "außerhalb des Zeitraums",
+      "noMail": "Keine E-Mail senden (übernommen)"
     },
     "salutation": {
       "mr": "Herr",

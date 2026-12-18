@@ -61,6 +61,8 @@ export interface Reservation {
   channel: 'online' | 'counter';
   source: StoredSource;
   sourceDetail: string | null;
+  /** DR-191 (NM): created without the guest confirmation (transferred from another system). */
+  transferred: boolean;
   guestId: string | null;
   /** The contact as the booker gave it (block B15). */
   guest: {
@@ -219,6 +221,7 @@ function toReservation(row: ReservationRow, locationId: string, seat: Assignment
     channel: row.channel as Reservation['channel'],
     source: row.source as StoredSource,
     sourceDetail: row.source_detail,
+    transferred: row.transferred,
     guestId: row.guest_id,
     guest:
       row.guest_name === null

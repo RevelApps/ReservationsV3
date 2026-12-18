@@ -138,6 +138,8 @@ export function QuickReservationPanel({ date, slot, seat, tap, floor, onClose, o
   /** 'auto' (the engine's best, the default), 'none' (assign later) or a seat key `table:<id>`. */
   const [table, setTable] = useState<string>(seat && seat.type !== 'zone' ? `${seat.type}:${seat.id}` : 'auto');
   const [note, setNote] = useState('');
+  // DR-191 (NM): off for every new booking; never remembered.
+  const [transferred, setTransferred] = useState(false);
   const [files, setFiles] = useState<File[]>([]);
   const [business, setBusiness] = useState(false);
   const [invoice, setInvoice] = useState<InvoiceForm>(() => invoiceFormOf(null));
@@ -315,6 +317,7 @@ export function QuickReservationPanel({ date, slot, seat, tap, floor, onClose, o
     language: guest?.language ?? locale,
     note: note.trim() || null,
     ...(typeId ? { reservationTypeId: typeId } : {}),
+    ...(transferred ? { notifyGuest: false } : {}),
     ...(business && salutation === 'company' && invoiceDetailsOf(invoice)
       ? { invoiceDetails: invoiceDetailsOf(invoice) }
       : {}),
@@ -323,6 +326,7 @@ export function QuickReservationPanel({ date, slot, seat, tap, floor, onClose, o
     mutationFn: (key: string) => api.createReservation(scope, body(), { idempotencyKey: key }),
     onSuccess: async (result) => {
       submitKey.renew();
+      setTransferred(false);
       // Files go up once the reservation exists (FEAT-005 rules on the server).
       for (const file of files) {
         try {
@@ -751,6 +755,11 @@ export function QuickReservationPanel({ date, slot, seat, tap, floor, onClose, o
           </button>
         </div>
       </details>
+      {/* DR-191 (NM): visible without opening the extra options; off for every new booking. */}
+      <label className="qp-check">
+        <input type="checkbox" checked={transferred} onChange={(e) => setTransferred(e.target.checked)} />
+        <span>{t('res.quick.noMail')}</span>
+      </label>
     </div>
   );
 }

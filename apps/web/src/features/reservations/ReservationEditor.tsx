@@ -1359,6 +1359,11 @@ export function ReservationEditor({ reservation, defaults, floor, onClose, onCre
               );
             })}
           </div>
+          {r?.transferred ? (
+            <span className="hint" data-testid="transferred">
+              {t('res.editor.transferred')}
+            </span>
+          ) : null}
           {r?.source === 'google' ? (
             <span className="hint" data-testid="origin-google">
               {originLabel(t, r)}

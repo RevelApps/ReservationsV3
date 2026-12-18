@@ -529,7 +529,8 @@
       "lastChanged": "Dernière modification — {who}",
       "notSaved": "Non enregistré",
       "undoChange": "Annuler la modification",
-      "conflict": "Quelqu'un d'autre a modifié cette réservation entre-temps ; vous voyez maintenant la dernière version."
+      "conflict": "Quelqu'un d'autre a modifié cette réservation entre-temps ; vous voyez maintenant la dernière version.",
+      "transferred": "Transférée : aucune confirmation envoyée. Vous pouvez encore l’envoyer avec « Renvoyer la confirmation »."
     },
     "field": {
       "date": "Date",
@@ -742,7 +743,8 @@
       "businessInvoice": "Facture professionnelle",
       "allOptions": "Ouvrir toutes les options",
       "newAt": "Nouvelle réservation à {time}",
-      "outsidePeriod": "hors de sa période"
+      "outsidePeriod": "hors de sa période",
+      "noMail": "N’envoyer aucun e-mail (transféré)"
     },
     "salutation": {
       "mr": "M.",

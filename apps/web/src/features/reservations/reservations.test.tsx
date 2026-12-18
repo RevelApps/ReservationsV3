@@ -109,6 +109,13 @@ describe('the day and the service (acceptances 4 and 6)', () => {
     expect(await screen.findByTestId('origin-google')).toHaveTextContent('Google · reserveringslink');
   });
 
+  it('DR-191 (NM): a transferred booking says no confirmation was sent; the resend stays offered', async () => {
+    const rows = [reservation(4, { time: '18:00', transferred: true }), reservation(5, { time: '18:30' })];
+    setup({ rows });
+    renderApp(page(`&r=${rows[0]!.id}`));
+    expect(await screen.findByTestId('transferred')).toHaveTextContent('Overgezet: geen bevestiging verstuurd.');
+  });
+
   it('a walk-in the POS reported says so; a staff walk-in stays a walk-in (block B35; DR-99 c)', async () => {
     const rows = [
       reservation(4, { time: '18:00', source: 'walkin', sourceDetail: 'pos', channel: 'counter' }),

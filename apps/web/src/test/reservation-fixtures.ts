@@ -177,6 +177,7 @@ export function reservation(n: number, overrides: Partial<Reservation> = {}): Re
     channel: 'counter',
     source: 'phone',
     sourceDetail: null,
+    transferred: false,
     guestId: null,
     guest: { name: `Gast ${n}`, email: null, phone: '+31612345678' },
     language: 'nl',

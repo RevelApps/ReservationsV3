@@ -500,7 +500,8 @@ written only by the public booking path and read as Google evidence; `pos` for
 a walk-in imported from a POS), `channel`
 (`online|counter`), `language` (`nl|en`, for messages to the guest),
 `reservation_type_id` (FEAT-003), `occasion` (free text; stays alongside types,
-decision B13), `note`, `tags`, `offer_id`, `marketing_consent`, `deposit_required`,
+decision B13), `transferred` (DR-191 NM: created by staff with `notifyGuest: false`, no
+confirmation or reminder planned at creation; default false), `note`, `tags`, `offer_id`, `marketing_consent`, `deposit_required`,
 `deposit_amount`, `deposit_currency`, `deposit_status` (`none|required|waived`;
 payment statuses arrive with online payments after launch, decision B19), `no_show_fee`,
 `manage_token_hash`, `request_id`, `version` (int, optimistic locking),
