@@ -1,5 +1,5 @@
 import type { INestApplication } from '@nestjs/common';
-import { ImportJob } from '@guestit/contracts';
+import { GuestExport, ImportJob } from '@guestit/contracts';
 import {
   createDatabase,
   type Database,
@@ -58,7 +58,8 @@ import {
 //     for e-mail only, never for an SMS campaign; a campaign under way when
 //     an import is rolled back reaches no archived profile (batch and send);
 //     an undated yes is never recorded for an email or number that opted out
-//     on another profile (a shared number), with the cause consent_opted_out.
+//     on another profile (a shared number), with the cause consent_opted_out;
+//     the data export names an opt-out through a campaign link (`unsubscribe`).
 
 let tdb: TestDatabase;
 let app: INestApplication;
@@ -578,6 +579,38 @@ describe('the import records marketing consent (DR-187)', () => {
     expect(res.body.consentHistory.map((e: { granted: boolean; source: string }) => [e.granted, e.source])).toEqual([
       [true, 'import'],
       [false, 'import_rollback'],
+    ]);
+  });
+
+  // Codex C5: ConsentHistorySource lacked `unsubscribe`, which the database accepts (the opt-out link).
+  it('the data export lists an opt-out through a campaign link with its source, within the contract', async () => {
+    const { r } = await withAnna();
+    const org = r.scope.organisationId;
+    const { rows } = await owner.query<{ id: string }>(
+      `INSERT INTO guest (organisation_id, name, email, phone)
+       VALUES ($1, 'Ugo Uit', 'ugo@example.test', '+31612345401') RETURNING id`,
+      [org],
+    );
+    const ugo = rows[0]!.id;
+    await owner.query(
+      `INSERT INTO consent_event (organisation_id, guest_id, kind, granted, source, occurred_at)
+       VALUES ($1, $2, 'marketing', true, 'staff', '2026-03-01T10:00:00Z'),
+              ($1, $2, 'marketing', false, 'unsubscribe', '2026-04-01T10:00:00Z'),
+              ($1, $2, 'marketing_sms', false, 'unsubscribe', '2026-05-01T10:00:00Z')`,
+      [org, ugo],
+    );
+    const res = await r.admin.send(
+      'post',
+      `/orgs/${org}/guests/${ugo}/export`,
+      { reason: 'Access request' },
+      { headers: idempotency() },
+    );
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    const exported = GuestExport.parse(res.body);
+    expect(exported.consentHistory.map((e) => [e.kind, e.granted, e.source])).toEqual([
+      ['marketing', true, 'staff'],
+      ['marketing', false, 'unsubscribe'],
+      ['marketing_sms', false, 'unsubscribe'],
     ]);
   });
 

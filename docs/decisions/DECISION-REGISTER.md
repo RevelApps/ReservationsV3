@@ -355,6 +355,11 @@ The row is imported with the cause `consent_opted_out` (migration
 and the commit enforces the rule. A yes with a date in the past is recorded
 with that date; if the opt-out is later, the opt-out stays the latest event.
 
+(f) **Consent history** (review 2026-12-19). The data export names every
+source the database accepts, including `unsubscribe` (the opt-out link of a
+campaign e-mail or SMS) and `import_rollback` (`ConsentHistorySource`). Staff
+still record only `ConsentSource`.
+
 Applied on `fix/import-marketing-consent-main`. The points left for after
 go-live are listed in `DEVELOPMENT-STATUS.md` ("Known points after go-live").
 

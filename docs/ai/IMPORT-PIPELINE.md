@@ -87,7 +87,9 @@ ReservationRow  { externalId, guestRef, date, time, partySize, status,
   (granted no, source `import_rollback`, the job id in its
   `guest.consent_withdrawn` audit record), per kind and only while the
   import's event is still the latest: a later opt-in or opt-out of the guest
-  or staff stays in force.
+  or staff stays in force. The data export lists these events with their
+  source, as it lists an opt-out through a campaign link (`unsubscribe`;
+  review 2026-12-19).
 - `smsConsent` and `smsConsentAt` (DR-189; Zenchef "SMS optin market") follow
   the same rules, with the **phone** as the row's own contact: a yes becomes
   one `ConsentEvent` of kind `marketing_sms` (marketing SMS; `sms` stays the

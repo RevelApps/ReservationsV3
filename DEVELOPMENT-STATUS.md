@@ -378,7 +378,6 @@ blocks the go-live.
 | Point | Where | What is needed |
 |---|---|---|
 | The guest profile reads consent across the whole merge family (`consentOf`), while the marketing audience reads only the guest itself (`locationGuests`) | `apps/api/src/modules/guests/guest-records.ts`, `packages/backend/src/marketing/audience.ts` | One rule for both, so that the profile shows the consent a campaign uses |
-| `unsubscribe` (the opt-out link) is missing from `ConsentSource` and `ConsentHistorySource`, so the profile and the data export cannot name that source | `packages/contracts/src/guests/guest.ts`, guest export | Add the value and test an export after an opt-out by link |
 | There is no DR-187 register row in the table | `docs/decisions/DECISION-REGISTER.md` | Add the row from `docs/FEAT-032-zenchef-migration`, together with DR-189 |
 
 ## Phases
