@@ -1706,6 +1706,10 @@ export interface Reservation {
    * The offer the guest booked (SET-004; block B22a); validity checked by the server at booking time.
    */
   offer_id: string | null;
+  /**
+   * Under option until this moment (ZC item 2), or null. Set and lifted by staff (reservation.modify); never cancels by itself.
+   */
+  option_until: Timestamp | null;
   organisation_id: string;
   party_size: number;
   /**

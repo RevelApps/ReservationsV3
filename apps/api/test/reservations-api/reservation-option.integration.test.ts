@@ -86,9 +86,9 @@ describe('a reservation under option (ZC item 2)', () => {
     clock.advance(new Date('2026-09-21T11:00:00.000Z').getTime() - clock.now().getTime());
     const read = Reservation.parse((await r.admin.send('get', r.path(`/reservations/${b.id}`))).body);
     expect(read).toMatchObject({ bookingStatus: 'confirmed', optionUntil: '2026-09-21T10:00:00.000Z' });
-    expect((await r.admin.send('post', r.path(`/reservations/${b.id}/cancel`), {}, { headers: idempotency() })).status).toBe(
-      200,
-    );
+    expect(
+      (await r.admin.send('post', r.path(`/reservations/${b.id}/cancel`), {}, { headers: idempotency() })).status,
+    ).toBe(200);
     const cancelled = Reservation.parse((await r.admin.send('get', r.path(`/reservations/${b.id}`))).body);
     const refused = await option(b.id, '2026-09-23T10:00:00.000Z', cancelled.version);
     expect(refused.status).toBe(409);

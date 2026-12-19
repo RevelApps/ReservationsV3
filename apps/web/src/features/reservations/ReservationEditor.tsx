@@ -33,6 +33,7 @@ import { useToast } from '../../ui/Toast';
 import { InvoiceSection, invoiceDetailsOf, type InvoiceForm, invoiceFormOf } from './InvoiceSection';
 import { BOOKING_PILL, describeProblem, guestLabel, optionUntilFor, originLabel, type Problem } from './labels';
 import { OptionPill } from './OptionPill';
+import { useNow } from './useNow';
 import { infoFacts } from './Paperclip';
 import { useFeasible } from '../assignments/queries';
 import { NotificationList } from '../notifications/NotificationList';
@@ -198,6 +199,7 @@ export function ReservationEditor({ reservation, defaults, floor, onClose, onCre
   const refresh = useRefreshReservations();
   const submitKey = useSubmitKey();
   const navigate = useNavigate();
+  const now = useNow();
   const id = useId();
   const body = useRef<HTMLDivElement>(null);
   const isNew = reservation === null;
@@ -760,10 +762,18 @@ export function ReservationEditor({ reservation, defaults, floor, onClose, onCre
         r.bookingStatus === 'request' && can('reservation.modify')
           ? { key: 'confirm', label: t('res.action.confirm'), run: () => command(confirm, 'res.done.confirmed') }
           : null,
-        live && r.visitStatus === 'expected' && can('reservation.modify') && Date.parse(r.startAt) > Date.now()
+        live && r.visitStatus === 'expected' && can('reservation.modify') && Date.parse(r.startAt) > now
           ? r.optionUntil
-            ? { key: 'optionLift', label: t('res.action.optionLift'), run: () => command(optionLift, 'res.done.optionLifted') }
-            : { key: 'optionWeek', label: t('res.action.optionWeek'), run: () => command(optionWeek, 'res.done.optionSet') }
+            ? {
+                key: 'optionLift',
+                label: t('res.action.optionLift'),
+                run: () => command(optionLift, 'res.done.optionLifted'),
+              }
+            : {
+                key: 'optionWeek',
+                label: t('res.action.optionWeek'),
+                run: () => command(optionWeek, 'res.done.optionSet'),
+              }
           : null,
         r.bookingStatus === 'confirmed' && r.visitStatus === 'expected' && can('reservation.cancel')
           ? { key: 'noShow', label: t('res.action.noShow'), run: () => command(noShow, 'res.done.noShow') }
