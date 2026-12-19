@@ -625,6 +625,10 @@ export interface Guest {
 export interface GuestLocationData {
   created_at: Generated<Timestamp>;
   guest_id: string;
+  /**
+   * How often this guest cancelled late at this location (ZC item 1). Staff only.
+   */
+  late_cancellations: Generated<number>;
   location_id: string;
   no_shows: Generated<number>;
   notes: string | null;
@@ -1006,6 +1010,10 @@ export interface LocationReservationSettings {
    * How far ahead online bookings may be made; null = from HQ (block B22a).
    */
   horizon_days: number | null;
+  /**
+   * Guests may still cancel online after cancel_hours; such a cancellation is marked reservation.cancelled_late. Off by default.
+   */
+  late_cancel_online: Generated<boolean>;
   /**
    * Minimum notice for online bookings; null = from HQ (organisation_settings; block B22a).
    */
@@ -1636,6 +1644,10 @@ export interface Reservation {
   booking_status: Generated<string>;
   business_date: Timestamp;
   cancelled_at: Timestamp | null;
+  /**
+   * The guest cancelled online after the free-cancellation deadline (late cancellation). Only on a cancelled reservation; cleared when it is restored.
+   */
+  cancelled_late: Generated<boolean>;
   channel: string;
   created_at: Generated<Timestamp>;
   deposit_amount: Numeric | null;

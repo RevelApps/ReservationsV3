@@ -5809,6 +5809,7 @@ export interface components {
                 tags: string[];
                 visits: number;
                 noShows: number;
+                lateCancellations?: number;
             }[];
             /** Format: date-time */
             lastActivityAt: string;
@@ -5935,6 +5936,7 @@ export interface components {
                     tags: string[];
                     visits: number;
                     noShows: number;
+                    lateCancellations?: number;
                 }[];
                 /** Format: date-time */
                 lastActivityAt: string;
@@ -5987,6 +5989,7 @@ export interface components {
                     tags: string[];
                     visits: number;
                     noShows: number;
+                    lateCancellations?: number;
                 }[];
                 /** Format: date-time */
                 lastActivityAt: string;
@@ -6034,6 +6037,7 @@ export interface components {
                     tags: string[];
                     visits: number;
                     noShows: number;
+                    lateCancellations?: number;
                 }[];
                 /** Format: date-time */
                 lastActivityAt: string;
@@ -6085,6 +6089,7 @@ export interface components {
                     tags: string[];
                     visits: number;
                     noShows: number;
+                    lateCancellations?: number;
                 }[];
                 /** Format: date-time */
                 lastActivityAt: string;
@@ -6132,6 +6137,7 @@ export interface components {
                     tags: string[];
                     visits: number;
                     noShows: number;
+                    lateCancellations?: number;
                 }[];
                 /** Format: date-time */
                 lastActivityAt: string;
@@ -7363,6 +7369,7 @@ export interface components {
             /** Format: date-time */
             updatedAt: string;
             cancelledAt: string | null;
+            cancelledLate?: boolean;
         };
         ReservationList: {
             items: {
@@ -7496,6 +7503,7 @@ export interface components {
                 /** Format: date-time */
                 updatedAt: string;
                 cancelledAt: string | null;
+                cancelledLate?: boolean;
             }[];
         };
         ReservationResult: {
@@ -7630,6 +7638,7 @@ export interface components {
                 /** Format: date-time */
                 updatedAt: string;
                 cancelledAt: string | null;
+                cancelledLate?: boolean;
             };
             overridden: ("outside-service" | "arrival-cap" | "service-cap" | "type-day" | "type-time" | "type-zone")[];
             /** @enum {string} */
@@ -7791,6 +7800,7 @@ export interface components {
         };
         CancelReservationRequest: {
             version?: number;
+            late?: boolean;
         };
         DeleteReservationRequest: {
             version?: number;
@@ -8019,6 +8029,7 @@ export interface components {
                 /** Format: date-time */
                 updatedAt: string;
                 cancelledAt: string | null;
+                cancelledLate?: boolean;
             };
             other: {
                 /** Format: uuid */
@@ -8151,6 +8162,7 @@ export interface components {
                 /** Format: date-time */
                 updatedAt: string;
                 cancelledAt: string | null;
+                cancelledLate?: boolean;
             };
         };
         NoShowRequest: {
@@ -8542,6 +8554,7 @@ export interface components {
             /** Format: date-time */
             cancelUntil: string;
             canCancel: boolean;
+            lateCancel?: boolean;
             canChange: boolean;
             maxPartySize: number;
         };
@@ -8794,6 +8807,7 @@ export interface components {
                 /** Format: date-time */
                 updatedAt: string;
                 cancelledAt: string | null;
+                cancelledLate?: boolean;
             } | null;
         };
         CreateWaitlistEntryRequest: {
@@ -9369,6 +9383,7 @@ export interface components {
                 /** Format: date-time */
                 updatedAt: string;
                 cancelledAt: string | null;
+                cancelledLate?: boolean;
             }[];
         };
         OptimizerDecision: {
@@ -9866,6 +9881,7 @@ export interface components {
             changeEmailEnabled: boolean;
             reviewRequestEnabled: boolean;
             reviewLink: string | null;
+            lateCancelOnline?: boolean;
             version: number;
         };
         UpdateLocationSettingsRequest: {
@@ -9909,6 +9925,7 @@ export interface components {
             changeEmailEnabled?: boolean;
             reviewRequestEnabled?: boolean;
             reviewLink?: string | null;
+            lateCancelOnline?: boolean;
             version: number;
         };
         Offer: {

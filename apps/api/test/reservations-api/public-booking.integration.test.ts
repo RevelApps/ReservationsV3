@@ -484,7 +484,11 @@ describe('guest self-service — translation of e2e_annuleren (RES-013)', () => 
     expect(err(await cancel(tokenOf(late.manageUrl))).code).toBe('CANCEL_WINDOW_CLOSED');
     await allowLate(true);
     try {
-      expect(await view(tokenOf(late.manageUrl))).toMatchObject({ canCancel: true, lateCancel: true, canChange: false });
+      expect(await view(tokenOf(late.manageUrl))).toMatchObject({
+        canCancel: true,
+        lateCancel: true,
+        canChange: false,
+      });
       // 19:00 CEST = 17:00 UTC: the visit has begun, so no cancellation online, late or not.
       expect(await view(tokenOf(begun.manageUrl))).toMatchObject({ canCancel: false, lateCancel: false });
       const res = await cancel(tokenOf(late.manageUrl));

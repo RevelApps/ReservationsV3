@@ -3700,6 +3700,11 @@
                   "type": "integer",
                   "minimum": -9007199254740991,
                   "maximum": 9007199254740991
+                },
+                "lateCancellations": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
                 }
               },
               "required": [
@@ -4464,6 +4469,11 @@
                       "type": "integer",
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991
+                    },
+                    "lateCancellations": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
                     }
                   },
                   "required": [
@@ -4761,6 +4771,11 @@
                       "type": "integer",
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991
+                    },
+                    "lateCancellations": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
                     }
                   },
                   "required": [
@@ -5033,6 +5048,11 @@
                     "noShows": {
                       "type": "integer",
                       "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "lateCancellations": {
+                      "type": "integer",
+                      "minimum": 0,
                       "maximum": 9007199254740991
                     }
                   },
@@ -5322,6 +5342,11 @@
                       "type": "integer",
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991
+                    },
+                    "lateCancellations": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
                     }
                   },
                   "required": [
@@ -5596,6 +5621,11 @@
                       "noShows": {
                         "type": "integer",
                         "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      "lateCancellations": {
+                        "type": "integer",
+                        "minimum": 0,
                         "maximum": 9007199254740991
                       }
                     },
@@ -11727,6 +11757,9 @@
                 "type": "null"
               }
             ]
+          },
+          "cancelledLate": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -12530,6 +12563,9 @@
                       "type": "null"
                     }
                   ]
+                },
+                "cancelledLate": {
+                  "type": "boolean"
                 }
               },
               "required": [
@@ -13338,6 +13374,9 @@
                     "type": "null"
                   }
                 ]
+              },
+              "cancelledLate": {
+                "type": "boolean"
               }
             },
             "required": [
@@ -14424,6 +14463,9 @@
             "type": "integer",
             "minimum": 1,
             "maximum": 9007199254740991
+          },
+          "late": {
+            "type": "boolean"
           }
         },
         "additionalProperties": false
@@ -15824,6 +15866,9 @@
                     "type": "null"
                   }
                 ]
+              },
+              "cancelledLate": {
+                "type": "boolean"
               }
             },
             "required": [
@@ -16622,6 +16667,9 @@
                     "type": "null"
                   }
                 ]
+              },
+              "cancelledLate": {
+                "type": "boolean"
               }
             },
             "required": [
@@ -18534,6 +18582,9 @@
           "canCancel": {
             "type": "boolean"
           },
+          "lateCancel": {
+            "type": "boolean"
+          },
           "canChange": {
             "type": "boolean"
           },
@@ -19934,6 +19985,9 @@
                         "type": "null"
                       }
                     ]
+                  },
+                  "cancelledLate": {
+                    "type": "boolean"
                   }
                 },
                 "required": [
@@ -22931,6 +22985,9 @@
                       "type": "null"
                     }
                   ]
+                },
+                "cancelledLate": {
+                  "type": "boolean"
                 }
               },
               "required": [
@@ -25852,6 +25909,9 @@
               }
             ]
           },
+          "lateCancelOnline": {
+            "type": "boolean"
+          },
           "version": {
             "type": "integer",
             "minimum": 0,
@@ -26174,6 +26234,9 @@
                 "type": "null"
               }
             ]
+          },
+          "lateCancelOnline": {
+            "type": "boolean"
           },
           "version": {
             "type": "integer",
