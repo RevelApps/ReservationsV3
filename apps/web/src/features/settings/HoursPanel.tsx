@@ -432,6 +432,66 @@ function TimeField({
   );
 }
 
+/**
+ * ZC item 14: the arrival times this service closes online, as "18:30, 19:00".
+ * Written on blur, sorted and without duplicates; a time that is not HH:MM is refused, not corrected.
+ */
+function ClosedTimesField({
+  value,
+  disabled,
+  onCommit,
+}: {
+  value: string[];
+  disabled?: boolean;
+  onCommit: (times: string[]) => void;
+}) {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const id = useId();
+  const shown = value.join(', ');
+  const [text, setText] = useState(shown);
+  const [seen, setSeen] = useState(shown);
+  if (seen !== shown) {
+    setSeen(shown);
+    setText(shown);
+  }
+  return (
+    <div className="field">
+      <label htmlFor={id}>{t('settings.hours2.onlineClosed')}</label>
+      <input
+        id={id}
+        type="text"
+        inputMode="numeric"
+        placeholder="19:00, 19:15"
+        value={text}
+        disabled={disabled}
+        aria-describedby={`${id}-hint`}
+        onChange={(e) => setText(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') e.currentTarget.blur();
+        }}
+        onBlur={() => {
+          const times = text.split(/[\s,;]+/).filter(Boolean);
+          if (times.some((time) => !TIME.test(time))) {
+            toast.show(t('settings.hours2.badTime'));
+            setText(shown);
+            return;
+          }
+          const next = [...new Set(times)].sort();
+          if (next.join(', ') === shown) {
+            setText(shown);
+            return;
+          }
+          onCommit(next);
+        }}
+      />
+      <p className="hint" id={`${id}-hint`}>
+        {t('settings.hours2.onlineClosedHint')}
+      </p>
+    </div>
+  );
+}
+
 function ServiceEditor({ service, readOnly, onClose }: { service: Service; readOnly: boolean; onClose: () => void }) {
   const { t } = useTranslation();
   const scope = useScope();
@@ -458,6 +518,7 @@ function ServiceEditor({ service, readOnly, onClose }: { service: Service; readO
         endTime: s.endTime,
         channels: s.channels,
         capacity: s.capacity,
+        ...(s.onlineClosedTimes?.length ? { onlineClosedTimes: s.onlineClosedTimes } : {}),
       }),
     onSuccess: async (_created, weekday) => {
       await auto.refresh();
@@ -639,6 +700,14 @@ function ServiceEditor({ service, readOnly, onClose }: { service: Service; readO
             );
           })}
           <p className="hint">{t('settings.hours2.channelExample')}</p>
+          {/* ZC item 14 (Zenchef "close a slot online"): single arrival times the booking page skips, every week. */}
+          {policy('online').mode !== 'closed' ? (
+            <ClosedTimesField
+              value={s.onlineClosedTimes ?? []}
+              disabled={readOnly}
+              onCommit={(onlineClosedTimes) => send({ onlineClosedTimes })}
+            />
+          ) : null}
         </div>
         <div className="edsec">
           <h3>{t('settings.hours2.sec3')}</h3>

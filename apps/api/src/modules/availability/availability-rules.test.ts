@@ -148,6 +148,25 @@ describe('offered arrival times (prototype aankomstMinuten)', () => {
     ]);
   });
 
+  it('leaves out the arrival times a service closes online every week; the counter keeps them (ZC item 14)', () => {
+    const dinner = service(2, '17:00', '19:00', { onlineClosedTimes: ['17:30', '18:30'] });
+    expect(arrivalTimes(D, [dinner], [], 'online', 30)).toEqual(['17:00', '18:00', '19:00']);
+    expect(arrivalTimes(D, [dinner], [], 'counter', 30)).toEqual(['17:00', '17:30', '18:00', '18:30', '19:00']);
+    // Only that service's weekday: the same service shape on another day is not touched.
+    expect(arrivalTimes('2026-09-23', [dinner], [], 'online', 30)).toEqual([]);
+    // After midnight the closed time is the wall clock of the next calendar date.
+    const late = service(2, '22:00', '01:00', { onlineClosedTimes: ['00:00'] });
+    expect(arrivalTimes('2026-09-23', [late], [], 'online', 60)).toEqual(['01:00']);
+    expect(arrivalTimes(D, [late], [], 'online', 60)).toEqual(['22:00', '23:00']);
+    // Another open service at the same time still offers it.
+    const bar = service(2, '18:00', '20:00', { id: 'bar' });
+    expect(arrivalTimes(D, [dinner, bar], [], 'online', 30)).toContain('18:30');
+    // The bookable times follow: the closed time is never offered online.
+    const closedWorld = world([], { services: [dinner] });
+    expect(times(daySlots(input({ world: closedWorld }), D))).not.toContain('17:30');
+    expect(times(daySlots(input({ world: closedWorld, channel: 'counter' }), D))).toContain('17:30');
+  });
+
   it('leaves out the times of a part-day closure (FEAT-024 P8, DR-161 s)', () => {
     const partDay: DateException = {
       id: 'p',

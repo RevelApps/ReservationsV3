@@ -25,6 +25,11 @@ export interface WeekService {
   /** false = temporarily closed on every channel; still classifies. */
   active: boolean;
   archived: boolean;
+  /**
+   * ZC item 14: arrival times (HH:MM, wall clock) the online channel does not
+   * offer in this service, every week. Availability leaves them out; absent = none.
+   */
+  onlineClosedTimes?: string[];
 }
 
 export interface DateException {

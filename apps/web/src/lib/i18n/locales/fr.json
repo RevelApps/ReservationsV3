@@ -3341,7 +3341,9 @@
       "cSec3": "3. Note",
       "cSec3Sub": "Visible uniquement par votre équipe.",
       "closureRemoved": "Jour de fermeture supprimé.",
-      "closureFoot": "Fermeture"
+      "closureFoot": "Fermeture",
+      "onlineClosed": "Heures d'arrivée fermées en ligne",
+      "onlineClosedHint": "La page de réservation ne propose pas ces heures, chaque semaine, par exemple 19:00, 19:15. Le comptoir peut toujours les réserver. Vide = aucune."
     },
     "avail2": {
       "title": "Disponibilité",
