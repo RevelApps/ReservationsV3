@@ -249,6 +249,8 @@ export function serviceAt(
     for (const day of servicesOfDay(serviceDay, services, exceptions, { includeArchived: !channel })) {
       const window = channel ? day.windows[channel] : { open: true, from: day.from, to: day.to };
       if (!window.open || window.from === null || window.to === null) continue;
+      // ZC item 14: a time the service closes online every week refuses an online booking; the counter may book it.
+      if (channel === 'online' && day.service.onlineClosedTimes?.includes(timeOf(minute))) continue;
       candidates.push({ day, from: window.from + offset, to: window.to + offset, service: day.service });
     }
   }

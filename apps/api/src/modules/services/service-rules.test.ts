@@ -391,3 +391,22 @@ describe('stay duration (SVC-007; prototype stayRule)', () => {
     expect(stayFor(tie, 5, TUE, '19:30')).toBe(100);
   });
 });
+
+describe('ZC item 14: arrival times closed online every week', () => {
+  it('refuses an online arrival at a closed time; the counter and another open service still take it', () => {
+    const diner = service({ weekday: 2, startTime: '17:00', endTime: '22:00', onlineClosedTimes: ['19:00'] });
+    expect(serviceAt(TUE, '19:00', [diner], [], 'online')).toBeNull();
+    expect(serviceAt(TUE, '19:00', [diner], [], 'counter')?.day.service.id).toBe(diner.id);
+    expect(serviceAt(TUE, '19:15', [diner], [], 'online')?.day.service.id).toBe(diner.id);
+    // Classifying an existing arrival (no channel) is unchanged.
+    expect(serviceAt(TUE, '19:00', [diner], [])?.day.service.id).toBe(diner.id);
+    const bar = service({ weekday: 2, startTime: '18:00', endTime: '23:00', name: 'Bar' });
+    expect(serviceAt(TUE, '19:00', [diner, bar], [], 'online')?.day.service.id).toBe(bar.id);
+  });
+
+  it('after midnight the closed time is the wall clock of the next date', () => {
+    const late = service({ weekday: 6, startTime: '22:00', endTime: '01:00', onlineClosedTimes: ['00:30'] });
+    expect(serviceAt(SUN, '00:30', [late], [], 'online')).toBeNull();
+    expect(serviceAt(SUN, '00:30', [late], [], 'counter')?.day.service.id).toBe(late.id);
+  });
+});
