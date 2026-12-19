@@ -29,7 +29,7 @@ import {
   type Override,
   type RankedSeat,
 } from '../capacity/capacity.service';
-import type { CandidateReason } from '../constraints/constraint-engine';
+import { type CandidateReason, isRequestZone } from '../constraints/constraint-engine';
 import { OVERRIDABLE, type OverridableCode } from '../constraints/capacity-rules';
 import { type BookingContact, GuestLinker, type LinkOutcome } from '../guests/guest-linker';
 import { isGuestBlocked } from '../guests/guest-records';
@@ -605,6 +605,9 @@ export class ReservationsService extends ScopedRepository {
       });
     }
     const { bookingStatus, groupRequest } = this.statusFor(input, settings);
+    // DR-191 (B): request zones apply to a guest's own online booking only (as BG below); staff approve
+    // requests themselves, so their bookings are never turned into one, whatever the channel.
+    const guestOnline = input.channel === 'online' && actor.actorType === 'guest';
     let checked: Checked;
     try {
       checked = await this.capacity.lockAndCheck(trx, scope, input, {
@@ -615,7 +618,8 @@ export class ReservationsService extends ScopedRepository {
         autoSeat: input.autoSeat,
         autoSeatOrZone: input.autoSeatOrZone,
         // DR-191 (B): online, without a hold, a booking whose only possible zones are request zones becomes a request.
-        requestZones: input.channel === 'online' && input.autoSeat === true && !input.holdId && !groupRequest,
+        requestZones: guestOnline && input.autoSeat === true && !input.holdId && !groupRequest,
+        notGuest: actor.actorType !== 'guest',
       });
     } catch (error) {
       // The same request committed while this one waited for the capacity lock: it is that reservation.
@@ -628,8 +632,13 @@ export class ReservationsService extends ScopedRepository {
       throw error;
     }
     if (input.holdId) await this.capacity.claimHold(trx, scope, input.holdId);
+    // DR-191 (B): a guest's table in a zone that is in request mode now — a hold taken before staff switched
+    // the zone (the mode read under the capacity lock) — is not booked at once either.
+    const seatInRequestZone =
+      guestOnline && checked.seat !== null && isRequestZone(checked.loaded.world, checked.seat.zoneId);
     // DR-191 (B): placed in a request zone, the booking arrives as a request without a table.
-    const checkedStatus = checked.requestZone ? 'request' : bookingStatus;
+    const requestZoned = checked.requestZone === true || seatInRequestZone;
+    const checkedStatus = requestZoned ? 'request' : bookingStatus;
     const now = this.clock.now();
     let guestId = input.guestId ?? null;
     let guestLink: CreatedReservation['guestLink'] = input.guestId ? 'given' : 'none';
@@ -705,7 +714,7 @@ export class ReservationsService extends ScopedRepository {
             time: input.time,
             partySize: checked.candidate.partySize,
             language: input.language ?? 'nl',
-            groupRequest: groupRequest || checked.requestZone === true,
+            groupRequest: groupRequest || requestZoned,
             startsAt: checked.candidate.startsAt,
             durationMinutes: checked.candidate.durationMinutes,
             services: checked.loaded.world.services,
@@ -716,7 +725,7 @@ export class ReservationsService extends ScopedRepository {
       : null;
     // The advisory stay, no-show and cancellation prediction, before the table so the decision log has it (B21b).
     await this.predictions.record(trx, scope, predictionInput(row.id, checked, input.date, input.time), now);
-    if (checked.seat && !blockedGuest) {
+    if (checked.seat && !blockedGuest && !seatInRequestZone) {
       await this.seat(
         trx,
         scope,

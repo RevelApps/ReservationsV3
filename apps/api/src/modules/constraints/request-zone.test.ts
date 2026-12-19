@@ -79,6 +79,8 @@ describe('request zones (DR-191 (B))', () => {
     expect(chooseSeat(world(), candidate()).seatId).toBe('tk');
     expect(() => chooseSeat(world(), candidate({ partySize: 20 }))).toThrow();
     expect(chooseSeat(world(), candidate({ partySize: 20, channel: 'counter' })).seatId).toBe('tz');
+    // Staff on the online channel: request zones do not apply to them.
+    expect(chooseSeat(world(), candidate({ partySize: 20 }), { requestZones: false }).seatId).toBe('tz');
     const set = feasibleSet(world(), candidate({ partySize: 20 }));
     expect(onlineSeats(world(), candidate(), set.feasible)).toEqual([]);
   });

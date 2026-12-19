@@ -90,6 +90,12 @@ export interface CheckExtras {
    * can be proposed, the booking arrives as a request in a request zone.
    */
   requestZones?: boolean;
+  /**
+   * DR-191 (B): the booking is not a guest's own (staff, who approve requests
+   * themselves): request zones do not apply, whatever the channel, so the
+   * server may choose a table there.
+   */
+  notGuest?: boolean;
 }
 
 /** The outcome of a successful check under the lock. */
@@ -260,7 +266,7 @@ export class CapacityService extends ScopedRepository {
           return { ...base, seat: null, zoneId: chooseZone(world, candidate), overridden: [] };
         }
       }
-      const seat = chooseSeat(world, candidate);
+      const seat = chooseSeat(world, candidate, { requestZones: !extra.notGuest });
       return { ...base, seat, zoneId: seat.zoneId, overridden: [] };
     }
     if (request.seatId !== undefined) {
@@ -612,19 +618,20 @@ const API_CODE: Record<string, string> = {
  * seat order. Nothing feasible: the reasons decide between 409 (taken by
  * other bookings) and 422 (nothing fits this party).
  */
-export function chooseSeat(world: World, candidate: Candidate): Seat {
+export function chooseSeat(world: World, candidate: Candidate, options: { requestZones?: boolean } = {}): Seat {
+  // DR-191 (B): request zones apply to a guest's own online booking; staff (`requestZones: false`) may get a table there.
+  const allowed = <T extends { zoneId: string }>(seats: readonly T[]): T[] =>
+    options.requestZones === false ? [...seats] : onlineSeats(world, candidate, seats);
   const set = feasibleSet(world, candidate);
   if (set.candidateReasons.length > 0) refuse(set.candidateReasons, [], 'seatId');
-  const best = rankSeats(onlineSeats(world, candidate, set.feasible), candidate.partySize).find(
-    (seat) => seat.proposable,
-  );
+  const best = rankSeats(allowed(set.feasible), candidate.partySize).find((seat) => seat.proposable);
   if (best) {
     const { warnings: _warnings, proposable: _proposable, ...seat } = best;
     return seat;
   }
   // DR-191 (B): the request zones' tables are left out of the reasons too, or a guest would learn from
   // 409 (taken) against 422 (nothing fits) whether a table there is booked.
-  const taken = onlineSeats(world, candidate, set.discarded).filter(
+  const taken = allowed(set.discarded).filter(
     (seat) => seat.reasons.length > 0 && seat.reasons.every((r) => CHANGED.has(r)),
   );
   if (taken.length > 0) refuse([], [...new Set(taken.flatMap((seat) => seat.reasons))], 'seatId');
