@@ -389,6 +389,7 @@ export async function computePreview(
     'table_not_found',
     'service_time_conflict',
     'dietary_skipped',
+    'consent_date_unreadable',
   ];
   return {
     ...fixed,

@@ -54,7 +54,7 @@ describe('parseRows', () => {
     });
   });
 
-  it('reads marketing consent and its date (DR-187); an unreadable date is an issue, not a value', () => {
+  it('reads marketing consent and its date (DR-187); an unreadable date is flagged, never a row issue', () => {
     const consent = parseRows(
       doc(
         ['Naam', 'E-mail', 'Nieuwsbrief', 'Opt-in datum'],
@@ -78,7 +78,9 @@ describe('parseRows', () => {
       [false, null],
       [null, null],
     ]);
-    expect(consent[2]!.issues).toEqual([{ field: 'guest.marketingConsentAt', code: 'invalid_value' }]);
+    // Review 2026-12-19: the row stays importable; the consent is then dated by the import (consentMoment).
+    expect(consent.map((row) => row.issues)).toEqual([[], [], []]);
+    expect(consent.map((row) => row.values.marketingConsentAtUnreadable ?? false)).toEqual([false, false, true]);
   });
 
   it('names what is wrong without the value: invalid, unmapped, required', () => {
@@ -303,6 +305,19 @@ describe('planRow', () => {
       causes: [],
       plan: { guest: { fill: ['phone', 'dietary'], dietary: true } },
     });
+  });
+
+  it('an unreadable consent date of a new guest is a notice cause, the row stays importable (DR-187)', () => {
+    const values = { ...input().values, marketingConsent: true, marketingConsentAtUnreadable: true };
+    expect(planRow(input({}, { values }), options)).toMatchObject({
+      guestAction: 'new',
+      reservationAction: 'create',
+      causes: ['consent_date_unreadable'],
+    });
+    // Without a yes, or for a guest that existed (no consent is recorded then), the date does not matter.
+    expect(planRow(input({}, { values: { ...values, marketingConsent: false } }), options).causes).toEqual([]);
+    const match = { group: group({ outcome: 'match', guestId: 'A', candidates: [] }) };
+    expect(planRow(input(match, { values }), options).causes).toEqual([]);
   });
 
   it('a conflict waits for a decision; link, merge, new and skip settle it', () => {

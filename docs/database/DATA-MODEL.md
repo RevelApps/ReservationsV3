@@ -951,6 +951,9 @@ values), `score`, `level`, `decision` (`auto_merged|merged_by_user|rejected|
 pending`), `resolution` (`link|new|skip|merge`), `decided_by`, `decided_at`.
 Both are tenant-scoped with row-level security and the application role cannot
 delete them; a new dry run adds rows with the next `run`, earlier runs stay.
+DR-187 (review 2026-12-19): `causes` gains `consent_date_unreadable` (migration
+`20270104010000_import_consent_date_cause`), a notice that the consent date of
+a new profile's row could not be read and the import moment dates the consent.
 Permission `import.dietary` is granted to `organisation_admin` only.
 
 *Built in block B25 (migration `20261211090000_import_commit`; register

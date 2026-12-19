@@ -53,7 +53,10 @@ ReservationRow  { externalId, guestRef, date, time, partySize, status,
 - `marketingConsent` (DR-187) becomes a `ConsentEvent` (kind `marketing`,
   source `import`, the job id in its `guest.consent_granted` audit record),
   dated by `marketingConsentAt` when that is in the past, otherwise by the
-  moment of the import. Only a **yes**, and only for a profile **the import
+  moment of the import. A date that cannot be read is no row error: the row
+  is imported, the consent dated by the import, and a new profile's row with
+  a yes gets the exception cause `consent_date_unreadable` (imported, with a
+  notice; migration `20270104010000_import_consent_date_cause`). Only a **yes**, and only for a profile **the import
   created** while it has no marketing event yet: a profile that already
   existed gets none, even without any event, so an import or a merge never
   overrides an earlier opt-out. A rollback leaves the event (events are never

@@ -36,6 +36,11 @@ export interface RowValues {
   marketingConsent: boolean | null;
   /** DR-187: when the consent was given, as normalised (`YYYY-MM-DD HH:MM` local, or an ISO instant). */
   marketingConsentAt: string | null;
+  /**
+   * DR-187 (review 2026-12-19): the file's consent date could not be read. Not an issue that stops the row:
+   * the consent is dated by the moment of the import, and the row gets the cause `consent_date_unreadable`.
+   */
+  marketingConsentAtUnreadable?: boolean;
   dietary: string | null;
   blocked: boolean | null;
   guestExternalId: string | null;
@@ -130,7 +135,9 @@ export function parseRows(
         continue;
       }
       if (!result.ok) {
-        issues.push({ field, code: 'invalid_value' });
+        // DR-187: an unreadable consent date never stops the row; the import moment dates the consent.
+        if (field === 'guest.marketingConsentAt') values.marketingConsentAtUnreadable = true;
+        else issues.push({ field, code: 'invalid_value' });
         continue;
       }
       const value = result.value;

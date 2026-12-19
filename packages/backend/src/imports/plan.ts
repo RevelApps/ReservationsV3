@@ -187,6 +187,10 @@ export function planRow(input: PlanInput, options: PlanOptions): RowPlan {
       }
     }
     if (values.dietary && !options.dietary) causes.push('dietary_skipped');
+    // DR-187: the consent a new profile gets is dated by the import, as the file's date could not be read.
+    if (guestAction === 'new' && values.marketingConsent === true && values.marketingConsentAtUnreadable) {
+      causes.push('consent_date_unreadable');
+    }
   }
 
   if (input.hasReservation) {

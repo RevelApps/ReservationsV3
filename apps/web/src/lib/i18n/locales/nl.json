@@ -2618,7 +2618,8 @@
           "occupancy_clash": "Tafel bezet",
           "table_not_found": "Tafel niet gevonden",
           "service_time_conflict": "Buiten openingstijden",
-          "dietary_skipped": "Dieetgegevens overgeslagen"
+          "dietary_skipped": "Dieetgegevens overgeslagen",
+          "consent_date_unreadable": "Toestemmingsdatum onleesbaar"
         },
         "causeHelp": {
           "identity_conflict": "Het e-mailadres en telefoonnummer van deze rijen wijzen naar verschillende bestaande gasten, of naar een gast met andere gegevens. Kies welke gast het is — Guestit kiest nooit zelf.",
@@ -2629,7 +2630,8 @@
           "occupancy_clash": "De tafel is op dat moment bezet, geblokkeerd of te klein. De reservering wordt zonder tafel geïmporteerd, of overgeslagen, zoals hierboven gekozen.",
           "table_not_found": "De tafel of het gebied bestaat niet op deze locatie. De reservering wordt zonder tafel geïmporteerd.",
           "service_time_conflict": "De tijd valt buiten elke service. Controleer hem voor het importeren.",
-          "dietary_skipped": "Deze rijen bevatten allergie- of dieetgegevens. Zonder toestemming worden die niet geïmporteerd."
+          "dietary_skipped": "Deze rijen bevatten allergie- of dieetgegevens. Zonder toestemming worden die niet geïmporteerd.",
+          "consent_date_unreadable": "De toestemmingsdatum in deze rijen kon niet worden gelezen. De rijen worden geïmporteerd; de toestemming van een nieuwe gast krijgt het moment van de import als datum."
         },
         "unmapped": "Onbekende waarden",
         "unmappedHint": "Het bestand gebruikt waarden die Guestit niet kent. Kies wat elke waarde betekent, sla op en start de proefimport opnieuw.",

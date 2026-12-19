@@ -12215,7 +12215,7 @@ export interface components {
                 mappedAutomatically: number;
                 causes: {
                     /** @enum {string} */
-                    cause: "identity_conflict" | "identity_ambiguous" | "ambiguous_time" | "invalid" | "duplicate" | "occupancy_clash" | "table_not_found" | "service_time_conflict" | "dietary_skipped";
+                    cause: "identity_conflict" | "identity_ambiguous" | "ambiguous_time" | "invalid" | "duplicate" | "occupancy_clash" | "table_not_found" | "service_time_conflict" | "dietary_skipped" | "consent_date_unreadable";
                     count: number;
                 }[];
                 statusConversions: {
@@ -12465,7 +12465,7 @@ export interface components {
                 recordId: string;
                 rowNumber: number;
                 /** @enum {string} */
-                cause: "identity_conflict" | "identity_ambiguous" | "ambiguous_time" | "invalid" | "duplicate" | "occupancy_clash" | "table_not_found" | "service_time_conflict" | "dietary_skipped";
+                cause: "identity_conflict" | "identity_ambiguous" | "ambiguous_time" | "invalid" | "duplicate" | "occupancy_clash" | "table_not_found" | "service_time_conflict" | "dietary_skipped" | "consent_date_unreadable";
                 issues: {
                     field: ("guest.externalId" | "guest.name" | "guest.firstName" | "guest.lastName" | "guest.email" | "guest.phone" | "guest.language" | "guest.tags" | "guest.notes" | "guest.marketingConsent" | "guest.marketingConsentAt" | "guest.dietary" | "guest.blocked" | "reservation.externalId" | "reservation.guestRef" | "reservation.date" | "reservation.time" | "reservation.partySize" | "reservation.status" | "reservation.source" | "reservation.areaOrTable" | "reservation.durationMin" | "reservation.note" | "reservation.tags" | "reservation.cancelledAt" | "reservation.noShow" | "reservation.createdAt") | null;
                     /** @enum {string} */
@@ -12587,7 +12587,7 @@ export interface components {
                 mappedAutomatically: number;
                 causes: {
                     /** @enum {string} */
-                    cause: "identity_conflict" | "identity_ambiguous" | "ambiguous_time" | "invalid" | "duplicate" | "occupancy_clash" | "table_not_found" | "service_time_conflict" | "dietary_skipped";
+                    cause: "identity_conflict" | "identity_ambiguous" | "ambiguous_time" | "invalid" | "duplicate" | "occupancy_clash" | "table_not_found" | "service_time_conflict" | "dietary_skipped" | "consent_date_unreadable";
                     count: number;
                 }[];
                 statusConversions: {
@@ -34701,7 +34701,7 @@ export interface operations {
     importExceptions: {
         parameters: {
             query?: {
-                cause?: "identity_conflict" | "identity_ambiguous" | "ambiguous_time" | "invalid" | "duplicate" | "occupancy_clash" | "table_not_found" | "service_time_conflict" | "dietary_skipped";
+                cause?: "identity_conflict" | "identity_ambiguous" | "ambiguous_time" | "invalid" | "duplicate" | "occupancy_clash" | "table_not_found" | "service_time_conflict" | "dietary_skipped" | "consent_date_unreadable";
                 after?: number | null;
                 limit?: number;
             };

@@ -374,6 +374,8 @@ export const EXCEPTION_CAUSES = [
   'table_not_found',
   'service_time_conflict',
   'dietary_skipped',
+  // DR-187 (review 2026-12-19): the consent date could not be read; the import moment dates the consent.
+  'consent_date_unreadable',
 ] as const;
 export const ExceptionCause = z.enum(EXCEPTION_CAUSES);
 export type ExceptionCause = z.infer<typeof ExceptionCause>;

@@ -38830,7 +38830,8 @@
                             "occupancy_clash",
                             "table_not_found",
                             "service_time_conflict",
-                            "dietary_skipped"
+                            "dietary_skipped",
+                            "consent_date_unreadable"
                           ]
                         },
                         "count": {
@@ -40453,7 +40454,8 @@
                     "occupancy_clash",
                     "table_not_found",
                     "service_time_conflict",
-                    "dietary_skipped"
+                    "dietary_skipped",
+                    "consent_date_unreadable"
                   ]
                 },
                 "issues": {
@@ -41245,7 +41247,8 @@
                             "occupancy_clash",
                             "table_not_found",
                             "service_time_conflict",
-                            "dietary_skipped"
+                            "dietary_skipped",
+                            "consent_date_unreadable"
                           ]
                         },
                         "count": {
@@ -86712,7 +86715,8 @@
                 "occupancy_clash",
                 "table_not_found",
                 "service_time_conflict",
-                "dietary_skipped"
+                "dietary_skipped",
+                "consent_date_unreadable"
               ]
             },
             "required": false,

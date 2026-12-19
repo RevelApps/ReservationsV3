@@ -2618,7 +2618,8 @@
           "occupancy_clash": "Table taken",
           "table_not_found": "Table not found",
           "service_time_conflict": "Outside opening hours",
-          "dietary_skipped": "Dietary data skipped"
+          "dietary_skipped": "Dietary data skipped",
+          "consent_date_unreadable": "Consent date unreadable"
         },
         "causeHelp": {
           "identity_conflict": "The email and phone of these rows point at different existing guests, or at a guest with other details. Choose which guest it is — Guestit never chooses for you.",
@@ -2629,7 +2630,8 @@
           "occupancy_clash": "The table is taken, blocked or too small at that time. The reservation is imported without a table, or skipped, as chosen above.",
           "table_not_found": "The table or area does not exist at this location. The reservation is imported without a table.",
           "service_time_conflict": "The time falls outside every service. Check it before importing.",
-          "dietary_skipped": "These rows contain allergy or dietary data. Without permission it is not imported."
+          "dietary_skipped": "These rows contain allergy or dietary data. Without permission it is not imported.",
+          "consent_date_unreadable": "The consent date in these rows could not be read. The rows are imported; the consent of a new guest is dated by the moment of the import."
         },
         "unmapped": "Unknown values",
         "unmappedHint": "The file uses values Guestit does not know. Choose what each means, save, and run the dry run again.",

@@ -105,8 +105,8 @@ async function withAnna(): Promise<{ r: Restaurant; anna: string }> {
   return { r, anna };
 }
 
-async function ready(r: Restaurant, mappings: object[]): Promise<ImportJob> {
-  const job = await requestAnalysis(r, await uploaded(r, 'consent.csv', Buffer.from(FILE, 'utf8')));
+async function ready(r: Restaurant, mappings: object[], file = FILE): Promise<ImportJob> {
+  const job = await requestAnalysis(r, await uploaded(r, 'consent.csv', Buffer.from(file, 'utf8')));
   await runAnalysis({ ...deps(), ai: null }, r, job.id);
   const mapped = await saveMapping(r, await getJob(r, job.id), { mappings } as never);
   const requested = await requestDryRun(r, mapped);
@@ -298,6 +298,31 @@ describe('the import records marketing consent (DR-187)', () => {
     );
     expect(Object.fromEntries(state.map((s) => [s.id, s.granted]))).toEqual({ [bram]: false, [hanna]: true });
     expect((await getJob(r, job.id)).rollback).toMatchObject({ reverted: 4, skipped: 2, failed: 0 });
+  });
+
+  // Review 2026-12-19: an unreadable date was a row error, so the documented fallback never ran.
+  it('an unreadable consent date imports the row; the consent is dated by the import, with a notice', async () => {
+    const { r } = await withAnna();
+    const file = [
+      'Naam;E-mail;Nieuwsbrief;Opt-in datum',
+      'Ivo IJzer;ivo@example.test;ja;gisteren',
+      'Jet Jansen;jet@example.test;nee;ooit',
+    ].join('\n');
+    const job = await ready(r, WITH_CONSENT, file);
+    expect(job.preview).toMatchObject({ invalid: 0, guests: { new: 2 } });
+    // Only Ivo's yes is dated by the import: Jet gives no consent, so her date does not matter.
+    expect(job.preview?.causes).toEqual([{ cause: 'consent_date_unreadable', count: 1 }]);
+    await requestCommit(r, job);
+    expect(await commits.runCommit(r.scope, job.id)).toBe('committed');
+    expect(await events(r)).toEqual([
+      ...ANNA,
+      { email: 'ivo@example.test', granted: true, source: 'import', occurred_at: '2026-09-24T10:00:00.000Z' },
+    ]);
+    const { rows } = await owner.query<{ n: number }>(
+      `SELECT count(*)::int AS n FROM guest WHERE organisation_id = $1 AND email IN ('ivo@example.test', 'jet@example.test')`,
+      [r.scope.organisationId],
+    );
+    expect(rows[0]!.n).toBe(2);
   });
 
   it('the data export lists the withdrawal with its source', async () => {
