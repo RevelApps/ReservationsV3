@@ -5,15 +5,9 @@ import type { ParsedRow } from './rows.ts';
 // DR-187 (review 2026-12-19): a row's consent counts only for a contact it
 // supplies itself, the one its new profile ends up with.
 
-const row = (email: string | null, issues: ParsedRow['issues'] = []): ParsedRow => ({
-  rowNumber: 1,
-  values: { email } as ParsedRow['values'],
-  issues,
-  unmapped: [],
-  statusFrom: null,
-  hasGuest: true,
-  hasReservation: false,
-});
+// Only the fields these functions read; a cast, so a field another branch adds to ParsedRow needs no change here.
+const row = (email: string | null, issues: ParsedRow['issues'] = []): ParsedRow =>
+  ({ rowNumber: 1, values: { email }, issues, hasGuest: true, hasReservation: false }) as unknown as ParsedRow;
 
 describe('sameContact', () => {
   it('matches the same address, trimmed and case-insensitive; nothing matches a missing one', () => {
