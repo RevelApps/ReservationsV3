@@ -173,8 +173,11 @@ export function BookingFlow({
   const chosenType = typesOfDay.some((type) => type.id === typeId) ? typeId : null;
   // A package with a type replaces the guest's choice (the server enforces it): no question, no missing type.
   const bookedType = packageType ?? chosenType;
-  const typeMissing = !packageType && types.length > 0 && chosenType === null;
-  const noTypeThisDay = !packageType && types.length > 0 && typesOfDay.length === 0;
+  // DR-191 (K, review round 2): as the server, a type whose period ended before the date no longer asks for a
+  // choice; with none left that day the booking needs no type (as once the type left the page).
+  const typesAsked = date ? types.filter((type) => !type.validUntil || type.validUntil >= date) : types;
+  const typeMissing = !packageType && typesAsked.length > 0 && chosenType === null;
+  const noTypeThisDay = !packageType && typesAsked.length > 0 && typesOfDay.length === 0;
   const dayQuery = useQuery({
     queryKey: ['pub', 'day', slug, date, pax, bookedType],
     queryFn: () => publicApi.day(slug, date!, pax, bookedType),
