@@ -351,8 +351,17 @@ export class CapacityService extends ScopedRepository {
           }
         : {}),
     };
+    let zones = loaded.world.zones;
     if (lock) {
       await this.lock(trx, scope, lockKeys(loaded, request.date, request.time, arrival.at, candidate.durationMinutes));
+      // DR-191 (B), review round 3: the zones' booking mode as it is once the lock is held, so a zone staff switched
+      // to request while this write waited never confirms a guest at once (also a booking without a hold).
+      const modes = new Map(
+        (await trx.selectFrom('zone').select(['id', 'booking_mode']).where('location_id', '=', location).execute()).map(
+          (row) => [row.id, row.booking_mode as 'instant' | 'request'],
+        ),
+      );
+      zones = zones.map((zone) => ({ ...zone, bookingMode: modes.get(zone.id) ?? zone.bookingMode }));
     }
     const [settings, live] = await Promise.all([
       loadCapacitySettings(trx, location),
@@ -371,6 +380,7 @@ export class CapacityService extends ScopedRepository {
     ]);
     const world: World = {
       ...loaded.world,
+      zones,
       occupancies: live.occupancies,
       capacity: { settings: toRuleSettings(settings), bookings: live.bookings },
     };
