@@ -7802,6 +7802,7 @@ export interface components {
             daysAhead: number;
             minDays: number;
             enabled: boolean;
+            dueAt: string | null;
         };
         CreateAgreementRequest: {
             /** @constant */

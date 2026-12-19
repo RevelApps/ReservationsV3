@@ -211,7 +211,10 @@ describe('messages to guests', () => {
     expect(await screen.findByRole('button', { name: '24 uur' })).toHaveAttribute('aria-pressed', 'true');
     fireEvent.click(screen.getByRole('button', { name: '4 uur' }));
     await waitFor(() => expect(api.count(`PUT ${BASE}/settings`)).toBe(1));
-    expect(api.calls.find((c) => c.key === `PUT ${BASE}/settings`)!.body).toMatchObject({ version: 3, reminderHours: 4 });
+    expect(api.calls.find((c) => c.key === `PUT ${BASE}/settings`)!.body).toMatchObject({
+      version: 3,
+      reminderHours: 4,
+    });
     await waitFor(() => expect(screen.getByRole('button', { name: '4 uur' })).toHaveAttribute('aria-pressed', 'true'));
   });
 
