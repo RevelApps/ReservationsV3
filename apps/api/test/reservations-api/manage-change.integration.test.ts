@@ -2,6 +2,7 @@ import type { INestApplication } from '@nestjs/common';
 import {
   DayAvailability,
   ErrorEnvelope,
+  LocationSettings,
   ManageView,
   MonthAvailability,
   PublicReservationResult,
@@ -74,6 +75,32 @@ const changeMails = async (id: string) =>
       )
     ).rows[0]!.n,
   );
+
+/** The location's settings as the API answers them. */
+async function settingsOf(at: Restaurant = r): Promise<LocationSettings> {
+  const res = await at.admin.send('get', at.path('/settings'));
+  expect(res.status, JSON.stringify(res.body)).toBe(200);
+  return LocationSettings.parse(res.body);
+}
+
+/**
+ * ZC item 3: the settings PUT with the full set as it stands; `changeHours` is
+ * sent only when `changes` has it (left out = unchanged).
+ */
+async function putSettings(changes: { changeHours?: number | null }, at: Restaurant = r): Promise<LocationSettings> {
+  const { locationId: _l, inherited, changeHours: _c, ...local } = await settingsOf(at);
+  const overrides = Object.fromEntries(
+    Object.entries(inherited).map(([key, v]) => [key, v.source === 'location' ? v.value : null]),
+  );
+  const res = await at.admin.send(
+    'put',
+    at.path('/settings'),
+    { ...local, overrides, ...changes },
+    { headers: idempotency() },
+  );
+  expect(res.status, JSON.stringify(res.body)).toBe(200);
+  return LocationSettings.parse(res.body);
+}
 
 beforeAll(async () => {
   process.env.TRUST_PROXY = 'loopback';
@@ -282,6 +309,50 @@ describe('a change window of its own (ZC item 3)', () => {
       expect(await staffGet(booked.id)).toMatchObject({ time: '20:00' });
     } finally {
       await changeHours(null);
+    }
+  });
+});
+
+describe('a late move does not reopen free cancellation (ZC item 3, Codex)', () => {
+  it('cancelling closed at 24 hours, changing open until 1: after the move the expired deadline stays', async () => {
+    const late = await book({ date: '2026-10-05', time: '19:00', partySize: 2, email: 'omweg@test.nl' });
+    const early = await book({ date: '2026-10-10', time: '19:00', partySize: 2, email: 'vroeg@test.nl' });
+    const token = tokenOf(late.manageUrl);
+    await putSettings({ changeHours: 1 });
+    try {
+      // 19:00 CEST = 17:00 UTC; 90 minutes before: cancelling closed (24 h), changing still open (1 h).
+      clock.advance(new Date('2026-10-05T15:30:00.000Z').getTime() - clock.now().getTime());
+      expect(await view(token)).toMatchObject({
+        canCancel: false,
+        canChange: true,
+        cancelUntil: '2026-10-04T17:00:00.000Z',
+      });
+      const moved = await change(token, { date: '2026-10-07', time: '19:00', partySize: 2 });
+      expect(moved.status, JSON.stringify(moved.body)).toBe(200);
+      // The change window counts from the new arrival; the free-cancellation deadline that passed stays.
+      expect(ManageView.parse(moved.body)).toMatchObject({
+        canChange: true,
+        changeUntil: '2026-10-07T16:00:00.000Z',
+        canCancel: false,
+        cancelUntil: '2026-10-04T17:00:00.000Z',
+      });
+      const cancel = await client().post(`/manage/${token}/cancel`, {});
+      expect(cancel.status, JSON.stringify(cancel.body)).toBe(409);
+      expect(err(cancel).code).toBe('CANCEL_WINDOW_CLOSED');
+      // A second move keeps it too.
+      const again = await change(token, { date: '2026-10-09', time: '19:00', partySize: 2 });
+      expect(again.status, JSON.stringify(again.body)).toBe(200);
+      expect(ManageView.parse(again.body)).toMatchObject({ canCancel: false, cancelUntil: '2026-10-04T17:00:00.000Z' });
+      expect(err(await client().post(`/manage/${token}/cancel`, {})).code).toBe('CANCEL_WINDOW_CLOSED');
+      expect(await staffGet(late.id)).toMatchObject({ date: '2026-10-09', bookingStatus: 'confirmed' });
+
+      // A move while free cancellation is still open: the deadline counts from the new arrival, as before.
+      const earlyToken = tokenOf(early.manageUrl);
+      const free = await change(earlyToken, { date: '2026-10-12', time: '19:00', partySize: 2 });
+      expect(free.status, JSON.stringify(free.body)).toBe(200);
+      expect(ManageView.parse(free.body)).toMatchObject({ canCancel: true, cancelUntil: '2026-10-11T17:00:00.000Z' });
+    } finally {
+      await putSettings({ changeHours: null });
     }
   });
 });

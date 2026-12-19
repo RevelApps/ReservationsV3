@@ -648,6 +648,12 @@ Block B22a (register DR-72 b, DR-73) makes `lead_minutes`, `horizon_days`,
 deposit settings `deposit_from_party`, `deposit_per_guest` and
 `deposit_currency` (all null or all set; shown to the guest, never charged,
 decision B19).
+ZC item 3 adds `change_hours` (0–720, null = the same as `cancel_hours`):
+guests change their booking online up to and including this many hours before
+arrival. With it, `reservation.guest_cancel_until` (timestamptz, null = none)
+keeps the free-cancellation deadline that had already passed when the guest
+moved the booking online; the guest's online cancellation deadline never goes
+past it, so a late move does not reopen free cancellation.
 
 ### OrganisationSettings (block B22a; HQ-003; register DR-72 b)
 One row per organisation, created on HQ's first change (absent = the built-in

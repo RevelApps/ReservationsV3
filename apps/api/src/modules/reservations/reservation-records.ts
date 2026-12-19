@@ -346,6 +346,32 @@ export const DEFAULT_RESERVATION_SETTINGS: ReservationSettings = {
  * maximum party and the cancellation window inherit from HQ (block B22a;
  * DR-72 b): resolved once, in settings-records.ts.
  */
+const HOUR_MS = 3_600_000;
+
+/**
+ * ZC item 3 (Codex): the guest's free-cancellation deadline online: cancelHours
+ * before arrival, but never later than a deadline that had already passed when
+ * the guest moved the booking (reservation.guest_cancel_until), so a late move
+ * does not reopen free cancellation.
+ */
+export function guestCancelDeadline(startAt: string | Date, cancelHours: number, kept: Date | string | null): Date {
+  const counted = new Date(new Date(startAt).getTime() - cancelHours * HOUR_MS);
+  if (kept === null) return counted;
+  const stays = new Date(kept);
+  return stays.getTime() < counted.getTime() ? stays : counted;
+}
+
+/** ZC item 3 (Codex): the deadline kept at a late guest move; null = none. */
+export async function keptGuestCancelUntil(trx: Transaction<DB>, locationId: string, id: string): Promise<Date | null> {
+  const row = await trx
+    .selectFrom('reservation')
+    .select('guest_cancel_until')
+    .where('location_id', '=', locationId)
+    .where('id', '=', id)
+    .executeTakeFirst();
+  return row?.guest_cancel_until ? new Date(row.guest_cancel_until) : null;
+}
+
 export async function loadReservationSettings(trx: Transaction<DB>, locationId: string): Promise<ReservationSettings> {
   const row = await trx
     .selectFrom('location as l')

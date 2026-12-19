@@ -51,6 +51,8 @@ import {
   checkDetails,
   type DepositInput,
   depositColumns,
+  guestCancelDeadline,
+  keptGuestCancelUntil,
   type Language,
   lastSeat,
   loadReservation,
@@ -1065,10 +1067,22 @@ export class ReservationsService extends ScopedRepository {
           ? patch.contact
           : await this.guests.normalise(trx, scope.organisationId, patch.contact);
       const now = this.clock.now();
+      // ZC item 3 (Codex): a guest's move after the free-cancellation deadline keeps that deadline, so the
+      // new arrival does not reopen free cancellation online (the change window may be the shorter one).
+      let keptCancelUntil: Date | null = null;
+      if (guest && checked) {
+        const deadline = guestCancelDeadline(
+          before.startAt,
+          (await loadReservationSettings(trx, location)).cancelHours,
+          await keptGuestCancelUntil(trx, location, id),
+        );
+        if (now.getTime() > deadline.getTime()) keptCancelUntil = deadline;
+      }
       await trx
         .updateTable('reservation')
         .set((eb) => ({
           version: eb('version', '+', 1),
+          ...(keptCancelUntil ? { guest_cancel_until: keptCancelUntil } : {}),
           ...(checked
             ? {
                 start_at: checked.candidate.startsAt,

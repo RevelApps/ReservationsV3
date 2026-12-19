@@ -38,6 +38,8 @@ import { chosenExperience } from '../experiences/experience-gate';
 import { ExperienceOffersService } from '../experiences/experience-offers.service';
 import { type IdempotencyCaller, type IdempotencyReplayer, IdempotencyReplayers } from '../idempotency/idempotency';
 import {
+  guestCancelDeadline,
+  keptGuestCancelUntil,
   loadReservation,
   loadReservationSettings,
   type Reservation,
@@ -443,7 +445,15 @@ export class PublicBookingService extends ScopedRepository implements OnModuleIn
       // Under the reservation's row lock, from the reservation as it is now: a reschedule by staff in
       // between moves the deadline, and the mark follows the deadline that holds at the cancellation.
       decideLate: async (trx, locked) =>
-        decide(cancelEligibility(locked, await loadReservationSettings(trx, scope.locationId), this.clock.now())),
+        decide(
+          cancelEligibility(
+            locked,
+            await loadReservationSettings(trx, scope.locationId),
+            this.clock.now(),
+            // ZC item 3: the deadline kept at a late guest move, read under the same lock.
+            await keptGuestCancelUntil(trx, scope.locationId, scope.reservationId),
+          ),
+        ),
     });
     return this.manageView(scope);
   }
@@ -522,10 +532,12 @@ export class PublicBookingService extends ScopedRepository implements OnModuleIn
       .where('id', '=', scope.locationId)
       .executeTakeFirstOrThrow();
     const settings = await loadReservationSettings(trx, scope.locationId);
+    // ZC item 3 (Codex): a guest's move after the free-cancellation deadline keeps that deadline.
     const { cancelUntil, canCancel, lateCancel, changeUntil, changeInWindow } = cancelEligibility(
       reservation,
       settings,
       this.clock.now(),
+      await keptGuestCancelUntil(trx, scope.locationId, scope.reservationId),
     );
     return {
       reservation: {
@@ -719,14 +731,19 @@ function publicBookingClosed(): ApiError {
 }
 
 /**
- * Whether the guest may cancel online at `now` (RES-013), and whether it counts as late (ZC item 1):
- * free up to and including cancelUntil; after it only where the location allows late cancellation
- * and only while the visit has not begun (startAt). One rule for the manage page and the cancellation.
+ * The guest's one eligibility rule online, for the manage page and the cancellation alike:
+ * - cancel free up to and including cancelUntil (RES-013): cancelHours before arrival, but never later
+ *   than the deadline kept at a late guest move (`kept`, reservation.guest_cancel_until; ZC item 3), so a
+ *   move does not reopen free cancellation;
+ * - after it, cancel late only where the location allows late cancellation and only while the visit has
+ *   not begun (startAt); such a cancellation is marked late (ZC item 1);
+ * - change online up to and including changeUntil: changeHours before arrival, null = cancelHours (ZC item 3).
  */
 export function cancelEligibility(
   reservation: Pick<Reservation, 'startAt' | 'bookingStatus' | 'visitStatus'>,
   settings: Pick<ReservationSettings, 'cancelHours' | 'lateCancelOnline' | 'changeHours'>,
   now: Date,
+  kept: Date | null,
 ): {
   cancelUntil: Date;
   inWindow: boolean;
@@ -736,7 +753,7 @@ export function cancelEligibility(
   changeInWindow: boolean;
 } {
   const start = new Date(reservation.startAt).getTime();
-  const cancelUntil = new Date(start - settings.cancelHours * HOUR);
+  const cancelUntil = guestCancelDeadline(reservation.startAt, settings.cancelHours, kept);
   const live =
     (reservation.bookingStatus === 'confirmed' || reservation.bookingStatus === 'request') &&
     reservation.visitStatus === 'expected';
