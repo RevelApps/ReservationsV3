@@ -347,16 +347,19 @@ export class GuestService extends ScopedRepository {
   }
 
   /**
-   * DR-187: the marketing consent of a profile this import created, as an
-   * event with source `import` (the job id in its audit record). Only a yes,
-   * and only while the profile has no marketing event yet: a later row of the
-   * same guest never adds a second one, and an import never overrides a
-   * consent or opt-out recorded otherwise. Returns whether it wrote one.
+   * DR-187: a consent of a profile this import created, as an event of
+   * `kind` (marketing; marketing SMS since DR-189) with source `import` (the
+   * job id in its audit record). Only a yes, and only while the profile has no
+   * event of that kind yet: a later row of the same guest never adds a second
+   * one, and an import never overrides a consent or opt-out recorded
+   * otherwise. An event of another kind does not count. Returns whether it
+   * wrote one.
    */
   async recordImportedConsent(
     trx: Transaction<DB>,
     organisationId: string,
     guestId: string,
+    kind: ImportedConsentKind,
     occurredAt: Date,
     actor: AuditActor,
     importJobId: string,
@@ -366,7 +369,7 @@ export class GuestService extends ScopedRepository {
       .select('id')
       .where('organisation_id', '=', organisationId)
       .where('guest_id', '=', guestId)
-      .where('kind', '=', 'marketing')
+      .where('kind', '=', kind)
       .limit(1)
       .executeTakeFirst();
     if (existing) return false;
@@ -376,7 +379,7 @@ export class GuestService extends ScopedRepository {
       .values({
         organisation_id: organisationId,
         guest_id: guestId,
-        kind: 'marketing',
+        kind,
         granted: true,
         source: 'import',
         recorded_by: actor.actorType === 'staff' ? actor.actorId : null,
@@ -392,7 +395,7 @@ export class GuestService extends ScopedRepository {
         entityType: 'guest',
         entityId: guestId,
         after: {
-          kind: 'marketing',
+          kind,
           granted: true,
           source: 'import',
           occurredAt: occurredAt.toISOString(),
@@ -424,8 +427,7 @@ export class GuestService extends ScopedRepository {
   ): Promise<ConsentHistoryKind[]> {
     const withdrawn: ConsentHistoryKind[] = [];
     const now = this.clock.now();
-    // The kinds an import records (recordImportedConsent).
-    for (const kind of ['marketing'] as const) {
+    for (const kind of IMPORTED_CONSENT_KINDS) {
       const latest = await trx
         .selectFrom('consent_event')
         .select(['granted', 'source'])
@@ -870,3 +872,7 @@ function dateOnly(value: Date): string {
   const pad = (n: number) => String(n).padStart(2, '0');
   return `${value.getFullYear()}-${pad(value.getMonth() + 1)}-${pad(value.getDate())}`;
 }
+
+/** DR-187: the consent kinds an import records (recordImportedConsent) and a rollback withdraws. */
+const IMPORTED_CONSENT_KINDS = ['marketing'] as const;
+type ImportedConsentKind = (typeof IMPORTED_CONSENT_KINDS)[number];

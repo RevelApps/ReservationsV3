@@ -440,6 +440,7 @@ export class ImportCommitService extends ScopedRepository {
         trx,
         scope.organisationId,
         guest.guestId,
+        'marketing',
         await this.consentMoment(trx, context, values.marketingConsentAt),
         context.actor,
         context.job.id,

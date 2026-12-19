@@ -3,6 +3,8 @@ import { ImportJob } from '@guestit/contracts';
 import { createDatabase, type Database, locationGuests, memoryObjectStore, withTenantContext } from '@guestit/backend';
 import { Client } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { SYSTEM_ACTOR } from '../../src/modules/audit/audit-writer';
+import { GuestService } from '../../src/modules/guests/guest.service';
 import { ImportCommitService } from '../../src/modules/import/import-commit.service';
 import { restaurant, type Restaurant } from '../capacity/capacity-setup';
 import { idempotency } from '../support/authz';
@@ -29,6 +31,7 @@ import {
 //   - no, empty, an unmapped column, or a profile that existed before: none;
 //     an earlier opt-out is never overridden;
 //   - a guest in several rows gets at most one event; a resumed commit none twice;
+//     an earlier event of another kind does not count;
 //   - the rollback leaves the events and archives the profiles, so no
 //     campaign reaches them (the audience reads live profiles only);
 //   - a profile the rollback cannot archive gets the import's yes withdrawn
@@ -39,6 +42,7 @@ let app: INestApplication;
 let owner: Client;
 let worker: Database;
 let commits: ImportCommitService;
+let guests: GuestService;
 const clock = new FakeClock(new Date('2026-09-24T10:00:00.000Z'));
 const store = memoryObjectStore();
 const deps = () => ({ db: worker, store, now: () => clock.now() });
@@ -73,6 +77,7 @@ beforeAll(async () => {
   tdb = await startTestDatabase();
   app = await startTestApp({ url: tdb.appUrl, memberships: false, clock, imports: { store } });
   commits = app.get(ImportCommitService);
+  guests = app.get(GuestService);
   owner = new Client({ connectionString: tdb.migrationUrl });
   await owner.connect();
   worker = createDatabase(tdb.appUrl, { maxConnections: 2 });
@@ -357,6 +362,28 @@ describe('the import records marketing consent (DR-187)', () => {
       { email: 'olga@example.test', n: 1 },
       { email: null, n: 0 },
     ]);
+  });
+
+  it('the imported consent checks for an earlier event of its own kind only', async () => {
+    const { r, anna } = await withAnna();
+    // Kees has only a marketing-SMS opt-out (the SMS opt-out link): another kind.
+    const { rows } = await owner.query<{ id: string }>(
+      `INSERT INTO guest (organisation_id, name, email) VALUES ($1, 'Kees Klaas', 'kees@example.test') RETURNING id`,
+      [r.scope.organisationId],
+    );
+    const kees = rows[0]!.id;
+    await owner.query(
+      `INSERT INTO consent_event (organisation_id, guest_id, kind, granted, source, occurred_at)
+       VALUES ($1, $2, 'marketing_sms', false, 'unsubscribe', '2025-06-01T10:00:00Z')`,
+      [r.scope.organisationId, kees],
+    );
+    const record = (id: string) =>
+      withTenantContext(worker, r.scope, (trx) =>
+        guests.recordImportedConsent(trx, r.scope.organisationId, id, 'marketing', clock.now(), SYSTEM_ACTOR, 'job'),
+      );
+    // Anna's own marketing events stop it; Kees's marketing-SMS event does not.
+    expect(await record(anna)).toBe(false);
+    expect(await record(kees)).toBe(true);
   });
 
   it('the data export lists the withdrawal with its source', async () => {
