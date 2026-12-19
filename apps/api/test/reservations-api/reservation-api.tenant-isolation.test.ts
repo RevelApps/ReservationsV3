@@ -66,12 +66,33 @@ describe('reservations across tenants', () => {
         )
       ).status,
     ).toBe(404);
+    // ZC item 2: putting it under option (or lifting one) is out of reach too.
+    expect(
+      (
+        await b.admin.send(
+          'post',
+          b.path(`/reservations/${id}/option`),
+          { until: '2026-09-23T10:00:00.000Z', version: made.version },
+          { headers: idempotency() },
+        )
+      ).status,
+    ).toBe(404);
+    expect(
+      (
+        await b.admin.send(
+          'post',
+          a.path(`/reservations/${id}/option`),
+          { until: null, version: made.version },
+          { headers: idempotency() },
+        )
+      ).status,
+    ).toBe(404);
     // B's admin naming A's organisation in the path: out of scope.
     expect((await b.admin.send('get', a.path(`/reservations/${id}`))).status).toBe(404);
     const list = await b.admin.send('get', b.path('/reservations?businessDate=2026-09-24'));
     expect(list.body.items).toEqual([]);
     const still = await a.admin.send('get', a.path(`/reservations/${id}`));
-    expect(still.body).toMatchObject({ version: made.version, bookingStatus: 'confirmed', note: null });
+    expect(still.body).toMatchObject({ version: made.version, bookingStatus: 'confirmed', note: null, optionUntil: null });
   });
 
   it('a public booking at B lands in B only', async () => {

@@ -161,3 +161,35 @@ describe('a move keeps the option no later than the arrival (ZC item 2, Codex fi
     expect((await read(b.id)).optionUntil).toBeNull();
   });
 });
+
+describe('only while the guest is expected (ZC item 2, Codex finding 4)', () => {
+  it('an arrived or seated reservation cannot be put under option; one held keeps its value through the visit', async () => {
+    const make2 = async (time: string, seat: string) =>
+      ReservationResult.parse(
+        (
+          await r.admin.send(
+            'post',
+            r.path('/reservations'),
+            { date: '2026-09-28', time, partySize: 2, channel: 'counter', seat: { type: 'table', id: seat } },
+            { headers: idempotency() },
+          )
+        ).body,
+      ).reservation;
+    const visit = (id: string, visitStatus: string) =>
+      r.admin.send('post', r.path(`/reservations/${id}/visit`), { visitStatus }, { headers: idempotency() });
+    const a = await make2('19:00', r.s1.id);
+    expect((await visit(a.id, 'arrived')).status).toBe(200);
+    const arrived = Reservation.parse((await r.admin.send('get', r.path(`/reservations/${a.id}`))).body);
+    const refused = await option(a.id, '2026-09-27T10:00:00.000Z', arrived.version);
+    expect(refused.status).toBe(409);
+    expect(errorOf(refused).code).toBe('INVALID_TRANSITION');
+
+    const b = await make2('19:00', r.s2.id);
+    const held = Reservation.parse((await option(b.id, '2026-09-27T10:00:00.000Z', b.version)).body);
+    expect((await visit(b.id, 'seated')).status).toBe(200);
+    const seated = Reservation.parse((await r.admin.send('get', r.path(`/reservations/${b.id}`))).body);
+    expect(seated).toMatchObject({ visitStatus: 'seated', optionUntil: held.optionUntil });
+    // Lifting it is a change of an option, refused once the guest is in (the web shows none then).
+    expect((await option(b.id, null, seated.version)).status).toBe(409);
+  });
+});
