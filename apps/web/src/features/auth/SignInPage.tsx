@@ -75,6 +75,9 @@ export function SignInPage() {
   const [email, setEmail] = useState('');
   const [requestedAt, setRequestedAt] = useState(() => new Date());
   const challenge = useRef<EmailCodeChallenge | null>(null);
+  // Codex 505bde0: only the latest code request may set the challenge; leaving for the password step makes any request
+  // still on its way stale, so an answer that arrives late never replaces the challenge of a newer request.
+  const latest = useRef(0);
   const notice = NOTICES[params.get('reason') ?? ''];
   const next = () => safeNext(params.get('next')) ?? '/';
 
@@ -88,6 +91,7 @@ export function SignInPage() {
         email={email}
         notice={notice ? t(notice) : undefined}
         onCode={(typed) => {
+          latest.current += 1;
           setEmail(typed);
           setMode('back');
         }}
@@ -118,8 +122,10 @@ export function SignInPage() {
       requestCode={async (address, remember) => {
         setEmail(address);
         setRequestedAt(new Date());
-        challenge.current = await api.requestEmailCode(address, remember);
-        return challenge.current;
+        const mine = ++latest.current;
+        const answer = await api.requestEmailCode(address, remember);
+        if (mine === latest.current) challenge.current = answer;
+        return answer;
       }}
       verifyCode={async (code) => {
         if (!challenge.current) throw new Error('no challenge');
@@ -143,6 +149,7 @@ export function SignInPage() {
           type="button"
           className="auth-link"
           onClick={() => {
+            latest.current += 1;
             setEmail(typed);
             setMode('password');
           }}
@@ -259,6 +266,11 @@ function PasswordStep({
           </div>
         </form>
         <p className="login-safety">{t('auth.code.safety')}</p>
+        {trustedDevice.get() ? (
+          <Link className="auth-link login-pin" to="/pin">
+            {t('auth.signIn.pinSwitch')}
+          </Link>
+        ) : null}
       </section>
     </AuthLayout>
   );
