@@ -16,7 +16,7 @@ import { startTestDatabase, type TestDatabase } from '../support/test-database';
 // The restaurant (capacity-setup.ts): dinner every day 17:00–22:00, zones
 // Kamer (K1, K2) and Serre (S1, S2, S1+S2), the usual stay 90 minutes,
 // Europe/Amsterdam. The clock stands on Thursday 24 September 2026, 12:00;
-// bookings are on Tuesday 29 September.
+// bookings are on Tuesday 29 September and the days after it.
 
 let tdb: TestDatabase;
 let app: INestApplication;
@@ -24,6 +24,9 @@ let owner: Client;
 let r: Restaurant;
 const clock = new FakeClock(new Date('2026-09-24T10:00:00.000Z'));
 const TUE = '2026-09-29';
+// Each scenario books on a day of its own, so no zone fills up across tests.
+const WED = '2026-09-30';
+const THU = '2026-10-01';
 
 const send = (method: 'get' | 'post' | 'put' | 'patch', path: string, payload?: object) =>
   method === 'get' ? r.admin.send('get', path) : r.admin.send(method, path, payload ?? {}, { headers: idempotency() });
@@ -103,7 +106,7 @@ describe('the stay of a type (ZC item 8)', () => {
 
   it('a new party size keeps the type’s stay; changing the type’s stay changes no reservation', async () => {
     const tasting = await addType('Wijnspijs', 120);
-    const reservation = await booked({ reservationTypeId: tasting.id, time: '17:00' });
+    const reservation = await booked({ reservationTypeId: tasting.id, date: WED, time: '17:00' });
     expect(reservation.durationMinutes).toBe(120);
     const changed = await send('patch', r.path(`/reservations/${reservation.id}`), {
       version: reservation.version,
@@ -126,7 +129,7 @@ describe('the stay of a type (ZC item 8)', () => {
 
   it('availability for the type offers its stay only', async () => {
     const tasting = await addType('Avondvullend', 180);
-    const res = await send('get', r.path(`/availability?date=${TUE}&pax=2&channel=counter&type=${tasting.id}`));
+    const res = await send('get', r.path(`/availability?date=${THU}&pax=2&channel=counter&type=${tasting.id}`));
     expect(res.status, JSON.stringify(res.body)).toBe(200);
     const slots = DayAvailability.parse(res.body).slots;
     expect(slots.length).toBeGreaterThan(0);
