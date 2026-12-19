@@ -83,6 +83,26 @@ describe('request zones (DR-191 (B))', () => {
     expect(onlineSeats(world(), candidate(), set.feasible)).toEqual([]);
   });
 
+  it('online, the refusal is the same whether a request-zone table is free or taken (no occupancy leak)', () => {
+    const refusal = (w: World) => {
+      try {
+        chooseSeat(w, candidate({ partySize: 20 }));
+      } catch (error) {
+        return { ...(JSON.parse(JSON.stringify(error)) as object), message: (error as Error).message };
+      }
+      return 'chosen';
+    };
+    const busy = world();
+    busy.occupancies.push({ reservationId: 'other', seatId: 'tz', startsAt: at('18:30'), endsAt: at('21:00') });
+    const free = refusal(world());
+    expect(free).toMatchObject({ status: 422 });
+    expect(refusal(busy)).toEqual(free);
+    // Staff still learn that the table is taken.
+    expect(() => chooseSeat(busy, candidate({ partySize: 20, channel: 'counter' }))).toThrow(
+      expect.objectContaining({ status: 409 }),
+    );
+  });
+
   it('a request zone takes a request when the party fits a table there, whatever is booked already', () => {
     const busy = world();
     busy.occupancies.push({ reservationId: 'other', seatId: 'tz', startsAt: at('18:30'), endsAt: at('21:00') });

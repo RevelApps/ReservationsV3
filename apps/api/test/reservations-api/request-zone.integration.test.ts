@@ -51,11 +51,11 @@ async function bookOnline(time: string, partySize: number) {
   return res;
 }
 
-const staffBook = (time: string, partySize: number, seat: object) =>
+const staffBook = (time: string, partySize: number, seat: object, date = WED) =>
   r.admin.send(
     'post',
     r.path('/reservations'),
-    { date: WED, time, partySize, channel: 'counter', seat, guest: { name: 'Gast Balie' }, language: 'nl' },
+    { date, time, partySize, channel: 'counter', seat, guest: { name: 'Gast Balie' }, language: 'nl' },
     { headers: idempotency() },
   );
 
@@ -192,5 +192,34 @@ describe('DR-191 (B): a request-only zone', () => {
     expect(instant.status, JSON.stringify(instant.body)).toBe(201);
     expect(PublicReservationResult.parse(instant.body).reservation.bookingStatus).toBe('confirmed');
     expect((await reservationRow(PublicReservationResult.parse(instant.body).reservation.id)).zone).toBe(r.kamer.id);
+  });
+
+  it('a public hold answers the same whether the table in the request zone is free or taken (no leak)', async () => {
+    const THU = '2026-09-24';
+    const hold = () =>
+      server()
+        .post(`/public/book/${SLUG}/holds`)
+        .set('X-Forwarded-For', ip())
+        .set(idempotency())
+        .send({ date: THU, time: '18:00', partySize: 4 });
+    const comparable = (res: request.Response) => ({
+      status: res.status,
+      code: res.body.error?.code,
+      type: res.body.error?.type,
+      message: res.body.error?.message,
+      details: res.body.error?.details,
+    });
+    // Kamer not online: only the request zone could take the party.
+    await owner.query('UPDATE zone SET online_bookable = false WHERE id = $1', [r.kamer.id]);
+    try {
+      const free = await hold();
+      expect(free.status, JSON.stringify(free.body)).toBe(422);
+      // Staff book the request zone's only table for four at that time.
+      expect((await staffBook('18:00', 4, { type: 'combination', id: r.duo.id }, THU)).status).toBe(201);
+      const taken = await hold();
+      expect(comparable(taken)).toEqual(comparable(free));
+    } finally {
+      await owner.query('UPDATE zone SET online_bookable = true WHERE id = $1', [r.kamer.id]);
+    }
   });
 });

@@ -622,7 +622,11 @@ export function chooseSeat(world: World, candidate: Candidate): Seat {
     const { warnings: _warnings, proposable: _proposable, ...seat } = best;
     return seat;
   }
-  const taken = set.discarded.filter((seat) => seat.reasons.length > 0 && seat.reasons.every((r) => CHANGED.has(r)));
+  // DR-191 (B): the request zones' tables are left out of the reasons too, or a guest would learn from
+  // 409 (taken) against 422 (nothing fits) whether a table there is booked.
+  const taken = onlineSeats(world, candidate, set.discarded).filter(
+    (seat) => seat.reasons.length > 0 && seat.reasons.every((r) => CHANGED.has(r)),
+  );
   if (taken.length > 0) refuse([], [...new Set(taken.flatMap((seat) => seat.reasons))], 'seatId');
   throw ApiError.validation([{ field: 'seatId', code: 'no-table' }]);
 }
