@@ -70,7 +70,10 @@ ReservationRow  { externalId, guestRef, date, time, partySize, status,
   overrides an earlier opt-out; its row gets the exception cause
   `consent_not_recorded` (migration
   `20270104030000_import_consent_not_recorded_cause`). A rollback leaves the event (events are never
-  changed) and archives the profile, which no campaign selects. When the
+  changed) and archives the profile, which no campaign selects; a campaign
+  already under way skips it too (review 2026-12-19): the sending batch
+  leaves an archived profile out (`no_consent`) and a queued message to it
+  is not sent (`stale`). When the
   profile cannot be archived (changed meanwhile, or another reservation points
   at it), the rollback withdraws the import's consent with a new event
   (granted no, source `import_rollback`, the job id in its

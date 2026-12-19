@@ -322,7 +322,10 @@ Each cause appears once per row. Only the consent branch changes
 
 (c) **Rollback.** A rollback that cannot archive the profile withdraws the
 import's yes for both kinds (source `import_rollback`), while the import's
-event is still the latest.
+event is still the latest. An archived profile gets no marketing, also from a
+campaign that was already scheduled or sending when the import was rolled
+back (review 2026-12-19). The sending batch leaves it out (`no_consent`), and a
+message that was already queued is not sent (`stale`).
 
 (d) **SMS campaigns.** An SMS campaign counts a `marketing_sms` yes as consent
 after every no. This supplements DR-176 (a), as approved by the product owner

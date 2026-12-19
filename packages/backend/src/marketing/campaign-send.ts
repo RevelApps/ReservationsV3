@@ -213,6 +213,7 @@ async function batch(
       'g.name',
       'g.merged_into_id',
       'g.anonymised_at',
+      'g.archived_at',
       sql<boolean | null>`(SELECT c.granted FROM consent_event c
         WHERE c.organisation_id = g.organisation_id AND c.guest_id = g.id AND c.kind = 'marketing'
         ORDER BY c.occurred_at DESC, c.id DESC LIMIT 1)`.as('granted'),
@@ -254,17 +255,21 @@ async function batch(
         ? 'merged'
         : recipient.anonymised_at !== null
           ? 'anonymised'
-          : recipient.granted === false
-            ? 'unsubscribed'
-            : recipient.basis === 'consent' && !marketingYes && !(isSms && recipient.sms_marketing === true)
-              ? 'no_consent'
-              : isSms && recipient.sms_granted === false
-                ? 'unsubscribed'
-                : isSms && recipient.basis !== 'consent'
-                  ? 'no_consent'
-                  : frequencyCapReached(sentSince.get(guestId) ?? 0, settings.frequencyCap)
-                    ? 'frequency_cap'
-                    : null;
+          : // DR-187 (review 2026-12-19): only the rollback of an import archives a profile; that import's consent
+            // is no consent any more. The audience reads live profiles only; this covers a snapshot taken before.
+            recipient.archived_at !== null
+            ? 'no_consent'
+            : recipient.granted === false
+              ? 'unsubscribed'
+              : recipient.basis === 'consent' && !marketingYes && !(isSms && recipient.sms_marketing === true)
+                ? 'no_consent'
+                : isSms && recipient.sms_granted === false
+                  ? 'unsubscribed'
+                  : isSms && recipient.basis !== 'consent'
+                    ? 'no_consent'
+                    : frequencyCapReached(sentSince.get(guestId) ?? 0, settings.frequencyCap)
+                      ? 'frequency_cap'
+                      : null;
     if (reason) {
       await trx
         .updateTable('marketing_recipient')

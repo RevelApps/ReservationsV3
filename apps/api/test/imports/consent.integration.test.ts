@@ -8,6 +8,7 @@ import {
   locationGuests,
   memoryObjectStore,
   NotificationPlanner,
+  NotificationSender,
   sendCampaignBatch,
   withTenantContext,
 } from '@guestit/backend';
@@ -22,7 +23,8 @@ import { idempotency } from '../support/authz';
 import { content } from '../marketing/marketing-setup';
 import { FakeClock, startTestApp } from '../support/test-app';
 import { startTestDatabase, type TestDatabase } from '../support/test-database';
-import { PUBLIC_BASE_URL } from '../support/test-worker';
+import { TEST_ENCRYPTION_KEY } from '../support/test-keys';
+import { FakeMailTransport, PUBLIC_BASE_URL } from '../support/test-worker';
 import {
   getJob,
   requestAnalysis,
@@ -52,7 +54,8 @@ import {
 //   - a profile the rollback cannot archive gets the import's yes withdrawn
 //     (source `import_rollback`), unless a later own choice is the latest;
 //   - review 2026-12-19: the sending batch counts an imported newsletter yes
-//     for e-mail only, never for an SMS campaign.
+//     for e-mail only, never for an SMS campaign; a campaign under way when
+//     an import is rolled back reaches no archived profile (batch and send).
 
 let tdb: TestDatabase;
 let app: INestApplication;
@@ -631,5 +634,54 @@ describe('campaigns after an import (review 2026-12-19)', () => {
       [vera.guest_id]: { status: 'queued', skipReason: null },
       [wim.guest_id]: { status: 'queued', skipReason: null },
     });
+  });
+
+  // Codex C2: a campaign scheduled before the rollback still reached the archived profiles.
+  it('a rollback stops a campaign already under way: the batch and the final send skip archived profiles', async () => {
+    const { r } = await withAnna();
+    const job = await ready(r, WITH_CONSENT);
+    await requestCommit(r, job);
+    expect(await commits.runCommit(r.scope, job.id)).toBe('committed');
+    const event = await consentIds(r);
+    const bram = event('bram@example.test', 'marketing');
+    const hanna = event('hanna@example.test', 'marketing');
+
+    // Hanna's e-mail is queued before the rollback; Bram is still pending when it runs.
+    const campaign = await sendingCampaign(r, 'email');
+    await pendingRecipient(r, campaign, hanna.guest_id, hanna.id);
+    expect(await runBatch(r, campaign)).toMatchObject({ queued: 1, skipped: 0 });
+    const { rows } = await owner.query<{ id: string }>(
+      `SELECT n.id FROM notification n JOIN marketing_recipient m ON m.id = n.marketing_recipient_id
+       WHERE m.campaign_id = $1 AND m.guest_id = $2`,
+      [campaign, hanna.guest_id],
+    );
+    const notification = rows[0]!.id;
+    // The batch finished the campaign; it sends on with Bram (as a re-evaluated automation run does).
+    await pendingRecipient(r, campaign, bram.guest_id, bram.id);
+    await owner.query(
+      `UPDATE marketing_campaign SET status = 'sending', finished_at = NULL, next_batch_at = $2 WHERE id = $1`,
+      [campaign, clock.now()],
+    );
+
+    expect((await sendRollback(r, await getJob(r, job.id), 'Wrong file')).status).toBe(202);
+    expect(await commits.runRollback(r.scope, job.id)).toBe('rolled_back');
+    expect((await getJob(r, job.id)).rollback).toMatchObject({ reverted: 6, skipped: 0 });
+
+    // The batch leaves Bram out; the queued e-mail to Hanna is not sent.
+    expect(await runBatch(r, campaign)).toMatchObject({ queued: 0, skipped: 1 });
+    expect((await recipients(campaign))[bram.guest_id]).toEqual({ status: 'skipped', skipReason: 'no_consent' });
+    const transport = new FakeMailTransport();
+    const sender = new NotificationSender(worker, transport, {
+      publicBaseUrl: PUBLIC_BASE_URL,
+      now: () => clock.now(),
+      encryptionKey: TEST_ENCRYPTION_KEY,
+    });
+    expect(await sender.deliver(r.scope, notification, 1)).toBe('skipped');
+    expect(transport.sent).toEqual([]);
+    const { rows: sent } = await owner.query<{ status: string; skip_reason: string }>(
+      `SELECT status, skip_reason FROM notification WHERE id = $1`,
+      [notification],
+    );
+    expect(sent[0]).toEqual({ status: 'skipped', skip_reason: 'stale' });
   });
 });
