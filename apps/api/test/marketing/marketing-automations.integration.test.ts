@@ -232,10 +232,10 @@ describe('marketing automations (FEAT-026 P3)', () => {
     // Anna's thank-you was queued today by the sender's clock: the card counts it.
     expect((await one('thank_you')).summary.sent).toBe(1);
     // A click moves marketing_recipient.updated_at (trigger, database clock): the count stays one.
-    await owner.query(
-      `UPDATE marketing_recipient SET clicked_at = now() WHERE location_id = $1 AND guest_id = $2`,
-      [r.scope.locationId, anna.id],
-    );
+    await owner.query(`UPDATE marketing_recipient SET clicked_at = now() WHERE location_id = $1 AND guest_id = $2`, [
+      r.scope.locationId,
+      anna.id,
+    ]);
     expect((await one('thank_you')).summary.sent).toBe(1);
     // The message is 40 days old by the sender's clock: neither the card nor the cap counts it, clicked or not.
     const old = new Date(clock.now().getTime() - 40 * 86_400_000).toISOString();
