@@ -122,7 +122,10 @@ describe('Turnstile on the public routes (DR-77 a)', () => {
     const last = sent.at(-1)!;
     expect(last.get('secret')).toBe(SECRET);
     expect(last.get('response')).toBe('good');
-    expect(last.get('remoteip')).toBe(ip);
+    // DR-77, data minimisation: siteverify gets the secret and the token, never the guest's IP.
+    expect([...last.keys()].sort()).toEqual(['response', 'secret']);
+    expect(last.has('remoteip')).toBe(false);
+    expect(sent.map((form) => form.toString()).join('&')).not.toContain(ip);
     expect(logs.join('\n')).not.toContain(SECRET);
   });
 });

@@ -55,7 +55,11 @@ Ask Alex for the Turnstile keys (TURNSTILE_SITE_KEY, TURNSTILE_SECRET_KEY); serv
 2. Restart the api. With `turnstile` and a missing key or no hostname the api
    **does not start** (one `fatal` log line naming the missing variable, never
    a key value). Never use Cloudflare's public test keys outside local
-   development.
+   development: with `NODE_ENV=production` the api does not start with one
+   (site keys such as `1x00000000000000000000AA`, secrets such as
+   `1x0000000000000000000000000000000AA`; the log line names the variable).
+   The api sends Cloudflare only the secret and the token, never the guest's
+   IP address (`remoteip` is left out, register DR-77).
 3. The web image needs no setting: its Content-Security-Policy already allows
    `https://challenges.cloudflare.com` as `script-src` and `frame-src`
    (`apps/web/security-headers.conf`, `embed-headers.conf`,

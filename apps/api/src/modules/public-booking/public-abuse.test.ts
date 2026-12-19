@@ -134,6 +134,60 @@ describe('CAPTCHA_PROVIDER=turnstile at start', () => {
       /not a hostname/,
     );
   });
+
+  // Cloudflare's public testing keys (DR-77): they pass, fail or challenge every token.
+  const TEST_SITE_KEYS = [
+    '1x00000000000000000000AA',
+    '2x00000000000000000000AB',
+    '1x00000000000000000000BB',
+    '2x00000000000000000000BB',
+    '3x00000000000000000000FF',
+  ];
+  const TEST_SECRET_KEYS = [
+    '1x0000000000000000000000000000000AA',
+    '2x0000000000000000000000000000000AA',
+    '3x0000000000000000000000000000000AA',
+  ];
+
+  it("refuses Cloudflare's test keys in production, naming the variable and never the value", () => {
+    const refused = (env: NodeJS.ProcessEnv) => {
+      try {
+        captchaFromEnv({ ...turnstileEnv, NODE_ENV: 'production', ...env });
+      } catch (error) {
+        return (error as Error).message;
+      }
+      return 'started';
+    };
+    for (const key of TEST_SITE_KEYS) {
+      const message = refused({ TURNSTILE_SITE_KEY: key });
+      expect(message, key).toBe(
+        'TURNSTILE_SITE_KEY is a Cloudflare Turnstile test key, which is not allowed in production',
+      );
+      expect(message).not.toContain(key);
+    }
+    for (const key of TEST_SECRET_KEYS) {
+      const message = refused({ TURNSTILE_SECRET_KEY: ` ${key} ` });
+      expect(message, key).toBe(
+        'TURNSTILE_SECRET_KEY is a Cloudflare Turnstile test key, which is not allowed in production',
+      );
+      expect(message).not.toContain(key);
+    }
+  });
+
+  it("accepts Cloudflare's test keys outside production", () => {
+    for (const NODE_ENV of ['development', 'test', undefined]) {
+      for (const [site, secret] of TEST_SITE_KEYS.map((site, i) => [site, TEST_SECRET_KEYS[i % 3]!])) {
+        const { settings, verifier } = captchaFromEnv({
+          ...turnstileEnv,
+          NODE_ENV,
+          TURNSTILE_SITE_KEY: site,
+          TURNSTILE_SECRET_KEY: secret,
+        });
+        expect(settings).toEqual({ provider: 'turnstile', siteKey: site });
+        expect(verifier).toBeInstanceOf(TurnstileCaptcha);
+      }
+    }
+  });
 });
 
 describe('TurnstileCaptcha (siteverify mocked)', () => {
@@ -141,7 +195,8 @@ describe('TurnstileCaptcha (siteverify mocked)', () => {
 
   const answer = (body: unknown, status = 200) =>
     vi.fn<typeof fetch>(() => Promise.resolve(new Response(JSON.stringify(body), { status })));
-  const captcha = (fetchFn: typeof fetch, timeoutMs?: number) =>
+  // Typed as the guard sees it: the guard still hands over the client address.
+  const captcha = (fetchFn: typeof fetch, timeoutMs?: number): CaptchaVerifier =>
     new TurnstileCaptcha(SECRET, ['book.example.test', 'staff.example.test'], fetchFn, timeoutMs);
   const logged = () => {
     const spies = (['log', 'warn', 'error', 'debug', 'verbose'] as const).map((level) =>
@@ -150,7 +205,7 @@ describe('TurnstileCaptcha (siteverify mocked)', () => {
     return () => JSON.stringify(spies.flatMap((spy) => spy.mock.calls));
   };
 
-  it('accepts a successful answer for an allowed hostname, sending secret, token and client address', async () => {
+  it('accepts a successful answer for an allowed hostname, sending only secret and token (no remoteip)', async () => {
     const fetchFn = answer({ success: true, hostname: 'book.example.test', 'error-codes': [] });
     expect(await captcha(fetchFn).verify(TOKEN, '203.0.113.7')).toBe(true);
     expect(fetchFn).toHaveBeenCalledTimes(1);
@@ -161,10 +216,13 @@ describe('TurnstileCaptcha (siteverify mocked)', () => {
     const form = init?.body as URLSearchParams;
     expect(form.get('secret')).toBe(SECRET);
     expect(form.get('response')).toBe(TOKEN);
-    expect(form.get('remoteip')).toBe('203.0.113.7');
+    // DR-77, data minimisation: the guest's IP never goes to Cloudflare.
+    expect([...form.keys()].sort()).toEqual(['response', 'secret']);
+    expect(form.has('remoteip')).toBe(false);
+    expect(form.toString()).not.toContain('203.0.113.7');
   });
 
-  it('leaves out the client address when it is unknown; hostnames compare case-insensitively', async () => {
+  it('sends no client address when it is unknown either; hostnames compare case-insensitively', async () => {
     const fetchFn = answer({ success: true, hostname: 'Staff.Example.TEST' });
     expect(await captcha(fetchFn).verify(TOKEN, null)).toBe(true);
     expect((fetchFn.mock.calls[0]![1]?.body as URLSearchParams).has('remoteip')).toBe(false);

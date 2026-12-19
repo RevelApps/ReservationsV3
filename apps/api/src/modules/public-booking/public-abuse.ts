@@ -133,8 +133,10 @@ const SiteverifyAnswer = z.object({
 /**
  * Cloudflare Turnstile (register DR-67 a, DR-77 a: the provider for now,
  * because it is free; Cloudflare is a US party, an EU service may follow).
- * Sends the secret, the widget's token and the client address to siteverify
- * and accepts only `success: true` from a widget on an allowed hostname.
+ * Sends only the secret and the widget's token to siteverify — never the
+ * client address: `remoteip` is optional and left out (DR-77, data
+ * minimisation: the guest's IP does not go to Cloudflare) — and accepts only
+ * `success: true` from a widget on an allowed hostname.
  * Cloudflare refusing, answering anything unexpected, being unreachable or
  * slower than the timeout all mean false: the request is refused. The secret
  * is a private field and is never logged; neither is the token.
@@ -155,9 +157,9 @@ export class TurnstileCaptcha extends CaptchaVerifier {
     this.allowed = new Set(allowedHostnames.map((host) => host.toLowerCase()));
   }
 
-  async verify(token: string, ip: string | null): Promise<boolean> {
+  async verify(token: string): Promise<boolean> {
+    // No `remoteip` (DR-77): the client address the guard passes stays here.
     const form = new URLSearchParams({ secret: this.#secret, response: token });
-    if (ip) form.set('remoteip', ip);
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), this.timeoutMs);
     try {
@@ -204,6 +206,15 @@ export interface CaptchaSetup {
   verifier: CaptchaVerifier;
 }
 
+/**
+ * Cloudflare's public Turnstile testing keys: site keys such as
+ * 1x00000000000000000000AA and dummy secret keys such as
+ * 1x0000000000000000000000000000000AA. They pass, fail or challenge every
+ * token whatever the guest does, so with NODE_ENV=production the api refuses
+ * to start with one (DR-77). Real keys begin with `0x`.
+ */
+const TURNSTILE_TEST_KEY = /^[123]x0{20,}[A-F]{2}$/i;
+
 const HOSTNAME = /^(?=.{1,253}$)[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*$/;
 
 /**
@@ -242,7 +253,8 @@ export function turnstileHostnames(env: NodeJS.ProcessEnv): string[] {
  * - `test`: the test double, refused when NODE_ENV is production;
  * - `turnstile`: Cloudflare Turnstile. Needs TURNSTILE_SECRET_KEY (server
  *   environment only, never logged), TURNSTILE_SITE_KEY (public, sent to the
- *   pages) and at least one allowed hostname (turnstileHostnames).
+ *   pages) and at least one allowed hostname (turnstileHostnames); in
+ *   production neither key may be one of Cloudflare's public test keys.
  * Any other value stops the api too.
  */
 export function captchaFromEnv(env: NodeJS.ProcessEnv = process.env, fetchFn?: typeof fetch): CaptchaSetup {
@@ -253,6 +265,17 @@ export function captchaFromEnv(env: NodeJS.ProcessEnv = process.env, fetchFn?: t
   if (secret === '') throw new Error('CAPTCHA_PROVIDER=turnstile needs TURNSTILE_SECRET_KEY');
   const siteKey = env.TURNSTILE_SITE_KEY?.trim() ?? '';
   if (siteKey === '') throw new Error('CAPTCHA_PROVIDER=turnstile needs TURNSTILE_SITE_KEY');
+  if (env.NODE_ENV === 'production') {
+    // The message names the variable, never its value.
+    for (const [name, value] of [
+      ['TURNSTILE_SITE_KEY', siteKey],
+      ['TURNSTILE_SECRET_KEY', secret],
+    ] as const) {
+      if (TURNSTILE_TEST_KEY.test(value)) {
+        throw new Error(`${name} is a Cloudflare Turnstile test key, which is not allowed in production`);
+      }
+    }
+  }
   const hostnames = turnstileHostnames(env);
   if (!hostnames.length) {
     throw new Error(
