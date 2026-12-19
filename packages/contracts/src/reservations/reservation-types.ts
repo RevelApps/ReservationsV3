@@ -18,6 +18,10 @@ import { HexColour } from '../settings/settings.ts';
  * one constraint engine applies them on every channel. Editing them never
  * changes a reservation.
  *
+ * ZC item 8: a type may fix the stay (`durationMinutes`): a new booking with
+ * the type, and a stay recomputed for it, lasts that long unless the booking
+ * names its own length. Editing it never changes a reservation.
+ *
  * A type that was never used may be deleted; a used one answers 409
  * RESERVATION_TYPE_IN_USE and is switched off instead (DR-78 c). The guest's
  * payloads (public-booking.ts) carry names only, never a colour (C6).
@@ -68,11 +72,19 @@ const TypeFields = {
   active: z.boolean(),
 };
 
+/**
+ * ZC item 8: the stay of a booking with this type, in minutes, when the
+ * booking names no length of its own; null = the location's usual stay rule.
+ */
+export const ReservationTypeDuration = z.int().min(15).max(720).nullable();
+
 const RequestFields = {
   ...TypeFields,
   translations: ReservationTypeTranslations.optional(),
   /** FEAT-020: left out = unchanged (a new type: no restriction). */
   availability: ReservationTypeAvailability.optional(),
+  /** ZC item 8: left out = unchanged (a new type: null, the usual rule). */
+  durationMinutes: ReservationTypeDuration.optional(),
 };
 export const CreateReservationTypeRequest = z.strictObject(RequestFields);
 export type CreateReservationTypeRequest = z.infer<typeof CreateReservationTypeRequest>;
@@ -87,6 +99,8 @@ export const ReservationType = z.object({
   ...TypeFields,
   translations: ReservationTypeTranslations,
   availability: ReservationTypeAvailability,
+  /** ZC item 8: the type's fixed stay; null = the usual stay rule. Optional for older servers. */
+  durationMinutes: ReservationTypeDuration.optional(),
   position: z.int(),
   /** How many reservations carry the type (any status); above 0 it can no longer be deleted. */
   usage: z.int(),

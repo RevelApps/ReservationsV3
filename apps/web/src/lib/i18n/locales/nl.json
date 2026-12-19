@@ -2070,7 +2070,10 @@
       "onDaySub": "Reserveringen met dit type op de geopende dag.",
       "andMore": "En nog {count}.",
       "noneOnDay": "Op deze dag staat dit type op geen enkele reservering.",
-      "neverUsed": "Nooit gebruikt"
+      "neverUsed": "Nooit gebruikt",
+      "durationSec": "Verblijfsduur",
+      "durationHint": "Hoe lang een reservering van dit type de tafel houdt. Een lengte die je bij de reservering zelf kiest, gaat voor. Bestaande reserveringen veranderen niet.",
+      "durationRule": "Zoals de verblijfsregels"
     },
     "bx": {
       "title": "Booking Experiences",

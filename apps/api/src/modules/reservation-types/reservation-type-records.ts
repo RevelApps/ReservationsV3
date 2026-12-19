@@ -147,6 +147,25 @@ export async function typeRuleOf(
   return rule && (rule.zoneIds.length > 0 || rule.days.length > 0) ? rule : undefined;
 }
 
+/**
+ * ZC item 8: the fixed stay of a type in minutes, or null without a type or
+ * when the type follows the usual stay rule. The caller has checked the type.
+ */
+export async function typeDurationOf(
+  trx: Transaction<DB>,
+  locationId: string,
+  typeId: string | null | undefined,
+): Promise<number | null> {
+  if (!typeId) return null;
+  const row = await trx
+    .selectFrom('reservation_type')
+    .select('duration_minutes')
+    .where('location_id', '=', locationId)
+    .where('id', '=', typeId)
+    .executeTakeFirst();
+  return row?.duration_minutes ?? null;
+}
+
 /** The name of a reservation's type (the guest's manage page; decision B13), or null. */
 export async function reservationTypeName(
   trx: Transaction<DB>,
