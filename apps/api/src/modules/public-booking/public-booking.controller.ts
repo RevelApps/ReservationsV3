@@ -303,9 +303,9 @@ export class ManageController {
   @PublicKindOf('manage_cancel')
   acceptProposal(
     @PublicScoped() scope: ManageScope,
-    @Body(new ZodBody(AcceptProposalRequest)) _body: AcceptProposalRequest,
+    @Body(new ZodBody(AcceptProposalRequest)) body: AcceptProposalRequest,
   ): Promise<ManageView> {
-    return this.booking.manageAcceptProposal(scope);
+    return this.booking.manageAcceptProposal(scope, { date: body.date, time: body.time });
   }
 
   @Post('change')

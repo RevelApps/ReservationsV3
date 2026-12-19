@@ -355,7 +355,12 @@ export const ManageView = z.object({
 });
 export type ManageView = z.infer<typeof ManageView>;
 
-export const AcceptProposalRequest = z.strictObject({});
+/**
+ * ZC item 6: the proposal the guest accepts, exactly as the manage page showed
+ * it (`ManageView.proposal`). A proposal replaced in the meantime is not
+ * accepted (409 NO_PROPOSAL), so a stale page never confirms another time.
+ */
+export const AcceptProposalRequest = z.strictObject({ date: LocalDateString, time: LocalTimeOfDay });
 export type AcceptProposalRequest = z.infer<typeof AcceptProposalRequest>;
 
 export const ManageCancelRequest = z.strictObject({});

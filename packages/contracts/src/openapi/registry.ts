@@ -2654,15 +2654,16 @@ function registerPublicBooking(registry: OpenAPIRegistry): void {
     tags: ['public'],
     summary:
       'The guest accepts the proposed time: the request moves to it and is confirmed in one step, checked by the ' +
-      'engine again (nothing was held). The guest gets the "request confirmed" message. Accepting twice answers ' +
-      'the confirmed reservation.',
+      'engine again (nothing was held). The body names the proposal the page showed; another one standing now ' +
+      'is refused (NO_PROPOSAL). The guest gets the "request confirmed" message. Accepting twice answers the ' +
+      'confirmed reservation.',
     parameters: params('ManageToken', 'IdempotencyKey'),
     request: { body: body('AcceptProposalRequest') },
     responses: {
       200: withRequestId('Moved and confirmed', 'ManageView'),
       ...token,
       400: err('Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED)'),
-      409: err('NO_PROPOSAL (none, or it has passed), CAPACITY_CHANGED, IDEMPOTENCY_MISMATCH'),
+      409: err('NO_PROPOSAL (none, passed, or not the one shown), CAPACITY_CHANGED, IDEMPOTENCY_MISMATCH'),
     },
   });
   // FEAT-022 (DR-147, DR-159): the guest changes date, time and party size through the one engine.

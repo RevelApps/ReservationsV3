@@ -420,11 +420,12 @@ export class PublicBookingService extends ScopedRepository implements OnModuleIn
   /**
    * ZC item 6: the guest accepts the time the restaurant proposed: moved and
    * confirmed in one step (the engine checks it again). Twice is one acceptance.
+   * `seen` is the proposal the page showed; another one standing now is refused.
    */
-  async manageAcceptProposal(scope: ManageScope): Promise<ManageView> {
+  async manageAcceptProposal(scope: ManageScope, seen: { date: string; time: string }): Promise<ManageView> {
     const closed = await this.inScope(scope, (trx) => bookingClosed(trx, scope.organisationId));
     if (closed) throw publicBookingClosed();
-    await this.reservations.acceptProposal(scope, scope.reservationId);
+    await this.reservations.acceptProposal(scope, scope.reservationId, seen);
     return this.manageView(scope);
   }
 

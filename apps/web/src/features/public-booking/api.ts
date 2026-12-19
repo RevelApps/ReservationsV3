@@ -1,4 +1,5 @@
 import {
+  type AcceptProposalRequest,
   CAPTCHA_HEADER,
   type CreateGiftCardOrderRequest,
   DayAvailability,
@@ -145,9 +146,9 @@ export const publicApi = {
   manageChange: (token: string, body: ManageChangeRequest, idempotencyKey: string) =>
     apiRequest('POST', manage(token, '/change'), { body, schema: ManageView, anonymous: true, idempotencyKey }),
   /** ZC item 6: the guest accepts the time the restaurant proposed for their request. */
-  manageAcceptProposal: (token: string, idempotencyKey: string) =>
+  manageAcceptProposal: (token: string, body: AcceptProposalRequest, idempotencyKey: string) =>
     apiRequest('POST', manage(token, '/proposal/accept'), {
-      body: {},
+      body,
       schema: ManageView,
       anonymous: true,
       idempotencyKey,

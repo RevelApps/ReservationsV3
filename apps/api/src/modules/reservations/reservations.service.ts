@@ -1660,10 +1660,16 @@ export class ReservationsService extends ScopedRepository {
    * ZC item 6: the guest accepts the proposed time from the manage link: the
    * request moves there and is confirmed in one transaction, with the full
    * check run again (nothing was held). Accepting twice answers the confirmed
-   * reservation; without a standing proposal 409 NO_PROPOSAL.
+   * reservation; without a standing proposal 409 NO_PROPOSAL. `seen` is the
+   * proposal the guest's page showed: when staff replaced it meanwhile, the
+   * guest is not confirmed at a time they never saw (409 NO_PROPOSAL).
    */
-  acceptProposal(scope: TenantContext, id: string): Promise<CreatedReservation> {
-    return this.reactivate(scope, id, GUEST_ACTOR, 'confirm', {}, { acceptProposal: true });
+  acceptProposal(
+    scope: TenantContext,
+    id: string,
+    seen: { date: string; time: string },
+  ): Promise<CreatedReservation> {
+    return this.reactivate(scope, id, GUEST_ACTOR, 'confirm', {}, { acceptProposal: seen });
   }
 
   private reactivate(
@@ -1672,7 +1678,13 @@ export class ReservationsService extends ScopedRepository {
     actor: AuditActor,
     command: Extract<BookingCommand, 'restore' | 'confirm'>,
     options: StatusOptions,
-    choice: { seatId?: string; zoneId?: string; override?: Override; acceptProposal?: boolean },
+    choice: {
+      seatId?: string;
+      zoneId?: string;
+      override?: Override;
+      /** ZC item 6: the proposal the guest accepts, as their page showed it. */
+      acceptProposal?: { date: string; time: string };
+    },
   ): Promise<CreatedReservation> {
     const location = locationOf(scope);
     return this.inScope(scope, async (trx) => {
@@ -1682,9 +1694,14 @@ export class ReservationsService extends ScopedRepository {
       if (first.kind === 'noop') return { ...current, overridden: [] };
       if (first.kind === 'invalid') throw ApiError.invalidTransition('bookingStatus', first.code);
       // ZC item 6: accepting a proposal confirms at the proposed arrival, in the request's zone.
-      const moveTo = choice.acceptProposal && current.proposal ? new Date(current.proposal.startAt) : null;
-      if (choice.acceptProposal && (!moveTo || moveTo.getTime() <= this.clock.now().getTime())) {
+      const seen = choice.acceptProposal;
+      const moveTo = seen && current.proposal ? new Date(current.proposal.startAt) : null;
+      if (seen && (!moveTo || moveTo.getTime() <= this.clock.now().getTime())) {
         throw ApiError.conflict('NO_PROPOSAL', 'There is no proposed time to accept; please contact the restaurant.');
+      }
+      // The guest accepts the proposal their page showed, never one staff put in its place meanwhile.
+      if (seen && (current.proposal!.date !== seen.date || current.proposal!.time !== seen.time)) {
+        throw ApiError.conflict('NO_PROPOSAL', 'The proposed time changed; please look at the reservation again.');
       }
       const at = moveTo ? toLocal(moveTo, current.timeZone) : null;
       // A locked table stays (block B18): confirming keeps it, naming another seat is refused.

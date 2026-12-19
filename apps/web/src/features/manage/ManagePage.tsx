@@ -141,12 +141,15 @@ function ManageDetails({
     });
 
   // ZC item 6: the restaurant proposed another time for this request; accepting moves and confirms it.
+  // The proposal as shown: the server refuses it when staff replaced it meanwhile.
+  const shown = data.proposal;
   const accept = () =>
     acceptKey.once(async () => {
+      if (!shown) return;
       setAccepting(true);
       setAcceptFailed(false);
       try {
-        const next = await publicApi.manageAcceptProposal(token, acceptKey.current());
+        const next = await publicApi.manageAcceptProposal(token, { date: shown.date, time: shown.time }, acceptKey.current());
         acceptKey.renew();
         onChanged(next);
       } catch (error) {

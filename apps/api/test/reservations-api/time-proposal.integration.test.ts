@@ -52,7 +52,9 @@ async function ask(email: string, date = '2026-09-23', time = '19:00') {
 }
 
 const view = async (token: string) => ManageView.parse((await client().get(`/manage/${token}`)).body);
-const accept = (token: string) => client().post(`/manage/${token}/proposal/accept`, {});
+// The guest accepts the proposal their page shows (Codex: an acceptance is bound to it).
+const accept = (token: string, shown: { date: string; time: string }) =>
+  client().post(`/manage/${token}/proposal/accept`, shown);
 const staffGet = async (id: string) =>
   Reservation.parse((await r.admin.send('get', r.path(`/reservations/${id}`))).body);
 const propose = (id: string, body: object) =>
@@ -111,7 +113,7 @@ describe('a time proposed for a request (ZC item 6)', () => {
     expect(shown.proposal).toEqual({ date: '2026-09-23', time: '20:00' });
     expect(await mails(asked.id, 'time_proposal')).toBe(1);
 
-    const ok = await accept(token);
+    const ok = await accept(token, shown.proposal!);
     expect(ok.status, JSON.stringify(ok.body)).toBe(200);
     expect(ManageView.parse(ok.body)).toMatchObject({
       reservation: { date: '2026-09-23', time: '20:00', bookingStatus: 'confirmed' },
@@ -131,7 +133,7 @@ describe('a time proposed for a request (ZC item 6)', () => {
     expect(rows[1].after_json).toMatchObject({ proposalAccepted: true });
 
     // A second click answers the confirmed reservation; nothing more is sent.
-    const twice = await accept(token);
+    const twice = await accept(token, shown.proposal!);
     expect(twice.status).toBe(200);
     expect(await mails(asked.id, 'request_confirmed')).toBe(1);
   });
@@ -139,7 +141,7 @@ describe('a time proposed for a request (ZC item 6)', () => {
   it('no proposal, or one that has passed: 409 NO_PROPOSAL; staff cannot propose for a confirmed booking', async () => {
     const asked = await ask('geen-voorstel@test.nl', '2026-09-24');
     const token = tokenOf(asked.manageUrl);
-    const none = await accept(token);
+    const none = await accept(token, { date: '2026-09-24', time: '20:00' });
     expect(none.status).toBe(409);
     expect(err(none).code).toBe('NO_PROPOSAL');
 
@@ -189,5 +191,39 @@ describe('a time proposed for a request (ZC item 6)', () => {
     await expect(
       owner.query("UPDATE reservation SET proposed_start_at = now() + interval '1 day' WHERE id = $1", [asked.id]),
     ).rejects.toThrow(/reservation_proposal_request_check/);
+  });
+
+  it('accepting is bound to the proposal the page showed: one replaced meanwhile answers 409 NO_PROPOSAL', async () => {
+    const asked = await ask('vervangen@test.nl', '2026-09-26');
+    const token = tokenOf(asked.manageUrl);
+    const first = await propose(asked.id, {
+      date: '2026-09-26',
+      time: '20:00',
+      version: (await staffGet(asked.id)).version,
+    });
+    expect(first.status, JSON.stringify(first.body)).toBe(200);
+    const seen = (await view(token)).proposal!;
+    expect(seen).toEqual({ date: '2026-09-26', time: '20:00' });
+    // Staff replace the proposal while the guest's page still shows 20:00.
+    const second = await propose(asked.id, {
+      date: '2026-09-26',
+      time: '20:30',
+      version: Reservation.parse(first.body).version,
+    });
+    expect(second.status, JSON.stringify(second.body)).toBe(200);
+
+    const stale = await accept(token, seen);
+    expect(stale.status, JSON.stringify(stale.body)).toBe(409);
+    expect(err(stale).code).toBe('NO_PROPOSAL');
+    expect(await staffGet(asked.id)).toMatchObject({
+      bookingStatus: 'request',
+      time: '19:00',
+      proposal: { time: '20:30' },
+    });
+    expect(await mails(asked.id, 'request_confirmed')).toBe(0);
+
+    const ok = await accept(token, (await view(token)).proposal!);
+    expect(ok.status, JSON.stringify(ok.body)).toBe(200);
+    expect(await staffGet(asked.id)).toMatchObject({ bookingStatus: 'confirmed', time: '20:30', proposal: null });
   });
 });
