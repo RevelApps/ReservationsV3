@@ -3,6 +3,7 @@ import {
   IMPORT_LIMITS,
   type ImportJob,
   type ImportJobStatus,
+  type ImportJobSummary,
   type MappingEntry,
   type MappingLevel,
   missingFields,
@@ -26,10 +27,11 @@ import { stackTable } from '../../ui/stackTable';
 import { useScope } from '../reservations/queries';
 import { COMMIT_STATUSES, CommitSection } from '../import/Commit';
 import { DryRunSection } from '../import/DryRun';
+import { aiCost, BatchList, CancelButton, ConsentCard, Findings, Overbooking, Stages } from '../import/Wizard';
 import { useSettingsKey } from './queries';
 
 const MB = 1024 * 1024;
-const ACCEPT = '.csv,.tsv,.txt,.xlsx,.json,.xml';
+const ACCEPT = '.csv,.tsv,.txt,.xlsx,.xls,.ods,.json,.xml,.html,.htm,.docx,.sql,.pdf,.png,.jpg,.jpeg,.webp,.gif,.zip';
 
 const STATUS_TONE: Record<ImportJobStatus, string> = {
   uploaded: 'neu',
@@ -45,12 +47,23 @@ const STATUS_TONE: Record<ImportJobStatus, string> = {
   rolled_back: 'neu',
   rollback_incomplete: 'neg',
   failed: 'neg',
+  awaiting_consent: 'cau',
+  cancelled: 'neu',
 };
 /** Work running in the background (block B23–B25): the job is fetched again every second until it is done. */
 const BUSY = new Set<ImportJobStatus>(['analyzing', 'validating', 'committing', 'rolling_back']);
 const LEVEL_TONE: Record<MappingLevel, string> = { high: 'pos', medium: 'cau', low: 'neg' };
 
-const UPLOAD_ERRORS = ['IMPORT_XLS', 'IMPORT_TYPE', 'IMPORT_TOO_LARGE', 'IMPORT_EMPTY', 'IMPORT_UNAVAILABLE'] as const;
+const UPLOAD_ERRORS = [
+  'IMPORT_DOC',
+  'IMPORT_TYPE',
+  'IMPORT_TOO_LARGE',
+  'IMPORT_EMPTY',
+  'IMPORT_UNAVAILABLE',
+  'IMPORT_ZIP',
+  'IMPORT_ZIP_EMPTY',
+  'IMPORT_BATCH',
+] as const;
 const MAP_ERRORS = [
   'STALE_VERSION',
   'IMPORT_DUPLICATE_TARGET',
@@ -102,7 +115,7 @@ export function ImportPanel() {
         {t('settings.import.note')}
       </div>
       <UploadCard onAnalyzing={setSelected} />
-      {selected ? <JobDetail id={selected} onClose={() => setSelected(null)} /> : null}
+      {selected ? <JobDetail id={selected} onClose={() => setSelected(null)} onOpen={setSelected} /> : null}
       <section className="edcard setcard" aria-labelledby="import-history">
         <div className="edtitle">
           <h2 id="import-history">{t('settings.import.history')}</h2>
@@ -131,10 +144,30 @@ function UploadCard({ onAnalyzing }: { onAnalyzing: (id: string) => void }) {
   const inputId = useId();
   const onError = useImportError(UPLOAD_ERRORS);
   const submit = useSubmitKey();
+  const [dragging, setDragging] = useState(false);
   const upload = useMutation({
-    mutationFn: async (file: File) => {
-      const job = await api.uploadImport(scope, file, file.name);
-      return api.analyzeImport(scope, job.id, job.version, { idempotencyKey: submit.current() });
+    // FEAT-027: several files at once are one upload (a batch); a ZIP file, a workbook's sheets and
+    // a file's tables become parts too. Every part is analysed; the first one opens.
+    mutationFn: async (files: File[]) => {
+      const jobs: ImportJob[] = [];
+      let batchId: string | undefined;
+      for (const file of files) {
+        const job = await api.uploadImport(scope, file, file.name, batchId ? { batchId } : { group: files.length > 1 });
+        batchId ??= job.batch?.id;
+        const parts = job.batch && !jobs.some((j) => j.batch?.id === job.batch!.id) ? job.batch.jobs : [job];
+        for (const part of parts) {
+          if (jobs.some((j) => j.id === part.id)) continue;
+          jobs.push(part.id === job.id ? job : await api.importJob(scope, part.id));
+        }
+      }
+      const analysed: ImportJob[] = [];
+      for (const job of jobs) {
+        if (job.status !== 'uploaded') continue;
+        analysed.push(
+          await api.analyzeImport(scope, job.id, job.version, { idempotencyKey: `${submit.current()}-${job.id}` }),
+        );
+      }
+      return analysed[0] ?? jobs[0]!;
     },
     onSuccess: async (job) => {
       submit.renew();
@@ -153,22 +186,38 @@ function UploadCard({ onAnalyzing }: { onAnalyzing: (id: string) => void }) {
         <p className="meta">{t('settings.import.formats', { mb: IMPORT_LIMITS.fileBytes / MB })}</p>
       </div>
       <div className="pbody">
-        <label htmlFor={inputId} className="impdrop">
+        <label
+          htmlFor={inputId}
+          className={dragging ? 'impdrop drag' : 'impdrop'}
+          data-testid="import-drop"
+          onDragOver={(event) => {
+            event.preventDefault();
+            setDragging(true);
+          }}
+          onDragLeave={() => setDragging(false)}
+          onDrop={(event) => {
+            event.preventDefault();
+            setDragging(false);
+            const files = [...event.dataTransfer.files];
+            if (files.length > 0 && !upload.isPending) upload.mutate(files);
+          }}
+        >
           <Icon name="file" />
           <span>{upload.isPending ? t('settings.import.uploading') : t('settings.import.choose')}</span>
-          <span className="hint">{t('settings.import.xlsHint')}</span>
+          <span className="hint">{t('settings.import.docHint')}</span>
         </label>
         <input
           id={inputId}
           type="file"
           className="sr-only"
           accept={ACCEPT}
+          multiple
           disabled={upload.isPending}
           data-testid="import-file"
           onChange={(event) => {
-            const file = event.target.files?.[0];
+            const files = [...(event.target.files ?? [])];
             event.target.value = '';
-            if (file) upload.mutate(file);
+            if (files.length > 0) upload.mutate(files);
           }}
         />
       </div>
@@ -181,7 +230,7 @@ function HistoryTable({
   selected,
   onOpen,
 }: {
-  jobs: { id: string; filename: string | null; createdAt: string; status: ImportJobStatus; sourceType: string }[];
+  jobs: ImportJobSummary[];
   selected: string | null;
   onOpen: (id: string) => void;
 }) {
@@ -195,6 +244,7 @@ function HistoryTable({
           <th>{t('settings.import.col.file')}</th>
           <th>{t('settings.import.col.when')}</th>
           <th>{t('settings.import.col.status')}</th>
+          <th>{t('settings.import.col.ai')}</th>
           <th aria-label={t('settings.import.open')} />
         </tr>
       </thead>
@@ -203,11 +253,17 @@ function HistoryTable({
           <tr key={job.id} data-testid="import-row" className={job.id === selected ? 'impsel' : undefined}>
             <td>
               <b>{job.filename ?? t('settings.import.noName')}</b>
-              <div className="t-sm ink3">{job.sourceType.toUpperCase()}</div>
+              <div className="t-sm ink3">
+                {job.sourceType.toUpperCase()}
+                {job.batch?.part ? ` · ${job.batch.part}` : ''}
+              </div>
             </td>
             <td className="t-sm">{formatDateTime(job.createdAt, locale, location.timezone)}</td>
             <td>
               <span className={`pill ${STATUS_TONE[job.status]}`}>{t(`settings.import.status.${job.status}`)}</span>
+            </td>
+            <td className="t-sm" data-testid="import-row-ai">
+              {aiCost(job.ai.usage, t) ?? '—'}
             </td>
             <td>
               <button type="button" className="btn-secondary" onClick={() => onOpen(job.id)}>
@@ -221,7 +277,7 @@ function HistoryTable({
   );
 }
 
-function JobDetail({ id, onClose }: { id: string; onClose: () => void }) {
+function JobDetail({ id, onClose, onOpen }: { id: string; onClose: () => void; onOpen: (id: string) => void }) {
   const { t } = useTranslation();
   const scope = useScope();
   const queryClient = useQueryClient();
@@ -257,11 +313,14 @@ function JobDetail({ id, onClose }: { id: string; onClose: () => void }) {
           </p>
         </div>
         <span className={`pill ${STATUS_TONE[data.status]}`}>{t(`settings.import.status.${data.status}`)}</span>
+        <CancelButton job={data} />
         <button type="button" className="btn-secondary" onClick={onClose}>
           {t('settings.import.close')}
         </button>
       </div>
       <div className="pbody">
+        <Stages status={data.status} />
+        <BatchList job={data} onOpen={onOpen} />
         {data.sameFileAs ? (
           <div className="vmsg waar" role="status">
             <Icon name="help" />
@@ -271,6 +330,12 @@ function JobDetail({ id, onClose }: { id: string; onClose: () => void }) {
         {data.status === 'analyzing' || data.status === 'uploaded' ? (
           <p className="t-sm ink3" role="status">
             {t('settings.import.analyzing')}
+          </p>
+        ) : data.status === 'awaiting_consent' ? (
+          <ConsentCard job={data} />
+        ) : data.status === 'cancelled' ? (
+          <p className="t-sm ink2" role="status" data-testid="import-cancelled">
+            {t('settings.import.cancelledNote')}
           </p>
         ) : data.status === 'failed' ? (
           <div className="vmsg fout" role="alert">
@@ -284,16 +349,51 @@ function JobDetail({ id, onClose }: { id: string; onClose: () => void }) {
           <>
             <p className="t-sm ink2" data-testid="import-ai">
               {t(`settings.import.ai.${data.ai.outcome}`)}
+              {aiCost(data.ai.usage, t) ? <span className="ink3"> · {aiCost(data.ai.usage, t)}</span> : null}
             </p>
+            <SourceAndTemplate job={data} />
+            <Findings job={data} />
             <MappingEditor key={`${data.id}-${data.version}`} job={data} />
             {data.status === 'mapped' || data.status === 'validating' || data.status === 'validated' ? (
               <DryRunSection job={data} />
             ) : null}
+            {data.status === 'validated' ? <Overbooking job={data} /> : null}
             {data.status === 'validated' ? <CommitSection job={data} /> : null}
           </>
         )}
       </div>
     </section>
+  );
+}
+
+/** FEAT-027: the recognised source system and the learned template the analysis used. */
+function SourceAndTemplate({ job }: { job: ImportJob }) {
+  const { t } = useTranslation();
+  const { source, template } = job;
+  if (!source && !template) return null;
+  return (
+    <div className="t-sm ink3" data-testid="import-source">
+      {template ? (
+        <p data-testid="import-template">
+          {t(`settings.import.template.${template.match}`, {
+            version: template.version,
+            matched: template.matchedColumns,
+            total: template.totalColumns,
+          })}
+        </p>
+      ) : null}
+      {source ? (
+        <p>
+          {source.recognised
+            ? t('settings.import.source.recognised', {
+                platform: source.recognised,
+                confidence: Math.round(source.confidence * 100),
+              })
+            : t('settings.import.source.unknown')}{' '}
+          {source.recognised ? t('settings.import.source.note') : null}
+        </p>
+      ) : null}
+    </div>
   );
 }
 
@@ -402,13 +502,16 @@ function MappingEditor({ job }: { job: ImportJob }) {
                         <span className={`pill ${LEVEL_TONE[entry.level]}`}>
                           {t(`settings.import.level.${entry.level}`)}
                         </span>
+                        {entry.origin === 'template' ? (
+                          <div className="t-sm ink3">{t('settings.import.template.origin')}</div>
+                        ) : null}
                         {entry.issues.length > 0 ? (
                           <div className="t-sm ink3">
                             {entry.issues.map((issue) => t(`settings.import.issue.${issue}`)).join(' · ')}
                           </div>
                         ) : null}
                       </>
-                    ) : entry && entry.origin === 'ai' ? (
+                    ) : entry && entry.level === 'low' ? (
                       <span className="pill cau">{t('settings.import.review')}</span>
                     ) : (
                       <span className="t-sm ink3">–</span>

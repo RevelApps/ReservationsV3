@@ -1,6 +1,5 @@
 import {
   type ImportPreview,
-  type ImportSourceType,
   type JobScope,
   type OccupancyChoice,
   type RESERVATION_STATUSES,
@@ -26,7 +25,9 @@ import {
 import { serviceAt, stayFor } from '../services/service-rules.ts';
 import { addDays, resolveLocal } from '../time/time.ts';
 import { auditImport } from './analyze.ts';
-import { ImportFileError } from './errors.ts';
+import { ImportFileError, NeedsExtractionError } from './errors.ts';
+import { loadDocument } from './document-store.ts';
+import { type BatchSibling, linkBatch } from './batch-link.ts';
 import {
   type CandidateProfile,
   type GroupFacts,
@@ -36,7 +37,7 @@ import {
   type RowPlan,
 } from './plan.ts';
 import { groupRows, type MappedColumn, type ParsedRow, parseRows } from './rows.ts';
-import { readSource } from './source.ts';
+import type { SourceDocument } from './source.ts';
 
 /**
  * The dry run of one import job (block B24; worker job `import.dry-run`;
@@ -79,8 +80,47 @@ interface JobRow {
   dietary_lawful_basis: string | null;
   file_ref: string;
   source_type: string;
+  part: string | null;
+  extracted_ref: string | null;
+  batch_id: string | null;
   country: string;
   timezone: string;
+}
+
+/** The other analysed files of the batch with their current mapping (cancelled and failed ones do not count). */
+async function batchSiblings(trx: Transaction<DB>, store: ObjectStore, job: JobRow): Promise<BatchSibling[]> {
+  const others = await trx
+    .selectFrom('import_job as j')
+    .innerJoin('import_source as s', 's.import_job_id', 'j.id')
+    .select(['j.id', 'j.mapping_version', 's.file_ref', 's.source_type', 's.part', 's.extracted_ref'])
+    .where('j.batch_id', '=', job.batch_id)
+    .where('j.id', '!=', job.id)
+    .where('j.status', 'in', ['analyzed', 'mapped', 'validating', 'validated', 'committing', 'committed'])
+    .orderBy('j.batch_index')
+    .execute();
+  const siblings: BatchSibling[] = [];
+  for (const other of others) {
+    const mapping = await trx
+      .selectFrom('import_mapping')
+      .select(['source_column', 'target_field'])
+      .where('import_job_id', '=', other.id)
+      .where('mapping_version', '=', other.mapping_version)
+      .where('target_field', 'is not', null)
+      .execute();
+    if (!mapping.some((m) => m.target_field === 'guest.externalId')) continue;
+    let document: SourceDocument | null;
+    try {
+      document = await loadDocument(store, other);
+    } catch {
+      continue;
+    }
+    if (!document) continue;
+    siblings.push({
+      document,
+      columns: mapping.map((m) => ({ sourceColumn: m.source_column, targetField: m.target_field as TargetField })),
+    });
+  }
+  return siblings;
 }
 
 export async function dryRunImport(
@@ -107,6 +147,9 @@ export async function dryRunImport(
         'j.dietary_lawful_basis',
         's.file_ref',
         's.source_type',
+        's.part',
+        's.extracted_ref',
+        'j.batch_id',
         'o.country',
         'l.timezone',
       ])
@@ -118,15 +161,16 @@ export async function dryRunImport(
     return 'skipped';
   }
   if (!deps.store) throw new Error('the import dry run needs object storage (OBJECT_STORAGE_*)');
-  const bytes = await deps.store.get('quarantine', job.file_ref);
-  if (!bytes) return fail(deps, scope, job);
-  let document;
+  let document: SourceDocument | null;
   try {
-    document = readSource(bytes, job.source_type as ImportSourceType);
+    // FEAT-027: the same loader as the analysis (a part of a file, or a document's extracted table).
+    document = await loadDocument(deps.store, job);
   } catch (error) {
-    if (error instanceof ImportFileError) return fail(deps, scope, job);
+    if (error instanceof ImportFileError || error instanceof NeedsExtractionError) return fail(deps, scope, job);
     throw error;
   }
+  if (!document) return fail(deps, scope, job);
+  let table: SourceDocument = document;
 
   const located = { ...scope, locationId: job.location_id };
   const now = deps.now();
@@ -144,18 +188,30 @@ export async function dryRunImport(
       .where('mapping_version', '=', job.mapping_version)
       .orderBy('position')
       .execute();
-    const columns: MappedColumn[] = mapping
+    let columns: MappedColumn[] = mapping
       .filter((m) => m.target_field !== null)
       .map((m) => ({ sourceColumn: m.source_column, targetField: m.target_field as TargetField }));
     const valueMappings = mapping.flatMap((m) => m.value_mappings_json as unknown as ValueMapping[]);
-    const rows = parseRows(document, columns, valueMappings, job.country);
+    // FEAT-027: a guest number in this file brings the guest's details from another file of the batch.
+    let linkedRows = 0;
+    if (job.batch_id) {
+      const siblings = await batchSiblings(trx, deps.store!, job);
+      const linked = linkBatch(table, columns, siblings);
+      table = linked.document;
+      columns = linked.columns;
+      linkedRows = linked.linked;
+    }
+    const rows = parseRows(table, columns, valueMappings, job.country);
     const readings = await readTimes(trx, job, rows, now);
     const groups = groupRows(rows, deps.sharedPhoneThreshold);
     const groupFacts = await matchGroups(trx, scope.organisationId, rows, groups, deps.sharedPhoneThreshold);
     const dietaryMapped = columns.some((c) => c.targetField === 'guest.dietary');
     const automatic = mapping.length === 0 ? 0 : mapping.filter((m) => m.origin === 'ai').length / mapping.length;
-    return { rows, readings, groups, groupFacts, dietaryMapped, automatic };
+    return { rows, readings, groups, groupFacts, dietaryMapped, automatic, linkedRows };
   });
+  if (prepared.linkedRows > 0) {
+    logger.info('import rows linked to guests of another file of the batch', { ...fields, rows: prepared.linkedRows });
+  }
 
   const { rows, readings, groups, groupFacts } = prepared;
   const firstByExternalId = new Map<string, number>();

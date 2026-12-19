@@ -1,5 +1,11 @@
-import { Body, Controller, Get, HttpCode, HttpStatus, Inject, Param, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, HttpStatus, Inject, Param, Post, Put, Query } from '@nestjs/common';
 import {
+  type AdminFailedImportList,
+  type AdminImportTemplateList,
+  AdminImportUsageQuery,
+  type AdminImportUsageList,
+  type ImportAiSetting,
+  UpdateImportAiSettingRequest,
   type AdminLocationList,
   type AdminOrganisationList,
   type AdminPosConnectionList,
@@ -25,6 +31,7 @@ import { ZodBody } from '../../common/zod-body';
 import { RequirePermission } from '../tenancy/access';
 import { Auth, type AuthContext } from '../tenancy/request-context';
 import { AdminService } from './admin.service';
+import { AdminImportsService } from './admin-imports.service';
 
 const Uuid = z.uuid();
 const idOf = (value: string) => {
@@ -39,7 +46,10 @@ const idOf = (value: string) => {
  */
 @Controller('admin')
 export class AdminController {
-  constructor(@Inject(AdminService) private readonly admin: AdminService) {}
+  constructor(
+    @Inject(AdminService) private readonly admin: AdminService,
+    @Inject(AdminImportsService) private readonly imports: AdminImportsService,
+  ) {}
 
   @Get('organisations')
   @RequirePermission('organisation.read', { platform: true })
@@ -179,6 +189,44 @@ export class AdminController {
     @Body(new ZodBody(CloseExternalLinkRequest)) body: CloseExternalLinkRequest,
   ): Promise<ExternalLink> {
     return this.admin.decideExternalLink(auth.userId, idOf(id), 'unlink', body);
+  }
+
+  // FEAT-027 part 7: the AI import — usage and cost, failed imports, templates, the kill switch.
+  // import.execute on a platform grant: platform_admin only (support has no import data).
+
+  @Get('imports/usage')
+  @RequirePermission('import.execute', { platform: true })
+  importUsage(@Query() query: Record<string, unknown>): Promise<AdminImportUsageList> {
+    const parsed = AdminImportUsageQuery.safeParse(query);
+    if (!parsed.success) throw ApiError.validation([{ field: 'days', code: 'invalid' }]);
+    return this.imports.usage(parsed.data.days);
+  }
+
+  @Get('imports/failed')
+  @RequirePermission('import.execute', { platform: true })
+  async failedImports(): Promise<AdminFailedImportList> {
+    return { items: await this.imports.failed() };
+  }
+
+  @Get('imports/templates')
+  @RequirePermission('import.execute', { platform: true })
+  async importTemplates(): Promise<AdminImportTemplateList> {
+    return { items: await this.imports.templates() };
+  }
+
+  @Get('imports/settings')
+  @RequirePermission('import.execute', { platform: true })
+  importSetting(): Promise<ImportAiSetting> {
+    return this.imports.setting();
+  }
+
+  @Put('imports/settings')
+  @RequirePermission('import.execute', { platform: true, stepUp: true })
+  updateImportSetting(
+    @Auth() auth: AuthContext,
+    @Body(new ZodBody(UpdateImportAiSettingRequest)) body: UpdateImportAiSettingRequest,
+  ): Promise<ImportAiSetting> {
+    return this.imports.updateSetting(auth.userId, body);
   }
 
   @Get('pos-connections')

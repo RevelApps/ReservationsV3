@@ -67,6 +67,10 @@ describe('route scan (blocks B04–B16)', () => {
       'DELETE /orgs/:orgId/offers/:offerId',
       'GET /admin/external-links',
       'GET /admin/external-records',
+      'GET /admin/imports/failed',
+      'GET /admin/imports/settings',
+      'GET /admin/imports/templates',
+      'GET /admin/imports/usage',
       'GET /admin/locations',
       'GET /admin/locations/:locationId/payment-settings',
       'GET /admin/organisations',
@@ -117,7 +121,9 @@ describe('route scan (blocks B04–B16)', () => {
       'GET /orgs/:orgId/locations/:locationId/imports',
       'GET /orgs/:orgId/locations/:locationId/imports/:importId',
       'GET /orgs/:orgId/locations/:locationId/imports/:importId/exceptions',
+      'GET /orgs/:orgId/locations/:locationId/imports/:importId/overbooking',
       'GET /orgs/:orgId/locations/:locationId/imports/:importId/report',
+      'GET /orgs/:orgId/locations/:locationId/imports/templates',
       'GET /orgs/:orgId/locations/:locationId/integrations/google',
       'GET /orgs/:orgId/locations/:locationId/marketing/audiences',
       'GET /orgs/:orgId/locations/:locationId/marketing/automations',
@@ -280,12 +286,15 @@ describe('route scan (blocks B04–B16)', () => {
       'POST /orgs/:orgId/locations/:locationId/holds',
       'POST /orgs/:orgId/locations/:locationId/imports',
       'POST /orgs/:orgId/locations/:locationId/imports/:importId/analyze',
+      'POST /orgs/:orgId/locations/:locationId/imports/:importId/cancel',
       'POST /orgs/:orgId/locations/:locationId/imports/:importId/commit',
       'POST /orgs/:orgId/locations/:locationId/imports/:importId/dry-run',
+      'POST /orgs/:orgId/locations/:locationId/imports/:importId/extract',
       'POST /orgs/:orgId/locations/:locationId/imports/:importId/map',
       'POST /orgs/:orgId/locations/:locationId/imports/:importId/resolve',
       'POST /orgs/:orgId/locations/:locationId/imports/:importId/resume',
       'POST /orgs/:orgId/locations/:locationId/imports/:importId/rollback',
+      'POST /orgs/:orgId/locations/:locationId/imports/templates/:templateId/retire',
       'POST /orgs/:orgId/locations/:locationId/integrations/google/reachability',
       'POST /orgs/:orgId/locations/:locationId/marketing/audiences',
       'POST /orgs/:orgId/locations/:locationId/marketing/audiences/:audienceId/archive',
@@ -356,6 +365,7 @@ describe('route scan (blocks B04–B16)', () => {
       'POST /public/shop/:slug/orders',
       'POST /public/shop/:slug/orders/:orderToken/simulate',
       'POST /public/unsubscribe/:token',
+      'PUT /admin/imports/settings',
       'PUT /admin/locations/:locationId/payment-settings',
       'PUT /auth/locale',
       'PUT /auth/password',
@@ -503,7 +513,8 @@ describe('route scan (blocks B04–B16)', () => {
 
   it('console routes (blocks B27a, B27b, B28a, B34, B36; FEAT-025 DR-171 j) are platform routes under /admin; every write demands a step-up', async () => {
     const admin = (await routes()).filter((r) => r.route.includes(' /admin/'));
-    expect(admin.length).toBe(20);
+    // FEAT-025 (DR-171 j) adds the two payment-settings routes, FEAT-027 part 7 the five AI import routes.
+    expect(admin.length).toBe(25);
     for (const r of admin) {
       expect(r.rule, r.route).toMatchObject({ kind: 'permission', platform: true });
       if (!r.route.startsWith('GET ')) expect(r.rule, r.route).toMatchObject({ stepUp: true });
@@ -513,6 +524,23 @@ describe('route scan (blocks B04–B16)', () => {
     )) {
       expect(r.route, r.route).toMatch(/^[A-Z]+ \/admin\//);
     }
+  });
+
+  it('the AI import console (FEAT-027) needs import.execute on a Guestit role; the switch needs step-up', async () => {
+    const byRoute = new Map((await routes()).map((r) => [r.route, r.rule]));
+    for (const route of ['usage', 'failed', 'templates', 'settings']) {
+      expect(byRoute.get(`GET /admin/imports/${route}`)).toEqual({
+        kind: 'permission',
+        permission: 'import.execute',
+        platform: true,
+      });
+    }
+    expect(byRoute.get('PUT /admin/imports/settings')).toEqual({
+      kind: 'permission',
+      permission: 'import.execute',
+      platform: true,
+      stepUp: true,
+    });
   });
 
   it('the SMS usage report (block B36) is a platform read with trial.convert, held only by platform_admin', async () => {

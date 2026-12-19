@@ -2412,10 +2412,9 @@
       "sub": "Transférez les clients et les réservations depuis votre ancien système.",
       "note": "Téléversez un export, associez ses colonnes aux champs de Guestit et lancez un import d’essai pour voir exactement ce qui sera importé. Rien n’est importé tant que vous n’avez pas examiné l’import d’essai et choisi « Démarrer l’import » ; un import peut être annulé.",
       "upload": "Téléverser un fichier",
-      "formats": "CSV, Excel (.xlsx), JSON ou XML, jusqu’à {mb} Mo.",
-      "choose": "Choisissez un fichier d’export ou déposez-le ici",
+      "formats": "CSV, Excel (.xlsx, .xls), OpenDocument, JSON, XML, HTML, Word (.docx), SQL, PDF, photos ou ZIP, jusqu’à {mb} Mo. Plusieurs fichiers à la fois forment un seul import.",
+      "choose": "Choisissez des fichiers d’export ou déposez-les ici",
       "uploading": "Téléversement et analyse en cours…",
-      "xlsHint": "Un ancien fichier Excel (.xls) ? Enregistrez-le d’abord en .xlsx ou CSV.",
       "history": "Imports précédents",
       "empty": "Aucun import pour l’instant.",
       "noName": "Fichier sans nom",
@@ -2428,7 +2427,8 @@
         "column": "Colonne du fichier",
         "field": "Champ dans Guestit",
         "confidence": "Fiabilité",
-        "check": "Vérification"
+        "check": "Vérification",
+        "ai": "IA"
       },
       "status": {
         "uploaded": "Téléversé",
@@ -2443,7 +2443,9 @@
         "interrupted": "Interrompu",
         "rolling_back": "Annulation en cours",
         "rolled_back": "Annulé",
-        "rollback_incomplete": "Annulation incomplète"
+        "rollback_incomplete": "Annulation incomplète",
+        "awaiting_consent": "En attente d’autorisation",
+        "cancelled": "Annulé"
       },
       "found": "{count} lignes et {columns} colonnes trouvées ({type})",
       "analyzing": "Le fichier est en cours d’analyse. Cela prend généralement quelques secondes.",
@@ -2456,13 +2458,17 @@
         "no_records": "Le fichier ne contient aucune ligne de données.",
         "xml_unsafe": "Ce fichier XML contient des éléments qui ne sont pas lus pour des raisons de sécurité (une DTD ou des entités).",
         "zip_unsafe": "Ce fichier Excel est anormalement volumineux une fois décompressé et n’est pas lu pour des raisons de sécurité.",
-        "file_missing": "Le fichier téléversé n’est plus disponible. Téléversez-le à nouveau."
+        "file_missing": "Le fichier téléversé n’est plus disponible. Téléversez-le à nouveau.",
+        "document_ai_off": "Ce document ne contient pas de tableau et la lecture de documents par l’IA est désactivée. Importez un tableau (CSV, Excel) ou demandez à Guestit de l’activer.",
+        "extraction_failed": "L’IA n’a pu lire aucun client ni aucune réservation dans ce document. Vérifiez le fichier ou importez un tableau.",
+        "sql_unsupported": "Ce fichier SQL ne contient aucune donnée lisible (seules les données INSERT et COPY sont lues, jamais exécutées)."
       },
       "ai": {
         "off": "Il n’y a pas de proposition de l’IA : associez les colonnes vous-même. Vous pouvez aussi ignorer une colonne.",
         "proposed": "Guestit propose une association. Vérifiez en particulier les lignes orange et rouges.",
         "rejected": "La proposition automatique n’a pas passé les contrôles et a été ignorée. Associez les colonnes vous-même.",
-        "unavailable": "La proposition automatique n’était pas disponible. Associez les colonnes vous-même."
+        "unavailable": "La proposition automatique n’était pas disponible. Associez les colonnes vous-même.",
+        "template": "Nous connaissons ces colonnes d’une importation précédente : la correspondance enregistrée a été reprise, sans IA. Vérifiez-la quand même."
       },
       "mapping": "Association des colonnes",
       "fieldFor": "Champ pour la colonne {column}",
@@ -2499,9 +2505,8 @@
       "saved": "Association enregistrée.",
       "nextStep": "Lancez ensuite l’import d’essai ci-dessous.",
       "errors": {
-        "IMPORT_XLS": "Les anciens fichiers Excel (.xls) ne peuvent pas être lus. Enregistrez le fichier en .xlsx ou CSV et téléversez-le à nouveau.",
-        "IMPORT_TYPE": "Seuls les fichiers CSV, Excel (.xlsx), JSON et XML peuvent être importés.",
-        "IMPORT_TOO_LARGE": "Le fichier dépasse 10 Mo.",
+        "IMPORT_TYPE": "Ce type de fichier ne peut pas être importé.",
+        "IMPORT_TOO_LARGE": "Le fichier est trop volumineux.",
         "IMPORT_EMPTY": "Le fichier est vide.",
         "IMPORT_UNAVAILABLE": "L’import n’est pas disponible actuellement.",
         "STALE_VERSION": "L’import a été modifié entre-temps. Rechargez et réessayez.",
@@ -2511,7 +2516,11 @@
         "IMPORT_NOT_ANALYZED": "Le fichier n’a pas encore été analysé.",
         "IMPORT_FILE_MISSING": "Le fichier téléversé n’est plus disponible. Téléversez-le à nouveau.",
         "IMPORT_BUSY": "Le fichier est encore en cours d’analyse.",
-        "IMPORT_FAILED": "Ce fichier n’a pas pu être lu. Téléversez un fichier corrigé."
+        "IMPORT_FAILED": "Ce fichier n’a pas pu être lu. Téléversez un fichier corrigé.",
+        "IMPORT_DOC": "Les anciens fichiers Word (.doc) ne peuvent pas être lus. Enregistrez le fichier en .docx ou PDF et importez-le à nouveau.",
+        "IMPORT_ZIP": "Le fichier ZIP ne peut pas être ouvert en toute sécurité.",
+        "IMPORT_ZIP_EMPTY": "Le fichier ZIP ne contient aucun fichier à importer.",
+        "IMPORT_BATCH": "Cet import n’existe plus. Recommencez."
       },
       "fields": {
         "guest_externalId": "ID client de l’ancien système",
@@ -2741,6 +2750,77 @@
           "IMPORT_ROLLED_BACK": "Cet import a déjà été annulé.",
           "FORBIDDEN": "Vous n’avez pas l’autorisation pour cela."
         }
+      },
+      "template": {
+        "exact": "Correspondance enregistrée v{version} utilisée pour les {total} colonnes.",
+        "partial": "Correspondance enregistrée v{version} utilisée pour {matched} des {total} colonnes ; le fichier a changé, vérifiez les nouvelles colonnes.",
+        "origin": "De la correspondance enregistrée"
+      },
+      "source": {
+        "recognised": "Source reconnue : {platform} (certitude {confidence} %)",
+        "unknown": "Source non reconnue. Ce n’est pas un problème : les colonnes sont associées quand même.",
+        "note": "La reconnaissance est une estimation, pas une compatibilité garantie."
+      },
+      "docHint": "Un ancien fichier Word (.doc) ? Enregistrez-le d’abord en .docx ou PDF.",
+      "stages": {
+        "label": "Étapes de l’import",
+        "upload": "Envoi",
+        "analyse": "Analyse",
+        "map": "Correspondance",
+        "check": "Essai",
+        "import": "Import"
+      },
+      "batch": {
+        "title": "Parties de cet import : {count}",
+        "note": "Chaque partie est vérifiée et importée séparément. Les numéros de client relient les parties pendant l’essai."
+      },
+      "consent": {
+        "title": "Faire lire ce document par l’IA ?",
+        "body": "Ce fichier ne contient pas de tableau que Guestit peut lire seul (par exemple un scan, une photo ou une lettre). Le service d’IA peut en extraire les clients et les réservations.",
+        "what": "Le contenu du document est envoyé au service d’IA sans masquage, noms et coordonnées compris.",
+        "once": "Uniquement pour cet import, une fois. Rien n’en est appris pour d’autres restaurants.",
+        "review": "Vous vérifiez tout ce qui a été trouvé avant que quoi que ce soit ne soit importé.",
+        "agree": "J’autorise la lecture de ce document par l’IA.",
+        "allow": "Autoriser et lire"
+      },
+      "cancel": {
+        "button": "Annuler l’import",
+        "confirm": "Arrêter cet import ? Rien n’a encore été importé.",
+        "yes": "Oui, annuler",
+        "no": "Non",
+        "done": "L’import a été annulé."
+      },
+      "cancelledNote": "Cet import a été annulé. Rien n’a été importé.",
+      "findings": {
+        "extracted": "Enregistrements lus dans le document par l’IA : {count}. Vérifiez-les ci-dessous.",
+        "unsupported": "Trouvé mais non importé (aucun champ correspondant) : {list}.",
+        "configuration": "Ce fichier contient aussi : {list}. Les paramètres du restaurant ne sont pas importés dans cette version ; configurez-les dans Paramètres."
+      },
+      "notes": {
+        "sql_statement_skipped": "Instructions SQL ignorées : {count} (seules les données sont lues, rien n’est exécuté).",
+        "sql_syntax_unsupported": "Instructions SQL illisibles : {count}.",
+        "zip_entry_skipped": "Fichiers ignorés dans le ZIP : {count} (dossiers, fichiers cachés ou non pris en charge).",
+        "zip_nested_skipped": "Fichiers ZIP dans le ZIP non ouverts : {count}.",
+        "document_pages_cut": "Pages non lues : {count}.",
+        "extraction_field_unsupported": "Types de données non lus (aucun champ correspondant) : {count}."
+      },
+      "categories": {
+        "guests": "clients",
+        "reservations": "réservations",
+        "tables": "tables",
+        "zones": "zones",
+        "opening_hours": "horaires d’ouverture",
+        "reservation_types": "types de réservation",
+        "other": "autres données"
+      },
+      "overbooking": {
+        "summary": "Services au-delà de leur limite de clients avec cet import : {count} ({guests} clients importés).",
+        "line": "{date} · {service} : {total} clients, limite {limit} (+{over})",
+        "note": "Les réservations importées sont des engagements existants et sont importées quand même. Vérifiez si vous avez besoin de personnel ou de places supplémentaires."
+      },
+      "usage": {
+        "tokens": "IA : {tokens} jetons",
+        "cost": "IA : {tokens} jetons, environ {cost} $"
       }
     },
     "translations": {
@@ -4646,6 +4726,7 @@
       "support": "Accès support",
       "workspace": "Vers l’espace de travail",
       "sms": "Utilisation des SMS",
+      "imports": "Import IA",
       "payments": "Paiements"
     },
     "orgs": {
@@ -4932,6 +5013,65 @@
       "closedNote": "Ce mois a été clôturé le {at}. Les déclarations tardives comptent dans le mois en cours.",
       "marketing": "Dont campagnes",
       "marketingLine": "{messages} SMS · {segments} segments"
+    },
+    "imports": {
+      "title": "Import IA",
+      "sub": "La couche IA de l’import de données pour tous les restaurants : l’interrupteur, l’utilisation et le coût, les imports échoués et les modèles appris. Uniquement des chiffres et des codes — jamais un nom de fichier ni un client.",
+      "noAccess": "Seule une administration de la plateforme Guestit voit l’import IA.",
+      "organisation": "Organisation",
+      "restaurant": "Restaurant",
+      "switch": {
+        "title": "Interrupteur IA",
+        "meta": "Désactive ou active la couche IA pour tous les imports à la fois.",
+        "on": "IA activée",
+        "off": "IA désactivée",
+        "turnOff": "Désactiver l’IA",
+        "turnOn": "Activer l’IA",
+        "turnedOff": "L’import IA est désactivé. Les nouvelles analyses se font à la main.",
+        "turnedOn": "L’import IA est de nouveau activé.",
+        "stale": "Quelqu’un d’autre a modifié l’interrupteur. L’état actuel est de nouveau affiché.",
+        "changed": "Dernière modification {at}",
+        "note": "Désactivé : aucun fichier n’est envoyé à un fournisseur d’IA ; les restaurants associent les colonnes à la main et les documents sans tableau ne sont pas lus. L’interrupteur n’active jamais un fournisseur non configuré ou non vérifié (DR-23)."
+      },
+      "usage": {
+        "title": "Utilisation et coût",
+        "meta": "Imports, appels IA, tokens et coût estimé par organisation.",
+        "period": "Période",
+        "days": "{count} derniers jours",
+        "imports": "Imports",
+        "failed": "Échoués",
+        "calls": "Appels IA",
+        "tokens": "Tokens",
+        "cost": "Coût estimé",
+        "unpriced": "(+{count} sans prix)",
+        "total": "Total",
+        "empty": "Aucun import sur cette période.",
+        "estimate": "Le coût est une estimation à partir des tokens enregistrés et de la grille tarifaire ; la facture du fournisseur fait foi."
+      },
+      "failed": {
+        "title": "Imports échoués",
+        "meta": "Les 200 derniers imports échoués de tous les restaurants.",
+        "type": "Type",
+        "reason": "Motif",
+        "at": "Quand",
+        "unknown": "Inconnu",
+        "empty": "Aucun import échoué."
+      },
+      "templates": {
+        "title": "Modèles appris",
+        "meta": "Associations de colonnes approuvées par organisation — structure uniquement, aucune donnée client.",
+        "platform": "Plateforme",
+        "columns": "Colonnes associées",
+        "uses": "Utilisations",
+        "status": "Statut",
+        "lastUsed": "Dernière utilisation",
+        "version": "Version {version}",
+        "noPlatform": "Inconnue",
+        "mapped": "{mapped} sur {total}",
+        "active": "Actif",
+        "retired": "Retiré",
+        "empty": "Aucun modèle appris pour l’instant."
+      }
     }
   },
   "signup": {

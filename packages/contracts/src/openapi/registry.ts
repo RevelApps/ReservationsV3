@@ -223,6 +223,16 @@ import {
   VerifyExternalLinkRequest,
 } from '../admin/admin.ts';
 import {
+  AdminFailedImport,
+  AdminFailedImportList,
+  AdminImportTemplate,
+  AdminImportTemplateList,
+  AdminImportUsage,
+  AdminImportUsageList,
+  ImportAiSetting,
+  UpdateImportAiSettingRequest,
+} from '../admin/imports.ts';
+import {
   NotificationLog,
   NotificationLogEntry,
   NotificationLogQuery,
@@ -442,6 +452,12 @@ import {
   AnalyzeImportRequest,
   ImportJob,
   ImportJobList,
+  ImportTemplate,
+  ImportTemplateList,
+  RetireImportTemplateRequest,
+  ExtractImportRequest,
+  CancelImportRequest,
+  ImportOverbooking,
   ImportUploadQuery,
   MapImportRequest,
   DryRunImportRequest,
@@ -4407,6 +4423,12 @@ function registerImports(registry: OpenAPIRegistry): void {
   for (const [name, schema] of Object.entries({
     ImportJob,
     ImportJobList,
+    ImportTemplate,
+    ImportTemplateList,
+    RetireImportTemplateRequest,
+    ExtractImportRequest,
+    CancelImportRequest,
+    ImportOverbooking,
     AnalyzeImportRequest,
     MapImportRequest,
     DryRunImportRequest,
@@ -4422,6 +4444,12 @@ function registerImports(registry: OpenAPIRegistry): void {
   })) {
     registry.registerComponent('schemas', name, component(schema));
   }
+  registry.registerComponent('parameters', 'TemplateId', {
+    name: 'templateId',
+    in: 'path',
+    required: true,
+    schema: { type: 'string', format: 'uuid' },
+  });
   registry.registerComponent('parameters', 'ImportId', {
     name: 'importId',
     in: 'path',
@@ -4449,9 +4477,13 @@ function registerImports(registry: OpenAPIRegistry): void {
     operationId: 'uploadImport',
     tags: ['imports'],
     summary:
-      'Upload an export file (import.execute; AIMIG-001, IMPORT-001): the raw bytes of a CSV, XLSX, JSON or XML ' +
-      'file of at most 10 MB, 100,000 rows and 200 columns. The format is detected from the content; an old ' +
-      'binary .xls is refused (DR-101 c). The same file as an earlier import is accepted and named in `sameFileAs`.',
+      'Upload an export file (import.execute; AIMIG-001, IMPORT-001; FEAT-027): the raw bytes of a CSV, TSV, text, ' +
+      'XLSX, XLS, ODS, JSON, XML, HTML, DOCX, SQL dump, PDF, image or ZIP file of at most 50 MB ' +
+      '(AI_IMPORT_MAX_FILE_SIZE_MB), 100,000 rows and 200 columns per table. The format is detected from the content; ' +
+      'an old Word .doc is refused (IMPORT_DOC). A ZIP file, a workbook with several sheets and a file with several ' +
+      'tables become one job per part in a batch (`batch`); `batchId` adds a file to an earlier batch and ' +
+      '`group=true` starts one. SQL is read as data only, never executed. The response is the first job. The same ' +
+      'file as an earlier import is accepted and named in `sameFileAs`.',
     security,
     parameters: params('OrgId', 'LocationId', 'IdempotencyKey', 'CsrfToken'),
     request: {
@@ -4488,6 +4520,37 @@ function registerImports(registry: OpenAPIRegistry): void {
   });
   registry.registerPath({
     method: 'get',
+    path: `${base}/templates`,
+    operationId: 'listImportTemplates',
+    tags: ['imports'],
+    summary:
+      'The organisation’s learned mapping templates, active first (import.execute; FEAT-027, DR-178 e, h): column ' +
+      'names and target fields only. A template is learned when an import is committed and reused by the analysis ' +
+      'of a file with the same columns.',
+    security,
+    parameters: params('OrgId', 'LocationId'),
+    responses: { 200: withRequestId('The templates', 'ImportTemplateList'), ...read } as never,
+  });
+  registry.registerPath({
+    method: 'post',
+    path: `${base}/templates/{templateId}/retire`,
+    operationId: 'retireImportTemplate',
+    tags: ['imports'],
+    summary:
+      'Retire a learned template so it is no longer reused (import.execute; FEAT-027). Audited; the template stays ' +
+      'for the history. A later commit of the same structure learns it again.',
+    security,
+    parameters: params('OrgId', 'LocationId', 'TemplateId', 'IdempotencyKey', 'CsrfToken'),
+    request: { body: { required: true, content: json('RetireImportTemplateRequest') } as never },
+    responses: {
+      200: withRequestId('Retired', 'ImportTemplate'),
+      ...write,
+      409: err('STALE_VERSION, IMPORT_TEMPLATE_RETIRED'),
+      422: err('VALIDATION_FAILED'),
+    } as never,
+  });
+  registry.registerPath({
+    method: 'get',
     path: `${base}/{importId}`,
     operationId: 'getImport',
     tags: ['imports'],
@@ -4515,6 +4578,59 @@ function registerImports(registry: OpenAPIRegistry): void {
       ...write,
       409: err('STALE_VERSION, IMPORT_BUSY (being analysed), IMPORT_FAILED (the file cannot be read), IMPORT_STATUS'),
       422: err('VALIDATION_FAILED'),
+    } as never,
+  });
+  registry.registerPath({
+    method: 'post',
+    path: `${base}/{importId}/extract`,
+    operationId: 'extractImport',
+    tags: ['imports'],
+    summary:
+      'Allow this document (a PDF without a text table, a scan, a photo or prose) to be read by the AI layer — once, ' +
+      'for this import only (import.execute; FEAT-027, DR-178 b). Its original content leaves Guestit unmasked; only ' +
+      'while AI_IMPORT_DOCUMENTS is on and, in production, the provider is verified. The analysis runs again.',
+    security,
+    parameters: params('OrgId', 'LocationId', 'ImportId', 'IdempotencyKey', 'CsrfToken'),
+    request: { body: { required: true, content: json('ExtractImportRequest') } as never },
+    responses: {
+      202: withRequestId('Queued', 'ImportJob'),
+      ...write,
+      409: err('STALE_VERSION, IMPORT_STATUS (not waiting for consent)'),
+      422: err('VALIDATION_FAILED (consent must be true)'),
+    } as never,
+  });
+  registry.registerPath({
+    method: 'get',
+    path: `${base}/{importId}/overbooking`,
+    operationId: 'getImportOverbooking',
+    tags: ['imports'],
+    summary:
+      'The services the import’s new reservations would take over their guest limit (import.execute; FEAT-027, ' +
+      'DR-178 d): after a dry run, before the commit. Informational only — imported reservations are existing ' +
+      'commitments and bypass capacity and pacing (DR-103 c); the same service classification and limit as every booking.',
+    security,
+    parameters: params('OrgId', 'LocationId', 'ImportId'),
+    responses: {
+      200: withRequestId('The overbooking', 'ImportOverbooking'),
+      ...read,
+      409: err('IMPORT_STATUS (no dry run, or already committed)'),
+    } as never,
+  });
+  registry.registerPath({
+    method: 'post',
+    path: `${base}/{importId}/cancel`,
+    operationId: 'cancelImport',
+    tags: ['imports'],
+    summary:
+      'Stop an import before its commit (import.execute; FEAT-027): nothing has been written; the import stays in ' +
+      'the history as cancelled. A running analysis or dry run finishes without effect.',
+    security,
+    parameters: params('OrgId', 'LocationId', 'ImportId', 'IdempotencyKey', 'CsrfToken'),
+    request: { body: { required: true, content: json('CancelImportRequest') } as never },
+    responses: {
+      200: withRequestId('Cancelled', 'ImportJob'),
+      ...write,
+      409: err('STALE_VERSION, IMPORT_COMMITTED, IMPORT_STATUS'),
     } as never,
   });
   registry.registerPath({
@@ -4721,6 +4837,14 @@ function registerAdmin(registry: OpenAPIRegistry): void {
     PosConnectionList,
     AdminPosConnection,
     AdminPosConnectionList,
+    AdminImportUsage,
+    AdminImportUsageList,
+    AdminFailedImport,
+    AdminFailedImportList,
+    AdminImportTemplate,
+    AdminImportTemplateList,
+    ImportAiSetting,
+    UpdateImportAiSettingRequest,
     PosEventStatus,
     PosEventReason,
     PosEventResult,
@@ -4815,7 +4939,7 @@ function registerAdmin(registry: OpenAPIRegistry): void {
   };
   const change = (...names: string[]) => params(...names, 'IdempotencyKey', 'CsrfToken');
   const path = (
-    method: 'get' | 'post' | 'delete',
+    method: 'get' | 'post' | 'put' | 'delete',
     url: string,
     operationId: string,
     summary: string,
@@ -5034,6 +5158,61 @@ function registerAdmin(registry: OpenAPIRegistry): void {
     params(),
     null,
     { 200: withRequestId('The connections', 'AdminPosConnectionList'), ...read },
+  );
+  // FEAT-027 part 7: the AI import in the console (import.execute on a Guestit role: platform_admin).
+  path(
+    'get',
+    '/admin/imports/usage',
+    'getAdminImportUsage',
+    'Imports, AI calls, tokens and the estimated cost per organisation over the last `days` (1–366, default 30), ' +
+      'most expensive first, at most 500 (import.execute on a Guestit role; FEAT-027). Never content of a file.',
+    [{ name: 'days', in: 'query', required: false, schema: { type: 'integer', minimum: 1, maximum: 366 } }] as never,
+    null,
+    { 200: withRequestId('The usage', 'AdminImportUsageList'), ...read, 422: err('VALIDATION_FAILED (days)') },
+  );
+  path(
+    'get',
+    '/admin/imports/failed',
+    'listAdminFailedImports',
+    'The latest 200 failed imports of every organisation: source type, failure code, AI outcome — no file name ' +
+      '(import.execute on a Guestit role; FEAT-027).',
+    params(),
+    null,
+    { 200: withRequestId('The failed imports', 'AdminFailedImportList'), ...read },
+  );
+  path(
+    'get',
+    '/admin/imports/templates',
+    'listAdminImportTemplates',
+    'Learned mapping templates of every organisation — structure only: version, status, platform, column counts, ' +
+      'uses (import.execute on a Guestit role; FEAT-027).',
+    params(),
+    null,
+    { 200: withRequestId('The templates', 'AdminImportTemplateList'), ...read },
+  );
+  path(
+    'get',
+    '/admin/imports/settings',
+    'getImportAiSetting',
+    'The AI import switch (import.execute on a Guestit role; FEAT-027).',
+    params(),
+    null,
+    { 200: withRequestId('The switch', 'ImportAiSetting'), ...read },
+  );
+  path(
+    'put',
+    '/admin/imports/settings',
+    'updateImportAiSetting',
+    'Turn the AI import off or on for every organisation (import.execute on a Guestit role, step-up; FEAT-027): ' +
+      'off = no AI call for any import (mapping by hand, no document extraction), effective at the next analysis; ' +
+      'it never turns on a provider the worker does not have. Version-checked, audited in the platform audit.',
+    change(),
+    'UpdateImportAiSettingRequest',
+    {
+      200: withRequestId('The switch', 'ImportAiSetting'),
+      ...write,
+      409: err('STALE_VERSION'),
+    },
   );
   const tenant = (...names: string[]) => params('OrgId', 'LocationId', ...names);
   const tenantChange = (...names: string[]) => tenant(...names, 'IdempotencyKey', 'CsrfToken');

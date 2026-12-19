@@ -7,3 +7,19 @@ export class ImportFileError extends Error {
     this.name = 'ImportFileError';
   }
 }
+
+/** The model declined the request (`stop_reason: refusal`, FEAT-027): the mapping stays manual. */
+export class AiRefusedError extends Error {
+  override readonly name = 'AiRefusedError';
+}
+
+/**
+ * FEAT-027 (DR-178 b): a document without a table — it can only be read by the
+ * AI layer, with the person's consent. Not a failure of the file.
+ */
+export class NeedsExtractionError extends Error {
+  override readonly name = 'NeedsExtractionError';
+  constructor(readonly reason: 'no_table' | 'image') {
+    super(`import document needs extraction: ${reason}`);
+  }
+}

@@ -195,3 +195,17 @@
     font-size: 11px;
   }
 }
+
+/* FEAT-027 part 7: the AI import switch in the console. */
+.admswitch {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.admswitch .btn-danger,
+.admswitch .btn-primary {
+  margin-left: auto;
+  min-height: 44px;
+}

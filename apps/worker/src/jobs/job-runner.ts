@@ -53,7 +53,10 @@ import {
   externalSyncSweep,
   analyzeImport,
   importAiFromEnv,
+  estimateCostMicros,
+  type AiUsage,
   importAiProvider,
+  documentsAllowedFromEnv,
   dryRunImport,
   sharedPhoneThresholdFromEnv,
 } from '@guestit/backend';
@@ -113,8 +116,11 @@ export class JobRunner implements OnApplicationBootstrap, OnApplicationShutdown 
     const attachmentPurgeConfig = attachmentPurgeFromEnv(env);
     const externalConfig = externalDataFromEnv(env);
     const externalProvider = externalProviderFromEnv(env);
-    // Block B23 (DR-101 a): no AI provider until DR-23; `simulated` outside production only.
-    const importAi = importAiProvider(importAiFromEnv(env));
+    // FEAT-027 (ADR 0021; DR-178 a): off, `simulated` outside production, or Claude (production only once DR-23 is verified).
+    const importAi = importAiProvider(importAiFromEnv(env), env);
+    // FEAT-027 (DR-178 b): documents go to the AI layer only with AI_IMPORT_DOCUMENTS and per-import consent.
+    const importDocuments = documentsAllowedFromEnv(env, importAi);
+    const importAiCost = (usage: AiUsage) => estimateCostMicros(usage, env);
     const sharedPhoneThreshold = sharedPhoneThresholdFromEnv(env);
     const transport =
       env.EMAIL_PROVIDER === 'smtp' && env.SMTP_URL
@@ -199,7 +205,15 @@ export class JobRunner implements OnApplicationBootstrap, OnApplicationShutdown 
       attachmentPurge: () => purgeAttachments({ db, store, logger: this.logger }, attachmentPurgeConfig, new Date()),
       importAnalyze: (payload, context) =>
         analyzeImport(
-          { db, store, ai: importAi, logger: this.logger, now: () => new Date() },
+          {
+            db,
+            store,
+            ai: importAi,
+            logger: this.logger,
+            now: () => new Date(),
+            costOf: importAiCost,
+            documents: importDocuments,
+          },
           context.scope!,
           payload.importJobId,
         ),

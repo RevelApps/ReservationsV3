@@ -1,23 +1,34 @@
 import type {
+  AiSourceRecognition,
   ImportAiOutcome,
   ImportAiRejection,
   ImportFailure,
   ImportMapping,
   ImportSourceType,
   JobScope,
+  TargetField,
+  ValueMapping,
 } from '@guestit/contracts';
+import { ImportNote, TARGET_FIELD_KEYS } from '@guestit/contracts';
+import { z } from 'zod';
 import { currentCorrelationId, type Logger } from '@guestit/observability/node';
 import type { Transaction } from 'kysely';
 import type { Database } from '../database/database.ts';
 import type { DB } from '../database/db.generated.ts';
 import { withTenantContext } from '../database/tenant-context.ts';
 import type { ObjectStore } from '../files/object-store.ts';
-import type { ImportAiProvider } from './ai.ts';
-import { ImportFileError } from './errors.ts';
-import { evaluateMapping, validateProposal } from './mapping.ts';
+import type { AiUsage, ImportAiProvider } from './ai.ts';
+import { estimateCostMicros } from './anthropic.ts';
+import { ImportFileError, NeedsExtractionError } from './errors.ts';
+import { importAiSwitchOn } from './ai-switch.ts';
+import { type ColumnChoice, evaluateMapping, validateProposal } from './mapping.ts';
 import { assertMasked, buildAiRequest } from './masking.ts';
 import { discoverSchema } from './schema.ts';
-import { readSource, type SourceDocument } from './source.ts';
+import { loadTemplates, recordTemplateUse } from './template-store.ts';
+import { fingerprintOf, matchTemplate, mergeChoices, type TemplateMatch } from './templates.ts';
+import type { SourceDocument } from './source.ts';
+import { extractedKey, loadDocument } from './document-store.ts';
+import { documentFromExtraction, type ExtractedDocument, extractionRequest, PAGE_COLUMN } from './extraction.ts';
 
 /**
  * The analysis of one import job (block B23; worker job `import.analyze`):
@@ -36,15 +47,20 @@ export interface ImportAnalysisDeps {
   ai: ImportAiProvider | null;
   logger: Logger;
   now: () => Date;
+  /** FEAT-027: the estimated cost of one AI call in millionths of a dollar (default: the price table). */
+  costOf?: (usage: AiUsage) => number | null;
+  /** FEAT-027 (DR-178 b): documents may be sent to the AI layer, with consent (documentsAllowedFromEnv). */
+  documents?: boolean;
 }
 
 export type ImportAnalysisOutcome = 'analyzed' | 'failed' | 'skipped';
 
 export async function analyzeImport(
-  deps: ImportAnalysisDeps,
+  given: ImportAnalysisDeps,
   scope: JobScope,
   importJobId: string,
 ): Promise<ImportAnalysisOutcome> {
+  let deps = given;
   const { db, logger } = deps;
   const fields = { importJobId, organisationId: scope.organisationId };
   const job = await withTenantContext(db, scope, (trx) =>
@@ -60,6 +76,10 @@ export async function analyzeImport(
         'j.mapping_version',
         's.file_ref',
         's.source_type',
+        's.part',
+        's.extracted_ref',
+        's.notes_json',
+        'j.extraction_consent_at',
         'o.country',
       ])
       .where('j.id', '=', importJobId)
@@ -72,29 +92,89 @@ export async function analyzeImport(
     });
     return 'skipped';
   }
+  // FEAT-027 part 7: the platform's AI import switch — off means no AI call at all.
+  if ((deps.ai || deps.documents) && !(await importAiSwitchOn(db))) {
+    logger.info('import AI switched off by Guestit: the mapping is manual', fields);
+    deps = { ...deps, ai: null, documents: false };
+  }
   if (!deps.store) throw new Error('import analysis needs object storage (OBJECT_STORAGE_*)');
-  const bytes = await deps.store.get('quarantine', job.file_ref);
-  if (!bytes) return fail(deps, scope, job, 'file_missing');
-
-  let document: SourceDocument;
+  const usages: AiUsage[] = [];
+  const meter = (usage: AiUsage) => usages.push(usage);
+  let document: SourceDocument | null;
+  let extracted: ExtractedDocument | null = null;
+  let extractedRef: string | null = null;
   try {
-    document = readSource(bytes, job.source_type as ImportSourceType);
+    document = await loadDocument(deps.store, job);
   } catch (error) {
     if (error instanceof ImportFileError) return fail(deps, scope, job, error.failure);
-    throw error;
+    if (!(error instanceof NeedsExtractionError)) throw error;
+    // FEAT-027 (DR-178 b): a document without a table — only the AI layer can read it, with consent.
+    const ai = deps.ai;
+    if (!deps.documents || !ai?.extract) return fail(deps, scope, job, 'document_ai_off');
+    if (!job.extraction_consent_at) return awaitConsent(deps, scope, job);
+    const bytes = await deps.store.get('quarantine', job.file_ref);
+    if (!bytes) return fail(deps, scope, job, 'file_missing');
+    // The extraction answer is read only by documentFromExtraction (strict schema, allowlist).
+    let reading: unknown = null;
+    try {
+      reading = await ai.extract(
+        extractionRequest(bytes, job.source_type as ImportSourceType, TARGET_FIELD_KEYS),
+        meter,
+      );
+    } catch (failure) {
+      if (failure instanceof ImportFileError) return fail(deps, scope, job, failure.failure, usages);
+      logger.warn('import document extraction failed', { ...fields, error: (failure as Error).name });
+    }
+    extracted = documentFromExtraction(reading, job.source_type as ImportSourceType);
+    if (!extracted) return fail(deps, scope, job, 'extraction_failed', usages);
+    document = extracted.document;
+    extractedRef = extractedKey(job.file_ref);
+    await deps.store.put(
+      'quarantine',
+      extractedRef,
+      Buffer.from(JSON.stringify({ header: document.header, rows: document.rows })),
+      'application/json',
+    );
   }
+  if (!document) return fail(deps, scope, job, 'file_missing');
   const schema = discoverSchema(document);
+  const notes = mergeNotes(job.notes_json, [...(document.notes ?? []), ...(extracted?.notes ?? [])]);
+
+  // FEAT-027: a learned template of the organisation — the same columns need no AI call at all.
+  const print = fingerprintOf(document.header);
+  const stored = await withTenantContext(db, scope, (trx) => loadTemplates(trx, scope.organisationId, print));
+  // An extracted document is already in target fields: no template, no mapping call.
+  const matched: TemplateMatch | null = extracted
+    ? null
+    : matchTemplate(document.header, print, stored.exact, stored.candidates);
 
   let outcome: ImportAiOutcome = 'off';
   let rejection: ImportAiRejection | null = null;
   let mapping: ImportMapping | null = null;
-  if (deps.ai) {
+  let source: AiSourceRecognition | null = null;
+  let proposal: { choices: ColumnChoice[]; valueMappings: ValueMapping[] } | null = null;
+  if (extracted) {
+    outcome = 'proposed';
+    source = extracted.source;
+    proposal = {
+      choices: document.header.map((column) => {
+        const field = column === PAGE_COLUMN ? null : (column as TargetField);
+        return {
+          sourceColumn: column,
+          targetField: field,
+          confidence: field ? (extracted.confidence.get(field) ?? null) : null,
+          rationale: null,
+        };
+      }),
+      valueMappings: [],
+    };
+  } else if (deps.ai && matched?.match !== 'exact') {
     const { request, names } = buildAiRequest(document, schema);
     // Throws before anything is sent when a value slipped through the masking.
     assertMasked(request);
     let answer: unknown;
     try {
-      answer = await deps.ai.propose(request);
+      answer = await deps.ai.propose(request, meter);
     } catch (error) {
       logger.warn('import AI call failed; the mapping is manual', { ...fields, error: (error as Error).name });
       outcome = 'unavailable';
@@ -103,10 +183,8 @@ export async function analyzeImport(
       const result = validateProposal(answer, names, document.header);
       if (result.ok) {
         outcome = 'proposed';
-        mapping = evaluateMapping(document, schema, result.choices, result.valueMappings, 'ai', {
-          country: job.country,
-          version: job.mapping_version + 1,
-        });
+        source = result.source;
+        proposal = { choices: result.choices, valueMappings: result.valueMappings };
       } else {
         outcome = 'rejected';
         rejection = result.rejection;
@@ -115,8 +193,40 @@ export async function analyzeImport(
     }
   }
 
+  const options = { country: job.country, version: job.mapping_version + 1 };
+  if (matched) {
+    // Known columns follow the approved template; new columns keep the AI's proposal or wait for the person.
+    const merged = mergeChoices(document.header, matched, proposal);
+    if (matched.match === 'exact') outcome = 'template';
+    const evaluated = evaluateMapping(document, schema, merged.choices, merged.valueMappings, 'ai', options);
+    const fromAi = new Set(proposal?.choices.flatMap((c) => (c.targetField ? [c.sourceColumn] : [])) ?? []);
+    mapping = {
+      ...evaluated,
+      origin: matched.match === 'exact' || !proposal ? 'template' : 'ai',
+      entries: evaluated.entries.map((entry) =>
+        matched.known.has(entry.sourceColumn)
+          ? // A column the person chose not to import is a decision, not something to review.
+            { ...entry, origin: 'template' as const, level: entry.targetField ? entry.level : ('high' as const) }
+          : fromAi.has(entry.sourceColumn)
+            ? entry
+            : { ...entry, origin: proposal ? ('ai' as const) : ('template' as const) },
+      ),
+    };
+  } else if (proposal) {
+    mapping = evaluateMapping(document, schema, proposal.choices, proposal.valueMappings, 'ai', options);
+    if (extracted) {
+      // The page column is a reference for the person, not something to review.
+      mapping = {
+        ...mapping,
+        entries: mapping.entries.map((entry) =>
+          entry.sourceColumn === PAGE_COLUMN ? { ...entry, level: 'high' as const } : entry,
+        ),
+      };
+    }
+  }
+
   const now = deps.now();
-  const stored = await withTenantContext(db, scope, async (trx) => {
+  const saved = await withTenantContext(db, scope, async (trx) => {
     const updated = await trx
       .updateTable('import_job')
       .set({
@@ -127,6 +237,18 @@ export async function analyzeImport(
         model_version: deps.ai?.modelVersion ?? null,
         ai_rejection: rejection,
         mapping_version: mapping ? mapping.version : job.mapping_version,
+        source_platform: source?.platform ?? null,
+        source_confidence: source ? source.confidence.toFixed(3) : null,
+        source_json: source ? JSON.stringify(source) : null,
+        ...(extracted
+          ? {
+              extraction_json: JSON.stringify({
+                pages: null,
+                records: extracted.records,
+                unsupported: extracted.unsupported,
+              }),
+            }
+          : {}),
         analyzed_at: now,
         updated_at: now,
         version: job.version + 1,
@@ -143,9 +265,13 @@ export async function analyzeImport(
         sheet: schema.sheet,
         record_count: schema.recordCount,
         schema_json: JSON.stringify(schema),
+        notes_json: JSON.stringify(notes),
+        ...(extractedRef ? { extracted_ref: extractedRef } : {}),
       })
       .where('import_job_id', '=', job.id)
       .execute();
+    await insertAiCalls(trx, { ...scope, locationId: job.location_id }, job.id, deps, usages, now);
+    if (matched) await recordTemplateUse(trx, job.id, matched, now);
     if (mapping) {
       await insertMapping(
         trx,
@@ -168,12 +294,14 @@ export async function analyzeImport(
         aiOutcome: outcome,
         aiRejection: rejection,
         mappingVersion: mapping?.version ?? null,
+        templateId: matched?.template.id ?? null,
+        templateMatch: matched?.match ?? null,
       },
       now,
     );
     return true;
   });
-  if (!stored) {
+  if (!saved) {
     logger.info('import analysis discarded: the job changed meanwhile', fields);
     return 'skipped';
   }
@@ -182,8 +310,47 @@ export async function analyzeImport(
     records: schema.recordCount,
     columns: schema.columns.length,
     aiOutcome: outcome,
+    templateMatch: matched?.match ?? null,
   });
   return 'analyzed';
+}
+
+/** FEAT-027: one append-only row per AI call, with its tokens and estimated cost (never content). */
+export async function insertAiCalls(
+  trx: Transaction<DB>,
+  scope: { organisationId: string; locationId: string },
+  importJobId: string,
+  deps: Pick<ImportAnalysisDeps, 'ai' | 'costOf'>,
+  usages: readonly AiUsage[],
+  now: Date,
+): Promise<void> {
+  if (usages.length === 0) return;
+  const costOf = deps.costOf ?? ((usage: AiUsage) => estimateCostMicros(usage));
+  await trx
+    .insertInto('import_ai_call')
+    .values(
+      usages.map((usage) => {
+        const cost = costOf(usage);
+        return {
+          organisation_id: scope.organisationId,
+          location_id: scope.locationId,
+          import_job_id: importJobId,
+          purpose: usage.purpose,
+          provider: deps.ai?.name ?? 'unknown',
+          model: usage.model.slice(0, 80),
+          input_tokens: usage.inputTokens,
+          output_tokens: usage.outputTokens,
+          cache_read_tokens: usage.cacheReadTokens,
+          cache_write_tokens: usage.cacheWriteTokens,
+          cost_micros: cost === null ? null : String(cost),
+          duration_ms: Math.max(0, Math.round(usage.durationMs)),
+          outcome: usage.outcome,
+          inference_geo: usage.inferenceGeo?.slice(0, 40) ?? null,
+          created_at: now,
+        };
+      }),
+    )
+    .execute();
 }
 
 /** Stores one mapping version: one row per column, in the file's order (append-only). */
@@ -229,6 +396,7 @@ async function fail(
   scope: JobScope,
   job: { id: string; location_id: string; version: number },
   failure: ImportFailure,
+  usages: readonly AiUsage[] = [],
 ): Promise<ImportAnalysisOutcome> {
   const now = deps.now();
   await withTenantContext(deps.db, scope, async (trx) => {
@@ -237,12 +405,50 @@ async function fail(
       .set({ status: 'failed', failure, updated_at: now, version: job.version + 1 })
       .where('id', '=', job.id)
       .where('version', '=', job.version)
+      .where('status', '=', 'analyzing')
       .executeTakeFirst();
-    if (Number(updated.numUpdatedRows) === 1)
+    if (Number(updated.numUpdatedRows) === 1) {
+      // FEAT-027: a failed extraction still cost tokens; they are recorded.
+      await insertAiCalls(trx, { ...scope, locationId: job.location_id }, job.id, deps, usages, now);
       await auditImport(trx, scope, job, 'import.analysis_failed', { failure }, now);
+    }
   });
   deps.logger.info('import analysis failed: the file cannot be read', { importJobId: job.id, failure });
   return 'failed';
+}
+
+/** FEAT-027 (DR-178 b): the document waits for the person's permission to send it to the AI layer. */
+async function awaitConsent(
+  deps: ImportAnalysisDeps,
+  scope: JobScope,
+  job: { id: string; location_id: string; version: number },
+): Promise<ImportAnalysisOutcome> {
+  const now = deps.now();
+  await withTenantContext(deps.db, scope, async (trx) => {
+    const updated = await trx
+      .updateTable('import_job')
+      .set({
+        status: 'awaiting_consent',
+        extraction_json: JSON.stringify({ pages: null, records: null, unsupported: [] }),
+        updated_at: now,
+        version: job.version + 1,
+      })
+      .where('id', '=', job.id)
+      .where('version', '=', job.version)
+      .where('status', '=', 'analyzing')
+      .executeTakeFirst();
+    if (Number(updated.numUpdatedRows) === 1) await auditImport(trx, scope, job, 'import.awaiting_consent', {}, now);
+  });
+  deps.logger.info('import document waits for consent to extraction', { importJobId: job.id });
+  return 'analyzed';
+}
+
+/** Upload notes (ZIP) and reader notes; a code counted again replaces the earlier count. */
+function mergeNotes(stored: unknown, found: readonly ImportNote[]): ImportNote[] {
+  const parsed = z.array(ImportNote).safeParse(stored);
+  const byCode = new Map((parsed.success ? parsed.data : []).map((note) => [note.code, note]));
+  for (const note of found) byCode.set(note.code, note);
+  return [...byCode.values()];
 }
 
 export async function auditImport(

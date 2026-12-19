@@ -19,7 +19,14 @@ import {
   type TargetField,
   pickLocale,
 } from '@guestit/contracts';
-import { JobQueue, type RowPlan, type RowValues, exportHeaders } from '@guestit/backend';
+import {
+  JobQueue,
+  learnTemplate,
+  retireLearnedFrom,
+  type RowPlan,
+  type RowValues,
+  exportHeaders,
+} from '@guestit/backend';
 import { sql, type Transaction } from 'kysely';
 import { ApiError } from '../../common/api-error';
 import { Clock } from '../../common/clock';
@@ -134,6 +141,8 @@ export class ImportCommitService extends ScopedRepository {
         .select('j.id')
         .where('s.location_id', '=', locationId)
         .where('s.file_hash', '=', job.file_hash)
+        // FEAT-027: another sheet or table of the same file is not the same import.
+        .where((eb) => (job.part === null ? eb('s.part', 'is', null) : eb('s.part', '=', job.part)))
         .where('j.id', '!=', id)
         .where('j.status', 'in', DUPLICATE_STATES)
         .limit(1)
@@ -634,6 +643,30 @@ export class ImportCommitService extends ScopedRepository {
       },
       now,
     );
+    // FEAT-027 (DR-178 e): the committed mapping becomes a learned template of the organisation.
+    const learned = await learnTemplate(
+      trx,
+      { organisationId: scope.organisationId, locationId: locationOf(scope) },
+      job.id,
+      now,
+    );
+    if (learned.learned) {
+      await this.audit.tenant(
+        trx,
+        {
+          organisationId: scope.organisationId,
+          locationId: locationOf(scope),
+          actorType: 'staff',
+          actorId: job.committed_by,
+          action: 'import.template_learned',
+          entityType: 'import_template',
+          entityId: learned.templateId,
+          before: learned.replaced ? { replaced: learned.replaced } : undefined,
+          after: { version: learned.version, importJobId: job.id },
+        },
+        now,
+      );
+    }
   }
 
   /**
@@ -851,6 +884,25 @@ export class ImportCommitService extends ScopedRepository {
       },
       now,
     );
+    // FEAT-027: a rolled-back import unlearns the template it taught, so a wrong mapping is not reused.
+    const unlearned = await retireLearnedFrom(trx, scope.organisationId, job.id, now);
+    if (unlearned) {
+      await this.audit.tenant(
+        trx,
+        {
+          organisationId: scope.organisationId,
+          locationId: locationOf(scope),
+          actorType: 'staff',
+          actorId: job.rolled_back_by,
+          action: 'import.template_retired',
+          entityType: 'import_template',
+          entityId: unlearned,
+          before: { status: 'active' },
+          after: { status: 'retired', importJobId: job.id, cause: 'rollback' },
+        },
+        now,
+      );
+    }
     return status;
   }
 
@@ -1002,6 +1054,7 @@ export class ImportCommitService extends ScopedRepository {
         'j.occupancy_choice',
         'j.mapping_version',
         's.file_hash',
+        's.part',
         ...JOB_COMMIT_COLUMNS,
       ])
       .where('j.organisation_id', '=', scope.organisationId)
@@ -1179,6 +1232,7 @@ type JobRow = CommitColumns & {
   occupancy_choice: string | null;
   mapping_version: number;
   file_hash: string;
+  part: string | null;
 };
 
 interface CommitContext {

@@ -1,35 +1,99 @@
 import type { AiMappingRequest, TargetField } from '@guestit/contracts';
+import { anthropicConfigFromEnv, anthropicImportAi } from './anthropic.ts';
 
 /**
- * The AI layer's port (block B23; ADR 0005; register DR-23, DR-101 a). A
- * provider receives only the masked request (`masking.ts`) and answers
- * anything at all: its answer is untrusted input and goes through
- * `validateProposal`. No provider is chosen yet (DR-23): without one the AI
- * is off and the mapping is manual. `simulated` answers from a fixed
- * dictionary of column names, for development and tests, and is refused in
- * production.
+ * The AI layer's port (block B23; ADR 0005, ADR 0021; register DR-23,
+ * DR-101 a, DR-178 a). A provider receives only the masked request
+ * (`masking.ts`) and answers anything at all: its answer is untrusted input
+ * and goes through `validateProposal`. Without a provider the AI is off and
+ * the mapping is manual. `simulated` answers from a fixed dictionary of
+ * column names, for development and tests, and is refused in production;
+ * `anthropic` is Claude (`anthropic.ts`), allowed in production only once
+ * DR-23 is verified (`AI_PROVIDER_VERIFIED=true`).
  */
 export interface ImportAiProvider {
   readonly name: string;
   readonly modelVersion: string;
-  propose(request: AiMappingRequest): Promise<unknown>;
+  /** `meter` receives the tokens of every call made, also of a failed or refused one. */
+  propose(request: AiMappingRequest, meter?: AiMeter): Promise<unknown>;
+  /** FEAT-027 documents (DR-178 b): records from unstructured content; only providers that can read documents. */
+  extract?(request: AiExtractionRequest, meter?: AiMeter): Promise<unknown>;
 }
 
-export type ImportAiSetting = 'off' | 'simulated';
+/** One call to the model, as recorded on the import (`import_ai_call`). */
+export interface AiUsage {
+  purpose: 'mapping' | 'extraction';
+  model: string;
+  inputTokens: number;
+  outputTokens: number;
+  cacheReadTokens: number;
+  cacheWriteTokens: number;
+  durationMs: number;
+  outcome: 'ok' | 'refused' | 'failed' | 'incomplete';
+  inferenceGeo: string | null;
+}
+export type AiMeter = (usage: AiUsage) => void;
 
-/** AI_PROVIDER (docs/operations/DEPLOYMENT-AND-OPERATIONS.md): unset or `off`, or `simulated` outside production. */
+/** One part of a document for extraction: text (with its page) or an image or a PDF as it is. */
+export type AiExtractionPart =
+  | { kind: 'text'; page: number | null; text: string }
+  | {
+      kind: 'image';
+      page: number | null;
+      mediaType: 'image/png' | 'image/jpeg' | 'image/webp' | 'image/gif';
+      data: Buffer;
+    }
+  | { kind: 'pdf'; data: Buffer };
+
+export interface AiExtractionRequest {
+  instructions: string;
+  targetFields: readonly TargetField[];
+  parts: readonly AiExtractionPart[];
+}
+
+export { AiRefusedError } from './errors.ts';
+
+export type ImportAiSetting = 'off' | 'simulated' | 'anthropic';
+
+/** AI_PROVIDER (docs/operations/DEPLOYMENT-AND-OPERATIONS.md): unset or `off`, `simulated` outside production, `anthropic`. */
 export function importAiFromEnv(env: Record<string, string | undefined>): ImportAiSetting {
   const value = (env.AI_PROVIDER ?? '').trim();
   if (value === '' || value === 'off') return 'off';
+  if (env.AI_IMPORT_ENABLED?.trim() === 'false') return 'off';
   if (value === 'simulated') {
     if (env.NODE_ENV === 'production') throw new Error('AI_PROVIDER=simulated is not allowed in production');
     return 'simulated';
   }
-  throw new Error(`AI_PROVIDER=${value} is not a known provider (DR-23: none chosen yet)`);
+  if (value === 'anthropic') {
+    // ADR 0021 § 3: real AI stays off in production until DR-23 (EU processing, no retention, agreement) is verified.
+    if (env.NODE_ENV === 'production' && env.AI_PROVIDER_VERIFIED?.trim() !== 'true') {
+      throw new Error('AI_PROVIDER=anthropic needs AI_PROVIDER_VERIFIED=true in production (register DR-23)');
+    }
+    if (!env.ANTHROPIC_API_KEY?.trim()) throw new Error('AI_PROVIDER=anthropic needs ANTHROPIC_API_KEY');
+    return 'anthropic';
+  }
+  throw new Error(`AI_PROVIDER=${value} is not a known provider (off, simulated, anthropic; register DR-23)`);
 }
 
-export function importAiProvider(setting: ImportAiSetting): ImportAiProvider | null {
-  return setting === 'simulated' ? simulatedImportAi() : null;
+export function importAiProvider(
+  setting: ImportAiSetting,
+  env: Record<string, string | undefined> = {},
+): ImportAiProvider | null {
+  if (setting === 'simulated') return simulatedImportAi();
+  if (setting === 'anthropic') return anthropicImportAi(anthropicConfigFromEnv(env));
+  return null;
+}
+
+/**
+ * Whether original document content may be sent (DR-178 b): the provider must
+ * be able to read documents, `AI_IMPORT_DOCUMENTS=true`, and in production the
+ * provider must be verified. The per-import confirmation is checked on the job.
+ */
+export function documentsAllowedFromEnv(env: Record<string, string | undefined>, ai: ImportAiProvider | null): boolean {
+  if (!ai?.extract) return false;
+  if (env.AI_IMPORT_DOCUMENTS?.trim() !== 'true') return false;
+  if (ai.name === 'anthropic' && env.AI_PROVIDER_VERIFIED?.trim() !== 'true') return env.NODE_ENV !== 'production';
+  return true;
 }
 
 /** Normalised column names (lower case, letters and digits only) per target field. */

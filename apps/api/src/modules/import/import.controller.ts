@@ -28,6 +28,12 @@ import {
   type ImportJobList,
   ImportUploadQuery,
   MapImportRequest,
+  ExtractImportRequest,
+  CancelImportRequest,
+  type ImportTemplate,
+  type ImportOverbooking,
+  type ImportTemplateList,
+  RetireImportTemplateRequest,
 } from '@guestit/contracts';
 import type { Request, Response } from 'express';
 import { ApiError } from '../../common/api-error';
@@ -37,6 +43,8 @@ import { Ctx, type RequestContext } from '../tenancy/request-context';
 import { importBytes, ImportUploadGuard } from './import-upload.guard';
 import { ImportCommitService } from './import-commit.service';
 import { ImportService } from './import.service';
+import { ImportTemplatesService } from './import-templates.service';
+import { ImportCapacityService } from './import-capacity.service';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const idOf = (value: string) => {
@@ -59,6 +67,8 @@ export class ImportController {
   constructor(
     @Inject(ImportService) private readonly imports: ImportService,
     @Inject(ImportCommitService) private readonly commits: ImportCommitService,
+    @Inject(ImportTemplatesService) private readonly templates: ImportTemplatesService,
+    @Inject(ImportCapacityService) private readonly capacity: ImportCapacityService,
   ) {}
 
   @Post()
@@ -70,13 +80,41 @@ export class ImportController {
     @Query(new ZodBody(ImportUploadQuery)) query: ImportUploadQuery,
     @Req() request: Request,
   ): Promise<ImportJob> {
-    return this.imports.upload(ctx.scope, importBytes(request), query.filename ?? null, ctx.userId);
+    return this.imports.upload(ctx.scope, importBytes(request), query.filename ?? null, ctx.userId, {
+      batchId: query.batchId?.toLowerCase(),
+      group: query.group === 'true',
+    });
   }
 
   @Get()
   @RequirePermission('import.execute')
   list(@Ctx() ctx: RequestContext): Promise<ImportJobList> {
     return this.imports.list(ctx.scope);
+  }
+
+  // FEAT-027: learned templates — declared before ':importId' so 'templates' is not read as an import id.
+  @Get('templates')
+  @RequirePermission('import.execute')
+  listTemplates(@Ctx() ctx: RequestContext): Promise<ImportTemplateList> {
+    return this.templates.list(ctx.scope);
+  }
+
+  @Post('templates/:templateId/retire')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission('import.execute')
+  retireTemplate(
+    @Ctx() ctx: RequestContext,
+    @Param('templateId') templateId: string,
+    @Body(new ZodBody(RetireImportTemplateRequest)) body: RetireImportTemplateRequest,
+  ): Promise<ImportTemplate> {
+    return this.templates.retire(ctx.scope, idOf(templateId), body.rowVersion, ctx.userId);
+  }
+
+  /** FEAT-027 (DR-178 d): the services the import's new reservations would take over their limit. */
+  @Get(':importId/overbooking')
+  @RequirePermission('import.execute')
+  overbooking(@Ctx() ctx: RequestContext, @Param('importId') importId: string): Promise<ImportOverbooking> {
+    return this.capacity.overbooking(ctx.scope, idOf(importId));
   }
 
   @Get(':importId')
@@ -94,6 +132,30 @@ export class ImportController {
     @Body(new ZodBody(AnalyzeImportRequest)) body: AnalyzeImportRequest,
   ): Promise<ImportJob> {
     return this.imports.analyze(ctx.scope, idOf(importId), body.version, ctx.userId);
+  }
+
+  /** FEAT-027 (DR-178 b): permission to send this document to the AI layer, once. */
+  @Post(':importId/extract')
+  @HttpCode(HttpStatus.ACCEPTED)
+  @RequirePermission('import.execute')
+  extract(
+    @Ctx() ctx: RequestContext,
+    @Param('importId') importId: string,
+    @Body(new ZodBody(ExtractImportRequest)) body: ExtractImportRequest,
+  ): Promise<ImportJob> {
+    return this.imports.extract(ctx.scope, idOf(importId), body.version, ctx.userId);
+  }
+
+  /** FEAT-027: stop an import before its commit. */
+  @Post(':importId/cancel')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission('import.execute')
+  cancel(
+    @Ctx() ctx: RequestContext,
+    @Param('importId') importId: string,
+    @Body(new ZodBody(CancelImportRequest)) body: CancelImportRequest,
+  ): Promise<ImportJob> {
+    return this.imports.cancel(ctx.scope, idOf(importId), body.version, ctx.userId);
   }
 
   @Post(':importId/map')

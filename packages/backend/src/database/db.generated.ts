@@ -704,12 +704,46 @@ export interface IdempotencyRecord {
   status_code: number | null;
 }
 
+export interface ImportAiCall {
+  cache_read_tokens: Generated<number>;
+  cache_write_tokens: Generated<number>;
+  cost_micros: Int8 | null;
+  created_at: Timestamp;
+  duration_ms: Generated<number>;
+  id: Generated<string>;
+  import_job_id: string;
+  inference_geo: string | null;
+  input_tokens: Generated<number>;
+  location_id: string;
+  model: string;
+  organisation_id: string;
+  outcome: string;
+  output_tokens: Generated<number>;
+  provider: string;
+  purpose: string;
+}
+
+export interface ImportBatch {
+  created_at: Timestamp;
+  created_by: string | null;
+  filename: string | null;
+  id: Generated<string>;
+  kind: string;
+  location_id: string;
+  organisation_id: string;
+}
+
 export interface ImportJob {
   ai_enabled: Generated<boolean>;
   ai_outcome: Generated<string>;
   ai_provider: string | null;
   ai_rejection: string | null;
   analyzed_at: Timestamp | null;
+  batch_id: string | null;
+  batch_index: number | null;
+  batch_part: string | null;
+  cancelled_at: Timestamp | null;
+  cancelled_by: string | null;
   commit_finished_at: Timestamp | null;
   commit_run: number | null;
   commit_started_at: Timestamp | null;
@@ -724,6 +758,9 @@ export interface ImportJob {
   dry_run: Generated<number>;
   dry_run_at: Timestamp | null;
   duplicate_confirmed_by: string | null;
+  extraction_consent_at: Timestamp | null;
+  extraction_consent_by: string | null;
+  extraction_json: Json | null;
   failure: string | null;
   filename: string | null;
   id: Generated<string>;
@@ -744,9 +781,15 @@ export interface ImportJob {
   rollback_reason: string | null;
   rollback_started_at: Timestamp | null;
   rolled_back_by: string | null;
+  source_confidence: Numeric | null;
+  source_json: Json | null;
+  source_platform: string | null;
   source_type: string;
   status: Generated<string>;
   stop_reason: string | null;
+  template_id: string | null;
+  template_match: string | null;
+  template_matched_columns: number | null;
   updated_at: Timestamp;
   version: Generated<number>;
 }
@@ -811,17 +854,41 @@ export interface ImportRecord {
 export interface ImportSource {
   created_at: Timestamp;
   encoding: string | null;
+  extracted_ref: string | null;
   file_hash: string;
   file_ref: string;
   id: Generated<string>;
   import_job_id: string;
   location_id: string;
+  notes_json: Generated<Json>;
   organisation_id: string;
+  part: string | null;
   record_count: number | null;
   schema_json: Json | null;
   sheet: string | null;
   size_bytes: number;
   source_type: string;
+}
+
+export interface ImportTemplate {
+  columns: string[];
+  created_at: Timestamp;
+  entries_json: Json;
+  fingerprint: string;
+  id: Generated<string>;
+  last_used_at: Timestamp | null;
+  learned_from_job_id: string;
+  location_id: string;
+  organisation_id: string;
+  retired_at: Timestamp | null;
+  retired_by: string | null;
+  row_version: Generated<number>;
+  source_platform: string | null;
+  status: Generated<string>;
+  updated_at: Timestamp;
+  uses: Generated<number>;
+  value_mappings_json: Generated<Json>;
+  version: number;
 }
 
 export interface Location {
@@ -1429,6 +1496,14 @@ export interface PlatformMembership {
   revoked_by: string | null;
   role_id: string;
   user_id: string;
+}
+
+export interface PlatformSetting {
+  key: string;
+  updated_at: Generated<Timestamp>;
+  updated_by: string | null;
+  value_json: Json;
+  version: Generated<number>;
 }
 
 export interface PosConnection {
@@ -2272,10 +2347,13 @@ export interface DB {
   guest_message: GuestMessage;
   guest_review: GuestReview;
   idempotency_record: IdempotencyRecord;
+  import_ai_call: ImportAiCall;
+  import_batch: ImportBatch;
   import_job: ImportJob;
   import_mapping: ImportMapping;
   import_record: ImportRecord;
   import_source: ImportSource;
+  import_template: ImportTemplate;
   location: Location;
   location_capacity_settings: LocationCapacitySettings;
   location_menu: LocationMenu;
@@ -2307,6 +2385,7 @@ export interface DB {
   pin_failure: PinFailure;
   platform_audit_event: PlatformAuditEvent;
   platform_membership: PlatformMembership;
+  platform_setting: PlatformSetting;
   pos_connection: PosConnection;
   pos_event: PosEvent;
   prediction: Prediction;

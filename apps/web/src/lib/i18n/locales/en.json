@@ -2412,10 +2412,9 @@
       "sub": "Bring guests and bookings over from your previous system.",
       "note": "Upload an export, map its columns onto Guestit’s fields and run a dry run to see exactly what will be imported. Nothing is imported until you have reviewed the dry run and chosen Start import; an import can be rolled back.",
       "upload": "Upload a file",
-      "formats": "CSV, Excel (.xlsx), JSON or XML, up to {mb} MB.",
-      "choose": "Choose an export file or drop it here",
+      "formats": "CSV, Excel (.xlsx, .xls), OpenDocument, JSON, XML, HTML, Word (.docx), SQL, PDF, photos or ZIP, up to {mb} MB. Several files at once form one upload.",
+      "choose": "Choose export files or drop them here",
       "uploading": "Uploading and analysing…",
-      "xlsHint": "An old Excel file (.xls)? Save it as .xlsx or CSV first.",
       "history": "Earlier imports",
       "empty": "No imports yet.",
       "noName": "Unnamed file",
@@ -2428,7 +2427,8 @@
         "column": "Column in the file",
         "field": "Field in Guestit",
         "confidence": "Confidence",
-        "check": "Check"
+        "check": "Check",
+        "ai": "AI"
       },
       "status": {
         "uploaded": "Uploaded",
@@ -2443,7 +2443,9 @@
         "interrupted": "Interrupted",
         "rolling_back": "Being rolled back",
         "rolled_back": "Rolled back",
-        "rollback_incomplete": "Rollback incomplete"
+        "rollback_incomplete": "Rollback incomplete",
+        "awaiting_consent": "Waiting for permission",
+        "cancelled": "Cancelled"
       },
       "found": "{count} rows and {columns} columns found ({type})",
       "analyzing": "The file is being analysed. This usually takes a few seconds.",
@@ -2456,13 +2458,17 @@
         "no_records": "The file has no data rows.",
         "xml_unsafe": "This XML file contains parts that are not read for security reasons (a DTD or entities).",
         "zip_unsafe": "This Excel file is unusually large once unpacked and is not read for security reasons.",
-        "file_missing": "The uploaded file is no longer available. Upload it again."
+        "file_missing": "The uploaded file is no longer available. Upload it again.",
+        "document_ai_off": "This document has no table and reading documents with AI is switched off. Upload a table (CSV, Excel) or ask Guestit to switch it on.",
+        "extraction_failed": "The AI could not read any guests or reservations in this document. Check the file or upload a table.",
+        "sql_unsupported": "This SQL file holds no data that can be read (only INSERT and COPY data is read, never executed)."
       },
       "ai": {
         "off": "There is no AI proposal: map the columns yourself. You can also skip a column.",
         "proposed": "Guestit proposes a mapping. Check the orange and red lines in particular.",
         "rejected": "The automatic proposal failed the checks and was ignored. Map the columns yourself.",
-        "unavailable": "The automatic proposal was not available. Map the columns yourself."
+        "unavailable": "The automatic proposal was not available. Map the columns yourself.",
+        "template": "We know these columns from an earlier import: the saved mapping was reused, without AI. Please still check it."
       },
       "mapping": "Column mapping",
       "fieldFor": "Field for column {column}",
@@ -2499,9 +2505,8 @@
       "saved": "Mapping saved.",
       "nextStep": "Then run the dry run below.",
       "errors": {
-        "IMPORT_XLS": "Old Excel files (.xls) cannot be read. Save the file as .xlsx or CSV and upload it again.",
-        "IMPORT_TYPE": "Only CSV, Excel (.xlsx), JSON and XML files can be imported.",
-        "IMPORT_TOO_LARGE": "The file is larger than 10 MB.",
+        "IMPORT_TYPE": "This kind of file cannot be imported.",
+        "IMPORT_TOO_LARGE": "The file is too large.",
         "IMPORT_EMPTY": "The file is empty.",
         "IMPORT_UNAVAILABLE": "Importing is not available right now.",
         "STALE_VERSION": "The import was changed meanwhile. Reload and try again.",
@@ -2511,7 +2516,11 @@
         "IMPORT_NOT_ANALYZED": "The file has not been analysed yet.",
         "IMPORT_FILE_MISSING": "The uploaded file is no longer available. Upload it again.",
         "IMPORT_BUSY": "The file is still being analysed.",
-        "IMPORT_FAILED": "This file could not be read. Upload a corrected file."
+        "IMPORT_FAILED": "This file could not be read. Upload a corrected file.",
+        "IMPORT_DOC": "Old Word files (.doc) cannot be read. Save the file as .docx or PDF and upload it again.",
+        "IMPORT_ZIP": "The ZIP file cannot be opened safely.",
+        "IMPORT_ZIP_EMPTY": "The ZIP file holds no file to import.",
+        "IMPORT_BATCH": "This upload no longer exists. Start again."
       },
       "fields": {
         "guest_externalId": "Guest ID from the old system",
@@ -2741,6 +2750,77 @@
           "IMPORT_ROLLED_BACK": "This import was already rolled back.",
           "FORBIDDEN": "You do not have permission for this."
         }
+      },
+      "template": {
+        "exact": "Saved mapping v{version} used for all {total} columns.",
+        "partial": "Saved mapping v{version} used for {matched} of {total} columns; the file has changed, check the new columns.",
+        "origin": "From saved mapping"
+      },
+      "source": {
+        "recognised": "Recognised source: {platform} ({confidence}% certain)",
+        "unknown": "Source not recognised. That is fine: the columns are mapped all the same.",
+        "note": "Recognition is an estimate, not guaranteed compatibility."
+      },
+      "docHint": "An old Word file (.doc)? Save it as .docx or PDF first.",
+      "stages": {
+        "label": "Steps of the import",
+        "upload": "Upload",
+        "analyse": "Analyse",
+        "map": "Map",
+        "check": "Dry run",
+        "import": "Import"
+      },
+      "batch": {
+        "title": "Parts in this upload: {count}",
+        "note": "Each part is reviewed and imported on its own. Guest numbers link the parts during the dry run."
+      },
+      "consent": {
+        "title": "Let AI read this document?",
+        "body": "This file has no table Guestit can read itself (for example a scan, photo or letter). The AI service can pick out the guests and reservations.",
+        "what": "The document’s content is sent to the AI service without masking, names and contact details included.",
+        "once": "Only for this import, once. Nothing of it is used for learning for other restaurants.",
+        "review": "You review everything that was found before anything is imported.",
+        "agree": "I allow this document to be read by AI.",
+        "allow": "Allow and read"
+      },
+      "cancel": {
+        "button": "Cancel import",
+        "confirm": "Stop this import? Nothing has been imported yet.",
+        "yes": "Yes, cancel",
+        "no": "No",
+        "done": "The import was cancelled."
+      },
+      "cancelledNote": "This import was cancelled. Nothing was imported.",
+      "findings": {
+        "extracted": "Records read from the document by AI: {count}. Check them below.",
+        "unsupported": "Found but not imported (no matching field): {list}.",
+        "configuration": "This file also holds: {list}. Restaurant settings are not imported in this version; set them up in Settings."
+      },
+      "notes": {
+        "sql_statement_skipped": "SQL statements skipped: {count} (only data is read, nothing is executed).",
+        "sql_syntax_unsupported": "SQL statements that could not be read: {count}.",
+        "zip_entry_skipped": "Files in the ZIP skipped: {count} (folders, hidden or unsupported files).",
+        "zip_nested_skipped": "ZIP files inside the ZIP not opened: {count}.",
+        "document_pages_cut": "Pages not read: {count}.",
+        "extraction_field_unsupported": "Kinds of data not read (no matching field): {count}."
+      },
+      "categories": {
+        "guests": "guests",
+        "reservations": "reservations",
+        "tables": "tables",
+        "zones": "zones",
+        "opening_hours": "opening hours",
+        "reservation_types": "reservation types",
+        "other": "other data"
+      },
+      "overbooking": {
+        "summary": "Services over their guest limit with this import: {count} ({guests} imported guests).",
+        "line": "{date} · {service}: {total} guests, limit {limit} (+{over})",
+        "note": "Imported reservations are existing commitments and are imported anyway. Check whether you need extra staff or seats."
+      },
+      "usage": {
+        "tokens": "AI: {tokens} tokens",
+        "cost": "AI: {tokens} tokens, about ${cost}"
       }
     },
     "translations": {
@@ -4646,6 +4726,7 @@
       "support": "Support access",
       "workspace": "To the workspace",
       "sms": "SMS usage",
+      "imports": "AI import",
       "payments": "Payments"
     },
     "orgs": {
@@ -4932,6 +5013,65 @@
       "closedNote": "This month was closed on {at}. Late reports count in the current month.",
       "marketing": "Of which campaigns",
       "marketingLine": "{messages} SMS · {segments} segments"
+    },
+    "imports": {
+      "title": "AI import",
+      "sub": "The AI layer of the data import for every restaurant: the switch, usage and cost, failed imports and learned templates. Counts and codes only — never a file name or a guest.",
+      "noAccess": "Only a Guestit platform administrator sees the AI import.",
+      "organisation": "Organisation",
+      "restaurant": "Restaurant",
+      "switch": {
+        "title": "AI switch",
+        "meta": "Turns the AI layer off or on for every import at once.",
+        "on": "AI on",
+        "off": "AI off",
+        "turnOff": "Turn AI off",
+        "turnOn": "Turn AI on",
+        "turnedOff": "The AI import is off. New analyses map by hand.",
+        "turnedOn": "The AI import is on again.",
+        "stale": "Someone else changed the switch. The current state is shown again.",
+        "changed": "Last changed {at}",
+        "note": "Off: no file goes to an AI provider; restaurants map columns by hand and documents without a table are not read. The switch never turns on a provider that is not configured or verified (DR-23)."
+      },
+      "usage": {
+        "title": "Usage and cost",
+        "meta": "Imports, AI calls, tokens and the estimated cost per organisation.",
+        "period": "Period",
+        "days": "Last {count} days",
+        "imports": "Imports",
+        "failed": "Failed",
+        "calls": "AI calls",
+        "tokens": "Tokens",
+        "cost": "Estimated cost",
+        "unpriced": "(+{count} without price)",
+        "total": "Total",
+        "empty": "No imports in this period.",
+        "estimate": "The cost is an estimate from the stored token counts and the price table; the provider’s invoice decides."
+      },
+      "failed": {
+        "title": "Failed imports",
+        "meta": "The latest 200 failed imports of every restaurant.",
+        "type": "Type",
+        "reason": "Reason",
+        "at": "When",
+        "unknown": "Unknown",
+        "empty": "No failed imports."
+      },
+      "templates": {
+        "title": "Learned templates",
+        "meta": "Approved column mappings per organisation — structure only, no guest data.",
+        "platform": "Platform",
+        "columns": "Columns mapped",
+        "uses": "Uses",
+        "status": "Status",
+        "lastUsed": "Last used",
+        "version": "Version {version}",
+        "noPlatform": "Unknown",
+        "mapped": "{mapped} of {total}",
+        "active": "Active",
+        "retired": "Retired",
+        "empty": "No learned templates yet."
+      }
     }
   },
   "signup": {

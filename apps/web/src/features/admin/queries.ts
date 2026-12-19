@@ -23,6 +23,15 @@ export const useExternalLinks = (enabled: boolean) =>
 export const useAdminPosConnections = (enabled: boolean) =>
   useQuery({ queryKey: [...ADMIN_KEY, 'pos'], queryFn: api.adminPosConnections, enabled });
 
+// FEAT-027 part 7: the AI import (import.execute on a Guestit role).
+export const useAdminImportUsage = (days: number, enabled: boolean) =>
+  useQuery({ queryKey: [...ADMIN_KEY, 'imports', 'usage', days], queryFn: () => api.adminImportUsage(days), enabled });
+export const useAdminFailedImports = (enabled: boolean) =>
+  useQuery({ queryKey: [...ADMIN_KEY, 'imports', 'failed'], queryFn: api.adminFailedImports, enabled });
+export const useAdminImportTemplates = (enabled: boolean) =>
+  useQuery({ queryKey: [...ADMIN_KEY, 'imports', 'templates'], queryFn: api.adminImportTemplates, enabled });
+export const useImportAiSetting = (enabled: boolean) =>
+  useQuery({ queryKey: [...ADMIN_KEY, 'imports', 'setting'], queryFn: api.importAiSetting, enabled });
 // FEAT-025 (DR-171 j): one location's PAY. sales location.
 export const useLocationPaymentSettings = (locationId: string, enabled: boolean) =>
   useQuery({

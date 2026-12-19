@@ -72,6 +72,10 @@ import {
   AdminLocationList,
   AdminOrganisationList,
   AdminPosConnectionList,
+  AdminFailedImportList,
+  AdminImportTemplateList,
+  AdminImportUsageList,
+  ImportAiSetting,
   SmsUsageReport,
   type CloseExternalLinkRequest,
   type CreateAdminOrganisationRequest,
@@ -232,6 +236,7 @@ import {
   ImportExceptions,
   type ExceptionCause,
   ImportJob,
+  ImportOverbooking,
   ImportJobList,
   type OccupancyChoice,
   type ResolveImportRequest,
@@ -407,6 +412,14 @@ export const api = {
   createOrganisationFromExternal: (body: CreateOrganisationFromExternalRequest, keyed: Keyed = {}) =>
     apiRequest('POST', '/admin/organisations/from-external', { body, schema: CreatedAdminOrganisation, ...keyed }),
   adminPosConnections: () => apiRequest('GET', '/admin/pos-connections', { schema: AdminPosConnectionList }),
+  // FEAT-027 part 7: the AI import in the console.
+  adminImportUsage: (days: number) =>
+    apiRequest('GET', `/admin/imports/usage?days=${days}`, { schema: AdminImportUsageList }),
+  adminFailedImports: () => apiRequest('GET', '/admin/imports/failed', { schema: AdminFailedImportList }),
+  adminImportTemplates: () => apiRequest('GET', '/admin/imports/templates', { schema: AdminImportTemplateList }),
+  importAiSetting: () => apiRequest('GET', '/admin/imports/settings', { schema: ImportAiSetting }),
+  updateImportAiSetting: (aiEnabled: boolean, version: number, keyed: Keyed = {}) =>
+    apiRequest('PUT', '/admin/imports/settings', { body: { aiEnabled, version }, schema: ImportAiSetting, ...keyed }),
   // FEAT-025 (DR-171 j): a location's PAY. sales location (trial.convert, step-up on the write).
   locationPaymentSettings: (locationId: string) =>
     apiRequest('GET', `/admin/locations/${encodeURIComponent(locationId)}/payment-settings`, {
@@ -1125,8 +1138,29 @@ export const api = {
   importJob: (scope: Scope, id: string) =>
     apiRequest('GET', at(scope, `/imports/${encodeURIComponent(id)}`), { schema: ImportJob }),
   /** Every file goes as octet-stream: the server decides the format by its bytes. */
-  uploadImport: (scope: Scope, file: Blob, filename?: string) =>
-    apiUpload(at(scope, `/imports${query({ filename })}`), file, ImportJob),
+  uploadImport: (scope: Scope, file: Blob, filename?: string, batch: { batchId?: string; group?: boolean } = {}) =>
+    apiUpload(
+      at(scope, `/imports${query({ filename, batchId: batch.batchId, group: batch.group ? 'true' : undefined })}`),
+      file,
+      ImportJob,
+    ),
+  /** FEAT-027 (DR-178 b): the person allows this document to be read by the AI layer, once. */
+  extractImport: (scope: Scope, id: string, version: number, keyed: Keyed = {}) =>
+    apiRequest('POST', at(scope, `/imports/${encodeURIComponent(id)}/extract`), {
+      body: { version, consent: true },
+      schema: ImportJob,
+      ...keyed,
+    }),
+  /** FEAT-027: stop an import before its commit. */
+  cancelImport: (scope: Scope, id: string, version: number, keyed: Keyed = {}) =>
+    apiRequest('POST', at(scope, `/imports/${encodeURIComponent(id)}/cancel`), {
+      body: { version },
+      schema: ImportJob,
+      ...keyed,
+    }),
+  /** FEAT-027 (DR-178 d): the services the import would take over their limit. */
+  importOverbooking: (scope: Scope, id: string) =>
+    apiRequest('GET', at(scope, `/imports/${encodeURIComponent(id)}/overbooking`), { schema: ImportOverbooking }),
   analyzeImport: (scope: Scope, id: string, version: number, keyed: Keyed = {}) =>
     apiRequest('POST', at(scope, `/imports/${encodeURIComponent(id)}/analyze`), {
       body: { version },

@@ -20,6 +20,8 @@ export interface ConsoleRights {
   convert: boolean;
   /** Block B36: the SMS usage report for invoicing (trial.convert: the commercial permission; DR-100). */
   usage: boolean;
+  /** FEAT-027 part 7: the AI import usage, failures, templates and switch (import.execute on a Guestit role). */
+  imports: boolean;
 }
 
 export function consoleRights(me: Me | undefined): ConsoleRights {
@@ -40,6 +42,7 @@ export function consoleRights(me: Me | undefined): ConsoleRights {
     integrations: held.has('integration.manage'),
     convert: held.has('trial.convert'),
     usage: held.has('trial.convert'),
+    imports: held.has('import.execute'),
   };
 }
 

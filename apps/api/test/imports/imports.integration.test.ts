@@ -1,6 +1,13 @@
 import type { INestApplication } from '@nestjs/common';
 import { ErrorEnvelope, IMPORT_LIMITS, ImportJob, ImportJobList } from '@guestit/contracts';
-import { createDatabase, type Database, memoryObjectStore, simulatedImportAi } from '@guestit/backend';
+import {
+  anthropicConfigFromEnv,
+  anthropicImportAi,
+  createDatabase,
+  type Database,
+  memoryObjectStore,
+  simulatedImportAi,
+} from '@guestit/backend';
 import { Client } from 'pg';
 import type request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -118,20 +125,25 @@ describe('upload (AIMIG-001, IMPORT-001)', () => {
     expect(ImportJob.parse(res.body).sourceType).toBe('csv');
   });
 
-  it('an old binary .xls is refused with a way out (DR-101 c); other files and empty files too', async () => {
+  // FEAT-027 (DR-178 c, e) supersedes DR-101 c: old Excel files and images are now accepted (an image
+  // goes to the document extraction); an old Word file and unknown binary data are refused.
+  it('old Excel and images are accepted (FEAT-027); an old Word file, unknown data and empty files are refused', async () => {
     const xls = await uploadFile(r.admin, r, fixture('old-format.xls'), { filename: 'export.xls' });
-    expect(xls.status).toBe(415);
-    expect(err(xls).code).toBe('IMPORT_XLS');
-    expect(err(xls).message).toMatch(/\.xlsx or CSV/);
+    expect([xls.status, ImportJob.parse(xls.body).sourceType]).toEqual([201, 'xls']);
     const png = await uploadFile(r.admin, r, Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]));
-    expect([png.status, err(png).code]).toEqual([415, 'IMPORT_TYPE']);
-    const declared = await uploadFile(r.admin, r, fixture('reservations-cp1252.csv'), { type: 'image/png' });
+    expect([png.status, ImportJob.parse(png.body).sourceType]).toEqual([201, 'image']);
+    const doc = await uploadFile(r.admin, r, fixture('old-format.xls'), { filename: 'brief.doc' });
+    expect([doc.status, err(doc).code]).toEqual([415, 'IMPORT_DOC']);
+    expect(err(doc).message).toMatch(/\.docx or PDF/);
+    const binary = await uploadFile(r.admin, r, Buffer.from([0, 1, 2, 3, 0, 0, 7, 9]), { filename: 'x.bin' });
+    expect([binary.status, err(binary).code]).toEqual([415, 'IMPORT_TYPE']);
+    const declared = await uploadFile(r.admin, r, fixture('reservations-cp1252.csv'), { type: 'video/mp4' });
     expect([declared.status, err(declared).code]).toEqual([415, 'IMPORT_TYPE']);
     const empty = await uploadFile(r.admin, r, Buffer.alloc(0));
     expect([empty.status, err(empty).code]).toEqual([422, 'IMPORT_EMPTY']);
   });
 
-  it('over 10 MB is refused before it is stored', async () => {
+  it('over 50 MB (FEAT-027: AI_IMPORT_MAX_FILE_SIZE_MB, default 50) is refused before it is stored', async () => {
     const before = store.objects.size;
     const res = await uploadFile(r.admin, r, Buffer.alloc(IMPORT_LIMITS.fileBytes + 1, 'a'));
     expect([res.status, err(res).code]).toEqual([413, 'IMPORT_TOO_LARGE']);
@@ -172,6 +184,8 @@ describe('analysis with the simulated AI provider (AIMIG-002, AIMIG-003)', () =>
       provider: 'simulated',
       modelVersion: 'simulated-1',
       rejection: null,
+      // FEAT-027: the simulated provider reports no calls to a model.
+      usage: { calls: 0, inputTokens: 0, outputTokens: 0, costUsd: null },
     });
     expect(job.schema).toMatchObject({ sourceType: 'csv', encoding: 'utf-8', recordCount: 6 });
     expect(job.schema!.columns.map((c) => c.name)).toContain('Telefoon');
@@ -285,6 +299,104 @@ describe('AI answers from fixtures (acceptance 1, 2)', () => {
     const down = await analysed(deps(fixtureAi(new Error('503 model overloaded'))), r, 'reservations-semicolon.csv');
     expect(down).toMatchObject({ status: 'analyzed', mapping: null });
     expect(down.ai.outcome).toBe('unavailable');
+  });
+});
+
+describe('FEAT-027: the Claude provider through the analysis (ADR 0021; mocked SDK client)', () => {
+  /** A fake SDK client: answers every mapping call with all columns unmapped and the given source. */
+  function claude(stop: 'end_turn' | 'refusal', source: object) {
+    const sent: string[] = [];
+    const client = {
+      messages: {
+        create: (params: { messages: { content: string }[] }) => {
+          const content = params.messages[0]!.content;
+          sent.push(content);
+          const structure = JSON.parse(
+            content.split('<import_structure>\n')[1]!.split('\n</import_structure>')[0]!,
+          ) as {
+            columns: { name: string }[];
+          };
+          const text = JSON.stringify({
+            mappings: [],
+            unmapped: structure.columns.map((c) => c.name),
+            valueMappings: [],
+            source,
+          });
+          return Promise.resolve({
+            id: 'msg_test',
+            type: 'message',
+            role: 'assistant',
+            model: 'claude-opus-5-5',
+            content: [{ type: 'text', text, citations: null }],
+            stop_reason: stop,
+            stop_sequence: null,
+            usage: {
+              input_tokens: 2000,
+              output_tokens: 500,
+              cache_read_input_tokens: 0,
+              cache_creation_input_tokens: 0,
+            },
+          });
+        },
+      },
+    } as unknown as Parameters<typeof anthropicImportAi>[1];
+    return { ai: anthropicImportAi(anthropicConfigFromEnv({ ANTHROPIC_API_KEY: 'test-key-not-real' }), client), sent };
+  }
+
+  it('the recognised source, the tokens and the estimated cost are stored on the job; no file value is sent', async () => {
+    const { ai, sent } = claude('end_turn', {
+      platform: 'Example Platform',
+      confidence: 0.84,
+      evidence: ['column naming'],
+      ambiguities: [],
+      categories: ['reservations', 'guests'],
+    });
+    const job = await analysed(deps(ai), r, 'reservations-semicolon.csv');
+    expect(job.ai).toMatchObject({ outcome: 'proposed', provider: 'anthropic', modelVersion: 'claude-opus-5-5' });
+    expect(job.ai.usage).toEqual({ calls: 1, inputTokens: 2000, outputTokens: 500, costUsd: 0.018 });
+    expect(job.source).toMatchObject({
+      platform: 'Example Platform',
+      recognised: 'Example Platform',
+      confidence: 0.84,
+    });
+    const { rows } = await owner.query(
+      'SELECT purpose, provider, model, input_tokens, output_tokens, cost_micros, outcome FROM import_ai_call WHERE import_job_id = $1',
+      [job.id],
+    );
+    expect(rows).toEqual([
+      {
+        purpose: 'mapping',
+        provider: 'anthropic',
+        model: 'claude-opus-5-5',
+        input_tokens: 2000,
+        output_tokens: 500,
+        cost_micros: '18000',
+        outcome: 'ok',
+      },
+    ]);
+    // Names, emails and phone numbers of the fixture never leave (masking, decision B12).
+    expect(sent.join('')).not.toMatch(/@example|\+31|06-?\d{8}/);
+  });
+
+  it('a weak recognition shows as unknown; a refusal leaves a manual mapping and is still counted', async () => {
+    const weak = await analysed(
+      deps(
+        claude('end_turn', {
+          platform: 'Maybe',
+          confidence: 0.3,
+          evidence: [],
+          ambiguities: ['generic'],
+          categories: [],
+        }).ai,
+      ),
+      r,
+      'reservations-semicolon.csv',
+    );
+    expect(weak.source).toMatchObject({ platform: 'Maybe', recognised: null });
+    const refused = await analysed(deps(claude('refusal', {}).ai), r, 'reservations-semicolon.csv');
+    expect(refused).toMatchObject({ status: 'analyzed', mapping: null, source: null });
+    expect(refused.ai).toMatchObject({ outcome: 'unavailable' });
+    expect(refused.ai.usage.calls).toBe(1);
   });
 });
 

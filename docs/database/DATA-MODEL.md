@@ -970,6 +970,60 @@ tenant-scoped with row-level security, the application role cannot delete it.
 `reservation.source` gains `import`. `guest.archived_at` marks a guest archived
 by a rollback: the live email and external-id keys ignore archived guests.
 
+*Built in FEAT-027 (migrations `20270101110000_import_ai_usage`,
+`20270101120000_import_templates`, `20270101130000_import_formats_batches`;
+ADR 0021; register DR-178):*
+**ImportAiCall** (`import_ai_call`) — append-only, one row per call of an
+import job to the AI provider: `purpose` (`mapping|extraction`), `provider`,
+`model`, `input_tokens`, `output_tokens`, `cache_read_tokens`,
+`cache_write_tokens`, `cost_micros` (the estimate in millionths of a US
+dollar; null without a price), `duration_ms`, `outcome`
+(`ok|refused|failed|incomplete`), `inference_geo`, `created_at`; never file
+content. `import_job` gains `source_platform`, `source_confidence`,
+`source_json` (the recognised source system), `template_id`,
+`template_match` (`exact|partial`) and `template_matched_columns`;
+`ai_outcome` gains `template` and `import_mapping.origin` gains `template`.
+**ImportTemplate** (`import_template`) — a learned mapping for one file
+structure, private to the organisation and shared by its locations (row-level
+security on `organisation_id` only): `fingerprint` (SHA-256 of the sorted,
+normalised column names), `version`, `status` (`active|retired`; one active
+version per fingerprint), `columns` (the normalised names), `entries_json`
+(column → target field or null), `value_mappings_json` (status and language
+only), `source_platform`, `location_id` and `learned_from_job_id` (where it
+was learned), `uses`, `last_used_at`, `retired_at`, `retired_by`,
+`row_version`. Never guest data. Learned when an import is committed;
+retired by a rollback of that import or by a person. The application role
+cannot delete templates, nor update or delete `import_ai_call`.
+**ImportBatch** (`import_batch`) — the files of one upload: `kind`
+(`zip|parts|files`), `filename`, `created_by`, `created_at`; location-scoped
+with row-level security, never updated or deleted by the application role.
+`import_job` gains `batch_id`, `batch_part` (the sheet, table or ZIP entry
+name) and `batch_index` (all three set together or all null),
+`extraction_consent_by` / `extraction_consent_at` (the person who allowed a
+document to be read by the AI layer, DR-178 b), `extraction_json` (records
+found, kinds of information without a target field), `cancelled_by` /
+`cancelled_at` (set exactly when `status = cancelled`). Statuses gain
+`awaiting_consent` and `cancelled`; failures gain `document_ai_off`,
+`extraction_failed` and `sql_unsupported`. `import_source` gains `part` (the
+sheet or table this job reads), `notes_json` (what a reader or the ZIP
+expansion skipped, codes and counts only) and `extracted_ref` (the private
+stored table an extraction produced, read by the mapping check and the dry
+run so the model is called once); source types gain `tsv`, `txt`, `xls`,
+`ods`, `html`, `docx`, `sql`, `pdf` and `image`, and a file may be up to
+200 MB (the api's limit, `AI_IMPORT_MAX_FILE_SIZE_MB`, is 50 MB by default).
+The down migration refuses while any of the new values is in use.
+**PlatformSetting** (`platform_setting`, FEAT-027 part 7) — Guestit-wide
+switches without an organisation (listed in `UNSCOPED_TABLES`): `key` (only
+`import.ai_enabled`, the AI import kill switch), `value_json` (a JSON
+boolean), `version`, `updated_by`, `updated_at`. Seeded by the migration; the
+application role may read and update it, never insert or delete. Changed by a
+platform_admin with step-up, audited in `platform_audit_event`; read by the
+worker before every analysis. The console's cross-tenant reads are the
+SECURITY DEFINER functions `app_admin_import_usage(since)`,
+`app_admin_failed_imports()` and `app_admin_import_templates()`, which return
+counts, codes and template structure only — never a file name, a value or a
+guest.
+
 ### Optimization entities (`../ai/TABLE-OPTIMIZATION-ARCHITECTURE.md`)
 
 **TableBlock** — `id`, `organisation_id`, `location_id`, `table_id`,
