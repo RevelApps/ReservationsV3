@@ -683,3 +683,10 @@
 .auth .login-ring {
   border-color: color-mix(in srgb, var(--guestit-selected-outline) 15%, transparent);
 }
+
+/* the guestit. one sign-in (vendor GuestitLogin, OS-003) is not inside .auth: Book's language switch in it
+   takes the action blue too */
+.g1-login {
+  --color-brand-primary: var(--guestit-action);
+  --color-brand-primary-hover: var(--g1-primary-hover);
+}

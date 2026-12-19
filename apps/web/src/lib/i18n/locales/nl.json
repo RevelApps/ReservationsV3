@@ -87,7 +87,9 @@
       "resend": "Nieuwe code",
       "resendIn": "Nieuwe code over {seconds} s",
       "safety": "Deel je code met niemand. Guestit vraagt je nooit om je code door te geven.",
-      "stepUpIntro": "Bevestig deze handeling met een code die we naar je eigen e-mailadres sturen."
+      "stepUpIntro": "Bevestig deze handeling met een code die we naar je eigen e-mailadres sturen.",
+      "enteredTitle": "Je bent binnen",
+      "enteredBody": "We zetten alles voor je klaar."
     },
     "sessionEnded": "Je sessie is verlopen of beëindigd. Log opnieuw in.",
     "signedOut": "Je bent uitgelogd.",

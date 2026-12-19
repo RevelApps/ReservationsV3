@@ -87,7 +87,9 @@
       "resend": "Neuer Code",
       "resendIn": "Neuer Code in {seconds} s",
       "safety": "Geben Sie Ihren Code niemals weiter. Guestit wird Sie nie bitten, ihn preiszugeben.",
-      "stepUpIntro": "Bestätigen Sie diese Aktion mit einem Code, der an Ihre eigene E-Mail-Adresse gesendet wird."
+      "stepUpIntro": "Bestätigen Sie diese Aktion mit einem Code, der an Ihre eigene E-Mail-Adresse gesendet wird.",
+      "enteredTitle": "Du bist drin",
+      "enteredBody": "Wir bereiten alles für dich vor."
     },
     "sessionEnded": "Ihre Sitzung ist abgelaufen oder wurde beendet. Melden Sie sich erneut an.",
     "signedOut": "Sie sind abgemeldet.",

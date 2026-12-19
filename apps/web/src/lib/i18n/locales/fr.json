@@ -87,7 +87,9 @@
       "resend": "Nouveau code",
       "resendIn": "Nouveau code dans {seconds} s",
       "safety": "Ne partagez jamais votre code. Guestit ne vous demandera jamais de le communiquer.",
-      "stepUpIntro": "Confirmez cette action avec un code envoyé à votre propre adresse e-mail."
+      "stepUpIntro": "Confirmez cette action avec un code envoyé à votre propre adresse e-mail.",
+      "enteredTitle": "Vous êtes connecté",
+      "enteredBody": "Nous préparons tout pour vous."
     },
     "sessionEnded": "Votre session a expiré ou a été fermée. Reconnectez-vous.",
     "signedOut": "Vous êtes déconnecté.",

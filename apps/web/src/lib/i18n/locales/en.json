@@ -87,7 +87,9 @@
       "resend": "New code",
       "resendIn": "New code in {seconds} s",
       "safety": "Never share your code. Guestit will never ask you to disclose it.",
-      "stepUpIntro": "Confirm this action with a code sent to your own email address."
+      "stepUpIntro": "Confirm this action with a code sent to your own email address.",
+      "enteredTitle": "You're in",
+      "enteredBody": "We are getting everything ready for you."
     },
     "sessionEnded": "Your session expired or was ended. Sign in again.",
     "signedOut": "You are signed out.",
