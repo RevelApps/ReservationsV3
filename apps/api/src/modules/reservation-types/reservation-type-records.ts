@@ -177,7 +177,12 @@ export async function typeRuleOf(
     : undefined;
 }
 
-/** The name of a reservation's type (the guest's manage page; decision B13), or null. */
+/**
+ * The name of a reservation's type as the guest may see it (the guest's
+ * manage page; decision B13), or null. DR-191 (K): a staff-only type's name
+ * is internal, so a guest never gets it, also when staff gave the guest's own
+ * booking that type.
+ */
 export async function reservationTypeName(
   trx: Transaction<DB>,
   locationId: string,
@@ -186,11 +191,11 @@ export async function reservationTypeName(
   if (id === null) return null;
   const row = await trx
     .selectFrom('reservation_type')
-    .select('name')
+    .select(['name', 'visibility'])
     .where('location_id', '=', locationId)
     .where('id', '=', id)
     .executeTakeFirst();
-  return row?.name ?? null;
+  return row?.visibility === 'public' ? row.name : null;
 }
 
 /** How many active types the location has (switching the widget question on needs one; FEAT-003 P2). */

@@ -306,23 +306,27 @@ describe('a staff-only type', () => {
     // Staff book it.
     expect((await book(w, { date: '2026-10-03', reservationTypeId: party.id })).status).toBe(201);
 
-    // A guest booking that staff later give the staff type: the manage page still names it.
+    // A guest booking that staff later give the staff type: the manage page no longer names a type, since a
+    // staff-only type's name is internal (DR-191 K, review 2026-12-19).
     const online = await g.post(
       `/public/book/${W_SLUG}/reservations`,
       publicBooking({ time: '18:00', reservationTypeId: diner.id }),
     );
     expect(online.status, JSON.stringify(online.body)).toBe(201);
     const created = PublicReservationResult.parse(online.body).reservation;
+    const token = created.manageUrl.slice(created.manageUrl.lastIndexOf('/') + 1);
+    const before = await guest().get(`/manage/${token}`);
+    expect(ManageView.parse(before.body).reservation.reservationType).toBe('Diner');
     const current = Reservation.parse((await send(w, 'get', w.path(`/reservations/${created.id}`))).body);
     const moved = await send(w, 'patch', w.path(`/reservations/${created.id}`), {
       version: current.version,
       patch: { reservationTypeId: party.id },
     });
     expect(moved.status, JSON.stringify(moved.body)).toBe(200);
-    const token = created.manageUrl.slice(created.manageUrl.lastIndexOf('/') + 1);
     const manage = await guest().get(`/manage/${token}`);
     expect(manage.status).toBe(200);
-    expect(ManageView.parse(manage.body).reservation.reservationType).toBe('Besloten feest');
+    expect(ManageView.parse(manage.body).reservation.reservationType).toBeNull();
+    expect(JSON.stringify(manage.body)).not.toContain('Besloten feest');
     // The guest's change page still finds times for that reservation's own type.
     const times = await guest().get(`/manage/${token}/availability?date=2026-10-09&pax=2`);
     expect(times.status, JSON.stringify(times.body)).toBe(200);

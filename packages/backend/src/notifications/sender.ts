@@ -788,6 +788,7 @@ export class NotificationSender {
         's.review_request_enabled',
         's.review_link',
         't.name as type_name',
+        't.visibility as type_visibility',
         // Block B32 (FEAT-007 P14): the frozen agreement, never the experience's internal name.
         sql<{
           label: string;
@@ -840,7 +841,8 @@ export class NotificationSender {
         time: toLocal(startAt, r.time_zone).time,
         restaurant: r.restaurant,
         // Block B29 (decision B13; DR-78 b): the type's name, never its colour; empty leaves its line out.
-        type: r.type_name ?? '',
+        // DR-191 (K): a staff-only type's name is internal and never reaches the guest.
+        type: r.type_visibility === 'public' ? (r.type_name ?? '') : '',
         // Block B32 (FEAT-007 P14): "2× free welcome drink — conditions"; empty leaves its line out.
         experience: r.experience ? experienceLine(r.experience, r.party_size) : '',
         review: r.review_link ?? '',
