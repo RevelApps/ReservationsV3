@@ -96,3 +96,68 @@ describe('a reservation under option (ZC item 2)', () => {
     expect(set.version).toBeGreaterThan(b.version);
   });
 });
+
+describe('a move keeps the option no later than the arrival (ZC item 2, Codex finding 1)', () => {
+  // The clock stands at 21 September 11:00 UTC after the tests above.
+  const read = async (id: string) => Reservation.parse((await r.admin.send('get', r.path(`/reservations/${id}`))).body);
+  const makeOn = async (date: string, seat: string) =>
+    ReservationResult.parse(
+      (
+        await r.admin.send(
+          'post',
+          r.path('/reservations'),
+          { date, time: '19:00', partySize: 2, channel: 'counter', seat: { type: 'table', id: seat } },
+          { headers: idempotency() },
+        )
+      ).body,
+    ).reservation;
+
+  it('a staff move to an earlier day brings the option back to the new arrival; a later move keeps it', async () => {
+    const a = await makeOn('2026-09-26', r.k1.id);
+    const held = Reservation.parse((await option(a.id, '2026-09-25T12:00:00.000Z', a.version)).body);
+    const later = await r.admin.send(
+      'patch',
+      r.path(`/reservations/${a.id}`),
+      { version: held.version, patch: { time: '20:00' } },
+      { headers: idempotency() },
+    );
+    expect(later.status, JSON.stringify(later.body)).toBe(200);
+    expect(ReservationResult.parse(later.body).reservation.optionUntil).toBe('2026-09-25T12:00:00.000Z');
+
+    const earlier = await r.admin.send(
+      'patch',
+      r.path(`/reservations/${a.id}`),
+      { version: ReservationResult.parse(later.body).reservation.version, patch: { date: '2026-09-23', time: '19:00' } },
+      { headers: idempotency() },
+    );
+    expect(earlier.status, JSON.stringify(earlier.body)).toBe(200);
+    const moved = await read(a.id);
+    expect(moved).toMatchObject({ date: '2026-09-23', time: '19:00', optionUntil: '2026-09-23T17:00:00.000Z' });
+    expect(Date.parse(moved.optionUntil!)).toBeLessThanOrEqual(Date.parse(moved.startAt));
+    // The clamp is in the update's audit entry, not silent.
+    const audit = await owner.query<{ before_json: { optionUntil?: string }; after_json: { optionUntil?: string } }>(
+      `SELECT before_json, after_json FROM audit_event WHERE entity_id = $1 AND action = 'reservation.update'
+       ORDER BY occurred_at`,
+      [a.id],
+    );
+    expect(audit.rows.at(-1)).toMatchObject({
+      before_json: { optionUntil: '2026-09-25T12:00:00.000Z' },
+      after_json: { optionUntil: '2026-09-23T17:00:00.000Z' },
+    });
+  });
+
+  it('a swap to an earlier day brings the option back to the new arrival', async () => {
+    const a = await makeOn('2026-09-27', r.k1.id);
+    const b = await makeOn('2026-09-27', r.k2.id);
+    const held = Reservation.parse((await option(a.id, '2026-09-26T12:00:00.000Z', a.version)).body);
+    const swapped = await r.admin.send(
+      'post',
+      r.path(`/reservations/${a.id}/swap`),
+      { version: held.version, date: '2026-09-25', time: '19:00', otherId: b.id, otherVersion: b.version },
+      { headers: idempotency() },
+    );
+    expect(swapped.status, JSON.stringify(swapped.body)).toBe(200);
+    expect(await read(a.id)).toMatchObject({ date: '2026-09-25', optionUntil: '2026-09-25T17:00:00.000Z' });
+    expect((await read(b.id)).optionUntil).toBeNull();
+  });
+});

@@ -1062,6 +1062,7 @@ export class ReservationsService extends ScopedRepository {
           ...(checked
             ? {
                 start_at: checked.candidate.startsAt,
+                option_until: optionNoLaterThan(checked.candidate.startsAt),
                 business_date: checked.businessDate as never,
                 duration_min: checked.candidate.durationMinutes,
                 party_size: checked.candidate.partySize,
@@ -1268,6 +1269,7 @@ export class ReservationsService extends ScopedRepository {
       .set((eb) => ({
         version: eb('version', '+', 1),
         start_at: checked.candidate.startsAt,
+        option_until: optionNoLaterThan(checked.candidate.startsAt),
         business_date: checked.businessDate as never,
         duration_min: checked.candidate.durationMinutes,
         party_size: checked.candidate.partySize,
@@ -2424,7 +2426,18 @@ function snapshot(reservation: Reservation): Record<string, unknown> {
     phaseId: reservation.phaseId,
     reservationTypeId: reservation.reservationTypeId,
     deposit: reservation.deposit,
+    optionUntil: reservation.optionUntil,
   };
+}
+
+/**
+ * ZC item 2 (Codex finding 1): an option never runs past the arrival, also
+ * after a move (staff, swap or the guest's own change): a later arrival keeps
+ * it, an earlier one brings it back to the new arrival. No option stays none
+ * (LEAST alone would turn a null into the arrival).
+ */
+function optionNoLaterThan(startsAt: Date) {
+  return sql<Date | null>`CASE WHEN option_until IS NULL THEN NULL ELSE LEAST(option_until, ${startsAt}::timestamptz) END`;
 }
 
 function diff(before: Record<string, unknown>, after: Record<string, unknown>) {

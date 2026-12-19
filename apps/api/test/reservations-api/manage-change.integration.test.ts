@@ -247,3 +247,27 @@ describe('the links of earlier messages follow the new planned end', () => {
     expect(rows.map((row) => new Date(row.expires_at).toISOString())).toEqual([end]);
   });
 });
+
+describe('a booking under option (ZC item 2, Codex findings 1 and 4)', () => {
+  it('the guest moves it earlier: the option follows the new arrival, and the guest never sees it', async () => {
+    const booked = await book({ date: '2026-10-08', time: '19:00', partySize: 2, email: 'optie@test.nl' });
+    const token = tokenOf(booked.manageUrl);
+    const current = await staffGet(booked.id);
+    const set = await r.admin.send(
+      'post',
+      r.path(`/reservations/${booked.id}/option`),
+      { until: '2026-10-07T12:00:00.000Z', version: current.version },
+      { headers: idempotency() },
+    );
+    expect(set.status, JSON.stringify(set.body)).toBe(200);
+    // The manage page and its change answer carry no option (raw body: the schema would strip it).
+    const page = await client().get(`/manage/${token}`);
+    expect(page.status).toBe(200);
+    expect(JSON.stringify(page.body)).not.toMatch(/optionUntil|2026-10-07T12/);
+    const res = await change(token, { date: '2026-10-06', time: '19:00', partySize: 2 });
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    expect(JSON.stringify(res.body)).not.toMatch(/optionUntil|2026-10-07T12/);
+    const after = await staffGet(booked.id);
+    expect(after).toMatchObject({ date: '2026-10-06', time: '19:00', optionUntil: '2026-10-06T17:00:00.000Z' });
+  });
+});
