@@ -360,7 +360,7 @@ const type = (id: string, name: string, colour: string, position: number, usage:
 });
 
 export const RESERVATION_TYPES: ReservationType[] = [
-  type(RT_DINER, 'Diner', '#7D7B57', 0, 214),
+  type(RT_DINER, 'Diner', '#5B7290', 0, 214),
   type(RT_CHEF, 'Chef’s menu', '#2F4B3A', 1, 37),
   type(RT_KERST, 'Kerst', '#8C2F39', 2, 9),
 ];

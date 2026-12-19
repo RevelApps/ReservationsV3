@@ -31,7 +31,9 @@ describe('the auth guard (acceptance 1)', () => {
     async (path) => {
       fakeApi({ 'GET /me': () => error(401, 'UNAUTHENTICATED') });
       const { router } = renderApp(path);
-      expect(await screen.findByRole('heading', { level: 1, name: 'Welkom bij Guestit Book' })).toBeInTheDocument();
+      expect(
+        await screen.findByRole('heading', { level: 1, name: 'Welkom bij guestit. one Book' }),
+      ).toBeInTheDocument();
       expect(router.state.location.pathname).toBe('/login');
     },
   );
@@ -48,7 +50,7 @@ describe('the auth guard (acceptance 1)', () => {
       [`GET /orgs/${ORG}/locations`]: () => locations(location(LOC_A, 'Noord Utrecht')),
     });
     const { router } = renderApp(`/l/${LOC_A}/account`);
-    await screen.findByRole('heading', { name: 'Welkom bij Guestit Book' });
+    await screen.findByRole('heading', { name: 'Welkom bij guestit. one Book' });
     expect(router.state.location.search).toContain(encodeURIComponent(`/l/${LOC_A}/account`));
     await enterCode('manager@test.invalid');
     expect(await screen.findByRole('heading', { level: 1, name: 'Mijn account' })).toBeInTheDocument();

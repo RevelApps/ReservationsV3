@@ -19,7 +19,7 @@ test('without a session every staff route goes to sign-in (acceptance 1)', async
   for (const path of ['/', '/select-location', `/l/${env.locations.utrecht}/reservations`, '/org/overview']) {
     await page.goto(path);
     await expect(page).toHaveURL(/\/login/);
-    await expect(page.getByRole('heading', { level: 1, name: 'Welkom bij Guestit Book' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Welkom bij guestit. one Book' })).toBeVisible();
   }
 });
 
@@ -113,7 +113,7 @@ test('language switch keeps unsaved input and is saved for the user (acceptances
   await expect(page.getByLabel('Email address')).toHaveValue('half-typed@exam');
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
   await page.reload();
-  await expect(page.getByRole('heading', { level: 1, name: 'Welcome to Guestit Book' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Welcome to guestit. one Book' })).toBeVisible();
 
   // Signed in (stored language Dutch wins after sign-in), switch with a half-typed PIN.
   await signIn(page, env.people.manager);

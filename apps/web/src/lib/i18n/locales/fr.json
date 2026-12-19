@@ -1,8 +1,8 @@
 {
   "app": {
     "brand": "Guestit",
-    "documentTitle": "Guestit Book",
-    "productName": "Guestit Book",
+    "documentTitle": "Book · guestit. one",
+    "productName": "guestit. one Book",
     "skipToContent": "Aller au contenu"
   },
   "language": {
@@ -60,7 +60,7 @@
   "auth": {
     "code": {
       "stepUpTitle": "Confirmer avec un code reçu par e-mail",
-      "welcomeTitle": "Bienvenue sur Guestit Book",
+      "welcomeTitle": "Bienvenue sur guestit. one Book",
       "welcomeIntro": "Connectez-vous à vos réservations ou inscrivez votre restaurant.",
       "emailTitle": "Se connecter",
       "emailIntro": "Nous vous envoyons un code à usage unique par e-mail. Vous n'avez pas besoin de mot de passe.",
@@ -72,7 +72,7 @@
       "codeIntro": "Si {email} correspond à un compte actif, vous recevrez un code.",
       "signIn": "Se connecter",
       "signInHint": "Vous avez déjà un compte ? Recevez un code par e-mail.",
-      "signUpHint": "Nouveau ici ? Essayez Guestit Book gratuitement pendant 30 jours.",
+      "signUpHint": "Nouveau ici ? Essayez guestit. one Book gratuitement pendant 30 jours.",
       "label": "Code à 6 chiffres",
       "remember": "Rester connecté pendant 7 jours",
       "rememberHint": "Uniquement sur votre propre ordinateur. Sans cette option, votre session dure au maximum 12 heures.",
@@ -121,7 +121,7 @@
     },
     "invitation": {
       "title": "Accepter l'invitation",
-      "intro": "Vous avez été invité sur Guestit Book.",
+      "intro": "Vous avez été invité sur guestit. one Book.",
       "newAccount": "Nouveau sur Guestit ? Choisissez un mot de passe.",
       "existingAccount": "Vous avez déjà un compte ? Saisissez votre mot de passe actuel.",
       "name": "Votre nom (facultatif)",
@@ -212,13 +212,13 @@
       "pinSession": "Connecté avec le code PIN",
       "manageStaff": "Gérer le personnel",
       "sessions": "Sessions actives",
-      "version": "Guestit Book · prototype v48"
+      "version": "guestit. one Book · prototype v48"
     },
     "emptyPanel": {
       "title": "Rien de sélectionné",
       "body": "Choisissez une réservation pour en voir les détails."
     },
-    "toToday": "Guestit Book, vers Aujourd'hui",
+    "toToday": "guestit. one Book, vers Aujourd'hui",
     "help": {
       "button": "Aide",
       "title": "Aide",
@@ -3961,7 +3961,7 @@
         "desc": "Les réservations du portail arrivent dans le même agenda."
       },
       "pos": {
-        "name": "Caisse Guestit",
+        "name": "guestit. one POS",
         "desc": "Reliez la caisse à vos réservations : les clients sans réservation arrivent dans le même agenda."
       },
       "payments": {
@@ -3972,7 +3972,7 @@
       "viaGoogle": "Réservations via Google ce mois-ci",
       "viaLink": "Dont via votre lien Google",
       "posCardTitle": "Connectez votre caisse",
-      "posCard": "Avec la caisse Guestit, la réservation ouvre la table automatiquement, la cuisine voit l'allergie et vous savez ce que chaque client a dépensé."
+      "posCard": "Avec guestit. one POS, la réservation ouvre la table automatiquement, la cuisine voit l'allergie et vous savez ce que chaque client a dépensé."
     },
     "more": {
       "title": "Plus avec Guestit",
@@ -5076,7 +5076,7 @@
   },
   "signup": {
     "title": "Inscrire votre restaurant",
-    "intro": "Essayez Guestit Book gratuitement pendant 30 jours. Nous vous envoyons un lien pour confirmer votre adresse e-mail ; votre restaurant est configuré dès que vous l'ouvrez.",
+    "intro": "Essayez guestit. one Book gratuitement pendant 30 jours. Nous vous envoyons un lien pour confirmer votre adresse e-mail ; votre restaurant est configuré dès que vous l'ouvrez.",
     "restaurant": "Votre restaurant",
     "restaurantName": "Nom du restaurant",
     "town": "Ville",
