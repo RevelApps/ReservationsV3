@@ -1905,6 +1905,10 @@
   padding: 10px 12px;
   resize: vertical;
 }
+/* DR-77: the shop's fields, locked while a captcha challenge is open; laid out as if not wrapped. */
+.pub-shop-fields {
+  display: contents;
+}
 .pub-shop-total {
   flex-direction: row;
   justify-content: space-between;

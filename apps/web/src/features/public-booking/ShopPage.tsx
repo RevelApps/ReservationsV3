@@ -280,187 +280,195 @@ function ShopForm({
       ) : null}
       <p className="pub-hint">{t('pub.shop.sub')}</p>
 
-      <h2 className="pub-h" id="pub-shop-products">
-        {t('pub.shop.products')}
-      </h2>
-      <div className="pub-pkgs" role="radiogroup" aria-labelledby="pub-shop-products" aria-required="true">
-        {shop.products.map((p) => (
-          <button
-            key={p.id}
-            type="button"
-            role="radio"
-            className="pub-pkg"
-            aria-checked={productId === p.id}
-            data-product={p.id}
-            onClick={() => pick(p)}
-          >
-            <span className="pub-dot" aria-hidden="true" />
-            <span className="pub-pkg-body">
-              <span className="pub-pkg-name">{p.name}</span>
-              <span className="pub-pkg-desc">
-                {t(p.kind === 'package' ? 'pub.shop.package' : 'pub.shop.giftCard')}
-                {' · '}
-                {t('pub.shop.validity', { count: p.validityMonths })}
-              </span>
-              {p.description ? <span className="pub-pkg-desc">{p.description}</span> : null}
-              {p.kind === 'package' ? (
-                <>
-                  <span className="pub-pkg-price">
-                    {t('pub.shop.packageLine', { count: p.guests ?? 0, price: money(p.priceCents ?? 0) })}
-                  </span>
-                  {p.includes ? <span className="pub-pkg-desc">{p.includes}</span> : null}
-                </>
-              ) : p.amountsCents.length || p.customMinCents != null ? (
-                <span className="pub-pkg-price">
-                  {t('pub.shop.from', { amount: money(Math.min(...p.amountsCents, p.customMinCents ?? Infinity)) })}
+      {/* Locked while a challenge is open (DR-77): its answer repeats exactly the order the guest sent. */}
+      <fieldset className="pub-shop-fields" disabled={challenge !== null}>
+        <h2 className="pub-h" id="pub-shop-products">
+          {t('pub.shop.products')}
+        </h2>
+        <div className="pub-pkgs" role="radiogroup" aria-labelledby="pub-shop-products" aria-required="true">
+          {shop.products.map((p) => (
+            <button
+              key={p.id}
+              type="button"
+              role="radio"
+              className="pub-pkg"
+              aria-checked={productId === p.id}
+              data-product={p.id}
+              onClick={() => pick(p)}
+            >
+              <span className="pub-dot" aria-hidden="true" />
+              <span className="pub-pkg-body">
+                <span className="pub-pkg-name">{p.name}</span>
+                <span className="pub-pkg-desc">
+                  {t(p.kind === 'package' ? 'pub.shop.package' : 'pub.shop.giftCard')}
+                  {' · '}
+                  {t('pub.shop.validity', { count: p.validityMonths })}
                 </span>
-              ) : null}
-              {p.shared ? <span className="pub-pkg-desc">{t('pub.shop.shared')}</span> : null}
-            </span>
-          </button>
-        ))}
-      </div>
-      {errors.product ? (
-        <p className="pub-hint pub-shop-error" role="alert">
-          {errors.product}
-        </p>
-      ) : null}
-
-      {product?.kind === 'gift_card' ? (
-        <>
-          <h2 className="pub-h" id="pub-shop-amount">
-            {t('pub.shop.amount')}
-          </h2>
-          <div className="pub-times pub-amounts" role="group" aria-labelledby="pub-shop-amount">
-            {product.amountsCents.map((value) => (
-              <button
-                key={value}
-                type="button"
-                className="pub-time"
-                aria-pressed={choice === value}
-                onClick={() => {
-                  setChoice(value);
-                  recheck({ values, terms, choice: value, other });
-                }}
-              >
-                {money(value)}
-              </button>
-            ))}
-            {free ? (
-              <button
-                type="button"
-                className="pub-time pub-amount-other"
-                aria-pressed={choice === 'other'}
-                onClick={() => {
-                  setChoice('other');
-                  recheck({ values, terms, choice: 'other', other });
-                }}
-              >
-                {t('pub.shop.other')}
-              </button>
-            ) : null}
-          </div>
-          {choice === 'other' && free ? (
-            <TextField
-              label={t('pub.shop.otherLabel')}
-              inputMode="decimal"
-              autoComplete="off"
-              value={other}
-              onChange={(event) => {
-                setOther(event.target.value);
-                recheck({ values, terms, choice, other: event.target.value });
-              }}
-              hint={t('pub.shop.otherHint', {
-                min: money(product.customMinCents!),
-                max: money(product.customMaxCents!),
-              })}
-              errors={errors.amount ? [errors.amount] : []}
-            />
-          ) : errors.amount ? (
-            <p className="pub-hint pub-shop-error" role="alert">
-              {errors.amount}
-            </p>
-          ) : null}
-        </>
-      ) : null}
-
-      <h2 className="pub-h">{t('pub.shop.details')}</h2>
-      <TextField
-        label={t('pub.shop.buyerName')}
-        autoComplete="name"
-        required
-        maxLength={120}
-        value={values.name}
-        onChange={set('name')}
-        errors={errors.name ? [errors.name] : []}
-      />
-      <TextField
-        label={t('pub.shop.buyerEmail')}
-        type="email"
-        autoComplete="email"
-        required
-        maxLength={254}
-        value={values.email}
-        onChange={set('email')}
-        hint={t('pub.shop.buyerEmailHint')}
-        errors={errors.email ? [errors.email] : []}
-      />
-      <TextField label={t('pub.shop.recipient')} maxLength={120} value={values.recipient} onChange={set('recipient')} />
-      {product?.messageEnabled ? (
-        <div className="field">
-          <label htmlFor="pub-shop-message">{t('pub.shop.message')}</label>
-          <textarea
-            id="pub-shop-message"
-            className="pub-textarea"
-            rows={3}
-            maxLength={500}
-            value={values.message}
-            aria-describedby="pub-shop-message-hint"
-            onChange={set('message')}
-          />
-          <p id="pub-shop-message-hint" className="field-hint">
-            {t('pub.shop.messageHint')}
+                {p.description ? <span className="pub-pkg-desc">{p.description}</span> : null}
+                {p.kind === 'package' ? (
+                  <>
+                    <span className="pub-pkg-price">
+                      {t('pub.shop.packageLine', { count: p.guests ?? 0, price: money(p.priceCents ?? 0) })}
+                    </span>
+                    {p.includes ? <span className="pub-pkg-desc">{p.includes}</span> : null}
+                  </>
+                ) : p.amountsCents.length || p.customMinCents != null ? (
+                  <span className="pub-pkg-price">
+                    {t('pub.shop.from', { amount: money(Math.min(...p.amountsCents, p.customMinCents ?? Infinity)) })}
+                  </span>
+                ) : null}
+                {p.shared ? <span className="pub-pkg-desc">{t('pub.shop.shared')}</span> : null}
+              </span>
+            </button>
+          ))}
+        </div>
+        {errors.product ? (
+          <p className="pub-hint pub-shop-error" role="alert">
+            {errors.product}
           </p>
-        </div>
-      ) : null}
-      <div className="field">
-        <label htmlFor="pub-shop-language">{t('pub.shop.language')}</label>
-        <span className="pub-sel">
-          <select id="pub-shop-language" value={language} onChange={(e) => setLanguage(e.target.value as Locale)}>
-            {SUPPORTED_LOCALES.map((l) => (
-              <option key={l} value={l}>
-                {t(`language.${l}`)}
-              </option>
-            ))}
-          </select>
-        </span>
-      </div>
+        ) : null}
 
-      {amount != null && product ? (
-        <div className="pub-sam pub-shop-total">
-          <span>{t('pub.shop.total')}</span>
-          <b>{money(amount)}</b>
-        </div>
-      ) : null}
-      <GiftCardTerms lines={termLines} extra={shop.termsExtra} className="pub-terms" />
-      <label className="pub-check">
-        <input
-          type="checkbox"
-          checked={terms}
-          aria-invalid={errors.terms ? true : undefined}
-          onChange={(event) => {
-            setTerms(event.target.checked);
-            recheck({ values, terms: event.target.checked, choice, other });
-          }}
+        {product?.kind === 'gift_card' ? (
+          <>
+            <h2 className="pub-h" id="pub-shop-amount">
+              {t('pub.shop.amount')}
+            </h2>
+            <div className="pub-times pub-amounts" role="group" aria-labelledby="pub-shop-amount">
+              {product.amountsCents.map((value) => (
+                <button
+                  key={value}
+                  type="button"
+                  className="pub-time"
+                  aria-pressed={choice === value}
+                  onClick={() => {
+                    setChoice(value);
+                    recheck({ values, terms, choice: value, other });
+                  }}
+                >
+                  {money(value)}
+                </button>
+              ))}
+              {free ? (
+                <button
+                  type="button"
+                  className="pub-time pub-amount-other"
+                  aria-pressed={choice === 'other'}
+                  onClick={() => {
+                    setChoice('other');
+                    recheck({ values, terms, choice: 'other', other });
+                  }}
+                >
+                  {t('pub.shop.other')}
+                </button>
+              ) : null}
+            </div>
+            {choice === 'other' && free ? (
+              <TextField
+                label={t('pub.shop.otherLabel')}
+                inputMode="decimal"
+                autoComplete="off"
+                value={other}
+                onChange={(event) => {
+                  setOther(event.target.value);
+                  recheck({ values, terms, choice, other: event.target.value });
+                }}
+                hint={t('pub.shop.otherHint', {
+                  min: money(product.customMinCents!),
+                  max: money(product.customMaxCents!),
+                })}
+                errors={errors.amount ? [errors.amount] : []}
+              />
+            ) : errors.amount ? (
+              <p className="pub-hint pub-shop-error" role="alert">
+                {errors.amount}
+              </p>
+            ) : null}
+          </>
+        ) : null}
+
+        <h2 className="pub-h">{t('pub.shop.details')}</h2>
+        <TextField
+          label={t('pub.shop.buyerName')}
+          autoComplete="name"
+          required
+          maxLength={120}
+          value={values.name}
+          onChange={set('name')}
+          errors={errors.name ? [errors.name] : []}
         />
-        <span>{t('pub.shop.terms')}</span>
-      </label>
-      {errors.terms ? (
-        <p className="pub-hint pub-shop-error" role="alert">
-          {errors.terms}
-        </p>
-      ) : null}
-      <p className="pub-hint">{t('pub.shop.mailNote')}</p>
+        <TextField
+          label={t('pub.shop.buyerEmail')}
+          type="email"
+          autoComplete="email"
+          required
+          maxLength={254}
+          value={values.email}
+          onChange={set('email')}
+          hint={t('pub.shop.buyerEmailHint')}
+          errors={errors.email ? [errors.email] : []}
+        />
+        <TextField
+          label={t('pub.shop.recipient')}
+          maxLength={120}
+          value={values.recipient}
+          onChange={set('recipient')}
+        />
+        {product?.messageEnabled ? (
+          <div className="field">
+            <label htmlFor="pub-shop-message">{t('pub.shop.message')}</label>
+            <textarea
+              id="pub-shop-message"
+              className="pub-textarea"
+              rows={3}
+              maxLength={500}
+              value={values.message}
+              aria-describedby="pub-shop-message-hint"
+              onChange={set('message')}
+            />
+            <p id="pub-shop-message-hint" className="field-hint">
+              {t('pub.shop.messageHint')}
+            </p>
+          </div>
+        ) : null}
+        <div className="field">
+          <label htmlFor="pub-shop-language">{t('pub.shop.language')}</label>
+          <span className="pub-sel">
+            <select id="pub-shop-language" value={language} onChange={(e) => setLanguage(e.target.value as Locale)}>
+              {SUPPORTED_LOCALES.map((l) => (
+                <option key={l} value={l}>
+                  {t(`language.${l}`)}
+                </option>
+              ))}
+            </select>
+          </span>
+        </div>
+
+        {amount != null && product ? (
+          <div className="pub-sam pub-shop-total">
+            <span>{t('pub.shop.total')}</span>
+            <b>{money(amount)}</b>
+          </div>
+        ) : null}
+        <GiftCardTerms lines={termLines} extra={shop.termsExtra} className="pub-terms" />
+        <label className="pub-check">
+          <input
+            type="checkbox"
+            checked={terms}
+            aria-invalid={errors.terms ? true : undefined}
+            onChange={(event) => {
+              setTerms(event.target.checked);
+              recheck({ values, terms: event.target.checked, choice, other });
+            }}
+          />
+          <span>{t('pub.shop.terms')}</span>
+        </label>
+        {errors.terms ? (
+          <p className="pub-hint pub-shop-error" role="alert">
+            {errors.terms}
+          </p>
+        ) : null}
+        <p className="pub-hint">{t('pub.shop.mailNote')}</p>
+      </fieldset>
 
       {formError ? (
         <p className="pub-note pub-warn" role="alert">

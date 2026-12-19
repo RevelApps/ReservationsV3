@@ -271,6 +271,41 @@ describe('the shop page (FEAT-025 P2)', () => {
     expect(orders[1]!.body).toEqual(orders[0]!.body);
   });
 
+  it('locks the form while the challenge is open, so the answer repeats the order the guest saw', async () => {
+    let n = 0;
+    const calls = api({
+      // Challenged twice (before and after the guest went back), then accepted.
+      [ORDERS]: () =>
+        (n += 1) < 3
+          ? error(403, 'CAPTCHA_REQUIRED')
+          : { status: 201, body: { orderToken: TOKEN, redirectUrl: REDIRECT, status: 'open' } },
+    });
+    renderPublic(`/shop/${SLUG}`);
+    fireEvent.click(await screen.findByRole('radio', { name: /Chef’s menu/ }));
+    await fillBuyer();
+    accept();
+    pay();
+    await screen.findByRole('button', { name: 'Ik ben geen robot' });
+    const fields = [
+      screen.getByRole('radio', { name: /Chef’s menu/ }),
+      screen.getByRole('radio', { name: /Cadeaubon/ }),
+      screen.getByLabelText('Je naam'),
+      screen.getByLabelText('Je e-mailadres'),
+      screen.getByRole('checkbox', { name: /Ik ga akkoord met de voorwaarden/ }),
+      screen.getByRole('combobox'),
+    ];
+    for (const field of fields) expect(field).toBeDisabled();
+    // Back: the form is editable again and the challenge is gone.
+    fireEvent.click(screen.getByRole('button', { name: 'Terug' }));
+    for (const field of fields) expect(field).toBeEnabled();
+    fireEvent.change(screen.getByLabelText('Je naam'), { target: { value: 'Bram de Boer' } });
+    pay();
+    fireEvent.click(await screen.findByRole('button', { name: 'Ik ben geen robot' }));
+    await waitFor(() => expect(go).toHaveBeenCalledWith(REDIRECT));
+    const orders = calls.calls.filter((c) => c.key === ORDERS);
+    expect(orders.at(-1)!.body).toMatchObject({ buyerName: 'Bram de Boer' });
+  });
+
   it('explains the server’s refusals in words and stays on the page', async () => {
     let answer = error(409, 'GIFT_CARD_SHOP_CLOSED');
     api({ [ORDERS]: () => answer });
