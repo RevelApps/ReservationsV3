@@ -288,6 +288,46 @@ production, rollback refused once passwordless registrations exist. Applied on
 `feature/B05-passwordless-review`; merge still needs written approval (B05 is
 high-risk).
 
+## DR-187 and DR-189 — consent from an import file: the row's own contact (2026-12-19)
+
+**Approved by the lead, 2026-12-19.** This section adds to register rows DR-187
+(the import records marketing consent) and DR-189 part (3) (the SMS opt-in).
+Those rows are on `docs/FEAT-032-zenchef-migration` and not yet in the table
+above. It is a separate section so that the consent branch and the DR-189
+profile-fields branch never edit the same lines.
+
+(a) **Rule.** An import records a consent yes only for the contact the row
+itself supplies, and only when the new profile ends up with that contact:
+the e-mail address for marketing (`guest.marketingConsent`), the phone number
+for marketing SMS (`guest.smsConsent`, kind `marketing_sms`). A yes in a row
+that does not supply that contact is not recorded; the address or number may
+belong to someone else. The dry run compares the contact as written with the
+first one of the guest's rows in the file. The commit compares it with the
+stored contact of the profile; a phone number is read in the organisation's
+country.
+
+(b) **Notices.** These rows are imported with an exception cause (imported,
+with a notice), never as a row issue:
+- `consent_other_contact`: the row does not supply its own contact.
+- `consent_date_unreadable`: the consent is dated by the import.
+- `consent_not_recorded`: a yes for a profile that existed; an import never
+  overrides an opt-out.
+
+Each cause appears once per row. Only the consent branch changes
+`import_record_causes_check`; the DR-189 profile fields change only
+`import_record_issues_check`.
+
+(c) **Rollback.** A rollback that cannot archive the profile withdraws the
+import's yes for both kinds (source `import_rollback`), while the import's
+event is still the latest.
+
+(d) **SMS campaigns.** An SMS campaign counts a `marketing_sms` yes as consent
+after every no. This supplements DR-176 (a), as approved by the product owner
+on 2026-12-18.
+
+Applied on `fix/import-marketing-consent-main`. The points left for after
+go-live are listed in `DEVELOPMENT-STATUS.md` ("Known points after go-live").
+
 ## 3. Changes to the approved v1.0 requirements
 
 Every change below comes from a decision of 2026-11-11. The v1.0 text is kept
