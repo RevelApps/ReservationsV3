@@ -329,7 +329,7 @@ source alone (review 2026-12-19). Staff can record consent with the source
 `import` through the consent route, so each import event names its job
 (`consent_event.import_job_id`, migration
 `20270104050000_consent_event_import_job`; the withdrawal names it too). An
-event without that job is never withdrawn. An archived profile gets no marketing, also from a
+event without that job is never withdrawn. No import has run in production before migration 20270104050000 (the first customer imports after go-live on the new server), so existing import consent events without a job id need no backfill. An archived profile gets no marketing, also from a
 campaign that was already scheduled or sending when the import was rolled
 back (review 2026-12-19). The sending batch leaves it out (`no_consent`), and a
 message that was already queued is not sent (`stale`).
