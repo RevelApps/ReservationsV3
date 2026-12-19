@@ -56,18 +56,16 @@ export async function mergedFamily(trx: Transaction<DB>, organisationId: string,
 }
 
 /**
- * DR-191 (BG): whether a guest counts as blocked. From the given profile the
- * merge chain is followed up (`merged_into_id`) to the canonical profile; the
- * guest is blocked when that profile, or any profile merged into it (directly
- * or through earlier merges), is blocked. False without a guest. One
- * definition, used by the online booking check and the staff `guestBlocked`
- * flag; the arguments are SQL expressions (a column reference or a value).
+ * DR-191 (BG): the merge family of a guest, as a query of `(id, blocked)`
+ * rows. From the given profile the merge chain is followed up
+ * (`merged_into_id`) to the canonical profile; the family is that profile and
+ * every profile merged into it, directly or through earlier merges. Empty
+ * without a guest. The one definition of the family for the block: whether a
+ * guest counts as blocked (`guestBlockedSql`) and what a staff unblock clears
+ * (`guestFamily`). The arguments are SQL expressions (a column or a value).
  */
-export function guestBlockedSql(
-  guestId: RawBuilder<unknown>,
-  organisationId: RawBuilder<unknown>,
-): RawBuilder<boolean> {
-  return sql<boolean>`(
+export function guestFamilySql(guestId: RawBuilder<unknown>, organisationId: RawBuilder<unknown>): RawBuilder<unknown> {
+  return sql`
     WITH RECURSIVE up AS (
       SELECT g.id, g.merged_into_id FROM guest g WHERE g.organisation_id = ${organisationId} AND g.id = ${guestId}
       UNION
@@ -80,7 +78,19 @@ export function guestBlockedSql(
       SELECT g.id, g.blocked FROM guest g JOIN family f ON g.merged_into_id = f.id
         WHERE g.organisation_id = ${organisationId}
     )
-    SELECT coalesce(bool_or(family.blocked), false) FROM family)`;
+    SELECT family.id, family.blocked FROM family`;
+}
+
+/**
+ * DR-191 (BG): whether a guest counts as blocked: any profile of its merge
+ * family (`guestFamilySql`) is blocked. False without a guest. Used by the
+ * online booking check and the staff `guestBlocked` flag.
+ */
+export function guestBlockedSql(
+  guestId: RawBuilder<unknown>,
+  organisationId: RawBuilder<unknown>,
+): RawBuilder<boolean> {
+  return sql<boolean>`(SELECT coalesce(bool_or(f.blocked), false) FROM (${guestFamilySql(guestId, organisationId)}) f)`;
 }
 
 /** DR-191 (BG): `guestBlockedSql` for one guest id. */
@@ -90,6 +100,27 @@ export async function isGuestBlocked(trx: Transaction<DB>, organisationId: strin
     sql`${organisationId}::uuid`,
   )} AS blocked`.execute(trx);
   return rows[0]?.blocked === true;
+}
+
+/** DR-191 (BG-2): the merge family of one guest (`guestFamilySql`), each profile with its own block. */
+export async function guestFamily(
+  trx: Transaction<DB>,
+  organisationId: string,
+  guestId: string,
+): Promise<{ id: string; blocked: boolean }[]> {
+  const { rows } = await sql<{ id: string; blocked: boolean }>`${guestFamilySql(
+    sql`${guestId}::uuid`,
+    sql`${organisationId}::uuid`,
+  )}`.execute(trx);
+  return rows;
+}
+
+/** DR-191 (BG-2): the profiles a staff unblock of `guestId` also clears: the others of its family still blocked. */
+export function alsoUnblocked(family: { id: string; blocked: boolean }[], guestId: string): string[] {
+  return family
+    .filter((member) => member.blocked && member.id !== guestId)
+    .map((member) => member.id)
+    .sort();
 }
 
 /**

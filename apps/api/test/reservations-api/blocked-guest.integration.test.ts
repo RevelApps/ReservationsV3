@@ -383,6 +383,108 @@ describe('merged profiles', () => {
   });
 });
 
+/** Staff (un)block a guest through the guest route (PUT: every other field sent back as it is). */
+async function setBlocked(id: string, blocked: boolean): Promise<void> {
+  const path = `/orgs/${r.scope.organisationId}/guests/${id}`;
+  const current = await r.admin.send('get', path);
+  expect(current.status, JSON.stringify(current.body)).toBe(200);
+  const g = current.body as {
+    name: string;
+    email: string | null;
+    phone: string | null;
+    language: string | null;
+    tags: string[];
+    notes: string | null;
+    version: number;
+  };
+  const res = await r.admin.send(
+    'put',
+    path,
+    {
+      name: g.name,
+      email: g.email,
+      phone: g.phone,
+      language: g.language,
+      tags: g.tags,
+      notes: g.notes,
+      blocked,
+      version: g.version,
+    },
+    { headers: idempotency() },
+  );
+  expect(res.status, JSON.stringify(res.body)).toBe(200);
+}
+
+const unblock = (id: string) => setBlocked(id, false);
+
+async function blockedOf(ids: string[]): Promise<boolean[]> {
+  const { rows } = await owner.query<{ id: string; blocked: boolean }>(
+    'SELECT id, blocked FROM guest WHERE id = ANY($1::uuid[])',
+    [ids],
+  );
+  return ids.map((id) => rows.find((row) => row.id === id)!.blocked);
+}
+
+async function familyAudits(id: string) {
+  const { rows } = await owner.query<{ after: unknown }>(
+    `SELECT after_json AS after FROM audit_event WHERE entity_id = $1 AND action = 'guest.updated'`,
+    [id],
+  );
+  return rows.map((row) => row.after);
+}
+
+describe('unblocking a merged guest clears the whole family (BG-2)', () => {
+  it('a blocked source merged into the survivor: after the unblock the guest is not blocked and books directly again', async () => {
+    const survivor = await profile('vrij1@example.nl', false, '2026-09-24');
+    const source = await profile('vrij1-oud@example.nl', true, '2026-09-24');
+    await merge(survivor, source);
+    const before = await booked({ date: '2026-10-08', time: '19:00', partySize: 2, email: 'vrij1@example.nl' });
+    expect(before.reservation.bookingStatus).toBe('request');
+    expect((await staffGet(before.reservation.id)).guestBlocked).toBe(true);
+
+    await unblock(survivor);
+    expect(await blockedOf([survivor, source])).toEqual([false, false]);
+    // Derived on every read: the earlier request no longer shows the block (it stays a request until staff confirm).
+    expect(await staffGet(before.reservation.id)).toMatchObject({ bookingStatus: 'request', guestBlocked: false });
+    const after = await booked({ date: '2026-10-08', time: '20:00', partySize: 2, email: 'vrij1@example.nl' });
+    expect(after.reservation.bookingStatus).toBe('confirmed');
+    const stored = await staffGet(after.reservation.id);
+    expect(stored.seatId).not.toBeNull();
+    expect(stored.guestBlocked).toBe(false);
+    expect(await audits(after.reservation.id)).toHaveLength(0);
+    // One audit row for the merged profile the unblock cleared, naming the survivor; no values.
+    expect(await familyAudits(source)).toContainEqual({ fields: ['blocked'], unblockedWith: survivor });
+  });
+
+  it('a survivor already unblocked while a merged profile stayed blocked: saving it unblocked clears the family', async () => {
+    const survivor = await profile('vrij2@example.nl', false, '2026-09-25');
+    const source = await profile('vrij2-oud@example.nl', true, '2026-09-25');
+    await merge(survivor, source);
+    // The state before BG-2: only the survivor was unblocked.
+    await owner.query('UPDATE guest SET blocked = false WHERE id = $1', [survivor]);
+    expect(await blockedOf([survivor, source])).toEqual([false, true]);
+    await unblock(survivor);
+    expect(await blockedOf([survivor, source])).toEqual([false, false]);
+    const { reservation } = await booked({
+      date: '2026-10-09',
+      time: '19:00',
+      partySize: 2,
+      email: 'vrij2@example.nl',
+    });
+    expect(reservation.bookingStatus).toBe('confirmed');
+    expect(await familyAudits(source)).toContainEqual({ fields: ['blocked'], unblockedWith: survivor });
+  });
+
+  it('blocking stays per profile: blocking the survivor does not touch a merged profile', async () => {
+    const survivor = await profile('vrij3@example.nl', false, '2026-09-26');
+    const source = await profile('vrij3-oud@example.nl', false, '2026-09-26');
+    await merge(survivor, source);
+    await setBlocked(survivor, true);
+    expect(await blockedOf([survivor, source])).toEqual([true, false]);
+    expect(await familyAudits(source)).toEqual([]);
+  });
+});
+
 describe('the guest cannot make it a confirmed booking; staff can', () => {
   it('a change from the manage page is refused (409 CHANGE_NOT_ALLOWED), as for a group request, and it stays a request', async () => {
     const { reservation } = await booked({ date: '2026-10-02', time: '19:00', partySize: 3, email: BLOCKED });

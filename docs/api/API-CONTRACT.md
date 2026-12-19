@@ -381,6 +381,8 @@ or a profile merged into it) is stored as `request` without a table, audited
 `reservation.blocked_guest_request`; the answer is that of any other request and no public answer carries
 the block. The staff `Reservation` carries `guestBlocked` (derived from the guest's current status). Staff
 bookings are unchanged.
+Saving a guest unblocked (`PUT /orgs/:o/guests/:id`) also unblocks every profile merged into it (BG-2),
+each audited `guest.updated` with `unblockedWith`; blocking sets that profile only.
 
 ## PATCH /reservations/:id — in full
 

@@ -29,7 +29,9 @@ import { ScopedRepository } from '../tenancy/scoped-repository';
 import type { RequestContext } from '../tenancy/request-context';
 import { GuestMatcher } from './guest-matcher';
 import {
+  alsoUnblocked,
   findGuest,
+  guestFamily,
   type GuestRecord,
   invoiceDetailsOf,
   mergedFamily,
@@ -301,8 +303,40 @@ export class GuestService extends ScopedRepository {
         },
         this.clock.now(),
       );
+      // DR-191 (BG-2): a profile staff keep or set unblocked clears its whole merge family, or a profile merged
+      // into it would keep the guest blocked (guestBlockedSql). One `guest.updated` per profile cleared, naming
+      // the survivor. Blocking sets this profile only, as before.
+      if (!row.blocked) await this.unblockFamily(trx, ctx, id);
       return this.present(trx, row, ctx);
     });
+  }
+
+  private async unblockFamily(trx: Transaction<DB>, ctx: RequestContext, id: string): Promise<void> {
+    const organisationId = ctx.scope.organisationId;
+    const others = alsoUnblocked(await guestFamily(trx, organisationId, id), id);
+    if (others.length === 0) return;
+    await trx
+      .updateTable('guest')
+      .set((eb) => ({ blocked: false, version: eb('version', '+', 1) }))
+      .where('organisation_id', '=', organisationId)
+      .where('id', 'in', others)
+      .execute();
+    const now = this.clock.now();
+    for (const other of others) {
+      await this.audit.tenant(
+        trx,
+        {
+          organisationId,
+          actorType: 'staff',
+          actorId: ctx.userId,
+          action: 'guest.updated',
+          entityType: 'guest',
+          entityId: other,
+          after: { fields: ['blocked'], unblockedWith: id },
+        },
+        now,
+      );
+    }
   }
 
   // ---- import (block B25; ADR 0006; register DR-103) ----
