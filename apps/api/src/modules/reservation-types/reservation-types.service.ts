@@ -220,6 +220,14 @@ export class ReservationTypesService extends ScopedRepository {
   ): Promise<void> {
     // DR-191 (K): the period lives on the type; left out = unchanged.
     if (availability.validFrom !== undefined || availability.validUntil !== undefined) {
+      // Review round 2: a side left out keeps the stored one, so the pair is checked as it will be stored — the
+      // same 422 as the contract's check, never the database's CHECK (a 500).
+      const stored = (await typeAvailabilities(trx, locationOf(scope), [id])).get(id);
+      const from = availability.validFrom !== undefined ? availability.validFrom : (stored?.validFrom ?? null);
+      const until = availability.validUntil !== undefined ? availability.validUntil : (stored?.validUntil ?? null);
+      if (from && until && from > until) {
+        throw ApiError.validation([{ field: 'availability.validUntil', code: 'custom' }]);
+      }
       await trx
         .updateTable('reservation_type')
         .set({

@@ -185,6 +185,27 @@ describe('a period per type', () => {
       availability: { zoneIds: [], days: [], validFrom: '2026-12-27', validUntil: '2026-12-26' },
     });
     expect(bad.status).toBe(422);
+
+    // Review round 2: one side sent, checked with the stored other side — 422, never the database's CHECK (500).
+    const partly = (type: ReservationType, period: Period) =>
+      send(r, 'put', r.path(`/reservation-types/${type.id}`), {
+        name: type.name,
+        colour: type.colour,
+        active: type.active,
+        version: type.version,
+        availability: { zoneIds: [], days: [], ...period },
+      });
+    // Stored: no start, until 26 December. Only a start after it is sent.
+    const late = await partly(open, { validFrom: '2026-12-27' });
+    expect(late.status, JSON.stringify(late.body)).toBe(422);
+    expect(err(late).details).toEqual([{ field: 'availability.validUntil', code: 'custom' }]);
+    // Stored: 25–26 December. Only an end before the start is sent.
+    const both = await putType(r, open, { availability: { zoneIds: [], days: [], validFrom: '2026-12-25' } });
+    const early = await partly(both, { validUntil: '2026-12-24' });
+    expect(early.status, JSON.stringify(early.body)).toBe(422);
+    expect(err(early).details).toEqual([{ field: 'availability.validUntil', code: 'custom' }]);
+    // A start on the stored end is fine.
+    expect((await partly(both, { validFrom: '2026-12-26' })).status).toBe(200);
   });
 
   it('both boundary days are offered, the day before and the day after are not', async () => {
@@ -263,6 +284,21 @@ describe('a period per type', () => {
     });
     expect(edited.status, JSON.stringify(edited.body)).toBe(200);
     expect((await setAsk(r, false)).status).toBe(200);
+  });
+});
+
+describe('the type question after the only type ends (review round 2)', () => {
+  it('a date after the end books without a type, a date inside it still needs one — as the widget asks', async () => {
+    const e = await restaurant(app, 'tpv-e');
+    // Today is 24 September; the only type ends tomorrow.
+    await addType(e, 'Nazomer', { validUntil: '2026-09-25' });
+    expect((await setAsk(e, true)).status).toBe(200);
+    const g = guest();
+    const inside = await g.post('/public/book/pub-tpv-e/reservations', publicBooking({ date: '2026-09-25' }));
+    expect(inside.status).toBe(422);
+    expect(err(inside).details).toEqual([{ field: 'reservationTypeId', code: 'required' }]);
+    const after = await g.post('/public/book/pub-tpv-e/reservations', publicBooking({ date: '2026-10-01' }));
+    expect(after.status, JSON.stringify(after.body)).toBe(201);
   });
 });
 
