@@ -159,6 +159,8 @@ export class SettingsService extends ScopedRepository {
         change_email_enabled: body.changeEmailEnabled,
         review_request_enabled: body.reviewRequestEnabled,
         review_link: body.reviewLink === undefined ? undefined : body.reviewLink || null,
+        // ZC item 7: left out = unchanged; null = no limit.
+        waitlist_max_parties: body.waitlistMaxParties,
       };
       if (current) {
         await trx
@@ -287,6 +289,7 @@ export async function loadLocationSettings(
     waitlistEnabled: effective.waitlistEnabled,
     waitlistQuotedMinutes: effective.waitlistQuotedMinutes,
     waitlistAnswerMinutes: effective.waitlistAnswerMinutes,
+    waitlistMaxParties: effective.waitlistMaxParties,
     walkinsEnabled: effective.walkinsEnabled,
     widgetAskPhone: widget.askPhone,
     widgetAskOccasion: widget.askOccasion,

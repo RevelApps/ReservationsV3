@@ -12,7 +12,7 @@ import type {
   Locale,
 } from '@guestit/contracts';
 import { NotificationPlanner, toLocal } from '@guestit/backend';
-import type { Selectable, Transaction } from 'kysely';
+import { type Selectable, sql, type Transaction } from 'kysely';
 import { ApiError } from '../../common/api-error';
 import { Clock } from '../../common/clock';
 import { DATABASE } from '../../database/database.module';
@@ -121,6 +121,9 @@ export class WaitlistService extends ScopedRepository {
       const zone = await timeZoneOf(trx, location);
       const now = this.clock.now();
       const businessDate = input.businessDate ?? (await currentBusinessDate(trx, location, zone, now));
+      if (settings.waitlistMaxParties !== null) {
+        await this.ensureRoom(trx, location, businessDate, settings.waitlistMaxParties);
+      }
       const quoted = settings.waitlistQuotedMinutes;
       // Prototype addWait: the wanted time is now plus the quoted wait, or half an hour.
       const wantedTime =
@@ -150,6 +153,25 @@ export class WaitlistService extends ScopedRepository {
       await this.record(trx, scope, actor, 'waitlist.create', entry.id, undefined, snapshot(entry));
       return entry;
     });
+  }
+
+  /**
+   * ZC item 7: the waitlist limit — at most `max` open entries (waiting or
+   * offered) on one business date. The lock makes two adds at once count in
+   * turn; seated, booked and removed entries free their place.
+   */
+  private async ensureRoom(trx: Transaction<DB>, location: string, businessDate: string, max: number): Promise<void> {
+    await sql`SELECT pg_advisory_xact_lock(hashtext(${`waitlist:${location}:${businessDate}`}))`.execute(trx);
+    const { open } = await trx
+      .selectFrom('waitlist_entry')
+      .select((eb) => eb.fn.countAll<string>().as('open'))
+      .where('location_id', '=', location)
+      .where('business_date', '=', businessDate as never)
+      .where('status', 'in', OPEN as WaitlistStatus[])
+      .executeTakeFirstOrThrow();
+    if (Number(open) >= max) {
+      throw ApiError.conflict('WAITLIST_FULL', 'The waitlist of this date is full.');
+    }
   }
 
   async update(

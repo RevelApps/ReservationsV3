@@ -63,14 +63,28 @@ async function bookTable(seatId: string, time = '19:30', partySize = 2): Promise
   return ReservationResult.parse(res.body).reservation;
 }
 
-async function settings(fields: { quoted?: number | null; answer?: number; enabled?: boolean }): Promise<void> {
+async function settings(fields: {
+  quoted?: number | null;
+  answer?: number;
+  enabled?: boolean;
+  maxParties?: number | null;
+}): Promise<void> {
   await owner.query(
     `INSERT INTO location_reservation_settings (organisation_id, location_id, waitlist_enabled, waitlist_quoted_minutes,
-       waitlist_answer_minutes)
-     VALUES ($1, $2, $3, $4, $5)
+       waitlist_answer_minutes, waitlist_max_parties)
+     VALUES ($1, $2, $3, $4, $5, $6)
      ON CONFLICT (location_id) DO UPDATE SET waitlist_enabled = EXCLUDED.waitlist_enabled,
-       waitlist_quoted_minutes = EXCLUDED.waitlist_quoted_minutes, waitlist_answer_minutes = EXCLUDED.waitlist_answer_minutes`,
-    [r.scope.organisationId, r.scope.locationId, fields.enabled ?? true, fields.quoted ?? null, fields.answer ?? 15],
+       waitlist_quoted_minutes = EXCLUDED.waitlist_quoted_minutes,
+       waitlist_answer_minutes = EXCLUDED.waitlist_answer_minutes,
+       waitlist_max_parties = EXCLUDED.waitlist_max_parties`,
+    [
+      r.scope.organisationId,
+      r.scope.locationId,
+      fields.enabled ?? true,
+      fields.quoted ?? null,
+      fields.answer ?? 15,
+      fields.maxParties ?? null,
+    ],
   );
 }
 
@@ -149,6 +163,27 @@ describe('putting a guest on the list (acc §19)', () => {
     await send('post', `/waitlist/${gone.id}/remove`);
     const list = WaitlistList.parse((await send('get', `/waitlist?businessDate=${day}`)).body);
     expect(list.items.map((entry) => entry.id)).toEqual([vip.id, first.id, second.id]);
+  });
+
+  it('ZC item 7: a maximum of open entries per date refuses the next one (409 WAITLIST_FULL); a removal frees a place', async () => {
+    const day = nextDay();
+    await settings({ maxParties: 2 });
+    try {
+      await add({ name: 'Eerste' });
+      const second = await add({ name: 'Tweede' });
+      const full = await send('post', '/waitlist', { name: 'Derde', partySize: 2 });
+      expect(full.status, JSON.stringify(full.body)).toBe(409);
+      expect(errorOf(full).code).toBe('WAITLIST_FULL');
+      // Another date keeps its own count (a date the clock never reaches in this file).
+      expect(await add({ name: 'Later', businessDate: '2026-12-31' })).toMatchObject({ businessDate: '2026-12-31' });
+      // Removed (like seated and booked) entries no longer count.
+      await send('post', `/waitlist/${second.id}/remove`);
+      expect(await add({ name: 'Derde' })).toMatchObject({ businessDate: day, status: 'waiting' });
+      const list = WaitlistList.parse((await send('get', `/waitlist?businessDate=${day}`)).body);
+      expect(list.items).toHaveLength(2);
+    } finally {
+      await settings({});
+    }
   });
 });
 

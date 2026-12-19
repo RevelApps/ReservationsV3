@@ -646,7 +646,8 @@
         "EXPERIENCE_REDEEMED": "Er is al iets van de beloning verstrekt; corrigeer dat eerst.",
         "REDEMPTION_IN_POS": "Deze verstrekking is in de kassa geregistreerd; corrigeer haar daar.",
         "RESERVATION_NOT_LIVE": "Dit kan niet bij een geannuleerde reservering of no-show.",
-        "GUEST_EMAIL_EXISTS": "Er is al een gast met dit e-mailadres. Zoek die gast op in Gasten."
+        "GUEST_EMAIL_EXISTS": "Er is al een gast met dit e-mailadres. Zoek die gast op in Gasten.",
+        "WAITLIST_FULL": "De wachtlijst van deze dag is vol. Verhoog het maximum in de instellingen of haal eerst iemand van de lijst."
       }
     },
     "history": {
@@ -3763,7 +3764,11 @@
       "d2": "2. Account",
       "d2Sub": "Sluiten wist alles onherroepelijk. Exporteer eerst.",
       "close": "Account sluiten",
-      "closeContact": "Neem contact op met Guestit om je account te sluiten."
+      "closeContact": "Neem contact op met Guestit om je account te sluiten.",
+      "maxParties": "Maximum op de wachtlijst",
+      "maxPartiesHint": "Hoeveel gezelschappen per dag tegelijk op de wachtlijst mogen staan. Daarna kan er niemand meer bij.",
+      "noLimit": "Geen maximum",
+      "parties": "{count, plural, one {# gezelschap} other {# gezelschappen}}"
     },
     "widgetOverview": {
       "title": "Boekingswidget",

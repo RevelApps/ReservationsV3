@@ -646,7 +646,8 @@
         "EXPERIENCE_REDEEMED": "Une partie de la récompense a déjà été remise ; corrigez cela d'abord.",
         "REDEMPTION_IN_POS": "Cette remise a été enregistrée dans la caisse ; corrigez-la là-bas.",
         "RESERVATION_NOT_LIVE": "Impossible sur une réservation annulée ou un no-show.",
-        "GUEST_EMAIL_EXISTS": "Un client avec cette adresse e-mail existe déjà. Retrouvez-le dans Clients."
+        "GUEST_EMAIL_EXISTS": "Un client avec cette adresse e-mail existe déjà. Retrouvez-le dans Clients.",
+        "WAITLIST_FULL": "La liste d'attente de ce jour est complète. Augmentez le maximum dans les paramètres ou retirez d'abord quelqu'un de la liste."
       }
     },
     "history": {
@@ -3763,7 +3764,11 @@
       "d2": "2. Compte",
       "d2Sub": "La fermeture efface tout définitivement. Exportez d’abord.",
       "close": "Fermer le compte",
-      "closeContact": "Contactez Guestit pour fermer votre compte."
+      "closeContact": "Contactez Guestit pour fermer votre compte.",
+      "maxParties": "Maximum sur la liste d'attente",
+      "maxPartiesHint": "Combien de groupes peuvent être sur la liste d'attente en même temps par jour. Ensuite, plus personne ne peut être ajouté.",
+      "noLimit": "Pas de maximum",
+      "parties": "{count, plural, one {# groupe} other {# groupes}}"
     },
     "widgetOverview": {
       "title": "Widget de réservation",
