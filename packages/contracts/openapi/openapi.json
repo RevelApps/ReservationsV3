@@ -17152,6 +17152,21 @@
                             }
                           ]
                         },
+                        "priceBasis": {
+                          "default": null,
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "per_person",
+                                "per_reservation"
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
                         "photo": {
                           "default": null,
                           "anyOf": [
@@ -17169,6 +17184,7 @@
                       "required": [
                         "description",
                         "priceCents",
+                        "priceBasis",
                         "photo"
                       ],
                       "additionalProperties": false
@@ -33904,6 +33920,21 @@
                         }
                       ]
                     },
+                    "priceBasis": {
+                      "default": null,
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "per_person",
+                            "per_reservation"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "photo": {
                       "default": null,
                       "anyOf": [
@@ -33921,6 +33952,7 @@
                   "required": [
                     "description",
                     "priceCents",
+                    "priceBasis",
                     "photo"
                   ],
                   "additionalProperties": false
@@ -34531,6 +34563,21 @@
                             }
                           ]
                         },
+                        "priceBasis": {
+                          "default": null,
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "per_person",
+                                "per_reservation"
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
                         "photo": {
                           "default": null,
                           "anyOf": [
@@ -34548,6 +34595,7 @@
                       "required": [
                         "description",
                         "priceCents",
+                        "priceBasis",
                         "photo"
                       ],
                       "additionalProperties": false
@@ -35155,6 +35203,21 @@
                             }
                           ]
                         },
+                        "priceBasis": {
+                          "default": null,
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "per_person",
+                                "per_reservation"
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
                         "photo": {
                           "default": null,
                           "anyOf": [
@@ -35172,6 +35235,7 @@
                       "required": [
                         "description",
                         "priceCents",
+                        "priceBasis",
                         "photo"
                       ],
                       "additionalProperties": false
@@ -35841,6 +35905,21 @@
                             }
                           ]
                         },
+                        "priceBasis": {
+                          "default": null,
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "per_person",
+                                "per_reservation"
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
                         "photo": {
                           "default": null,
                           "anyOf": [
@@ -35858,6 +35937,7 @@
                       "required": [
                         "description",
                         "priceCents",
+                        "priceBasis",
                         "photo"
                       ],
                       "additionalProperties": false

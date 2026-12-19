@@ -162,7 +162,7 @@ describe('the widget design (FEAT-021)', () => {
       [lunch.id]: {
         description: { nl: 'Drie gangen', en: 'Three courses' },
         priceCents: 3950,
-        priceBasis: 'per_person',
+        priceBasis: 'per_person' as const,
         photo: null,
       },
       '0190a000-0000-7000-8000-0000000000ff': { description: {}, priceCents: 100, priceBasis: null, photo: null },
