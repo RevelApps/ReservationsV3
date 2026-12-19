@@ -352,8 +352,9 @@ export class GuestService extends ScopedRepository {
    * job id in its audit record). Only a yes, and only while the profile has no
    * event of that kind yet: a later row of the same guest never adds a second
    * one, and an import never overrides a consent or opt-out recorded
-   * otherwise. An event of another kind does not count. Returns whether it
-   * wrote one.
+   * otherwise. An event of another kind does not count. The event names the
+   * job (`import_job_id`, review 2026-12-19), so its rollback finds its own
+   * event only. Returns whether it wrote one.
    */
   async recordImportedConsent(
     trx: Transaction<DB>,
@@ -382,6 +383,7 @@ export class GuestService extends ScopedRepository {
         kind,
         granted: true,
         source: 'import',
+        import_job_id: importJobId,
         recorded_by: actor.actorType === 'staff' ? actor.actorId : null,
         occurred_at: occurredAt,
       })
@@ -413,10 +415,11 @@ export class GuestService extends ScopedRepository {
    * withdraws the consent the import recorded, so the file's yes does not stay
    * in force. Per kind, only while the import's own event is still the latest
    * one (the order every consent check reads): a later opt-in or opt-out by the
-   * guest or staff stays as it is. Only a profile the import created can carry
-   * an event with source `import` (see recordImportedConsent). The withdrawal is
-   * a new event, source `import_rollback`, the job id in its audit record.
-   * Returns the kinds it withdrew.
+   * guest or staff stays as it is. The import's own event is the one that names
+   * this job (`import_job_id`, review 2026-12-19): an event that staff recorded
+   * with the source `import` through recordConsent names no job and is never
+   * withdrawn. The withdrawal is a new event, source `import_rollback`, naming
+   * the job, the job id also in its audit record. Returns the kinds it withdrew.
    */
   async withdrawImportedConsent(
     trx: Transaction<DB>,
@@ -430,7 +433,7 @@ export class GuestService extends ScopedRepository {
     for (const kind of IMPORTED_CONSENT_KINDS) {
       const latest = await trx
         .selectFrom('consent_event')
-        .select(['granted', 'source'])
+        .select(['granted', 'source', 'import_job_id'])
         .where('organisation_id', '=', organisationId)
         .where('guest_id', '=', guestId)
         .where('kind', '=', kind)
@@ -438,7 +441,7 @@ export class GuestService extends ScopedRepository {
         .orderBy('id', 'desc')
         .limit(1)
         .executeTakeFirst();
-      if (!latest || latest.source !== 'import' || !latest.granted) continue;
+      if (!latest || latest.source !== 'import' || latest.import_job_id !== importJobId || !latest.granted) continue;
       await trx
         .insertInto('consent_event')
         .values({
@@ -447,6 +450,7 @@ export class GuestService extends ScopedRepository {
           kind,
           granted: false,
           source: 'import_rollback',
+          import_job_id: importJobId,
           recorded_by: actor.actorType === 'staff' ? actor.actorId : null,
           occurred_at: now,
         })

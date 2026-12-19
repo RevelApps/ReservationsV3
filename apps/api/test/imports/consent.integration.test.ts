@@ -14,6 +14,7 @@ import {
   withTenantContext,
 } from '@guestit/backend';
 import type { Logger } from '@guestit/observability/node';
+import { randomUUID } from 'node:crypto';
 import { Client } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { SYSTEM_ACTOR } from '../../src/modules/audit/audit-writer';
@@ -59,7 +60,8 @@ import {
 //     an import is rolled back reaches no archived profile (batch and send);
 //     an undated yes is never recorded for an email or number that opted out
 //     on another profile (a shared number), with the cause consent_opted_out;
-//     the data export names an opt-out through a campaign link (`unsubscribe`).
+//     the data export names an opt-out through a campaign link (`unsubscribe`);
+//     the rollback withdraws only the consent event of its own job (import_job_id).
 
 let tdb: TestDatabase;
 let app: INestApplication;
@@ -458,7 +460,15 @@ describe('the import records marketing consent (DR-187)', () => {
     );
     const record = (id: string) =>
       withTenantContext(worker, r.scope, (trx) =>
-        guests.recordImportedConsent(trx, r.scope.organisationId, id, 'marketing', clock.now(), SYSTEM_ACTOR, 'job'),
+        guests.recordImportedConsent(
+          trx,
+          r.scope.organisationId,
+          id,
+          'marketing',
+          clock.now(),
+          SYSTEM_ACTOR,
+          randomUUID(),
+        ),
       );
     // Anna's own marketing events stop it; Kees's marketing-SMS event does not.
     expect(await record(anna)).toBe(false);
@@ -580,6 +590,53 @@ describe('the import records marketing consent (DR-187)', () => {
       [true, 'import'],
       [false, 'import_rollback'],
     ]);
+  });
+
+  // Codex C4: the rollback knew its own event by the source `import` only, which staff can record as well.
+  it('a rollback withdraws only its own job’s consent, never a later one staff recorded with the source import', async () => {
+    const { r } = await withAnna();
+    const org = r.scope.organisationId;
+    const job = await ready(r, WITH_CONSENT);
+    await requestCommit(r, job);
+    expect(await commits.runCommit(r.scope, job.id)).toBe('committed');
+    const { rows } = await owner.query<{ id: string }>(
+      `SELECT id FROM guest WHERE organisation_id = $1 AND email = 'bram@example.test'`,
+      [org],
+    );
+    const bram = rows[0]!.id;
+    clock.advance(3_600_000);
+    try {
+      // An hour later staff record Bram's yes through the consent route, with the source `import`.
+      const res = await r.admin.send(
+        'post',
+        `/orgs/${org}/guests/${bram}/consent-events`,
+        { kind: 'marketing', granted: true, source: 'import' },
+        { headers: idempotency() },
+      );
+      expect(res.status, JSON.stringify(res.body)).toBe(201);
+      // Bram's profile changed meanwhile, so the rollback cannot archive it and looks at his consent.
+      await owner.query(`UPDATE guest SET version = version + 1 WHERE id = $1`, [bram]);
+      clock.advance(3_600_000);
+      expect((await sendRollback(r, await getJob(r, job.id), 'Wrong file')).status).toBe(202);
+      expect(await commits.runRollback(r.scope, job.id)).toBe('rolled_back');
+    } finally {
+      clock.advance(-7_200_000);
+    }
+    const history = async () =>
+      (
+        await owner.query<{ granted: boolean; source: string; import_job_id: string | null }>(
+          `SELECT granted, source, import_job_id FROM consent_event WHERE guest_id = $1 AND kind = 'marketing'
+           ORDER BY occurred_at, id`,
+          [bram],
+        )
+      ).rows;
+    // Staff's later yes is the latest event and stays in force: no withdrawal.
+    expect((await history()).map((e) => [e.granted, e.source])).toEqual([
+      [true, 'import'],
+      [true, 'import'],
+    ]);
+    // Only the import's own event names the job.
+    expect((await history()).map((e) => e.import_job_id)).toEqual([job.id, null]);
   });
 
   // Codex C5: ConsentHistorySource lacked `unsubscribe`, which the database accepts (the opt-out link).

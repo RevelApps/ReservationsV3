@@ -51,7 +51,8 @@ ReservationRow  { externalId, guestRef, date, time, partySize, status,
   authorisation per import job and a lawful basis (`../security/SECURITY-PLAN.md`,
   privacy; decision B12).
 - `marketingConsent` (DR-187) becomes a `ConsentEvent` (kind `marketing`,
-  source `import`, the job id in its `guest.consent_granted` audit record),
+  source `import`, the job id in its `import_job_id` column and its
+  `guest.consent_granted` audit record),
   dated by `marketingConsentAt` when that is in the past, otherwise by the
   moment of the import. A date that cannot be read is no row error: the row
   is imported, the consent dated by the import, and a new profile's row with
@@ -84,10 +85,12 @@ ReservationRow  { externalId, guestRef, date, time, partySize, status,
   is not sent (`stale`). When the
   profile cannot be archived (changed meanwhile, or another reservation points
   at it), the rollback withdraws the import's consent with a new event
-  (granted no, source `import_rollback`, the job id in its
-  `guest.consent_withdrawn` audit record), per kind and only while the
-  import's event is still the latest: a later opt-in or opt-out of the guest
-  or staff stays in force. The data export lists these events with their
+  (granted no, source `import_rollback`, the job id in its `import_job_id`
+  column and its `guest.consent_withdrawn` audit record), per kind and only
+  while the import's own event (the one naming this job; review 2026-12-19,
+  migration `20270104050000_consent_event_import_job`) is still the latest:
+  a later opt-in or opt-out of the guest or staff stays in force, also one
+  that staff recorded with the source `import`. The data export lists these events with their
   source, as it lists an opt-out through a campaign link (`unsubscribe`;
   review 2026-12-19).
 - `smsConsent` and `smsConsentAt` (DR-189; Zenchef "SMS optin market") follow
