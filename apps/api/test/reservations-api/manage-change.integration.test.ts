@@ -88,18 +88,17 @@ async function settingsOf(at: Restaurant = r): Promise<LocationSettings> {
  * sent only when `changes` has it (left out = unchanged).
  */
 async function putSettings(changes: { changeHours?: number | null }, at: Restaurant = r): Promise<LocationSettings> {
+  const res = await sendSettings(changes, at);
+  expect(res.status, JSON.stringify(res.body)).toBe(200);
+  return LocationSettings.parse(res.body);
+}
+
+async function sendSettings(changes: { changeHours?: unknown }, at: Restaurant = r) {
   const { locationId: _l, inherited, changeHours: _c, ...local } = await settingsOf(at);
   const overrides = Object.fromEntries(
     Object.entries(inherited).map(([key, v]) => [key, v.source === 'location' ? v.value : null]),
   );
-  const res = await at.admin.send(
-    'put',
-    at.path('/settings'),
-    { ...local, overrides, ...changes },
-    { headers: idempotency() },
-  );
-  expect(res.status, JSON.stringify(res.body)).toBe(200);
-  return LocationSettings.parse(res.body);
+  return at.admin.send('put', at.path('/settings'), { ...local, overrides, ...changes }, { headers: idempotency() });
 }
 
 beforeAll(async () => {
@@ -276,20 +275,13 @@ describe('the links of earlier messages follow the new planned end', () => {
 });
 
 describe('a change window of its own (ZC item 3)', () => {
-  const changeHours = (hours: number | null) =>
-    owner.query(
-      `INSERT INTO location_reservation_settings (organisation_id, location_id, change_hours) VALUES ($1, $2, $3)
-       ON CONFLICT (location_id) DO UPDATE SET change_hours = EXCLUDED.change_hours`,
-      [r.scope.organisationId, r.scope.locationId, hours],
-    );
-
   it('changing online until 1 hour before while cancelling closes at 24; the settings answer shows it', async () => {
     const booked = await book({ date: '2026-10-01', time: '19:00', partySize: 2, email: 'wijzig-laat@test.nl' });
     const token = tokenOf(booked.manageUrl);
-    await changeHours(1);
+    // Through the settings API (PUT, then GET), as the settings screen does.
+    expect((await putSettings({ changeHours: 1 })).changeHours).toBe(1);
     try {
-      const settings = (await r.admin.send('get', r.path('/settings'))).body as { changeHours?: number | null };
-      expect(settings.changeHours).toBe(1);
+      expect((await settingsOf()).changeHours).toBe(1);
       // 19:00 CEST = 17:00 UTC; 90 minutes before: past the cancellation window, inside the change window.
       clock.advance(new Date('2026-10-01T15:30:00.000Z').getTime() - clock.now().getTime());
       expect(await view(token)).toMatchObject({
@@ -308,7 +300,7 @@ describe('a change window of its own (ZC item 3)', () => {
       expect(err(late).code).toBe('CANCEL_WINDOW_CLOSED');
       expect(await staffGet(booked.id)).toMatchObject({ time: '20:00' });
     } finally {
-      await changeHours(null);
+      await putSettings({ changeHours: null });
     }
   });
 });
@@ -351,6 +343,89 @@ describe('a late move does not reopen free cancellation (ZC item 3, Codex)', () 
       const free = await change(earlyToken, { date: '2026-10-12', time: '19:00', partySize: 2 });
       expect(free.status, JSON.stringify(free.body)).toBe(200);
       expect(ManageView.parse(free.body)).toMatchObject({ canCancel: true, cancelUntil: '2026-10-11T17:00:00.000Z' });
+    } finally {
+      await putSettings({ changeHours: null });
+    }
+  });
+});
+
+describe('the change window through the settings API (ZC item 3, Codex)', () => {
+  it('a PUT stores it, left out keeps it, null resets it; each restaurant has its own', async () => {
+    const other = await restaurant(app, 'change-b');
+    try {
+      // The other restaurant has no settings row yet: a PUT without the field inserts one and leaves it unset.
+      expect((await settingsOf(other)).changeHours).toBeNull();
+      expect((await putSettings({}, other)).changeHours).toBeNull();
+      expect((await settingsOf(other)).changeHours).toBeNull();
+
+      expect((await putSettings({ changeHours: 2 })).changeHours).toBe(2);
+      expect((await settingsOf()).changeHours).toBe(2);
+      // Left out of a PUT (the row exists): unchanged.
+      expect((await putSettings({})).changeHours).toBe(2);
+      expect((await settingsOf()).changeHours).toBe(2);
+      // The bounds of the contract (0–720) hold on the route.
+      for (const bad of [-1, 721, 1.5, '2']) {
+        const res = await sendSettings({ changeHours: bad });
+        expect([400, 422], `changeHours ${bad}: ${res.status}`).toContain(res.status);
+      }
+      expect((await settingsOf()).changeHours).toBe(2);
+
+      // The other restaurant sets its own; neither touches the other.
+      expect((await putSettings({ changeHours: 5 }, other)).changeHours).toBe(5);
+      expect((await settingsOf()).changeHours).toBe(2);
+      expect((await settingsOf(other)).changeHours).toBe(5);
+
+      // The manage views follow each restaurant's own window (19:00 CEST = 17:00 UTC).
+      const here = await book({ date: '2026-10-20', time: '19:00', partySize: 2, email: 'hier@test.nl' });
+      const there = await client().post('/public/book/pub-change-b/reservations', {
+        date: '2026-10-20',
+        time: '19:00',
+        partySize: 2,
+        language: 'nl',
+        guest: { name: 'Wijzig Gast', email: 'daar@test.nl', phone: '+31 6 1234 5678' },
+      });
+      expect(there.status, JSON.stringify(there.body)).toBe(201);
+      const hereToken = tokenOf(here.manageUrl);
+      const thereToken = tokenOf(PublicReservationResult.parse(there.body).reservation.manageUrl);
+      expect(await view(hereToken)).toMatchObject({
+        changeUntil: '2026-10-20T15:00:00.000Z',
+        cancelUntil: '2026-10-19T17:00:00.000Z',
+      });
+      expect(await view(thereToken)).toMatchObject({
+        changeUntil: '2026-10-20T12:00:00.000Z',
+        cancelUntil: '2026-10-19T17:00:00.000Z',
+      });
+
+      // null: the same as the cancellation window again.
+      expect((await putSettings({ changeHours: null })).changeHours).toBeNull();
+      expect((await settingsOf()).changeHours).toBeNull();
+      const reset = await view(hereToken);
+      expect(reset.changeUntil).toBe(reset.cancelUntil);
+      expect((await view(thereToken)).changeUntil).toBe('2026-10-20T12:00:00.000Z');
+    } finally {
+      await putSettings({ changeHours: null });
+      await putSettings({ changeHours: null }, other);
+    }
+  });
+
+  it('a change at exactly changeUntil is accepted; a millisecond later it is 409 CANCEL_WINDOW_CLOSED', async () => {
+    const booked = await book({ date: '2026-10-06', time: '19:00', partySize: 2, email: 'precies@test.nl' });
+    const token = tokenOf(booked.manageUrl);
+    await putSettings({ changeHours: 1 });
+    try {
+      // The next day, so the staff session of the settings calls stays valid on the test clock.
+      // 19:00 CEST = 17:00 UTC; the window closes at 16:00 UTC, inclusive.
+      clock.advance(new Date('2026-10-06T16:00:00.000Z').getTime() - clock.now().getTime());
+      expect(await view(token)).toMatchObject({ canChange: true, changeUntil: '2026-10-06T16:00:00.000Z' });
+      const onTime = await change(token, { date: '2026-10-06', time: '20:00', partySize: 2 });
+      expect(onTime.status, JSON.stringify(onTime.body)).toBe(200);
+      expect(ManageView.parse(onTime.body)).toMatchObject({ changeUntil: '2026-10-06T17:00:00.000Z' });
+      clock.advance(new Date('2026-10-06T17:00:00.001Z').getTime() - clock.now().getTime());
+      expect((await view(token)).canChange).toBe(false);
+      const late = await change(token, { date: '2026-10-06', time: '20:30', partySize: 2 });
+      expect(late.status).toBe(409);
+      expect(err(late).code).toBe('CANCEL_WINDOW_CLOSED');
+      expect(await staffGet(booked.id)).toMatchObject({ time: '20:00' });
     } finally {
       await putSettings({ changeHours: null });
     }
