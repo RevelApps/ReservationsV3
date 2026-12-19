@@ -37,6 +37,7 @@ const MESSAGES: { key: NotificationTemplateKey; toggle: Toggle | null }[] = [
   { key: 'confirmation', toggle: null },
   { key: 'request_received', toggle: null },
   { key: 'request_confirmed', toggle: null },
+  { key: 'time_proposal', toggle: null },
   { key: 'reminder', toggle: 'reminderEnabled' },
   { key: 'review_request', toggle: 'reviewRequestEnabled' },
   { key: 'waitlist_offer', toggle: 'waitlistOfferEmailEnabled' },

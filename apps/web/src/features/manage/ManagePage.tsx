@@ -97,6 +97,9 @@ function ManageDetails({
   const { t, i18n } = useTranslation();
   const locale = (i18n.resolvedLanguage ?? 'nl') as Locale;
   const key = useSubmitKey();
+  const acceptKey = useSubmitKey();
+  const [accepting, setAccepting] = useState(false);
+  const [acceptFailed, setAcceptFailed] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<'cancelled' | 'failed' | null>(null);
@@ -136,6 +139,42 @@ function ManageDetails({
         setBusy(false);
       }
     });
+
+  // ZC item 6: the restaurant proposed another time for this request; accepting moves and confirms it.
+  const accept = () =>
+    acceptKey.once(async () => {
+      setAccepting(true);
+      setAcceptFailed(false);
+      try {
+        const next = await publicApi.manageAcceptProposal(token, acceptKey.current());
+        acceptKey.renew();
+        onChanged(next);
+      } catch (error) {
+        if (!(error instanceof NetworkError)) acceptKey.renew();
+        // 409 NO_PROPOSAL or CAPACITY_CHANGED: the proposal no longer stands; show the fresh state.
+        if (error instanceof ApiError && error.status === 409) onStale();
+        setAcceptFailed(true);
+      } finally {
+        setAccepting(false);
+      }
+    });
+  const proposal = data.proposal ? (
+    <div className="pub-confirm" role="group" aria-label={t('pub.manage.proposal.title')}>
+      <p>
+        {t('pub.manage.proposal.body', {
+          when: `${formatBusinessDate(data.proposal.date, locale)} · ${data.proposal.time}`,
+        })}
+      </p>
+      {acceptFailed ? (
+        <p className="pub-note pub-warn" role="alert">
+          {t('pub.manage.proposal.failed')} {contact}
+        </p>
+      ) : null}
+      <button type="button" className="pub-cta" disabled={accepting} onClick={accept}>
+        {accepting ? t('pub.details.busy') : t('pub.manage.proposal.accept')}
+      </button>
+    </div>
+  ) : null;
 
   let action;
   if (reservation.bookingStatus === 'cancelled') {
@@ -229,6 +268,7 @@ function ManageDetails({
           <dd>{t(`pub.manage.status.${reservation.bookingStatus}`)}</dd>
         </div>
       </dl>
+      {proposal}
       <ManageChange token={token} data={data} onChanged={onChanged} onStale={onStale} contact={contact} />
       {action}
     </div>

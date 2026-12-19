@@ -24,6 +24,8 @@ const KEYS: NotificationTemplateKey[] = [
   // FEAT-024 P1: the change and review e-mails (FEAT-019 item 7) were missing here.
   'change',
   'review_request',
+  // ZC item 6: another time proposed for a request.
+  'time_proposal',
 ];
 const LOCALES: readonly NotificationLocale[] = SUPPORTED_LOCALES;
 

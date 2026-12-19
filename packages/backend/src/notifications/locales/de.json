@@ -31,6 +31,10 @@
     "review_request": {
       "subject": "Danke für Ihren Besuch bei {restaurant}",
       "body": "Guten Tag {name},\n\nschön, dass Sie bei uns waren. Wir würden gern hören, wie es Ihnen gefallen hat.\n\n{review}\n\nHerzliche Grüße\n{restaurant}"
+    },
+    "time_proposal": {
+      "subject": "Eine andere Uhrzeit bei {restaurant}?",
+      "body": "Guten Tag {name},\n\nvielen Dank für Ihre Anfrage. Zum gewünschten Zeitpunkt haben wir leider keinen Platz, wir können Sie aber am {date} um {time} mit {party} Personen empfangen.\nAnlass: {type}\n\nPasst Ihnen das? Bestätigen Sie es hier: {link}\nPasst es nicht, müssen Sie nichts tun; Ihre Anfrage bleibt bestehen, bis wir uns melden.\n\nMit freundlichen Grüßen\n{restaurant}"
     }
   },
   "layout": {
@@ -48,6 +52,7 @@
     "reminder": "{restaurant}: Bis morgen um {time} mit {party} Personen! Klappt es nicht? {link}",
     "waitlist_offer": "{restaurant}: Für {party} Personen ist um {time} ein Tisch frei. Rufen Sie innerhalb von {minutes} Minuten an, um ihn zu nehmen.",
     "change": "{restaurant}: Ihre Reservierung wurde auf {date} um {time} für {party} Personen geändert. Ändern oder stornieren: {link}",
+    "time_proposal": "{restaurant}: zum gewünschten Zeitpunkt kein Platz, aber am {date} um {time} für {party} Personen. Bestätigen: {link}",
     "optOut": "Keine SMS mehr? Antworten Sie STOP."
   },
   "marketing": {

@@ -126,6 +126,7 @@ describe('contracts smoke', () => {
       '/manage/{token}/availability/month',
       '/manage/{token}/cancel',
       '/manage/{token}/change',
+      '/manage/{token}/proposal/accept',
       '/manage/{token}/review',
       '/me',
       '/memberships/{membershipId}',
@@ -286,6 +287,7 @@ describe('contracts smoke', () => {
       '/orgs/{orgId}/locations/{locationId}/reservations/{reservationId}/gift-card',
       '/orgs/{orgId}/locations/{locationId}/reservations/{reservationId}/no-show',
       '/orgs/{orgId}/locations/{locationId}/reservations/{reservationId}/phase',
+      '/orgs/{orgId}/locations/{locationId}/reservations/{reservationId}/proposal',
       '/orgs/{orgId}/locations/{locationId}/reservations/{reservationId}/redemptions',
       '/orgs/{orgId}/locations/{locationId}/reservations/{reservationId}/redemptions/{redemptionId}/reverse',
       '/orgs/{orgId}/locations/{locationId}/reservations/{reservationId}/reminder',
@@ -447,6 +449,7 @@ describe('contracts smoke', () => {
       '/public/book/{slug}/gift-card-check',
       '/manage/{token}/cancel',
       '/manage/{token}/change',
+      '/manage/{token}/proposal/accept',
       '/manage/{token}/review',
       '/auth/login',
       '/auth/email-code/request',
@@ -594,6 +597,11 @@ describe('contracts smoke', () => {
       expect(PublicReservationRequest.safeParse({ ...booking, ...extra }).success, JSON.stringify(extra)).toBe(false);
     }
     expect(PublicReservationRequest.safeParse({ ...booking, guest: { name: 'An' } }).success).toBe(false);
+  });
+  it('ZC item 6: the guest sees only the proposed date and time, nothing of the staff side', () => {
+    const proposal = ManageView.shape.proposal.unwrap().unwrap();
+    expect(Object.keys(proposal.shape).sort()).toEqual(['date', 'time']);
+    expect(ManageView.shape.proposal.isOptional()).toBe(true);
   });
   it('guest payloads carry the name of a type and never its colour (block B29; FEAT-003 C6, decision B13)', () => {
     const offered = PublicLocation.shape.reservationTypes.unwrap().element;

@@ -1,0 +1,193 @@
+import type { INestApplication } from '@nestjs/common';
+import { ErrorEnvelope, ManageView, PublicReservationResult, Reservation } from '@guestit/contracts';
+import { Client } from 'pg';
+import request from 'supertest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { idempotency } from '../support/authz';
+import { FakeClock, startTestApp, TestCaptcha } from '../support/test-app';
+import { startTestDatabase, type TestDatabase } from '../support/test-database';
+import { restaurant, type Restaurant } from '../capacity/capacity-setup';
+
+// ZC item 6 (Zenchef: propose a new time on a request): staff propose another
+// time for a request, the guest gets the time_proposal message and accepts it
+// from the manage link, which moves and confirms the request in one step.
+//
+// The restaurant (capacity-setup.ts): dinner 17:00–22:00 every day; Kamer K1,
+// K2 (4); Serre S1, S2 (2) and S1+S2 (4); Europe/Amsterdam. Online up to 2
+// guests here, so a party of 4 online is a request that still fits a table.
+
+let tdb: TestDatabase;
+let app: INestApplication;
+let owner: Client;
+let r: Restaurant;
+const slug = 'pub-proposal-a';
+const clock = new FakeClock(new Date('2026-09-20T10:00:00.000Z'));
+let ips = 0;
+const freshIp = () => `198.51.100.${(ips += 1)}`;
+const err = (res: request.Response) => ErrorEnvelope.parse(res.body).error;
+const tokenOf = (url: string) => url.slice(url.lastIndexOf('/') + 1);
+
+function client(ip = freshIp()) {
+  const server = () => request(app.getHttpServer());
+  return {
+    get: (path: string) => server().get(path).set('X-Forwarded-For', ip),
+    post: (path: string, body: object, headers: Record<string, string> = idempotency()) => {
+      let req = server().post(path).set('X-Forwarded-For', ip);
+      for (const [name, value] of Object.entries(headers)) req = req.set(name, value);
+      return req.send(body);
+    },
+  };
+}
+
+async function ask(email: string, date = '2026-09-23', time = '19:00') {
+  const res = await client().post(`/public/book/${slug}/reservations`, {
+    date,
+    time,
+    partySize: 4,
+    language: 'nl',
+    guest: { name: 'Voorstel Gast', email, phone: '+31 6 1234 5678' },
+  });
+  expect(res.status, JSON.stringify(res.body)).toBe(201);
+  return PublicReservationResult.parse(res.body).reservation;
+}
+
+const view = async (token: string) => ManageView.parse((await client().get(`/manage/${token}`)).body);
+const accept = (token: string) => client().post(`/manage/${token}/proposal/accept`, {});
+const staffGet = async (id: string) =>
+  Reservation.parse((await r.admin.send('get', r.path(`/reservations/${id}`))).body);
+const propose = (id: string, body: object) =>
+  r.admin.send('post', r.path(`/reservations/${id}/proposal`), body, { headers: idempotency() });
+const mails = async (id: string, template: string) =>
+  Number(
+    (
+      await owner.query<{ n: string }>(
+        'SELECT count(*) AS n FROM notification WHERE reservation_id = $1 AND template = $2 AND channel = $3',
+        [id, template, 'email'],
+      )
+    ).rows[0]!.n,
+  );
+
+beforeAll(async () => {
+  process.env.TRUST_PROXY = 'loopback';
+  process.env.PUBLIC_BOOKING_BASE_URL = 'https://reserve.test.invalid/';
+  tdb = await startTestDatabase();
+  app = await startTestApp({ url: tdb.appUrl, memberships: false, clock, captcha: new TestCaptcha() });
+  r = await restaurant(app, 'proposal-a');
+  owner = new Client({ connectionString: tdb.migrationUrl });
+  await owner.connect();
+  await owner.query(
+    `INSERT INTO location_reservation_settings (organisation_id, location_id, online_max_party, lead_minutes)
+     VALUES ($1, $2, 2, 60)
+     ON CONFLICT (location_id) DO UPDATE SET online_max_party = 2, lead_minutes = 60,
+       version = location_reservation_settings.version + 1`,
+    [r.scope.organisationId, r.scope.locationId],
+  );
+}, 180_000);
+
+afterAll(async () => {
+  delete process.env.TRUST_PROXY;
+  delete process.env.PUBLIC_BOOKING_BASE_URL;
+  await owner?.end();
+  await app?.close();
+  await tdb?.stop();
+});
+
+describe('a time proposed for a request (ZC item 6)', () => {
+  it('staff propose, the guest sees only the date and time, gets one message, and accepting moves and confirms', async () => {
+    const asked = await ask('voorstel@test.nl');
+    const token = tokenOf(asked.manageUrl);
+    const before = await staffGet(asked.id);
+    expect(before).toMatchObject({ bookingStatus: 'request', proposal: null });
+    expect((await view(token)).proposal).toBeNull();
+
+    const res = await propose(asked.id, { date: '2026-09-23', time: '20:30', version: before.version });
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    expect(Reservation.parse(res.body)).toMatchObject({
+      bookingStatus: 'request',
+      time: '19:00',
+      proposal: { date: '2026-09-23', time: '20:30', startAt: '2026-09-23T18:30:00.000Z' },
+    });
+    const shown = await view(token);
+    expect(shown.proposal).toEqual({ date: '2026-09-23', time: '20:30' });
+    expect(await mails(asked.id, 'time_proposal')).toBe(1);
+
+    const ok = await accept(token);
+    expect(ok.status, JSON.stringify(ok.body)).toBe(200);
+    expect(ManageView.parse(ok.body)).toMatchObject({
+      reservation: { date: '2026-09-23', time: '20:30', bookingStatus: 'confirmed' },
+      proposal: null,
+    });
+    const after = await staffGet(asked.id);
+    expect(after).toMatchObject({ bookingStatus: 'confirmed', time: '20:30', proposal: null });
+    expect(await mails(asked.id, 'request_confirmed')).toBe(1);
+    const { rows } = await owner.query(
+      "SELECT action, actor_type, after_json FROM audit_event WHERE entity_id = $1 AND action IN ('reservation.time_proposed', 'reservation.confirm') ORDER BY occurred_at, id",
+      [asked.id],
+    );
+    expect(rows.map((row: { action: string; actor_type: string }) => [row.action, row.actor_type])).toEqual([
+      ['reservation.time_proposed', 'user'],
+      ['reservation.confirm', 'guest'],
+    ]);
+    expect(rows[1].after_json).toMatchObject({ proposalAccepted: true });
+
+    // A second click answers the confirmed reservation; nothing more is sent.
+    const twice = await accept(token);
+    expect(twice.status).toBe(200);
+    expect(await mails(asked.id, 'request_confirmed')).toBe(1);
+  });
+
+  it('no proposal, or one that has passed: 409 NO_PROPOSAL; staff cannot propose for a confirmed booking', async () => {
+    const asked = await ask('geen-voorstel@test.nl', '2026-09-24');
+    const token = tokenOf(asked.manageUrl);
+    const none = await accept(token);
+    expect(none.status).toBe(409);
+    expect(err(none).code).toBe('NO_PROPOSAL');
+
+    const current = await staffGet(asked.id);
+    const past = await propose(asked.id, { date: '2026-09-19', time: '19:00', version: current.version });
+    expect(past.status).toBeGreaterThanOrEqual(400);
+    expect((await staffGet(asked.id)).proposal).toBeNull();
+
+    // Confirmed by staff: the proposal no longer applies, and a new one is refused.
+    const proposed = await propose(asked.id, { date: '2026-09-24', time: '20:00', version: current.version });
+    expect(proposed.status, JSON.stringify(proposed.body)).toBe(200);
+    const confirmed = await r.admin.send(
+      'post',
+      r.path(`/reservations/${asked.id}/confirm`),
+      { version: Reservation.parse(proposed.body).version },
+      { headers: idempotency() },
+    );
+    expect(confirmed.status, JSON.stringify(confirmed.body)).toBe(200);
+    const cleared = await staffGet(asked.id);
+    expect(cleared).toMatchObject({ bookingStatus: 'confirmed', time: '19:00', proposal: null });
+    expect((await view(token)).proposal).toBeNull();
+    const refused = await propose(asked.id, { date: '2026-09-24', time: '20:00', version: cleared.version });
+    expect(refused.status).toBe(409);
+    expect(err(refused).code).toBe('INVALID_TRANSITION');
+  });
+
+  it('a new proposal replaces the old; the database keeps a proposal on requests only', async () => {
+    const asked = await ask('twee-voorstellen@test.nl', '2026-09-25');
+    const first = await propose(asked.id, {
+      date: '2026-09-25',
+      time: '20:00',
+      version: (await staffGet(asked.id)).version,
+    });
+    expect(first.status, JSON.stringify(first.body)).toBe(200);
+    const second = await propose(asked.id, {
+      date: '2026-09-25',
+      time: '21:00',
+      version: Reservation.parse(first.body).version,
+    });
+    expect(second.status, JSON.stringify(second.body)).toBe(200);
+    expect(Reservation.parse(second.body).proposal).toMatchObject({ time: '21:00' });
+
+    // Any change of status clears the proposal (trigger); a proposal on a non-request is refused (CHECK).
+    await owner.query("UPDATE reservation SET booking_status = 'confirmed' WHERE id = $1", [asked.id]);
+    const { rows } = await owner.query('SELECT proposed_start_at FROM reservation WHERE id = $1', [asked.id]);
+    expect(rows[0].proposed_start_at).toBeNull();
+    await expect(
+      owner.query("UPDATE reservation SET proposed_start_at = now() + interval '1 day' WHERE id = $1", [asked.id]),
+    ).rejects.toThrow(/reservation_proposal_request_check/);
+  });
+});

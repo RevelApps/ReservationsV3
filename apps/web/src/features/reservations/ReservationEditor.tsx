@@ -16,6 +16,7 @@ import { type FocusEvent, useEffect, useId, useLayoutEffect, useMemo, useRef, us
 import { Link, useNavigate } from 'react-router';
 import { WhyThisTable } from '../assignments/WhyThisTable';
 import { AttachmentSection } from '../attachments/AttachmentSection';
+import { ProposeTime } from './ProposeTime';
 import { AgreementsSection } from './AgreementsSection';
 import { RewardPanel } from '../experiences/RewardPanel';
 import { ReservationGiftCardLine } from '../gift-cards/ReservationGiftCardLine';
@@ -195,6 +196,8 @@ export function ReservationEditor({ reservation, defaults, floor, onClose, onCre
   const toast = useToast();
   const scope = useScope();
   const refresh = useRefreshReservations();
+  // ZC item 6: the small form to propose another time for a request.
+  const [proposing, setProposing] = useState(false);
   const submitKey = useSubmitKey();
   const navigate = useNavigate();
   const id = useId();
@@ -751,6 +754,9 @@ export function ReservationEditor({ reservation, defaults, floor, onClose, onCre
           : null,
         r.bookingStatus === 'request' && can('reservation.modify')
           ? { key: 'confirm', label: t('res.action.confirm'), run: () => command(confirm, 'res.done.confirmed') }
+          : null,
+        r.bookingStatus === 'request' && r.visitStatus === 'expected' && can('reservation.modify')
+          ? { key: 'propose', label: t('res.action.propose'), run: () => setProposing(true) }
           : null,
         r.bookingStatus === 'confirmed' && r.visitStatus === 'expected' && can('reservation.cancel')
           ? { key: 'noShow', label: t('res.action.noShow'), run: () => command(noShow, 'res.done.noShow') }
@@ -1606,9 +1612,15 @@ export function ReservationEditor({ reservation, defaults, floor, onClose, onCre
               <span>{infoLine(t, r)}</span>
             </button>
           ) : null}
+          {r && proposing && r.bookingStatus === 'request' ? (
+            <ProposeTime reservation={r} onClose={() => setProposing(false)} />
+          ) : null}
           {r ? (
             <div className="op-chips">
               <span className={`pill ${BOOKING_PILL[r.bookingStatus]}`}>{t(`res.booking.${r.bookingStatus}`)}</span>
+              {r.proposal ? (
+                <span className="pill sig">{t('res.proposal.pill', { date: r.proposal.date, time: r.proposal.time })}</span>
+              ) : null}
               {currentType ? <TypePill name={currentType.name} colour={currentType.colour} /> : null}
               {live && r.visitStatus !== 'expected' ? (
                 <span className="pill sig" data-visit={r.visitStatus}>

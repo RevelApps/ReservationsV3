@@ -211,8 +211,12 @@ export class NotificationSender {
     const values = { ...prepared.values };
     // FEAT-022: messages with the Change and Cancel buttons always get a link; one token per message (DR-74 b).
     // FEAT-024 P10 (DR-161 af): the review request carries the guest's review page.
+    // ZC item 6: the proposal is accepted from the manage page, so it always carries the link.
     const needsLink =
-      text.body.includes('{link}') || MESSAGES_WITH_ACTIONS.includes(template) || template === 'review_request';
+      text.body.includes('{link}') ||
+      MESSAGES_WITH_ACTIONS.includes(template) ||
+      template === 'review_request' ||
+      template === 'time_proposal';
     const link = prepared.link && needsLink ? await this.manageLink(trx, tenant, prepared.link, now) : null;
     if (link) values.link = link;
     const published = await publishedEmailDesign(trx, tenant.locationId);
@@ -773,6 +777,7 @@ export class NotificationSender {
         'r.booking_status',
         'r.visit_status',
         'r.start_at',
+        'r.proposed_start_at',
         'r.duration_min',
         'r.time_zone',
         'r.party_size',
@@ -807,6 +812,9 @@ export class NotificationSender {
       .where('r.id', '=', reservationId)
       .executeTakeFirstOrThrow();
     const startAt = new Date(r.start_at);
+    // ZC item 6: the proposal message names the proposed arrival, and is current only while it stands.
+    const proposedAt = r.proposed_start_at ? new Date(r.proposed_start_at) : null;
+    const shownAt = template === 'time_proposal' && proposedAt ? proposedAt : startAt;
     const current: Record<NotificationTemplateKey, boolean> = {
       confirmation: r.booking_status === 'confirmed',
       request_received: r.booking_status === 'request',
@@ -826,6 +834,11 @@ export class NotificationSender {
         r.booking_status === 'confirmed' &&
         r.visit_status === 'done' &&
         Boolean(r.review_request_enabled && r.review_link),
+      time_proposal:
+        r.booking_status === 'request' &&
+        r.visit_status === 'expected' &&
+        proposedAt !== null &&
+        proposedAt.getTime() > now.getTime(),
     };
     if (!current[template]) return { skip: 'stale' };
     return {
@@ -836,8 +849,8 @@ export class NotificationSender {
       values: {
         name: r.guest_name ?? r.profile_name ?? '',
         party: String(r.party_size),
-        date: longDate(startAt, r.time_zone, locale),
-        time: toLocal(startAt, r.time_zone).time,
+        date: longDate(shownAt, r.time_zone, locale),
+        time: toLocal(shownAt, r.time_zone).time,
         restaurant: r.restaurant,
         // Block B29 (decision B13; DR-78 b): the type's name, never its colour; empty leaves its line out.
         type: r.type_name ?? '',
@@ -850,7 +863,12 @@ export class NotificationSender {
         : template === 'review_request'
           ? // FEAT-024 P10 (DR-161 af): the guest's review page stays open for 30 days.
             { link: { reservationId, expiresAt: new Date(now.getTime() + REVIEW_LINK_DAYS * 24 * 60 * MINUTE) } }
-          : { link: { reservationId, expiresAt: new Date(startAt.getTime() + r.duration_min * MINUTE) } }),
+          : {
+              link: {
+                reservationId,
+                expiresAt: new Date(Math.max(startAt.getTime(), shownAt.getTime()) + r.duration_min * MINUTE),
+              },
+            }),
     };
   }
 

@@ -31,6 +31,10 @@
     "review_request": {
       "subject": "Bedankt voor je bezoek aan {restaurant}",
       "body": "Beste {name},\n\nBedankt dat je bij ons was. We horen graag hoe het was.\n\n{review}\n\nHartelijke groet,\n{restaurant}"
+    },
+    "time_proposal": {
+      "subject": "Een ander tijdstip bij {restaurant}?",
+      "body": "Beste {name},\n\nBedankt voor je aanvraag. Op het gevraagde moment hebben we helaas geen plaats, maar we kunnen je wel ontvangen op {date} om {time} met {party} personen.\nWaarvoor: {type}\n\nKomt dat uit? Bevestig het via {link}\nPast het niet, dan hoef je niets te doen; je aanvraag blijft staan tot we contact opnemen.\n\nMet vriendelijke groet,\n{restaurant}"
     }
   },
   "layout": {
@@ -48,6 +52,7 @@
     "reminder": "{restaurant}: tot morgen om {time} met {party} personen! Lukt het niet? {link}",
     "waitlist_offer": "{restaurant}: er is een tafel vrij voor {party} personen om {time}. Bel binnen {minutes} minuten om hem te nemen.",
     "change": "{restaurant}: je reservering is aangepast naar {date} om {time} voor {party} personen. Wijzigen of annuleren: {link}",
+    "time_proposal": "{restaurant}: geen plaats op het gevraagde moment, wel op {date} om {time} voor {party} personen. Bevestigen: {link}",
     "optOut": "Geen sms meer? Antwoord STOP."
   },
   "marketing": {

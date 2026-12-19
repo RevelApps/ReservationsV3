@@ -91,6 +91,7 @@ import {
 } from '../availability/availability.ts';
 import { CapacitySettings, CreateHoldRequest, Hold, UpdateCapacitySettingsRequest } from '../capacity/capacity.ts';
 import {
+  AcceptProposalRequest,
   CAPTCHA_HEADER,
   ManageAvailabilityMonthQuery,
   ManageAvailabilityQuery,
@@ -182,6 +183,7 @@ import {
   SwapTablesResult,
   ConfirmRequestRequest,
   CreateReservationRequest,
+  ProposeTimeRequest,
   NoShowRequest,
   RestoreReservationRequest,
   Reservation,
@@ -2143,6 +2145,7 @@ function registerReservations(registry: OpenAPIRegistry): void {
     NoShowRequest,
     RestoreReservationRequest,
     ConfirmRequestRequest,
+    ProposeTimeRequest,
     VisitRequest,
   })) {
     registry.registerComponent('schemas', name, component(schema));
@@ -2443,6 +2446,25 @@ function registerReservations(registry: OpenAPIRegistry): void {
       409: err('STALE_VERSION, INVALID_TRANSITION, CAPACITY_CHANGED, IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS'),
     },
   });
+  // ZC item 6: propose another time for a request; the guest accepts it from the manage link.
+  registry.registerPath({
+    method: 'post',
+    path: `${base}/{reservationId}/proposal`,
+    operationId: 'proposeTime',
+    tags: ['reservations'],
+    summary:
+      'Propose another arrival for a booking request (reservation.modify; version required). The new time is ' +
+      'checked like the request itself; nothing is held. The guest gets the time_proposal message; a new proposal ' +
+      'replaces the old one. 422 until/proposal_in_past, nonexistent or ambiguous local time.',
+    security,
+    parameters: change('ReservationId'),
+    request: { body: body('ProposeTimeRequest') },
+    responses: {
+      200: withRequestId('Proposed', 'Reservation'),
+      ...write,
+      409: err('STALE_VERSION, INVALID_TRANSITION (not a request), CAPACITY_CHANGED, IDEMPOTENCY_MISMATCH'),
+    },
+  });
   registry.registerPath({
     method: 'post',
     path: `${base}/{reservationId}/visit`,
@@ -2476,6 +2498,7 @@ function registerPublicBooking(registry: OpenAPIRegistry): void {
     ManageView,
     ManageCancelRequest,
     ManageChangeRequest,
+    AcceptProposalRequest,
   })) {
     registry.registerComponent('schemas', name, component(schema));
   }
@@ -2621,6 +2644,25 @@ function registerPublicBooking(registry: OpenAPIRegistry): void {
       400: err('Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED)'),
       409: err('CANCEL_WINDOW_CLOSED, INVALID_TRANSITION (the visit started), IDEMPOTENCY_MISMATCH'),
       422: err('VALIDATION_FAILED'),
+    },
+  });
+  // ZC item 6: the guest accepts the time the restaurant proposed for their request.
+  registry.registerPath({
+    method: 'post',
+    path: '/manage/{token}/proposal/accept',
+    operationId: 'acceptProposedTime',
+    tags: ['public'],
+    summary:
+      'The guest accepts the proposed time: the request moves to it and is confirmed in one step, checked by the ' +
+      'engine again (nothing was held). The guest gets the "request confirmed" message. Accepting twice answers ' +
+      'the confirmed reservation.',
+    parameters: params('ManageToken', 'IdempotencyKey'),
+    request: { body: body('AcceptProposalRequest') },
+    responses: {
+      200: withRequestId('Moved and confirmed', 'ManageView'),
+      ...token,
+      400: err('Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED)'),
+      409: err('NO_PROPOSAL (none, or it has passed), CAPACITY_CHANGED, IDEMPOTENCY_MISMATCH'),
     },
   });
   // FEAT-022 (DR-147, DR-159): the guest changes date, time and party size through the one engine.

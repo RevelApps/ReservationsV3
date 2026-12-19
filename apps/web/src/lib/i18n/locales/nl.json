@@ -399,6 +399,7 @@
       "noShow": "No-show",
       "restore": "Terugzetten naar bevestigd",
       "confirm": "Aanvraag bevestigen",
+      "propose": "Ander tijdstip voorstellen",
       "resend": "Bevestiging opnieuw",
       "toWaitlist": "Naar wachtlijst",
       "delete": "Verwijderen"
@@ -408,6 +409,7 @@
       "noShow": "Gemarkeerd als no-show.",
       "restored": "Reservering teruggezet.",
       "confirmed": "Aanvraag bevestigd.",
+      "proposed": "Voorstel verstuurd naar de gast.",
       "resent": "Bevestiging opnieuw klaargezet voor verzending.",
       "deleted": "Reservering verwijderd (geannuleerd en verborgen; blijft in de historie)."
     },
@@ -820,6 +822,14 @@
       "plannedSms": "Herinnering: 24 uur vooraf per e-mail en sms.",
       "off": "Geen herinnering: herinneringen staan uit voor deze locatie.",
       "none": "{count, plural, one {Geen herinnering: # dag vooruit geboekt, de drempel is {min}.} other {Geen herinnering: # dagen vooruit geboekt, de drempel is {min}.}}"
+    },
+    "proposal": {
+      "title": "Ander tijdstip voorstellen",
+      "sub": "De gast krijgt een e-mail met dit tijdstip en kan het met één klik bevestigen. Er wordt niets vastgehouden tot de gast bevestigt.",
+      "date": "Datum",
+      "time": "Tijd",
+      "send": "Voorstel versturen",
+      "pill": "Voorgesteld: {date} {time}"
     }
   },
   "wait": {
@@ -1919,6 +1929,7 @@
         "confirmation": "Bevestiging",
         "request_received": "Aanvraag ontvangen",
         "request_confirmed": "Aanvraag bevestigd",
+        "time_proposal": "Ander tijdstip voorgesteld",
         "reminder": "Herinnering",
         "cancellation": "Annulering",
         "waitlist_offer": "Wachtlijst — tafel vrij",
@@ -1930,6 +1941,7 @@
         "confirmation": "Direct na de boeking",
         "request_received": "Direct na een aanvraag",
         "request_confirmed": "Als je een aanvraag bevestigt",
+        "time_proposal": "Als je bij een aanvraag een ander tijdstip voorstelt",
         "reminder": "24 uur van tevoren",
         "cancellation": "Na annuleren",
         "waitlist_offer": "Als je een tafel aanbiedt",
@@ -4521,6 +4533,12 @@
         "taken": "Deze tijd is net niet meer beschikbaar. Kies een andere tijd.",
         "failed": "Wijzigen is niet gelukt. Probeer het opnieuw.",
         "rules": "Wijzigen kan zolang gratis annuleren kan. Voor iets anders: {contact}"
+      },
+      "proposal": {
+        "title": "Voorstel van het restaurant",
+        "body": "Het restaurant kan je ontvangen op {when}. Komt dat uit?",
+        "accept": "Ja, dit tijdstip bevestigen",
+        "failed": "Dit voorstel kan niet meer bevestigd worden."
       }
     },
     "type": {

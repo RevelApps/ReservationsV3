@@ -20,6 +20,8 @@ export const NotificationTemplateKey = z.enum([
   'change',
   /** FEAT-019 item 7: three hours after the visit, by e-mail, with the location's review link. */
   'review_request',
+  /** ZC item 6: staff propose another time for a request; {date} and {time} are the proposed ones. */
+  'time_proposal',
 ]);
 export type NotificationTemplateKey = z.infer<typeof NotificationTemplateKey>;
 
@@ -60,6 +62,7 @@ export const TEMPLATE_PLACEHOLDERS: Record<NotificationTemplateKey, readonly Not
   waitlist_offer: ['name', 'party', 'time', 'restaurant', 'minutes'],
   change: [...BASE, 'link', 'type', 'experience'],
   review_request: ['name', 'restaurant', 'review'],
+  time_proposal: [...BASE, 'link', 'type'],
 };
 
 /** The placeholders in a text that the message does not offer (empty = valid). */

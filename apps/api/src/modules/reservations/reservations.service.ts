@@ -39,6 +39,7 @@ import {
   type NotificationIntent,
   NotificationPlanner,
   syncDecisionOutcome,
+  toLocal,
 } from '@guestit/backend';
 import { serviceAt } from '../services/service-rules';
 import { analyse } from '../optimizer/explanation';
@@ -1591,13 +1592,87 @@ export class ReservationsService extends ScopedRepository {
     return this.reactivate(scope, id, actor, 'confirm', input, input);
   }
 
+  /**
+   * ZC item 6 (Zenchef: propose a new time on a request): staff propose another
+   * arrival for a request. The time is checked like the request itself (the
+   * full check, no large-party exemption) but nothing is held; the guest gets
+   * the `time_proposal` message and accepts from the manage link. A new
+   * proposal replaces the old; confirming, cancelling or moving the request
+   * clears it (database trigger).
+   */
+  async proposeTime(
+    scope: TenantContext,
+    id: string,
+    actor: AuditActor,
+    input: { date: string; time: string; occurrence?: 'first' | 'second'; version: number },
+  ): Promise<Reservation> {
+    await this.authorise(scope, actor, 'reservation.modify');
+    const location = locationOf(scope);
+    return this.inScope(scope, async (trx) => {
+      const current = await loadReservation(trx, location, id);
+      if (!current) throw ApiError.notFound();
+      if (current.bookingStatus !== 'request' || current.visitStatus !== 'expected') {
+        throw ApiError.invalidTransition('bookingStatus', `${current.bookingStatus}->proposal`);
+      }
+      const checked = await this.capacity.lockAndCheck(
+        trx,
+        scope,
+        {
+          date: input.date,
+          time: input.time,
+          ...(input.occurrence ? { occurrence: input.occurrence } : {}),
+          partySize: current.partySize,
+          durationMinutes: current.durationMinutes,
+          channel: current.channel,
+          zoneId: current.zoneId,
+        },
+        { reservationId: id },
+      );
+      const startAt = checked.candidate.startsAt;
+      if (startAt.getTime() <= this.clock.now().getTime()) {
+        throw ApiError.validation([{ field: 'time', code: 'proposal_in_past' }]);
+      }
+      const before = await this.locked(trx, scope, id, input.version);
+      if (before.bookingStatus !== 'request') {
+        throw ApiError.invalidTransition('bookingStatus', `${before.bookingStatus}->proposal`);
+      }
+      await trx
+        .updateTable('reservation')
+        .set((eb) => ({ proposed_start_at: startAt, version: eb('version', '+', 1) }))
+        .where('location_id', '=', location)
+        .where('id', '=', id)
+        .execute();
+      await this.record(
+        trx,
+        scope,
+        actor,
+        'reservation.time_proposed',
+        id,
+        { proposedStartAt: before.proposal?.startAt ?? null },
+        { proposedStartAt: startAt.toISOString() },
+      );
+      await this.notify(trx, scope, { kind: 'time_proposed', reservationId: id });
+      return (await loadReservation(trx, location, id))!;
+    });
+  }
+
+  /**
+   * ZC item 6: the guest accepts the proposed time from the manage link: the
+   * request moves there and is confirmed in one transaction, with the full
+   * check run again (nothing was held). Accepting twice answers the confirmed
+   * reservation; without a standing proposal 409 NO_PROPOSAL.
+   */
+  acceptProposal(scope: TenantContext, id: string): Promise<CreatedReservation> {
+    return this.reactivate(scope, id, GUEST_ACTOR, 'confirm', {}, { acceptProposal: true });
+  }
+
   private reactivate(
     scope: TenantContext,
     id: string,
     actor: AuditActor,
     command: Extract<BookingCommand, 'restore' | 'confirm'>,
     options: StatusOptions,
-    choice: { seatId?: string; zoneId?: string; override?: Override },
+    choice: { seatId?: string; zoneId?: string; override?: Override; acceptProposal?: boolean },
   ): Promise<CreatedReservation> {
     const location = locationOf(scope);
     return this.inScope(scope, async (trx) => {
@@ -1606,6 +1681,12 @@ export class ReservationsService extends ScopedRepository {
       const first = bookingTransition(current.bookingStatus, current.visitStatus, command);
       if (first.kind === 'noop') return { ...current, overridden: [] };
       if (first.kind === 'invalid') throw ApiError.invalidTransition('bookingStatus', first.code);
+      // ZC item 6: accepting a proposal confirms at the proposed arrival, in the request's zone.
+      const moveTo = choice.acceptProposal && current.proposal ? new Date(current.proposal.startAt) : null;
+      if (choice.acceptProposal && (!moveTo || moveTo.getTime() <= this.clock.now().getTime())) {
+        throw ApiError.conflict('NO_PROPOSAL', 'There is no proposed time to accept; please contact the restaurant.');
+      }
+      const at = moveTo ? toLocal(moveTo, current.timeZone) : null;
       // A locked table stays (block B18): confirming keeps it, naming another seat is refused.
       if (
         current.assignment?.locked &&
@@ -1617,8 +1698,8 @@ export class ReservationsService extends ScopedRepository {
       const seat =
         choice.seatId !== undefined
           ? { seatId: choice.seatId }
-          : choice.zoneId !== undefined
-            ? { zoneId: choice.zoneId }
+          : choice.zoneId !== undefined || moveTo
+            ? { zoneId: choice.zoneId ?? current.zoneId }
             : previousSeat
               ? { seatId: previousSeat }
               : { zoneId: current.zoneId };
@@ -1626,9 +1707,9 @@ export class ReservationsService extends ScopedRepository {
         trx,
         scope,
         {
-          date: current.date,
-          time: current.time,
-          occurrence: occurrenceOf(new Date(current.startAt), current.timeZone),
+          date: at?.date ?? current.date,
+          time: at?.time ?? current.time,
+          occurrence: occurrenceOf(moveTo ?? new Date(current.startAt), current.timeZone),
           partySize: current.partySize,
           durationMinutes: current.durationMinutes,
           channel: current.channel,
@@ -1659,6 +1740,8 @@ export class ReservationsService extends ScopedRepository {
         .where('location_id', '=', location)
         .where('id', '=', id)
         .execute();
+      // ZC item 6: the accepted proposal's arrival (the trigger clears the proposal).
+      if (moveTo) await this.writeStay(trx, location, id, checked);
       if (!before.assignment?.locked) {
         await this.assignments.release(trx, withLocation(scope), id, now);
         if (checked.seat) {
@@ -1681,8 +1764,13 @@ export class ReservationsService extends ScopedRepository {
         actor,
         command === 'restore' ? 'reservation.restore' : 'reservation.confirm',
         id,
-        { bookingStatus: before.bookingStatus, seatId: before.seatId },
-        { bookingStatus: after.bookingStatus, seatId: after.seatId, zoneId: after.zoneId },
+        { bookingStatus: before.bookingStatus, seatId: before.seatId, ...(moveTo ? { startAt: before.startAt } : {}) },
+        {
+          bookingStatus: after.bookingStatus,
+          seatId: after.seatId,
+          zoneId: after.zoneId,
+          ...(moveTo ? { startAt: after.startAt, proposalAccepted: true } : {}),
+        },
       );
       await this.recordOverride(trx, scope, actor, id, checked, choice.override);
       // A confirmed request is told so; a restored reservation gets its reminder planned again.

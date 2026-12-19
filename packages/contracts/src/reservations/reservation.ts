@@ -364,6 +364,19 @@ export const ConfirmRequestRequest = z.strictObject({
 });
 export type ConfirmRequestRequest = z.infer<typeof ConfirmRequestRequest>;
 
+/**
+ * ZC item 6 (Zenchef: propose a new time on a request): staff propose another
+ * arrival on the location's wall clock; the guest gets the `time_proposal`
+ * message and accepts it from the manage link. A new proposal replaces the old.
+ */
+export const ProposeTimeRequest = z.strictObject({
+  date: LocalDateString,
+  time: LocalTimeOfDay,
+  occurrence: Occurrence.optional(),
+  version: z.int().min(1),
+});
+export type ProposeTimeRequest = z.infer<typeof ProposeTimeRequest>;
+
 /** POST /reservations/{id}/visit — arrived, seated, done; back to an earlier state is allowed (RES-006). */
 export const VisitRequest = z.strictObject({ visitStatus: VisitStatus, version: z.int().min(1).optional() });
 export type VisitRequest = z.infer<typeof VisitRequest>;
@@ -509,6 +522,8 @@ export const Reservation = z.object({
   createdAt: Instant,
   updatedAt: Instant,
   cancelledAt: Instant.nullable(),
+  /** ZC item 6: the time staff proposed for this request, or null. Optional for older clients. */
+  proposal: z.object({ date: LocalDateString, time: LocalTimeOfDay, startAt: Instant }).nullable().optional(),
 });
 export type Reservation = z.infer<typeof Reservation>;
 

@@ -346,8 +346,17 @@ export const ManageView = z.object({
    */
   canChange: z.boolean(),
   maxPartySize: z.int().min(1),
+  /**
+   * ZC item 6: the time the restaurant proposed for this request, which the
+   * guest may accept (POST /manage/{token}/proposal/accept); null without one.
+   * Only the date and time, nothing of the staff side.
+   */
+  proposal: z.object({ date: LocalDateString, time: LocalTimeOfDay }).nullable().optional(),
 });
 export type ManageView = z.infer<typeof ManageView>;
+
+export const AcceptProposalRequest = z.strictObject({});
+export type AcceptProposalRequest = z.infer<typeof AcceptProposalRequest>;
 
 export const ManageCancelRequest = z.strictObject({});
 export type ManageCancelRequest = z.infer<typeof ManageCancelRequest>;

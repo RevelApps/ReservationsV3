@@ -417,6 +417,17 @@ export class PublicBookingService extends ScopedRepository implements OnModuleIn
     return this.manageView(scope);
   }
 
+  /**
+   * ZC item 6: the guest accepts the time the restaurant proposed: moved and
+   * confirmed in one step (the engine checks it again). Twice is one acceptance.
+   */
+  async manageAcceptProposal(scope: ManageScope): Promise<ManageView> {
+    const closed = await this.inScope(scope, (trx) => bookingClosed(trx, scope.organisationId));
+    if (closed) throw publicBookingClosed();
+    await this.reservations.acceptProposal(scope, scope.reservationId);
+    return this.manageView(scope);
+  }
+
   // ---- FEAT-022: the guest's own change (DR-147, DR-159) ----
 
   /** The times for a change: as the booking page, with the reservation's own type. */
@@ -511,6 +522,14 @@ export class PublicBookingService extends ScopedRepository implements OnModuleIn
       canCancel: open && reservation.visitStatus === 'expected' && this.clock.now().getTime() <= cancelUntil.getTime(),
       canChange: guestMayChange(reservation) && this.clock.now().getTime() <= cancelUntil.getTime(),
       maxPartySize: settings.onlineMaxParty,
+      // ZC item 6: only a standing proposal for an open request; the date and time, nothing else.
+      proposal:
+        reservation.proposal &&
+        reservation.bookingStatus === 'request' &&
+        reservation.visitStatus === 'expected' &&
+        new Date(reservation.proposal.startAt).getTime() > this.clock.now().getTime()
+          ? { date: reservation.proposal.date, time: reservation.proposal.time }
+          : null,
     };
   }
 
