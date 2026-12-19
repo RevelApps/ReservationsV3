@@ -1716,6 +1716,10 @@ export interface Reservation {
    * Table attributes the guest would like (block B19): a preference in the optimizer score (guestPreference), never a restriction.
    */
   preferred_attributes: Generated<string[]>;
+  /**
+   * ZC item 6: the arrival staff proposed for this request, or null. Cleared when the booking status or the arrival changes.
+   */
+  proposed_start_at: Timestamp | null;
   request_id: string | null;
   /**
    * Table attributes the reservation requires (block B19): the hard ones (wheelchair) restrict every re-validation, including an optimizer plan.

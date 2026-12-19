@@ -1619,7 +1619,9 @@ export function ReservationEditor({ reservation, defaults, floor, onClose, onCre
             <div className="op-chips">
               <span className={`pill ${BOOKING_PILL[r.bookingStatus]}`}>{t(`res.booking.${r.bookingStatus}`)}</span>
               {r.proposal ? (
-                <span className="pill sig">{t('res.proposal.pill', { date: r.proposal.date, time: r.proposal.time })}</span>
+                <span className="pill sig">
+                  {t('res.proposal.pill', { date: r.proposal.date, time: r.proposal.time })}
+                </span>
               ) : null}
               {currentType ? <TypePill name={currentType.name} colour={currentType.colour} /> : null}
               {live && r.visitStatus !== 'expected' ? (
