@@ -243,19 +243,24 @@ export async function refuseStaffType(
 }
 
 /**
- * Whether a package that is not archived books with this type here: a
- * package of this location with the type, or this location's link to a
- * shared package while head office allows links (DR-174 h; the same sources
- * as the code check).
+ * Whether a package books with this type here: a package of this location
+ * with the type, or this location's link to a shared package while head
+ * office allows links (DR-174 h; the same sources as the code check). An
+ * archived package still counts while a card sold from it is active (a card
+ * used up, expired or cancelled no longer is): the code check gives such a
+ * card its type too
+ * (review round 3).
  */
 async function packageBooksWith(trx: Transaction<DB>, locationId: string, typeId: string): Promise<boolean> {
+  const live = sql<boolean>`(p.archived_at IS NULL OR EXISTS (
+    SELECT 1 FROM gift_card c WHERE c.product_id = p.id AND c.status = 'active'))`;
   const own = await trx
-    .selectFrom('gift_card_product')
-    .select('id')
-    .where('location_id', '=', locationId)
-    .where('kind', '=', 'package')
-    .where('reservation_type_id', '=', typeId)
-    .where('archived_at', 'is', null)
+    .selectFrom('gift_card_product as p')
+    .select('p.id')
+    .where('p.location_id', '=', locationId)
+    .where('p.kind', '=', 'package')
+    .where('p.reservation_type_id', '=', typeId)
+    .where(live)
     .executeTakeFirst();
   if (own) return true;
   const linked = await trx
@@ -267,7 +272,7 @@ async function packageBooksWith(trx: Transaction<DB>, locationId: string, typeId
     .where('p.location_id', 'is', null)
     .where('p.kind', '=', 'package')
     .where('p.locations_may_link_type', '=', true)
-    .where('p.archived_at', 'is', null)
+    .where(live)
     .executeTakeFirst();
   return linked !== undefined;
 }

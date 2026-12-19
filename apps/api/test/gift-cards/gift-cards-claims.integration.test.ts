@@ -244,6 +244,19 @@ describe('booking a package through the widget (acceptance 4, 5)', () => {
     // Without the code the booking still refuses the staff type.
     const plain = await book({ date: '2026-10-27', time: '20:00', reservationTypeId: staffType });
     expect(plain.status).toBe(422);
+
+    // Review round 3: the package archived after the sale still books with its type while a card from it can be
+    // used — the code check gives that card the type too.
+    const unused = await sell(staffPackage.id);
+    await owner.query('UPDATE gift_card_product SET archived_at = now() WHERE id = $1', [staffPackage.id]);
+    expect(PublicGiftCardCheck.parse((await check(unused.code)).body).reservationTypeId).toBe(staffType);
+    for (const path of asked()) {
+      const res = await guestGet(path);
+      expect(res.status, `${path} ${JSON.stringify(res.body)}`).toBe(200);
+    }
+    // No usable card left from it: the type is unknown to a guest again.
+    await owner.query("UPDATE gift_card SET status = 'cancelled' WHERE product_id = $1", [staffPackage.id]);
+    for (const path of asked()) expect((await guestGet(path)).status, path).toBe(422);
   });
 
   it('a booking after the last day books nothing', async () => {
