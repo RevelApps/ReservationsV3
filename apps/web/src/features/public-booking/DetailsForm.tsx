@@ -9,7 +9,7 @@ import { type FormEvent, useState } from 'react';
 import { translated } from '@guestit/contracts';
 import { useTranslation } from 'react-i18next';
 import { ApiError, NetworkError } from '../../lib/api/client';
-import { useSubmitKey } from '../../lib/api/submit-key';
+import { keepsSubmitKey, useSubmitKey } from '../../lib/api/submit-key';
 import { formatBusinessDate, formatMoney, formatTime } from '../../lib/i18n';
 import { TextField } from '../../ui/Field';
 import { GiftIcon } from './ExperienceCard';
@@ -147,7 +147,9 @@ export function DetailsForm({
       try {
         await submit(details(), key.current(), captchaToken);
       } catch (error) {
-        if (!(error instanceof NetworkError)) key.renew();
+        // DR-77 (review round 3): the challenge's answer repeats the same booking with the same key, so a booking
+        // whose answer got lost is replayed, never made twice.
+        if (!keepsSubmitKey(error)) key.renew();
         handle(error, captchaToken);
       } finally {
         setBusy(false);

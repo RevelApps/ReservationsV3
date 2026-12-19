@@ -1,4 +1,4 @@
-import { CAPTCHA_HEADER, TEST_CAPTCHA_TOKEN } from '@guestit/contracts';
+import { CAPTCHA_HEADER, IDEMPOTENCY_KEY_HEADER, TEST_CAPTCHA_TOKEN } from '@guestit/contracts';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { TurnstileApi } from '../../lib/captcha/Turnstile';
@@ -270,6 +270,30 @@ describe('the shop page (FEAT-025 P2)', () => {
     expect(orders[0]!.headers[CAPTCHA_HEADER]).toBeUndefined();
     expect(orders[1]!.headers[CAPTCHA_HEADER]).toBe(TEST_CAPTCHA_TOKEN);
     expect(orders[1]!.body).toEqual(orders[0]!.body);
+  });
+
+  it('the answer to a challenge repeats the order with the same key: never a second order (DR-77, review round 3)', async () => {
+    let first = true;
+    const calls = api({
+      [ORDERS]: () => {
+        if (first) {
+          first = false;
+          return error(403, 'CAPTCHA_REQUIRED');
+        }
+        return { status: 201, body: { orderToken: TOKEN, redirectUrl: REDIRECT, status: 'open' } };
+      },
+    });
+    renderPublic(`/shop/${SLUG}`);
+    fireEvent.click(await screen.findByRole('radio', { name: /Chef’s menu/ }));
+    await fillBuyer();
+    accept();
+    pay();
+    fireEvent.click(await screen.findByRole('button', { name: 'Ik ben geen robot' }));
+    await waitFor(() => expect(go).toHaveBeenCalledWith(REDIRECT));
+    const orders = calls.calls.filter((c) => c.key === ORDERS);
+    expect(orders).toHaveLength(2);
+    expect(orders[0]!.headers[IDEMPOTENCY_KEY_HEADER]).toMatch(/^[0-9a-f-]{36}$/);
+    expect(orders[1]!.headers[IDEMPOTENCY_KEY_HEADER]).toBe(orders[0]!.headers[IDEMPOTENCY_KEY_HEADER]);
   });
 
   it('locks the form while the challenge is open, so the answer repeats the order the guest saw', async () => {

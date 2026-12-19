@@ -12,8 +12,8 @@ import { translated } from '@guestit/contracts';
 import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, type RefObject, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ApiError, NetworkError, newIdempotencyKey, randomId } from '../../lib/api/client';
-import { useSubmitKey } from '../../lib/api/submit-key';
+import { ApiError, newIdempotencyKey, randomId } from '../../lib/api/client';
+import { keepsSubmitKey, useSubmitKey } from '../../lib/api/submit-key';
 import { challengeWaits, refusedAnswers } from '../../lib/captcha/Turnstile';
 import { addDays, formatBusinessDate, formatMoney, formatTime } from '../../lib/i18n';
 import { LoadingState } from '../../ui/States';
@@ -125,6 +125,8 @@ export function BookingFlow({
   const [notice, setNotice] = useState<Notice | null>(null);
   const [busy, setBusy] = useState(false);
   const [challenge, setChallenge] = useState<((token: string) => void) | null>(null);
+  // The guest's own time is being held again after an offer went (P5): the form waits for it.
+  const [reholding, setReholding] = useState(false);
   // Every challenge mounts a fresh captcha widget: a Turnstile token verifies once (DR-77 a).
   const [challengeRound, setChallengeRound] = useState(0);
   const [challengeWaitsForGuest, setChallengeWaits] = useState(false);
@@ -356,7 +358,8 @@ export function BookingFlow({
         setOffers(null);
         go('details');
       } catch (error) {
-        if (!(error instanceof NetworkError)) holdKey.renew();
+        // DR-77 (review round 3): a challenge keeps the key, so its answer repeats the same hold.
+        if (!keepsSubmitKey(error)) holdKey.renew();
         if (isCode(error, 'CAPTCHA_REQUIRED')) {
           requestCaptcha(
             (token) => takeHold(option, offerTried ? undefined : offer, token),
@@ -396,7 +399,15 @@ export function BookingFlow({
    * own time again with its answer, the form kept (DR-77, review round 2); only a refusal of the time itself
    * sends the guest back to the times.
    */
-  const holdOwnTime = async (own: AvailabilitySlot, alternative: string, captchaToken?: string) => {
+  const holdOwnTime = async (
+    own: AvailabilitySlot,
+    alternative: string,
+    captchaToken?: string,
+    // DR-77 (review round 3): one key for this hold, also across its challenge (a lost answer is replayed).
+    idempotencyKey = newIdempotencyKey(),
+  ) => {
+    // Review round 3: no confirm until the own time is held (or refused).
+    setReholding(true);
     try {
       const taken = await publicApi.hold(
         slug,
@@ -407,7 +418,7 @@ export function BookingFlow({
           partySize: pax,
           ...(bookedType ? { reservationTypeId: bookedType } : {}),
         },
-        { idempotencyKey: newIdempotencyKey(), ...(captchaToken ? { captchaToken } : {}) },
+        { idempotencyKey, ...(captchaToken ? { captchaToken } : {}) },
       );
       setSlot(own);
       setHold(taken);
@@ -416,11 +427,16 @@ export function BookingFlow({
         // Until it is held the form shows the own time and no longer the alternative's spent hold.
         setSlot(own);
         setHold(null);
-        requestCaptcha((token) => void holdOwnTime(own, alternative, token), captchaToken !== undefined);
+        requestCaptcha(
+          (token) => void holdOwnTime(own, alternative, token, idempotencyKey),
+          captchaToken !== undefined,
+        );
         return;
       }
       setExperienceNotice({ alternative, own: null });
       backToTimes('taken');
+    } finally {
+      setReholding(false);
     }
   };
 
@@ -736,7 +752,8 @@ export function BookingFlow({
             waits={challengeWaitsForGuest}
           />
         ) : null}
-        <div hidden={challenge !== null}>
+        {reholding ? <p role="status">{t('pub.time.holding')}</p> : null}
+        <div hidden={challenge !== null || reholding}>
           <DetailsForm
             location={location}
             date={date!}

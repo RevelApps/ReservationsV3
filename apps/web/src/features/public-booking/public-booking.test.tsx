@@ -333,6 +333,34 @@ describe('the booking page', () => {
     expect(calls.calls.filter((c) => c.key === HOLDS)[1]!.body).toMatchObject({ partySize: 2 });
   });
 
+  it('the answer to a challenge repeats the booking and the hold with the same key (DR-77, review round 3)', async () => {
+    // A booking whose answer got lost is then replayed by the server, never made twice.
+    const challenged = new Set<string>();
+    const once = (key: string, answer: () => { status: number; body?: unknown }) => () => {
+      if (challenged.has(key)) return answer();
+      challenged.add(key);
+      return error(403, 'CAPTCHA_REQUIRED');
+    };
+    const calls = api({
+      [HOLDS]: once(HOLDS, () => ({ status: 201, body: hold('19:00', 2) })),
+      [RESERVE]: once(RESERVE, () => ({ status: 201, body: booked('19:00', 2) })),
+    });
+    renderPublic(`/book/${SLUG}`);
+    await chooseTime();
+    fireEvent.click(await screen.findByRole('button', { name: 'Ik ben geen robot' }));
+    await screen.findByRole('heading', { name: 'Je gegevens' });
+    fillGuest();
+    fireEvent.click(screen.getByRole('button', { name: 'Reserveren' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Ik ben geen robot' }));
+    expect(await screen.findByRole('heading', { name: 'Je tafel staat klaar.' })).toBeVisible();
+    for (const key of [HOLDS, RESERVE]) {
+      const tries = calls.calls.filter((c) => c.key === key);
+      expect(tries, key).toHaveLength(2);
+      expect(tries[0]!.headers[IDEMPOTENCY_KEY_HEADER]).toMatch(/^[0-9a-f-]{36}$/);
+      expect(tries[1]!.headers[IDEMPOTENCY_KEY_HEADER], key).toBe(tries[0]!.headers[IDEMPOTENCY_KEY_HEADER]);
+    }
+  });
+
   it('without a configured captcha provider a challenge refers the guest to the restaurant', async () => {
     api({
       [`GET ${BOOK}`]: () => ok(publicLocation({ captcha: { provider: 'unconfigured' } })),

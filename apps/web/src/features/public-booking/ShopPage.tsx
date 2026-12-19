@@ -12,7 +12,7 @@ import { type FormEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useParams } from 'react-router';
 import { ApiError, NetworkError } from '../../lib/api/client';
-import { useSubmitKey } from '../../lib/api/submit-key';
+import { keepsSubmitKey, useSubmitKey } from '../../lib/api/submit-key';
 import { challengeWaits, refusedAnswers } from '../../lib/captcha/Turnstile';
 import { formatMoney } from '../../lib/i18n';
 import { guestLanguage } from '../../public/language';
@@ -234,7 +234,8 @@ function ShopForm({
         // Busy until the browser has left for the provider's page.
         checkout.go(answer.redirectUrl);
       } catch (error) {
-        if (!(error instanceof NetworkError)) key.renew();
+        // DR-77 (review round 3): the challenge's answer repeats this order with the same key.
+        if (!keepsSubmitKey(error)) key.renew();
         setBusy(false);
         handle(error, captchaToken);
       }

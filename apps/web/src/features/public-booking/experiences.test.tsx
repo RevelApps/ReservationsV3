@@ -1,4 +1,4 @@
-import { CAPTCHA_HEADER, ExperienceOffer } from '@guestit/contracts';
+import { CAPTCHA_HEADER, ExperienceOffer, IDEMPOTENCY_KEY_HEADER } from '@guestit/contracts';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { TurnstileApi } from '../../lib/captcha/Turnstile';
@@ -304,6 +304,45 @@ describe('the Booking Experience card', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Reserveren' }));
     expect(await screen.findByRole('heading', { name: 'Je tafel staat klaar.' })).toBeVisible();
     expect(calls.calls.filter((c) => c.key === RESERVE).at(-1)!.body).toMatchObject({ time: '19:00' });
+  });
+
+  it('no confirm until the own time is held again; the challenge keeps its key (DR-77, review round 3)', async () => {
+    let holds = 0;
+    const gate: { open?: () => void } = {};
+    const calls = api({
+      [HOLDS]: (body) => {
+        holds += 1;
+        if (holds === 2) return error(403, 'CAPTCHA_REQUIRED');
+        const answer = { status: 201, body: hold((body as { time: string }).time, 2) };
+        // The third hold (the challenge's answer) waits until the test lets it through.
+        return holds === 3 ? new Promise<typeof answer>((done) => (gate.open = () => done(answer))) : answer;
+      },
+      [RESERVE]: (body) =>
+        (body as { experience?: unknown }).experience
+          ? error(409, 'EXPERIENCE_UNAVAILABLE', [{ field: 'experience', code: 'cap_reached' }])
+          : { status: 201, body: booked('19:00', 2) },
+    });
+    renderPublic(`/book/${SLUG}`);
+    await chooseSeven();
+    const card = await screen.findByRole('group', { name: 'Kom iets eerder' });
+    fireEvent.click(within(card).getByRole('button', { name: /17:30 – Inclusief/ }));
+    fireEvent.click(within(card).getByRole('button', { name: 'Verder' }));
+    await screen.findByRole('heading', { name: 'Je gegevens', level: 1 });
+    fillGuest();
+    fireEvent.click(screen.getByRole('button', { name: 'Reserveren' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Ik ben geen robot' }));
+    await waitFor(() => expect(calls.count(HOLDS)).toBe(3));
+    // While the own time is being held, there is nothing to confirm.
+    expect(screen.queryByRole('button', { name: 'Reserveren' })).toBeNull();
+    const [, refused, retried] = calls.calls.filter((c) => c.key === HOLDS);
+    expect(retried!.headers[IDEMPOTENCY_KEY_HEADER]).toBe(refused!.headers[IDEMPOTENCY_KEY_HEADER]);
+    gate.open!();
+    fireEvent.click(await screen.findByRole('button', { name: 'Reserveren' }));
+    expect(await screen.findByRole('heading', { name: 'Je tafel staat klaar.' })).toBeVisible();
+    expect(calls.calls.filter((c) => c.key === RESERVE).at(-1)!.body).toMatchObject({
+      holdId: hold('19:00', 2).id,
+      time: '19:00',
+    });
   });
 
   it('without an offer the guest goes straight on, as before', async () => {
