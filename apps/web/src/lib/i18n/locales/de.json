@@ -816,8 +816,8 @@
       "openProfile": "Gästeprofil öffnen"
     },
     "reminder": {
-      "planned": "Erinnerung: 24 Stunden vorher per E-Mail.",
-      "plannedSms": "Erinnerung: 24 Stunden vorher per E-Mail und SMS.",
+      "planned": "Erinnerung: {count, plural, one {# Stunde} other {# Stunden}} vorher per E-Mail.",
+      "plannedSms": "Erinnerung: {count, plural, one {# Stunde} other {# Stunden}} vorher per E-Mail und SMS.",
       "off": "Keine Erinnerung: Erinnerungen sind für diesen Standort aus.",
       "none": "{count, plural, one {Keine Erinnerung: # Tag im Voraus gebucht, die Schwelle ist {min}.} other {Keine Erinnerung: # Tage im Voraus gebucht, die Schwelle ist {min}.}}"
     }
@@ -1839,7 +1839,7 @@
       "confirm": "1. Bestätigung",
       "confirmSub": "Eine E-Mail wird immer versendet: bei jeder Reservierung und bei einer Anfrage eine beim Eingang und eine bei der Bestätigung.",
       "reminder": "2. Erinnerung",
-      "reminderSub": "24 Stunden vor der Ankunft, nur für Gäste, die weit genug im Voraus buchen.",
+      "reminderSub": "So viele Stunden vor der Ankunft, wie Sie einstellen (standardmäßig 24), nur für Gäste, die weit genug im Voraus buchen.",
       "reminderEnabled": {
         "title": "Erinnerungs-E-Mail",
         "hint": "Ändert sich die Ankunft, verschiebt sich die Erinnerung mit; bei einer Stornierung entfällt sie."
@@ -1931,11 +1931,12 @@
         "review_request": "Danke & Bewertung",
         "staff_reply": "Antwort eines Mitarbeiters"
       },
+      "whenReminderHq": "Vor der Ankunft, so viele Stunden, wie jeder Standort einstellt",
       "when": {
         "confirmation": "Direkt nach der Buchung",
         "request_received": "Direkt nach einer Anfrage",
         "request_confirmed": "Wenn Sie eine Anfrage bestätigen",
-        "reminder": "24 Stunden vorher",
+        "reminder": "{count, plural, one {# Stunde vorher} other {# Stunden vorher}}",
         "cancellation": "Nach einer Stornierung",
         "waitlist_offer": "Wenn Sie einen Tisch anbieten",
         "change": "Wenn du Datum oder Uhrzeit einer bestätigten Reservierung änderst",

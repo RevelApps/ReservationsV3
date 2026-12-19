@@ -1418,10 +1418,13 @@ export function ReservationEditor({ reservation, defaults, floor, onClose, onCre
       <div className="edsec">
         <h3>{t('res.guestTab.contact')}</h3>
         <p className="sub">{t('res.editor.section.guestSub')}</p>
-        {reminder.data ? (
+        {reminder.data && r ? (
           <p className="t-sm ink2" data-reminder={reminder.data.planned ? 'yes' : 'no'}>
             {reminder.data.planned
-              ? t(reminder.data.sms ? 'res.reminder.plannedSms' : 'res.reminder.planned')
+              ? t(reminder.data.sms ? 'res.reminder.plannedSms' : 'res.reminder.planned', {
+                  // ZC item 4: the stored moment's lead, not an assumed 24 hours.
+                  count: reminderLeadHours(r.startAt, reminder.data.dueAt ?? r.startAt),
+                })
               : !reminder.data.enabled
                 ? t('res.reminder.off')
                 : t('res.reminder.none', { count: reminder.data.daysAhead, min: reminder.data.minDays })}
@@ -1875,4 +1878,9 @@ function History({
       )}
     </div>
   );
+}
+
+/** ZC item 4: how many hours before arrival the planned reminder goes, from its stored moment. */
+export function reminderLeadHours(startAt: string, dueAt: string): number {
+  return Math.round((Date.parse(startAt) - Date.parse(dueAt)) / 3_600_000);
 }

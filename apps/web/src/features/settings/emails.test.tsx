@@ -177,6 +177,42 @@ describe('messages to guests', () => {
     renderApp(`/l/${LOC_A}/settings/emails`);
     fireEvent.click(await screen.findByRole('button', { name: /^Herinnering$/ }));
     expect(await screen.findByRole('button', { name: '2 dagen' })).toBeDisabled();
+    // ZC item 4: nor its lead in hours.
+    expect(screen.getByRole('button', { name: '4 uur' })).toBeDisabled();
+  });
+
+  it('ZC item 4: the list and the editor name the location’s reminder lead, never a fixed 24 hours', async () => {
+    setup({ [`GET ${BASE}/settings`]: () => ok(settings({ reminderHours: 4 })) });
+    renderApp(`/l/${LOC_A}/settings/emails`);
+    const row = (await screen.findByRole('button', { name: /^Herinnering$/ })).closest('tr')!;
+    expect(row.textContent).toContain('4 uur van tevoren');
+    fireEvent.click(within(row).getByRole('button', { name: /^Herinnering$/ }));
+    expect(await screen.findByRole('group', { name: 'Hoe lang vooraf' })).toBeInTheDocument();
+    // The list row, the editor's heading line and its moment line.
+    expect(screen.getAllByText(/^4 uur van tevoren/).length).toBeGreaterThanOrEqual(3);
+    expect(document.body.textContent).not.toContain('24 uur van tevoren');
+  });
+
+  it('ZC item 4: a lead set outside the four buttons (6 hours, through the API) still shows, pressed', async () => {
+    setup({ [`GET ${BASE}/settings`]: () => ok(settings({ reminderHours: 6 })) });
+    renderApp(`/l/${LOC_A}/settings/emails`);
+    fireEvent.click(await screen.findByRole('button', { name: /^Herinnering$/ }));
+    const group = await screen.findByRole('group', { name: 'Hoe lang vooraf' });
+    const pressed = within(group)
+      .getAllByRole('button')
+      .filter((b) => b.getAttribute('aria-pressed') === 'true');
+    expect(pressed.map((b) => b.textContent)).toEqual(['6 uur']);
+  });
+
+  it('ZC item 4: choosing 4 hours saves the lead with the version', async () => {
+    const api = setup({ [`PUT ${BASE}/settings`]: (body) => ok({ ...settings(), ...(body as object), version: 4 }) });
+    renderApp(`/l/${LOC_A}/settings/emails`);
+    fireEvent.click(await screen.findByRole('button', { name: /^Herinnering$/ }));
+    expect(await screen.findByRole('button', { name: '24 uur' })).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(screen.getByRole('button', { name: '4 uur' }));
+    await waitFor(() => expect(api.count(`PUT ${BASE}/settings`)).toBe(1));
+    expect(api.calls.find((c) => c.key === `PUT ${BASE}/settings`)!.body).toMatchObject({ version: 3, reminderHours: 4 });
+    await waitFor(() => expect(screen.getByRole('button', { name: '4 uur' })).toHaveAttribute('aria-pressed', 'true'));
   });
 
   it('shows own templates and the no-show e-mail as not available, never as working', async () => {

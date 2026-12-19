@@ -816,8 +816,8 @@
       "openProfile": "Open guest profile"
     },
     "reminder": {
-      "planned": "Reminder: 24 hours ahead by e-mail.",
-      "plannedSms": "Reminder: 24 hours ahead by e-mail and text message.",
+      "planned": "Reminder: {count, plural, one {# hour} other {# hours}} ahead by e-mail.",
+      "plannedSms": "Reminder: {count, plural, one {# hour} other {# hours}} ahead by e-mail and text message.",
       "off": "No reminder: reminders are off for this location.",
       "none": "{count, plural, one {No reminder: booked # day ahead, the threshold is {min}.} other {No reminder: booked # days ahead, the threshold is {min}.}}"
     }
@@ -1839,7 +1839,7 @@
       "confirm": "1. Confirmation",
       "confirmSub": "An e-mail always goes out: for every reservation, and for a request one on receipt and one on confirmation.",
       "reminder": "2. Reminder",
-      "reminderSub": "24 hours before arrival, only for guests who book far enough ahead.",
+      "reminderSub": "The hours before arrival that you set (24 by default), only for guests who book far enough ahead.",
       "reminderEnabled": {
         "title": "Reminder e-mail",
         "hint": "If the arrival changes, the reminder moves with it; a cancellation drops it."
@@ -1931,11 +1931,12 @@
         "review_request": "Thanks & review",
         "staff_reply": "Reply from staff"
       },
+      "whenReminderHq": "Before arrival, at each location’s own lead",
       "when": {
         "confirmation": "Right after booking",
         "request_received": "Right after a request",
         "request_confirmed": "When you confirm a request",
-        "reminder": "24 hours before",
+        "reminder": "{count, plural, one {# hour before} other {# hours before}}",
         "cancellation": "After a cancellation",
         "waitlist_offer": "When you offer a table",
         "change": "When you change the date or time of a confirmed reservation",

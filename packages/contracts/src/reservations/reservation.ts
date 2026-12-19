@@ -246,7 +246,10 @@ export type ResendConfirmationRequest = z.infer<typeof ResendConfirmationRequest
  * editor (prototype `herinneringVoor`). `planned`: a reminder is in the
  * message log (queued or sent); `sms`: also as a text. `daysAhead`: business
  * date minus the local date it was booked; `minDays`: the location's
- * threshold; `enabled`: the location sends reminders at all.
+ * threshold; `enabled`: the location sends reminders at all. `dueAt` (ZC
+ * item 4): the stored moment of the planned or sent e-mail reminder, null when
+ * none; the lead is the location's and a planned reminder keeps its moment
+ * when the setting changes, so the screen never assumes 24 hours.
  */
 export const ReservationReminder = z.strictObject({
   planned: z.boolean(),
@@ -254,6 +257,7 @@ export const ReservationReminder = z.strictObject({
   daysAhead: z.int(),
   minDays: z.int().min(0),
   enabled: z.boolean(),
+  dueAt: Instant.nullable(),
 });
 export type ReservationReminder = z.infer<typeof ReservationReminder>;
 

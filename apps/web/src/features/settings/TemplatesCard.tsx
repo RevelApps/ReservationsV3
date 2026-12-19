@@ -88,7 +88,10 @@ export function TemplatesCard({
                 onClick={() => setKey(k)}
               >
                 <b>{t(`settings.templates.key.${k}`)}</b>
-                <span className="ink3 t-sm">{t(`settings.templates.when.${k}`)}</span>
+                <span className="ink3 t-sm">
+                  {/* ZC item 4: HQ has no lead of its own; each location sets its own. */}
+                  {k === 'reminder' ? t('settings.templates.whenReminderHq') : t(`settings.templates.when.${k}`)}
+                </span>
                 {own.length ? (
                   <span className="pill vio">
                     {t(`settings.templates.source.${level === 'location' ? 'location' : 'organisation'}`)} ·{' '}

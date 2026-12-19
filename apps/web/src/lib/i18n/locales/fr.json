@@ -816,8 +816,8 @@
       "openProfile": "Ouvrir le profil client"
     },
     "reminder": {
-      "planned": "Rappel : 24 heures avant par e-mail.",
-      "plannedSms": "Rappel : 24 heures avant par e-mail et SMS.",
+      "planned": "Rappel : {count, plural, one {# heure} other {# heures}} avant par e-mail.",
+      "plannedSms": "Rappel : {count, plural, one {# heure} other {# heures}} avant par e-mail et SMS.",
       "off": "Pas de rappel : les rappels sont désactivés pour ce site.",
       "none": "{count, plural, one {Pas de rappel : réservé # jour à l’avance, le seuil est {min}.} other {Pas de rappel : réservé # jours à l’avance, le seuil est {min}.}}"
     }
@@ -1839,7 +1839,7 @@
       "confirm": "1. Confirmation",
       "confirmSub": "Un e-mail part toujours : pour chaque réservation et, pour une demande, un à la réception et un à la confirmation.",
       "reminder": "2. Rappel",
-      "reminderSub": "24 heures avant l'arrivée, uniquement pour les clients qui réservent suffisamment à l'avance.",
+      "reminderSub": "Autant d'heures avant l'arrivée que vous le réglez (24 par défaut), uniquement pour les clients qui réservent suffisamment à l'avance.",
       "reminderEnabled": {
         "title": "E-mail de rappel",
         "hint": "Si l'arrivée change, le rappel suit ; une annulation le supprime."
@@ -1931,11 +1931,12 @@
         "review_request": "Merci & avis",
         "staff_reply": "Réponse d’un membre de l’équipe"
       },
+      "whenReminderHq": "Avant l’arrivée, selon le délai de chaque établissement",
       "when": {
         "confirmation": "Juste après la réservation",
         "request_received": "Juste après une demande",
         "request_confirmed": "Lorsque vous confirmez une demande",
-        "reminder": "24 heures avant",
+        "reminder": "{count, plural, one {# heure avant} other {# heures avant}}",
         "cancellation": "Après une annulation",
         "waitlist_offer": "Lorsque vous proposez une table",
         "change": "Quand vous modifiez la date ou l'heure d'une réservation confirmée",

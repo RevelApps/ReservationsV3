@@ -816,8 +816,8 @@
       "openProfile": "Open gastprofiel"
     },
     "reminder": {
-      "planned": "Herinnering: 24 uur vooraf per e-mail.",
-      "plannedSms": "Herinnering: 24 uur vooraf per e-mail en sms.",
+      "planned": "Herinnering: {count, plural, one {# uur} other {# uur}} vooraf per e-mail.",
+      "plannedSms": "Herinnering: {count, plural, one {# uur} other {# uur}} vooraf per e-mail en sms.",
       "off": "Geen herinnering: herinneringen staan uit voor deze locatie.",
       "none": "{count, plural, one {Geen herinnering: # dag vooruit geboekt, de drempel is {min}.} other {Geen herinnering: # dagen vooruit geboekt, de drempel is {min}.}}"
     }
@@ -1839,7 +1839,7 @@
       "confirm": "1. Bevestiging",
       "confirmSub": "Een e-mail gaat altijd: bij elke reservering, en bij een aanvraag één bij ontvangst en één bij bevestiging.",
       "reminder": "2. Herinnering",
-      "reminderSub": "24 uur voor aankomst, alleen voor wie ver genoeg vooruit boekt.",
+      "reminderSub": "Zoveel uur voor aankomst als je instelt (standaard 24), alleen voor wie ver genoeg vooruit boekt.",
       "reminderEnabled": {
         "title": "Herinneringsmail",
         "hint": "Verandert de aankomst, dan schuift de herinnering mee; bij annuleren vervalt hij."
@@ -1931,11 +1931,12 @@
         "review_request": "Bedankt & review",
         "staff_reply": "Antwoord van een medewerker"
       },
+      "whenReminderHq": "Voor aankomst, zoveel uur als elke locatie instelt",
       "when": {
         "confirmation": "Direct na de boeking",
         "request_received": "Direct na een aanvraag",
         "request_confirmed": "Als je een aanvraag bevestigt",
-        "reminder": "24 uur van tevoren",
+        "reminder": "{count, plural, one {# uur van tevoren} other {# uur van tevoren}}",
         "cancellation": "Na annuleren",
         "waitlist_offer": "Als je een tafel aanbiedt",
         "change": "Als je de datum of tijd van een bevestigde reservering wijzigt",

@@ -223,11 +223,19 @@ describe('the reservation editor as in the prototype', () => {
     let planned = true;
     setup([r], {
       [`GET ${BASE}/reservations/${r.id}/reminder`]: () =>
-        ok({ planned, sms: false, daysAhead: planned ? 5 : 1, minDays: 2, enabled: true }),
+        ok({
+          planned,
+          sms: false,
+          daysAhead: planned ? 5 : 1,
+          minDays: 2,
+          enabled: true,
+          // ZC item 4: the stored moment, here 48 hours before arrival (not the default 24).
+          dueAt: planned ? new Date(Date.parse(r.startAt) - 48 * 3_600_000).toISOString() : null,
+        }),
     });
     const first = renderApp(page(`&r=${r.id}`));
     fireEvent.click(await screen.findByRole('tab', { name: 'Gast' }));
-    expect(await screen.findByText('Herinnering: 24 uur vooraf per e-mail.')).toBeInTheDocument();
+    expect(await screen.findByText('Herinnering: 48 uur vooraf per e-mail.')).toBeInTheDocument();
     first.unmount();
     planned = false;
     renderApp(page(`&r=${r.id}`));

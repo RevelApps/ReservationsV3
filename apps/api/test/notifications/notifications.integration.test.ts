@@ -6,6 +6,7 @@ import {
   NotificationTemplateKey,
   NotificationTemplateList,
   Reservation,
+  ReservationReminder,
   ReservationResult,
   WidgetDesignState,
 } from '@guestit/contracts';
@@ -895,4 +896,93 @@ describe('the designed confirmation e-mail (FEAT-022)', () => {
     expect((await send('get', r.path('/widget-design/email-preview?language=xx'))).status).toBe(422);
     expect((await other.admin.send('get', r.path('/widget-design/email-preview?language=nl'))).status).toBe(404);
   });
+});
+
+describe('the reminder lead in hours (ZC item 4)', () => {
+  const reminderOf = async (id: string) =>
+    ReservationReminder.parse((await send('get', r.path(`/reservations/${id}/reminder`))).body);
+  const remindersOf = async (id: string) =>
+    (await rowsOf(id)).filter((n) => n.template === 'reminder').map((n) => [n.status, n.due_at.toISOString()]);
+
+  it('is a location setting: 24 by default, 1 to 168, left out = unchanged, and per location', async () => {
+    expect((await settings()).reminderHours).toBe(24);
+    expect((await putSettings({ reminderHours: 4 })).reminderHours).toBe(4);
+    try {
+      const { locationId: _l, inherited, reminderHours: _h, ...local } = await settings();
+      const overrides = Object.fromEntries(
+        Object.entries(inherited).map(([key, v]) => [key, v.source === 'location' ? v.value : null]),
+      );
+      for (const bad of [0, 169, 2.5]) {
+        const refused = await send('put', r.path('/settings'), { ...local, overrides, reminderHours: bad });
+        expect(refused.status, `reminderHours ${bad}`).toBe(422);
+      }
+      // Left out of an update: unchanged.
+      const kept = await send('put', r.path('/settings'), { ...local, overrides });
+      expect(kept.status, JSON.stringify(kept.body)).toBe(200);
+      expect(LocationSettings.parse(kept.body).reminderHours).toBe(4);
+      expect((await settings()).reminderHours).toBe(4);
+      // The other restaurant keeps its own lead.
+      const elsewhere = LocationSettings.parse((await other.admin.send('get', other.path('/settings'))).body);
+      expect(elsewhere.reminderHours).toBe(24);
+    } finally {
+      await putSettings({ reminderHours: 24 });
+    }
+  });
+
+  it('plans at the location’s lead and shows staff that stored moment; a planned reminder keeps it when the lead changes; the sweep sends both', async () => {
+    const to4 = address();
+    const to48 = address();
+    await putSettings({ reminderHours: 4 });
+    try {
+      // 20 October 19:00 in Amsterdam is 17:00Z; 4 hours before is 13:00Z.
+      const four = await book({ date: '2026-10-20', guest: { name: 'Vier Uur', email: to4 }, language: 'nl' });
+      expect(await remindersOf(four.id)).toEqual([['queued', '2026-10-20T13:00:00.000Z']]);
+      expect(await reminderOf(four.id)).toMatchObject({ planned: true, dueAt: '2026-10-20T13:00:00.000Z' });
+
+      // Another restaurant (another tenant) still plans at its own 24 hours.
+      const elsewhere = await other.admin.send(
+        'post',
+        other.path('/reservations'),
+        {
+          date: '2026-10-20',
+          time: '19:00',
+          partySize: 2,
+          channel: 'counter',
+          seat: { type: 'zone', id: other.kamer.id },
+          guest: { name: 'Ander Huis', email: address() },
+        },
+        { headers: idempotency() },
+      );
+      expect(elsewhere.status, JSON.stringify(elsewhere.body)).toBe(201);
+      expect(await remindersOf(ReservationResult.parse(elsewhere.body).reservation.id)).toEqual([
+        ['queued', '2026-10-19T17:00:00.000Z'],
+      ]);
+
+      // The lead changes to 48: the planned reminder keeps its moment, and staff see that moment.
+      await putSettings({ reminderHours: 48 });
+      expect(await remindersOf(four.id)).toEqual([['queued', '2026-10-20T13:00:00.000Z']]);
+      expect((await reminderOf(four.id)).dueAt).toBe('2026-10-20T13:00:00.000Z');
+      // A new booking gets the new lead: 21 October 19:00 local, 48 hours before.
+      const fortyEight = await book({ date: '2026-10-21', guest: { name: 'Twee Dagen', email: to48 }, language: 'nl' });
+      expect(await remindersOf(fortyEight.id)).toEqual([['queued', '2026-10-19T17:00:00.000Z']]);
+      expect((await reminderOf(fortyEight.id)).dueAt).toBe('2026-10-19T17:00:00.000Z');
+      await eventually(() => {
+        expect(mailsTo(to4)).toHaveLength(1);
+        expect(mailsTo(to48)).toHaveLength(1);
+      });
+
+      // Both are current for the sender (due before arrival, within 168 hours) and go out.
+      setClock(new Date('2026-10-20T13:00:30.000Z'));
+      await worker.boss.send('notification.dispatch', { payload: {} });
+      await eventually(() => {
+        expect(mailsTo(to4)).toHaveLength(2);
+        expect(mailsTo(to48)).toHaveLength(2);
+      });
+      expect(mailsTo(to4)[1]!.subject).toBe('Herinnering: je reservering op dinsdag 20 oktober om 19:00');
+      expect(mailsTo(to48)[1]!.subject).toBe('Herinnering: je reservering op woensdag 21 oktober om 19:00');
+    } finally {
+      setClock(START);
+      await putSettings({ reminderHours: 24 });
+    }
+  }, 40_000);
 });
