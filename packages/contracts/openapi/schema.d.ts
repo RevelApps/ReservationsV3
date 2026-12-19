@@ -6239,6 +6239,7 @@ export interface components {
             /** Format: date-time */
             updatedAt: string;
             archivedAt: string | null;
+            onlineClosedTimes?: string[];
         };
         ServiceList: {
             items: {
@@ -6297,6 +6298,7 @@ export interface components {
                 /** Format: date-time */
                 updatedAt: string;
                 archivedAt: string | null;
+                onlineClosedTimes?: string[];
             }[];
         };
         CreateServiceRequest: {
@@ -6343,6 +6345,7 @@ export interface components {
             };
             sortOrder?: number;
             active?: boolean;
+            onlineClosedTimes?: string[];
         };
         UpdateServiceRequest: {
             weekday: number;
@@ -6388,6 +6391,7 @@ export interface components {
             };
             sortOrder?: number;
             active: boolean;
+            onlineClosedTimes?: string[];
             archived: boolean;
             version: number;
         };

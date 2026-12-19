@@ -1945,6 +1945,10 @@ export interface Service {
   id: Generated<string>;
   location_id: string;
   name: string;
+  /**
+   * ZC item 14: arrival times (HH:MM, wall clock) the online channel does not offer in this service, every week. Empty = none.
+   */
+  online_closed_times: Generated<string[]>;
   organisation_id: string;
   sort_order: Generated<number>;
   start_time: string;
