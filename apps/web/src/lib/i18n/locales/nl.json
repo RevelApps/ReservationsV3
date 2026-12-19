@@ -5673,7 +5673,9 @@
       "resent": "Bevestiging opnieuw verstuurd",
       "agreementAdded": "Afspraak toegevoegd",
       "agreementUsed": "Afspraak gebruikt",
-      "agreementRemoved": "Afspraak verwijderd"
+      "agreementRemoved": "Afspraak verwijderd",
+      "optionSet": "Onder optie gezet",
+      "optionCleared": "Optie opgeheven"
     },
     "via": "via {source}",
     "changed": "{field} gewijzigd",
@@ -5700,7 +5702,8 @@
       "channel": "kanaal",
       "deposit": "aanbetaling",
       "locked": "vastgezet",
-      "override": "grens"
+      "override": "grens",
+      "option": "optie"
     },
     "channel": {
       "online": "online",

@@ -5673,7 +5673,9 @@
       "resent": "Confirmation sent again",
       "agreementAdded": "Agreement added",
       "agreementUsed": "Agreement used",
-      "agreementRemoved": "Agreement removed"
+      "agreementRemoved": "Agreement removed",
+      "optionSet": "Put under option",
+      "optionCleared": "Option lifted"
     },
     "via": "via {source}",
     "changed": "{field} changed",
@@ -5700,7 +5702,8 @@
       "channel": "channel",
       "deposit": "deposit",
       "locked": "lock",
-      "override": "limit"
+      "override": "limit",
+      "option": "option"
     },
     "channel": {
       "online": "online",

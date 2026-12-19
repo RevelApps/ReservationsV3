@@ -67,6 +67,31 @@ describe('changes', () => {
     expect(changesOf('reservation.experience_kept', null, { experienceId: 'x' }, lookups, 'UTC')).toEqual([]);
   });
 
+  it('an option reads its deadline on the local wall clock, and whether it was set or lifted (ZC item 2)', () => {
+    expect(kindsOf('reservation.option_set', null)).toEqual(['status']);
+    expect(kindsOf('reservation.option_cleared', null)).toEqual(['status']);
+    expect(
+      changesOf(
+        'reservation.option_set',
+        { optionUntil: null },
+        { optionUntil: '2026-09-22T12:00:00.000Z' },
+        lookups,
+        'Europe/Amsterdam',
+      ),
+    ).toEqual([{ field: 'option', from: null, to: '2026-09-22 14:00' }]);
+    expect(
+      changesOf(
+        'reservation.option_cleared',
+        { optionUntil: '2026-09-22T12:00:00.000Z' },
+        { optionUntil: null },
+        lookups,
+        'Europe/Amsterdam',
+      ),
+    ).toEqual([{ field: 'option', from: '2026-09-22 14:00', to: null }]);
+    // A move that brought the option back to the arrival: part of the same update entry.
+    expect(kindsOf('reservation.update', { startAt: 'x', optionUntil: 'y' })).toEqual(['time', 'status']);
+  });
+
   it('collects every id of a page for one lookup per table', () => {
     const ids = idsOf([{ before: { seatId: 't4' }, after: { seatId: 't7', reservationTypeId: 'ty' } }]);
     expect([...ids.seats]).toEqual(['t4', 't7']);

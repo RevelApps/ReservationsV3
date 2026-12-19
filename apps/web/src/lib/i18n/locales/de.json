@@ -5673,7 +5673,9 @@
       "resent": "Bestätigung erneut gesendet",
       "agreementAdded": "Vereinbarung hinzugefügt",
       "agreementUsed": "Vereinbarung eingelöst",
-      "agreementRemoved": "Vereinbarung entfernt"
+      "agreementRemoved": "Vereinbarung entfernt",
+      "optionSet": "Unter Option gesetzt",
+      "optionCleared": "Option aufgehoben"
     },
     "via": "über {source}",
     "changed": "{field} geändert",
@@ -5700,7 +5702,8 @@
       "channel": "Kanal",
       "deposit": "Anzahlung",
       "locked": "Fixierung",
-      "override": "Grenze"
+      "override": "Grenze",
+      "option": "Option"
     },
     "channel": {
       "online": "online",

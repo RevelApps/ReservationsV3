@@ -5673,7 +5673,9 @@
       "resent": "Confirmation renvoyée",
       "agreementAdded": "Accord ajouté",
       "agreementUsed": "Accord utilisé",
-      "agreementRemoved": "Accord supprimé"
+      "agreementRemoved": "Accord supprimé",
+      "optionSet": "Mise sous option",
+      "optionCleared": "Option levée"
     },
     "via": "via {source}",
     "changed": "{field} modifié(e)",
@@ -5700,7 +5702,8 @@
       "channel": "canal",
       "deposit": "acompte",
       "locked": "verrouillage",
-      "override": "limite"
+      "override": "limite",
+      "option": "option"
     },
     "channel": {
       "online": "en ligne",
