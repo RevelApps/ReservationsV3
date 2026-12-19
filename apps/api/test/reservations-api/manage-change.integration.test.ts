@@ -247,3 +247,41 @@ describe('the links of earlier messages follow the new planned end', () => {
     expect(rows.map((row) => new Date(row.expires_at).toISOString())).toEqual([end]);
   });
 });
+
+describe('a change window of its own (ZC item 3)', () => {
+  const changeHours = (hours: number | null) =>
+    owner.query(
+      `INSERT INTO location_reservation_settings (organisation_id, location_id, change_hours) VALUES ($1, $2, $3)
+       ON CONFLICT (location_id) DO UPDATE SET change_hours = EXCLUDED.change_hours`,
+      [r.scope.organisationId, r.scope.locationId, hours],
+    );
+
+  it('changing online until 1 hour before while cancelling closes at 24; the settings answer shows it', async () => {
+    const booked = await book({ date: '2026-10-01', time: '19:00', partySize: 2, email: 'wijzig-laat@test.nl' });
+    const token = tokenOf(booked.manageUrl);
+    await changeHours(1);
+    try {
+      const settings = (await r.admin.send('get', r.path('/settings'))).body as { changeHours?: number | null };
+      expect(settings.changeHours).toBe(1);
+      // 19:00 CEST = 17:00 UTC; 90 minutes before: past the cancellation window, inside the change window.
+      clock.advance(new Date('2026-10-01T15:30:00.000Z').getTime() - clock.now().getTime());
+      expect(await view(token)).toMatchObject({
+        canCancel: false,
+        canChange: true,
+        changeUntil: '2026-10-01T16:00:00.000Z',
+      });
+      const moved = await change(token, { date: '2026-10-01', time: '20:00', partySize: 2 });
+      expect(moved.status, JSON.stringify(moved.body)).toBe(200);
+      expect(ManageView.parse(moved.body)).toMatchObject({ changeUntil: '2026-10-01T17:00:00.000Z' });
+      // One minute past the new window: closed, with the code clients already know.
+      clock.advance(new Date('2026-10-01T17:01:00.000Z').getTime() - clock.now().getTime());
+      expect((await view(token)).canChange).toBe(false);
+      const late = await change(token, { date: '2026-10-01', time: '20:30', partySize: 2 });
+      expect(late.status).toBe(409);
+      expect(err(late).code).toBe('CANCEL_WINDOW_CLOSED');
+      expect(await staffGet(booked.id)).toMatchObject({ time: '20:00' });
+    } finally {
+      await changeHours(null);
+    }
+  });
+});

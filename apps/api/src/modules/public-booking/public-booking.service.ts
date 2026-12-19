@@ -476,7 +476,8 @@ export class PublicBookingService extends ScopedRepository implements OnModuleIn
     if (closed) throw publicBookingClosed();
     const current = await this.manageView(scope);
     if (!current.canChange) {
-      if (this.clock.now().getTime() > new Date(current.cancelUntil).getTime()) {
+      // ZC item 3: the change window may differ from the cancellation window; the code stays the same for clients.
+      if (this.clock.now().getTime() > new Date(current.changeUntil ?? current.cancelUntil).getTime()) {
         throw ApiError.conflict(
           'CANCEL_WINDOW_CLOSED',
           'The reservation can no longer be changed online; please contact the restaurant.',
@@ -521,7 +522,11 @@ export class PublicBookingService extends ScopedRepository implements OnModuleIn
       .where('id', '=', scope.locationId)
       .executeTakeFirstOrThrow();
     const settings = await loadReservationSettings(trx, scope.locationId);
-    const { cancelUntil, inWindow, canCancel, lateCancel } = cancelEligibility(reservation, settings, this.clock.now());
+    const { cancelUntil, canCancel, lateCancel, changeUntil, changeInWindow } = cancelEligibility(
+      reservation,
+      settings,
+      this.clock.now(),
+    );
     return {
       reservation: {
         date: reservation.date,
@@ -540,7 +545,9 @@ export class PublicBookingService extends ScopedRepository implements OnModuleIn
       cancelUntil: cancelUntil.toISOString(),
       canCancel,
       lateCancel,
-      canChange: guestMayChange(reservation) && inWindow,
+      // ZC item 3: changing online has its own window (changeHours; null = the cancellation window).
+      canChange: guestMayChange(reservation) && changeInWindow,
+      changeUntil: changeUntil.toISOString(),
       maxPartySize: settings.onlineMaxParty,
     };
   }
@@ -718,9 +725,16 @@ function publicBookingClosed(): ApiError {
  */
 export function cancelEligibility(
   reservation: Pick<Reservation, 'startAt' | 'bookingStatus' | 'visitStatus'>,
-  settings: Pick<ReservationSettings, 'cancelHours' | 'lateCancelOnline'>,
+  settings: Pick<ReservationSettings, 'cancelHours' | 'lateCancelOnline' | 'changeHours'>,
   now: Date,
-): { cancelUntil: Date; inWindow: boolean; canCancel: boolean; lateCancel: boolean } {
+): {
+  cancelUntil: Date;
+  inWindow: boolean;
+  canCancel: boolean;
+  lateCancel: boolean;
+  changeUntil: Date;
+  changeInWindow: boolean;
+} {
   const start = new Date(reservation.startAt).getTime();
   const cancelUntil = new Date(start - settings.cancelHours * HOUR);
   const live =
@@ -728,5 +742,8 @@ export function cancelEligibility(
     reservation.visitStatus === 'expected';
   const inWindow = now.getTime() <= cancelUntil.getTime();
   const lateCancel = live && !inWindow && settings.lateCancelOnline && now.getTime() < start;
-  return { cancelUntil, inWindow, canCancel: (live && inWindow) || lateCancel, lateCancel };
+  // ZC item 3: the guest's online change has a window of its own; null = the cancellation window.
+  const changeUntil = new Date(start - (settings.changeHours ?? settings.cancelHours) * HOUR);
+  const changeInWindow = now.getTime() <= changeUntil.getTime();
+  return { cancelUntil, inWindow, canCancel: (live && inWindow) || lateCancel, lateCancel, changeUntil, changeInWindow };
 }

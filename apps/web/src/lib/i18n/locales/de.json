@@ -3639,7 +3639,10 @@
       "providerBody": "Noch nicht verknüpfbar: In dieser Version werden Beträge angezeigt, nie abgebucht.",
       "effect": "Wirkung auf die Buchungsseite",
       "lateCancel": "Stornieren nach der Frist erlauben",
-      "lateCancelHint": "Gäste können auch nach der Frist noch online stornieren. Eine solche Stornierung wird als Zu spät storniert markiert; es wird nichts berechnet."
+      "lateCancelHint": "Gäste können auch nach der Frist noch online stornieren. Eine solche Stornierung wird als Zu spät storniert markiert; es wird nichts berechnet.",
+      "changeHours": "Online ändern bis",
+      "changeHoursHint": "Standardmäßig kann der Gast ändern, solange die kostenlose Stornierung möglich ist. Mit einer eigenen Frist kann das Ändern länger (zum Beispiel bis 1 Stunde vorher) oder kürzer möglich sein.",
+      "changeHoursOwn": "Eigene Frist für Änderungen"
     },
     "general2": {
       "title": "Allgemein",

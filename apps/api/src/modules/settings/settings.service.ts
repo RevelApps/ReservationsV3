@@ -161,6 +161,8 @@ export class SettingsService extends ScopedRepository {
         review_link: body.reviewLink === undefined ? undefined : body.reviewLink || null,
         // ZC item 1: left out = unchanged.
         late_cancel_online: body.lateCancelOnline,
+        // ZC item 3: left out = unchanged; null = the same as the cancellation window.
+        change_hours: body.changeHours,
       };
       if (current) {
         await trx
@@ -309,6 +311,8 @@ export async function loadLocationSettings(
     reviewLink: local?.review_link ?? null,
     // ZC item 1.
     lateCancelOnline: effective.lateCancelOnline,
+    // ZC item 3.
+    changeHours: effective.changeHours,
     version: local?.version ?? 0,
   };
 }

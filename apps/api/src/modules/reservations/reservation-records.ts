@@ -301,6 +301,8 @@ export interface ReservationSettings {
   cancelHours: number;
   /** ZC item 1: guests may still cancel online after cancelHours; the cancellation is marked late. */
   lateCancelOnline: boolean;
+  /** ZC item 3: guests change online up to this many hours before arrival; null = the same as cancelHours. */
+  changeHours: number | null;
   /** The waitlist (block B17; DR-68): on or off, the quoted wait (null = not mentioned), minutes to answer an offer. */
   waitlistEnabled: boolean;
   waitlistQuotedMinutes: number | null;
@@ -326,6 +328,7 @@ export const DEFAULT_RESERVATION_SETTINGS: ReservationSettings = {
   horizonDays: 90,
   cancelHours: 24,
   lateCancelOnline: false,
+  changeHours: null,
   waitlistEnabled: true,
   waitlistQuotedMinutes: null,
   waitlistAnswerMinutes: 15,
@@ -357,6 +360,7 @@ export async function loadReservationSettings(trx: Transaction<DB>, locationId: 
       's.horizon_days',
       's.cancel_hours',
       's.late_cancel_online',
+      's.change_hours',
       's.waitlist_enabled',
       's.waitlist_quoted_minutes',
       's.waitlist_answer_minutes',
@@ -390,6 +394,7 @@ export async function loadReservationSettings(trx: Transaction<DB>, locationId: 
     horizonDays: resolve(row?.horizon_days, row?.hq_horizon_days ?? hq.horizonDays).value,
     cancelHours: resolve(row?.cancel_hours, row?.hq_cancel_hours ?? hq.cancelHours).value,
     lateCancelOnline: row?.late_cancel_online ?? d.lateCancelOnline,
+    changeHours: row?.change_hours ?? null,
     waitlistEnabled: row?.waitlist_enabled ?? d.waitlistEnabled,
     waitlistQuotedMinutes: row?.waitlist_quoted_minutes ?? null,
     waitlistAnswerMinutes: row?.waitlist_answer_minutes ?? d.waitlistAnswerMinutes,

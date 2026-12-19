@@ -3639,7 +3639,10 @@
       "providerBody": "Cannot be linked yet: in this version amounts are shown, never charged.",
       "effect": "Effect on the booking page",
       "lateCancel": "Allow cancelling after the deadline",
-      "lateCancelHint": "Guests can still cancel online after the deadline. Such a cancellation is labelled Cancelled late; nothing is charged."
+      "lateCancelHint": "Guests can still cancel online after the deadline. Such a cancellation is labelled Cancelled late; nothing is charged.",
+      "changeHours": "Change online until",
+      "changeHoursHint": "By default the guest can change while free cancellation is possible. With its own window, changing can last longer (for example until 1 hour before) or shorter.",
+      "changeHoursOwn": "Own window for changes"
     },
     "general2": {
       "title": "General",
