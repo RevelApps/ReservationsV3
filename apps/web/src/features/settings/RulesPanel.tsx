@@ -311,7 +311,7 @@ export function RulesPanel({ readOnly }: { readOnly: boolean }) {
           <Row title={t('settings.rules2.lateCancel')} hint={t('settings.rules2.lateCancelHint')}>
             <Switch
               label={t('settings.rules2.lateCancel')}
-              checked={s.lateCancelOnline}
+              checked={s.lateCancelOnline ?? false}
               disabled={readOnly}
               onChange={(v) => void loc.store(() => ({ lateCancelOnline: v }))}
             />

@@ -146,7 +146,8 @@ export const LocationSettings = z.object({
   }),
   ...LocalFields,
   ...MessageFields,
-  ...LateCancelFields,
+  // Optional in the answer for older fixtures and clients; the server always sends it.
+  lateCancelOnline: LateCancelFields.lateCancelOnline.optional(),
   version: Version,
 });
 export type LocationSettings = z.infer<typeof LocationSettings>;
