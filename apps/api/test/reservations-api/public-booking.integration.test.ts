@@ -43,7 +43,7 @@ let ips = 0;
 const freshIp = () => `198.51.100.${(ips += 1)}`;
 
 // The widget asks for a phone by default (block B22a; SET-003): every booking here gives one.
-const guest = (name: string, email: string) => ({ name, email, phone: '+31 6 1234 5678' });
+const guest = (name: string, email: string, phone = '+31 6 1234 5678') => ({ name, email, phone });
 
 function publicClient(ip = freshIp()) {
   const server = () => request(app.getHttpServer());
@@ -63,7 +63,15 @@ const err = (res: request.Response) => ErrorEnvelope.parse(res.body).error;
 
 async function reserve(
   client: ReturnType<typeof publicClient>,
-  fields: { date: string; time: string; partySize: number; email: string; holdId?: string; name?: string },
+  fields: {
+    date: string;
+    time: string;
+    partySize: number;
+    email: string;
+    holdId?: string;
+    name?: string;
+    phone?: string;
+  },
   headers?: Record<string, string>,
 ) {
   return client.post(
@@ -73,7 +81,7 @@ async function reserve(
       time: fields.time,
       partySize: fields.partySize,
       language: 'nl',
-      guest: guest(fields.name ?? 'Gast', fields.email),
+      guest: guest(fields.name ?? 'Gast', fields.email, fields.phone),
       ...(fields.holdId ? { holdId: fields.holdId } : {}),
     },
     headers,
@@ -471,12 +479,15 @@ describe('guest self-service — translation of e2e_annuleren (RES-013)', () => 
       expect(res.status, JSON.stringify(res.body)).toBe(200);
       expect((res.body as { lateCancelOnline: boolean }).lateCancelOnline).toBe(lateCancelOnline);
     };
-    const made = async (email: string, time: string) =>
+    // Own phone numbers: every other booking in this file shares one phone, so a new e-mail with that
+    // phone is not linked to a guest profile (ambiguous match) and there would be no counter to keep.
+    const made = async (email: string, time: string, phone: string) =>
       PublicReservationResult.parse(
-        (await reserve(publicClient(), { date: '2026-09-25', time, partySize: 2, email })).body,
+        (await reserve(publicClient(), { date: '2026-09-25', time, partySize: 2, email, phone })).body,
       ).reservation;
-    const late = await made('te-laat@test.nl', '20:00');
-    const begun = await made('begonnen@test.nl', '19:00');
+    const late = await made('te-laat@test.nl', '20:00', '+31 6 2000 0001');
+    const begun = await made('begonnen@test.nl', '19:00', '+31 6 2000 0002');
+    expect((await staffGet(late.id)).guestId).not.toBeNull();
     // One hour before the 20:00 arrival (18:00 UTC): the 24-hour deadline has passed.
     clock.advance(new Date('2026-09-25T17:00:00.000Z').getTime() - clock.now().getTime());
     // Off (the default): as before.
