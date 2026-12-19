@@ -221,7 +221,11 @@ export const SwapTablesRequest = z.strictObject({
 });
 export type SwapTablesRequest = z.infer<typeof SwapTablesRequest>;
 
-export const CancelReservationRequest = z.strictObject({ version: z.int().min(1).optional() });
+/** ZC item 1: `late` marks a staff cancellation as a late cancellation (reservation.cancel; audited). */
+export const CancelReservationRequest = z.strictObject({
+  version: z.int().min(1).optional(),
+  late: z.boolean().optional(),
+});
 export type CancelReservationRequest = z.infer<typeof CancelReservationRequest>;
 
 /**

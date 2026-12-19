@@ -496,9 +496,46 @@ describe('guest self-service — translation of e2e_annuleren (RES-013)', () => 
         [late.id],
       );
       expect(audit.rows.map((row) => row.after_json.late)).toEqual([true]);
-      // Restoring clears the mark.
+      // The guest's counter at this location (staff only) follows the mark.
+      const counter = async () => {
+        const guestId = (await staffGet(late.id)).guestId!;
+        const row = await owner.query<{ n: number }>(
+          'SELECT late_cancellations AS n FROM guest_location_data WHERE guest_id = $1 AND location_id = $2',
+          [guestId, r.scope.locationId],
+        );
+        return row.rows[0]?.n ?? 0;
+      };
+      expect(await counter()).toBe(1);
+      // Restoring clears the mark and lowers the counter.
       await r.reservations.restore(r.scope, late.id, { actorType: 'staff', actorId: r.adminId });
       expect(await staffGet(late.id)).toMatchObject({ bookingStatus: 'confirmed', cancelledLate: false });
+      expect(await counter()).toBe(0);
+      // Staff may mark their own cancellation as late (reservation.cancel; audited).
+      const restored = await staffGet(late.id);
+      const staffLate = await r.admin.send(
+        'post',
+        r.path(`/reservations/${late.id}/cancel`),
+        { version: restored.version, late: true },
+        { headers: idempotency() },
+      );
+      expect(staffLate.status, JSON.stringify(staffLate.body)).toBe(200);
+      expect(Reservation.parse(staffLate.body)).toMatchObject({ bookingStatus: 'cancelled', cancelledLate: true });
+      expect(await counter()).toBe(1);
+      const staffAudit = await owner.query<{ after_json: { late?: boolean } }>(
+        "SELECT after_json FROM audit_event WHERE entity_id = $1 AND action = 'reservation.cancel' AND actor_type = 'staff'",
+        [late.id],
+      );
+      expect(staffAudit.rows.map((row) => row.after_json.late)).toEqual([true]);
+      // The counter never goes below zero, even when it was corrected by hand in between.
+      await owner.query('UPDATE guest_location_data SET late_cancellations = 0 WHERE location_id = $1', [
+        r.scope.locationId,
+      ]);
+      await r.reservations.restore(r.scope, late.id, { actorType: 'staff', actorId: r.adminId });
+      expect(await counter()).toBe(0);
+      // The guest never sees the mark or the counter.
+      expect(JSON.stringify((await publicClient().get(`/manage/${tokenOf(late.manageUrl)}`)).body)).not.toMatch(
+        /cancelledLate|lateCancellations/,
+      );
     } finally {
       await allowLate(false);
     }

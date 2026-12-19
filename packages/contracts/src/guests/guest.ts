@@ -89,6 +89,8 @@ export const GuestLocationData = z.object({
   tags: z.array(z.string()),
   visits: z.int(),
   noShows: z.int(),
+  /** ZC item 1: late cancellations at this location. Staff only; optional for older clients. */
+  lateCancellations: z.int().min(0).optional(),
 });
 export type GuestLocationData = z.infer<typeof GuestLocationData>;
 

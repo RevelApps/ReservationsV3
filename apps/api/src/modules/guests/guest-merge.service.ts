@@ -160,6 +160,7 @@ export class GuestMergeService extends ScopedRepository {
               tags: [...new Set([...own.tags, ...other.tags])],
               visits: own.visits + other.visits,
               no_shows: own.no_shows + other.no_shows,
+              late_cancellations: own.late_cancellations + other.late_cancellations,
               version: eb('version', '+', 1),
             }))
             .where('organisation_id', '=', scope.organisationId)

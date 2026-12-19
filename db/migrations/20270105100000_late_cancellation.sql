@@ -32,7 +32,44 @@ CREATE TRIGGER reservation_clear_cancelled_late
   BEFORE UPDATE OF booking_status ON reservation
   FOR EACH ROW EXECUTE FUNCTION app_reservation_clear_cancelled_late();
 
+-- The guest's late cancellations per location, next to no_shows (staff only; never on a guest page).
+-- Kept by a trigger on the mark itself, so every path (guest, staff, restore, import) counts the same,
+-- and never below zero.
+ALTER TABLE guest_location_data
+  ADD COLUMN late_cancellations integer NOT NULL DEFAULT 0,
+  ADD CONSTRAINT guest_location_data_late_cancellations_check CHECK (late_cancellations >= 0);
+COMMENT ON COLUMN guest_location_data.late_cancellations IS
+  'How often this guest cancelled late at this location (ZC item 1). Staff only.';
+
+CREATE FUNCTION app_reservation_count_cancelled_late() RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = pg_catalog, pg_temp
+AS $$
+BEGIN
+  IF NEW.cancelled_late AND NEW.guest_id IS NOT NULL THEN
+    INSERT INTO public.guest_location_data (guest_id, organisation_id, location_id, late_cancellations)
+    VALUES (NEW.guest_id, NEW.organisation_id, NEW.location_id, 1)
+    ON CONFLICT (guest_id, location_id)
+      DO UPDATE SET late_cancellations = public.guest_location_data.late_cancellations + 1;
+  ELSIF NOT NEW.cancelled_late AND OLD.guest_id IS NOT NULL THEN
+    UPDATE public.guest_location_data
+       SET late_cancellations = GREATEST(late_cancellations - 1, 0)
+     WHERE guest_id = OLD.guest_id AND location_id = OLD.location_id;
+  END IF;
+  RETURN NULL;
+END
+$$;
+CREATE TRIGGER reservation_count_cancelled_late
+  AFTER UPDATE ON reservation
+  FOR EACH ROW WHEN (OLD.cancelled_late IS DISTINCT FROM NEW.cancelled_late)
+  EXECUTE FUNCTION app_reservation_count_cancelled_late();
+
 -- migrate:down
+DROP TRIGGER IF EXISTS reservation_count_cancelled_late ON reservation;
+DROP FUNCTION IF EXISTS app_reservation_count_cancelled_late();
+ALTER TABLE guest_location_data
+  DROP CONSTRAINT IF EXISTS guest_location_data_late_cancellations_check,
+  DROP COLUMN IF EXISTS late_cancellations;
 DROP TRIGGER IF EXISTS reservation_clear_cancelled_late ON reservation;
 DROP FUNCTION IF EXISTS app_reservation_clear_cancelled_late();
 ALTER TABLE reservation

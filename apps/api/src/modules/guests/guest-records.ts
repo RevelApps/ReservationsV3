@@ -97,7 +97,14 @@ export async function locationDataOf(
 }
 
 export function toLocationData(row: LocationDataRecord): GuestLocationData {
-  return { locationId: row.location_id, notes: row.notes, tags: row.tags, visits: row.visits, noShows: row.no_shows };
+  return {
+    locationId: row.location_id,
+    notes: row.notes,
+    tags: row.tags,
+    visits: row.visits,
+    noShows: row.no_shows,
+    lateCancellations: row.late_cancellations,
+  };
 }
 
 export function toSummary(row: GuestRecord, phoneShared: boolean): GuestSummary {

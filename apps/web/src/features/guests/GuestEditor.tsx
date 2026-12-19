@@ -266,6 +266,10 @@ function Profile({ guest, onClose }: { guest: Guest; onClose: () => void }) {
           ) : here && here.noShows > 0 ? (
             <span className="pill neg">{t('guests.editor.noShows', { count: here.noShows })}</span>
           ) : null}
+          {/* ZC item 1: late cancellations, staff only. */}
+          {here && (here.lateCancellations ?? 0) > 0 ? (
+            <span className="pill cau">{t('guests.editor.lateCancellations', { count: here.lateCancellations })}</span>
+          ) : null}
         </div>
       </div>
       <div className="pbody">

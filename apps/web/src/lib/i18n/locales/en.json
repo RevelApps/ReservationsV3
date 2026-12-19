@@ -5936,7 +5936,8 @@
       "bxNotGiven": "not given yet",
       "message": "Send message",
       "lastChanged": "Last changed — {at}",
-      "conflict": "Someone else changed this guest in the meantime; you now see the newest version."
+      "conflict": "Someone else changed this guest in the meantime; you now see the newest version.",
+      "lateCancellations": "{count}× cancelled late"
     },
     "delete": {
       "title": "Delete guest",

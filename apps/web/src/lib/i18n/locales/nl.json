@@ -5936,7 +5936,8 @@
       "bxNotGiven": "nog niet verstrekt",
       "message": "Bericht sturen",
       "lastChanged": "Laatst gewijzigd — {at}",
-      "conflict": "Iemand anders heeft deze gast intussen gewijzigd; je ziet nu de nieuwste versie."
+      "conflict": "Iemand anders heeft deze gast intussen gewijzigd; je ziet nu de nieuwste versie.",
+      "lateCancellations": "{count}× te laat geannuleerd"
     },
     "delete": {
       "title": "Gast verwijderen",

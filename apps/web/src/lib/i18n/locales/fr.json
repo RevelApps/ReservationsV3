@@ -5936,7 +5936,8 @@
       "bxNotGiven": "pas encore remis",
       "message": "Envoyer un message",
       "lastChanged": "Dernière modification — {at}",
-      "conflict": "Quelqu’un d’autre a modifié ce client entre-temps ; vous voyez la version la plus récente."
+      "conflict": "Quelqu’un d’autre a modifié ce client entre-temps ; vous voyez la version la plus récente.",
+      "lateCancellations": "{count}× annulé tardivement"
     },
     "delete": {
       "title": "Supprimer le client",

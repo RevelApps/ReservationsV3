@@ -5936,7 +5936,8 @@
       "bxNotGiven": "noch nicht ausgegeben",
       "message": "Nachricht senden",
       "lastChanged": "Zuletzt geändert — {at}",
-      "conflict": "Jemand anderes hat diesen Gast inzwischen geändert; Sie sehen jetzt die neueste Version."
+      "conflict": "Jemand anderes hat diesen Gast inzwischen geändert; Sie sehen jetzt die neueste Version.",
+      "lateCancellations": "{count}× zu spät storniert"
     },
     "delete": {
       "title": "Gast löschen",
