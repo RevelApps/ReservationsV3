@@ -2619,7 +2619,8 @@
           "table_not_found": "Table introuvable",
           "service_time_conflict": "En dehors des horaires d’ouverture",
           "dietary_skipped": "Données de régime ignorées",
-          "consent_date_unreadable": "Date du consentement illisible"
+          "consent_date_unreadable": "Date du consentement illisible",
+          "consent_other_contact": "Consentement sans e-mail propre"
         },
         "causeHelp": {
           "identity_conflict": "L’e-mail et le téléphone de ces lignes renvoient à différents clients existants, ou à un client avec d’autres coordonnées. Choisissez de quel client il s’agit : Guestit ne choisit jamais à votre place.",
@@ -2631,7 +2632,8 @@
           "table_not_found": "La table ou la zone n’existe pas dans cet établissement. La réservation est importée sans table.",
           "service_time_conflict": "L’heure se situe en dehors de tout service. Vérifiez-la avant l’import.",
           "dietary_skipped": "Ces lignes contiennent des données d’allergies ou de régime alimentaire. Sans autorisation, elles ne sont pas importées.",
-          "consent_date_unreadable": "La date du consentement de ces lignes n’a pas pu être lue. Les lignes sont importées ; le consentement d’un nouveau client est daté du moment de l’import."
+          "consent_date_unreadable": "La date du consentement de ces lignes n’a pas pu être lue. Les lignes sont importées ; le consentement d’un nouveau client est daté du moment de l’import.",
+          "consent_other_contact": "Ces lignes donnent un consentement, mais pas l’e-mail que le client reçoit du fichier (une autre ligne du même client le fournit, ou aucune). Le consentement n’est pas enregistré : l’adresse peut appartenir à quelqu’un d’autre. Demandez vous-même son consentement au client."
         },
         "unmapped": "Valeurs inconnues",
         "unmappedHint": "Le fichier utilise des valeurs que Guestit ne connaît pas. Choisissez la signification de chacune, enregistrez et relancez l’import d’essai.",

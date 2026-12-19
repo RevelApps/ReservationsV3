@@ -376,6 +376,8 @@ export const EXCEPTION_CAUSES = [
   'dietary_skipped',
   // DR-187 (review 2026-12-19): the consent date could not be read; the import moment dates the consent.
   'consent_date_unreadable',
+  // DR-187 (review 2026-12-19): a consent yes from a row without the profile's own email; it is not recorded.
+  'consent_other_contact',
 ] as const;
 export const ExceptionCause = z.enum(EXCEPTION_CAUSES);
 export type ExceptionCause = z.infer<typeof ExceptionCause>;

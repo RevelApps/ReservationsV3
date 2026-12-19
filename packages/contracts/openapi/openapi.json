@@ -38831,7 +38831,8 @@
                             "table_not_found",
                             "service_time_conflict",
                             "dietary_skipped",
-                            "consent_date_unreadable"
+                            "consent_date_unreadable",
+                            "consent_other_contact"
                           ]
                         },
                         "count": {
@@ -40455,7 +40456,8 @@
                     "table_not_found",
                     "service_time_conflict",
                     "dietary_skipped",
-                    "consent_date_unreadable"
+                    "consent_date_unreadable",
+                    "consent_other_contact"
                   ]
                 },
                 "issues": {
@@ -41248,7 +41250,8 @@
                             "table_not_found",
                             "service_time_conflict",
                             "dietary_skipped",
-                            "consent_date_unreadable"
+                            "consent_date_unreadable",
+                            "consent_other_contact"
                           ]
                         },
                         "count": {
@@ -86716,7 +86719,8 @@
                 "table_not_found",
                 "service_time_conflict",
                 "dietary_skipped",
-                "consent_date_unreadable"
+                "consent_date_unreadable",
+                "consent_other_contact"
               ]
             },
             "required": false,

@@ -320,6 +320,22 @@ describe('planRow', () => {
     expect(planRow(input(match, { values }), options).causes).toEqual([]);
   });
 
+  it('a yes from a row without the new profile’s own email is a notice cause, not a consent (DR-187)', () => {
+    const values = { ...input().values, marketingConsent: true };
+    expect(planRow(input({ ownEmail: false }, { values }), options)).toMatchObject({
+      guestAction: 'new',
+      causes: ['consent_other_contact'],
+    });
+    // It replaces the date notice: that consent is not recorded at all.
+    const unreadable = { ...values, marketingConsentAtUnreadable: true };
+    expect(planRow(input({ ownEmail: false }, { values: unreadable }), options).causes).toEqual([
+      'consent_other_contact',
+    ]);
+    expect(planRow(input({ ownEmail: true }, { values }), options).causes).toEqual([]);
+    // Facts of a dry run made before the rule have no ownEmail: no notice (the commit checks the rule itself).
+    expect(planRow(input({}, { values }), options).causes).toEqual([]);
+  });
+
   it('a conflict waits for a decision; link, merge, new and skip settle it', () => {
     const facts = { group: group({ outcome: 'conflict', candidates: [] }) };
     expect(planRow(input(facts), options)).toMatchObject({

@@ -325,6 +325,40 @@ describe('the import records marketing consent (DR-187)', () => {
     expect(rows[0]!.n).toBe(2);
   });
 
+  // Review 2026-12-19: rows grouped by a shared phone gave one row's yes to the profile of another row's email.
+  it('a yes counts only from a row that gives the profile its own email; other rows get a notice', async () => {
+    const { r } = await withAnna();
+    const file = [
+      'Naam;E-mail;Telefoon;Nieuwsbrief;Opt-in datum',
+      'Kees Kok;kees@example.test;+31612345001;nee;',
+      'Lies Kok;;+31612345001;ja;2026-03-01 09:00',
+      'Mies Mol;;+31612345002;ja;',
+      'Olga Oost;;+31612345003;nee;',
+      'Olga Oost;olga@example.test;+31612345003;ja;2026-04-01 09:00',
+    ].join('\n');
+    const mappings = [...WITH_CONSENT, { sourceColumn: 'Telefoon', targetField: 'guest.phone' }];
+    const job = await ready(r, mappings, file);
+    // Lies joins Kees by the phone; Mies has no email; Olga's own row with the email gives her yes.
+    expect(job.preview).toMatchObject({ invalid: 0, guests: { new: 3 } });
+    expect(job.preview?.causes).toEqual([{ cause: 'consent_other_contact', count: 2 }]);
+    await requestCommit(r, job);
+    expect(await commits.runCommit(r.scope, job.id)).toBe('committed');
+    expect(await events(r)).toEqual([
+      ...ANNA,
+      { email: 'olga@example.test', granted: true, source: 'import', occurred_at: '2026-04-01T07:00:00.000Z' },
+    ]);
+    const { rows } = await owner.query<{ email: string | null; n: number }>(
+      `SELECT g.email, count(c.id)::int AS n FROM guest g LEFT JOIN consent_event c ON c.guest_id = g.id
+       WHERE g.organisation_id = $1 AND g.phone IS NOT NULL GROUP BY g.email ORDER BY g.email NULLS LAST`,
+      [r.scope.organisationId],
+    );
+    expect(rows).toEqual([
+      { email: 'kees@example.test', n: 0 },
+      { email: 'olga@example.test', n: 1 },
+      { email: null, n: 0 },
+    ]);
+  });
+
   it('the data export lists the withdrawal with its source', async () => {
     const { r } = await withAnna();
     const job = await ready(r, WITH_CONSENT);

@@ -1,0 +1,44 @@
+import { describe, expect, it } from 'vitest';
+import { groupEmails, sameContact } from './consent.ts';
+import type { ParsedRow } from './rows.ts';
+
+// DR-187 (review 2026-12-19): a row's consent counts only for a contact it
+// supplies itself, the one its new profile ends up with.
+
+const row = (email: string | null, issues: ParsedRow['issues'] = []): ParsedRow => ({
+  rowNumber: 1,
+  values: { email } as ParsedRow['values'],
+  issues,
+  unmapped: [],
+  statusFrom: null,
+  hasGuest: true,
+  hasReservation: false,
+});
+
+describe('sameContact', () => {
+  it('matches the same address, trimmed and case-insensitive; nothing matches a missing one', () => {
+    expect(sameContact('Kees@Example.test ', 'kees@example.test')).toBe(true);
+    expect(sameContact('lies@example.test', 'kees@example.test')).toBe(false);
+    expect(sameContact(null, 'kees@example.test')).toBe(false);
+    expect(sameContact('kees@example.test', null)).toBe(false);
+    expect(sameContact(null, null)).toBe(false);
+  });
+});
+
+describe('groupEmails', () => {
+  it('takes the first email of the group in file order, skipping invalid rows and rows without one', () => {
+    const rows = [
+      row(null),
+      row('x@example.test', [{ field: 'guest.name', code: 'required_field' }]),
+      row('kees@example.test'),
+      row('other@example.test'),
+      row('solo@example.test'),
+      row(null),
+    ];
+    const emails = groupEmails(rows, ['g1', 'g1', 'g1', 'g1', 'g5', null]);
+    expect([...emails]).toEqual([
+      ['g1', 'kees@example.test'],
+      ['g5', 'solo@example.test'],
+    ]);
+  });
+});

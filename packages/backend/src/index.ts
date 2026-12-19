@@ -66,6 +66,7 @@ export * from './imports/categories.ts';
 export * from './imports/ai-switch.ts';
 export * from './imports/schema.ts';
 export * from './imports/normalise.ts';
+export * from './imports/consent.ts';
 export * from './imports/masking.ts';
 export * from './imports/ai.ts';
 export * from './imports/anthropic.ts';

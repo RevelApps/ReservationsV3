@@ -64,6 +64,13 @@ export interface RecordFacts {
   zoneId: string | null;
   /** The row number of the first row with the same reservation external id. */
   duplicateOf: number | null;
+  /**
+   * DR-187 (review 2026-12-19): whether the row supplies the email its group's
+   * new profile ends up with (sameContact, groupEmails). A row whose consent
+   * yes comes without that email gives no consent. Absent in facts of dry runs
+   * made before; the commit checks the rule itself.
+   */
+  ownEmail?: boolean;
 }
 
 export interface GroupDecision {
@@ -187,9 +194,11 @@ export function planRow(input: PlanInput, options: PlanOptions): RowPlan {
       }
     }
     if (values.dietary && !options.dietary) causes.push('dietary_skipped');
-    // DR-187: the consent a new profile gets is dated by the import, as the file's date could not be read.
-    if (guestAction === 'new' && values.marketingConsent === true && values.marketingConsentAtUnreadable) {
-      causes.push('consent_date_unreadable');
+    if (guestAction === 'new' && values.marketingConsent === true) {
+      // DR-187: a yes without the profile's own email is not recorded (the address may be another person's).
+      if (facts.ownEmail === false) causes.push('consent_other_contact');
+      // DR-187: the consent a new profile gets is dated by the import, as the file's date could not be read.
+      else if (values.marketingConsentAtUnreadable) causes.push('consent_date_unreadable');
     }
   }
 

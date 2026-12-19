@@ -56,7 +56,13 @@ ReservationRow  { externalId, guestRef, date, time, partySize, status,
   moment of the import. A date that cannot be read is no row error: the row
   is imported, the consent dated by the import, and a new profile's row with
   a yes gets the exception cause `consent_date_unreadable` (imported, with a
-  notice; migration `20270104010000_import_consent_date_cause`). Only a **yes**, and only for a profile **the import
+  notice; migration `20270104010000_import_consent_date_cause`). A yes counts
+  only from a row that itself gives the email the new profile ends up with
+  (rows of one guest are grouped, a shared phone joins a row without email):
+  another row's yes is not recorded and gets the exception cause
+  `consent_other_contact` (migration
+  `20270104020000_import_consent_contact_cause`); the commit checks the
+  profile's stored email itself. Only a **yes**, and only for a profile **the import
   created** while it has no marketing event yet: a profile that already
   existed gets none, even without any event, so an import or a merge never
   overrides an earlier opt-out. A rollback leaves the event (events are never

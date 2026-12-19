@@ -953,7 +953,10 @@ Both are tenant-scoped with row-level security and the application role cannot
 delete them; a new dry run adds rows with the next `run`, earlier runs stay.
 DR-187 (review 2026-12-19): `causes` gains `consent_date_unreadable` (migration
 `20270104010000_import_consent_date_cause`), a notice that the consent date of
-a new profile's row could not be read and the import moment dates the consent.
+a new profile's row could not be read and the import moment dates the consent,
+and `consent_other_contact` (migration
+`20270104020000_import_consent_contact_cause`), a yes from a row without the
+new profile's own email, which is not recorded.
 Permission `import.dietary` is granted to `organisation_admin` only.
 
 *Built in block B25 (migration `20261211090000_import_commit`; register

@@ -2619,7 +2619,8 @@
           "table_not_found": "Tisch nicht gefunden",
           "service_time_conflict": "Außerhalb der Öffnungszeiten",
           "dietary_skipped": "Ernährungsdaten übersprungen",
-          "consent_date_unreadable": "Einwilligungsdatum unlesbar"
+          "consent_date_unreadable": "Einwilligungsdatum unlesbar",
+          "consent_other_contact": "Einwilligung ohne eigene E-Mail"
         },
         "causeHelp": {
           "identity_conflict": "E-Mail und Telefon dieser Zeilen verweisen auf verschiedene bestehende Gäste oder auf einen Gast mit anderen Daten. Wählen Sie, welcher Gast es ist – Guestit wählt nie für Sie.",
@@ -2631,7 +2632,8 @@
           "table_not_found": "Der Tisch oder Bereich existiert an diesem Standort nicht. Die Reservierung wird ohne Tisch importiert.",
           "service_time_conflict": "Die Uhrzeit liegt außerhalb jedes Services. Prüfen Sie sie vor dem Import.",
           "dietary_skipped": "Diese Zeilen enthalten Allergie- oder Ernährungsdaten. Ohne Erlaubnis werden sie nicht importiert.",
-          "consent_date_unreadable": "Das Einwilligungsdatum in diesen Zeilen konnte nicht gelesen werden. Die Zeilen werden importiert; die Einwilligung eines neuen Gastes erhält den Zeitpunkt des Imports als Datum."
+          "consent_date_unreadable": "Das Einwilligungsdatum in diesen Zeilen konnte nicht gelesen werden. Die Zeilen werden importiert; die Einwilligung eines neuen Gastes erhält den Zeitpunkt des Imports als Datum.",
+          "consent_other_contact": "Diese Zeilen geben eine Einwilligung, aber nicht die E-Mail, die der Gast aus der Datei erhält (eine andere Zeile desselben Gastes liefert sie, oder keine). Die Einwilligung wird nicht erfasst: die Adresse kann jemand anderem gehören. Bitten Sie den Gast selbst um seine Einwilligung."
         },
         "unmapped": "Unbekannte Werte",
         "unmappedHint": "Die Datei verwendet Werte, die Guestit nicht kennt. Wählen Sie, was jeder bedeutet, speichern Sie und starten Sie den Probeimport erneut.",

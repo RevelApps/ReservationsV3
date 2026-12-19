@@ -22,6 +22,7 @@ import {
 import {
   JobQueue,
   boundaryInstant,
+  sameContact,
   learnTemplate,
   retireLearnedFrom,
   type RowPlan,
@@ -427,8 +428,14 @@ export class ImportCommitService extends ScopedRepository {
     const plan = (record.plan_json as unknown as RowPlan['plan']) ?? null;
     if (!plan) return { result: 'error', code: 'no_plan', guestId: null, reservationId: null };
     const guest = await this.commitGuest(trx, scope, context, record, values, plan.guest);
-    // DR-187: only a profile this import created gets the file's consent (never a profile that existed).
-    if (plan.guest.action === 'new' && guest.guestId && values.marketingConsent === true) {
+    // DR-187: only a profile this import created gets the file's consent (never a profile that existed),
+    // and only from a row that supplies the profile's own email (review 2026-12-19; sameContact).
+    if (
+      plan.guest.action === 'new' &&
+      guest.guestId &&
+      values.marketingConsent === true &&
+      sameContact(values.email, await this.profileEmail(trx, scope, guest.guestId))
+    ) {
       await this.guests.recordImportedConsent(
         trx,
         scope.organisationId,
@@ -1133,6 +1140,17 @@ export class ImportCommitService extends ScopedRepository {
       at = boundaryInstant(value.slice(0, 10), value.slice(11, 16), context.zone);
     }
     return Number.isNaN(at.getTime()) || at > now ? now : at;
+  }
+
+  /** DR-187: the email of the profile a row's consent would reach, as stored after the row's own fill. */
+  private async profileEmail(trx: Transaction<DB>, scope: TenantContext, guestId: string): Promise<string | null> {
+    const row = await trx
+      .selectFrom('guest')
+      .select('email')
+      .where('organisation_id', '=', scope.organisationId)
+      .where('id', '=', guestId)
+      .executeTakeFirst();
+    return row?.email ?? null;
   }
 
   /** A reservation with this number already imported into the location and not rolled back. */

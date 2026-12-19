@@ -38,6 +38,7 @@ import {
 } from './plan.ts';
 import { groupRows, type MappedColumn, type ParsedRow, parseRows } from './rows.ts';
 import type { SourceDocument } from './source.ts';
+import { groupEmails, sameContact } from './consent.ts';
 
 /**
  * The dry run of one import job (block B24; worker job `import.dry-run`;
@@ -214,6 +215,7 @@ export async function dryRunImport(
   }
 
   const { rows, readings, groups, groupFacts } = prepared;
+  const emails = groupEmails(rows, groups);
   const firstByExternalId = new Map<string, number>();
   const records = rows.map((row, i) => {
     let duplicateOf: number | null = null;
@@ -230,6 +232,7 @@ export async function dryRunImport(
       tableId: readings[i]!.tableId,
       zoneId: readings[i]!.zoneId,
       duplicateOf,
+      ownEmail: group ? sameContact(row.values.email, emails.get(group)) : false,
     };
     const plan = planRow({ ...row, group, facts, decision: null, occurrence: null }, options);
     return { row, group, facts, plan };
@@ -390,6 +393,7 @@ export async function computePreview(
     'service_time_conflict',
     'dietary_skipped',
     'consent_date_unreadable',
+    'consent_other_contact',
   ];
   return {
     ...fixed,
