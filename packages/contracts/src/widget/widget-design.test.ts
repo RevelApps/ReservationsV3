@@ -26,6 +26,17 @@ describe('the widget design', () => {
     expect(WidgetDesign.safeParse({ ...design, texts: { nl: { title: 'x'.repeat(81) } } }).success).toBe(false);
   });
 
+  it('a welcome text per language: optional, trimmed, at most 500 characters (ZC item 10)', () => {
+    const design = defaultWidgetDesign({ accent: '#7D7B57', headings: 'sans', corners: 12 });
+    expect(design.welcome).toEqual({});
+    const { welcome: _w, ...older } = design;
+    expect(WidgetDesign.parse(older).welcome).toEqual({});
+    const parsed = WidgetDesign.parse({ ...design, welcome: { nl: '  Welkom!\nFijn dat je er bent.  ', en: 'Welcome' } });
+    expect(parsed.welcome).toEqual({ nl: 'Welkom!\nFijn dat je er bent.', en: 'Welcome' });
+    expect(WidgetDesign.safeParse({ ...design, welcome: { nl: 'x'.repeat(501) } }).success).toBe(false);
+    expect(WidgetDesign.safeParse({ ...design, welcome: { xx: 'Hallo' } }).success).toBe(false);
+  });
+
   it('automatic button text reaches at least 4.5:1 on every grey and a spread of colours (AC-5)', () => {
     const colours: string[] = [];
     for (let v = 0; v <= 255; v += 1) colours.push(hex(v, v, v));

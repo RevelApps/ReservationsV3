@@ -4169,7 +4169,9 @@
         "timesHeading": "Au-dessus des horaires",
         "button": "Bouton vers l'étape suivante",
         "floatingButton": "Texte du bouton flottant",
-        "heading": "Textes du widget"
+        "heading": "Textes du widget",
+        "welcome": "Texte d'accueil en haut de la page de réservation",
+        "welcomePlaceholder": "Par exemple : Bienvenue ! Pour les groupes de 8 personnes ou plus, vous pouvez aussi nous appeler."
       },
       "packages": {
         "sub": "Par formule : une photo, une courte description et un prix. Laissez le prix vide s'il ne s'applique pas.",

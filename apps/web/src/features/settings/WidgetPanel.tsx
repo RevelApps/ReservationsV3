@@ -4,6 +4,7 @@ import {
   defaultWidgetDesign,
   type Locale,
   SUPPORTED_LOCALES,
+  WIDGET_WELCOME_MAX,
   type WidgetCorners,
   type WidgetDesign,
   type WidgetFont,
@@ -981,6 +982,18 @@ function TextsPane({
             />
           </label>
         ))}
+        {/* ZC item 10: a free welcome text at the top of the booking page, per language. */}
+        <label className="field">
+          <span>{t('settings.wed.texts.welcome')}</span>
+          <textarea
+            lang={language}
+            rows={3}
+            value={design.welcome?.[language] ?? ''}
+            maxLength={WIDGET_WELCOME_MAX}
+            placeholder={t('settings.wed.texts.welcomePlaceholder')}
+            onChange={(e) => set({ welcome: { ...(design.welcome ?? {}), [language]: e.target.value } })}
+          />
+        </label>
       </div>
       <PackagesCard design={design} set={set} assets={assets} language={language} />
       <EmailTextsCard design={design} set={set} language={language} onFocus={onEmail} />

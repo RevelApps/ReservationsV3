@@ -96,6 +96,11 @@
   color: var(--ink-2);
   margin: 0 0 16px;
 }
+/* ZC item 10: the restaurant's welcome text keeps its line breaks. */
+.pub-welcome {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
 
 .pub-state {
   text-align: center;

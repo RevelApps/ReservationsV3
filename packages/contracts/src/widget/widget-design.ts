@@ -51,6 +51,8 @@ export const WidgetTexts = translationsOf({
   floatingButton: text,
 });
 export type WidgetTexts = z.infer<typeof WidgetTexts>;
+/** ZC item 10: the welcome text's length per language. */
+export const WIDGET_WELCOME_MAX = 500;
 
 /** A package as the guest sees it: an active reservation type of the location, with its description and price. */
 export const WidgetPackage = z.strictObject({
@@ -110,6 +112,12 @@ export const WidgetDesign = z.strictObject({
   corners: z.int().min(0).max(24),
   font: WidgetFont,
   texts: WidgetTexts,
+  /**
+   * ZC item 10: a free welcome text at the top of the booking page, per
+   * language; plain text (line breaks kept, no HTML). Empty or missing in the
+   * guest's language shows nothing.
+   */
+  welcome: z.partialRecord(Locale, z.string().trim().max(WIDGET_WELCOME_MAX)).default({}),
   placement: WidgetPlacement,
   /** FEAT-024 (DR-161 ao): the floating button's corner (prototype `zweef.kant`). */
   floatingCorner: z.enum(['right', 'left']).default('right'),
@@ -230,6 +238,7 @@ export function defaultWidgetDesign(look: {
     corners: Math.min(24, Math.max(0, Math.round(look.corners))),
     font: look.headings === 'serif' ? 'classic_serif' : 'sans',
     texts: {},
+    welcome: {},
     placement: 'floating',
     floatingCorner: 'right',
     identity: { name: null, sub: null },

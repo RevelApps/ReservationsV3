@@ -92,6 +92,8 @@ export function BookingFlow({
   const locale = (i18n.resolvedLanguage ?? 'nl') as Locale;
   // FEAT-021: the restaurant's own text in the guest's language, else the standard one.
   const own = (key: WidgetTextKey, standard: string) => location.design.texts[locale]?.[key]?.trim() || standard;
+  // ZC item 10: the restaurant's welcome text in the guest's language, as plain text; none shows nothing.
+  const welcome = location.design.welcome?.[locale]?.trim();
   const packages = location.design.packages;
   const packageOf = (id: string) => packages.items[id];
   // Part (b): the package photo, when the layout shows photos and the image can be shown.
@@ -424,6 +426,7 @@ export function BookingFlow({
         <h1 ref={heading} tabIndex={-1}>
           {own('title', t('pub.party.title'))}
         </h1>
+        {welcome ? <p className="pub-intro pub-welcome">{welcome}</p> : null}
         <Notices location={location} locale={locale} />
         <div className="pub-row">
           <label className="pub-sel">

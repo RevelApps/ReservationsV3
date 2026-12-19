@@ -588,6 +588,7 @@ describe('the reservation type question (block B29; FEAT-003 C1, C2, C6, C7)', (
               palette: { ...design.palette, button: '#F2D16B', page: '#FAF7F2', heading: '#1E3A5F' },
               buttonText: 'auto',
               texts: { nl: { title: 'Kom bij ons eten', packageQuestion: 'Kies je arrangement' } },
+              welcome: { nl: 'Welkom!\nGroepen vanaf 8 personen: bel ons.', en: 'Welcome!' },
               packages: {
                 columns: 2,
                 photo: 'none',
@@ -599,6 +600,10 @@ describe('the reservation type question (block B29; FEAT-003 C1, C2, C6, C7)', (
     });
     const { container } = renderPublic(`/book/${SLUG}`);
     await screen.findByRole('heading', { name: 'Kom bij ons eten', level: 1 });
+    // ZC item 10: the welcome text in the guest's language, as plain text under the title.
+    const welcome = container.querySelector<HTMLElement>('.pub-welcome')!;
+    expect(welcome).toHaveTextContent('Welkom! Groepen vanaf 8 personen: bel ons.');
+    expect(welcome.textContent).toBe('Welkom!\nGroepen vanaf 8 personen: bel ons.');
     const shell = container.querySelector<HTMLElement>('.pub')!;
     expect(shell.dataset.layout).toBe('cards');
     expect(shell.dataset.font).toBe('geometric');

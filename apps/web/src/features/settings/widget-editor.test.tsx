@@ -291,6 +291,23 @@ describe('the widget editor (FEAT-021)', () => {
     );
   });
 
+  it('a welcome text is written per language and saved with the draft (ZC item 10)', async () => {
+    const api = setup();
+    renderApp(`/l/${LOC_A}/settings/wed`);
+    await screen.findByText('Standaardontwerp · nog nooit gepubliceerd');
+    fireEvent.click(screen.getByRole('tab', { name: 'Teksten' }));
+    fireEvent.change(await screen.findByLabelText('Welkomsttekst bovenaan de reserveerpagina'), {
+      target: { value: 'Welkom!' },
+    });
+    await waitFor(
+      () =>
+        expect(api.calls.filter((c) => c.key === `PUT ${BASE}/widget-design/draft`).at(-1)?.body).toMatchObject({
+          design: { welcome: { nl: 'Welkom!' } },
+        }),
+      { timeout: 2000 },
+    );
+  });
+
   it('a save refused as stale says so and offers to reload', async () => {
     setup({ [`PUT ${BASE}/widget-design/draft`]: () => error(409, 'STALE_VERSION') });
     renderApp(`/l/${LOC_A}/settings/wed`);

@@ -4169,7 +4169,9 @@
         "timesHeading": "Boven de tijden",
         "button": "Knop naar de volgende stap",
         "floatingButton": "Tekst op de zwevende knop",
-        "heading": "Teksten in de widget"
+        "heading": "Teksten in de widget",
+        "welcome": "Welkomsttekst bovenaan de reserveerpagina",
+        "welcomePlaceholder": "Bijvoorbeeld: Welkom! Voor groepen vanaf 8 personen kun je ons ook bellen."
       },
       "packages": {
         "sub": "Per arrangement een foto, een korte omschrijving en een prijs. Laat de prijs leeg als die niet van toepassing is.",
