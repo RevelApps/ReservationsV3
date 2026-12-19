@@ -304,7 +304,10 @@ that does not supply that contact is not recorded; the address or number may
 belong to someone else. The dry run compares the contact as written with the
 first one of the guest's rows in the file. The commit compares it with the
 stored contact of the profile; a phone number is read in the organisation's
-country.
+country. A professional e-mail or phone (DR-189) counts as the row's own
+contact only when it becomes the contact stored on the profile; a row that
+also gives its own private address or number gives its yes to that one only
+(lead, 2026-12-19).
 
 (b) **Notices.** These rows are imported with an exception cause (imported,
 with a notice), never as a row issue:

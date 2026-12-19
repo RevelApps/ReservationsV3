@@ -62,7 +62,9 @@ ReservationRow  { externalId, guestRef, date, time, partySize, status,
   another row's yes is not recorded and gets the exception cause
   `consent_other_contact` (migration
   `20270104020000_import_consent_contact_cause`); the commit checks the
-  profile's stored email itself. Only a **yes**, and only for a profile **the import
+  profile's stored email itself. A professional email or phone (DR-189)
+  counts only when it becomes the profile's stored contact; a row with its
+  own private one gives its yes to that one only. Only a **yes**, and only for a profile **the import
   created** while it has no marketing event yet: a profile that already
   existed gets none, even without any event, so an import or a merge never
   overrides an earlier opt-out; its row gets the exception cause
