@@ -248,19 +248,25 @@ describe('consent (GUEST-004; acceptance 5)', () => {
 });
 
 describe('merge and undo (acceptances 1 and 4)', () => {
-  async function seedLocationData(guestId: string, locationId: string, data: { notes: string; visits: number }) {
+  async function seedLocationData(
+    guestId: string,
+    locationId: string,
+    data: { notes: string; visits: number; lateCancellations?: number },
+  ) {
     await owner.query(
-      `INSERT INTO guest_location_data (guest_id, organisation_id, location_id, notes, tags, visits, no_shows)
-       VALUES ($1, $2, $3, $4, '{}', $5, 1)`,
-      [guestId, org.organisationId, locationId, data.notes, data.visits],
+      `INSERT INTO guest_location_data (guest_id, organisation_id, location_id, notes, tags, visits, no_shows,
+         late_cancellations)
+       VALUES ($1, $2, $3, $4, '{}', $5, 1, $6)`,
+      [guestId, org.organisationId, locationId, data.notes, data.visits, data.lateCancellations ?? 0],
     );
   }
 
   it('merges transactionally, keeps both profiles in the audit, and the undo restores both', async () => {
     const target = await create({ name: 'Ivo Ilse', phone: '0612345620', tags: ['vip'], notes: 'Raam' });
     const source = await create({ name: 'I. Ilse', email: nextEmail('ivo'), tags: ['wijn'], language: 'en' });
-    await seedLocationData(target.id, org.locationId, { notes: 'Vaste tafel', visits: 3 });
-    await seedLocationData(source.id, org.locationId, { notes: 'Notitie bron', visits: 2 });
+    // ZC item 1 (Codex): the late-cancellation counters are summed and given back by the undo.
+    await seedLocationData(target.id, org.locationId, { notes: 'Vaste tafel', visits: 3, lateCancellations: 2 });
+    await seedLocationData(source.id, org.locationId, { notes: 'Notitie bron', visits: 2, lateCancellations: 3 });
     await seedLocationData(source.id, secondLocation, { notes: 'Tweede zaak', visits: 5 });
     await admin.send(
       'post',
@@ -293,6 +299,7 @@ describe('merge and undo (acceptances 1 and 4)', () => {
     expect(byLocation.get(org.locationId)).toMatchObject({
       visits: 5,
       noShows: 2,
+      lateCancellations: 5,
       notes: 'Vaste tafel\n\nNotitie bron',
     });
     expect(byLocation.get(secondLocation)).toMatchObject({ visits: 5, notes: 'Tweede zaak' });
@@ -330,10 +337,15 @@ describe('merge and undo (acceptances 1 and 4)', () => {
     expect(restored.restored).toMatchObject({ id: source.id, email: source.email, status: 'live', mergedIntoId: null });
     expect(restored.guest.consent.find((c) => c.kind === 'marketing')!.granted).toBe(false);
     const targetData = new Map(restored.guest.locations.map((l) => [l.locationId, l]));
-    expect(targetData.get(org.locationId)).toMatchObject({ visits: 3, noShows: 1, notes: 'Vaste tafel' });
+    expect(targetData.get(org.locationId)).toMatchObject({
+      visits: 3,
+      noShows: 1,
+      lateCancellations: 2,
+      notes: 'Vaste tafel',
+    });
     expect(targetData.has(secondLocation)).toBe(false);
     const sourceData = new Map(restored.restored.locations.map((l) => [l.locationId, l]));
-    expect(sourceData.get(org.locationId)).toMatchObject({ visits: 2, notes: 'Notitie bron' });
+    expect(sourceData.get(org.locationId)).toMatchObject({ visits: 2, lateCancellations: 3, notes: 'Notitie bron' });
     expect(sourceData.get(secondLocation)).toMatchObject({ visits: 5, notes: 'Tweede zaak' });
 
     const again = await admin.send(

@@ -38,6 +38,8 @@ interface LocationSnapshot {
   tags: string[];
   visits: number;
   noShows: number;
+  /** ZC item 1. Absent in the audit of a merge made before the column existed: then 0. */
+  lateCancellations?: number;
 }
 
 interface MergeBefore {
@@ -437,6 +439,7 @@ export class GuestMergeService extends ScopedRepository {
         tags: row.tags,
         visits: row.visits,
         no_shows: row.noShows,
+        late_cancellations: row.lateCancellations ?? 0,
         version: eb('version', '+', 1),
       }))
       .where('organisation_id', '=', organisationId)
@@ -466,7 +469,14 @@ function snapshot(row: GuestRecord): ProfileSnapshot {
 }
 
 function locationSnapshot(row: LocationDataRecord): LocationSnapshot {
-  return { locationId: row.location_id, notes: row.notes, tags: row.tags, visits: row.visits, noShows: row.no_shows };
+  return {
+    locationId: row.location_id,
+    notes: row.notes,
+    tags: row.tags,
+    visits: row.visits,
+    noShows: row.no_shows,
+    lateCancellations: row.late_cancellations,
+  };
 }
 
 function sameLocations(a: LocationSnapshot[], b: LocationSnapshot[]): boolean {
@@ -475,7 +485,7 @@ function sameLocations(a: LocationSnapshot[], b: LocationSnapshot[]): boolean {
     JSON.stringify(
       [...rows]
         .sort((x, y) => x.locationId.localeCompare(y.locationId))
-        .map((r) => [r.locationId, r.notes, [...r.tags].sort(), r.visits, r.noShows]),
+        .map((r) => [r.locationId, r.notes, [...r.tags].sort(), r.visits, r.noShows, r.lateCancellations ?? 0]),
     );
   return key(a) === key(b);
 }
