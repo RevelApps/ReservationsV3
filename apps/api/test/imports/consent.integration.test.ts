@@ -143,6 +143,8 @@ describe('the import records marketing consent (DR-187)', () => {
   it('a mapped yes of a created profile is one event dated by the file; no, empty and an existing guest are not', async () => {
     const { r, anna } = await withAnna();
     const job = await ready(r, WITH_CONSENT);
+    // Anna's yes is not recorded and the preview says so (consent_not_recorded).
+    expect(job.preview?.causes).toEqual([{ cause: 'consent_not_recorded', count: 1 }]);
     await requestCommit(r, job);
     expect(await commits.runCommit(r.scope, job.id)).toBe('committed');
 

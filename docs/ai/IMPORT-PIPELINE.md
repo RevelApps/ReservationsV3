@@ -65,7 +65,9 @@ ReservationRow  { externalId, guestRef, date, time, partySize, status,
   profile's stored email itself. Only a **yes**, and only for a profile **the import
   created** while it has no marketing event yet: a profile that already
   existed gets none, even without any event, so an import or a merge never
-  overrides an earlier opt-out. A rollback leaves the event (events are never
+  overrides an earlier opt-out; its row gets the exception cause
+  `consent_not_recorded` (migration
+  `20270104030000_import_consent_not_recorded_cause`). A rollback leaves the event (events are never
   changed) and archives the profile, which no campaign selects. When the
   profile cannot be archived (changed meanwhile, or another reservation points
   at it), the rollback withdraws the import's consent with a new event

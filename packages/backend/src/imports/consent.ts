@@ -6,7 +6,9 @@
  * when that is the contact the profile ends up with: the email for marketing.
  * The dry run (a notice) and the commit (the rule) use these same functions.
  */
-import type { ParsedRow } from './rows.ts';
+import type { ExceptionCause, GuestAction } from '@guestit/contracts';
+import type { RecordFacts } from './plan.ts';
+import type { ParsedRow, RowValues } from './rows.ts';
 
 /** True when the row supplies the profile's contact itself (compared trimmed, case-insensitive). */
 export function sameContact(row: string | null | undefined, profile: string | null | undefined): boolean {
@@ -27,4 +29,24 @@ export function groupEmails(rows: readonly ParsedRow[], groups: readonly (string
     emails.set(group, row.values.email);
   });
   return emails;
+}
+
+/** A profile that existed before the import: it never gets the file's consent (DR-187). */
+const EXISTED: readonly GuestAction[] = ['existing', 'update', 'merge'];
+
+/**
+ * DR-187: the exception causes (imported, with a notice) of a row's consent
+ * yes. A profile that existed records none (`consent_not_recorded`); a new
+ * profile records none from a row without its own email
+ * (`consent_other_contact`), and dates it by the import when the file's date
+ * could not be read (`consent_date_unreadable`). A row waiting for a decision
+ * gets its causes when the decision plans it again.
+ */
+export function consentCauses(guestAction: GuestAction, values: RowValues, facts: RecordFacts): ExceptionCause[] {
+  if (values.marketingConsent !== true) return [];
+  if (EXISTED.includes(guestAction)) return ['consent_not_recorded'];
+  if (guestAction !== 'new') return [];
+  if (facts.ownEmail === false) return ['consent_other_contact'];
+  if (values.marketingConsentAtUnreadable) return ['consent_date_unreadable'];
+  return [];
 }

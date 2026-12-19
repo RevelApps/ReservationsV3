@@ -38832,7 +38832,8 @@
                             "service_time_conflict",
                             "dietary_skipped",
                             "consent_date_unreadable",
-                            "consent_other_contact"
+                            "consent_other_contact",
+                            "consent_not_recorded"
                           ]
                         },
                         "count": {
@@ -40457,7 +40458,8 @@
                     "service_time_conflict",
                     "dietary_skipped",
                     "consent_date_unreadable",
-                    "consent_other_contact"
+                    "consent_other_contact",
+                    "consent_not_recorded"
                   ]
                 },
                 "issues": {
@@ -41251,7 +41253,8 @@
                             "service_time_conflict",
                             "dietary_skipped",
                             "consent_date_unreadable",
-                            "consent_other_contact"
+                            "consent_other_contact",
+                            "consent_not_recorded"
                           ]
                         },
                         "count": {
@@ -86720,7 +86723,8 @@
                 "service_time_conflict",
                 "dietary_skipped",
                 "consent_date_unreadable",
-                "consent_other_contact"
+                "consent_other_contact",
+                "consent_not_recorded"
               ]
             },
             "required": false,

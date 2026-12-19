@@ -394,6 +394,7 @@ export async function computePreview(
     'dietary_skipped',
     'consent_date_unreadable',
     'consent_other_contact',
+    'consent_not_recorded',
   ];
   return {
     ...fixed,

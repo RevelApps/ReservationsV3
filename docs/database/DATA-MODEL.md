@@ -956,7 +956,9 @@ DR-187 (review 2026-12-19): `causes` gains `consent_date_unreadable` (migration
 a new profile's row could not be read and the import moment dates the consent,
 and `consent_other_contact` (migration
 `20270104020000_import_consent_contact_cause`), a yes from a row without the
-new profile's own email, which is not recorded.
+new profile's own email, which is not recorded, and `consent_not_recorded`
+(migration `20270104030000_import_consent_not_recorded_cause`), a yes for a
+profile that existed, which is never recorded.
 Permission `import.dietary` is granted to `organisation_admin` only.
 
 *Built in block B25 (migration `20261211090000_import_commit`; register

@@ -9,6 +9,7 @@ import type {
 import type { MatchSignal } from '../guests/matching.ts';
 import type { Occurrence } from '../time/time.ts';
 import type { RowValues } from './rows.ts';
+import { consentCauses } from './consent.ts';
 
 /**
  * The plan of one import row (block B24; AI-MIGRATION-ARCHITECTURE § 6–8):
@@ -194,12 +195,7 @@ export function planRow(input: PlanInput, options: PlanOptions): RowPlan {
       }
     }
     if (values.dietary && !options.dietary) causes.push('dietary_skipped');
-    if (guestAction === 'new' && values.marketingConsent === true) {
-      // DR-187: a yes without the profile's own email is not recorded (the address may be another person's).
-      if (facts.ownEmail === false) causes.push('consent_other_contact');
-      // DR-187: the consent a new profile gets is dated by the import, as the file's date could not be read.
-      else if (values.marketingConsentAtUnreadable) causes.push('consent_date_unreadable');
-    }
+    causes.push(...consentCauses(guestAction, values, facts));
   }
 
   if (input.hasReservation) {

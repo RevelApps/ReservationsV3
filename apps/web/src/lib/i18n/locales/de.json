@@ -2620,7 +2620,8 @@
           "service_time_conflict": "Außerhalb der Öffnungszeiten",
           "dietary_skipped": "Ernährungsdaten übersprungen",
           "consent_date_unreadable": "Einwilligungsdatum unlesbar",
-          "consent_other_contact": "Einwilligung ohne eigene E-Mail"
+          "consent_other_contact": "Einwilligung ohne eigene E-Mail",
+          "consent_not_recorded": "Einwilligung eines bestehenden Gastes"
         },
         "causeHelp": {
           "identity_conflict": "E-Mail und Telefon dieser Zeilen verweisen auf verschiedene bestehende Gäste oder auf einen Gast mit anderen Daten. Wählen Sie, welcher Gast es ist – Guestit wählt nie für Sie.",
@@ -2633,7 +2634,8 @@
           "service_time_conflict": "Die Uhrzeit liegt außerhalb jedes Services. Prüfen Sie sie vor dem Import.",
           "dietary_skipped": "Diese Zeilen enthalten Allergie- oder Ernährungsdaten. Ohne Erlaubnis werden sie nicht importiert.",
           "consent_date_unreadable": "Das Einwilligungsdatum in diesen Zeilen konnte nicht gelesen werden. Die Zeilen werden importiert; die Einwilligung eines neuen Gastes erhält den Zeitpunkt des Imports als Datum.",
-          "consent_other_contact": "Diese Zeilen geben eine Einwilligung, aber nicht die E-Mail, die der Gast aus der Datei erhält (eine andere Zeile desselben Gastes liefert sie, oder keine). Die Einwilligung wird nicht erfasst: die Adresse kann jemand anderem gehören. Bitten Sie den Gast selbst um seine Einwilligung."
+          "consent_other_contact": "Diese Zeilen geben eine Einwilligung, aber nicht die E-Mail, die der Gast aus der Datei erhält (eine andere Zeile desselben Gastes liefert sie, oder keine). Die Einwilligung wird nicht erfasst: die Adresse kann jemand anderem gehören. Bitten Sie den Gast selbst um seine Einwilligung.",
+          "consent_not_recorded": "Diese Zeilen geben eine Einwilligung für einen Gast, der schon bestand. Sie wird nicht erfasst: nur Gäste, die der Import neu anlegt, erhalten eine Einwilligung aus einer Datei, sodass eine frühere Abmeldung nie überschrieben wird. Bitten Sie den Gast selbst um seine Einwilligung."
         },
         "unmapped": "Unbekannte Werte",
         "unmappedHint": "Die Datei verwendet Werte, die Guestit nicht kennt. Wählen Sie, was jeder bedeutet, speichern Sie und starten Sie den Probeimport erneut.",
