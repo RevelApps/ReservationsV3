@@ -383,6 +383,9 @@ export const EXCEPTION_CAUSES = [
   'consent_other_contact',
   // DR-187: a consent yes for a profile that existed; an import never records it (no override of an opt-out).
   'consent_not_recorded',
+  // DR-187/DR-189 (review 2026-12-19): an undated consent yes for an email or number that opted out on another
+  // profile; it is not recorded (an import never overrides an opt-out).
+  'consent_opted_out',
 ] as const;
 export const ExceptionCause = z.enum(EXCEPTION_CAUSES);
 export type ExceptionCause = z.infer<typeof ExceptionCause>;

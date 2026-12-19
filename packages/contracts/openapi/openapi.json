@@ -38837,7 +38837,8 @@
                             "dietary_skipped",
                             "consent_date_unreadable",
                             "consent_other_contact",
-                            "consent_not_recorded"
+                            "consent_not_recorded",
+                            "consent_opted_out"
                           ]
                         },
                         "count": {
@@ -40469,7 +40470,8 @@
                     "dietary_skipped",
                     "consent_date_unreadable",
                     "consent_other_contact",
-                    "consent_not_recorded"
+                    "consent_not_recorded",
+                    "consent_opted_out"
                   ]
                 },
                 "issues": {
@@ -41268,7 +41270,8 @@
                             "dietary_skipped",
                             "consent_date_unreadable",
                             "consent_other_contact",
-                            "consent_not_recorded"
+                            "consent_not_recorded",
+                            "consent_opted_out"
                           ]
                         },
                         "count": {
@@ -86738,7 +86741,8 @@
                 "dietary_skipped",
                 "consent_date_unreadable",
                 "consent_other_contact",
-                "consent_not_recorded"
+                "consent_not_recorded",
+                "consent_opted_out"
               ]
             },
             "required": false,

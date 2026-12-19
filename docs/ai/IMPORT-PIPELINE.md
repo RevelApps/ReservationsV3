@@ -69,7 +69,15 @@ ReservationRow  { externalId, guestRef, date, time, partySize, status,
   existed gets none, even without any event, so an import or a merge never
   overrides an earlier opt-out; its row gets the exception cause
   `consent_not_recorded` (migration
-  `20270104030000_import_consent_not_recorded_cause`). A rollback leaves the event (events are never
+  `20270104030000_import_consent_not_recorded_cause`). A yes that is dated by
+  the moment of the import (no date, unreadable, or in the future) is never
+  recorded when its email address has opted out on any profile of the
+  organisation (the latest `marketing` event of the profiles with that
+  address is a no; an archived or merged profile counts too): it would
+  override that opt-out. Its row gets the exception cause
+  `consent_opted_out` (review 2026-12-19; migration
+  `20270104040000_import_consent_opted_out_cause`); the dry run gives the
+  notice, the commit checks the rule itself. A rollback leaves the event (events are never
   changed) and archives the profile, which no campaign selects; a campaign
   already under way skips it too (review 2026-12-19): the sending batch
   leaves an archived profile out (`no_consent`) and a queued message to it
@@ -89,8 +97,11 @@ ReservationRow  { externalId, guestRef, date, time, partySize, status,
   the commit compares it, read in the organisation's country, with the
   profile's stored number), dated as above, never on a profile that existed
   and never a second event of that kind (an event of another kind does not
-  count). The causes are the same three, once per row whichever consent gives
-  them. A rollback withdraws it as the marketing consent. An SMS campaign
+  count). An undated yes is never recorded for a number that has opted out
+  on any profile (phone numbers are not unique: the latest `marketing_sms` or
+  `sms` event of the profiles with that number is a no, as the sender reads
+  it), with the cause `consent_opted_out`. The causes are the same four, once
+  per row whichever consent gives them. A rollback withdraws it as the marketing consent. An SMS campaign
   counts a `marketing_sms` yes as consent, after every no (a marketing no,
   the SMS opt-out link, STOP); it is no consent for e-mail. Each channel
   needs its own consent (review 2026-12-19): the imported `marketing` yes

@@ -10,6 +10,7 @@ import {
   NotificationPlanner,
   NotificationSender,
   sendCampaignBatch,
+  smsOptedOut,
   withTenantContext,
 } from '@guestit/backend';
 import type { Logger } from '@guestit/observability/node';
@@ -55,7 +56,9 @@ import {
 //     (source `import_rollback`), unless a later own choice is the latest;
 //   - review 2026-12-19: the sending batch counts an imported newsletter yes
 //     for e-mail only, never for an SMS campaign; a campaign under way when
-//     an import is rolled back reaches no archived profile (batch and send).
+//     an import is rolled back reaches no archived profile (batch and send);
+//     an undated yes is never recorded for an email or number that opted out
+//     on another profile (a shared number), with the cause consent_opted_out.
 
 let tdb: TestDatabase;
 let app: INestApplication;
@@ -576,6 +579,77 @@ describe('the import records marketing consent (DR-187)', () => {
       [true, 'import'],
       [false, 'import_rollback'],
     ]);
+  });
+
+  // Codex C3: phone numbers are not unique, and an undated grant got the import moment, so a new profile on the
+  // number of a guest who had opted out became the latest event of that number (the sender reads it so).
+  it('an undated yes never overrides an opt-out of its number or address on another profile', async () => {
+    const { r } = await withAnna();
+    const org = r.scope.organisationId;
+    const SHARED = '+31612345301';
+    // Four live profiles share the number, more than the threshold (3, DR-26), so it matches none of them.
+    // Xavier opted out of marketing SMS through the link.
+    const shared: string[] = [];
+    for (const name of ['Xavier Xu', 'Xenia Xu', 'Xander Xu', 'Xara Xu']) {
+      const { rows } = await owner.query<{ id: string }>(
+        `INSERT INTO guest (organisation_id, name, phone) VALUES ($1, $2, $3) RETURNING id`,
+        [org, name, SHARED],
+      );
+      shared.push(rows[0]!.id);
+    }
+    await owner.query(
+      `INSERT INTO consent_event (organisation_id, guest_id, kind, granted, source, occurred_at)
+       VALUES ($1, $2, 'marketing_sms', false, 'unsubscribe', '2026-06-01T10:00:00Z')`,
+      [org, shared[0]],
+    );
+    // Wout's profile came from an earlier import that was rolled back (archived); he had unsubscribed first.
+    const { rows: wout } = await owner.query<{ id: string }>(
+      `INSERT INTO guest (organisation_id, name, email, archived_at)
+       VALUES ($1, 'Wout Wit', 'wout@example.test', '2026-07-01T10:00:00Z') RETURNING id`,
+      [org],
+    );
+    await owner.query(
+      `INSERT INTO consent_event (organisation_id, guest_id, kind, granted, source, occurred_at)
+       VALUES ($1, $2, 'marketing', false, 'unsubscribe', '2026-06-15T10:00:00Z')`,
+      [org, wout[0]!.id],
+    );
+    const file = [
+      'Naam;E-mail;Telefoon;Nieuwsbrief;SMS optin market;Registration date optin SMS',
+      'Yara Yilmaz;yara@example.test;06 12345301;nee;ja;',
+      'Wout Wit;wout@example.test;;ja;nee;',
+      'Zeno Zwart;zeno@example.test;+31612345302;ja;ja;',
+    ].join('\n');
+    const mappings = [
+      { sourceColumn: 'Naam', targetField: 'guest.name' },
+      { sourceColumn: 'E-mail', targetField: 'guest.email' },
+      { sourceColumn: 'Telefoon', targetField: 'guest.phone' },
+      { sourceColumn: 'Nieuwsbrief', targetField: 'guest.marketingConsent' },
+      { sourceColumn: 'SMS optin market', targetField: 'guest.smsConsent' },
+      { sourceColumn: 'Registration date optin SMS', targetField: 'guest.smsConsentAt' },
+    ];
+    const job = await ready(r, mappings, file);
+    // All three are new profiles; Yara's and Wout's undated yes meet an opt-out, Zeno's does not.
+    expect(job.preview).toMatchObject({ invalid: 0, guests: { new: 3 } });
+    expect(job.preview?.causes).toEqual([{ cause: 'consent_opted_out', count: 2 }]);
+    await requestCommit(r, job);
+    expect(await commits.runCommit(r.scope, job.id)).toBe('committed');
+
+    const { rows: recorded } = await owner.query<{ email: string; kind: string; source: string }>(
+      `SELECT g.email, c.kind, c.source FROM consent_event c JOIN guest g ON g.id = c.guest_id
+       WHERE c.organisation_id = $1 AND g.email IN ('yara@example.test', 'wout@example.test', 'zeno@example.test')
+         AND g.archived_at IS NULL
+       ORDER BY g.email, c.kind`,
+      [org],
+    );
+    expect(recorded).toEqual([
+      { email: 'zeno@example.test', kind: 'marketing', source: 'import' },
+      { email: 'zeno@example.test', kind: 'marketing_sms', source: 'import' },
+    ]);
+    // The number stays opted out of marketing SMS, as the sender reads it across its profiles.
+    const optedOut = await withTenantContext(worker, r.scope, (trx) =>
+      smsOptedOut(trx, org, SHARED, null, 'marketing_sms'),
+    );
+    expect(optedOut).toBe(true);
   });
 });
 

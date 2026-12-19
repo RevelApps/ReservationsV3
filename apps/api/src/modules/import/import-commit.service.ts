@@ -21,7 +21,10 @@ import {
 } from '@guestit/contracts';
 import {
   JobQueue,
-  boundaryInstant,
+  type ConsentContacts,
+  consentInstant,
+  consentOptOuts,
+  emailKey,
   sameContact,
   normalisePhone,
   learnTemplate,
@@ -431,40 +434,26 @@ export class ImportCommitService extends ScopedRepository {
     const guest = await this.commitGuest(trx, scope, context, record, values, plan.guest);
     // DR-187: only a profile this import created gets the file's consent (never a profile that existed),
     // and only from a row that supplies the profile's own email (review 2026-12-19; sameContact).
-    if (
-      plan.guest.action === 'new' &&
-      guest.guestId &&
-      values.marketingConsent === true &&
-      sameContact(values.email, await this.profileEmail(trx, scope, guest.guestId))
-    ) {
-      await this.guests.recordImportedConsent(
-        trx,
-        scope.organisationId,
-        guest.guestId,
-        'marketing',
-        await this.consentMoment(trx, context, values.marketingConsentAt),
-        context.actor,
-        context.job.id,
-      );
+    if (plan.guest.action === 'new' && guest.guestId && values.marketingConsent === true) {
+      const email = await this.profileEmail(trx, scope, guest.guestId);
+      if (sameContact(values.email, email)) {
+        await this.recordFileConsent(trx, scope, context, guest.guestId, 'marketing', values.marketingConsentAt, {
+          emails: [emailKey(email!)],
+          phones: [],
+        });
+      }
     }
     // DR-189 (the DR-187 rules): a source's SMS opt-in is for marketing SMS (Zenchef "SMS optin market"), kind
     // marketing_sms; kind sms (every SMS) is for STOP replies and staff only. Only from a row that supplies the
     // profile's own phone (ownPhone).
-    if (
-      plan.guest.action === 'new' &&
-      guest.guestId &&
-      values.smsConsent === true &&
-      (await this.ownPhone(trx, scope, guest.guestId, values.phone))
-    ) {
-      await this.guests.recordImportedConsent(
-        trx,
-        scope.organisationId,
-        guest.guestId,
-        'marketing_sms',
-        await this.consentMoment(trx, context, values.smsConsentAt ?? null),
-        context.actor,
-        context.job.id,
-      );
+    if (plan.guest.action === 'new' && guest.guestId && values.smsConsent === true) {
+      const phone = await this.ownPhone(trx, scope, guest.guestId, values.phone);
+      if (phone) {
+        await this.recordFileConsent(trx, scope, context, guest.guestId, 'marketing_sms', values.smsConsentAt ?? null, {
+          emails: [],
+          phones: [phone],
+        });
+      }
     }
     const reservation = plan.reservation;
     if (reservation.action === 'duplicate') return { result: 'duplicate', code: 'in_file', ...ids(guest, null) };
@@ -1140,27 +1129,48 @@ export class ImportCommitService extends ScopedRepository {
   }
 
   /**
-   * DR-187: when the consent was given. The file's date in the past, read in
-   * the location's time zone when it has none; otherwise (no date, unreadable,
-   * in the future) the moment of the import.
+   * DR-187: records the file's yes, dated by the file when that date is in the
+   * past (consentInstant), otherwise by the moment of the import. Such an
+   * undated yes never overrides an opt-out of the same email or number on any
+   * profile (review 2026-12-19; consentOptOuts): it is then not recorded, and
+   * the dry run gave the row the cause `consent_opted_out`.
    */
-  private async consentMoment(trx: Transaction<DB>, context: CommitContext, value: string | null): Promise<Date> {
+  private async recordFileConsent(
+    trx: Transaction<DB>,
+    scope: TenantContext,
+    context: CommitContext,
+    guestId: string,
+    kind: 'marketing' | 'marketing_sms',
+    value: string | null,
+    contacts: ConsentContacts,
+  ): Promise<void> {
     const now = this.clock.now();
-    if (!value) return now;
-    let at: Date;
-    if (/(Z|[+-]\d{2}:\d{2})$/.test(value)) {
-      at = new Date(value);
-    } else {
-      context.zone ??= (
-        await trx
-          .selectFrom('location')
-          .select('timezone')
-          .where('id', '=', locationOf(context.ctx.scope))
-          .executeTakeFirstOrThrow()
-      ).timezone;
-      at = boundaryInstant(value.slice(0, 10), value.slice(11, 16), context.zone);
+    const at = value ? consentInstant(value, await this.zone(trx, context), now) : null;
+    if (!at) {
+      const optOuts = await consentOptOuts(trx, scope.organisationId, contacts);
+      if (optOuts.emails.size > 0 || optOuts.phones.size > 0) return;
     }
-    return Number.isNaN(at.getTime()) || at > now ? now : at;
+    await this.guests.recordImportedConsent(
+      trx,
+      scope.organisationId,
+      guestId,
+      kind,
+      at ?? now,
+      context.actor,
+      context.job.id,
+    );
+  }
+
+  /** The location's time zone, read once per batch (DR-187: a consent date without an offset is local). */
+  private async zone(trx: Transaction<DB>, context: CommitContext): Promise<string> {
+    context.zone ??= (
+      await trx
+        .selectFrom('location')
+        .select('timezone')
+        .where('id', '=', locationOf(context.ctx.scope))
+        .executeTakeFirstOrThrow()
+    ).timezone;
+    return context.zone;
   }
 
   /** DR-187: the email of the profile a row's consent would reach, as stored after the row's own fill. */
@@ -1175,17 +1185,18 @@ export class ImportCommitService extends ScopedRepository {
   }
 
   /**
-   * DR-189: whether the row's phone is the profile's phone. The profile stores
-   * the number in E.164, read in the organisation's country (DR-52); a number
-   * the row gives that cannot be read that way is not the profile's.
+   * DR-189: the profile's phone when it is the row's phone, else null. The
+   * profile stores the number in E.164, read in the organisation's country
+   * (DR-52); a number the row gives that cannot be read that way is not the
+   * profile's.
    */
   private async ownPhone(
     trx: Transaction<DB>,
     scope: TenantContext,
     guestId: string,
     phone: string | null,
-  ): Promise<boolean> {
-    if (!phone) return false;
+  ): Promise<string | null> {
+    if (!phone) return null;
     const row = await trx
       .selectFrom('guest')
       .innerJoin('organisation', 'organisation.id', 'guest.organisation_id')
@@ -1193,9 +1204,9 @@ export class ImportCommitService extends ScopedRepository {
       .where('guest.organisation_id', '=', scope.organisationId)
       .where('guest.id', '=', guestId)
       .executeTakeFirst();
-    if (!row?.phone) return false;
+    if (!row?.phone) return null;
     const read = normalisePhone(phone, row.country);
-    return read.ok && read.e164 === row.phone;
+    return read.ok && read.e164 === row.phone ? row.phone : null;
   }
 
   /** A reservation with this number already imported into the location and not rolled back. */

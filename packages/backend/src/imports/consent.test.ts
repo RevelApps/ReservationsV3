@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { groupEmails, groupPhones, sameContact } from './consent.ts';
+import { consentInstant, groupEmails, groupPhones, sameContact, undatedContactsOf } from './consent.ts';
 import type { ParsedRow } from './rows.ts';
 
 // DR-187 (review 2026-12-19): a row's consent counts only for a contact it
@@ -45,5 +45,28 @@ describe('groupPhones (DR-189)', () => {
       ['g1', 'g1', 'g1'],
     );
     expect([...phones]).toEqual([['g1', '06 12345678']]);
+  });
+});
+
+describe('consentInstant and undatedContactsOf (review 2026-12-19)', () => {
+  const NOW = new Date('2026-09-24T10:00:00Z');
+  const ZONE = 'Europe/Amsterdam';
+
+  it('a past date is the consent moment; none, unreadable or future is undated', () => {
+    expect(consentInstant('2026-01-24 08:06', ZONE, NOW)).toEqual(new Date('2026-01-24T07:06:00Z'));
+    expect(consentInstant('2026-01-24T08:06:00Z', ZONE, NOW)).toEqual(new Date('2026-01-24T08:06:00Z'));
+    expect(consentInstant(null, ZONE, NOW)).toBeNull();
+    expect(consentInstant('gisteren', ZONE, NOW)).toBeNull();
+    expect(consentInstant('2031-01-01 12:00', ZONE, NOW)).toBeNull();
+  });
+
+  it('names the contacts of an undated yes only: the email key and the number in E.164', () => {
+    const values = (extra: object) => ({ email: ' Yara@Example.test', phone: '06 12345301', ...extra }) as never;
+    expect(undatedContactsOf(values({ marketingConsent: true, smsConsent: true }), ZONE, NOW, 'NL')).toEqual({
+      email: 'yara@example.test',
+      phone: '+31612345301',
+    });
+    const dated = { marketingConsent: true, marketingConsentAt: '2026-01-01 00:00', smsConsent: false };
+    expect(undatedContactsOf(values(dated), ZONE, NOW, 'NL')).toEqual({ email: null, phone: null });
   });
 });

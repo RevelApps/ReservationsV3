@@ -315,6 +315,8 @@ with a notice), never as a row issue:
 - `consent_date_unreadable`: the consent is dated by the import.
 - `consent_not_recorded`: a yes for a profile that existed; an import never
   overrides an opt-out.
+- `consent_opted_out`: an undated yes for an e-mail address or phone number
+  that opted out on another profile; it is not recorded (see (e)).
 
 Each cause appears once per row. Only the consent branch changes
 `import_record_causes_check`; the DR-189 profile fields change only
@@ -336,6 +338,22 @@ only with its own `marketing_sms` yes. The audience count and the sending batch
 both apply this rule. A `marketing` yes from any other source still counts for
 SMS, as DR-176 (a) says; whether that should change is a question for the
 product owner.
+
+(e) **Undated grants** (review 2026-12-19). A yes without a usable date in the
+file (none, unreadable, or in the future) is dated by the moment of the
+import. Phone numbers are not unique, and an e-mail address can sit on an
+archived or merged profile. Such a yes would therefore become the latest event
+of a contact that opted out on another profile, and the sender reads a number's
+latest event across all its profiles. So an undated yes is never recorded when
+its contact has opted out on any profile in the organisation:
+- the e-mail address: the latest `marketing` event of its profiles is a no;
+- the phone number: the latest `marketing_sms` or the latest `sms` event of its
+  profiles is a no.
+
+The row is imported with the cause `consent_opted_out` (migration
+`20270104040000_import_consent_opted_out_cause`). The dry run gives the notice
+and the commit enforces the rule. A yes with a date in the past is recorded
+with that date; if the opt-out is later, the opt-out stays the latest event.
 
 Applied on `fix/import-marketing-consent-main`. The points left for after
 go-live are listed in `DEVELOPMENT-STATUS.md` ("Known points after go-live").

@@ -12215,7 +12215,7 @@ export interface components {
                 mappedAutomatically: number;
                 causes: {
                     /** @enum {string} */
-                    cause: "identity_conflict" | "identity_ambiguous" | "ambiguous_time" | "invalid" | "duplicate" | "occupancy_clash" | "table_not_found" | "service_time_conflict" | "dietary_skipped" | "consent_date_unreadable" | "consent_other_contact" | "consent_not_recorded";
+                    cause: "identity_conflict" | "identity_ambiguous" | "ambiguous_time" | "invalid" | "duplicate" | "occupancy_clash" | "table_not_found" | "service_time_conflict" | "dietary_skipped" | "consent_date_unreadable" | "consent_other_contact" | "consent_not_recorded" | "consent_opted_out";
                     count: number;
                 }[];
                 statusConversions: {
@@ -12465,7 +12465,7 @@ export interface components {
                 recordId: string;
                 rowNumber: number;
                 /** @enum {string} */
-                cause: "identity_conflict" | "identity_ambiguous" | "ambiguous_time" | "invalid" | "duplicate" | "occupancy_clash" | "table_not_found" | "service_time_conflict" | "dietary_skipped" | "consent_date_unreadable" | "consent_other_contact" | "consent_not_recorded";
+                cause: "identity_conflict" | "identity_ambiguous" | "ambiguous_time" | "invalid" | "duplicate" | "occupancy_clash" | "table_not_found" | "service_time_conflict" | "dietary_skipped" | "consent_date_unreadable" | "consent_other_contact" | "consent_not_recorded" | "consent_opted_out";
                 issues: {
                     field: ("guest.externalId" | "guest.name" | "guest.firstName" | "guest.lastName" | "guest.email" | "guest.phone" | "guest.language" | "guest.tags" | "guest.notes" | "guest.marketingConsent" | "guest.marketingConsentAt" | "guest.smsConsent" | "guest.smsConsentAt" | "guest.dietary" | "guest.blocked" | "reservation.externalId" | "reservation.guestRef" | "reservation.date" | "reservation.time" | "reservation.partySize" | "reservation.status" | "reservation.source" | "reservation.areaOrTable" | "reservation.durationMin" | "reservation.note" | "reservation.tags" | "reservation.cancelledAt" | "reservation.noShow" | "reservation.createdAt") | null;
                     /** @enum {string} */
@@ -12587,7 +12587,7 @@ export interface components {
                 mappedAutomatically: number;
                 causes: {
                     /** @enum {string} */
-                    cause: "identity_conflict" | "identity_ambiguous" | "ambiguous_time" | "invalid" | "duplicate" | "occupancy_clash" | "table_not_found" | "service_time_conflict" | "dietary_skipped" | "consent_date_unreadable" | "consent_other_contact" | "consent_not_recorded";
+                    cause: "identity_conflict" | "identity_ambiguous" | "ambiguous_time" | "invalid" | "duplicate" | "occupancy_clash" | "table_not_found" | "service_time_conflict" | "dietary_skipped" | "consent_date_unreadable" | "consent_other_contact" | "consent_not_recorded" | "consent_opted_out";
                     count: number;
                 }[];
                 statusConversions: {
@@ -34701,7 +34701,7 @@ export interface operations {
     importExceptions: {
         parameters: {
             query?: {
-                cause?: "identity_conflict" | "identity_ambiguous" | "ambiguous_time" | "invalid" | "duplicate" | "occupancy_clash" | "table_not_found" | "service_time_conflict" | "dietary_skipped" | "consent_date_unreadable" | "consent_other_contact" | "consent_not_recorded";
+                cause?: "identity_conflict" | "identity_ambiguous" | "ambiguous_time" | "invalid" | "duplicate" | "occupancy_clash" | "table_not_found" | "service_time_conflict" | "dietary_skipped" | "consent_date_unreadable" | "consent_other_contact" | "consent_not_recorded" | "consent_opted_out";
                 after?: number | null;
                 limit?: number;
             };

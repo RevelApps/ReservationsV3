@@ -66,6 +66,14 @@ export interface RecordFacts {
   ownEmail?: boolean;
   /** DR-189: as ownEmail, the phone its group's new profile ends up with (groupPhones), for marketing SMS. */
   ownPhone?: boolean;
+  /**
+   * Review 2026-12-19: the row's yes is undated (consentInstant) and its email
+   * has opted out of marketing on another profile (consentOptOuts): the yes is
+   * not recorded. Absent in facts of dry runs made before; the commit checks it.
+   */
+  emailOptedOut?: boolean;
+  /** As emailOptedOut, for the marketing-SMS yes and the row's phone. */
+  phoneOptedOut?: boolean;
   /** Empty: no reservation, or a row that is invalid. */
   readings: Reading[];
   /** The source named a table or area. */

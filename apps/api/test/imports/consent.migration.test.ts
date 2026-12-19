@@ -11,9 +11,10 @@ import { getJob, requestAnalysis, requestDryRun, runAnalysis, runDryRun, saveMap
 
 // DR-187 (review 2026-12-19, lead decision 2026-12-19): migrations
 // 20270104000000_consent_import_rollback, 20270104010000_import_consent_date_cause,
-// 20270104020000_import_consent_contact_cause and
-// 20270104030000_import_consent_not_recorded_cause, MIGRATION-STANDARD.md:
-//   - their checks hold: the source `import_rollback`, the three consent causes;
+// 20270104020000_import_consent_contact_cause,
+// 20270104030000_import_consent_not_recorded_cause and
+// 20270104040000_import_consent_opted_out_cause (review 2026-12-19), MIGRATION-STANDARD.md:
+//   - their checks hold: the source `import_rollback`, the four consent causes;
 //   - their down steps run with data in place: each cause leaves the stored
 //     cause lists (the old check is back), a rollback's withdrawal stays a
 //     withdrawal labelled `import`; up applies again.
@@ -21,11 +22,11 @@ import { getJob, requestAnalysis, requestDryRun, runAnalysis, runDryRun, saveMap
 // The first and the newest consent migration. Every migration newer than the newest steps down first and
 // comes back with `up` (whatever other branches add after it), then the consent steps down one by one.
 const FIRST = '20270104000000';
-const NEWEST = '20270104030000';
+const NEWEST = '20270104040000';
 const MIGRATIONS = readdirSync(resolve(__dirname, '../../../../db/migrations')).filter((f) => f.endsWith('.sql'));
 const NEWER = MIGRATIONS.filter((f) => f.slice(0, 14) > NEWEST).length;
 const OWN_STEPS = MIGRATIONS.filter((f) => f.slice(0, 14) >= FIRST && f.slice(0, 14) <= NEWEST).length;
-const CAUSES = ['consent_date_unreadable', 'consent_other_contact', 'consent_not_recorded'];
+const CAUSES = ['consent_date_unreadable', 'consent_other_contact', 'consent_not_recorded', 'consent_opted_out'];
 
 let tdb: TestDatabase;
 let app: INestApplication;
@@ -79,14 +80,26 @@ const withdrawals = async () =>
     )
   ).rows;
 
-/** A dry run whose rows carry the three consent causes (invented data). */
+/** A dry run whose rows carry the four consent causes (invented data). */
 async function withCauses(): Promise<string> {
+  // Piet's earlier profile is archived (a rolled-back import) and had unsubscribed: his undated yes is not recorded.
+  const { rows } = await owner.query<{ id: string }>(
+    `INSERT INTO guest (organisation_id, name, email, archived_at)
+     VALUES ($1, 'Piet Pan', 'piet@example.test', '2026-07-01T10:00:00Z') RETURNING id`,
+    [r.scope.organisationId],
+  );
+  await owner.query(
+    `INSERT INTO consent_event (organisation_id, guest_id, kind, granted, source, occurred_at)
+     VALUES ($1, $2, 'marketing', false, 'unsubscribe', '2026-06-01T10:00:00Z')`,
+    [r.scope.organisationId, rows[0]!.id],
+  );
   const file = [
     'Naam;E-mail;Telefoon;Nieuwsbrief;Opt-in datum',
     'Anna de Vries;anna@example.test;;ja;',
     'Ivo IJzer;ivo@example.test;;ja;gisteren',
     'Kees Kok;kees@example.test;+31612345001;nee;',
     'Lies Kok;;+31612345001;ja;',
+    'Piet Pan;piet@example.test;;ja;',
   ].join('\n');
   const job = await requestAnalysis(r, await uploaded(r, 'consent.csv', Buffer.from(file, 'utf8')));
   await runAnalysis({ ...deps(), ai: null }, r, job.id);
@@ -131,19 +144,32 @@ describe('DR-187 migrations: the rollback withdrawal and the consent causes', ()
       ['consent_date_unreadable'],
       [],
       ['consent_other_contact'],
+      ['consent_opted_out'],
     ]);
     await withServerLock(async () => {
       for (let step = 0; step < NEWER; step++) dbmate(tdb.migrationUrl, 'rollback');
-      // 20270104030000 first (the newest): only consent_not_recorded leaves the cause lists and the check.
+      // 20270104040000 first (the newest): only consent_opted_out leaves the cause lists and the check.
+      dbmate(tdb.migrationUrl, 'rollback');
+      const newest = await constraint('import_record_causes_check');
+      expect(newest).not.toContain('consent_opted_out');
+      expect(newest).toContain('consent_not_recorded');
+      expect(await storedCauses(jobId)).toEqual([
+        ['consent_not_recorded'],
+        ['consent_date_unreadable'],
+        [],
+        ['consent_other_contact'],
+        [],
+      ]);
+      // 20270104030000: consent_not_recorded leaves.
       dbmate(tdb.migrationUrl, 'rollback');
       const before = await constraint('import_record_causes_check');
       expect(before).not.toContain('consent_not_recorded');
       expect(before).toContain('consent_other_contact');
-      expect(await storedCauses(jobId)).toEqual([[], ['consent_date_unreadable'], [], ['consent_other_contact']]);
-      for (let step = 1; step < OWN_STEPS; step++) dbmate(tdb.migrationUrl, 'rollback');
+      expect(await storedCauses(jobId)).toEqual([[], ['consent_date_unreadable'], [], ['consent_other_contact'], []]);
+      for (let step = 2; step < OWN_STEPS; step++) dbmate(tdb.migrationUrl, 'rollback');
       const old = await constraint('import_record_causes_check');
       for (const cause of CAUSES) expect(old).not.toContain(cause);
-      expect(await storedCauses(jobId)).toEqual([[], [], [], []]);
+      expect(await storedCauses(jobId)).toEqual([[], [], [], [], []]);
       // The withdrawal stays a withdrawal, labelled by the process that made it.
       expect(await constraint('consent_event_source_check')).not.toContain('import_rollback');
       expect(await withdrawals()).toEqual([

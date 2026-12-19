@@ -350,6 +350,25 @@ describe('planRow', () => {
     expect(planRow(input(match, { values }), options).causes).toEqual(['consent_not_recorded']);
   });
 
+  // Review 2026-12-19 (Codex C3): an undated yes on a shared number overrode an earlier opt-out.
+  it('an undated yes for a contact that opted out elsewhere is a notice cause, not a consent', () => {
+    const sms = { ...input().values, smsConsent: true };
+    expect(planRow(input({ ownPhone: true, phoneOptedOut: true }, { values: sms }), options).causes).toEqual([
+      'consent_opted_out',
+    ]);
+    const mail = { ...input().values, marketingConsent: true, marketingConsentAtUnreadable: true };
+    // It replaces the date notice: that consent is not recorded at all.
+    expect(planRow(input({ ownEmail: true, emailOptedOut: true }, { values: mail }), options).causes).toEqual([
+      'consent_opted_out',
+    ]);
+    // A row without its own contact keeps that cause; a profile that existed keeps consent_not_recorded.
+    expect(planRow(input({ ownPhone: false, phoneOptedOut: true }, { values: sms }), options).causes).toEqual([
+      'consent_other_contact',
+    ]);
+    const match = { group: group({ outcome: 'match', guestId: 'A', candidates: [] }), phoneOptedOut: true };
+    expect(planRow(input(match, { values: sms }), options).causes).toEqual(['consent_not_recorded']);
+  });
+
   it('a yes from a row without the new profile’s own email is a notice cause, not a consent (DR-187)', () => {
     const values = { ...input().values, marketingConsent: true };
     expect(planRow(input({ ownEmail: false }, { values }), options)).toMatchObject({
