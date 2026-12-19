@@ -263,7 +263,7 @@
 .g1-login-check {
   width: 56px;
   height: 56px;
-  margin-bottom: 8px;
+  margin: 0 auto 8px;
   border-radius: 50%;
   display: grid;
   place-items: center;
@@ -478,10 +478,14 @@
 .g1-login .auth-links {
   display: flex;
   justify-content: space-between;
-  gap: 12px;
+  gap: 4px 12px;
   margin: 12px 0 0;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
 }
+.g1-login .auth-links > .auth-link {
+  white-space: nowrap;
+}
+/* a text link reads small but is touched at 44 px: the padding grows the touch area, the negative margin keeps the layout */
 .g1-login .auth-links a,
 .g1-login .auth-link {
   font-weight: 700;
@@ -489,6 +493,11 @@
   color: var(--gl-action);
   text-decoration: underline;
   text-underline-offset: 3px;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin: -12px 0;
+  padding: 0;
 }
 .g1-login :is(button, a, input):focus-visible {
   outline: 3px solid var(--gl-action);
@@ -680,6 +689,12 @@
   }
   .g1-login-languages {
     margin-top: 16px;
+  }
+}
+/* a narrow tablet: the two links stay on one line, at the phone's size */
+@media (min-width: 761px) and (max-width: 899px) {
+  .g1-login .login-form .auth-links > .auth-link {
+    font-size: 12px;
   }
 }
 @media (min-width: 900px) and (max-width: 1099px) {

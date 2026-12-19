@@ -111,12 +111,14 @@ export function GuestitLogin(props: GuestitLoginProps) {
   const [remember, setRemember] = useState(false)
   const [challenge, setChallenge] = useState<CodeChallenge | null>(null)
   const [now, setNow] = useState(Date.now)
-  const [error, setError] = useState<string | null>(null)
+  // the failure itself, put into words at each render, so its message follows a change of language
+  const [failure, setFailure] = useState<{ error: unknown; at: 'email' | 'code' } | null>(null)
   const [busy, setBusy] = useState(false)
   const form = useRef<HTMLFormElement>(null)
   const seconds = challenge ? Math.max(0, Math.ceil((Date.parse(challenge.resendAt) - now) / 1000)) : 0
   const expired = challenge !== null && now >= Date.parse(challenge.expiresAt)
   const words = (failure: unknown, at: 'email' | 'code') => props.errorText?.(failure, at) ?? (at === 'code' ? T.invalid : GENERIC[lang])
+  const error = failure ? words(failure.error, failure.at) : null
 
   useEffect(() => {
     if (step !== 'welcome') form.current?.querySelector<HTMLInputElement>('input')?.focus({ preventScroll: true })
@@ -124,8 +126,8 @@ export function GuestitLogin(props: GuestitLoginProps) {
   // a failure is read out (role=alert), tied to the field (aria-describedby) and the focus goes back to the field
   const errorId = useId()
   useEffect(() => {
-    if (error) form.current?.querySelector<HTMLInputElement>('.login-input-slot input')?.focus({ preventScroll: true })
-  }, [error])
+    if (failure) form.current?.querySelector<HTMLInputElement>('.login-input-slot input')?.focus({ preventScroll: true })
+  }, [failure])
   const described = error ? { 'aria-describedby': errorId, 'aria-invalid': true as const } : {}
   useEffect(() => {
     if (!challenge) return
@@ -135,14 +137,14 @@ export function GuestitLogin(props: GuestitLoginProps) {
 
   const request = async () => {
     setBusy(true)
-    setError(null)
+    setFailure(null)
     try {
       setChallenge(await props.requestCode(email.trim(), remember))
       setCode('')
       setNow(Date.now())
       if (step !== 'code') go('code', 'next')
     } catch (failure) {
-      setError(words(failure, 'email'))
+      setFailure({ error: failure, at: 'email' })
     } finally {
       setBusy(false)
     }
@@ -152,12 +154,12 @@ export function GuestitLogin(props: GuestitLoginProps) {
     if (busy) return
     if (step === 'email') return void (await request())
     setBusy(true)
-    setError(null)
+    setFailure(null)
     try {
       await props.verifyCode(code)
       setEntered(true)
     } catch (failure) {
-      setError(words(failure, 'code'))
+      setFailure({ error: failure, at: 'code' })
       setCode('')
     } finally {
       setBusy(false)
@@ -202,7 +204,7 @@ export function GuestitLogin(props: GuestitLoginProps) {
               </div>
               {step === 'welcome' ? (
                 <div className="login-choices">
-                  <button className="login-choice" type="button" onClick={() => (setError(null), go('email', 'next'))}>
+                  <button className="login-choice" type="button" onClick={() => (setFailure(null), go('email', 'next'))}>
                     <span className="login-choice-icon" aria-hidden="true">↗</span>
                     <span>
                       <strong>{say('signIn')}</strong>
@@ -264,7 +266,7 @@ export function GuestitLogin(props: GuestitLoginProps) {
                     {busy ? say('working') : say(step === 'email' ? 'send' : 'verify')}
                   </button>
                   <div className="auth-links">
-                    <button type="button" className="auth-link" disabled={busy} onClick={() => (setError(null), setCode(''), go(step === 'code' ? 'email' : 'welcome', 'back'))}>
+                    <button type="button" className="auth-link" disabled={busy} onClick={() => (setFailure(null), setCode(''), go(step === 'code' ? 'email' : 'welcome', 'back'))}>
                       {say(step === 'code' ? 'changeEmail' : 'back')}
                     </button>
                     {step === 'email' ? (typeof props.otherWay === 'function' ? props.otherWay(email.trim()) : props.otherWay) : null}

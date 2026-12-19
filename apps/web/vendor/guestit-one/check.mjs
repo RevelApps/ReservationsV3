@@ -38,7 +38,8 @@ const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16))
 const full = (h) => (h.length === 4 ? '#' + [...h.slice(1)].map((c) => c + c).join('') : h.slice(0, 7))
 // white is a brand value, but #fff is everywhere for its own sake: it is left out unless the config asks for it
 const skipColours = new Set(config.ignoreColours ?? ['white'])
-const brandHex = Object.entries(tokens.brand.color).filter(([name]) => !skipColours.has(name)).map(([name, v]) => ({ name, rgb: hex(v) }))
+// the group colours count too: an app takes them from the package (--guestit-group-*), never a copy
+const brandHex = [...Object.entries(tokens.brand.color), ...Object.entries(tokens.brand.groupColor ?? {}).filter(([k]) => !k.startsWith('$')).map(([k, v]) => ['group ' + k, v])].filter(([name]) => !skipColours.has(name)).map(([name, v]) => ({ name, rgb: hex(v) }))
 const near = (rgb) => brandHex.find((b) => Math.hypot(...b.rgb.map((c, i) => c - rgb[i])) < (config.colourDistance ?? 8))
 for (const file of files(config.scan ?? ['src'], /\.(css|scss|ts|tsx|js|jsx|mjs|html|vue|svelte)$/)) {
   readFileSync(join(appRoot, file), 'utf8').split('\n').forEach((line, i) => {
