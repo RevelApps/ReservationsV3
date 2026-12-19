@@ -142,6 +142,56 @@ describe('the auth guard (acceptance 1)', () => {
   });
 });
 
+describe('the shared sign-in GuestitLogin (OS-003)', () => {
+  it('sends "remember me" with the code request when ticked', async () => {
+    const api = fakeApi({
+      'GET /me': () => error(401, 'UNAUTHENTICATED'),
+      'POST /auth/email-code/request': codeChallenge,
+    });
+    renderApp('/login');
+    fireEvent.click(await screen.findByRole('button', { name: /^Inloggen/ }));
+    fireEvent.change(screen.getByLabelText('E-mailadres'), { target: { value: 'a@test.invalid' } });
+    fireEvent.click(screen.getByRole('checkbox'));
+    fireEvent.click(screen.getByRole('button', { name: 'Doorgaan met e-mail' }));
+    await screen.findByLabelText('Code van 6 cijfers');
+    expect(api.calls.find((c) => c.key === 'POST /auth/email-code/request')?.body).toEqual({
+      email: 'a@test.invalid',
+      remember: true,
+    });
+  });
+
+  it('too many requests: the rate-limit message on the email step, the address kept, no code step', async () => {
+    fakeApi({
+      'GET /me': () => error(401, 'UNAUTHENTICATED'),
+      'POST /auth/email-code/request': () => error(429, 'RATE_LIMITED'),
+    });
+    renderApp('/login');
+    fireEvent.click(await screen.findByRole('button', { name: /^Inloggen/ }));
+    fireEvent.change(screen.getByLabelText('E-mailadres'), { target: { value: 'a@test.invalid' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Doorgaan met e-mail' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Te veel pogingen');
+    expect(screen.getByLabelText('E-mailadres')).toHaveValue('a@test.invalid');
+    expect(screen.queryByLabelText('Code van 6 cijfers')).not.toBeInTheDocument();
+  });
+
+  it('a failure is read out, tied to its field and puts the focus back there; no welcome follows', async () => {
+    fakeApi({
+      'GET /me': () => error(401, 'UNAUTHENTICATED'),
+      'POST /auth/email-code/request': codeChallenge,
+      'POST /auth/email-code/verify': () => error(401, 'CODE_INVALID'),
+    });
+    renderApp('/login');
+    await enterCode('a@test.invalid');
+    const alert = await screen.findByRole('alert');
+    const code = screen.getByLabelText('Code van 6 cijfers');
+    expect(alert.id).not.toBe('');
+    expect(code).toHaveAttribute('aria-describedby', alert.id);
+    expect(code).toHaveAttribute('aria-invalid', 'true');
+    await waitFor(() => expect(code).toHaveFocus());
+    expect(screen.queryByText('Je bent binnen')).not.toBeInTheDocument();
+  });
+});
+
 describe('locations (acceptance 4)', () => {
   it('one location: straight to its empty day view', async () => {
     fakeApi({

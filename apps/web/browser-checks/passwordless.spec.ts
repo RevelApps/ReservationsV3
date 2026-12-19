@@ -72,18 +72,22 @@ for (const width of [1440, 768, 390, 320]) {
     release!();
     const code = page.getByLabel('Code van 6 cijfers');
     await expect(code).toBeFocused();
-    expect(await inputGeometry()).toEqual(position);
+    // guestit. one (OS-003): from 761 px the form slides to the other half for the code step, on the same
+    // line and with the same size; on a phone it stays where it was.
+    const codePosition = width >= 761 ? { ...position, x: (await inputGeometry()).x } : position;
+    if (width >= 761) expect(codePosition.x).toBeGreaterThan(position.x);
+    expect(await inputGeometry()).toEqual(codePosition);
     expect(await geometry()).toEqual(initial);
     await code.fill('123456');
     await page.getByRole('button', { name: 'Inloggen met code' }).click();
     await expect(page.getByRole('alert')).toBeVisible();
     await expect(code).toHaveValue('');
-    expect(await inputGeometry()).toEqual(position);
+    expect(await inputGeometry()).toEqual(codePosition);
     expect(await geometry()).toEqual(initial);
     await page.screenshot({ path: info.outputPath(`code-error-${width}.png`), fullPage: true });
     await page.getByRole('button', { name: 'English', exact: true }).click();
     await expect(page.getByLabel('6-digit code')).toBeVisible();
-    expect(await inputGeometry()).toEqual(position);
+    expect(await inputGeometry()).toEqual(codePosition);
     expect(await geometry()).toEqual(initial);
     expect(
       await page
