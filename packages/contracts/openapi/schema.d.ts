@@ -9861,6 +9861,7 @@ export interface components {
             smsEnabled: boolean;
             reminderEnabled: boolean;
             reminderMinDays: 1 | 2 | 3 | 7;
+            reminderHours?: number;
             cancellationEmailEnabled: boolean;
             waitlistOfferEmailEnabled: boolean;
             changeEmailEnabled: boolean;
@@ -9904,6 +9905,7 @@ export interface components {
             smsEnabled: boolean;
             reminderEnabled: boolean;
             reminderMinDays: 1 | 2 | 3 | 7;
+            reminderHours?: number;
             cancellationEmailEnabled: boolean;
             waitlistOfferEmailEnabled: boolean;
             changeEmailEnabled?: boolean;

@@ -25828,6 +25828,11 @@
               }
             ]
           },
+          "reminderHours": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 168
+          },
           "cancellationEmailEnabled": {
             "type": "boolean"
           },
@@ -26150,6 +26155,11 @@
                 "const": 7
               }
             ]
+          },
+          "reminderHours": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 168
           },
           "cancellationEmailEnabled": {
             "type": "boolean"

@@ -1020,6 +1020,10 @@ export interface LocationReservationSettings {
   organisation_id: string;
   reminder_enabled: Generated<boolean>;
   /**
+   * The reminder goes this many hours before arrival (ZC item 4; 1-168, default 24), for bookings made reminder_min_days ahead.
+   */
+  reminder_hours: Generated<number>;
+  /**
    * A reminder goes 24 hours before arrival only for a booking made at least this many days ahead (DR-74 e).
    */
   reminder_min_days: Generated<number>;
