@@ -339,6 +339,11 @@ export const ManageView = z.object({
   cancelUntil: Instant,
   canCancel: z.boolean(),
   /**
+   * ZC item 1: the deadline has passed but the restaurant still lets the guest cancel online; a
+   * cancellation now is marked late (never charged). Always sent by the server.
+   */
+  lateCancel: z.boolean().optional(),
+  /**
    * FEAT-022 (DR-147, DR-159): the guest may change date, time and party size
    * themselves — a confirmed booking, inside the cancellation window, without a
    * locked table or an agreed Booking Experience. `maxPartySize` is the online

@@ -194,6 +194,11 @@ interface ReleaseOptions extends StatusOptions {
   hide?: boolean;
 }
 
+/** ZC item 1: the guest's own cancellation; `late` marks one after the free-cancellation deadline. */
+export interface GuestCancelOptions extends StatusOptions {
+  late?: boolean;
+}
+
 export interface ConfirmRequestInput extends StatusOptions {
   seatId?: string;
   zoneId?: string;
@@ -1425,7 +1430,12 @@ export class ReservationsService extends ScopedRepository {
   // ---- booking status (RES-004, RES-005, RES-014) ----
 
   /** Cancelling frees service, zone and table capacity at once; twice is one audit record (RES-004). */
-  async cancel(scope: TenantContext, id: string, actor: AuditActor, options: StatusOptions = {}): Promise<Reservation> {
+  async cancel(
+    scope: TenantContext,
+    id: string,
+    actor: AuditActor,
+    options: GuestCancelOptions = {},
+  ): Promise<Reservation> {
     await this.authorise(scope, actor, 'reservation.cancel');
     return this.release(scope, id, actor, 'cancel', options);
   }
@@ -1484,7 +1494,7 @@ export class ReservationsService extends ScopedRepository {
     id: string,
     actor: AuditActor,
     command: 'cancel' | 'no_show',
-    options: ReleaseOptions,
+    options: ReleaseOptions & GuestCancelOptions,
   ): Promise<Reservation> {
     const location = locationOf(scope);
     return this.inScope(scope, async (trx) => {
@@ -1508,12 +1518,14 @@ export class ReservationsService extends ScopedRepository {
       const now = this.clock.now();
       const fee =
         command === 'no_show' ? noShowFeeFor(await loadReservationSettings(trx, location), before.partySize) : null;
+      // ZC item 1: only the guest's own cancellation after the deadline is marked late.
+      const late = command === 'cancel' && options.late === true;
       await trx
         .updateTable('reservation')
         .set((eb) => ({
           booking_status: verdict.to,
           version: eb('version', '+', 1),
-          ...(command === 'cancel' ? { cancelled_at: now } : { no_show_at: now }),
+          ...(command === 'cancel' ? { cancelled_at: now, cancelled_late: late } : { no_show_at: now }),
           ...(fee ? { no_show_fee: fee.amount, no_show_fee_currency: fee.currency } : {}),
         }))
         .where('location_id', '=', location)
@@ -1531,6 +1543,7 @@ export class ReservationsService extends ScopedRepository {
         { bookingStatus: before.bookingStatus, seatId: before.seatId },
         {
           bookingStatus: after.bookingStatus,
+          ...(late ? { late: true } : {}),
           ...(fee ? { noShowFee: { amount: fee.amount, currency: fee.currency }, basis: fee.basis } : {}),
         },
       );
@@ -1652,6 +1665,7 @@ export class ReservationsService extends ScopedRepository {
           version: eb('version', '+', 1),
           zone_id: checked.zoneId,
           cancelled_at: null,
+          cancelled_late: false,
           no_show_at: null,
           no_show_fee: null,
           no_show_fee_currency: null,

@@ -103,6 +103,8 @@ export interface Reservation {
   createdAt: string;
   updatedAt: string;
   cancelledAt: string | null;
+  /** ZC item 1: cancelled online after the free-cancellation deadline. */
+  cancelledLate: boolean;
 }
 
 const iso = (value: Date | string | null) => (value === null ? null : new Date(value).toISOString());
@@ -259,6 +261,7 @@ function toReservation(row: ReservationRow, locationId: string, seat: Assignment
     createdAt: iso(row.created_at)!,
     updatedAt: iso(row.updated_at)!,
     cancelledAt: iso(row.cancelled_at),
+    cancelledLate: row.cancelled_late,
   };
 }
 
@@ -296,6 +299,8 @@ export interface ReservationSettings {
   horizonDays: number;
   /** Guests cancel free of charge up to and including exactly this many hours before arrival (RES-013; block B15). */
   cancelHours: number;
+  /** ZC item 1: guests may still cancel online after cancelHours; the cancellation is marked late. */
+  lateCancelOnline: boolean;
   /** The waitlist (block B17; DR-68): on or off, the quoted wait (null = not mentioned), minutes to answer an offer. */
   waitlistEnabled: boolean;
   waitlistQuotedMinutes: number | null;
@@ -320,6 +325,7 @@ export const DEFAULT_RESERVATION_SETTINGS: ReservationSettings = {
   leadMinutes: 60,
   horizonDays: 90,
   cancelHours: 24,
+  lateCancelOnline: false,
   waitlistEnabled: true,
   waitlistQuotedMinutes: null,
   waitlistAnswerMinutes: 15,
@@ -350,6 +356,7 @@ export async function loadReservationSettings(trx: Transaction<DB>, locationId: 
       's.lead_minutes',
       's.horizon_days',
       's.cancel_hours',
+      's.late_cancel_online',
       's.waitlist_enabled',
       's.waitlist_quoted_minutes',
       's.waitlist_answer_minutes',
@@ -382,6 +389,7 @@ export async function loadReservationSettings(trx: Transaction<DB>, locationId: 
     leadMinutes: resolve(row?.lead_minutes, row?.hq_lead_minutes ?? hq.leadMinutes).value,
     horizonDays: resolve(row?.horizon_days, row?.hq_horizon_days ?? hq.horizonDays).value,
     cancelHours: resolve(row?.cancel_hours, row?.hq_cancel_hours ?? hq.cancelHours).value,
+    lateCancelOnline: row?.late_cancel_online ?? d.lateCancelOnline,
     waitlistEnabled: row?.waitlist_enabled ?? d.waitlistEnabled,
     waitlistQuotedMinutes: row?.waitlist_quoted_minutes ?? null,
     waitlistAnswerMinutes: row?.waitlist_answer_minutes ?? d.waitlistAnswerMinutes,

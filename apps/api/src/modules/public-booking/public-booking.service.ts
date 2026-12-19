@@ -403,17 +403,21 @@ export class PublicBookingService extends ScopedRepository implements OnModuleIn
     return this.inScope(scope, (trx) => this.view(trx, scope));
   }
 
-  /** Free cancellation up to and including exactly cancelHours before arrival; later 409 CANCEL_WINDOW_CLOSED. */
+  /**
+   * Free cancellation up to and including exactly cancelHours before arrival; later 409 CANCEL_WINDOW_CLOSED,
+   * unless the location lets guests cancel late online (ZC item 1): then it is cancelled and marked late.
+   */
   async manageCancel(scope: ManageScope): Promise<ManageView> {
     const current = await this.manageView(scope);
     if (current.reservation.bookingStatus === 'cancelled') return current;
-    if (this.clock.now().getTime() > new Date(current.cancelUntil).getTime()) {
+    const late = this.clock.now().getTime() > new Date(current.cancelUntil).getTime();
+    if (late && !current.lateCancel) {
       throw ApiError.conflict(
         'CANCEL_WINDOW_CLOSED',
         'Free cancellation is no longer possible online; please contact the restaurant.',
       );
     }
-    await this.reservations.cancel(scope, scope.reservationId, GUEST_ACTOR);
+    await this.reservations.cancel(scope, scope.reservationId, GUEST_ACTOR, late ? { late: true } : {});
     return this.manageView(scope);
   }
 
@@ -492,6 +496,15 @@ export class PublicBookingService extends ScopedRepository implements OnModuleIn
     const settings = await loadReservationSettings(trx, scope.locationId);
     const cancelUntil = new Date(new Date(reservation.startAt).getTime() - settings.cancelHours * HOUR);
     const open = reservation.bookingStatus === 'confirmed' || reservation.bookingStatus === 'request';
+    const now = this.clock.now().getTime();
+    const inWindow = now <= cancelUntil.getTime();
+    // ZC item 1: after the deadline, only while the visit has not begun (startAt), and only where allowed.
+    const lateCancel =
+      open &&
+      reservation.visitStatus === 'expected' &&
+      !inWindow &&
+      settings.lateCancelOnline &&
+      now < new Date(reservation.startAt).getTime();
     return {
       reservation: {
         date: reservation.date,
@@ -508,8 +521,9 @@ export class PublicBookingService extends ScopedRepository implements OnModuleIn
       },
       location: { name: location.name, town: location.town, phone: location.phone, timeZone: location.timezone },
       cancelUntil: cancelUntil.toISOString(),
-      canCancel: open && reservation.visitStatus === 'expected' && this.clock.now().getTime() <= cancelUntil.getTime(),
-      canChange: guestMayChange(reservation) && this.clock.now().getTime() <= cancelUntil.getTime(),
+      canCancel: (open && reservation.visitStatus === 'expected' && inWindow) || lateCancel,
+      lateCancel,
+      canChange: guestMayChange(reservation) && inWindow,
       maxPartySize: settings.onlineMaxParty,
     };
   }

@@ -371,7 +371,8 @@
       "confirmed": "Confirmée",
       "request": "Demandée",
       "cancelled": "Annulée",
-      "no_show": "No-show"
+      "no_show": "No-show",
+      "cancelledLate": "Annulé tardivement"
     },
     "visit": {
       "expected": "Attendu",
@@ -3634,7 +3635,9 @@
       "n3": "3. Prestataire de paiement",
       "n3Sub": "Les acomptes passent par votre propre prestataire. L’argent ne transite jamais par Guestit.",
       "providerBody": "Pas encore connectable : dans cette version, les montants sont affichés, jamais prélevés.",
-      "effect": "Effet sur la page de réservation"
+      "effect": "Effet sur la page de réservation",
+      "lateCancel": "Autoriser l’annulation après le délai",
+      "lateCancelHint": "Les clients peuvent encore annuler en ligne après le délai. Une telle annulation est marquée Annulé tardivement ; rien n’est facturé."
     },
     "general2": {
       "title": "Général",
@@ -4498,6 +4501,7 @@
         "no_show": "Non présenté"
       },
       "cancelUntil": "Annulation gratuite jusqu’au {when}.",
+      "lateCancel": "L’annulation gratuite était possible jusqu’au {when}. Vous pouvez encore annuler en ligne, mais le restaurant la verra comme une annulation tardive.",
       "cancel": "Annuler la réservation",
       "confirmCancel": "Voulez-vous annuler cette réservation ?",
       "yesCancel": "Oui, annuler",

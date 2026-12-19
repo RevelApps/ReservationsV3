@@ -307,6 +307,15 @@ export function RulesPanel({ readOnly }: { readOnly: boolean }) {
             disabled={readOnly}
             onOverride={(v) => void loc.override({ cancelHours: v })}
           />
+          {/* ZC item 1: after the deadline the guest may still cancel online; marked "late", never charged. */}
+          <Row title={t('settings.rules2.lateCancel')} hint={t('settings.rules2.lateCancelHint')}>
+            <Switch
+              label={t('settings.rules2.lateCancel')}
+              checked={s.lateCancelOnline}
+              disabled={readOnly}
+              onChange={(v) => void loc.store(() => ({ lateCancelOnline: v }))}
+            />
+          </Row>
           <Row
             title={t('settings.general.noShowFee')}
             hint={

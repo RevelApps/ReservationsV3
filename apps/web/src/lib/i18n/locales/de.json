@@ -371,7 +371,8 @@
       "confirmed": "Bestätigt",
       "request": "Angefragt",
       "cancelled": "Storniert",
-      "no_show": "No-Show"
+      "no_show": "No-Show",
+      "cancelledLate": "Zu spät storniert"
     },
     "visit": {
       "expected": "Erwartet",
@@ -3634,7 +3635,9 @@
       "n3": "3. Zahlungsanbieter",
       "n3Sub": "Anzahlungen laufen über deinen eigenen Anbieter. Das Geld geht nie über Guestit.",
       "providerBody": "Noch nicht verknüpfbar: In dieser Version werden Beträge angezeigt, nie abgebucht.",
-      "effect": "Wirkung auf die Buchungsseite"
+      "effect": "Wirkung auf die Buchungsseite",
+      "lateCancel": "Stornieren nach der Frist erlauben",
+      "lateCancelHint": "Gäste können auch nach der Frist noch online stornieren. Eine solche Stornierung wird als Zu spät storniert markiert; es wird nichts berechnet."
     },
     "general2": {
       "title": "Allgemein",
@@ -4498,6 +4501,7 @@
         "no_show": "Nicht erschienen"
       },
       "cancelUntil": "Kostenlose Stornierung bis {when}.",
+      "lateCancel": "Die kostenlose Stornierung war bis {when} möglich. Sie können noch online stornieren, aber das Restaurant sieht es als zu späte Stornierung.",
       "cancel": "Reservierung stornieren",
       "confirmCancel": "Möchten Sie diese Reservierung stornieren?",
       "yesCancel": "Ja, stornieren",

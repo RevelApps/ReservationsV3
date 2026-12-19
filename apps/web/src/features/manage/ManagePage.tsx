@@ -147,7 +147,14 @@ function ManageDetails({
   } else if (data.canCancel) {
     action = (
       <>
-        <p>{t('pub.manage.cancelUntil', { when: cancelUntil })}</p>
+        {/* ZC item 1: past the deadline the restaurant still allows it; the guest is told it counts as late. */}
+        {data.lateCancel ? (
+          <p className="pub-note pub-warn" role="status">
+            {t('pub.manage.lateCancel', { when: cancelUntil })}
+          </p>
+        ) : (
+          <p>{t('pub.manage.cancelUntil', { when: cancelUntil })}</p>
+        )}
         {message === 'failed' ? (
           <p className="pub-note pub-warn" role="alert">
             {t('pub.manage.failed')}

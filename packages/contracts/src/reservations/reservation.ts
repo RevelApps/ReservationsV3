@@ -509,6 +509,11 @@ export const Reservation = z.object({
   createdAt: Instant,
   updatedAt: Instant,
   cancelledAt: Instant.nullable(),
+  /**
+   * ZC item 1: the guest cancelled online after the free-cancellation deadline ("late cancellation").
+   * Only true on a cancelled reservation. Always sent by the server; optional for older clients.
+   */
+  cancelledLate: z.boolean().optional(),
 });
 export type Reservation = z.infer<typeof Reservation>;
 

@@ -159,6 +159,8 @@ export class SettingsService extends ScopedRepository {
         change_email_enabled: body.changeEmailEnabled,
         review_request_enabled: body.reviewRequestEnabled,
         review_link: body.reviewLink === undefined ? undefined : body.reviewLink || null,
+        // ZC item 1: left out = unchanged.
+        late_cancel_online: body.lateCancelOnline,
       };
       if (current) {
         await trx
@@ -305,6 +307,8 @@ export async function loadLocationSettings(
     changeEmailEnabled: local?.change_email_enabled ?? true,
     reviewRequestEnabled: local?.review_request_enabled ?? false,
     reviewLink: local?.review_link ?? null,
+    // ZC item 1.
+    lateCancelOnline: effective.lateCancelOnline,
     version: local?.version ?? 0,
   };
 }

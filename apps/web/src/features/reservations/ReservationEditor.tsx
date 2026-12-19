@@ -31,7 +31,7 @@ import { Icon } from '../../ui/Icon';
 import { Menu } from '../../ui/Menu';
 import { useToast } from '../../ui/Toast';
 import { InvoiceSection, invoiceDetailsOf, type InvoiceForm, invoiceFormOf } from './InvoiceSection';
-import { BOOKING_PILL, describeProblem, guestLabel, originLabel, type Problem } from './labels';
+import { BOOKING_PILL, bookingLabel, describeProblem, guestLabel, originLabel, type Problem } from './labels';
 import { infoFacts } from './Paperclip';
 import { useFeasible } from '../assignments/queries';
 import { NotificationList } from '../notifications/NotificationList';
@@ -1608,7 +1608,7 @@ export function ReservationEditor({ reservation, defaults, floor, onClose, onCre
           ) : null}
           {r ? (
             <div className="op-chips">
-              <span className={`pill ${BOOKING_PILL[r.bookingStatus]}`}>{t(`res.booking.${r.bookingStatus}`)}</span>
+              <span className={`pill ${BOOKING_PILL[r.bookingStatus]}`}>{bookingLabel(t, r)}</span>
               {currentType ? <TypePill name={currentType.name} colour={currentType.colour} /> : null}
               {live && r.visitStatus !== 'expected' ? (
                 <span className="pill sig" data-visit={r.visitStatus}>

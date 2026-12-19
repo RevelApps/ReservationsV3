@@ -5,7 +5,7 @@ import { infoFacts, Paperclip, usePhone } from './Paperclip';
 import { useTranslation } from 'react-i18next';
 import type { Can } from '../../lib/session/permissions';
 import { Icon } from '../../ui/Icon';
-import { BOOKING_PILL, guestLabel, originLabel } from './labels';
+import { BOOKING_PILL, bookingLabel, guestLabel, originLabel } from './labels';
 import { isLive, isNextDay, nextVisit, type SeatInfo } from './model';
 import { topTag } from './block-colour';
 import { stackTable } from '../../ui/stackTable';
@@ -203,7 +203,7 @@ const Row = memo(function Row({ r, selected, seat, zone, type, showEnd, can, act
       </td>
       <td className="ink2 t-sm col-src">{originLabel(t, r)}</td>
       <td className="c-status">
-        <span className={`pill ${BOOKING_PILL[r.bookingStatus]}`}>{t(`res.booking.${r.bookingStatus}`)}</span>
+        <span className={`pill ${BOOKING_PILL[r.bookingStatus]}`}>{bookingLabel(t, r)}</span>
         {live && r.visitStatus !== 'expected' ? (
           <>
             {' '}

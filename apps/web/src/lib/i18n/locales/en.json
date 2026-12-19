@@ -371,7 +371,8 @@
       "confirmed": "Confirmed",
       "request": "Requested",
       "cancelled": "Cancelled",
-      "no_show": "No-show"
+      "no_show": "No-show",
+      "cancelledLate": "Cancelled late"
     },
     "visit": {
       "expected": "Expected",
@@ -3634,7 +3635,9 @@
       "n3": "3. Payment provider",
       "n3Sub": "Deposits run through your own provider. The money never goes through Guestit.",
       "providerBody": "Cannot be linked yet: in this version amounts are shown, never charged.",
-      "effect": "Effect on the booking page"
+      "effect": "Effect on the booking page",
+      "lateCancel": "Allow cancelling after the deadline",
+      "lateCancelHint": "Guests can still cancel online after the deadline. Such a cancellation is labelled Cancelled late; nothing is charged."
     },
     "general2": {
       "title": "General",
@@ -4498,6 +4501,7 @@
         "no_show": "Not shown"
       },
       "cancelUntil": "Free cancellation until {when}.",
+      "lateCancel": "Free cancellation ended at {when}. You can still cancel online, but the restaurant will see it as a late cancellation.",
       "cancel": "Cancel reservation",
       "confirmCancel": "Do you want to cancel this reservation?",
       "yesCancel": "Yes, cancel",

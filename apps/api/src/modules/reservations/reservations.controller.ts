@@ -424,5 +424,6 @@ export function toDto(r: Reservation): ReservationDto {
     createdAt: r.createdAt,
     updatedAt: r.updatedAt,
     cancelledAt: r.cancelledAt,
+    cancelledLate: r.cancelledLate,
   };
 }

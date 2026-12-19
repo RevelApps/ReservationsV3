@@ -371,7 +371,8 @@
       "confirmed": "Bevestigd",
       "request": "Aangevraagd",
       "cancelled": "Geannuleerd",
-      "no_show": "No-show"
+      "no_show": "No-show",
+      "cancelledLate": "Te laat geannuleerd"
     },
     "visit": {
       "expected": "Verwacht",
@@ -3634,7 +3635,9 @@
       "n3": "3. Betaalprovider",
       "n3Sub": "Aanbetalingen lopen via je eigen provider. Het geld gaat nooit via Guestit.",
       "providerBody": "Nog niet te koppelen: in deze versie worden bedragen getoond, nooit afgeschreven.",
-      "effect": "Effect op de boekingspagina"
+      "effect": "Effect op de boekingspagina",
+      "lateCancel": "Annuleren na de termijn toestaan",
+      "lateCancelHint": "Gasten kunnen ook na de termijn nog online annuleren. Zo’n annulering krijgt het label Te laat geannuleerd; er wordt niets afgeschreven."
     },
     "general2": {
       "title": "Algemeen",
@@ -4498,6 +4501,7 @@
         "no_show": "Niet verschenen"
       },
       "cancelUntil": "Gratis annuleren kan tot {when}.",
+      "lateCancel": "De gratis annuleringstermijn is voorbij ({when}). Je kunt nog online annuleren, maar het restaurant ziet dit als te laat geannuleerd.",
       "cancel": "Reservering annuleren",
       "confirmCancel": "Wil je deze reservering annuleren?",
       "yesCancel": "Ja, annuleren",

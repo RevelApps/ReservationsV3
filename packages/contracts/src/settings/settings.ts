@@ -123,6 +123,15 @@ const MessageFields = {
   reviewLink: ReviewLink.nullable(),
 };
 
+/**
+ * ZC item 1 (late cancellation): guests may still cancel online after `cancelHours`; such a
+ * cancellation is marked `cancelledLate`, never blocked or charged. Off by default; left out of an
+ * update: unchanged.
+ */
+const LateCancelFields = {
+  lateCancelOnline: z.boolean(),
+};
+
 export const LocationSettings = z.object({
   locationId: z.uuid(),
   inherited: z.object({
@@ -137,6 +146,7 @@ export const LocationSettings = z.object({
   }),
   ...LocalFields,
   ...MessageFields,
+  ...LateCancelFields,
   version: Version,
 });
 export type LocationSettings = z.infer<typeof LocationSettings>;
@@ -157,6 +167,7 @@ export const UpdateLocationSettingsRequest = z.strictObject({
   changeEmailEnabled: MessageFields.changeEmailEnabled.optional(),
   reviewRequestEnabled: MessageFields.reviewRequestEnabled.optional(),
   reviewLink: MessageFields.reviewLink.optional(),
+  lateCancelOnline: LateCancelFields.lateCancelOnline.optional(),
   version: Version,
 });
 export type UpdateLocationSettingsRequest = z.infer<typeof UpdateLocationSettingsRequest>;

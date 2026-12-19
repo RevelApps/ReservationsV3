@@ -64,6 +64,22 @@ describe('the manage page', () => {
     expect(screen.queryByRole('button', { name: 'Reservering annuleren' })).toBeNull();
   });
 
+  it('late cancellation (ZC item 1): after the deadline the guest is warned it counts as late, and can still cancel', async () => {
+    const calls = fakeApi({
+      [VIEW]: () => ok(manageView({ canCancel: true, lateCancel: true })),
+      [CANCEL]: () => ok(manageView({ canCancel: false, lateCancel: false }, { bookingStatus: 'cancelled' })),
+    });
+    renderPublic(`/manage/${TOKEN}`);
+    expect(await screen.findByText(/De gratis annuleringstermijn is voorbij \(24 nov 2026, 19:00\)/)).toBeVisible();
+    expect(screen.queryByText(/Gratis annuleren kan tot/)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Reservering annuleren' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Ja, annuleren' }));
+    expect(
+      await screen.findByText('Je reservering is geannuleerd. De tafel is weer vrij voor andere gasten.'),
+    ).toBeVisible();
+    expect(calls.count(CANCEL)).toBe(1);
+  });
+
   it('the deadline passing while the page is open: the fresh state replaces the button', async () => {
     let cancelled = false;
     fakeApi({

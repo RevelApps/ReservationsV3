@@ -451,6 +451,58 @@ describe('guest self-service — translation of e2e_annuleren (RES-013)', () => 
     expect(res.status).toBe(410);
     expect(err(res).code).toBe('MANAGE_LINK_EXPIRED');
   });
+
+  it('late cancellation (ZC item 1): off by default; when allowed, the guest cancels after the deadline and it is marked late', async () => {
+    const allowLate = async (lateCancelOnline: boolean) => {
+      const current = (await r.admin.send('get', r.path('/settings'))).body as {
+        locationId: string;
+        inherited: Record<string, { source: string; value: unknown }>;
+      } & Record<string, unknown>;
+      const { locationId: _l, inherited, ...local } = current;
+      const overrides = Object.fromEntries(
+        Object.entries(inherited).map(([key, v]) => [key, v.source === 'location' ? v.value : null]),
+      );
+      const res = await r.admin.send(
+        'put',
+        r.path('/settings'),
+        { ...local, overrides, lateCancelOnline },
+        { headers: idempotency() },
+      );
+      expect(res.status, JSON.stringify(res.body)).toBe(200);
+      expect((res.body as { lateCancelOnline: boolean }).lateCancelOnline).toBe(lateCancelOnline);
+    };
+    const made = async (email: string, time: string) =>
+      PublicReservationResult.parse(
+        (await reserve(publicClient(), { date: '2026-09-25', time, partySize: 2, email })).body,
+      ).reservation;
+    const late = await made('te-laat@test.nl', '20:00');
+    const begun = await made('begonnen@test.nl', '19:00');
+    // One hour before the 20:00 arrival (18:00 UTC): the 24-hour deadline has passed.
+    clock.advance(new Date('2026-09-25T17:00:00.000Z').getTime() - clock.now().getTime());
+    // Off (the default): as before.
+    expect(await view(tokenOf(late.manageUrl))).toMatchObject({ canCancel: false, lateCancel: false });
+    expect(err(await cancel(tokenOf(late.manageUrl))).code).toBe('CANCEL_WINDOW_CLOSED');
+    await allowLate(true);
+    try {
+      expect(await view(tokenOf(late.manageUrl))).toMatchObject({ canCancel: true, lateCancel: true, canChange: false });
+      // 19:00 CEST = 17:00 UTC: the visit has begun, so no cancellation online, late or not.
+      expect(await view(tokenOf(begun.manageUrl))).toMatchObject({ canCancel: false, lateCancel: false });
+      const res = await cancel(tokenOf(late.manageUrl));
+      expect(res.status, JSON.stringify(res.body)).toBe(200);
+      expect(ManageView.parse(res.body).reservation.bookingStatus).toBe('cancelled');
+      expect(await staffGet(late.id)).toMatchObject({ bookingStatus: 'cancelled', cancelledLate: true });
+      const audit = await owner.query<{ after_json: { late?: boolean } }>(
+        "SELECT after_json FROM audit_event WHERE entity_id = $1 AND action = 'reservation.cancel' AND actor_type = 'guest'",
+        [late.id],
+      );
+      expect(audit.rows.map((row) => row.after_json.late)).toEqual([true]);
+      // Restoring clears the mark.
+      await r.reservations.restore(r.scope, late.id, { actorType: 'staff', actorId: r.adminId });
+      expect(await staffGet(late.id)).toMatchObject({ bookingStatus: 'confirmed', cancelledLate: false });
+    } finally {
+      await allowLate(false);
+    }
+  });
 });
 
 describe('an expired hold (acceptance 5)', () => {
