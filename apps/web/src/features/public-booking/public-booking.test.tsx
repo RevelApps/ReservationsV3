@@ -410,6 +410,25 @@ describe('the booking page', () => {
       expect(sent()).toEqual([undefined, 'turnstile-token-1', 'turnstile-token-2', 'turnstile-token-3']);
     });
 
+    it('a widget that throws while rendering shows the fallback text, and nothing is sent', async () => {
+      const render = vi.fn<TurnstileApi['render']>(() => {
+        throw new Error('Invalid sitekey');
+      });
+      window.turnstile = { render, remove: vi.fn() };
+      const calls = api({
+        [`GET ${BOOK}`]: () => ok(publicLocation({ captcha: turnstile })),
+        [HOLDS]: () => error(403, 'CAPTCHA_REQUIRED'),
+      });
+      renderPublic(`/book/${SLUG}`);
+      await chooseTime();
+      expect(
+        await screen.findByText('We kunnen dit nu niet online bevestigen. Bel het restaurant: 030 123 4567.'),
+      ).toBeVisible();
+      expect(render).toHaveBeenCalledTimes(1);
+      expect(calls.count(HOLDS)).toBe(1);
+      expect(screen.getByRole('button', { name: 'Terug' })).toBeVisible();
+    });
+
     it('Turnstile without a site key refers the guest to the restaurant', async () => {
       api({
         [`GET ${BOOK}`]: () => ok(publicLocation({ captcha: { provider: 'turnstile' } })),

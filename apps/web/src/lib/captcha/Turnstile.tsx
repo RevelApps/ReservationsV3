@@ -103,17 +103,22 @@ export function TurnstileWidget({ siteKey, language, onSolved, failedText, waiti
     loadTurnstile().then(
       (turnstile) => {
         if (gone || !box.current) return;
-        widgetId = turnstile.render(box.current, {
-          sitekey: siteKey,
-          ...(language ? { language } : {}),
-          callback: (token) => {
-            if (!gone) solved.current(token);
-          },
-          'error-callback': () => {
-            if (!gone) setFailed(true);
-          },
-          'expired-callback': () => undefined,
-        });
+        try {
+          widgetId = turnstile.render(box.current, {
+            sitekey: siteKey,
+            ...(language ? { language } : {}),
+            callback: (token) => {
+              if (!gone) solved.current(token);
+            },
+            'error-callback': () => {
+              if (!gone) setFailed(true);
+            },
+            'expired-callback': () => undefined,
+          });
+        } catch {
+          // Cloudflare's script throws on a bad site key or option: the same fallback as a load error.
+          if (!gone) setFailed(true);
+        }
       },
       () => {
         if (!gone) setFailed(true);
