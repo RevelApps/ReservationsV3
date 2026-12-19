@@ -200,6 +200,7 @@ export function BookingFlow({
 
   const go = (next: Step) => {
     setChallenge(null);
+    setReholding(false);
     setStep(next);
   };
 
@@ -396,8 +397,8 @@ export function BookingFlow({
 
   /**
    * The guest's own time after the offer went (P5). A 403 CAPTCHA_REQUIRED shows the challenge and holds the
-   * own time again with its answer, the form kept (DR-77, review round 2); only a refusal of the time itself
-   * sends the guest back to the times.
+   * own time again with its answer, the form kept but hidden until that hold is there (DR-77, review rounds 2-4);
+   * a refusal of the time itself, or the guest leaving the challenge, sends the guest back to the times.
    */
   const holdOwnTime = async (
     own: AvailabilitySlot,
@@ -422,9 +423,11 @@ export function BookingFlow({
       );
       setSlot(own);
       setHold(taken);
+      setReholding(false);
     } catch (error) {
       if (isCode(error, 'CAPTCHA_REQUIRED')) {
-        // Until it is held the form shows the own time and no longer the alternative's spent hold.
+        // Until it is held the form stays hidden (review round 4: also behind the challenge, whose way back leads
+        // to the times), and no longer carries the alternative's spent hold.
         setSlot(own);
         setHold(null);
         requestCaptcha(
@@ -435,9 +438,17 @@ export function BookingFlow({
       }
       setExperienceNotice({ alternative, own: null });
       backToTimes('taken');
-    } finally {
-      setReholding(false);
     }
+  };
+
+  /** DR-77 (12), review round 4: the guest left the own time's challenge; nothing is held, so back to the times. */
+  const leaveRehold = () => {
+    setExperienceNotice(null);
+    setNotice(null);
+    setHold(null);
+    setSlot(null);
+    setSelected(null);
+    go('choose');
   };
 
   /** The hold ran out (or the time was taken meanwhile): back to fresh times of the same date, nothing booked. */
@@ -748,11 +759,11 @@ export function BookingFlow({
             captcha={location.captcha}
             phone={location.phone}
             onSolved={challenge}
-            onBack={() => setChallenge(null)}
+            onBack={reholding ? leaveRehold : () => setChallenge(null)}
             waits={challengeWaitsForGuest}
           />
         ) : null}
-        {reholding ? <p role="status">{t('pub.time.holding')}</p> : null}
+        {reholding && !challenge ? <p role="status">{t('pub.time.holding')}</p> : null}
         <div hidden={challenge !== null || reholding}>
           <DetailsForm
             location={location}

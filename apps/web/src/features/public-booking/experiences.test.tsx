@@ -339,10 +339,57 @@ describe('the Booking Experience card', () => {
     gate.open!();
     fireEvent.click(await screen.findByRole('button', { name: 'Reserveren' }));
     expect(await screen.findByRole('heading', { name: 'Je tafel staat klaar.' })).toBeVisible();
+    // The own time's hold, never the alternative's spent one (each time has its own hold id, review round 4).
     expect(calls.calls.filter((c) => c.key === RESERVE).at(-1)!.body).toMatchObject({
       holdId: hold('19:00', 2).id,
       time: '19:00',
     });
+  });
+
+  it('leaving the own time’s challenge goes back to the times, never to a form without a hold (DR-77, review round 4)', async () => {
+    let holds = 0;
+    const calls = api({
+      [HOLDS]: (body) => {
+        holds += 1;
+        return holds === 2
+          ? error(403, 'CAPTCHA_REQUIRED')
+          : { status: 201, body: hold((body as { time: string }).time, 2) };
+      },
+      [RESERVE]: (body) =>
+        (body as { experience?: unknown }).experience
+          ? error(409, 'EXPERIENCE_UNAVAILABLE', [{ field: 'experience', code: 'cap_reached' }])
+          : { status: 201, body: booked('19:00', 2) },
+    });
+    renderPublic(`/book/${SLUG}`);
+    await chooseSeven();
+    const card = await screen.findByRole('group', { name: 'Kom iets eerder' });
+    fireEvent.click(within(card).getByRole('button', { name: /17:30 – Inclusief/ }));
+    fireEvent.click(within(card).getByRole('button', { name: 'Verder' }));
+    await screen.findByRole('heading', { name: 'Je gegevens', level: 1 });
+    fillGuest();
+    fireEvent.click(screen.getByRole('button', { name: 'Reserveren' }));
+    await screen.findByRole('button', { name: 'Ik ben geen robot' });
+    // Behind the challenge there is nothing to confirm either.
+    expect(screen.queryByRole('button', { name: 'Reserveren' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Terug' }));
+    // Back at the times: nothing is held, so there is no form to send.
+    expect(await screen.findByRole('button', { name: '19:00' })).toBeVisible();
+    expect(screen.queryByRole('heading', { name: 'Je gegevens', level: 1 })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Reserveren' })).toBeNull();
+    expect(calls.count(RESERVE)).toBe(1);
+    // A new choice takes a new hold and books with it.
+    await chooseSeven();
+    const again = await screen.findByRole('group', { name: 'Kom iets eerder' });
+    fireEvent.click(within(again).getByRole('button', { name: /19:00 – Gewone reservering/ }));
+    fireEvent.click(within(again).getByRole('button', { name: 'Verder' }));
+    await screen.findByRole('heading', { name: 'Je gegevens', level: 1 });
+    await waitFor(() => expect(calls.count(HOLDS)).toBe(3));
+    fillGuest();
+    fireEvent.click(screen.getByRole('button', { name: 'Reserveren' }));
+    expect(await screen.findByRole('heading', { name: 'Je tafel staat klaar.' })).toBeVisible();
+    const reserved = calls.calls.filter((c) => c.key === RESERVE);
+    expect(reserved).toHaveLength(2);
+    expect(reserved.at(-1)!.body).toMatchObject({ holdId: hold('19:00', 2).id, time: '19:00' });
   });
 
   it('without an offer the guest goes straight on, as before', async () => {
