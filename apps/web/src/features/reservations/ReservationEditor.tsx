@@ -762,18 +762,21 @@ export function ReservationEditor({ reservation, defaults, floor, onClose, onCre
         r.bookingStatus === 'request' && can('reservation.modify')
           ? { key: 'confirm', label: t('res.action.confirm'), run: () => command(confirm, 'res.done.confirmed') }
           : null,
-        live && r.visitStatus === 'expected' && can('reservation.modify') && Date.parse(r.startAt) > now
-          ? r.optionUntil
-            ? {
-                key: 'optionLift',
-                label: t('res.action.optionLift'),
-                run: () => command(optionLift, 'res.done.optionLifted'),
-              }
-            : {
-                key: 'optionWeek',
-                label: t('res.action.optionWeek'),
-                run: () => command(optionWeek, 'res.done.optionSet'),
-              }
+        // Lifting stays possible after the arrival time while the guest is expected (Codex finding 2);
+        // setting one needs an arrival still ahead.
+        live && r.visitStatus === 'expected' && can('reservation.modify') && r.optionUntil
+          ? {
+              key: 'optionLift',
+              label: t('res.action.optionLift'),
+              run: () => command(optionLift, 'res.done.optionLifted'),
+            }
+          : null,
+        live && r.visitStatus === 'expected' && can('reservation.modify') && !r.optionUntil && Date.parse(r.startAt) > now
+          ? {
+              key: 'optionWeek',
+              label: t('res.action.optionWeek'),
+              run: () => command(optionWeek, 'res.done.optionSet'),
+            }
           : null,
         r.bookingStatus === 'confirmed' && r.visitStatus === 'expected' && can('reservation.cancel')
           ? { key: 'noShow', label: t('res.action.noShow'), run: () => command(noShow, 'res.done.noShow') }
