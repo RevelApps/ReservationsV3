@@ -5,6 +5,7 @@ import { Client } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ImportCommitService } from '../../src/modules/import/import-commit.service';
 import { restaurant, type Restaurant } from '../capacity/capacity-setup';
+import { idempotency } from '../support/authz';
 import { FakeClock, startTestApp } from '../support/test-app';
 import { startTestDatabase, type TestDatabase } from '../support/test-database';
 import {
@@ -29,7 +30,9 @@ import {
 //     an earlier opt-out is never overridden;
 //   - a guest in several rows gets at most one event; a resumed commit none twice;
 //   - the rollback leaves the events and archives the profiles, so no
-//     campaign reaches them (the audience reads live profiles only).
+//     campaign reaches them (the audience reads live profiles only);
+//   - a profile the rollback cannot archive gets the import's yes withdrawn
+//     (source `import_rollback`), unless a later own choice is the latest.
 
 let tdb: TestDatabase;
 let app: INestApplication;
@@ -218,5 +221,113 @@ describe('the import records marketing consent (DR-187)', () => {
     ]);
     // The rollback's counts are the profiles, not the consent events.
     expect((await getJob(r, job.id)).rollback).toMatchObject({ reverted: 6, skipped: 0, failed: 0 });
+  });
+
+  // Review 2026-12-19: a profile the rollback cannot archive must not keep the import's yes.
+  it('a profile that stays live after the rollback gets the consent withdrawn; a later own choice stays', async () => {
+    const { r } = await withAnna();
+    const job = await ready(r, WITH_CONSENT);
+    await requestCommit(r, job);
+    expect(await commits.runCommit(r.scope, job.id)).toBe('committed');
+    const idOf = async (email: string) =>
+      (
+        await owner.query<{ id: string }>(`SELECT id FROM guest WHERE organisation_id = $1 AND email = $2`, [
+          r.scope.organisationId,
+          email,
+        ])
+      ).rows[0]!.id;
+    const bram = await idOf('bram@example.test');
+    const hanna = await idOf('hanna@example.test');
+    // Someone changed Bram and Hanna after the import, so the rollback cannot archive them (version check).
+    await owner.query(`UPDATE guest SET version = version + 1 WHERE id = ANY ($1)`, [[bram, hanna]]);
+    // Hanna then opted in herself, after the import.
+    await owner.query(
+      `INSERT INTO consent_event (organisation_id, guest_id, kind, granted, source, occurred_at)
+       VALUES ($1, $2, 'marketing', true, 'guest', '2026-09-24T10:30:00Z')`,
+      [r.scope.organisationId, hanna],
+    );
+
+    clock.advance(3_600_000);
+    try {
+      const done = await getJob(r, job.id);
+      expect((await sendRollback(r, done, 'Wrong file')).status).toBe(202);
+      expect(await commits.runRollback(r.scope, job.id)).toBe('rolled_back');
+    } finally {
+      clock.advance(-3_600_000);
+    }
+
+    // Bram stays live; the import's yes is followed by a withdrawal of the rollback, so it is no longer in force.
+    const history = async (guestId: string) =>
+      (
+        await owner.query<{ granted: boolean; source: string }>(
+          `SELECT granted, source FROM consent_event WHERE guest_id = $1 AND kind = 'marketing'
+           ORDER BY occurred_at, id`,
+          [guestId],
+        )
+      ).rows;
+    expect(await history(bram)).toEqual([
+      { granted: true, source: 'import' },
+      { granted: false, source: 'import_rollback' },
+    ]);
+    // Hanna's own later yes is the latest event: the rollback leaves it.
+    expect(await history(hanna)).toEqual([
+      { granted: true, source: 'import' },
+      { granted: true, source: 'guest' },
+    ]);
+    // Archived profiles (Fenna, Gijs) keep their events unchanged, as before.
+    expect((await events(r)).filter((e) => e.source === 'import_rollback').map((e) => e.email)).toEqual([
+      'bram@example.test',
+    ]);
+    // The withdrawal is audited with the job.
+    const { rows: audits } = await owner.query<{ entity_id: string; after: object }>(
+      `SELECT entity_id, after_json AS after FROM audit_event
+       WHERE organisation_id = $1 AND action = 'guest.consent_withdrawn'`,
+      [r.scope.organisationId],
+    );
+    expect(audits).toEqual([
+      {
+        entity_id: bram,
+        after: { kind: 'marketing', granted: false, source: 'import_rollback', importJobId: job.id },
+      },
+    ]);
+    // The consent in force, as the guest profile shows it.
+    const { rows: state } = await owner.query<{ id: string; granted: boolean }>(
+      `SELECT DISTINCT ON (guest_id) guest_id AS id, granted FROM consent_event
+       WHERE guest_id = ANY ($1) AND kind = 'marketing' ORDER BY guest_id, occurred_at DESC, id DESC`,
+      [[bram, hanna]],
+    );
+    expect(Object.fromEntries(state.map((s) => [s.id, s.granted]))).toEqual({ [bram]: false, [hanna]: true });
+    expect((await getJob(r, job.id)).rollback).toMatchObject({ reverted: 4, skipped: 2, failed: 0 });
+  });
+
+  it('the data export lists the withdrawal with its source', async () => {
+    const { r } = await withAnna();
+    const job = await ready(r, WITH_CONSENT);
+    await requestCommit(r, job);
+    expect(await commits.runCommit(r.scope, job.id)).toBe('committed');
+    const { rows } = await owner.query<{ id: string }>(
+      `SELECT id FROM guest WHERE organisation_id = $1 AND email = 'bram@example.test'`,
+      [r.scope.organisationId],
+    );
+    const bram = rows[0]!.id;
+    await owner.query(`UPDATE guest SET version = version + 1 WHERE id = $1`, [bram]);
+    clock.advance(3_600_000);
+    try {
+      expect((await sendRollback(r, await getJob(r, job.id), 'Wrong file')).status).toBe(202);
+      expect(await commits.runRollback(r.scope, job.id)).toBe('rolled_back');
+    } finally {
+      clock.advance(-3_600_000);
+    }
+    const res = await r.admin.send(
+      'post',
+      `/orgs/${r.scope.organisationId}/guests/${bram}/export`,
+      { reason: 'Access request' },
+      { headers: idempotency() },
+    );
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    expect(res.body.consentHistory.map((e: { granted: boolean; source: string }) => [e.granted, e.source])).toEqual([
+      [true, 'import'],
+      [false, 'import_rollback'],
+    ]);
   });
 });

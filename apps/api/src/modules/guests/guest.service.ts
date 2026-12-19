@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type {
   ConsentHistoryKind,
+  ConsentHistorySource,
   CreateGuestRequest,
   Guest,
   GuestExport,
@@ -404,6 +405,68 @@ export class GuestService extends ScopedRepository {
   }
 
   /**
+   * DR-187 (review 2026-12-19): the rollback of an import whose profile could
+   * not be archived (changed meanwhile, or another reservation points at it)
+   * withdraws the consent the import recorded, so the file's yes does not stay
+   * in force. Per kind, only while the import's own event is still the latest
+   * one (the order every consent check reads): a later opt-in or opt-out by the
+   * guest or staff stays as it is. Only a profile the import created can carry
+   * an event with source `import` (see recordImportedConsent). The withdrawal is
+   * a new event, source `import_rollback`, the job id in its audit record.
+   * Returns the kinds it withdrew.
+   */
+  async withdrawImportedConsent(
+    trx: Transaction<DB>,
+    organisationId: string,
+    guestId: string,
+    actor: AuditActor,
+    importJobId: string,
+  ): Promise<ConsentHistoryKind[]> {
+    const withdrawn: ConsentHistoryKind[] = [];
+    const now = this.clock.now();
+    // The kinds an import records (recordImportedConsent).
+    for (const kind of ['marketing'] as const) {
+      const latest = await trx
+        .selectFrom('consent_event')
+        .select(['granted', 'source'])
+        .where('organisation_id', '=', organisationId)
+        .where('guest_id', '=', guestId)
+        .where('kind', '=', kind)
+        .orderBy('occurred_at', 'desc')
+        .orderBy('id', 'desc')
+        .limit(1)
+        .executeTakeFirst();
+      if (!latest || latest.source !== 'import' || !latest.granted) continue;
+      await trx
+        .insertInto('consent_event')
+        .values({
+          organisation_id: organisationId,
+          guest_id: guestId,
+          kind,
+          granted: false,
+          source: 'import_rollback',
+          recorded_by: actor.actorType === 'staff' ? actor.actorId : null,
+          occurred_at: now,
+        })
+        .execute();
+      await this.audit.tenant(
+        trx,
+        {
+          organisationId,
+          ...actor,
+          action: 'guest.consent_withdrawn',
+          entityType: 'guest',
+          entityId: guestId,
+          after: { kind, granted: false, source: 'import_rollback', importJobId },
+        },
+        now,
+      );
+      withdrawn.push(kind);
+    }
+    return withdrawn;
+  }
+
+  /**
    * Fills the empty fields of an existing profile from an import row (never
    * overwrites; AIMIG-008): only what is still empty now, tags added, an
    * allergy or dietary line appended to the notes. Returns the values before
@@ -697,7 +760,7 @@ export class GuestService extends ScopedRepository {
           guestId: event.guest_id,
           kind: event.kind as ConsentHistoryKind,
           granted: event.granted,
-          source: event.source as 'staff' | 'booking' | 'import' | 'guest',
+          source: event.source as ConsentHistorySource,
           occurredAt: new Date(event.occurred_at).toISOString(),
         })),
       };

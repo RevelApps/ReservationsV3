@@ -860,7 +860,11 @@ so the merge can be undone. The application may not delete guests.
 `occurred_at` — consent and opt-out are recorded, never overwritten (the
 application may neither update nor delete them). An import (DR-187) records
 only a yes, for a profile it created, with source `import`; the import job
-is named in the event's audit record, not in a column.
+is named in the event's audit record, not in a column. Migration
+`20270104000000_consent_import_rollback`: `source` gains `import_rollback`, the
+withdrawal the rollback of an import writes when the profile it created stays
+live and the import's yes is still its latest event of that kind (the down
+step relabels these rows `import`, deleting nothing).
 `GuestMerge` (block B08): `id`, `organisation_id`, `target_guest_id`,
 `source_guest_id`, `merged_by`, `merged_at`, `target_version_after`,
 `undone_at`, `undone_by`; the before- and after-state of both profiles is the

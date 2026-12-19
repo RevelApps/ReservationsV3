@@ -6146,7 +6146,7 @@ export interface components {
                 kind: "marketing" | "sms" | "marketing_sms";
                 granted: boolean;
                 /** @enum {string} */
-                source: "staff" | "booking" | "import" | "guest";
+                source: "staff" | "booking" | "import" | "guest" | "import_rollback";
                 /** Format: date-time */
                 occurredAt: string;
                 /** Format: uuid */

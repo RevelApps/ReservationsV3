@@ -57,7 +57,13 @@ ReservationRow  { externalId, guestRef, date, time, partySize, status,
   created** while it has no marketing event yet: a profile that already
   existed gets none, even without any event, so an import or a merge never
   overrides an earlier opt-out. A rollback leaves the event (events are never
-  changed) and archives the profile, which no campaign selects.
+  changed) and archives the profile, which no campaign selects. When the
+  profile cannot be archived (changed meanwhile, or another reservation points
+  at it), the rollback withdraws the import's consent with a new event
+  (granted no, source `import_rollback`, the job id in its
+  `guest.consent_withdrawn` audit record), per kind and only while the
+  import's event is still the latest: a later opt-in or opt-out of the guest
+  or staff stays in force.
 - Status values are converted through a mapping table into Guestit statuses
   (`confirmed|request|cancelled|no_show`); unknown values produce a row error,
   never a guess.
