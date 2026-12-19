@@ -192,6 +192,46 @@ describe('the shared sign-in GuestitLogin (OS-003)', () => {
     await screen.findByLabelText('Code van 6 cijfers');
   });
 
+  it('no PIN switch either while a code request is on its way (Codex e9c9b29)', async () => {
+    localStorage.setItem('guestit.trustedDeviceId', '0192f0a0-0000-7000-8000-0000000000f1');
+    let release: (() => void) | undefined;
+    fakeApi({
+      'GET /me': () => error(401, 'UNAUTHENTICATED'),
+      'POST /auth/email-code/request': () =>
+        new Promise((resolve) => {
+          release = () => resolve(codeChallenge());
+        }),
+    });
+    renderApp('/login');
+    fireEvent.click(await screen.findByRole('button', { name: /^Inloggen/ }));
+    fireEvent.change(screen.getByLabelText('E-mailadres'), { target: { value: 'a@test.invalid' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Doorgaan met e-mail' }));
+    await waitFor(() => expect(screen.queryByRole('link', { name: 'Wisselen met pincode' })).not.toBeInTheDocument());
+    expect(screen.getByText('Wisselen met pincode')).toHaveAttribute('aria-disabled', 'true');
+    release!();
+    expect(await screen.findByRole('link', { name: 'Wisselen met pincode' })).toHaveAttribute('href', '/pin');
+  });
+
+  it('a code request that hangs fails after 15 s and the other ways in come back (Codex e9c9b29)', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'], shouldAdvanceTime: true });
+    try {
+      fakeApi({
+        'GET /me': () => error(401, 'UNAUTHENTICATED'),
+        'POST /auth/email-code/request': () => new Promise(() => undefined),
+      });
+      renderApp('/login');
+      fireEvent.click(await screen.findByRole('button', { name: /^Inloggen/ }));
+      fireEvent.change(screen.getByLabelText('E-mailadres'), { target: { value: 'a@test.invalid' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Doorgaan met e-mail' }));
+      await waitFor(() => expect(screen.getByRole('button', { name: 'Inloggen met wachtwoord' })).toBeDisabled());
+      await vi.advanceTimersByTimeAsync(15_000);
+      expect(await screen.findByRole('alert')).toHaveTextContent('Geen verbinding');
+      expect(screen.getByRole('button', { name: 'Inloggen met wachtwoord' })).toBeEnabled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('a failure follows a change of language (Codex 505bde0)', async () => {
     fakeApi({
       'GET /me': () => error(401, 'UNAUTHENTICATED'),

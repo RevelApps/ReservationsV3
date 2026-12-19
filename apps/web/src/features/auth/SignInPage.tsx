@@ -6,6 +6,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router';
 import { GuestitLogin, type LoginLanguage, type LoginTexts } from '../../../vendor/guestit-one/react/GuestitLogin';
 import '../../../vendor/guestit-one/login.css';
 import authPhoto from '../../assets/cms/auth-photo.webp';
+import { NetworkError } from '../../lib/api/client';
 import { api } from '../../lib/api/endpoints';
 import { errorKey, isCode } from '../../lib/api/messages';
 import { safeNext, trustedDevice } from '../../lib/session/browser-memory';
@@ -58,6 +59,9 @@ const TEXT_KEYS: Record<keyof LoginTexts, string> = {
 
 /** How long "Je bent binnen" stays before Book opens (a click or Enter moves on at once). Never in unit tests;
     the browser tests set VITE_LOGIN_WELCOME_MS=0. */
+/** Codex e9c9b29: a code request that hangs fails after this long, so the other ways in come back. */
+export const CODE_REQUEST_TIMEOUT_MS = 15_000;
+
 const WELCOME_MS = import.meta.env.MODE === 'test' ? 0 : Number(import.meta.env.VITE_LOGIN_WELCOME_MS ?? 1200);
 
 /**
@@ -122,10 +126,15 @@ export function SignInPage() {
         setEmail(address);
         setRequestedAt(new Date());
         setRequesting(true);
+        let timer: number | undefined;
         try {
-          challenge.current = await api.requestEmailCode(address, remember);
+          const hung = new Promise<never>((_, reject) => {
+            timer = window.setTimeout(() => reject(new NetworkError()), CODE_REQUEST_TIMEOUT_MS);
+          });
+          challenge.current = await Promise.race([api.requestEmailCode(address, remember), hung]);
           return challenge.current;
         } finally {
+          window.clearTimeout(timer);
           setRequesting(false);
         }
       }}
@@ -168,9 +177,15 @@ export function SignInPage() {
       }
       footer={
         trustedDevice.get() ? (
-          <Link className="auth-link login-pin" to="/pin">
-            {t('auth.signIn.pinSwitch')}
-          </Link>
+          requesting ? (
+            <span className="auth-link login-pin" aria-disabled="true">
+              {t('auth.signIn.pinSwitch')}
+            </span>
+          ) : (
+            <Link className="auth-link login-pin" to="/pin">
+              {t('auth.signIn.pinSwitch')}
+            </Link>
+          )
         ) : null
       }
     />
