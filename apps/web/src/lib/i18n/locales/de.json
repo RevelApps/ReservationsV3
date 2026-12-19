@@ -397,6 +397,7 @@
     },
     "action": {
       "cancel": "Stornieren",
+      "cancelLate": "Stornieren (zu spät)",
       "noShow": "No-Show",
       "restore": "Wieder auf bestätigt setzen",
       "confirm": "Anfrage bestätigen",
@@ -406,6 +407,7 @@
     },
     "done": {
       "cancelled": "Reservierung storniert.",
+      "cancelledLate": "Reservierung als verspätete Stornierung storniert.",
       "noShow": "Als No-Show markiert.",
       "restored": "Reservierung wiederhergestellt.",
       "confirmed": "Anfrage bestätigt.",

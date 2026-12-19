@@ -397,6 +397,7 @@
     },
     "action": {
       "cancel": "Annuler",
+      "cancelLate": "Annuler (tardif)",
       "noShow": "No-show",
       "restore": "Rétablir comme confirmée",
       "confirm": "Confirmer la demande",
@@ -406,6 +407,7 @@
     },
     "done": {
       "cancelled": "Réservation annulée.",
+      "cancelledLate": "Réservation annulée comme annulation tardive.",
       "noShow": "Marquée comme no-show.",
       "restored": "Réservation rétablie.",
       "confirmed": "Demande confirmée.",

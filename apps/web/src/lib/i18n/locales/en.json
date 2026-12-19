@@ -397,6 +397,7 @@
     },
     "action": {
       "cancel": "Cancel",
+      "cancelLate": "Cancel (late)",
       "noShow": "No-show",
       "restore": "Restore to confirmed",
       "confirm": "Confirm request",
@@ -406,6 +407,7 @@
     },
     "done": {
       "cancelled": "Reservation cancelled.",
+      "cancelledLate": "Reservation cancelled as a late cancellation.",
       "noShow": "Marked as no-show.",
       "restored": "Reservation restored.",
       "confirmed": "Request confirmed.",

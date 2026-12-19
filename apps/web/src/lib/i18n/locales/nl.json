@@ -397,6 +397,7 @@
     },
     "action": {
       "cancel": "Annuleren",
+      "cancelLate": "Annuleren (te laat)",
       "noShow": "No-show",
       "restore": "Terugzetten naar bevestigd",
       "confirm": "Aanvraag bevestigen",
@@ -406,6 +407,7 @@
     },
     "done": {
       "cancelled": "Reservering geannuleerd.",
+      "cancelledLate": "Reservering geannuleerd als te late annulering.",
       "noShow": "Gemarkeerd als no-show.",
       "restored": "Reservering teruggezet.",
       "confirmed": "Aanvraag bevestigd.",
