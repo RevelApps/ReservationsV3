@@ -47,6 +47,11 @@ export interface GuestFacts {
    * 2026-12-12) or the latest `sms` event (a STOP reply) is a no; else the latest `sms` event; null = none.
    */
   smsConsent: { granted: boolean } | null;
+  /**
+   * DR-189: the latest `marketing_sms` event when it is a yes (today only an
+   * import writes one: a source's marketing-SMS opt-in); null = none or a no.
+   */
+  smsMarketingConsent?: { id: string } | null;
 }
 
 /** Does the guest match the audience's filter (consent aside)? */
@@ -76,7 +81,8 @@ export type ConsentDecision =
  * merged or anonymised profile never; a blocked guest never; no address no
  * (for SMS: no mobile number); the latest marketing consent event decides —
  * "yes" sends (the event is the proof), "no" is an unsubscribe; for SMS also a
- * withdrawn SMS consent (STOP, the SMS opt-out link) is an unsubscribe; without
+ * withdrawn SMS consent (STOP, the SMS opt-out link) is an unsubscribe; for SMS
+ * a marketing-SMS yes (DR-189, an imported opt-in) sends as well; without
  * any event only soft opt-in (on, e-mail only, a visit within 24 months) sends.
  */
 export function classifyRecipient(
@@ -92,6 +98,10 @@ export function classifyRecipient(
   if (channel === 'sms' && guest.smsConsent?.granted === false) return { send: false, reason: 'unsubscribed' };
   if (guest.consent?.granted) return { send: true, basis: 'consent', consentEventId: guest.consent.id };
   if (guest.consent && !guest.consent.granted) return { send: false, reason: 'unsubscribed' };
+  // DR-189: for SMS, a marketing-SMS yes is consent too (after every no above, which still wins).
+  if (channel === 'sms' && guest.smsMarketingConsent) {
+    return { send: true, basis: 'consent', consentEventId: guest.smsMarketingConsent.id };
+  }
   if (
     channel === 'email' &&
     softOptIn &&

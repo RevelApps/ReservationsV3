@@ -38,7 +38,7 @@ import {
 } from './plan.ts';
 import { groupRows, type MappedColumn, type ParsedRow, parseRows } from './rows.ts';
 import type { SourceDocument } from './source.ts';
-import { groupEmails, sameContact } from './consent.ts';
+import { groupEmails, groupPhones, sameContact } from './consent.ts';
 
 /**
  * The dry run of one import job (block B24; worker job `import.dry-run`;
@@ -217,6 +217,7 @@ export async function dryRunImport(
   const { rows, readings, groups, groupFacts } = prepared;
   const firstByExternalId = new Map<string, number>();
   const emails = groupEmails(rows, groups);
+  const phones = groupPhones(rows, groups);
   const records = rows.map((row, i) => {
     let duplicateOf: number | null = null;
     if (row.issues.length === 0 && row.values.externalId) {
@@ -228,6 +229,7 @@ export async function dryRunImport(
     const facts: RecordFacts = {
       group: group ? groupFacts.get(group)! : null,
       ownEmail: group ? sameContact(row.values.email, emails.get(group)) : false,
+      ownPhone: group ? sameContact(row.values.phone, phones.get(group)) : false,
       readings: readings[i]!.readings,
       tableNamed: row.values.areaOrTable !== null,
       tableId: readings[i]!.tableId,

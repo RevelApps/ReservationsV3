@@ -112,6 +112,24 @@ describe('consent decision', () => {
     });
   });
 
+  it('DR-189: a marketing-SMS "yes" (an imported opt-in) is consent for SMS only; every "no" still wins', () => {
+    const sms = guest({ consent: null, smsMarketingConsent: { id: 's-1' } });
+    expect(classifyRecipient(sms, false, NOW, 'sms')).toEqual({ send: true, basis: 'consent', consentEventId: 's-1' });
+    expect(classifyRecipient(sms, false, NOW, 'email')).toEqual({ send: false, reason: 'no_consent' });
+    // A STOP reply or the opt-out link (smsConsent no) and a marketing "no" stop it.
+    expect(classifyRecipient({ ...sms, smsConsent: { granted: false } }, false, NOW, 'sms')).toEqual({
+      send: false,
+      reason: 'unsubscribed',
+    });
+    const optedOut = { ...sms, consent: { id: 'c-2', granted: false, source: 'unsubscribe' } };
+    expect(classifyRecipient(optedOut, false, NOW, 'sms')).toEqual({ send: false, reason: 'unsubscribed' });
+    // Without it, an SMS still needs the marketing "yes".
+    expect(classifyRecipient(guest({ consent: null }), true, NOW, 'sms')).toEqual({
+      send: false,
+      reason: 'no_consent',
+    });
+  });
+
   it('merged, anonymised, blocked or without an address: never, even with a "yes"', () => {
     expect(classifyRecipient(guest({ mergedIntoId: 'g-2' }), true, NOW)).toEqual({ send: false, reason: 'merged' });
     expect(classifyRecipient(guest({ anonymisedAt: ago(1) }), true, NOW)).toEqual({

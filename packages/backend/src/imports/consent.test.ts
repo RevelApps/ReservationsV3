@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { groupEmails, sameContact } from './consent.ts';
+import { groupEmails, groupPhones, sameContact } from './consent.ts';
 import type { ParsedRow } from './rows.ts';
 
 // DR-187 (review 2026-12-19): a row's consent counts only for a contact it
@@ -40,5 +40,16 @@ describe('groupEmails', () => {
       ['g1', 'kees@example.test'],
       ['g5', 'solo@example.test'],
     ]);
+  });
+});
+
+describe('groupPhones (DR-189)', () => {
+  it('takes the first phone of the group in file order, as written', () => {
+    const withPhone = (phone: string | null): ParsedRow => ({ ...row(null), values: { phone } as ParsedRow['values'] });
+    const phones = groupPhones(
+      [withPhone(null), withPhone('06 12345678'), withPhone('+31612345679')],
+      ['g1', 'g1', 'g1'],
+    );
+    expect([...phones]).toEqual([['g1', '06 12345678']]);
   });
 });

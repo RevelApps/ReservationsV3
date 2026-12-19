@@ -222,6 +222,10 @@ async function batch(
         (SELECT c.granted FROM consent_event c
           WHERE c.organisation_id = g.organisation_id AND c.guest_id = g.id AND c.kind = 'sms'
           ORDER BY c.occurred_at DESC, c.id DESC LIMIT 1))`.as('sms_granted'),
+      // DR-189: a marketing-SMS yes (an imported opt-in) is the consent of an SMS recipient.
+      sql<boolean | null>`(SELECT c.granted FROM consent_event c
+        WHERE c.organisation_id = g.organisation_id AND c.guest_id = g.id AND c.kind = 'marketing_sms'
+        ORDER BY c.occurred_at DESC, c.id DESC LIMIT 1)`.as('sms_marketing'),
     ])
     .where('r.location_id', '=', tenant.locationId)
     .where('r.campaign_id', '=', campaignId)
@@ -243,7 +247,9 @@ async function batch(
           ? 'anonymised'
           : recipient.granted === false
             ? 'unsubscribed'
-            : recipient.basis === 'consent' && recipient.granted !== true
+            : recipient.basis === 'consent' &&
+                recipient.granted !== true &&
+                !(isSms && recipient.sms_marketing === true)
               ? 'no_consent'
               : isSms && recipient.sms_granted === false
                 ? 'unsubscribed'

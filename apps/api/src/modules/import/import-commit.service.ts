@@ -23,6 +23,7 @@ import {
   JobQueue,
   boundaryInstant,
   sameContact,
+  normalisePhone,
   learnTemplate,
   retireLearnedFrom,
   type RowPlan,
@@ -442,6 +443,25 @@ export class ImportCommitService extends ScopedRepository {
         guest.guestId,
         'marketing',
         await this.consentMoment(trx, context, values.marketingConsentAt),
+        context.actor,
+        context.job.id,
+      );
+    }
+    // DR-189 (the DR-187 rules): a source's SMS opt-in is for marketing SMS (Zenchef "SMS optin market"), kind
+    // marketing_sms; kind sms (every SMS) is for STOP replies and staff only. Only from a row that supplies the
+    // profile's own phone (ownPhone).
+    if (
+      plan.guest.action === 'new' &&
+      guest.guestId &&
+      values.smsConsent === true &&
+      (await this.ownPhone(trx, scope, guest.guestId, values.phone))
+    ) {
+      await this.guests.recordImportedConsent(
+        trx,
+        scope.organisationId,
+        guest.guestId,
+        'marketing_sms',
+        await this.consentMoment(trx, context, values.smsConsentAt ?? null),
         context.actor,
         context.job.id,
       );
@@ -1152,6 +1172,30 @@ export class ImportCommitService extends ScopedRepository {
       .where('id', '=', guestId)
       .executeTakeFirst();
     return row?.email ?? null;
+  }
+
+  /**
+   * DR-189: whether the row's phone is the profile's phone. The profile stores
+   * the number in E.164, read in the organisation's country (DR-52); a number
+   * the row gives that cannot be read that way is not the profile's.
+   */
+  private async ownPhone(
+    trx: Transaction<DB>,
+    scope: TenantContext,
+    guestId: string,
+    phone: string | null,
+  ): Promise<boolean> {
+    if (!phone) return false;
+    const row = await trx
+      .selectFrom('guest')
+      .innerJoin('organisation', 'organisation.id', 'guest.organisation_id')
+      .select(['guest.phone', 'organisation.country'])
+      .where('guest.organisation_id', '=', scope.organisationId)
+      .where('guest.id', '=', guestId)
+      .executeTakeFirst();
+    if (!row?.phone) return false;
+    const read = normalisePhone(phone, row.country);
+    return read.ok && read.e164 === row.phone;
   }
 
   /** A reservation with this number already imported into the location and not rolled back. */

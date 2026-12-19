@@ -40,7 +40,7 @@ External formats are translated into one canonical schema; new vendors get an
 ```
 GuestRow        { externalId, name, firstName, lastName, email, phone,
                   language, tags[], notes, marketingConsent, marketingConsentAt?,
-                  dietary?, blocked }
+                  smsConsent?, smsConsentAt?, dietary?, blocked }
 ReservationRow  { externalId, guestRef, date, time, partySize, status,
                   source, areaOrTable, durationMin?, note, tags[],
                   cancelledAt?, noShow?, createdAt? }
@@ -75,6 +75,19 @@ ReservationRow  { externalId, guestRef, date, time, partySize, status,
   `guest.consent_withdrawn` audit record), per kind and only while the
   import's event is still the latest: a later opt-in or opt-out of the guest
   or staff stays in force.
+- `smsConsent` and `smsConsentAt` (DR-189; Zenchef "SMS optin market") follow
+  the same rules, with the **phone** as the row's own contact: a yes becomes
+  one `ConsentEvent` of kind `marketing_sms` (marketing SMS; `sms` stays the
+  kind of a STOP reply and of staff, covering every SMS), source `import`,
+  only from a row that itself gives the phone the new profile ends up with
+  (the dry run compares the number as written with the group's first number;
+  the commit compares it, read in the organisation's country, with the
+  profile's stored number), dated as above, never on a profile that existed
+  and never a second event of that kind (an event of another kind does not
+  count). The causes are the same three, once per row whichever consent gives
+  them. A rollback withdraws it as the marketing consent. An SMS campaign
+  counts a `marketing_sms` yes as consent, after every no (a marketing no,
+  the SMS opt-out link, STOP); it is no consent for e-mail.
 - Status values are converted through a mapping table into Guestit statuses
   (`confirmed|request|cancelled|no_show`); unknown values produce a row error,
   never a guess.

@@ -333,6 +333,23 @@ describe('planRow', () => {
     expect(planRow(input(conflict, { values }), options).causes).toEqual(['identity_conflict']);
   });
 
+  it('the SMS opt-in counts the own phone; a cause appears once for both consents (DR-189)', () => {
+    const values = { ...input().values, smsConsent: true };
+    expect(planRow(input({ ownPhone: true }, { values }), options).causes).toEqual([]);
+    expect(planRow(input({ ownPhone: false }, { values }), options).causes).toEqual(['consent_other_contact']);
+    expect(
+      planRow(input({ ownPhone: true }, { values: { ...values, smsConsentAtUnreadable: true } }), options).causes,
+    ).toEqual(['consent_date_unreadable']);
+    // Both consents from a row with neither own contact: one cause.
+    const both = { ...values, marketingConsent: true };
+    expect(planRow(input({ ownEmail: false, ownPhone: false }, { values: both }), options).causes).toEqual([
+      'consent_other_contact',
+    ]);
+    // A profile that existed: not recorded, whichever consent.
+    const match = { group: group({ outcome: 'match', guestId: 'A', candidates: [] }) };
+    expect(planRow(input(match, { values }), options).causes).toEqual(['consent_not_recorded']);
+  });
+
   it('a yes from a row without the new profile’s own email is a notice cause, not a consent (DR-187)', () => {
     const values = { ...input().values, marketingConsent: true };
     expect(planRow(input({ ownEmail: false }, { values }), options)).toMatchObject({

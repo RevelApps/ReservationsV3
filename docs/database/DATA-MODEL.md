@@ -1431,7 +1431,10 @@ well. Nothing is deleted: audiences are archived, campaigns cancelled.
   `20270101090000_marketing_sms_consent`): the withdrawal of marketing SMS only, written by the SMS opt-out
   link. A marketing SMS is withheld when the latest `marketing_sms` or the latest `sms` event is a no; a
   booking SMS checks `sms` only (a STOP reply writes `sms`). The down migration turns these rows into `sms`
-  withdrawals, the broader meaning they had before, and deletes nothing. `notification` gains `marketing_recipient_id`
+  withdrawals, the broader meaning they had before, and deletes nothing. Register DR-189: an import writes
+  a `marketing_sms` yes (source `import`) for a source's marketing-SMS opt-in of a profile it created, from
+  a row that gives the profile its own phone; an SMS campaign counts that yes as consent, after every no
+  (marketing, `marketing_sms`, `sms`), and never for e-mail. `notification` gains `marketing_recipient_id`
   (one subject per notification, as before), `stream` (`transactional | marketing`) and the
   template `marketing_campaign`. `public_request.kind` gains `unsubscribe_view`,
   `unsubscribe`, `campaign_click` and `campaign_image`.

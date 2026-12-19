@@ -32,6 +32,8 @@ import {
 //     an earlier opt-out is never overridden;
 //   - a guest in several rows gets at most one event; a resumed commit none twice;
 //     an earlier event of another kind does not count;
+//   - DR-189: the SMS opt-in is a marketing_sms event under the same rules, from
+//     a row that gives the profile its own phone; a rollback withdraws it too;
 //   - the rollback leaves the events and archives the profiles, so no
 //     campaign reaches them (the audience reads live profiles only);
 //   - a profile the rollback cannot archive gets the import's yes withdrawn
@@ -386,6 +388,92 @@ describe('the import records marketing consent (DR-187)', () => {
     // Anna's own marketing events stop it; Kees's marketing-SMS event does not.
     expect(await record(anna)).toBe(false);
     expect(await record(kees)).toBe(true);
+  });
+
+  // DR-189: the SMS opt-in, under the same rules with the row's own phone (lead decision 2026-12-19).
+  it('an SMS opt-in is a marketing_sms event from a row with the profile its own phone; a rollback withdraws it', async () => {
+    const { r } = await withAnna();
+    const file = [
+      'Naam;E-mail;Telefoon;Nieuwsbrief;SMS optin market;Registration date optin SMS',
+      'Pim Post;pim@example.test;+31612345101;nee;ja;2026-02-01 09:00',
+      'Roos Rood;roos@example.test;06 12345102;ja;ja;',
+      'Sem Smit;sem@example.test;;nee;ja;',
+      'Sem Smit;sem@example.test;+31612345103;nee;nee;',
+      'Anna de Vries;anna@example.test;+31612345104;nee;ja;',
+      'Tom Tak;tom@example.test;+31612345105;nee;ja;ooit',
+    ].join('\n');
+    const mappings = [
+      ...WITH_CONSENT.filter((m) => m.targetField !== 'guest.marketingConsentAt'),
+      { sourceColumn: 'Telefoon', targetField: 'guest.phone' },
+      { sourceColumn: 'SMS optin market', targetField: 'guest.smsConsent' },
+      { sourceColumn: 'Registration date optin SMS', targetField: 'guest.smsConsentAt' },
+    ];
+    const job = await ready(r, mappings, file);
+    // Sem's yes comes from his row without the phone; Anna existed; Tom's date cannot be read.
+    expect(job.preview).toMatchObject({ invalid: 0, guests: { new: 4 } });
+    expect([...(job.preview?.causes ?? [])].sort((a, b) => a.cause.localeCompare(b.cause))).toEqual([
+      { cause: 'consent_date_unreadable', count: 1 },
+      { cause: 'consent_not_recorded', count: 1 },
+      { cause: 'consent_other_contact', count: 1 },
+    ]);
+    await requestCommit(r, job);
+    expect(await commits.runCommit(r.scope, job.id)).toBe('committed');
+
+    const smsEvents = async () => {
+      const { rows } = await owner.query<{ email: string; granted: boolean; source: string; occurred_at: Date }>(
+        `SELECT g.email, c.granted, c.source, c.occurred_at FROM consent_event c JOIN guest g ON g.id = c.guest_id
+         WHERE c.organisation_id = $1 AND c.kind = 'marketing_sms' ORDER BY g.email, c.occurred_at, c.id`,
+        [r.scope.organisationId],
+      );
+      return rows.map((row) => ({ ...row, occurred_at: row.occurred_at.toISOString() }));
+    };
+    // Pim: the file's date (Amsterdam, winter). Roos: her number as written in the country of the organisation is
+    // the profile's. Tom: the import moment.
+    const imported = [
+      { email: 'pim@example.test', granted: true, source: 'import', occurred_at: '2026-02-01T08:00:00.000Z' },
+      { email: 'roos@example.test', granted: true, source: 'import', occurred_at: '2026-09-24T10:00:00.000Z' },
+      { email: 'tom@example.test', granted: true, source: 'import', occurred_at: '2026-09-24T10:00:00.000Z' },
+    ];
+    expect(await smsEvents()).toEqual(imported);
+    // The SMS opt-in is no newsletter consent: only Roos's own newsletter yes is a marketing event.
+    expect(await events(r)).toEqual([
+      ...ANNA,
+      { email: 'roos@example.test', granted: true, source: 'import', occurred_at: '2026-09-24T10:00:00.000Z' },
+    ]);
+
+    // A marketing-SMS yes is the consent of an SMS recipient (rules.ts); the audience carries it.
+    await owner.query(
+      `INSERT INTO guest_location_data (organisation_id, location_id, guest_id)
+       SELECT organisation_id, $2, id FROM guest WHERE organisation_id = $1`,
+      [r.scope.organisationId, r.scope.locationId],
+    );
+    const audience = await withTenantContext(worker, r.scope, (trx) =>
+      locationGuests(trx, r.scope.organisationId, r.scope.locationId!),
+    );
+    expect(
+      audience
+        .filter((g) => g.smsMarketingConsent)
+        .map((g) => g.email)
+        .sort(),
+    ).toEqual(imported.map((e) => e.email));
+
+    // Pim's profile changes meanwhile, so the rollback cannot archive it: his imported SMS yes is withdrawn.
+    const { rows } = await owner.query<{ id: string }>(
+      `SELECT id FROM guest WHERE organisation_id = $1 AND email = 'pim@example.test'`,
+      [r.scope.organisationId],
+    );
+    await owner.query(`UPDATE guest SET version = version + 1 WHERE id = $1`, [rows[0]!.id]);
+    clock.advance(3_600_000);
+    try {
+      expect((await sendRollback(r, await getJob(r, job.id), 'Wrong file')).status).toBe(202);
+      expect(await commits.runRollback(r.scope, job.id)).toBe('rolled_back');
+    } finally {
+      clock.advance(-3_600_000);
+    }
+    expect((await smsEvents()).filter((e) => e.email === 'pim@example.test')).toEqual([
+      imported[0],
+      { email: 'pim@example.test', granted: false, source: 'import_rollback', occurred_at: '2026-09-24T11:00:00.000Z' },
+    ]);
   });
 
   it('the data export lists the withdrawal with its source', async () => {

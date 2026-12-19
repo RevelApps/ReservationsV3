@@ -41,6 +41,10 @@ export interface RowValues {
    * the consent is dated by the moment of the import, and the row gets the cause `consent_date_unreadable`.
    */
   marketingConsentAtUnreadable?: boolean;
+  /** DR-189: the marketing-SMS opt-in and its date, read as the marketing consent above. */
+  smsConsent?: boolean | null;
+  smsConsentAt?: string | null;
+  smsConsentAtUnreadable?: boolean;
   dietary: string | null;
   blocked: boolean | null;
   guestExternalId: string | null;
@@ -81,6 +85,8 @@ const EMPTY: RowValues = {
   notes: null,
   marketingConsent: null,
   marketingConsentAt: null,
+  smsConsent: null,
+  smsConsentAt: null,
   dietary: null,
   blocked: null,
   guestExternalId: null,
@@ -137,6 +143,7 @@ export function parseRows(
       if (!result.ok) {
         // DR-187: an unreadable consent date never stops the row; the import moment dates the consent.
         if (field === 'guest.marketingConsentAt') values.marketingConsentAtUnreadable = true;
+        else if (field === 'guest.smsConsentAt') values.smsConsentAtUnreadable = true;
         else issues.push({ field, code: 'invalid_value' });
         continue;
       }
@@ -171,6 +178,12 @@ export function parseRows(
           break;
         case 'guest.marketingConsentAt':
           values.marketingConsentAt = value;
+          break;
+        case 'guest.smsConsent':
+          values.smsConsent = value === 'true';
+          break;
+        case 'guest.smsConsentAt':
+          values.smsConsentAt = value;
           break;
         case 'guest.dietary':
           values.dietary = value;

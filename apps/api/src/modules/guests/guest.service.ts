@@ -874,5 +874,5 @@ function dateOnly(value: Date): string {
 }
 
 /** DR-187: the consent kinds an import records (recordImportedConsent) and a rollback withdraws. */
-const IMPORTED_CONSENT_KINDS = ['marketing'] as const;
+const IMPORTED_CONSENT_KINDS = ['marketing', 'marketing_sms'] as const;
 type ImportedConsentKind = (typeof IMPORTED_CONSENT_KINDS)[number];

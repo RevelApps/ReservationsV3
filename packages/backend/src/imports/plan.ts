@@ -64,6 +64,8 @@ export interface RecordFacts {
    * made before; the commit checks the rule itself.
    */
   ownEmail?: boolean;
+  /** DR-189: as ownEmail, the phone its group's new profile ends up with (groupPhones), for marketing SMS. */
+  ownPhone?: boolean;
   /** Empty: no reservation, or a row that is invalid. */
   readings: Reading[];
   /** The source named a table or area. */
