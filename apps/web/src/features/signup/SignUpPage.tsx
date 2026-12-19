@@ -7,11 +7,11 @@ import {
   pickLocale,
 } from '@guestit/contracts';
 import { useQuery } from '@tanstack/react-query';
-import { type FormEvent, useId, useState } from 'react';
+import { type FormEvent, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { api } from '../../lib/api/endpoints';
-import { TurnstileWidget } from '../../lib/captcha/Turnstile';
+import { challengeWaits, refusedAnswers, TurnstileWidget } from '../../lib/captcha/Turnstile';
 import { errorKey, isCode } from '../../lib/api/messages';
 import { Alert } from '../../ui/Alert';
 import { TextField } from '../../ui/Field';
@@ -46,6 +46,9 @@ export function SignUpPage() {
   const [captchaNeeded, setCaptchaNeeded] = useState(false);
   // Each refusal mounts a fresh challenge: a Turnstile token verifies once (DR-77 a).
   const [captchaRound, setCaptchaRound] = useState(0);
+  // DR-77: answers the server refused in a row; after one automatic retry the visitor starts the widget.
+  const refused = useRef(0);
+  const [captchaWaits, setCaptchaWaits] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
   const set = (change: Partial<Draft>) => setDraft((current) => ({ ...current, ...change }));
@@ -69,6 +72,8 @@ export function SignUpPage() {
       setCaptchaNeeded(false);
     } catch (failure) {
       if (isCode(failure, 'CAPTCHA_REQUIRED')) {
+        refused.current = refusedAnswers(refused.current, captcha !== undefined);
+        setCaptchaWaits(challengeWaits(refused.current));
         setCaptchaNeeded(true);
         setCaptchaRound((round) => round + 1);
       } else {
@@ -110,6 +115,7 @@ export function SignUpPage() {
           busy={busy}
           onSolved={(token) => void send(token)}
           onBack={() => setCaptchaNeeded(false)}
+          waits={captchaWaits}
         />
       ) : (
         <>
@@ -198,11 +204,14 @@ function Captcha({
   busy,
   onSolved,
   onBack,
+  waits,
 }: {
   captcha: CaptchaSettings;
   busy: boolean;
   onSolved: (token: string) => void;
   onBack: () => void;
+  /** DR-77: more refused answers than the one automatic retry; the visitor starts the widget. */
+  waits: boolean;
 }) {
   const { t, i18n } = useTranslation();
   return (
@@ -225,6 +234,15 @@ function Captcha({
             language={i18n.resolvedLanguage}
             onSolved={onSolved}
             failedText={t('signup.captcha.unconfigured')}
+            {...(waits
+              ? {
+                  waiting: {
+                    text: t('signup.captcha.refused'),
+                    retry: t('signup.captcha.retry'),
+                    className: 'auth-submit',
+                  },
+                }
+              : {})}
           />
         </>
       ) : (

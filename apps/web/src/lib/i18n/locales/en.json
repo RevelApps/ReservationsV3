@@ -4460,7 +4460,9 @@
       "test": "I am not a robot",
       "unconfigured": "We cannot confirm this online at the moment. Please contact the restaurant.",
       "unconfiguredPhone": "We cannot confirm this online at the moment. Please call the restaurant: {phone}.",
-      "back": "Back"
+      "back": "Back",
+      "refused": "Your confirmation was not accepted. Please try again.",
+      "retry": "Confirm again"
     },
     "done": {
       "booked": "Your table is ready.",
@@ -5105,7 +5107,9 @@
       "body": "We received many registrations from your connection. Confirm to continue.",
       "test": "I am not a robot",
       "unconfigured": "We cannot confirm this online at the moment. Please try again later.",
-      "back": "Back"
+      "back": "Back",
+      "refused": "Your confirmation was not accepted. Please try again.",
+      "retry": "Confirm again"
     },
     "verify": {
       "title": "Confirm your registration",

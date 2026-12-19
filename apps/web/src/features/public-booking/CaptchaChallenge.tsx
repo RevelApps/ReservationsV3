@@ -9,6 +9,8 @@ interface Props {
   /** The provider's answer; the page repeats the refused request with it (header X-Captcha-Token). */
   onSolved: (token: string) => void;
   onBack: () => void;
+  /** DR-77: the server refused answers more often than the one automatic retry; the guest starts the widget. */
+  waits?: boolean;
 }
 
 /**
@@ -18,7 +20,7 @@ interface Props {
  * server sent; `unconfigured` (or Turnstile without a site key) refers the
  * guest to the restaurant; `test` is the test double of the end-to-end tests.
  */
-export function CaptchaChallenge({ captcha, phone, onSolved, onBack }: Props) {
+export function CaptchaChallenge({ captcha, phone, onSolved, onBack, waits = false }: Props) {
   const { t, i18n } = useTranslation();
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => heading.current?.focus(), []);
@@ -43,6 +45,9 @@ export function CaptchaChallenge({ captcha, phone, onSolved, onBack }: Props) {
             language={i18n.resolvedLanguage}
             onSolved={onSolved}
             failedText={unavailable}
+            {...(waits
+              ? { waiting: { text: t('pub.captcha.refused'), retry: t('pub.captcha.retry'), className: 'pub-cta' } }
+              : {})}
           />
         </>
       ) : (

@@ -1,6 +1,7 @@
 import { CAPTCHA_HEADER, TEST_CAPTCHA_TOKEN } from '@guestit/contracts';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { TurnstileApi } from '../../lib/captcha/Turnstile';
 import { error, fakeApi, type Handler, ok } from '../../test/harness';
 import { publicLocation, renderPublic, SLUG } from '../../test/public-kit';
 import { ORDER_POLL } from './ShopOrderPage';
@@ -304,6 +305,39 @@ describe('the shop page (FEAT-025 P2)', () => {
     await waitFor(() => expect(go).toHaveBeenCalledWith(REDIRECT));
     const orders = calls.calls.filter((c) => c.key === ORDERS);
     expect(orders.at(-1)!.body).toMatchObject({ buyerName: 'Bram de Boer' });
+  });
+
+  it('a Turnstile widget that solves itself is retried once automatically; then the guest starts it', async () => {
+    let n = 0;
+    const render = vi.fn<TurnstileApi['render']>((_box, options) => {
+      n += 1;
+      options.callback(`turnstile-token-${n}`);
+      return `widget-${n}`;
+    });
+    window.turnstile = { render, remove: vi.fn() };
+    try {
+      const calls = api({
+        [`GET /public/book/${SLUG}`]: () =>
+          ok(publicLocation({ captcha: { provider: 'turnstile', siteKey: 'test-site-key' } })),
+        [ORDERS]: () => error(403, 'CAPTCHA_REQUIRED'),
+      });
+      renderPublic(`/shop/${SLUG}`);
+      fireEvent.click(await screen.findByRole('radio', { name: /Chef’s menu/ }));
+      await fillBuyer();
+      accept();
+      pay();
+      const retry = await screen.findByRole('button', { name: 'Opnieuw bevestigen' });
+      expect(render).toHaveBeenCalledTimes(2);
+      const sent = () => calls.calls.filter((c) => c.key === ORDERS).map((c) => c.headers[CAPTCHA_HEADER]);
+      expect(sent()).toEqual([undefined, 'turnstile-token-1', 'turnstile-token-2']);
+      fireEvent.click(retry);
+      await waitFor(() => expect(render).toHaveBeenCalledTimes(3));
+      expect(await screen.findByRole('button', { name: 'Opnieuw bevestigen' })).toBeVisible();
+      expect(sent()).toHaveLength(4);
+      expect(go).not.toHaveBeenCalled();
+    } finally {
+      delete window.turnstile;
+    }
   });
 
   it('explains the server’s refusals in words and stays on the page', async () => {

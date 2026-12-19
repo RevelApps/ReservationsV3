@@ -8,11 +8,12 @@ import {
   SUPPORTED_LOCALES,
 } from '@guestit/contracts';
 import { useQuery } from '@tanstack/react-query';
-import { type FormEvent, useEffect, useMemo, useState } from 'react';
+import { type FormEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useParams } from 'react-router';
 import { ApiError, NetworkError } from '../../lib/api/client';
 import { useSubmitKey } from '../../lib/api/submit-key';
+import { challengeWaits, refusedAnswers } from '../../lib/captcha/Turnstile';
 import { formatMoney } from '../../lib/i18n';
 import { guestLanguage } from '../../public/language';
 import { TextField } from '../../ui/Field';
@@ -164,6 +165,9 @@ function ShopForm({
   const [challenge, setChallenge] = useState<((token: string) => void) | null>(null);
   // Every challenge mounts a fresh captcha widget: a Turnstile token verifies once (DR-77 a).
   const [challengeRound, setChallengeRound] = useState(0);
+  // DR-77: answers the server refused in a row; after one automatic retry the guest starts the widget.
+  const refused = useRef(0);
+  const [waits, setWaits] = useState(false);
   const product = shop.products.find((p) => p.id === productId) ?? null;
   const free = product?.customMinCents != null && product.customMaxCents != null;
   const otherCents = choice === 'other' ? cents(other) : null;
@@ -232,14 +236,16 @@ function ShopForm({
       } catch (error) {
         if (!(error instanceof NetworkError)) key.renew();
         setBusy(false);
-        handle(error);
+        handle(error, captchaToken);
       }
     });
 
-  const handle = (error: unknown) => {
+  const handle = (error: unknown, captchaToken?: string) => {
     if (error instanceof NetworkError) return setFormError(t('pub.shop.errors.NETWORK'));
     if (!(error instanceof ApiError)) return setFormError(t('pub.shop.errors.failed'));
     if (error.code === 'CAPTCHA_REQUIRED') {
+      refused.current = refusedAnswers(refused.current, captchaToken !== undefined);
+      setWaits(challengeWaits(refused.current));
       setChallengeRound((round) => round + 1);
       return setChallenge(() => (token: string) => {
         setChallenge(null);
@@ -482,6 +488,7 @@ function ShopForm({
           phone={phone}
           onSolved={challenge}
           onBack={() => setChallenge(null)}
+          waits={waits}
         />
       ) : (
         <button type="submit" className="pub-cta" disabled={busy} aria-disabled={busy}>

@@ -14,6 +14,7 @@ import { type ReactNode, type RefObject, useEffect, useRef, useState } from 'rea
 import { useTranslation } from 'react-i18next';
 import { ApiError, NetworkError, newIdempotencyKey, randomId } from '../../lib/api/client';
 import { useSubmitKey } from '../../lib/api/submit-key';
+import { challengeWaits, refusedAnswers } from '../../lib/captcha/Turnstile';
 import { addDays, formatBusinessDate, formatMoney, formatTime } from '../../lib/i18n';
 import { LoadingState } from '../../ui/States';
 import { publicApi } from './api';
@@ -126,6 +127,8 @@ export function BookingFlow({
   const [challenge, setChallenge] = useState<((token: string) => void) | null>(null);
   // Every challenge mounts a fresh captcha widget: a Turnstile token verifies once (DR-77 a).
   const [challengeRound, setChallengeRound] = useState(0);
+  const [challengeWaitsForGuest, setChallengeWaits] = useState(false);
+  const refused = useRef(0);
   const holdKey = useSubmitKey();
   const heading = useRef<HTMLHeadingElement>(null);
   // Block B32: the offers for the time the guest chose, what they picked, and the choice being booked.
@@ -198,8 +201,14 @@ export function BookingFlow({
     setStep(next);
   };
 
-  /** After 403 CAPTCHA_REQUIRED: shows the challenge, then repeats the refused write with its answer. */
-  const requestCaptcha = (retry: (token: string) => void) => {
+  /**
+   * After 403 CAPTCHA_REQUIRED: shows the challenge, then repeats the refused write with its answer.
+   * `refusedWithAnswer`: the refused write carried an answer; after one automatic retry the guest
+   * starts each further widget (DR-77), so a widget that solves itself cannot loop into 429.
+   */
+  const requestCaptcha = (retry: (token: string) => void, refusedWithAnswer = false) => {
+    refused.current = refusedAnswers(refused.current, refusedWithAnswer);
+    setChallengeWaits(challengeWaits(refused.current));
     setChallengeRound((round) => round + 1);
     setChallenge(() => (token: string) => {
       setChallenge(null);
@@ -349,7 +358,10 @@ export function BookingFlow({
       } catch (error) {
         if (!(error instanceof NetworkError)) holdKey.renew();
         if (isCode(error, 'CAPTCHA_REQUIRED')) {
-          requestCaptcha((token) => takeHold(option, offerTried ? undefined : offer, token));
+          requestCaptcha(
+            (token) => takeHold(option, offerTried ? undefined : offer, token),
+            captchaToken !== undefined && !offerTried,
+          );
           return;
         }
         if (isCode(error, 'PUBLIC_BOOKING_CLOSED')) {
@@ -619,6 +631,7 @@ export function BookingFlow({
                 phone={location.phone}
                 onSolved={challenge}
                 onBack={() => setChallenge(null)}
+                waits={challengeWaitsForGuest}
               />
             ) : !statuses || (date && dayQuery.isPending) ? (
               <LoadingState />
@@ -695,6 +708,7 @@ export function BookingFlow({
             phone={location.phone}
             onSolved={challenge}
             onBack={() => setChallenge(null)}
+            waits={challengeWaitsForGuest}
           />
         ) : null}
         <div hidden={challenge !== null}>

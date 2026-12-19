@@ -384,6 +384,32 @@ describe('the booking page', () => {
       expect(tries[1]!.headers[CAPTCHA_HEADER]).toBe('turnstile-token-1');
     });
 
+    it('a widget that solves itself is retried once automatically; then the guest starts it (no loop)', async () => {
+      let n = 0;
+      const render = vi.fn<TurnstileApi['render']>((_box, options) => {
+        n += 1;
+        options.callback(`turnstile-token-${n}`);
+        return `widget-${n}`;
+      });
+      window.turnstile = { render, remove: vi.fn() };
+      const calls = api({
+        [`GET ${BOOK}`]: () => ok(publicLocation({ captcha: turnstile })),
+        [HOLDS]: () => error(403, 'CAPTCHA_REQUIRED'),
+      });
+      renderPublic(`/book/${SLUG}`);
+      await chooseTime();
+      const retry = await screen.findByRole('button', { name: 'Opnieuw bevestigen' });
+      expect(screen.getByRole('status')).toHaveTextContent('Je bevestiging werd niet aanvaard.');
+      expect(render).toHaveBeenCalledTimes(2);
+      const sent = () => calls.calls.filter((c) => c.key === HOLDS).map((c) => c.headers[CAPTCHA_HEADER]);
+      expect(sent()).toEqual([undefined, 'turnstile-token-1', 'turnstile-token-2']);
+      // Each further widget waits for the guest.
+      fireEvent.click(retry);
+      await waitFor(() => expect(render).toHaveBeenCalledTimes(3));
+      expect(await screen.findByRole('button', { name: 'Opnieuw bevestigen' })).toBeVisible();
+      expect(sent()).toEqual([undefined, 'turnstile-token-1', 'turnstile-token-2', 'turnstile-token-3']);
+    });
+
     it('Turnstile without a site key refers the guest to the restaurant', async () => {
       api({
         [`GET ${BOOK}`]: () => ok(publicLocation({ captcha: { provider: 'turnstile' } })),

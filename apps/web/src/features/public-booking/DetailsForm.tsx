@@ -31,7 +31,8 @@ interface Props {
   hold: PublicHold | null;
   /** Books; throws the API's error. */
   submit: (details: GuestDetails, idempotencyKey: string, captchaToken?: string) => Promise<void>;
-  requestCaptcha: (retry: (token: string) => void) => void;
+  /** `refusedWithAnswer`: the refused booking carried a captcha answer (DR-77: one automatic retry). */
+  requestCaptcha: (retry: (token: string) => void, refusedWithAnswer?: boolean) => void;
   onExpired: () => void;
   onTaken: () => void;
   onBack: () => void;
@@ -147,16 +148,16 @@ export function DetailsForm({
         await submit(details(), key.current(), captchaToken);
       } catch (error) {
         if (!(error instanceof NetworkError)) key.renew();
-        handle(error);
+        handle(error, captchaToken);
       } finally {
         setBusy(false);
       }
     });
 
-  const handle = (error: unknown) => {
+  const handle = (error: unknown, captchaToken?: string) => {
     if (error instanceof NetworkError) return setFormError(t('pub.details.errors.NETWORK'));
     if (!(error instanceof ApiError)) return setFormError(t('pub.details.errors.failed'));
-    if (error.code === 'CAPTCHA_REQUIRED') return requestCaptcha((token) => book(token));
+    if (error.code === 'CAPTCHA_REQUIRED') return requestCaptcha((token) => book(token), captchaToken !== undefined);
     if (error.code === 'HOLD_EXPIRED') return onExpired();
     if (error.code === 'EXPERIENCE_UNAVAILABLE' && onExperienceGone) return onExperienceGone();
     if (error.code === 'CAPACITY_CHANGED' || error.fieldCodes()['partySize'] || error.fieldCodes()['time']) {

@@ -4460,7 +4460,9 @@
       "test": "Je ne suis pas un robot",
       "unconfigured": "Nous ne pouvons pas le confirmer en ligne pour le moment. Veuillez contacter le restaurant.",
       "unconfiguredPhone": "Nous ne pouvons pas le confirmer en ligne pour le moment. Veuillez appeler le restaurant : {phone}.",
-      "back": "Retour"
+      "back": "Retour",
+      "refused": "Votre confirmation n’a pas été acceptée. Veuillez réessayer.",
+      "retry": "Confirmer à nouveau"
     },
     "done": {
       "booked": "Votre table est réservée.",
@@ -5105,7 +5107,9 @@
       "body": "Nous avons reçu de nombreuses inscriptions depuis votre connexion. Confirmez pour continuer.",
       "test": "Je ne suis pas un robot",
       "unconfigured": "Nous ne pouvons pas le confirmer en ligne pour le moment. Veuillez réessayer plus tard.",
-      "back": "Retour"
+      "back": "Retour",
+      "refused": "Votre confirmation n'a pas été acceptée. Veuillez réessayer.",
+      "retry": "Confirmer à nouveau"
     },
     "verify": {
       "title": "Confirmez votre inscription",

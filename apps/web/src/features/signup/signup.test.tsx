@@ -146,6 +146,38 @@ describe('the sign-up form (ONB-001)', () => {
       delete window.turnstile;
     }
   });
+
+  it('a widget that solves itself is retried once automatically; then the visitor starts it (DR-77)', async () => {
+    let n = 0;
+    const render = vi.fn<TurnstileApi['render']>((_box, options) => {
+      n += 1;
+      options.callback(`turnstile-token-${n}`);
+      return `widget-${n}`;
+    });
+    window.turnstile = { render, remove: vi.fn() };
+    try {
+      const api = fakeApi({
+        'GET /me': () => error(401, 'UNAUTHENTICATED'),
+        'GET /onboarding/settings': () => settings('turnstile'),
+        'POST /onboarding/registrations': () => error(403, 'CAPTCHA_REQUIRED'),
+      });
+      renderApp('/signup');
+      await screen.findByLabelText('Naam van het restaurant');
+      fillForm();
+      fireEvent.click(screen.getByRole('button', { name: 'Registreren' }));
+      const retry = await screen.findByRole('button', { name: 'Opnieuw bevestigen' });
+      expect(render).toHaveBeenCalledTimes(2);
+      const sent = () =>
+        api.calls.filter((c) => c.key === 'POST /onboarding/registrations').map((c) => c.headers['X-Captcha-Token']);
+      expect(sent()).toEqual([undefined, 'turnstile-token-1', 'turnstile-token-2']);
+      fireEvent.click(retry);
+      await waitFor(() => expect(render).toHaveBeenCalledTimes(3));
+      expect(await screen.findByRole('button', { name: 'Opnieuw bevestigen' })).toBeVisible();
+      expect(sent()).toHaveLength(4);
+    } finally {
+      delete window.turnstile;
+    }
+  });
 });
 
 describe('the verification link (ONB-003; DR-81 c)', () => {
