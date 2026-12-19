@@ -31,7 +31,8 @@ import { Icon } from '../../ui/Icon';
 import { Menu } from '../../ui/Menu';
 import { useToast } from '../../ui/Toast';
 import { InvoiceSection, invoiceDetailsOf, type InvoiceForm, invoiceFormOf } from './InvoiceSection';
-import { BOOKING_PILL, describeProblem, guestLabel, originLabel, type Problem } from './labels';
+import { BOOKING_PILL, describeProblem, guestLabel, optionUntilFor, originLabel, type Problem } from './labels';
+import { OptionPill } from './OptionPill';
 import { infoFacts } from './Paperclip';
 import { useFeasible } from '../assignments/queries';
 import { NotificationList } from '../notifications/NotificationList';
@@ -609,6 +610,13 @@ export function ReservationEditor({ reservation, defaults, floor, onClose, onCre
   // FEAT-024 P5: the prototype's "Bevestiging opnieuw" and "Verwijderen" (cancel and hide, DR-161 e).
   const resend = useReservationCommand((s, r) => api.resendConfirmation(s, r.id));
   const remove = useReservationCommand((s, r) => api.deleteReservation(s, r.id, { version: r.version }));
+  // ZC item 2: "under option" for a week (never past the arrival), and lifting it.
+  const optionWeek = useReservationCommand((s, r) =>
+    api.setReservationOption(s, r.id, { until: optionUntilFor(r, Date.now()), version: r.version }),
+  );
+  const optionLift = useReservationCommand((s, r) =>
+    api.setReservationOption(s, r.id, { until: null, version: r.version }),
+  );
   const reminder = useQuery({
     queryKey: ['reservation-reminder', scope.locationId, reservation?.id, reservation?.version],
     queryFn: () => api.reservationReminder(scope, reservation!.id),
@@ -751,6 +759,11 @@ export function ReservationEditor({ reservation, defaults, floor, onClose, onCre
           : null,
         r.bookingStatus === 'request' && can('reservation.modify')
           ? { key: 'confirm', label: t('res.action.confirm'), run: () => command(confirm, 'res.done.confirmed') }
+          : null,
+        live && r.visitStatus === 'expected' && can('reservation.modify') && Date.parse(r.startAt) > Date.now()
+          ? r.optionUntil
+            ? { key: 'optionLift', label: t('res.action.optionLift'), run: () => command(optionLift, 'res.done.optionLifted') }
+            : { key: 'optionWeek', label: t('res.action.optionWeek'), run: () => command(optionWeek, 'res.done.optionSet') }
           : null,
         r.bookingStatus === 'confirmed' && r.visitStatus === 'expected' && can('reservation.cancel')
           ? { key: 'noShow', label: t('res.action.noShow'), run: () => command(noShow, 'res.done.noShow') }
@@ -1609,6 +1622,7 @@ export function ReservationEditor({ reservation, defaults, floor, onClose, onCre
           {r ? (
             <div className="op-chips">
               <span className={`pill ${BOOKING_PILL[r.bookingStatus]}`}>{t(`res.booking.${r.bookingStatus}`)}</span>
+              <OptionPill r={r} />
               {currentType ? <TypePill name={currentType.name} colour={currentType.colour} /> : null}
               {live && r.visitStatus !== 'expected' ? (
                 <span className="pill sig" data-visit={r.visitStatus}>

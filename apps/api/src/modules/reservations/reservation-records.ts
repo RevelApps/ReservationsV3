@@ -103,6 +103,8 @@ export interface Reservation {
   createdAt: string;
   updatedAt: string;
   cancelledAt: string | null;
+  /** ZC item 2: under option until this instant, or null. */
+  optionUntil: string | null;
 }
 
 const iso = (value: Date | string | null) => (value === null ? null : new Date(value).toISOString());
@@ -259,6 +261,7 @@ function toReservation(row: ReservationRow, locationId: string, seat: Assignment
     createdAt: iso(row.created_at)!,
     updatedAt: iso(row.updated_at)!,
     cancelledAt: iso(row.cancelled_at),
+    optionUntil: iso(row.option_until),
   };
 }
 

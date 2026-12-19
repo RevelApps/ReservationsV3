@@ -1,0 +1,98 @@
+import type { INestApplication } from '@nestjs/common';
+import { Reservation, ReservationResult } from '@guestit/contracts';
+import { Client } from 'pg';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { errorOf } from '../support/auth-client';
+import { idempotency } from '../support/authz';
+import { FakeClock, startTestApp } from '../support/test-app';
+import { startTestDatabase, type TestDatabase } from '../support/test-database';
+import { restaurant, type Restaurant } from '../capacity/capacity-setup';
+
+// ZC item 2 (Zenchef "option") against a real database: a live, expected
+// reservation is held under option until a moment after now and before its
+// arrival, version-checked and audited; lifting it is the same route with
+// until: null; the table and capacity never change; a cancelled reservation
+// cannot get an option; nothing cancels an expired option by itself.
+
+let tdb: TestDatabase;
+let app: INestApplication;
+let owner: Client;
+let r: Restaurant;
+const clock = new FakeClock(new Date('2026-09-20T10:00:00.000Z')); // Sunday 20 September
+const DATE = '2026-09-24'; // Thursday; 19:00 in Amsterdam = 17:00 UTC
+
+const make = async (seat: string) =>
+  ReservationResult.parse(
+    (
+      await r.admin.send(
+        'post',
+        r.path('/reservations'),
+        { date: DATE, time: '19:00', partySize: 2, channel: 'counter', seat: { type: 'table', id: seat } },
+        { headers: idempotency() },
+      )
+    ).body,
+  ).reservation;
+const option = (id: string, until: string | null, version: number) =>
+  r.admin.send('post', r.path(`/reservations/${id}/option`), { until, version }, { headers: idempotency() });
+
+beforeAll(async () => {
+  tdb = await startTestDatabase();
+  app = await startTestApp({ url: tdb.appUrl, memberships: false, clock });
+  r = await restaurant(app, 'res-option');
+  owner = new Client({ connectionString: tdb.migrationUrl });
+  await owner.connect();
+}, 180_000);
+
+afterAll(async () => {
+  await owner?.end();
+  await app?.close();
+  await tdb?.stop();
+});
+
+describe('a reservation under option (ZC item 2)', () => {
+  it('sets an option, keeps the table, refuses a stale version, a past moment and one after the arrival', async () => {
+    const a = await make(r.k1.id);
+    expect(a.optionUntil).toBeNull();
+    const set = await option(a.id, '2026-09-22T12:00:00.000Z', a.version);
+    expect(set.status, JSON.stringify(set.body)).toBe(200);
+    const held = Reservation.parse(set.body);
+    expect(held).toMatchObject({ optionUntil: '2026-09-22T12:00:00.000Z', seatId: r.k1.id, version: a.version + 1 });
+
+    const stale = await option(a.id, null, a.version);
+    expect(stale.status).toBe(409);
+    expect(errorOf(stale).code).toBe('STALE_VERSION');
+
+    const past = await option(a.id, '2026-09-20T09:00:00.000Z', held.version);
+    expect(past.status).toBe(422);
+    expect(JSON.stringify(past.body)).toContain('option_in_past');
+    const after = await option(a.id, '2026-09-24T17:00:01.000Z', held.version);
+    expect(after.status).toBe(422);
+    expect(JSON.stringify(after.body)).toContain('option_after_arrival');
+
+    const lifted = await option(a.id, null, held.version);
+    expect(lifted.status).toBe(200);
+    expect(Reservation.parse(lifted.body)).toMatchObject({ optionUntil: null, seatId: r.k1.id });
+
+    const audit = await owner.query<{ action: string }>(
+      `SELECT action FROM audit_event WHERE entity_id = $1 AND action LIKE 'reservation.option%' ORDER BY occurred_at`,
+      [a.id],
+    );
+    expect(audit.rows.map((row) => row.action)).toEqual(['reservation.option_set', 'reservation.option_cleared']);
+  });
+
+  it('an option that ran out stays as it was; a cancelled reservation cannot get one', async () => {
+    const b = await make(r.k2.id);
+    const set = Reservation.parse((await option(b.id, '2026-09-21T10:00:00.000Z', b.version)).body);
+    clock.advance(new Date('2026-09-21T11:00:00.000Z').getTime() - clock.now().getTime());
+    const read = Reservation.parse((await r.admin.send('get', r.path(`/reservations/${b.id}`))).body);
+    expect(read).toMatchObject({ bookingStatus: 'confirmed', optionUntil: '2026-09-21T10:00:00.000Z' });
+    expect((await r.admin.send('post', r.path(`/reservations/${b.id}/cancel`), {}, { headers: idempotency() })).status).toBe(
+      200,
+    );
+    const cancelled = Reservation.parse((await r.admin.send('get', r.path(`/reservations/${b.id}`))).body);
+    const refused = await option(b.id, '2026-09-23T10:00:00.000Z', cancelled.version);
+    expect(refused.status).toBe(409);
+    expect(errorOf(refused).code).toBe('INVALID_TRANSITION');
+    expect(set.version).toBeGreaterThan(b.version);
+  });
+});

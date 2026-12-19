@@ -401,7 +401,9 @@
       "confirm": "Anfrage bestätigen",
       "resend": "Bestätigung erneut senden",
       "toWaitlist": "Auf die Warteliste",
-      "delete": "Löschen"
+      "delete": "Löschen",
+      "optionWeek": "Unter Option (1 Woche)",
+      "optionLift": "Option aufheben"
     },
     "done": {
       "cancelled": "Reservierung storniert.",
@@ -409,7 +411,9 @@
       "restored": "Reservierung wiederhergestellt.",
       "confirmed": "Anfrage bestätigt.",
       "resent": "Bestätigung wird erneut gesendet.",
-      "deleted": "Reservierung gelöscht (storniert und ausgeblendet; bleibt im Verlauf)."
+      "deleted": "Reservierung gelöscht (storniert und ausgeblendet; bleibt im Verlauf).",
+      "optionSet": "Die Reservierung steht unter Option.",
+      "optionLifted": "Option aufgehoben."
     },
     "mode": {
       "label": "Ansicht",
@@ -631,7 +635,9 @@
         "experienceDecision/required": "Wählen Sie bei der Booking Experience, ob die Belohnung bleibt oder entfällt.",
         "type-day": "Dieser Reservierungstyp ist an diesem Tag nicht buchbar.",
         "type-time": "Dieser Reservierungstyp ist zu dieser Uhrzeit nicht buchbar.",
-        "type-zone": "Dieser Reservierungstyp ist in diesem Bereich nicht buchbar."
+        "type-zone": "Dieser Reservierungstyp ist in diesem Bereich nicht buchbar.",
+        "until/option_in_past": "Eine Option muss in der Zukunft enden.",
+        "until/option_after_arrival": "Eine Option kann nicht nach der Ankunft enden."
       },
       "errors": {
         "STALE_VERSION": "Jemand anderes hat diese Reservierung inzwischen geändert. Die Daten wurden aktualisiert; prüfen Sie sie und versuchen Sie es erneut.",
@@ -820,6 +826,10 @@
       "plannedSms": "Erinnerung: 24 Stunden vorher per E-Mail und SMS.",
       "off": "Keine Erinnerung: Erinnerungen sind für diesen Standort aus.",
       "none": "{count, plural, one {Keine Erinnerung: # Tag im Voraus gebucht, die Schwelle ist {min}.} other {Keine Erinnerung: # Tage im Voraus gebucht, die Schwelle ist {min}.}}"
+    },
+    "option": {
+      "until": "Option bis {when}",
+      "expired": "Option abgelaufen"
     }
   },
   "wait": {

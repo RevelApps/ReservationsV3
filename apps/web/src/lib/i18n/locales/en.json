@@ -401,7 +401,9 @@
       "confirm": "Confirm request",
       "resend": "Resend confirmation",
       "toWaitlist": "To waiting list",
-      "delete": "Delete"
+      "delete": "Delete",
+      "optionWeek": "Under option (1 week)",
+      "optionLift": "Lift option"
     },
     "done": {
       "cancelled": "Reservation cancelled.",
@@ -409,7 +411,9 @@
       "restored": "Reservation restored.",
       "confirmed": "Request confirmed.",
       "resent": "Confirmation queued to be sent again.",
-      "deleted": "Reservation deleted (cancelled and hidden; it stays in the history)."
+      "deleted": "Reservation deleted (cancelled and hidden; it stays in the history).",
+      "optionSet": "The reservation is under option.",
+      "optionLifted": "Option lifted."
     },
     "mode": {
       "label": "View",
@@ -631,7 +635,9 @@
         "experienceDecision/required": "Choose at the Booking Experience whether the reward stays or is dropped.",
         "type-day": "This reservation type is not offered on this day.",
         "type-time": "This reservation type is not offered at this time.",
-        "type-zone": "This reservation type cannot be booked in this zone."
+        "type-zone": "This reservation type cannot be booked in this zone.",
+        "until/option_in_past": "An option must end in the future.",
+        "until/option_after_arrival": "An option cannot end after the arrival."
       },
       "errors": {
         "STALE_VERSION": "Someone else changed this reservation in the meantime. The data has been refreshed; check it and try again.",
@@ -820,6 +826,10 @@
       "plannedSms": "Reminder: 24 hours ahead by e-mail and text message.",
       "off": "No reminder: reminders are off for this location.",
       "none": "{count, plural, one {No reminder: booked # day ahead, the threshold is {min}.} other {No reminder: booked # days ahead, the threshold is {min}.}}"
+    },
+    "option": {
+      "until": "Option until {when}",
+      "expired": "Option expired"
     }
   },
   "wait": {

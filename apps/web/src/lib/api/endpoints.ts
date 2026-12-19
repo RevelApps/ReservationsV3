@@ -159,6 +159,7 @@ import {
   ZoneRemovalResult,
   ZoneRemovalUndoResult,
   type CancelReservationRequest,
+  type SetReservationOptionRequest,
   type ConfirmRequestRequest,
   type CreateReservationRequest,
   type CreateWaitlistEntryRequest,
@@ -540,6 +541,9 @@ export const api = {
       body: {},
       schema: Reservation,
     }),
+  /** ZC item 2: under option until a moment, or lift it (until: null). */
+  setReservationOption: (scope: Scope, id: string, body: SetReservationOptionRequest) =>
+    apiRequest('POST', at(scope, `/reservations/${encodeURIComponent(id)}/option`), { body, schema: Reservation }),
   agreements: (scope: Scope, id: string) =>
     apiRequest('GET', at(scope, `/reservations/${encodeURIComponent(id)}/agreements`), {
       schema: ReservationAgreementList,
