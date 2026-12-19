@@ -135,4 +135,23 @@ describe('the stay of a type (ZC item 8)', () => {
     expect(slots.length).toBeGreaterThan(0);
     expect(slots.every((slot) => slot.durationMinutes === 180 && !slot.shortened)).toBe(true);
   });
+
+  it('availability and the booking use the same stay; a later change of type keeps the length', async () => {
+    const FRI = '2026-10-02';
+    const tasting = await addType('Proeverij', 150);
+    const res = await send('get', r.path(`/availability?date=${FRI}&pax=2&channel=counter&type=${tasting.id}`));
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    const slot = DayAvailability.parse(res.body).slots[0]!;
+    const reservation = await booked({ reservationTypeId: tasting.id, date: FRI, time: slot.time });
+    expect(reservation.durationMinutes).toBe(slot.durationMinutes);
+    expect(reservation.durationMinutes).toBe(150);
+    // Decision (Alex): another type on an existing reservation keeps its length; staff adjust it themselves.
+    const other = await addType('Kort', 60);
+    const changed = await send('patch', r.path(`/reservations/${reservation.id}`), {
+      version: reservation.version,
+      patch: { reservationTypeId: other.id },
+    });
+    expect(changed.status, JSON.stringify(changed.body)).toBe(200);
+    expect(ReservationResult.parse(changed.body).reservation.durationMinutes).toBe(150);
+  });
 });
