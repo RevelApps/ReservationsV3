@@ -87,6 +87,9 @@ export function DetailsForm({
   // FEAT-021 item 7: after the first attempt every field is checked again as the guest types.
   const [attempted, setAttempted] = useState(false);
   const request = slot.route === 'request';
+  // ZC item 11: the restaurant may require an asked occasion or note; the server checks the same rule.
+  const occasionRequired = widget.askOccasion && widget.requireOccasion === true;
+  const noteRequired = widget.askNote && widget.requireNote === true;
 
   // The offers of exactly this date, time and party: the one rule the server also checks (SET-004).
   const offers = widget.showOffers
@@ -124,6 +127,8 @@ export function DetailsForm({
     const phone = v.phone.trim();
     if (widget.askPhone && !phone) found.phone = t('pub.details.required');
     else if (phone && (phone.length < 6 || phone.length > 32)) found.phone = t('pub.details.invalidPhone');
+    if (occasionRequired && !v.occasion.trim()) found.occasion = t('pub.details.required');
+    if (noteRequired && !v.note.trim()) found.note = t('pub.details.required');
     return found;
   };
 
@@ -264,7 +269,8 @@ export function DetailsForm({
       ) : null}
       {widget.askOccasion ? (
         <TextField
-          label={t('pub.details.occasion')}
+          label={occasionRequired ? t('pub.details.occasionRequired') : t('pub.details.occasion')}
+          required={occasionRequired}
           maxLength={200}
           value={values.occasion}
           onChange={set('occasion')}
@@ -273,7 +279,8 @@ export function DetailsForm({
       ) : null}
       {widget.askNote ? (
         <TextField
-          label={t('pub.details.note')}
+          label={noteRequired ? t('pub.details.noteRequired') : t('pub.details.note')}
+          required={noteRequired}
           maxLength={1000}
           value={values.note}
           onChange={set('note')}

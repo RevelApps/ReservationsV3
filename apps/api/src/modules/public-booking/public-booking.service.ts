@@ -341,8 +341,14 @@ export class PublicBookingService extends ScopedRepository implements OnModuleIn
     // Block B33 (FEAT-009 P4): Google paused or off refuses Google-tagged bookings; the plain link still books.
     if (input.source === 'google' && (await googleState(trx, scope.locationId)) !== 'active') throw googlePaused();
     // The widget's requested fields (block B22a; SET-003): a required phone, offers only when shown.
+    // ZC item 11: an asked occasion or note may be required too; every missing field in one 422.
     const widget = await loadWidgetSettings(trx, scope.organisationId, scope.locationId);
-    if (widget.askPhone && !body.guest.phone) throw ApiError.validation([{ field: 'guest.phone', code: 'required' }]);
+    const missing = [
+      ...(widget.askPhone && !body.guest.phone ? ['guest.phone'] : []),
+      ...(widget.askOccasion && widget.requireOccasion && !body.occasion ? ['occasion'] : []),
+      ...(widget.askNote && widget.requireNote && !body.note ? ['note'] : []),
+    ];
+    if (missing.length) throw ApiError.validation(missing.map((field) => ({ field, code: 'required' })));
     if (body.offerId && !widget.showOffers) throw ApiError.validation([{ field: 'offerId', code: 'unknown' }]);
     // Block B29 (FEAT-003 C2, § 7): a type is required while the page lists any; one switched off after the
     // guest chose it still counts; without the question, a type is refused.

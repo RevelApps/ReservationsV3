@@ -1227,6 +1227,14 @@
         "title": "Allow a note",
         "hint": "A free text field for the guest."
       },
+      "widgetRequireOccasion": {
+        "title": "Occasion required",
+        "hint": "Guests can only book online once they fill in the occasion."
+      },
+      "widgetRequireNote": {
+        "title": "Note required",
+        "hint": "Guests can only book online with a note."
+      },
       "widgetAskMarketing": {
         "title": "Offer the newsletter",
         "hint": "The guest chooses; off by default."
@@ -4432,7 +4440,9 @@
       "email": "Email address",
       "phone": "Mobile number",
       "occasion": "Occasion (optional)",
+      "occasionRequired": "Occasion",
       "note": "Allergy or preference (optional)",
+      "noteRequired": "Note for the restaurant",
       "marketing": "Keep me informed about news and offers",
       "cancelPolicy": "Free cancellation up to {hours} hours before arrival.",
       "deposit": "For groups of {from} or more guests the restaurant asks a deposit of {amount} per guest. Nothing is paid online.",

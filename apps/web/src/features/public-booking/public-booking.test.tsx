@@ -342,6 +342,31 @@ describe('the booking page', () => {
     expect(calls.count(RESERVE)).toBe(0);
   });
 
+  it('ZC item 11: a required occasion and note lose "(optional)" and must be filled in before booking', async () => {
+    const calls = api({
+      [`GET ${BOOK}`]: () =>
+        ok(publicLocation({ widget: { ...publicLocation().widget, requireOccasion: true, requireNote: true } })),
+    });
+    renderPublic(`/book/${SLUG}`);
+    await toDetails();
+    expect(screen.queryByLabelText('Gelegenheid (optioneel)')).toBeNull();
+    expect(screen.queryByLabelText('Allergie of voorkeur (optioneel)')).toBeNull();
+    fillGuest();
+    fireEvent.click(screen.getByRole('button', { name: 'Reserveren' }));
+    expect(await screen.findAllByText('Vul dit in.')).toHaveLength(2);
+    expect(screen.getByLabelText('Gelegenheid')).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByLabelText('Opmerking voor het restaurant')).toHaveAttribute('aria-invalid', 'true');
+    expect(calls.count(RESERVE)).toBe(0);
+    fireEvent.change(screen.getByLabelText('Gelegenheid'), { target: { value: 'Verjaardag' } });
+    fireEvent.change(screen.getByLabelText('Opmerking voor het restaurant'), { target: { value: 'Bij het raam' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Reserveren' }));
+    await waitFor(() => expect(calls.count(RESERVE)).toBe(1));
+    expect(calls.calls.find((c) => c.key === RESERVE)!.body).toMatchObject({
+      occasion: 'Verjaardag',
+      note: 'Bij het raam',
+    });
+  });
+
   it('FEAT-021 item 7: after the first attempt each field is checked again as the guest types', async () => {
     api();
     renderPublic(`/book/${SLUG}`);

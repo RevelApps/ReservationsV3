@@ -670,7 +670,9 @@ One row per location (absent = defaults): the styling `style`, `accent`,
 API), `ask_occasion`, `ask_note`, `fuller_times_hint`, `show_offers` (default
 true) and `ask_marketing` (default false); `version`, `created_at`,
 `updated_at`. Block B29 adds `reservation_types_enabled` (default false): the
-booking page asks for a reservation type (FEAT-003 C1).
+booking page asks for a reservation type (FEAT-003 C1). ZC item 11 adds
+`require_occasion` and `require_note` (default false): an asked occasion or
+note is also required by the public booking API (422 with the field).
 
 ### Offer / OfferLocationOff (block B22a; SET-004; register DR-73 c)
 `offer`: `id`, `organisation_id`, `location_id` (null = an HQ offer for every

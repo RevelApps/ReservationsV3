@@ -309,6 +309,42 @@ describe('each setting changes behaviour (acceptance 3)', () => {
     expect(ok.status, JSON.stringify(ok.body)).toBe(201);
     await putSettings({ widgetAskPhone: true });
   });
+
+  it('ZC item 11: an asked occasion and note can be required online; every missing field is named in one 422', async () => {
+    expect(await settings()).toMatchObject({ widgetRequireOccasion: false, widgetRequireNote: false });
+    expect(await putSettings({ widgetRequireOccasion: true, widgetRequireNote: true })).toMatchObject({
+      widgetRequireOccasion: true,
+      widgetRequireNote: true,
+    });
+    const page = PublicLocation.parse((await publicClient().get('/public/book/pub-settings-a')).body);
+    expect(page.widget).toMatchObject({ askOccasion: true, requireOccasion: true, askNote: true, requireNote: true });
+    const path = '/public/book/pub-settings-a/reservations';
+    const body = {
+      date: '2026-10-02',
+      time: '19:30',
+      partySize: 2,
+      language: 'nl',
+      guest: { name: 'Verplicht', email: 'verplicht@example.nl' },
+    };
+    const refused = await publicClient().post(path, body);
+    expect(refused.status).toBe(422);
+    expect(errorOf(refused).details).toEqual([
+      { field: 'guest.phone', code: 'required' },
+      { field: 'occasion', code: 'required' },
+      { field: 'note', code: 'required' },
+    ]);
+    // A field that is not asked is never required: without the note question only the occasion is needed.
+    await putSettings({ widgetAskNote: false });
+    const complete = { ...body, guest: { ...body.guest, phone: '+31 6 1234 5678' }, occasion: 'Verjaardag' };
+    const ok = await publicClient().post(path, complete);
+    expect(ok.status, JSON.stringify(ok.body)).toBe(201);
+    // Left out of an update: unchanged.
+    const { widgetRequireOccasion: _o, widgetRequireNote: _n, ...rest } = bodyOf(await settings());
+    const kept = await send('put', r.path('/settings'), { ...rest, widgetAskNote: true });
+    expect(kept.status, JSON.stringify(kept.body)).toBe(200);
+    expect(LocationSettings.parse(kept.body)).toMatchObject({ widgetRequireOccasion: true, widgetRequireNote: true });
+    await putSettings({ widgetRequireOccasion: false, widgetRequireNote: false });
+  });
 });
 
 describe('the visible settings that had no behaviour test (block B26; SET-001..007)', () => {

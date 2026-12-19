@@ -78,6 +78,9 @@ export interface WidgetSettings {
   askPhone: boolean;
   askOccasion: boolean;
   askNote: boolean;
+  /** ZC item 11: an asked occasion / note is also required online. */
+  requireOccasion: boolean;
+  requireNote: boolean;
   askMarketing: boolean;
   fullerTimesHint: boolean;
   showOffers: boolean;
@@ -98,6 +101,8 @@ export async function loadWidgetRow(trx: Transaction<DB>, locationId: string) {
     askPhone: row?.ask_phone ?? true,
     askOccasion: row?.ask_occasion ?? true,
     askNote: row?.ask_note ?? true,
+    requireOccasion: row?.require_occasion ?? false,
+    requireNote: row?.require_note ?? false,
     askMarketing: row?.ask_marketing ?? false,
     fullerTimesHint: row?.fuller_times_hint ?? true,
     showOffers: row?.show_offers ?? true,
@@ -127,6 +132,8 @@ export async function loadWidgetSettings(
     askPhone: row.askPhone,
     askOccasion: row.askOccasion,
     askNote: row.askNote,
+    requireOccasion: row.requireOccasion,
+    requireNote: row.requireNote,
     askMarketing: row.askMarketing,
     fullerTimesHint: row.fullerTimesHint,
     showOffers: row.showOffers,

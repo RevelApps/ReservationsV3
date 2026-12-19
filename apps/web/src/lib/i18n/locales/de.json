@@ -1227,6 +1227,14 @@
         "title": "Anmerkung erlauben",
         "hint": "Ein freies Textfeld für den Gast."
       },
+      "widgetRequireOccasion": {
+        "title": "Anlass verpflichtend",
+        "hint": "Gäste können online nur buchen, wenn sie den Anlass angeben."
+      },
+      "widgetRequireNote": {
+        "title": "Anmerkung verpflichtend",
+        "hint": "Gäste können online nur mit einer Anmerkung buchen."
+      },
       "widgetAskMarketing": {
         "title": "Newsletter anbieten",
         "hint": "Der Gast entscheidet selbst; standardmäßig aus."
@@ -4432,7 +4440,9 @@
       "email": "E-Mail-Adresse",
       "phone": "Mobilnummer",
       "occasion": "Anlass (optional)",
+      "occasionRequired": "Anlass",
       "note": "Allergie oder Wunsch (optional)",
+      "noteRequired": "Anmerkung für das Restaurant",
       "marketing": "Halten Sie mich über Neuigkeiten und Angebote auf dem Laufenden",
       "cancelPolicy": "Kostenlose Stornierung bis {hours} Stunden vor Ankunft.",
       "deposit": "Für Gruppen ab {from} Gästen verlangt das Restaurant eine Anzahlung von {amount} pro Gast. Online wird nichts bezahlt.",

@@ -1227,6 +1227,14 @@
         "title": "Autoriser une remarque",
         "hint": "Un champ de texte libre pour le client."
       },
+      "widgetRequireOccasion": {
+        "title": "Occasion obligatoire",
+        "hint": "Les clients ne peuvent réserver en ligne qu'en indiquant l'occasion."
+      },
+      "widgetRequireNote": {
+        "title": "Remarque obligatoire",
+        "hint": "Les clients ne peuvent réserver en ligne qu'avec une remarque."
+      },
       "widgetAskMarketing": {
         "title": "Proposer la newsletter",
         "hint": "Le client choisit ; désactivé par défaut."
@@ -4432,7 +4440,9 @@
       "email": "Adresse e-mail",
       "phone": "Numéro de mobile",
       "occasion": "Occasion (facultatif)",
+      "occasionRequired": "Occasion",
       "note": "Allergie ou préférence (facultatif)",
+      "noteRequired": "Remarque pour le restaurant",
       "marketing": "Tenez-moi informé(e) des nouveautés et des offres",
       "cancelPolicy": "Annulation gratuite jusqu’à {hours} heures avant l’arrivée.",
       "deposit": "Pour les groupes de {from} personnes ou plus, le restaurant demande un acompte de {amount} par personne. Rien n’est payé en ligne.",
