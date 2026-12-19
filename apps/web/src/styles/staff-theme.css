@@ -671,3 +671,15 @@
 .auth {
   --signal-ink: var(--action-bg);
 }
+
+/* the slow background of the sign-in: login.css draws it olive (#77775d22, #a4a485, #a4a48526); guestit. one gives
+   it the selection tint at the same low opacity and a dot in the selection blue (BOOK-A 19-12-2026) */
+.auth .login-orbit {
+  border-color: color-mix(in srgb, var(--guestit-selected-outline) 10%, transparent);
+}
+.auth .login-orbit::after {
+  background: var(--guestit-selected-outline);
+}
+.auth .login-ring {
+  border-color: color-mix(in srgb, var(--guestit-selected-outline) 15%, transparent);
+}
