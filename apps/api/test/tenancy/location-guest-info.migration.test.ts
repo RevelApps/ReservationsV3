@@ -8,7 +8,9 @@ import { dbmate, startTestDatabase, withServerLock, type TestDatabase } from '..
 // are expand-only; each migration steps down with data in place and applies
 // again (MIGRATION-STANDARD: every migration up and down).
 
-const MIGRATIONS = readdirSync(resolve(__dirname, '../../../../db/migrations')).filter((f) => f.endsWith('.sql'));
+const MIGRATIONS = readdirSync(resolve(__dirname, '../../../../db/migrations'))
+  .filter((f) => f.endsWith('.sql'))
+  .sort();
 const HIDE_PHONE = '20270103000000_location_hide_phone.sql';
 const OPENING_HOURS = '20270103010000_location_opening_hours.sql';
 const SERVICE_ZONE = '20270103020000_service_zone.sql';
@@ -16,10 +18,22 @@ const ZONE_BOOKING_MODE = '20270103030000_zone_booking_mode.sql';
 const TYPE_PERIOD = '20270103040000_reservation_type_period_visibility.sql';
 const TRANSFERRED = '20270103050000_reservation_transferred.sql';
 const MERGED_INTO_INDEX = '20270103060000_guest_merged_into_index.sql';
-/** How many migrations to step back so that `name` is the last one undone. */
-const stepsTo = (name: string) => MIGRATIONS.filter((f) => f >= name).length;
+/** This test's newest migration: the checks below see the schema as it stands right after it. */
+const NEWEST = [HIDE_PHONE, OPENING_HOURS, SERVICE_ZONE, ZONE_BOOKING_MODE, TYPE_PERIOD, TRANSFERRED, MERGED_INTO_INDEX]
+  .sort()
+  .at(-1)!;
+// Migrations added after this test's own (any branch, in any merge order) step down first and
+// again after every `up`, as in the other migration tests: each down step tested here is our own.
+const LATER = MIGRATIONS.filter((f) => f > NEWEST).length;
+/** How many migrations to step back (later ones already down) so that `name` is the last one undone. */
+const stepsTo = (name: string) => MIGRATIONS.filter((f) => f >= name && f <= NEWEST).length;
 const back = (url: string, steps: number) => {
   for (let step = 0; step < steps; step++) dbmate(url, 'rollback');
+};
+/** Applies every migration again, then steps the later ones back down. */
+const up = (url: string) => {
+  dbmate(url, 'up');
+  back(url, LATER);
 };
 
 let db: TestDatabase;
@@ -36,6 +50,9 @@ const columns = async (table: string) =>
 
 beforeAll(async () => {
   db = await startTestDatabase();
+  await withServerLock(async () => {
+    back(db.migrationUrl, LATER);
+  });
   client = new Client({ connectionString: db.migrationUrl });
   await client.connect();
   const organisation = (
@@ -73,7 +90,7 @@ describe('DR-191 migrations', () => {
     const kept = await client.query<{ phone: string }>('SELECT phone FROM location WHERE id = $1', [location]);
     expect(kept.rows).toEqual([{ phone: '020 555 0199' }]);
     await withServerLock(async () => {
-      dbmate(db.migrationUrl, 'up');
+      up(db.migrationUrl);
     });
     expect(await columns('location')).toContain('hide_phone_in_guest_messages');
   }, 120_000);
@@ -102,7 +119,7 @@ describe('DR-191 migrations', () => {
     const kept = await client.query<{ n: number }>('SELECT count(*)::int AS n FROM location WHERE id = $1', [location]);
     expect(kept.rows).toEqual([{ n: 1 }]);
     await withServerLock(async () => {
-      dbmate(db.migrationUrl, 'up');
+      up(db.migrationUrl);
     });
     expect(await columns('location_opening_hours')).toContain('closes_next_day');
   }, 120_000);
@@ -142,7 +159,7 @@ describe('DR-191 migrations', () => {
     );
     expect(Number(kept.rows[0]!.n)).toBe(2);
     await withServerLock(async () => {
-      dbmate(db.migrationUrl, 'up');
+      up(db.migrationUrl);
     });
     expect(await columns('service_zone')).toContain('zone_id');
   }, 120_000);
@@ -168,7 +185,7 @@ describe('DR-191 migrations', () => {
     });
     expect(await columns('zone')).not.toContain('booking_mode');
     await withServerLock(async () => {
-      dbmate(db.migrationUrl, 'up');
+      up(db.migrationUrl);
     });
     const after = await client.query<{ mode: string }>('SELECT booking_mode AS mode FROM zone WHERE id = $1', [
       zone.id,
@@ -207,7 +224,7 @@ describe('DR-191 migrations', () => {
     expect(down).not.toContain('valid_until');
     expect(down).not.toContain('visibility');
     await withServerLock(async () => {
-      dbmate(db.migrationUrl, 'up');
+      up(db.migrationUrl);
     });
     const after = await client.query<{ visibility: string; from: string | null }>(
       'SELECT visibility, valid_from AS from FROM reservation_type WHERE id = $1',
@@ -225,7 +242,7 @@ describe('DR-191 migrations', () => {
     });
     expect(await columns('reservation')).not.toContain('transferred');
     await withServerLock(async () => {
-      dbmate(db.migrationUrl, 'up');
+      up(db.migrationUrl);
     });
     expect(await columns('reservation')).toContain('transferred');
   }, 120_000);
@@ -257,7 +274,7 @@ describe('DR-191 migrations', () => {
     const kept = await client.query('SELECT 1 FROM guest WHERE merged_into_id = $1', [survivor]);
     expect(kept.rowCount).toBe(1);
     await withServerLock(async () => {
-      dbmate(db.migrationUrl, 'up');
+      up(db.migrationUrl);
     });
     expect(await indexes()).toContain('guest_merged_into_idx');
   }, 120_000);
