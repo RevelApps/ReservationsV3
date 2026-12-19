@@ -16944,6 +16944,12 @@
               "askNote": {
                 "type": "boolean"
               },
+              "requireOccasion": {
+                "type": "boolean"
+              },
+              "requireNote": {
+                "type": "boolean"
+              },
               "askMarketing": {
                 "type": "boolean"
               },
@@ -25852,6 +25858,12 @@
               }
             ]
           },
+          "widgetRequireOccasion": {
+            "type": "boolean"
+          },
+          "widgetRequireNote": {
+            "type": "boolean"
+          },
           "version": {
             "type": "integer",
             "minimum": 0,
@@ -26174,6 +26186,12 @@
                 "type": "null"
               }
             ]
+          },
+          "widgetRequireOccasion": {
+            "type": "boolean"
+          },
+          "widgetRequireNote": {
+            "type": "boolean"
           },
           "version": {
             "type": "integer",

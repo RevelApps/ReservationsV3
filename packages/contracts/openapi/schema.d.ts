@@ -8213,6 +8213,8 @@ export interface components {
                 askPhone: boolean;
                 askOccasion: boolean;
                 askNote: boolean;
+                requireOccasion?: boolean;
+                requireNote?: boolean;
                 askMarketing: boolean;
                 fullerTimesHint: boolean;
                 showOffers: boolean;
@@ -9866,6 +9868,8 @@ export interface components {
             changeEmailEnabled: boolean;
             reviewRequestEnabled: boolean;
             reviewLink: string | null;
+            widgetRequireOccasion?: boolean;
+            widgetRequireNote?: boolean;
             version: number;
         };
         UpdateLocationSettingsRequest: {
@@ -9909,6 +9913,8 @@ export interface components {
             changeEmailEnabled?: boolean;
             reviewRequestEnabled?: boolean;
             reviewLink?: string | null;
+            widgetRequireOccasion?: boolean;
+            widgetRequireNote?: boolean;
             version: number;
         };
         Offer: {

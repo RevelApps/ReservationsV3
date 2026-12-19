@@ -1081,6 +1081,14 @@ export interface LocationWidgetSettings {
   location_id: string;
   organisation_id: string;
   /**
+   * ZC item 11: an online booking must carry a note while ask_note is on (422 note required).
+   */
+  require_note: Generated<boolean>;
+  /**
+   * ZC item 11: an online booking must name the occasion while ask_occasion is on (422 occasion required).
+   */
+  require_occasion: Generated<boolean>;
+  /**
    * Select reservation type in the booking widget (FEAT-003 C1, P2): when on and the location has an active type, the guest must choose one. Off by default.
    */
   reservation_types_enabled: Generated<boolean>;
