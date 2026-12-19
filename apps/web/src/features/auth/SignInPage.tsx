@@ -57,11 +57,11 @@ const TEXT_KEYS: Record<keyof LoginTexts, string> = {
   enteredBody: 'auth.code.enteredBody',
 };
 
-/** How long "Je bent binnen" stays before Book opens (a click or Enter moves on at once). Never in unit tests;
-    the browser tests set VITE_LOGIN_WELCOME_MS=0. */
 /** Codex e9c9b29: a code request that hangs fails after this long, so the other ways in come back. */
 export const CODE_REQUEST_TIMEOUT_MS = 15_000;
 
+/** How long "Je bent binnen" stays before Book opens (a click or Enter moves on at once). Never in unit tests;
+    the browser tests set VITE_LOGIN_WELCOME_MS=0. */
 const WELCOME_MS = import.meta.env.MODE === 'test' ? 0 : Number(import.meta.env.VITE_LOGIN_WELCOME_MS ?? 1200);
 
 /**
