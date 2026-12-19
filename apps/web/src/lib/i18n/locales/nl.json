@@ -1908,7 +1908,12 @@
       "subjectSec": "1. Onderwerp",
       "subjectSub": "De eerste regel die de gast in zijn inbox ziet. Kort werkt beter dan volledig.",
       "bodySec": "2. Bericht",
-      "required": "Verplicht"
+      "required": "Verplicht",
+      "reminderHours": {
+        "title": "Hoe lang vooraf",
+        "hint": "De herinnering gaat zoveel uur voor de aankomst; standaard 24 uur."
+      },
+      "hours": "{count, plural, one {# uur} other {# uur}}"
     },
     "templates": {
       "title": "E-mailteksten",

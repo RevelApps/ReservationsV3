@@ -308,6 +308,8 @@ export interface ReservationSettings {
   smsEnabled: boolean;
   reminderEnabled: boolean;
   reminderMinDays: 1 | 2 | 3 | 7;
+  /** ZC item 4: the reminder goes this many hours before arrival (default 24). */
+  reminderHours: number;
   cancellationEmailEnabled: boolean;
   waitlistOfferEmailEnabled: boolean;
 }
@@ -328,6 +330,7 @@ export const DEFAULT_RESERVATION_SETTINGS: ReservationSettings = {
   smsEnabled: false,
   reminderEnabled: true,
   reminderMinDays: 2,
+  reminderHours: 24,
   cancellationEmailEnabled: true,
   waitlistOfferEmailEnabled: true,
 };
@@ -359,6 +362,7 @@ export async function loadReservationSettings(trx: Transaction<DB>, locationId: 
       's.deposit_currency',
       's.reminder_enabled',
       's.reminder_min_days',
+      's.reminder_hours',
       's.cancellation_email_enabled',
       's.waitlist_offer_email_enabled',
       'l.sms_enabled',
@@ -393,6 +397,7 @@ export async function loadReservationSettings(trx: Transaction<DB>, locationId: 
     smsEnabled: row?.sms_enabled ?? d.smsEnabled,
     reminderEnabled: row?.reminder_enabled ?? d.reminderEnabled,
     reminderMinDays: (row?.reminder_min_days ?? d.reminderMinDays) as ReservationSettings['reminderMinDays'],
+    reminderHours: row?.reminder_hours ?? d.reminderHours,
     cancellationEmailEnabled: row?.cancellation_email_enabled ?? d.cancellationEmailEnabled,
     waitlistOfferEmailEnabled: row?.waitlist_offer_email_enabled ?? d.waitlistOfferEmailEnabled,
   };

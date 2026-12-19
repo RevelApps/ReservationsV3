@@ -1908,7 +1908,12 @@
       "subjectSec": "1. Betreff",
       "subjectSub": "Die erste Zeile, die der Gast in seinem Posteingang sieht. Kurz wirkt besser als vollständig.",
       "bodySec": "2. Nachricht",
-      "required": "Pflicht"
+      "required": "Pflicht",
+      "reminderHours": {
+        "title": "Wie lange vorher",
+        "hint": "Die Erinnerung geht so viele Stunden vor der Ankunft; standardmäßig 24 Stunden."
+      },
+      "hours": "{count, plural, one {# Stunde} other {# Stunden}}"
     },
     "templates": {
       "title": "E-Mail-Texte",

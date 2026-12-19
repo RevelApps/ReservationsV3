@@ -101,6 +101,8 @@ const LocalFields = {
   /** The reminder: 24 hours before arrival, only for a booking made at least `reminderMinDays` ahead. */
   reminderEnabled: z.boolean(),
   reminderMinDays: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(7)]),
+  /** ZC item 4: hours before arrival, 1 to 168 (default 24). Optional: left out of an update = unchanged. */
+  reminderHours: z.int().min(1).max(168).optional(),
   cancellationEmailEnabled: z.boolean(),
   waitlistOfferEmailEnabled: z.boolean(),
 };

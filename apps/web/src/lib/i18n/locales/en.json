@@ -1908,7 +1908,12 @@
       "subjectSec": "1. Subject",
       "subjectSub": "The first line the guest sees in their inbox. Short works better than complete.",
       "bodySec": "2. Message",
-      "required": "Required"
+      "required": "Required",
+      "reminderHours": {
+        "title": "How long before",
+        "hint": "The reminder goes this many hours before arrival; 24 hours by default."
+      },
+      "hours": "{count, plural, one {# hour} other {# hours}}"
     },
     "templates": {
       "title": "E-mail texts",

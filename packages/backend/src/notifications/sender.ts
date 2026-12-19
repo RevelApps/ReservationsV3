@@ -34,7 +34,7 @@ import {
   noSmsTransport,
   type SmsTransport,
 } from '../email/transport.ts';
-import { REMINDER_LEAD_MS } from './intents.ts';
+import { REMINDER_MAX_LEAD_MS } from './intents.ts';
 import { hasSms, renderMessage, renderReplySms, renderSms, type MessageValues } from './render.ts';
 import { effectiveTemplate } from './templates.ts';
 import { marketingSettings } from '../marketing/audience.ts';
@@ -811,11 +811,14 @@ export class NotificationSender {
       confirmation: r.booking_status === 'confirmed',
       request_received: r.booking_status === 'request',
       request_confirmed: r.booking_status === 'confirmed',
-      // Still confirmed, still expected, the same arrival, and not yet past.
+      // Still confirmed, still expected, before the arrival within the longest lead, and not yet past. ZC item 4:
+      // the lead is the location's (1 to 168 hours); a move or change drops the planned reminder and plans a
+      // new one (intents.ts), and a reminder planned before the lead was changed still goes at its moment.
       reminder:
         r.booking_status === 'confirmed' &&
         r.visit_status === 'expected' &&
-        Math.abs(startAt.getTime() - REMINDER_LEAD_MS - dueAt.getTime()) < MINUTE &&
+        dueAt.getTime() < startAt.getTime() &&
+        startAt.getTime() - dueAt.getTime() <= REMINDER_MAX_LEAD_MS + MINUTE &&
         startAt.getTime() > now.getTime(),
       cancellation: r.booking_status === 'cancelled',
       waitlist_offer: false,

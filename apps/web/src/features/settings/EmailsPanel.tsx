@@ -24,6 +24,8 @@ import { NotYet, useLocationAutosave } from './parts';
 import { useSettingsKey } from './queries';
 
 const REMINDER_DAYS = [1, 2, 3, 7] as const;
+/** ZC item 4: the reminder's lead in hours (Zenchef: 4 hours before). */
+const REMINDER_HOURS = [2, 4, 24, 48] as const;
 
 type Toggle =
   | 'reminderEnabled'
@@ -288,6 +290,27 @@ function MessageEditor({
               </span>
             ) : null}
           </div>
+          {message.key === 'reminder' ? (
+            <div className="linkrow">
+              <span className="tx">
+                <b>{t('settings.emails.reminderHours.title')}</b>
+                <span>{t('settings.emails.reminderHours.hint')}</span>
+              </span>
+              <span className="seg" role="group" aria-label={t('settings.emails.reminderHours.title')}>
+                {REMINDER_HOURS.map((n) => (
+                  <button
+                    key={n}
+                    type="button"
+                    aria-pressed={(settings.reminderHours ?? 24) === n}
+                    disabled={readOnly || !settings.reminderEnabled}
+                    onClick={() => void store(() => ({ reminderHours: n }))}
+                  >
+                    {t('settings.emails.hours', { count: n })}
+                  </button>
+                ))}
+              </span>
+            </div>
+          ) : null}
           <div className="linkrow">
             <span className="tx">
               <b>{t('settings.emails.channel')}</b>

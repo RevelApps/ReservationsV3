@@ -1908,7 +1908,12 @@
       "subjectSec": "1. Objet",
       "subjectSub": "La première ligne que le client voit dans sa boîte. Court fonctionne mieux que complet.",
       "bodySec": "2. Message",
-      "required": "Obligatoire"
+      "required": "Obligatoire",
+      "reminderHours": {
+        "title": "Combien de temps avant",
+        "hint": "Le rappel part autant d’heures avant l’arrivée ; 24 heures par défaut."
+      },
+      "hours": "{count, plural, one {# heure} other {# heures}}"
     },
     "templates": {
       "title": "Textes des e-mails",
