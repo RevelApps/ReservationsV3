@@ -92,7 +92,12 @@ describe('reservations across tenants', () => {
     const list = await b.admin.send('get', b.path('/reservations?businessDate=2026-09-24'));
     expect(list.body.items).toEqual([]);
     const still = await a.admin.send('get', a.path(`/reservations/${id}`));
-    expect(still.body).toMatchObject({ version: made.version, bookingStatus: 'confirmed', note: null, optionUntil: null });
+    expect(still.body).toMatchObject({
+      version: made.version,
+      bookingStatus: 'confirmed',
+      note: null,
+      optionUntil: null,
+    });
   });
 
   it('a public booking at B lands in B only', async () => {

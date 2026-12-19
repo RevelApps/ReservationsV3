@@ -771,7 +771,11 @@ export function ReservationEditor({ reservation, defaults, floor, onClose, onCre
               run: () => command(optionLift, 'res.done.optionLifted'),
             }
           : null,
-        live && r.visitStatus === 'expected' && can('reservation.modify') && !r.optionUntil && Date.parse(r.startAt) > now
+        live &&
+        r.visitStatus === 'expected' &&
+        can('reservation.modify') &&
+        !r.optionUntil &&
+        Date.parse(r.startAt) > now
           ? {
               key: 'optionWeek',
               label: t('res.action.optionWeek'),

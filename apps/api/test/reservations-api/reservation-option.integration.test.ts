@@ -127,7 +127,10 @@ describe('a move keeps the option no later than the arrival (ZC item 2, Codex fi
     const earlier = await r.admin.send(
       'patch',
       r.path(`/reservations/${a.id}`),
-      { version: ReservationResult.parse(later.body).reservation.version, patch: { date: '2026-09-23', time: '19:00' } },
+      {
+        version: ReservationResult.parse(later.body).reservation.version,
+        patch: { date: '2026-09-23', time: '19:00' },
+      },
       { headers: idempotency() },
     );
     expect(earlier.status, JSON.stringify(earlier.body)).toBe(200);
