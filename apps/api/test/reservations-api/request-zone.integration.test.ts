@@ -285,41 +285,90 @@ describe('DR-191 (B): a request-only zone', () => {
     expect(await reservationRow(asked.id)).toEqual({ status: 'request', zone: r.serre.id, tables: 0 });
   });
 
-  it('a zone switched to request while a booking waits for the lock: the booking becomes a request (review round 3)', async () => {
-    const SUN = '2026-09-27';
-    // Kamer not online and Serre instant: a guest's booking for four would take the Serre table at once.
-    await owner.query('UPDATE zone SET online_bookable = false WHERE id = $1', [r.kamer.id]);
-    await owner.query(`UPDATE zone SET booking_mode = 'instant' WHERE id = $1`, [r.serre.id]);
+  /**
+   * Review rounds 3 and 4: a guest's booking (no hold) that has read the floor and waits for the evening's capacity
+   * lock — held by this test's own connection, checked with pg_blocking_pids — while `change` runs.
+   */
+  async function whileWaitingForTheLock(date: string, time: string, partySize: number, change: () => Promise<void>) {
     const blocker = new Client({ connectionString: tdb.migrationUrl });
     await blocker.connect();
     try {
-      // A first booking that evening (staff, in Kamer) creates its capacity lock row.
-      const first = await staffBook('17:00', 2, { type: 'table', id: r.k1.id }, SUN);
-      expect(first.status, JSON.stringify(first.body)).toBe(201);
-      // Another writer holds the evening's lock.
       await blocker.query('BEGIN');
       const held = await blocker.query('SELECT 1 FROM capacity_lock WHERE location_id = $1 FOR UPDATE', [
         r.scope.locationId,
       ]);
       expect(held.rowCount).toBeGreaterThan(0);
-      // The guest's booking (no hold) reads the floor, then waits for the lock.
-      const pending = bookOnline('19:00', 4, SUN);
-      const waiting = async () =>
-        (await owner.query<{ n: number }>('SELECT count(*)::int AS n FROM pg_locks WHERE NOT granted')).rows[0]!.n;
-      for (let i = 0; i < 100 && (await waiting()) === 0; i += 1) await new Promise((done) => setTimeout(done, 100));
-      expect(await waiting()).toBeGreaterThan(0);
-      // Meanwhile staff switch Serre to request.
-      await owner.query(`UPDATE zone SET booking_mode = 'request' WHERE id = $1`, [r.serre.id]);
+      const pid = (await blocker.query<{ pid: number }>('SELECT pg_backend_pid() AS pid')).rows[0]!.pid;
+      const pending = bookOnline(time, partySize, date);
+      const blockedByUs = async () =>
+        (
+          await owner.query<{ n: number }>(
+            'SELECT count(*)::int AS n FROM pg_stat_activity WHERE $1::int = ANY(pg_blocking_pids(pid))',
+            [pid],
+          )
+        ).rows[0]!.n;
+      for (let i = 0; i < 100 && (await blockedByUs()) === 0; i += 1) {
+        await new Promise((done) => setTimeout(done, 100));
+      }
+      // Exactly the guest's transaction waits, and it waits for this blocker.
+      expect(await blockedByUs()).toBe(1);
+      await change();
       await blocker.query('COMMIT');
-      const done = await pending;
+      return await pending;
+    } finally {
+      await blocker.query('ROLLBACK').catch(() => undefined);
+      await blocker.end();
+    }
+  }
+
+  it('a zone switched to request while a booking waits for the lock: the booking becomes a request (review round 3)', async () => {
+    const SUN = '2026-09-27';
+    // Kamer not online and Serre instant: a guest's booking for four would take the Serre table at once.
+    await owner.query('UPDATE zone SET online_bookable = false WHERE id = $1', [r.kamer.id]);
+    await owner.query(`UPDATE zone SET booking_mode = 'instant' WHERE id = $1`, [r.serre.id]);
+    try {
+      // A first booking that evening (staff, in Kamer) creates its capacity lock row.
+      const first = await staffBook('17:00', 2, { type: 'table', id: r.k1.id }, SUN);
+      expect(first.status, JSON.stringify(first.body)).toBe(201);
+      // Meanwhile staff switch Serre to request.
+      const done = await whileWaitingForTheLock(SUN, '19:00', 4, async () => {
+        await owner.query(`UPDATE zone SET booking_mode = 'request' WHERE id = $1`, [r.serre.id]);
+      });
       expect(done.status, JSON.stringify(done.body)).toBe(201);
       const created = PublicReservationResult.parse(done.body).reservation;
       expect(created.bookingStatus).toBe('request');
       expect(await reservationRow(created.id)).toEqual({ status: 'request', zone: r.serre.id, tables: 0 });
     } finally {
-      await blocker.query('ROLLBACK').catch(() => undefined);
-      await blocker.end();
       await owner.query(`UPDATE zone SET booking_mode = 'request' WHERE id = $1`, [r.serre.id]);
+      await owner.query('UPDATE zone SET online_bookable = true WHERE id = $1', [r.kamer.id]);
+    }
+  });
+
+  it('a zone taken offline while a booking waits for the lock: nothing is booked in it (review round 4)', async () => {
+    // An evening of its own (nothing else booked, so no zone is full), Serre the only online zone (instant).
+    const MON = '2026-09-28';
+    await owner.query('UPDATE zone SET online_bookable = false WHERE id = $1', [r.kamer.id]);
+    await owner.query(`UPDATE zone SET booking_mode = 'instant' WHERE id = $1`, [r.serre.id]);
+    const count = async () =>
+      (
+        await owner.query<{ n: number }>(
+          `SELECT count(*)::int AS n FROM reservation WHERE location_id = $1 AND channel = 'online'`,
+          [r.scope.locationId],
+        )
+      ).rows[0]!.n;
+    try {
+      // A staff booking that evening (in Kamer) makes sure its capacity lock row exists, also when run alone.
+      const first = await staffBook('17:30', 2, { type: 'table', id: r.k2.id }, MON);
+      expect(first.status, JSON.stringify(first.body)).toBe(201);
+      const before = await count();
+      // Meanwhile staff take Serre offline: no zone takes guests online any more.
+      const done = await whileWaitingForTheLock(MON, '20:30', 4, async () => {
+        await owner.query('UPDATE zone SET online_bookable = false WHERE id = $1', [r.serre.id]);
+      });
+      expect([409, 422], JSON.stringify(done.body)).toContain(done.status);
+      expect(await count()).toBe(before);
+    } finally {
+      await owner.query(`UPDATE zone SET booking_mode = 'request', online_bookable = true WHERE id = $1`, [r.serre.id]);
       await owner.query('UPDATE zone SET online_bookable = true WHERE id = $1', [r.kamer.id]);
     }
   });
