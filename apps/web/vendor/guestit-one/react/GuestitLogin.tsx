@@ -2,7 +2,7 @@
 // fixed geometry, the photo panel on the right, four languages. Presentation only (OS-003, BOOK-A 19-12-2026):
 // it sends nothing and keeps nothing. The app passes requestCode and verifyCode, maps its own errors to text (an
 // error never says whether an account exists) and owns rate limits, passwords, invitations and PIN switching.
-import { type FormEvent, type MouseEvent, type ReactNode, useEffect, useRef, useState } from 'react'
+import { type FormEvent, type MouseEvent, type ReactNode, useEffect, useId, useRef, useState } from 'react'
 import texts from '../login-texts.json'
 import { GuestitMark, ModuleName } from './GuestitMark'
 
@@ -121,6 +121,12 @@ export function GuestitLogin(props: GuestitLoginProps) {
   useEffect(() => {
     if (step !== 'welcome') form.current?.querySelector<HTMLInputElement>('input')?.focus({ preventScroll: true })
   }, [step])
+  // a failure is read out (role=alert), tied to the field (aria-describedby) and the focus goes back to the field
+  const errorId = useId()
+  useEffect(() => {
+    if (error) form.current?.querySelector<HTMLInputElement>('.login-input-slot input')?.focus({ preventScroll: true })
+  }, [error])
+  const described = error ? { 'aria-describedby': errorId, 'aria-invalid': true as const } : {}
   useEffect(() => {
     if (!challenge) return
     const timer = window.setInterval(() => setNow(Date.now()), 1000)
@@ -187,7 +193,7 @@ export function GuestitLogin(props: GuestitLoginProps) {
               </header>
               <div className="login-feedback" aria-live="polite">
                 {error ? (
-                  <p className="g1-login-alert is-error" role="alert">{error}</p>
+                  <p className="g1-login-alert is-error" role="alert" id={errorId}>{error}</p>
                 ) : expired && step === 'code' ? (
                   <p className="g1-login-alert">{say('expired')}</p>
                 ) : props.notice ? (
@@ -221,7 +227,7 @@ export function GuestitLogin(props: GuestitLoginProps) {
                     <label className="g1-login-field">
                       <span>{say(step === 'email' ? 'email' : 'code')}</span>
                       {step === 'email' ? (
-                        <input type="email" name="email" autoComplete="username" required maxLength={254} value={email} onChange={(e) => setEmail(e.target.value)} disabled={busy} />
+                        <input type="email" name="email" autoComplete="username" required maxLength={254} value={email} onChange={(e) => setEmail(e.target.value)} disabled={busy} {...described} />
                       ) : (
                         <input
                           className="login-code-input"
@@ -234,6 +240,7 @@ export function GuestitLogin(props: GuestitLoginProps) {
                           value={code}
                           onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
                           disabled={busy}
+                          {...described}
                         />
                       )}
                     </label>
