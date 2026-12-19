@@ -28,6 +28,8 @@ import { content, dispatchCampaigns, type MarketingRestaurant, type SeededGuest,
 //     per guest per automation per occurrence — a second evaluation adds none;
 //   - it never messages the backlog of before it was switched on;
 //   - the run is sent by the campaign pipeline (consent, cap, the one path);
+//   - the card counts a message when the sender queued it; a click never moves
+//     that count or the frequency cap;
 //   - switching off skips today's messages not yet queued;
 //   - the audit holds the actions, never the text.
 
@@ -224,6 +226,43 @@ describe('marketing automations (FEAT-026 P3)', () => {
     const res = await r.admin.send('get', r.path('/marketing/automations/thank_you/results'));
     expect(res.status).toBe(200);
     expect(MarketingResults.parse(res.body).recipients).toBe(1);
+  });
+
+  it('the card counts a message when it was queued; a click never moves it, nor the frequency cap', async () => {
+    // Anna's thank-you was queued today by the sender's clock: the card counts it.
+    expect((await one('thank_you')).summary.sent).toBe(1);
+    // A click moves marketing_recipient.updated_at (trigger, database clock): the count stays one.
+    await owner.query(
+      `UPDATE marketing_recipient SET clicked_at = now() WHERE location_id = $1 AND guest_id = $2`,
+      [r.scope.locationId, anna.id],
+    );
+    expect((await one('thank_you')).summary.sent).toBe(1);
+    // The message is 40 days old by the sender's clock: neither the card nor the cap counts it, clicked or not.
+    const old = new Date(clock.now().getTime() - 40 * 86_400_000).toISOString();
+    await owner.query(
+      `UPDATE notification SET created_at = $2 WHERE marketing_recipient_id IN
+         (SELECT id FROM marketing_recipient WHERE location_id = $1 AND guest_id = $3)`,
+      [r.scope.locationId, old, anna.id],
+    );
+    expect((await one('thank_you')).summary.sent).toBe(0);
+    const since = new Date(clock.now().getTime() - 30 * 86_400_000).toISOString();
+    await owner.query('BEGIN');
+    try {
+      await owner.query(`SELECT set_config('app.organisation_id', $1, true)`, [r.scope.organisationId]);
+      const sentSince = async (from: string) => {
+        const got = await owner.query<{ sent: string }>(
+          `SELECT coalesce(sum(sent), 0) AS sent FROM app_marketing_sent_since($1, $2) WHERE guest_id = $3`,
+          [r.scope.organisationId, from, anna.id],
+        );
+        return Number(got.rows[0]!.sent);
+      };
+      // Control: the function sees the message from before it was sent, so a 0 below is the window, not the context.
+      const earlier = new Date(clock.now().getTime() - 50 * 86_400_000).toISOString();
+      expect(await sentSince(earlier)).toBeGreaterThanOrEqual(1);
+      expect(await sentSince(since)).toBe(0);
+    } finally {
+      await owner.query('ROLLBACK');
+    }
   });
 
   it('switching off is marketing.edit and skips what is not yet queued', async () => {

@@ -26,6 +26,15 @@ describe('ZodBody', () => {
     expect(details(schema, { name: ' x' })).toEqual([{ field: 'name', code: 'custom' }]);
   });
 
+  it('only a well-formed code passes: words joined by single underscores, at least two words', () => {
+    for (const message of ['CODE', 'A__B', 'A_', '_A_B', 'A_b', 'OK']) {
+      const schema = z.strictObject({ a: z.string().refine(() => false, message) });
+      expect(details(schema, { a: 'x' }), message).toEqual([{ field: 'a', code: 'custom' }]);
+    }
+    const schema = z.strictObject({ a: z.string().refine(() => false, 'GIFT_CARD_2FA_X1') });
+    expect(details(schema, { a: 'x' })).toEqual([{ field: 'a', code: 'GIFT_CARD_2FA_X1' }]);
+  });
+
   it('other issues keep Zod’s code', () => {
     const schema = z.strictObject({ count: z.int() });
     expect(details(schema, { count: 'x' })).toEqual([{ field: 'count', code: 'invalid_type' }]);
