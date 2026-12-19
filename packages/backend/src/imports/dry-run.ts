@@ -215,8 +215,8 @@ export async function dryRunImport(
   }
 
   const { rows, readings, groups, groupFacts } = prepared;
-  const emails = groupEmails(rows, groups);
   const firstByExternalId = new Map<string, number>();
+  const emails = groupEmails(rows, groups);
   const records = rows.map((row, i) => {
     let duplicateOf: number | null = null;
     if (row.issues.length === 0 && row.values.externalId) {

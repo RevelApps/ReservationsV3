@@ -327,10 +327,10 @@ describe('planRow', () => {
       guestAction: 'existing',
       causes: ['consent_not_recorded'],
     });
-    // A no, or a group still waiting for a decision (planned again once decided): no cause.
+    // A no, or a group still waiting for a decision (planned again once decided): no consent cause.
     expect(planRow(input(match, { values: { ...values, marketingConsent: false } }), options).causes).toEqual([]);
     const conflict = { group: group({ outcome: 'conflict', candidates: [] }) };
-    expect(planRow(input(conflict, { values }), options).causes).toEqual([]);
+    expect(planRow(input(conflict, { values }), options).causes).toEqual(['identity_conflict']);
   });
 
   it('a yes from a row without the new profile’s own email is a notice cause, not a consent (DR-187)', () => {
