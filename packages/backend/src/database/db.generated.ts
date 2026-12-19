@@ -1870,6 +1870,10 @@ export interface ReservationType {
    */
   colour: string;
   created_at: Generated<Timestamp>;
+  /**
+   * Stay in minutes of a booking with this type when it names none; null = the usual stay rule (ZC item 8).
+   */
+  duration_minutes: number | null;
   id: Generated<string>;
   location_id: string;
   name: string;

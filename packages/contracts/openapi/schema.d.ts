@@ -10299,6 +10299,7 @@ export interface components {
                     until: string | null;
                 }[];
             };
+            durationMinutes?: number | null;
             position: number;
             usage: number;
             version: number;
@@ -10323,6 +10324,7 @@ export interface components {
                         until: string | null;
                     }[];
                 };
+                durationMinutes?: number | null;
                 position: number;
                 usage: number;
                 version: number;
@@ -10345,6 +10347,7 @@ export interface components {
                     until: string | null;
                 }[];
             };
+            durationMinutes?: number | null;
         };
         UpdateReservationTypeRequest: {
             name: string;
@@ -10363,6 +10366,7 @@ export interface components {
                     until: string | null;
                 }[];
             };
+            durationMinutes?: number | null;
             version: number;
         };
         ReorderReservationTypesRequest: {

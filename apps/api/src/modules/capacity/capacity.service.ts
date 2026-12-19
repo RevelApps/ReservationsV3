@@ -304,9 +304,7 @@ export class CapacityService extends ScopedRepository {
       time: request.time,
       startsAt: arrival.at,
       durationMinutes:
-        request.durationMinutes ??
-        typeMinutes ??
-        stayFor(loaded.stay, request.partySize, request.date, request.time),
+        request.durationMinutes ?? typeMinutes ?? stayFor(loaded.stay, request.partySize, request.date, request.time),
       partySize: request.partySize,
       channel: request.channel,
       requiredAttributes: request.requiredAttributes ?? [],
