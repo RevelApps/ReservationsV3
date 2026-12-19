@@ -227,12 +227,12 @@ export async function dryRunImport(
     const group = groups[i] ?? null;
     const facts: RecordFacts = {
       group: group ? groupFacts.get(group)! : null,
+      ownEmail: group ? sameContact(row.values.email, emails.get(group)) : false,
       readings: readings[i]!.readings,
       tableNamed: row.values.areaOrTable !== null,
       tableId: readings[i]!.tableId,
       zoneId: readings[i]!.zoneId,
       duplicateOf,
-      ownEmail: group ? sameContact(row.values.email, emails.get(group)) : false,
     };
     const plan = planRow({ ...row, group, facts, decision: null, occurrence: null }, options);
     return { row, group, facts, plan };

@@ -56,6 +56,13 @@ export interface Reading {
 
 export interface RecordFacts {
   group: GroupFacts | null;
+  /**
+   * DR-187 (review 2026-12-19): whether the row supplies the email its group's
+   * new profile ends up with (sameContact, groupEmails). A row whose consent
+   * yes comes without that email gives no consent. Absent in facts of dry runs
+   * made before; the commit checks the rule itself.
+   */
+  ownEmail?: boolean;
   /** Empty: no reservation, or a row that is invalid. */
   readings: Reading[];
   /** The source named a table or area. */
@@ -64,13 +71,6 @@ export interface RecordFacts {
   zoneId: string | null;
   /** The row number of the first row with the same reservation external id. */
   duplicateOf: number | null;
-  /**
-   * DR-187 (review 2026-12-19): whether the row supplies the email its group's
-   * new profile ends up with (sameContact, groupEmails). A row whose consent
-   * yes comes without that email gives no consent. Absent in facts of dry runs
-   * made before; the commit checks the rule itself.
-   */
-  ownEmail?: boolean;
 }
 
 export interface GroupDecision {
