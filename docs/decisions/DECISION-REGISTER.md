@@ -256,6 +256,33 @@ the decisions on 2026-11-11.
 
 ---
 
+## DR-189 — review of the guest profile fields (2026-12-19)
+
+**Applied on `fix/guest-salutation-main`, after the Codex review of
+`063df7b` (MERGE AFTER FIXES), lead 2026-12-19.** This section adds to
+register row DR-189, which is on `docs/FEAT-032-zenchef-migration`.
+
+(A1) A professional e-mail or phone is unique only when no other guest of the
+file gives it. The count covers every row, including a row that has its own
+value, so an office address is never handed to the one guest who gives only
+that address. Otherwise the value is left out with the notice `shared_value`.
+
+(A2) The guests are first found from their own values (grouping, else the
+source customer id). A guest with its own value in any row gets no
+professional one. A guest gets only its first professional value. Each value
+left out gets the notice `not_filled`. One source customer stays one profile.
+
+(A3) A row without a guest name makes no profile, so its professional contact
+is left out with the notice `ignored_value`. The dry run and the commit agree.
+
+(A4) The rating tag never takes a guest past 50 tags (`guest_tags_check`). It
+is left out with the notice `ignored_value` for `status`.
+
+(A5) Room for the dietary line in a new profile's notes is kept only when the
+dietary import is on.
+
+---
+
 ## DR-119 — Passwordless Book entry (2026-11-23)
 
 **RESOLVED product direction; implementation pending independent security review.**

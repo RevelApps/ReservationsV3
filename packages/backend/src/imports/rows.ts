@@ -126,6 +126,13 @@ export interface ParsedRow {
    * when no other row and no live profile has it.
    */
   alternative: { email: string | null; phone: string | null };
+  /**
+   * DR-189 (review 2026-12-19, A1): every readable professional email and
+   * phone of the row, also when it has its own. `useAlternatives` counts them
+   * all, so an office address that one guest gives beside a private one is
+   * still shared with the next guest who gives it.
+   */
+  professional?: { email: string | null; phone: string | null };
   /** The source status word when it was converted (statusConversions). */
   statusFrom: string | null;
   hasGuest: boolean;
@@ -176,12 +183,18 @@ export function entitiesOf(columns: readonly MappedColumn[]): { guest: boolean; 
   };
 }
 
+/** The most tags a guest profile holds (`guest_tags_check`; `Tags` in the guest contract). */
+const GUEST_TAG_LIMIT = 50;
+
 export function parseRows(
   document: SourceDocument,
   columns: readonly MappedColumn[],
   valueMappings: readonly ValueMapping[],
   country: string,
+  // DR-189 (review 2026-12-19, A5): whether the dietary line goes into a new profile's notes (dietary import on).
+  options: { dietary?: boolean } = {},
 ): ParsedRow[] {
+  const dietaryImported = options.dietary ?? true;
   const index = new Map(document.header.map((name, i) => [name, i]));
   const valueMaps = valueMapsOf(valueMappings);
   const { guest: hasGuest, reservation: hasReservation } = entitiesOf(columns);
@@ -356,7 +369,11 @@ export function parseRows(
     // DR-189: the parts are kept too, when they fit their columns (FEAT-023 limits).
     if (firstName && firstName.length <= NAME_PART_MAX.firstName) values.firstName = firstName;
     if (lastName && lastName.length <= NAME_PART_MAX.lastName) values.lastName = lastName;
-    if (ratingTag && !values.tags.includes(ratingTag)) values.tags = [...values.tags, ratingTag];
+    if (ratingTag && !values.tags.includes(ratingTag)) {
+      // DR-189 (review 2026-12-19, A4): never past the profile's tag limit (guest_tags_check); left out, with a notice.
+      if (values.tags.length < GUEST_TAG_LIMIT) values.tags = [...values.tags, ratingTag];
+      else issues.push({ field: 'guest.status', code: 'ignored_value' });
+    }
     // DR-189 (part 2): the address columns form the invoice details, whole or not at all.
     if (Object.keys(address).length > 0) {
       values.invoiceDetails = invoiceDetailsOf(values.companyName ?? values.name, address);
@@ -364,7 +381,7 @@ export function parseRows(
     }
     // DR-189 (part 2): note lines after the notes column, within the limit or not at all (never cut).
     // A new profile's notes also get the dietary line (when dietary import is on): its room is kept.
-    const dietaryRoom = values.dietary ? `\n${DIETARY_LABEL} ${values.dietary}`.length : 0;
+    const dietaryRoom = dietaryImported && values.dietary ? `\n${DIETARY_LABEL} ${values.dietary}`.length : 0;
     for (const [entity, key, field, reserved] of [
       ['guest', 'notes', 'guest.noteField', dietaryRoom],
       ['reservation', 'note', 'reservation.noteField', 0],
@@ -376,10 +393,12 @@ export function parseRows(
     }
     // A row without its own email (phone) may use the second one; useAlternatives decides whether it is unique.
     const second: ParsedRow['alternative'] = { email: null, phone: null };
+    const professional: ParsedRow['alternative'] = { email: null, phone: null };
     for (const [own, alt, key] of [
       ['guest.email', 'guest.emailAlt', 'email'],
       ['guest.phone', 'guest.phoneAlt', 'phone'],
     ] as const) {
+      professional[key] = alternative[alt] ?? null;
       if (given.has(own) || !(alt in alternative)) continue;
       const value = alternative[alt];
       if (value) second[key] = value;
@@ -408,6 +427,7 @@ export function parseRows(
       issues,
       unmapped,
       alternative: second,
+      professional,
       statusFrom,
       hasGuest,
       hasReservation,
@@ -436,36 +456,71 @@ export function invoiceDetailsOf(
 
 /**
  * DR-189: a second (professional) email or phone is often an office's,
- * shared by several guests. It never joins rows or matches a profile: it is
- * filled in only when no other row of the file has it (as its own or second
- * value) and no live profile of the organisation has it (`taken`, the email
- * keys and phones found). Then it is unique, so grouping and matching on it
- * change nothing. Otherwise the row keeps no value there and gets the notice
- * `shared_value`. Runs before `groupRows`; changes the rows in place.
+ * shared by several guests. It never joins rows or matches a profile. The
+ * guests of the file are first found from their own values (`groupRows`,
+ * else the source customer id, else the row). A second value is filled in
+ * only when (review 2026-12-19):
+ * - no other guest of the file gives it, as its own or as a second value,
+ *   counted over every row (also a row with its own value), and no live
+ *   profile of the organisation has it (`taken`, the email keys and phones
+ *   found); otherwise the notice `shared_value` (A1);
+ * - the row has a name: a row without one makes no profile (it stays on the
+ *   reservation), so its second value is left out with `ignored_value` (A3);
+ * - no row of the same guest gives its own value, and it is the guest's first
+ *   second value in the file; otherwise `not_filled`, as the guest has
+ *   another value (A2).
+ * So it is unique and a guest keeps one value: grouping after it finds the
+ * same guests. Runs before `groupRows`; changes the rows in place.
  */
 export function useAlternatives(
   rows: ParsedRow[],
   taken: { emails: ReadonlySet<string>; phones: ReadonlySet<string> },
+  threshold = 3,
 ): void {
+  const groups = groupRows(rows, threshold);
+  const guestOf = rows.map((row, i) => {
+    const customer = row.values.guestExternalId ?? row.values.guestRef;
+    return groups[i] ?? (customer ? `c:${customer}` : `r${i}`);
+  });
   for (const [key, field] of [
     ['email', 'guest.emailAlt'],
     ['phone', 'guest.phoneAlt'],
   ] as const) {
-    const used = new Map<string, number>();
-    const count = (value: string | null) => {
-      if (value) used.set(value, (used.get(value) ?? 0) + 1);
+    const holders = new Map<string, Set<string>>();
+    const hold = (value: string | null | undefined, guest: string) => {
+      if (!value) return;
+      const set = holders.get(value) ?? new Set<string>();
+      set.add(guest);
+      holders.set(value, set);
     };
-    for (const row of rows) {
-      count(row.values[key]);
-      count(row.alternative[key]);
-    }
+    rows.forEach((row, i) => {
+      hold(row.values[key], guestOf[i]!);
+      hold(row.alternative[key], guestOf[i]!);
+      hold(row.professional?.[key], guestOf[i]!);
+    });
+    const withOwn = new Set(rows.flatMap((row, i) => (row.values[key] ? [guestOf[i]!] : [])));
+    const chosen = new Map<string, string>();
     const known = key === 'email' ? taken.emails : taken.phones;
-    for (const row of rows) {
+    rows.forEach((row, i) => {
       const value = row.alternative[key];
-      if (!value) continue;
-      if (used.get(value) === 1 && !known.has(value)) row.values[key] = value;
-      else row.issues.push({ field, code: 'shared_value' });
-    }
+      if (!value) return;
+      const guest = guestOf[i]!;
+      if (holders.get(value)!.size > 1 || known.has(value)) {
+        row.issues.push({ field, code: 'shared_value' });
+        return;
+      }
+      if (row.values.name === null) {
+        row.issues.push({ field, code: 'ignored_value' });
+        return;
+      }
+      const first = chosen.get(guest) ?? value;
+      if (withOwn.has(guest) || first !== value) {
+        row.issues.push({ field, code: 'not_filled' });
+        return;
+      }
+      chosen.set(guest, value);
+      row.values[key] = value;
+    });
   }
 }
 

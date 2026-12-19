@@ -80,19 +80,26 @@ ReservationRow  { externalId, guestRef, date, time, partySize, status,
     `company_name` and never sets the salutation.
   - `status` (the source's guest rating, e.g. Zenchef "Guest Status") is
     value-mapped onto `excellent|very_good|issue|none` and becomes the staff-only
-    guest tag `Excellent`, `Very good` or `Issue`; `none` adds no tag. Guest
+    guest tag `Excellent`, `Very good` or `Issue`; `none` adds no tag. A
+    row that already has 50 tags (the profile's limit) gets no rating tag and
+    the notice `ignored_value` for `status`. Guest
     tags are never sent to the guest. Known values, as for the salutation:
     Excellent, Very good, Issue, Normal (→ `none`) and their Dutch words. A
     column whose name points at a person (such as "Guest Status") never sends
     its values to the AI; other values are mapped by hand in the dry run.
   - `emailAlt` and `phoneAlt` (Zenchef "Professional email/phone") are used
-    only for a row without its own email (phone), and only when no other row
-    of the file has the value (own or second) and no live profile of the
-    organisation has it. Such a value is unique, so it never joins rows or
-    matches a guest. A shared one (an office address) is left out: the row is
-    imported without it, with the notice `shared_value` (counted per field in
-    the preview, `notices`). An invalid own value never falls back to the
-    second one.
+    only for a row without its own email (phone), and only when no other guest
+    of the file gives the value (own or second, counted over every row, also
+    a row with its own value) and no live profile of the organisation has it.
+    Such a value is unique, so it never joins rows or matches a guest. A
+    shared one (an office address) is left out: the row is imported without
+    it, with the notice `shared_value` (counted per field in the preview,
+    `notices`). An invalid own value never falls back to the second one.
+    Review 2026-12-19: the guests are first found from their own values
+    (grouping, else the source customer id); a guest with its own value in
+    any row, or a later second value of a guest that already has one, gets
+    `not_filled` (one guest stays one profile); a row without a name makes no
+    profile, so its second value is left out with `ignored_value`.
   - `lastActivityAt` (Zenchef "Updated at") is the last activity of a new
     profile (past only, read in the location's time zone; none, unreadable or
     in the future gives the moment of the import); an existing profile keeps
@@ -163,7 +170,8 @@ ReservationRow  { externalId, guestRef, date, time, partySize, status,
     `<column header>: <value>` after the notes column's text. When the notes
     would pass their limit (guest 4000, reservation 1000 characters; the
     database checks), the lines are left out whole with the notice
-    `too_long`; a note is never cut. The import writes no location notes
+    `too_long`; a note is never cut. The room for a new profile's dietary
+    line is kept only when the dietary import is on. The import writes no location notes
     (`guest_location_data`).
   - A country or birthday that cannot be read gets the notice
     `ignored_value`: the row is imported without it.

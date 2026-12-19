@@ -210,8 +210,8 @@ export async function dryRunImport(
       columns = linked.columns;
       linkedRows = linked.linked;
     }
-    const rows = parseRows(table, columns, valueMappings, job.country);
-    useAlternatives(rows, await takenAlternatives(trx, scope.organisationId, rows));
+    const rows = parseRows(table, columns, valueMappings, job.country, { dietary: options.dietary });
+    useAlternatives(rows, await takenAlternatives(trx, scope.organisationId, rows), deps.sharedPhoneThreshold);
     const readings = await readTimes(trx, job, rows, now);
     const groups = groupRows(rows, deps.sharedPhoneThreshold);
     const groupFacts = await matchGroups(trx, scope.organisationId, rows, groups, deps.sharedPhoneThreshold);
