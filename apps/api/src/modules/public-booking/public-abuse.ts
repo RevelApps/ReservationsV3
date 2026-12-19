@@ -163,12 +163,7 @@ export class PublicAbuseGuard {
     if ((await this.count([kind], since, { ip })) > PUBLIC_LIMITS.perIp[kind]) throw rateLimited();
     // FEAT-025 slice 3: after five codes that matched nothing, code checks from this IP wait. A coded booking is
     // held to the booking limits and the captcha above.
-    if (
-      kind === 'gift_card_check' &&
-      (await this.count(['gift_card_miss'], since, { ip })) >= PUBLIC_LIMITS.perIp.gift_card_miss
-    ) {
-      throw rateLimited();
-    }
+    if (kind === 'gift_card_check' && (await this.codesBlocked(ip))) throw rateLimited();
     const locationLimit = PUBLIC_LIMITS.perLocation[kind];
     if (
       locationId &&
@@ -200,6 +195,15 @@ export class PublicAbuseGuard {
   }
 
   /** FEAT-025 slice 3: a gift card code that matched nothing usable (brute-force protection, § 3.4). */
+  /**
+   * Whether codes from this IP wait: five codes that matched nothing in the window (the code check answers 429;
+   * availability and holds ignore the code, DR-191 (K) review round 4).
+   */
+  async codesBlocked(ip: string | null): Promise<boolean> {
+    const since = new Date(this.clock.now().getTime() - PUBLIC_LIMITS.windowMs);
+    return (await this.count(['gift_card_miss'], since, { ip })) >= PUBLIC_LIMITS.perIp.gift_card_miss;
+  }
+
   async miss(ip: string | null, locationId: string): Promise<void> {
     await this.db
       .insertInto('public_request')

@@ -1,5 +1,6 @@
 import {
   CAPTCHA_HEADER,
+  GIFT_CARD_CODE_HEADER,
   type CreateGiftCardOrderRequest,
   DayAvailability,
   GiftCardCheckout,
@@ -33,32 +34,41 @@ const book = (slug: string, suffix = '') => `/public/book/${encodeURIComponent(s
 const shop = (slug: string, suffix = '') => `/public/shop/${encodeURIComponent(slug)}${suffix}`;
 const manage = (token: string, suffix = '') => `/manage/${encodeURIComponent(token)}${suffix}`;
 const captcha = (token: string | undefined) => (token ? { [CAPTCHA_HEADER]: token } : undefined);
+/** DR-191 (K), review round 4: a package's code opens its staff-only type; a header, never the URL. */
+const giftCardCode = (code: string | null | undefined) => (code ? { [GIFT_CARD_CODE_HEADER]: code } : undefined);
 
 export interface Write {
   idempotencyKey: string;
   captchaToken?: string;
 }
 
+/** A hold: also the package's gift card code, when the booking is for one (DR-191 (K)). */
+export interface HoldWrite extends Write {
+  giftCardCode?: string | null;
+}
+
 export const publicApi = {
   location: (slug: string) => apiRequest('GET', book(slug), { schema: PublicLocation, anonymous: true }),
   // FEAT-020: `type` is the reservation type the guest chose; its days, times and zones then apply.
-  month: (slug: string, month: string, pax: number, type?: string | null) =>
+  month: (slug: string, month: string, pax: number, type?: string | null, code?: string | null) =>
     apiRequest('GET', book(slug, `/availability/month?month=${month}&pax=${pax}${type ? `&type=${type}` : ''}`), {
       schema: MonthAvailability,
       anonymous: true,
+      headers: giftCardCode(code),
     }),
-  day: (slug: string, date: string, pax: number, type?: string | null) =>
+  day: (slug: string, date: string, pax: number, type?: string | null, code?: string | null) =>
     apiRequest('GET', book(slug, `/availability?date=${date}&pax=${pax}${type ? `&type=${type}` : ''}`), {
       schema: DayAvailability,
       anonymous: true,
+      headers: giftCardCode(code),
     }),
-  hold: (slug: string, body: PublicHoldRequest, write: Write) =>
+  hold: (slug: string, body: PublicHoldRequest, write: HoldWrite) =>
     apiRequest('POST', book(slug, '/holds'), {
       body,
       schema: PublicHold,
       anonymous: true,
       idempotencyKey: write.idempotencyKey,
-      headers: captcha(write.captchaToken),
+      headers: { ...captcha(write.captchaToken), ...giftCardCode(write.giftCardCode) },
     }),
   reserve: (slug: string, body: PublicReservationRequest, write: Write) =>
     apiRequest('POST', book(slug, '/reservations'), {

@@ -118,6 +118,8 @@ export function BookingFlow({
   // FEAT-025 § 3.4 (slice 3c): a code the server accepted. A package books with its own type, until its last day.
   const [giftCard, setGiftCard] = useState<AppliedGiftCard | null>(null);
   const packageCheck = giftCard?.check.kind === 'package' ? giftCard.check : null;
+  // DR-191 (K), review round 4: the package's code goes with availability and holds, so its type is offered.
+  const packageCode = packageCheck ? giftCard!.code : null;
   const packageType = packageCheck?.reservationTypeId ?? null;
   const [hold, setHold] = useState<PublicHold | null>(null);
   const [result, setResult] = useState<PublicReservation | null>(null);
@@ -142,8 +144,8 @@ export function BookingFlow({
   const months = [...new Set(dates.map(monthOf))];
   const monthQueries = useQueries({
     queries: months.map((month) => ({
-      queryKey: ['pub', 'month', slug, month, pax, packageType ?? typeId],
-      queryFn: () => publicApi.month(slug, month, pax, packageType ?? typeId),
+      queryKey: ['pub', 'month', slug, month, pax, packageType ?? typeId, packageCode],
+      queryFn: () => publicApi.month(slug, month, pax, packageType ?? typeId, packageCode),
       enabled: step === 'choose',
     })),
   });
@@ -179,8 +181,8 @@ export function BookingFlow({
   const typeMissing = !packageType && typesAsked.length > 0 && chosenType === null;
   const noTypeThisDay = !packageType && typesAsked.length > 0 && typesOfDay.length === 0;
   const dayQuery = useQuery({
-    queryKey: ['pub', 'day', slug, date, pax, bookedType],
-    queryFn: () => publicApi.day(slug, date!, pax, bookedType),
+    queryKey: ['pub', 'day', slug, date, pax, bookedType, packageCode],
+    queryFn: () => publicApi.day(slug, date!, pax, bookedType, packageCode),
     enabled: step === 'choose' && date !== null && route !== 'too-large',
     staleTime: 0,
   });
@@ -284,7 +286,7 @@ export function BookingFlow({
         ...(bookedType ? { reservationTypeId: bookedType } : {}),
         ...extra,
       },
-      { idempotencyKey: holdKey.current(), ...(captchaToken ? { captchaToken } : {}) },
+      { idempotencyKey: holdKey.current(), giftCardCode: packageCode, ...(captchaToken ? { captchaToken } : {}) },
     );
     holdKey.renew();
     return taken;
@@ -387,7 +389,7 @@ export function BookingFlow({
           partySize: pax,
           ...(bookedType ? { reservationTypeId: bookedType } : {}),
         },
-        { idempotencyKey: newIdempotencyKey() },
+        { idempotencyKey: newIdempotencyKey(), giftCardCode: packageCode },
       );
       setSlot(own);
       setHold(taken);

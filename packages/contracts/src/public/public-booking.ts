@@ -28,6 +28,11 @@ import { OpeningHoursBlock } from '../tenancy/location.ts';
  */
 
 export const CAPTCHA_HEADER = 'X-Captcha-Token';
+/**
+ * DR-191 (K), review round 4: the guest's gift card code on availability and
+ * holds (a header, never the URL), so a package's staff-only type is offered.
+ */
+export const GIFT_CARD_CODE_HEADER = 'X-Gift-Card-Code';
 
 const Instant = z.iso.datetime({ offset: true });
 const PartySize = z.coerce.number().int().min(1).max(1000);

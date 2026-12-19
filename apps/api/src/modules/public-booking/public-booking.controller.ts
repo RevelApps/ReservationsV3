@@ -18,6 +18,8 @@ import {
   ExperienceEventRequest,
   ExperienceOfferQuery,
   type ExperienceOffers,
+  GIFT_CARD_CODE_HEADER,
+  GiftCardCode,
   ManageAvailabilityMonthQuery,
   ManageAvailabilityQuery,
   ManageCancelRequest,
@@ -50,7 +52,7 @@ import { pdfHeaders } from '../menus/menus.controller';
 import { MenusService } from '../menus/menus.service';
 import { WidgetEmbedService } from '../widget-design/widget-embed.service';
 import { ReviewsService } from '../reviews/reviews.service';
-import { PUBLIC_RESERVATION_REPLAY, PublicBookingService } from './public-booking.service';
+import { type GuestCode, PUBLIC_RESERVATION_REPLAY, PublicBookingService } from './public-booking.service';
 import {
   type ManageScope,
   ManageTokenGuard,
@@ -95,20 +97,22 @@ export class PublicBookingController {
 
   @Get('availability')
   @PublicKindOf('availability')
-  day(
+  async day(
     @PublicScoped() scope: PublicScope,
     @Query(new ZodBody(PublicAvailabilityQuery)) query: PublicAvailabilityQuery,
+    @Req() request: Request,
   ): Promise<DayAvailability> {
-    return this.booking.day(scope, query);
+    return this.booking.day(scope, query, await this.guestCode(scope, request));
   }
 
   @Get('availability/month')
   @PublicKindOf('availability')
-  month(
+  async month(
     @PublicScoped() scope: PublicScope,
     @Query(new ZodBody(PublicAvailabilityMonthQuery)) query: PublicAvailabilityMonthQuery,
+    @Req() request: Request,
   ): Promise<MonthAvailability> {
-    return this.booking.month(scope, query);
+    return this.booking.month(scope, query, await this.guestCode(scope, request));
   }
 
   /** Block B32 (FEAT-007 P3): up to two Booking Experience offers for the chosen time; indicative. */
@@ -158,11 +162,25 @@ export class PublicBookingController {
   @Post('holds')
   @HttpCode(HttpStatus.CREATED)
   @PublicKindOf('hold')
-  hold(
+  async hold(
     @PublicScoped() scope: PublicScope,
     @Body(new ZodBody(PublicHoldRequest)) body: PublicHoldRequest,
+    @Req() request: Request,
   ): Promise<PublicHold> {
-    return this.booking.hold(scope, body);
+    return this.booking.hold(scope, body, await this.guestCode(scope, request));
+  }
+
+  /**
+   * DR-191 (K), review round 4: the guest's gift card code for a package's staff-only type, in a header (never
+   * the URL). A code that cannot be used counts as a miss, as at the code check; after five misses from this IP
+   * a code is ignored here, so the type stays unknown.
+   */
+  private async guestCode(scope: PublicScope, request: Request): Promise<GuestCode | undefined> {
+    const parsed = GiftCardCode.safeParse(request.header(GIFT_CARD_CODE_HEADER));
+    if (!parsed.success) return undefined;
+    const ip = request.ip ?? null;
+    if (await this.abuse.codesBlocked(ip)) return undefined;
+    return { code: parsed.data, miss: () => this.abuse.miss(ip, scope.locationId) };
   }
 
   @Post('reservations')

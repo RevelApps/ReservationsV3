@@ -1,3 +1,4 @@
+import { GIFT_CARD_CODE_HEADER } from '@guestit/contracts';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { error, fakeApi, ok } from '../../test/harness';
@@ -90,6 +91,10 @@ describe('the code on the booking page (FEAT-025 § 3.4)', () => {
     await screen.findByRole('heading', { name: 'Je gegevens', level: 1 });
     expect(calls.calls.find((c) => c.key === HOLDS)!.body).toMatchObject({ reservationTypeId: PACKAGE_TYPE });
     expect(urls().some((u) => u.includes(`type=${PACKAGE_TYPE}`))).toBe(true);
+    // DR-191 (K), review round 4: the code goes with the times and the hold in a header (it may open a staff type).
+    for (const key of [`GET ${BOOK}/availability/month`, `GET ${BOOK}/availability`, HOLDS]) {
+      expect(calls.calls.filter((c) => c.key === key).at(-1)!.headers[GIFT_CARD_CODE_HEADER], key).toBe(CODE);
+    }
     fireEvent.change(screen.getByLabelText('Naam'), { target: { value: 'Sanne de Vries' } });
     fireEvent.change(screen.getByLabelText('E-mailadres'), { target: { value: 'sanne@example.nl' } });
     fireEvent.click(screen.getByRole('button', { name: 'Reserveren' }));
@@ -122,6 +127,8 @@ describe('the code on the booking page (FEAT-025 § 3.4)', () => {
       giftCardCode: CODE,
       reservationTypeId: LUNCH,
     });
+    // A gift card opens no type: its code goes with the booking only.
+    expect(calls.calls.find((c) => c.key === HOLDS)!.headers[GIFT_CARD_CODE_HEADER]).toBeUndefined();
   });
 
   it('an unknown code says so and changes nothing; too many tries ask to wait; an incomplete code cannot be sent', async () => {

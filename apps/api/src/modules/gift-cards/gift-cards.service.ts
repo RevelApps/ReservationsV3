@@ -1275,6 +1275,30 @@ export class GiftCardsService extends ScopedRepository implements IdempotencyRep
     };
   }
 
+  /**
+   * DR-191 (K), review round 4: the reservation type the package behind this
+   * code books with here, for availability and holds — the card checked by the
+   * booking's own rules (usable here, active, not past its last day or the
+   * date, not reserved for another live booking). Null for a code that cannot
+   * be used and for a card that is no package. Writes nothing.
+   */
+  async packageTypeOf(
+    trx: Transaction<DB>,
+    scope: PublicScope,
+    code: string,
+    date: string | null,
+  ): Promise<string | null> {
+    try {
+      const usable = await this.usableCard(trx, scope, code, null);
+      if (usable.row.kind !== 'package') return null;
+      if (date !== null && date > localDate(usable.row.expires_on)) return null;
+      return usable.reservationTypeId;
+    } catch (error) {
+      if (error instanceof ApiError && error.code === 'GIFT_CARD_NOT_FOUND') return null;
+      throw error;
+    }
+  }
+
   /** After the reservation is made, in the same transaction: the claim (reserved package or noted card). */
   async attachToBooking(
     trx: Transaction<DB>,

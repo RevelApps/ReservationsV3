@@ -57,6 +57,15 @@ const HOUR = 3_600_000;
 export const PUBLIC_RESERVATION_REPLAY = 'public.reservation';
 
 /**
+ * DR-191 (K), review round 4: the gift card code a guest gave, for availability and holds of a package's
+ * staff-only type; `miss` counts a code that cannot be used against the IP, as the code check does.
+ */
+export interface GuestCode {
+  code: string;
+  miss: () => Promise<void>;
+}
+
+/**
  * The public booking API and guest self-service (block B15; RES-002, RES-013,
  * RES-014; decisions B10, B17; register DR-67). Guests act through the same
  * reservation domain as staff — the same capacity check under the lock, the
@@ -185,8 +194,8 @@ export class PublicBookingService extends ScopedRepository implements OnModuleIn
     });
   }
 
-  async day(scope: PublicScope, query: PublicAvailabilityQuery): Promise<DayAvailability> {
-    await this.guestType(scope, query.type);
+  async day(scope: PublicScope, query: PublicAvailabilityQuery, code?: GuestCode): Promise<DayAvailability> {
+    await this.guestType(scope, query.type, code, query.date);
     const day = await this.availability.day(scope, { ...query, channel: 'online' });
     await this.countDemand(scope, day);
     return day;
@@ -240,24 +249,50 @@ export class PublicBookingService extends ScopedRepository implements OnModuleIn
     return this.experiences.event(scope, body);
   }
 
-  async month(scope: PublicScope, query: PublicAvailabilityMonthQuery): Promise<MonthAvailability> {
-    await this.guestType(scope, query.type);
+  async month(scope: PublicScope, query: PublicAvailabilityMonthQuery, code?: GuestCode): Promise<MonthAvailability> {
+    await this.guestType(scope, query.type, code, null);
     return this.availability.month(scope, { ...query, channel: 'online' });
   }
 
   /**
-   * DR-191 (K): a staff-only type is unknown to a guest (422 `reservationTypeId` `unknown`), unless a package
-   * books with it: the widget then asks with the package's type (review round 2).
+   * DR-191 (K): a staff-only type is unknown to a guest (422 `reservationTypeId` `unknown`), unless the guest's
+   * own gift card code is for a package that books with it (review round 4): the widget then asks with the
+   * package's type and sends the code.
    */
-  private async guestType(scope: PublicScope, typeId: string | undefined): Promise<void> {
-    if (typeId) await this.inScope(scope, (trx) => refuseStaffType(trx, scope.locationId, typeId, { packages: true }));
+  private async guestType(
+    scope: PublicScope,
+    typeId: string | undefined,
+    code: GuestCode | undefined,
+    date: string | null,
+  ): Promise<void> {
+    if (!typeId) return;
+    await this.inScope(scope, (trx) =>
+      refuseStaffType(trx, scope.locationId, typeId, { packageType: this.packageType(trx, scope, code, date) }),
+    );
+  }
+
+  /** The type the package behind the guest's code books with (null: no usable package; counted as a miss). */
+  private packageType(
+    trx: Transaction<DB>,
+    scope: PublicScope,
+    code: GuestCode | undefined,
+    date: string | null,
+  ): (() => Promise<string | null>) | undefined {
+    if (!code) return undefined;
+    return async () => {
+      const type = await this.giftCards.packageTypeOf(trx, scope, code.code, date);
+      if (type === null) await code.miss();
+      return type;
+    };
   }
 
   /** A hold for a party that books a table; large-party requests book without one (RES-014). */
-  async hold(scope: PublicScope, body: PublicHoldRequest): Promise<PublicHold> {
+  async hold(scope: PublicScope, body: PublicHoldRequest, code?: GuestCode): Promise<PublicHold> {
     const settings = await this.inScope(scope, async (trx) => {
       if (await bookingClosed(trx, scope.organisationId)) throw publicBookingClosed();
-      await refuseStaffType(trx, scope.locationId, body.reservationTypeId, { packages: true });
+      await refuseStaffType(trx, scope.locationId, body.reservationTypeId, {
+        packageType: this.packageType(trx, scope, code, body.date),
+      });
       return loadReservationSettings(trx, scope.locationId);
     });
     if (body.partySize > settings.onlineMaxParty) {

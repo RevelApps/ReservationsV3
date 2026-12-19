@@ -218,17 +218,18 @@ export async function countActiveReservationTypes(trx: Transaction<DB>, location
  * guest's own choice is checked — a package's type (chosen by the business)
  * and the type a reservation already carries (manage page) stay as they are.
  *
- * `packages` (review round 2): availability and holds carry no gift card
- * code, yet the widget asks them with the package's type once a code was
- * accepted. There a staff-only type that a package of this location books
- * with is accepted, as the booking with the code accepts it; the booking
- * itself still refuses it without the code.
+ * `packageType` (review round 4): availability and holds of a guest who gave a
+ * gift card code. A staff-only type passes only when it is the type the
+ * package behind that code books with, the code checked as the booking checks
+ * it (usable here, active, not past its last day, not reserved for another
+ * live booking). Without a code, or with one that cannot be used, it stays
+ * unknown.
  */
 export async function refuseStaffType(
   trx: Transaction<DB>,
   locationId: string,
   typeId: string | null | undefined,
-  options: { packages?: boolean } = {},
+  options: { packageType?: () => Promise<string | null> } = {},
 ): Promise<void> {
   if (!typeId) return;
   const row = await trx
@@ -238,41 +239,6 @@ export async function refuseStaffType(
     .where('id', '=', typeId)
     .executeTakeFirst();
   if (row?.visibility !== 'staff') return;
-  if (options.packages && (await packageBooksWith(trx, locationId, typeId))) return;
+  if (options.packageType && (await options.packageType()) === typeId) return;
   throw ApiError.validation([{ field: 'reservationTypeId', code: 'unknown' }]);
-}
-
-/**
- * Whether a package books with this type here: a package of this location
- * with the type, or this location's link to a shared package while head
- * office allows links (DR-174 h; the same sources as the code check). An
- * archived package still counts while a card sold from it is active (a card
- * used up, expired or cancelled no longer is): the code check gives such a
- * card its type too
- * (review round 3).
- */
-async function packageBooksWith(trx: Transaction<DB>, locationId: string, typeId: string): Promise<boolean> {
-  const live = sql<boolean>`(p.archived_at IS NULL OR EXISTS (
-    SELECT 1 FROM gift_card c WHERE c.product_id = p.id AND c.status = 'active'))`;
-  const own = await trx
-    .selectFrom('gift_card_product as p')
-    .select('p.id')
-    .where('p.location_id', '=', locationId)
-    .where('p.kind', '=', 'package')
-    .where('p.reservation_type_id', '=', typeId)
-    .where(live)
-    .executeTakeFirst();
-  if (own) return true;
-  const linked = await trx
-    .selectFrom('gift_card_product_location_type as l')
-    .innerJoin('gift_card_product as p', 'p.id', 'l.product_id')
-    .select('p.id')
-    .where('l.location_id', '=', locationId)
-    .where('l.reservation_type_id', '=', typeId)
-    .where('p.location_id', 'is', null)
-    .where('p.kind', '=', 'package')
-    .where('p.locations_may_link_type', '=', true)
-    .where(live)
-    .executeTakeFirst();
-  return linked !== undefined;
 }
