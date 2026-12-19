@@ -128,4 +128,34 @@ describe('Turnstile on the public routes (DR-77 a)', () => {
     expect(sent.map((form) => form.toString()).join('&')).not.toContain(ip);
     expect(logs.join('\n')).not.toContain(SECRET);
   });
+
+  it('a challenged booking without a hold needs the captcha itself: a dropped challenge is no way round it', async () => {
+    // Review round 2: the page may book without a hold (a challenge the guest left, then Confirm); the
+    // booking route asks the captcha on its own, whatever the body carries.
+    const ip = freshIp();
+    const send = (path: string, body: object, token?: string) => {
+      let req = request(app.getHttpServer()).post(`/public/book/pub-turnstile-a/${path}`).set('X-Forwarded-For', ip);
+      for (const [name, value] of Object.entries({ ...idempotency(), ...(token ? { [CAPTCHA_HEADER]: token } : {}) })) {
+        req = req.set(name, value);
+      }
+      return req.send(body);
+    };
+    for (let n = 11; n <= 15; n += 1) {
+      expect((await send('holds', { date: day(n), time: '18:00', partySize: 2 })).status, `hold ${n}`).toBe(201);
+    }
+    const booking = {
+      date: day(20),
+      time: '19:00',
+      partySize: 2,
+      language: 'nl',
+      guest: { name: 'Sanne de Vries', email: 'sanne-turnstile@example.test', phone: '+31 6 1234 5678' },
+    };
+    const withoutHold = await send('reservations', booking);
+    expect(withoutHold.status, JSON.stringify(withoutHold.body)).toBe(403);
+    expect(err(withoutHold).code).toBe('CAPTCHA_REQUIRED');
+    const rejected = await send('reservations', booking, 'rejected');
+    expect(rejected.status).toBe(403);
+    const answered = await send('reservations', booking, 'good');
+    expect(answered.status, JSON.stringify(answered.body)).toBe(201);
+  });
 });
