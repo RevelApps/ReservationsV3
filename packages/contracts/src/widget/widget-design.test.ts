@@ -31,7 +31,10 @@ describe('the widget design', () => {
     expect(design.welcome).toEqual({});
     const { welcome: _w, ...older } = design;
     expect(WidgetDesign.parse(older).welcome).toEqual({});
-    const parsed = WidgetDesign.parse({ ...design, welcome: { nl: '  Welkom!\nFijn dat je er bent.  ', en: 'Welcome' } });
+    const parsed = WidgetDesign.parse({
+      ...design,
+      welcome: { nl: '  Welkom!\nFijn dat je er bent.  ', en: 'Welcome' },
+    });
     expect(parsed.welcome).toEqual({ nl: 'Welkom!\nFijn dat je er bent.', en: 'Welcome' });
     expect(WidgetDesign.safeParse({ ...design, welcome: { nl: 'x'.repeat(501) } }).success).toBe(false);
     expect(WidgetDesign.safeParse({ ...design, welcome: { xx: 'Hallo' } }).success).toBe(false);

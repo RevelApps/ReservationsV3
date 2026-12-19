@@ -17322,6 +17322,23 @@
                   "additionalProperties": false
                 }
               },
+              "welcome": {
+                "default": {},
+                "type": "object",
+                "propertyNames": {
+                  "type": "string",
+                  "enum": [
+                    "nl",
+                    "en",
+                    "de",
+                    "fr"
+                  ]
+                },
+                "additionalProperties": {
+                  "type": "string",
+                  "maxLength": 500
+                }
+              },
               "placement": {
                 "type": "string",
                 "enum": [
@@ -17585,6 +17602,7 @@
               "corners",
               "font",
               "texts",
+              "welcome",
               "placement",
               "floatingCorner",
               "identity",
@@ -34074,6 +34092,23 @@
               "additionalProperties": false
             }
           },
+          "welcome": {
+            "default": {},
+            "type": "object",
+            "propertyNames": {
+              "type": "string",
+              "enum": [
+                "nl",
+                "en",
+                "de",
+                "fr"
+              ]
+            },
+            "additionalProperties": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
           "placement": {
             "type": "string",
             "enum": [
@@ -34337,6 +34372,7 @@
           "corners",
           "font",
           "texts",
+          "welcome",
           "placement",
           "floatingCorner",
           "identity",
@@ -34701,6 +34737,23 @@
                   "additionalProperties": false
                 }
               },
+              "welcome": {
+                "default": {},
+                "type": "object",
+                "propertyNames": {
+                  "type": "string",
+                  "enum": [
+                    "nl",
+                    "en",
+                    "de",
+                    "fr"
+                  ]
+                },
+                "additionalProperties": {
+                  "type": "string",
+                  "maxLength": 500
+                }
+              },
               "placement": {
                 "type": "string",
                 "enum": [
@@ -34964,6 +35017,7 @@
               "corners",
               "font",
               "texts",
+              "welcome",
               "placement",
               "floatingCorner",
               "identity",
@@ -35325,6 +35379,23 @@
                   "additionalProperties": false
                 }
               },
+              "welcome": {
+                "default": {},
+                "type": "object",
+                "propertyNames": {
+                  "type": "string",
+                  "enum": [
+                    "nl",
+                    "en",
+                    "de",
+                    "fr"
+                  ]
+                },
+                "additionalProperties": {
+                  "type": "string",
+                  "maxLength": 500
+                }
+              },
               "placement": {
                 "type": "string",
                 "enum": [
@@ -35588,6 +35659,7 @@
               "corners",
               "font",
               "texts",
+              "welcome",
               "placement",
               "floatingCorner",
               "identity",
@@ -36011,6 +36083,23 @@
                   "additionalProperties": false
                 }
               },
+              "welcome": {
+                "default": {},
+                "type": "object",
+                "propertyNames": {
+                  "type": "string",
+                  "enum": [
+                    "nl",
+                    "en",
+                    "de",
+                    "fr"
+                  ]
+                },
+                "additionalProperties": {
+                  "type": "string",
+                  "maxLength": 500
+                }
+              },
               "placement": {
                 "type": "string",
                 "enum": [
@@ -36274,6 +36363,7 @@
               "corners",
               "font",
               "texts",
+              "welcome",
               "placement",
               "floatingCorner",
               "identity",

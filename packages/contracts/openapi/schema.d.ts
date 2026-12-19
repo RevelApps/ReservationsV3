@@ -8286,6 +8286,10 @@ export interface components {
                         floatingButton?: string;
                     };
                 };
+                /** @default {} */
+                welcome: {
+                    [key: string]: string;
+                };
                 /** @enum {string} */
                 placement: "floating" | "own_button" | "embedded";
                 /**
@@ -11286,6 +11290,10 @@ export interface components {
                     floatingButton?: string;
                 };
             };
+            /** @default {} */
+            welcome: {
+                [key: string]: string;
+            };
             /** @enum {string} */
             placement: "floating" | "own_button" | "embedded";
             /**
@@ -11425,6 +11433,10 @@ export interface components {
                         floatingButton?: string;
                     };
                 };
+                /** @default {} */
+                welcome: {
+                    [key: string]: string;
+                };
                 /** @enum {string} */
                 placement: "floating" | "own_button" | "embedded";
                 /**
@@ -11562,6 +11574,10 @@ export interface components {
                         button?: string;
                         floatingButton?: string;
                     };
+                };
+                /** @default {} */
+                welcome: {
+                    [key: string]: string;
                 };
                 /** @enum {string} */
                 placement: "floating" | "own_button" | "embedded";
@@ -11709,6 +11725,10 @@ export interface components {
                         button?: string;
                         floatingButton?: string;
                     };
+                };
+                /** @default {} */
+                welcome: {
+                    [key: string]: string;
                 };
                 /** @enum {string} */
                 placement: "floating" | "own_button" | "embedded";
