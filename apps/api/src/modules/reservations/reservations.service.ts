@@ -391,9 +391,10 @@ export class ReservationsService extends ScopedRepository {
     if (current.visitStatus === 'done') throw ApiError.invalidTransition('visitStatus', 'visit-done');
     const { seatId: _seat, zoneId: _zone, ...request } = this.requestFor(current, { version: current.version });
     // FEAT-020: the seats offered respect the type's zones; its day and time rules judge moves, not this list.
+    // DR-191 (A, review round 2): every seat listed is a seat change, so the service's zones apply too.
     const { set, ranked } = await this.capacity.feasible(
       scope,
-      { ...request, typeRules: { days: false, zones: true } },
+      { ...request, typeRules: { days: false, zones: true }, serviceZones: true },
       { reservationId: id },
     );
     return { ranked, reasons: set.candidateReasons, partySize: current.partySize };
@@ -1332,10 +1333,17 @@ export class ReservationsService extends ScopedRepository {
       .execute();
   }
 
+  /**
+   * Whether the change moves the seat or the zone. A zone without a table
+   * arrives as `seatId: null` with the zone; for a reservation without a
+   * table that is still a move when the zone differs (DR-191 review round 2:
+   * it needs `table.assign` and meets the zone rules of the type and the
+   * service).
+   */
   private seatChange(current: Reservation, patch: UpdateReservationInput): boolean {
-    if (patch.seatId !== undefined) return patch.seatId !== current.seatId;
-    if (patch.zoneId !== undefined) return current.seatId !== null || patch.zoneId !== current.zoneId;
-    return false;
+    if (patch.seatId) return patch.seatId !== current.seatId;
+    if (patch.seatId === null && current.seatId !== null) return true;
+    return patch.zoneId !== undefined && (current.seatId !== null || patch.zoneId !== current.zoneId);
   }
 
   private requestFor(current: Reservation, patch: UpdateReservationInput, guest = false): CapacityRequest {

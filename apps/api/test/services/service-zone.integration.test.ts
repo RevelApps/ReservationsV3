@@ -200,6 +200,55 @@ describe('DR-191 (A): the zones of a service', () => {
     expect(moved.body.error.details).toEqual([{ field: 'seatId', code: 'service-zone' }]);
   });
 
+  // Review round 2: a booking without a table, in Serre on Thursday (Thursday's dinner is linked to Serre only).
+  async function unseated(time: string) {
+    const res = await staffBook(THU, time, 2, { type: 'zone', id: r.serre.id });
+    expect(res.status, JSON.stringify(res.body)).toBe(201);
+    return ReservationResult.parse(res.body).reservation;
+  }
+
+  it('the seat list of an existing booking shows only linked zones', async () => {
+    const booking = await unseated('21:00');
+    const res = await r.admin.send(
+      'post',
+      r.path('/assignments/feasible'),
+      { reservationId: booking.id },
+      { headers: idempotency() },
+    );
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    const zones = new Set(JSON.stringify(res.body).match(/"zoneId":"[^"]+"/g));
+    expect([...zones]).toEqual([`"zoneId":"${r.serre.id}"`]);
+  });
+
+  it('a booking without a table moved to an unlinked zone is refused, also with a new party size', async () => {
+    const booking = await unseated('21:30');
+    const move = (patch: object) =>
+      r.admin.send(
+        'patch',
+        r.path(`/reservations/${booking.id}`),
+        { version: booking.version, patch },
+        { headers: idempotency() },
+      );
+    for (const patch of [
+      { seat: { type: 'zone', id: r.kamer.id }, partySize: 3 },
+      { seat: { type: 'zone', id: r.kamer.id } },
+    ]) {
+      const refused = await move(patch);
+      expect(refused.status, JSON.stringify(refused.body)).toBe(422);
+      expect(JSON.stringify(refused.body.error.details)).toContain('service-zone');
+    }
+    const overridden = await move({
+      seat: { type: 'zone', id: r.kamer.id },
+      partySize: 3,
+      override: { codes: ['service-zone'], reason: 'De gast wil binnen zitten' },
+    });
+    expect(overridden.status, JSON.stringify(overridden.body)).toBe(200);
+    const after = ReservationResult.parse(overridden.body);
+    expect(after.reservation.zoneId).toBe(r.kamer.id);
+    expect(after.reservation.partySize).toBe(3);
+    expect(after.overridden).toEqual(['service-zone']);
+  });
+
   it('a service without zones uses every zone, as before', async () => {
     expect(await holdZone(FRI, '19:00', 4)).toBe(r.kamer.id);
   });
