@@ -79,6 +79,20 @@ function candidate(extra: Partial<Candidate> = {}): Candidate {
 }
 
 describe('the zones of a service (DR-191 (A))', () => {
+  it('an archived service never sets the zones; the live service that replaced it does (review round 3)', () => {
+    // 16:00–22:00 with Kamer, archived and replaced by 17:00–22:00 with Serre: by priority the archived one
+    // (earlier start) would win at 19:00.
+    const archived = { ...service(2, '16:00', '22:00', 'old', ['zk']), archived: true };
+    const replaced = world([archived, service(2, '17:00', '22:00', 'new', ['zs'])]);
+    expect(feasibleSet(replaced, candidate()).feasible.map((seat) => seat.seatId)).toEqual(['ts']);
+    expect(validateZone(replaced, candidate(), 'zk').reasons).toEqual(['service-zone']);
+    // Only the archived service at that time: no zones, so every zone.
+    const alone = world([archived]);
+    for (const zone of ['zk', 'zs']) {
+      expect(validateZone(alone, candidate({ channel: 'counter' }), zone).reasons).not.toContain('service-zone');
+    }
+  });
+
   it('a zone linked to the service is offered; another zone is not, online or by staff', () => {
     const set = feasibleSet(world(), candidate());
     expect(set.feasible.map((seat) => seat.seatId)).toEqual(['ts']);

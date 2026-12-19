@@ -615,11 +615,14 @@ function typeForbidsZone(context: Context, zoneId: string): boolean {
  * DR-191 (A): the zones of the service the arrival belongs to — the same
  * classification the capacity check records (`serviceAt` without a channel:
  * when two services overlap, the one with priority). Empty = every zone, also
- * outside every service and when the candidate skips the rule.
+ * outside every service and when the candidate skips the rule. An archived
+ * service never decides (review round 3): it still classifies a booking, but a
+ * live service that replaced it sets the zones.
  */
 function serviceZonesOf(world: World, candidate: Candidate): string[] {
   if (candidate.serviceZones === false) return [];
-  return serviceAt(candidate.date, candidate.time, world.services, world.exceptions)?.day.service.zoneIds ?? [];
+  const live = world.services.filter((service) => !service.archived);
+  return serviceAt(candidate.date, candidate.time, live, world.exceptions)?.day.service.zoneIds ?? [];
 }
 
 /** May the service seat guests in this zone? No zones linked = every zone. */
