@@ -354,7 +354,14 @@ export const ManageView = z.object({
 });
 export type ManageView = z.infer<typeof ManageView>;
 
-export const ManageCancelRequest = z.strictObject({});
+export const ManageCancelRequest = z.strictObject({
+  /**
+   * ZC item 1: the guest saw that the free-cancellation deadline has passed and confirms a late
+   * cancellation (the page showed `lateCancel`). Without it a late cancellation is refused with
+   * 409 LATE_CANCEL_NOT_CONFIRMED and nothing changes. The server still decides whether it is late.
+   */
+  acceptLate: z.boolean().optional(),
+});
 export type ManageCancelRequest = z.infer<typeof ManageCancelRequest>;
 
 /** FEAT-022: the times the guest may change to; the reservation's own type applies. */

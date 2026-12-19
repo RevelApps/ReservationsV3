@@ -2612,14 +2612,19 @@ function registerPublicBooking(registry: OpenAPIRegistry): void {
     tags: ['public'],
     summary:
       'The guest cancels free of charge up to and including exactly cancelHours before arrival; later the answer ' +
-      'is 409 CANCEL_WINDOW_CLOSED and the guest contacts the restaurant. Cancelling twice is one cancellation.',
+      'is 409 CANCEL_WINDOW_CLOSED and the guest contacts the restaurant, unless the location allows late ' +
+      'cancellation online: then it is cancelled and marked late, only with acceptLate (otherwise 409 ' +
+      'LATE_CANCEL_NOT_CONFIRMED). Cancelling twice is one cancellation.',
     parameters: params('ManageToken', 'IdempotencyKey'),
     request: { body: body('ManageCancelRequest') },
     responses: {
       200: withRequestId('Cancelled', 'ManageView'),
       ...token,
       400: err('Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED)'),
-      409: err('CANCEL_WINDOW_CLOSED, INVALID_TRANSITION (the visit started), IDEMPOTENCY_MISMATCH'),
+      409: err(
+        'CANCEL_WINDOW_CLOSED, LATE_CANCEL_NOT_CONFIRMED (late, without acceptLate), INVALID_TRANSITION ' +
+          '(the visit started), IDEMPOTENCY_MISMATCH',
+      ),
       422: err('VALIDATION_FAILED'),
     },
   });

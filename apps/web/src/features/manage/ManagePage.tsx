@@ -121,7 +121,8 @@ function ManageDetails({
     key.once(async () => {
       setBusy(true);
       try {
-        const next = await publicApi.manageCancel(token, key.current());
+        // ZC item 1: a late cancellation only when the guest saw the warning; else 409 and they are asked again.
+        const next = await publicApi.manageCancel(token, key.current(), data.lateCancel === true);
         key.renew();
         setConfirming(false);
         setMessage('cancelled');
@@ -129,7 +130,8 @@ function ManageDetails({
       } catch (error) {
         if (!(error instanceof NetworkError)) key.renew();
         setConfirming(false);
-        // 409 CANCEL_WINDOW_CLOSED: the deadline passed while the page was open; show the fresh state.
+        // 409 CANCEL_WINDOW_CLOSED or LATE_CANCEL_NOT_CONFIRMED: the deadline passed while the page was
+        // open; show the fresh state (the late warning, to confirm again).
         if (error instanceof ApiError && error.status === 409) onStale();
         else setMessage('failed');
       } finally {

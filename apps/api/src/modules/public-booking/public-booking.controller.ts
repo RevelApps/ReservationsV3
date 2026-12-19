@@ -272,9 +272,9 @@ export class ManageController {
   @PublicKindOf('manage_cancel')
   cancel(
     @PublicScoped() scope: ManageScope,
-    @Body(new ZodBody(ManageCancelRequest)) _body: ManageCancelRequest,
+    @Body(new ZodBody(ManageCancelRequest)) body: ManageCancelRequest,
   ): Promise<ManageView> {
-    return this.booking.manageCancel(scope);
+    return this.booking.manageCancel(scope, body);
   }
 
   // FEAT-022 (DR-147, DR-159): the guest's own change of date, time and party size.

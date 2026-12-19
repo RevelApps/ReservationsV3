@@ -125,8 +125,14 @@ export const publicApi = {
   experienceEvent: (slug: string, body: ExperienceEventRequest, idempotencyKey: string) =>
     apiRequest('POST', book(slug, '/experience-events'), { body, anonymous: true, idempotencyKey }),
   manageView: (token: string) => apiRequest('GET', manage(token), { schema: ManageView, anonymous: true }),
-  manageCancel: (token: string, idempotencyKey: string) =>
-    apiRequest('POST', manage(token, '/cancel'), { body: {}, schema: ManageView, anonymous: true, idempotencyKey }),
+  /** ZC item 1: `acceptLate` only when the page showed the late-cancellation warning. */
+  manageCancel: (token: string, idempotencyKey: string, acceptLate = false) =>
+    apiRequest('POST', manage(token, '/cancel'), {
+      body: acceptLate ? { acceptLate: true } : {},
+      schema: ManageView,
+      anonymous: true,
+      idempotencyKey,
+    }),
   // FEAT-022 (DR-147, DR-159): the guest's own change; the reservation's type applies on the server.
   manageMonth: (token: string, month: string, pax: number) =>
     apiRequest('GET', manage(token, `/availability/month?month=${month}&pax=${pax}`), {

@@ -78,6 +78,34 @@ describe('the manage page', () => {
       await screen.findByText('Je reservering is geannuleerd. De tafel is weer vrij voor andere gasten.'),
     ).toBeVisible();
     expect(calls.count(CANCEL)).toBe(1);
+    expect(calls.calls.find((c) => c.key === CANCEL)?.body).toEqual({ acceptLate: true });
+  });
+
+  it('late cancellation (ZC item 1, Codex): the deadline passing while the page is open asks the guest again, with the warning', async () => {
+    let late = false;
+    const calls = fakeApi({
+      [VIEW]: () => ok(manageView(late ? { canCancel: true, lateCancel: true } : {})),
+      [CANCEL]: (body) => {
+        if (!(body as { acceptLate?: boolean }).acceptLate) {
+          late = true;
+          return error(409, 'LATE_CANCEL_NOT_CONFIRMED');
+        }
+        return ok(manageView({ canCancel: false, lateCancel: false }, { bookingStatus: 'cancelled' }));
+      },
+    });
+    renderPublic(`/manage/${TOKEN}`);
+    expect(await screen.findByText(/Gratis annuleren kan tot/)).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Reservering annuleren' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Ja, annuleren' }));
+    // Refused without the late confirmation: the fresh page warns, and nothing is cancelled yet.
+    expect(await screen.findByText(/De gratis annuleringstermijn is voorbij \(24 nov 2026, 19:00\)/)).toBeVisible();
+    expect(screen.queryByText('Je reservering is geannuleerd. De tafel is weer vrij voor andere gasten.')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Reservering annuleren' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Ja, annuleren' }));
+    expect(
+      await screen.findByText('Je reservering is geannuleerd. De tafel is weer vrij voor andere gasten.'),
+    ).toBeVisible();
+    expect(calls.calls.filter((c) => c.key === CANCEL).map((c) => c.body)).toEqual([{}, { acceptLate: true }]);
   });
 
   it('the deadline passing while the page is open: the fresh state replaces the button', async () => {

@@ -13,7 +13,7 @@ import {
 import { sha256 } from '@guestit/backend';
 import { Client } from 'pg';
 import request from 'supertest';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { idempotency } from '../support/authz';
 import { FakeClock, startTestApp, TestCaptcha } from '../support/test-app';
 import { startTestDatabase, type TestDatabase } from '../support/test-database';
@@ -97,6 +97,26 @@ async function settings(fields: { online_max_party?: number; lead_minutes?: numb
        lead_minutes = EXCLUDED.lead_minutes, version = location_reservation_settings.version + 1`,
     [r.scope.organisationId, r.scope.locationId, fields.online_max_party ?? 10, fields.lead_minutes ?? 60],
   );
+}
+
+/** ZC item 1: switches late cancellation online on or off through the settings route. */
+async function allowLate(lateCancelOnline: boolean): Promise<void> {
+  const current = (await r.admin.send('get', r.path('/settings'))).body as {
+    locationId: string;
+    inherited: Record<string, { source: string; value: unknown }>;
+  } & Record<string, unknown>;
+  const { locationId: _l, inherited, ...local } = current;
+  const overrides = Object.fromEntries(
+    Object.entries(inherited).map(([key, v]) => [key, v.source === 'location' ? v.value : null]),
+  );
+  const res = await r.admin.send(
+    'put',
+    r.path('/settings'),
+    { ...local, overrides, lateCancelOnline },
+    { headers: idempotency() },
+  );
+  expect(res.status, JSON.stringify(res.body)).toBe(200);
+  expect((res.body as { lateCancelOnline: boolean }).lateCancelOnline).toBe(lateCancelOnline);
 }
 
 async function staffGet(id: string): Promise<Reservation> {
@@ -303,7 +323,8 @@ describe('holds and bookings', () => {
 });
 
 describe('guest self-service — translation of e2e_annuleren (RES-013)', () => {
-  const cancel = (token: string, client = publicClient()) => client.post(`/manage/${token}/cancel`, {});
+  const cancel = (token: string, client = publicClient(), body: object = {}) =>
+    client.post(`/manage/${token}/cancel`, body);
   const view = async (token: string) => ManageView.parse((await publicClient().get(`/manage/${token}`)).body);
   const guestCancels = async (id: string) =>
     Number(
@@ -461,24 +482,6 @@ describe('guest self-service — translation of e2e_annuleren (RES-013)', () => 
   });
 
   it('late cancellation (ZC item 1): off by default; when allowed, the guest cancels after the deadline and it is marked late', async () => {
-    const allowLate = async (lateCancelOnline: boolean) => {
-      const current = (await r.admin.send('get', r.path('/settings'))).body as {
-        locationId: string;
-        inherited: Record<string, { source: string; value: unknown }>;
-      } & Record<string, unknown>;
-      const { locationId: _l, inherited, ...local } = current;
-      const overrides = Object.fromEntries(
-        Object.entries(inherited).map(([key, v]) => [key, v.source === 'location' ? v.value : null]),
-      );
-      const res = await r.admin.send(
-        'put',
-        r.path('/settings'),
-        { ...local, overrides, lateCancelOnline },
-        { headers: idempotency() },
-      );
-      expect(res.status, JSON.stringify(res.body)).toBe(200);
-      expect((res.body as { lateCancelOnline: boolean }).lateCancelOnline).toBe(lateCancelOnline);
-    };
     // Own phone numbers: every other booking in this file shares one phone, so a new e-mail with that
     // phone is not linked to a guest profile (ambiguous match) and there would be no counter to keep.
     const made = async (email: string, time: string, phone: string) =>
@@ -502,7 +505,7 @@ describe('guest self-service — translation of e2e_annuleren (RES-013)', () => 
       });
       // 19:00 CEST = 17:00 UTC: the visit has begun, so no cancellation online, late or not.
       expect(await view(tokenOf(begun.manageUrl))).toMatchObject({ canCancel: false, lateCancel: false });
-      const res = await cancel(tokenOf(late.manageUrl));
+      const res = await cancel(tokenOf(late.manageUrl), publicClient(), { acceptLate: true });
       expect(res.status, JSON.stringify(res.body)).toBe(200);
       expect(ManageView.parse(res.body).reservation.bookingStatus).toBe('cancelled');
       expect(await staffGet(late.id)).toMatchObject({ bookingStatus: 'cancelled', cancelledLate: true });
@@ -570,5 +573,87 @@ describe('an expired hold (acceptance 5)', () => {
     expect(error.code).toBe('HOLD_EXPIRED');
     expect(error.offers?.length).toBeGreaterThan(0);
     expect(error.offers).toContainEqual(expect.objectContaining({ time: '19:00', occurrence: null }));
+  });
+});
+
+// ZC item 1 (Codex): the late-cancellation decision is taken under the reservation's lock, and a guest
+// whose page still showed the free cancellation is asked again instead of being marked late. Last in the
+// file: the clock moves to 2 October.
+describe('late cancellation: decided under the lock, and only when confirmed as late (ZC item 1)', () => {
+  const cancel = (token: string, body: object) => publicClient().post(`/manage/${token}/cancel`, body);
+  const made = async (email: string, phone: string) =>
+    PublicReservationResult.parse(
+      (await reserve(publicClient(), { date: '2026-10-02', time: '20:00', partySize: 2, email, phone })).body,
+    ).reservation;
+  const counter = async (guestId: string) => {
+    const row = await owner.query<{ n: number }>(
+      'SELECT late_cancellations AS n FROM guest_location_data WHERE guest_id = $1 AND location_id = $2',
+      [guestId, r.scope.locationId],
+    );
+    return row.rows[0]?.n ?? 0;
+  };
+  let moved: Awaited<ReturnType<typeof made>>;
+  let unconfirmed: Awaited<ReturnType<typeof made>>;
+  beforeAll(async () => {
+    // Booked while the deadline is still ahead.
+    moved = await made('verzet@test.nl', '+31 6 2000 0003');
+    unconfirmed = await made('niet-bevestigd@test.nl', '+31 6 2000 0004');
+  });
+
+  it('a reschedule between the check and the cancellation counts: no late mark for a booking moved out of the deadline', async () => {
+    const booked = moved;
+    const guestId = (await staffGet(booked.id)).guestId!;
+    expect(guestId).not.toBeNull();
+    // One hour before the 20:00 arrival (18:00 UTC): the 24-hour deadline has passed.
+    clock.advance(new Date('2026-10-02T17:00:00.000Z').getTime() - clock.now().getTime());
+    await allowLate(true);
+    try {
+      expect(ManageView.parse((await publicClient().get(`/manage/${tokenOf(booked.manageUrl)}`)).body)).toMatchObject({
+        lateCancel: true,
+      });
+      // Staff move the booking two days later right after the guest's request was checked: the
+      // deadline is then two days away, so the cancellation is free.
+      const original = r.reservations.cancel.bind(r.reservations);
+      const spy = vi.spyOn(r.reservations, 'cancel').mockImplementationOnce(async (...args) => {
+        await owner.query(
+          `UPDATE reservation SET start_at = start_at + interval '2 days', business_date = business_date + 2
+            WHERE id = $1`,
+          [booked.id],
+        );
+        return original(...args);
+      });
+      try {
+        const res = await cancel(tokenOf(booked.manageUrl), { acceptLate: true });
+        expect(res.status, JSON.stringify(res.body)).toBe(200);
+      } finally {
+        spy.mockRestore();
+      }
+      expect(await staffGet(booked.id)).toMatchObject({ bookingStatus: 'cancelled', cancelledLate: false });
+      expect(await counter(guestId)).toBe(0);
+    } finally {
+      await allowLate(false);
+    }
+  });
+
+  it('a late cancellation without the guest confirming it as late is refused and changes nothing', async () => {
+    const booked = unconfirmed;
+    const guestId = (await staffGet(booked.id)).guestId!;
+    expect(guestId).not.toBeNull();
+    await allowLate(true);
+    try {
+      // The page was opened before the deadline and shows the free cancellation; the deadline has passed since.
+      const refused = await cancel(tokenOf(booked.manageUrl), {});
+      expect(refused.status, JSON.stringify(refused.body)).toBe(409);
+      expect(err(refused).code).toBe('LATE_CANCEL_NOT_CONFIRMED');
+      expect(await staffGet(booked.id)).toMatchObject({ bookingStatus: 'confirmed', cancelledLate: false });
+      expect(await counter(guestId)).toBe(0);
+      // The fresh page shows the warning; confirmed as late, it is cancelled and marked late.
+      const res = await cancel(tokenOf(booked.manageUrl), { acceptLate: true });
+      expect(res.status, JSON.stringify(res.body)).toBe(200);
+      expect(await staffGet(booked.id)).toMatchObject({ bookingStatus: 'cancelled', cancelledLate: true });
+      expect(await counter(guestId)).toBe(1);
+    } finally {
+      await allowLate(false);
+    }
   });
 });

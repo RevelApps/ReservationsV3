@@ -197,6 +197,11 @@ interface ReleaseOptions extends StatusOptions {
 /** ZC item 1: the guest's own cancellation; `late` marks one after the free-cancellation deadline. */
 export interface GuestCancelOptions extends StatusOptions {
   late?: boolean;
+  /**
+   * ZC item 1 (Codex): decides "late" (true) or refuses (throws) under the reservation's row lock,
+   * from the reservation as locked, so a change made in the meantime (a reschedule) counts.
+   */
+  decideLate?: (trx: Transaction<DB>, locked: Reservation) => Promise<boolean>;
 }
 
 export interface ConfirmRequestInput extends StatusOptions {
@@ -1518,8 +1523,10 @@ export class ReservationsService extends ScopedRepository {
       const now = this.clock.now();
       const fee =
         command === 'no_show' ? noShowFeeFor(await loadReservationSettings(trx, location), before.partySize) : null;
-      // ZC item 1: only the guest's own cancellation after the deadline is marked late.
-      const late = command === 'cancel' && options.late === true;
+      // ZC item 1: only a cancellation after the deadline is marked late; the guest's is decided here, locked.
+      const late =
+        command === 'cancel' &&
+        (options.late === true || (options.decideLate ? await options.decideLate(trx, before) : false));
       await trx
         .updateTable('reservation')
         .set((eb) => ({
