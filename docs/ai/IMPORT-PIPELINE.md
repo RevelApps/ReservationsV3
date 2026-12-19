@@ -89,7 +89,10 @@ ReservationRow  { externalId, guestRef, date, time, partySize, status,
   count). The causes are the same three, once per row whichever consent gives
   them. A rollback withdraws it as the marketing consent. An SMS campaign
   counts a `marketing_sms` yes as consent, after every no (a marketing no,
-  the SMS opt-out link, STOP); it is no consent for e-mail.
+  the SMS opt-out link, STOP); it is no consent for e-mail. Each channel
+  needs its own consent (review 2026-12-19): the imported `marketing` yes
+  (the newsletter) is consent for e-mail only, never for an SMS campaign,
+  both in the audience count and in the sending batch.
 - Status values are converted through a mapping table into Guestit statuses
   (`confirmed|request|cancelled|no_show`); unknown values produce a row error,
   never a guess.

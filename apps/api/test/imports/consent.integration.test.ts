@@ -1,6 +1,17 @@
 import type { INestApplication } from '@nestjs/common';
 import { ImportJob } from '@guestit/contracts';
-import { createDatabase, type Database, locationGuests, memoryObjectStore, withTenantContext } from '@guestit/backend';
+import {
+  createDatabase,
+  type Database,
+  DEFAULT_SMS_PRICE_MILLIS,
+  type JobQueue,
+  locationGuests,
+  memoryObjectStore,
+  NotificationPlanner,
+  sendCampaignBatch,
+  withTenantContext,
+} from '@guestit/backend';
+import type { Logger } from '@guestit/observability/node';
 import { Client } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { SYSTEM_ACTOR } from '../../src/modules/audit/audit-writer';
@@ -8,8 +19,10 @@ import { GuestService } from '../../src/modules/guests/guest.service';
 import { ImportCommitService } from '../../src/modules/import/import-commit.service';
 import { restaurant, type Restaurant } from '../capacity/capacity-setup';
 import { idempotency } from '../support/authz';
+import { content } from '../marketing/marketing-setup';
 import { FakeClock, startTestApp } from '../support/test-app';
 import { startTestDatabase, type TestDatabase } from '../support/test-database';
+import { PUBLIC_BASE_URL } from '../support/test-worker';
 import {
   getJob,
   requestAnalysis,
@@ -37,7 +50,9 @@ import {
 //   - the rollback leaves the events and archives the profiles, so no
 //     campaign reaches them (the audience reads live profiles only);
 //   - a profile the rollback cannot archive gets the import's yes withdrawn
-//     (source `import_rollback`), unless a later own choice is the latest.
+//     (source `import_rollback`), unless a later own choice is the latest;
+//   - review 2026-12-19: the sending batch counts an imported newsletter yes
+//     for e-mail only, never for an SMS campaign.
 
 let tdb: TestDatabase;
 let app: INestApplication;
@@ -128,6 +143,59 @@ async function events(r: Restaurant) {
     [r.scope.organisationId],
   );
   return rows.map((row) => ({ ...row, occurred_at: row.occurred_at.toISOString() }));
+}
+
+// Campaign batches as the worker runs them (sendCampaignBatch), on a campaign that is already sending: the snapshot is
+// taken, so the batch's own consent check decides. The planner writes the notification row; its job is not queued.
+const QUIET = { info: () => undefined, warn: () => undefined, error: () => undefined } as unknown as Logger;
+const planner = new NotificationPlanner({ enqueue: () => Promise.resolve() } as unknown as JobQueue, { sms: true });
+
+async function sendingCampaign(r: Restaurant, channel: 'email' | 'sms'): Promise<string> {
+  const { organisationId, locationId } = r.scope;
+  await owner.query(
+    `INSERT INTO marketing_location_settings (location_id, organisation_id, sms_budget_cents) VALUES ($1, $2, 100000)
+     ON CONFLICT (location_id) DO NOTHING`,
+    [locationId, organisationId],
+  );
+  const { rows } = await owner.query<{ id: string }>(
+    `INSERT INTO marketing_campaign (organisation_id, location_id, name, status, channel, default_language, content,
+       sms_content, scheduled_at, next_batch_at, started_at)
+     VALUES ($1, $2, 'After the import', 'sending', $3, 'nl', $4, $5, $6, $6, $6) RETURNING id`,
+    [
+      organisationId,
+      locationId,
+      channel,
+      JSON.stringify(channel === 'email' ? content : {}),
+      channel === 'sms' ? JSON.stringify({ nl: { text: 'Hoi {firstname}, vrijdag oesteravond!' } }) : null,
+      clock.now(),
+    ],
+  );
+  return rows[0]!.id;
+}
+
+/** A recipient of the snapshot, still pending, sent on the consent event `consentEventId`. */
+async function pendingRecipient(r: Restaurant, campaignId: string, guestId: string, consentEventId: string) {
+  await owner.query(
+    `INSERT INTO marketing_recipient (organisation_id, location_id, campaign_id, guest_id, language, basis,
+       consent_event_id)
+     VALUES ($1, $2, $3, $4, 'nl', 'consent', $5)`,
+    [r.scope.organisationId, r.scope.locationId, campaignId, guestId, consentEventId],
+  );
+}
+
+const runBatch = (r: Restaurant, campaignId: string) =>
+  sendCampaignBatch(worker, planner, r.scope, campaignId, clock.now(), QUIET, {
+    publicBaseUrl: PUBLIC_BASE_URL,
+    replyCapable: true,
+    priceMillis: DEFAULT_SMS_PRICE_MILLIS,
+  });
+
+async function recipients(campaignId: string) {
+  const { rows } = await owner.query<{ guest_id: string; status: string; skip_reason: string | null }>(
+    `SELECT guest_id, status, skip_reason FROM marketing_recipient WHERE campaign_id = $1`,
+    [campaignId],
+  );
+  return Object.fromEntries(rows.map((row) => [row.guest_id, { status: row.status, skipReason: row.skip_reason }]));
 }
 
 const IMPORTED = [
@@ -505,5 +573,63 @@ describe('the import records marketing consent (DR-187)', () => {
       [true, 'import'],
       [false, 'import_rollback'],
     ]);
+  });
+});
+
+describe('campaigns after an import (review 2026-12-19)', () => {
+  /** The latest consent event of each kind per guest, by email. */
+  async function consentIds(r: Restaurant) {
+    const { rows } = await owner.query<{ email: string; id: string; guest_id: string; kind: string }>(
+      `SELECT DISTINCT ON (c.guest_id, c.kind) g.email, c.id, c.guest_id, c.kind FROM consent_event c
+       JOIN guest g ON g.id = c.guest_id WHERE c.organisation_id = $1 AND c.granted
+       ORDER BY c.guest_id, c.kind, c.occurred_at DESC, c.id DESC`,
+      [r.scope.organisationId],
+    );
+    return (email: string, kind: string) => rows.find((row) => row.email === email && row.kind === kind)!;
+  }
+
+  // Codex C1: an imported newsletter yes without an SMS yes made the guest an SMS recipient.
+  it('an SMS batch skips a guest whose only yes is the imported newsletter consent', async () => {
+    const { r } = await withAnna();
+    const file = [
+      'Naam;E-mail;Telefoon;Nieuwsbrief;SMS optin market',
+      'Uma Uil;uma@example.test;+31612345201;ja;nee',
+      'Vera Vos;vera@example.test;+31612345202;nee;ja',
+    ].join('\n');
+    const mappings = [
+      { sourceColumn: 'Naam', targetField: 'guest.name' },
+      { sourceColumn: 'E-mail', targetField: 'guest.email' },
+      { sourceColumn: 'Telefoon', targetField: 'guest.phone' },
+      { sourceColumn: 'Nieuwsbrief', targetField: 'guest.marketingConsent' },
+      { sourceColumn: 'SMS optin market', targetField: 'guest.smsConsent' },
+    ];
+    const job = await ready(r, mappings, file);
+    await requestCommit(r, job);
+    expect(await commits.runCommit(r.scope, job.id)).toBe('committed');
+    // Wim gave his marketing yes at the restaurant (staff): for him DR-176 (a) is unchanged.
+    const { rows } = await owner.query<{ id: string }>(
+      `INSERT INTO guest (organisation_id, name, first_name, email, phone)
+       VALUES ($1, 'Wim Wit', 'Wim', 'wim@example.test', '+31612345203') RETURNING id`,
+      [r.scope.organisationId],
+    );
+    await owner.query(
+      `INSERT INTO consent_event (organisation_id, guest_id, kind, granted, source, occurred_at)
+       VALUES ($1, $2, 'marketing', true, 'staff', '2026-09-01T10:00:00Z')`,
+      [r.scope.organisationId, rows[0]!.id],
+    );
+    const event = await consentIds(r);
+    const uma = event('uma@example.test', 'marketing');
+    const vera = event('vera@example.test', 'marketing_sms');
+    const wim = event('wim@example.test', 'marketing');
+
+    // The snapshot was taken on the consent event each one was sent on; the batch checks the consent again.
+    const campaign = await sendingCampaign(r, 'sms');
+    for (const consent of [uma, vera, wim]) await pendingRecipient(r, campaign, consent.guest_id, consent.id);
+    expect(await runBatch(r, campaign)).toMatchObject({ queued: 2, skipped: 1 });
+    expect(await recipients(campaign)).toEqual({
+      [uma.guest_id]: { status: 'skipped', skipReason: 'no_consent' },
+      [vera.guest_id]: { status: 'queued', skipReason: null },
+      [wim.guest_id]: { status: 'queued', skipReason: null },
+    });
   });
 });

@@ -20,6 +20,7 @@ import { campaignSmsSegments, smsContentFor, type SmsCountContext } from './mess
 import {
   classifyRecipient,
   frequencyCapReached,
+  marketingYesCounts,
   frequencyWindowStart,
   inQuietHours,
   matchesFilter,
@@ -51,7 +52,8 @@ import {
  *
  * P2 (DR-176): an SMS campaign takes the same steps on channel `sms` — only
  * guests with a mobile number and marketing consent whose SMS consent is not
- * withdrawn — and under the location's budget lock queues an SMS only while
+ * withdrawn; a marketing yes an import recorded does not count for SMS, a
+ * marketing-SMS yes does (DR-187/DR-189) — and under the location's budget lock queues an SMS only while
  * the month's marketing segments (queued or sent) plus its own stay within
  * the location's monthly budget; the rest is left out as `budget`.
  */
@@ -214,6 +216,10 @@ async function batch(
       sql<boolean | null>`(SELECT c.granted FROM consent_event c
         WHERE c.organisation_id = g.organisation_id AND c.guest_id = g.id AND c.kind = 'marketing'
         ORDER BY c.occurred_at DESC, c.id DESC LIMIT 1)`.as('granted'),
+      // DR-187/DR-189 (review 2026-12-19): who recorded that event; an imported yes is no consent for SMS.
+      sql<string | null>`(SELECT c.source FROM consent_event c
+        WHERE c.organisation_id = g.organisation_id AND c.guest_id = g.id AND c.kind = 'marketing'
+        ORDER BY c.occurred_at DESC, c.id DESC LIMIT 1)`.as('granted_source'),
       // DR-176 (2026-12-12): the opt-out link's `marketing_sms` no, or a STOP reply's `sms` no, withholds.
       sql<boolean | null>`COALESCE(
         (SELECT CASE WHEN c.granted THEN NULL ELSE false END FROM consent_event c
@@ -239,7 +245,10 @@ async function batch(
   let queued = 0;
   for (const recipient of pending) {
     const guestId = recipient.guest_id!;
-    // The consent is checked again: a guest who unsubscribed since the snapshot is not mailed.
+    // The consent is checked again: a guest who unsubscribed since the snapshot is not mailed. A marketing yes
+    // counts on this channel only as classifyRecipient says (an imported yes is e-mail only: marketingYesCounts).
+    const marketingYes =
+      recipient.granted === true && marketingYesCounts(recipient.granted_source, isSms ? 'sms' : 'email');
     const reason =
       recipient.merged_into_id !== null
         ? 'merged'
@@ -247,9 +256,7 @@ async function batch(
           ? 'anonymised'
           : recipient.granted === false
             ? 'unsubscribed'
-            : recipient.basis === 'consent' &&
-                recipient.granted !== true &&
-                !(isSms && recipient.sms_marketing === true)
+            : recipient.basis === 'consent' && !marketingYes && !(isSms && recipient.sms_marketing === true)
               ? 'no_consent'
               : isSms && recipient.sms_granted === false
                 ? 'unsubscribed'

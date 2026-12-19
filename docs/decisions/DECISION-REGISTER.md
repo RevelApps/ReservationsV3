@@ -326,7 +326,13 @@ event is still the latest.
 
 (d) **SMS campaigns.** An SMS campaign counts a `marketing_sms` yes as consent
 after every no. This supplements DR-176 (a), as approved by the product owner
-on 2026-12-18.
+on 2026-12-18. Each channel needs its own consent (review 2026-12-19): a
+`marketing` yes that an import recorded (source `import`) is the file's
+newsletter consent and counts for e-mail only. An imported guest gets an SMS
+only with its own `marketing_sms` yes. The audience count and the sending batch
+both apply this rule. A `marketing` yes from any other source still counts for
+SMS, as DR-176 (a) says; whether that should change is a question for the
+product owner.
 
 Applied on `fix/import-marketing-consent-main`. The points left for after
 go-live are listed in `DEVELOPMENT-STATUS.md` ("Known points after go-live").

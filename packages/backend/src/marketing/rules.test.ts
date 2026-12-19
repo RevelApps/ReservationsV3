@@ -130,6 +130,27 @@ describe('consent decision', () => {
     });
   });
 
+  // Review 2026-12-19 (Codex C1): an imported newsletter yes made the guest an SMS recipient.
+  it('DR-187/DR-189: an imported marketing "yes" is e-mail consent only; SMS needs the marketing-SMS "yes"', () => {
+    const imported = guest({ consent: { id: 'c-3', granted: true, source: 'import' } });
+    expect(classifyRecipient(imported, false, NOW, 'email')).toEqual({
+      send: true,
+      basis: 'consent',
+      consentEventId: 'c-3',
+    });
+    expect(classifyRecipient(imported, false, NOW, 'sms')).toEqual({ send: false, reason: 'no_consent' });
+    expect(countAudience([imported], {}, false, NOW, 'sms')).toMatchObject({ reachable: 0, leftOut: { noConsent: 1 } });
+    // With its own marketing-SMS yes the SMS goes out, with that event as the proof.
+    const both = { ...imported, smsMarketingConsent: { id: 's-2' } };
+    expect(classifyRecipient(both, false, NOW, 'sms')).toEqual({ send: true, basis: 'consent', consentEventId: 's-2' });
+    // A yes from another source still counts for SMS (DR-176 a).
+    expect(classifyRecipient(guest(), false, NOW, 'sms')).toEqual({
+      send: true,
+      basis: 'consent',
+      consentEventId: 'c-1',
+    });
+  });
+
   it('merged, anonymised, blocked or without an address: never, even with a "yes"', () => {
     expect(classifyRecipient(guest({ mergedIntoId: 'g-2' }), true, NOW)).toEqual({ send: false, reason: 'merged' });
     expect(classifyRecipient(guest({ anonymisedAt: ago(1) }), true, NOW)).toEqual({

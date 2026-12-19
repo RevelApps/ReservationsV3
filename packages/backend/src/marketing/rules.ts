@@ -82,7 +82,8 @@ export type ConsentDecision =
  * (for SMS: no mobile number); the latest marketing consent event decides —
  * "yes" sends (the event is the proof), "no" is an unsubscribe; for SMS also a
  * withdrawn SMS consent (STOP, the SMS opt-out link) is an unsubscribe; for SMS
- * a marketing-SMS yes (DR-189, an imported opt-in) sends as well; without
+ * a marketing yes recorded by an import does not count (marketingYesCounts),
+ * and a marketing-SMS yes (DR-189, an imported opt-in) sends as well; without
  * any event only soft opt-in (on, e-mail only, a visit within 24 months) sends.
  */
 export function classifyRecipient(
@@ -96,7 +97,9 @@ export function classifyRecipient(
   if (guest.blocked) return { send: false, reason: 'blocked' };
   if (channel === 'email' ? !guest.email : !isMobileNumber(guest.phone)) return { send: false, reason: 'no_address' };
   if (channel === 'sms' && guest.smsConsent?.granted === false) return { send: false, reason: 'unsubscribed' };
-  if (guest.consent?.granted) return { send: true, basis: 'consent', consentEventId: guest.consent.id };
+  if (guest.consent?.granted && marketingYesCounts(guest.consent.source, channel)) {
+    return { send: true, basis: 'consent', consentEventId: guest.consent.id };
+  }
   if (guest.consent && !guest.consent.granted) return { send: false, reason: 'unsubscribed' };
   // DR-189: for SMS, a marketing-SMS yes is consent too (after every no above, which still wins).
   if (channel === 'sms' && guest.smsMarketingConsent) {
@@ -111,6 +114,16 @@ export function classifyRecipient(
     return { send: true, basis: 'soft_opt_in', consentEventId: null };
   }
   return { send: false, reason: 'no_consent' };
+}
+
+/**
+ * DR-187/DR-189 (review 2026-12-19): does the latest marketing yes count as consent on this channel? A yes an
+ * import recorded (source `import`) is the file's newsletter consent: e-mail only. An imported guest gets an SMS
+ * only with a marketing-SMS yes of its own (kind `marketing_sms`). A yes from any other source keeps counting for
+ * SMS as DR-176 (a) says. The batch checks the same rule again at send (campaign-send.ts).
+ */
+export function marketingYesCounts(source: string | null | undefined, channel: MarketingChannel): boolean {
+  return channel === 'email' || source !== 'import';
 }
 
 /** The counts the composer and the audience screen show for a list of guests. */

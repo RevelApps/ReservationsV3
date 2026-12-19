@@ -1434,7 +1434,8 @@ well. Nothing is deleted: audiences are archived, campaigns cancelled.
   withdrawals, the broader meaning they had before, and deletes nothing. Register DR-189: an import writes
   a `marketing_sms` yes (source `import`) for a source's marketing-SMS opt-in of a profile it created, from
   a row that gives the profile its own phone; an SMS campaign counts that yes as consent, after every no
-  (marketing, `marketing_sms`, `sms`), and never for e-mail. `notification` gains `marketing_recipient_id`
+  (marketing, `marketing_sms`, `sms`), and never for e-mail; the `marketing` yes an import writes counts for
+  e-mail only, never for an SMS campaign (review 2026-12-19). `notification` gains `marketing_recipient_id`
   (one subject per notification, as before), `stream` (`transactional | marketing`) and the
   template `marketing_campaign`. `public_request.kind` gains `unsubscribe_view`,
   `unsubscribe`, `campaign_click` and `campaign_image`.
