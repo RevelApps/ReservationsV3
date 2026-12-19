@@ -273,6 +273,23 @@ describe('the quick panel (FEAT-023)', () => {
     expect(screen.queryByRole('dialog', { name: 'Nieuwe reservering' })?.classList.contains('qp')).not.toBe(true);
   });
 
+  it('DR-191 (NM-2): "Alle opties openen" keeps a ticked "no e-mail (transferred)"; the full form sends notifyGuest false', async () => {
+    const api = setup({ [`POST ${BASE}/reservations`]: () => ok({ reservation: reservation(9, {}), overridden: [] }) });
+    renderApp(page('&r=new'));
+    const dlg = await panel();
+    fireEvent.click(within(dlg).getByRole('checkbox', { name: 'Geen mail sturen (overgezet)' }));
+    fireEvent.change(within(dlg).getByLabelText('Achternaam, verplicht'), { target: { value: 'Bakker' } });
+    fireEvent.click(within(dlg).getByRole('button', { name: 'Alle opties openen' }));
+    expect(await screen.findByLabelText(/^Naam/)).toHaveValue('Bakker');
+    expect(screen.getByRole('checkbox', { name: 'Geen mail sturen (overgezet)' })).toBeChecked();
+    await waitFor(() => expect(screen.getByLabelText(/^Tijd\*?$/)).not.toHaveValue(''));
+    fireEvent.click(screen.getByRole('button', { name: 'Opslaan als reservering' }));
+    await screen.findByText('Reservering opgeslagen.');
+    const posts = api.calls.filter((c) => c.key === `POST ${BASE}/reservations`);
+    expect(posts).toHaveLength(1);
+    expect(posts[0]!.body).toMatchObject({ notifyGuest: false });
+  });
+
   it('Escape closes the panel without saving', async () => {
     const api = setup();
     renderApp(page('&r=new'));

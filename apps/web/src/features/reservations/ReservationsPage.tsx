@@ -947,7 +947,11 @@ export function ReservationsPage() {
             defaults={defaults}
             floor={floor.data}
             onClose={closePanel}
-            onCreated={(r) => update({ r: r.id, date: r.businessDate === today ? null : r.businessDate })}
+            onCreated={(r) => {
+              // The quick panel's draft belongs to this booking only (DR-191 NM-2: never remembered).
+              setDefaults(({ draft: _draft, ...rest }) => rest);
+              update({ r: r.id, date: r.businessDate === today ? null : r.businessDate });
+            }}
           />
         </SlideOver>
       ) : selectedReservation ? (

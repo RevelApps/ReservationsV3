@@ -302,7 +302,11 @@ export function FloorPage() {
               defaults={full}
               floor={floor.data}
               onClose={closePanel}
-              onCreated={(r) => go({ r: r.id, table: null })}
+              onCreated={(r) => {
+                // The quick panel's draft belongs to this booking only (DR-191 NM-2: never remembered).
+                setFull(null);
+                go({ r: r.id, table: null });
+              }}
             />
           </SlideOver>
         ) : selected === 'new' && can('reservation.create') ? (

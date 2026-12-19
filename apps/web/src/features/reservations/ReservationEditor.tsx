@@ -73,7 +73,16 @@ export interface EditorDefaults {
   slot?: TimeOption;
   seat?: SeatChoice;
   /** FEAT-023: what the quick panel had when "Open all options" was chosen. */
-  draft?: { partySize: number; name: string; phone: string; email: string; note: string; reservationTypeId: string };
+  draft?: {
+    partySize: number;
+    name: string;
+    phone: string;
+    email: string;
+    note: string;
+    reservationTypeId: string;
+    /** DR-191 (NM-2): "Geen mail sturen (overgezet)" was ticked in the quick panel. */
+    transferred?: boolean;
+  };
 }
 
 interface Props {
@@ -211,6 +220,8 @@ export function ReservationEditor({ reservation, defaults, floor, onClose, onCre
   const [invoiceOpen, setInvoiceOpen] = useState(false);
   const [saving, setSaving] = useState(0);
   const [reload, setReload] = useState(false);
+  // DR-191 (NM-2): a new booking only; off unless the quick panel had it ticked, and never remembered.
+  const [transferred, setTransferred] = useState(() => reservation === null && defaults.draft?.transferred === true);
 
   // A different reservation, or fresh data while nothing was changed here: show what the server has
   // (adjusting state while rendering, as React recommends, instead of an effect).
@@ -228,6 +239,7 @@ export function ReservationEditor({ reservation, defaults, floor, onClose, onCre
       setReload(false);
     }
     if (changedIdentity) {
+      setTransferred(false);
       setProblem(null);
       setTab('general');
       setInvoiceOpen(false);
@@ -371,6 +383,7 @@ export function ReservationEditor({ reservation, defaults, floor, onClose, onCre
       ...(form.offerId ? { offerId: form.offerId } : {}),
       ...(form.reservationTypeId ? { reservationTypeId: form.reservationTypeId } : {}),
       ...(invoiceDetailsOf(form.invoice) ? { invoiceDetails: invoiceDetailsOf(form.invoice) } : {}),
+      ...(transferred ? { notifyGuest: false } : {}),
       ...extra,
     };
   };
@@ -553,6 +566,7 @@ export function ReservationEditor({ reservation, defaults, floor, onClose, onCre
     },
     onSuccess: async (result) => {
       submitKey.renew();
+      setTransferred(false);
       setProblem(null);
       setOverrideReason('');
       await refresh();
@@ -1359,6 +1373,13 @@ export function ReservationEditor({ reservation, defaults, floor, onClose, onCre
               );
             })}
           </div>
+          {isNew ? (
+            // DR-191 (NM-2): the quick panel's checkbox, for a new booking only.
+            <label className="qp-check">
+              <input type="checkbox" checked={transferred} onChange={(e) => setTransferred(e.target.checked)} />
+              <span>{t('res.quick.noMail')}</span>
+            </label>
+          ) : null}
           {r?.transferred ? (
             <span className="hint" data-testid="transferred">
               {t('res.editor.transferred')}

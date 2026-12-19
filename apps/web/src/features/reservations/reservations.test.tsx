@@ -210,6 +210,69 @@ describe('a new reservation', () => {
     await waitFor(() => expect(router.state.location.search).toContain(`r=${created.id}`));
   });
 
+  it('DR-191 (NM-2): "no e-mail (transferred)" in the full form sends notifyGuest false; off again for the next booking', async () => {
+    const rows: Reservation[] = [];
+    const first = reservation(7, { guest: { name: 'Bakker', email: null, phone: null }, transferred: true });
+    const second = reservation(8, { guest: { name: 'Visser', email: null, phone: null } });
+    const api = setup({
+      rows,
+      handlers: {
+        [`POST ${BASE}/reservations`]: () => {
+          const created = rows.length === 0 ? first : second;
+          rows.push(created);
+          return result(created);
+        },
+      },
+    });
+    const { router } = renderApp(page('&r=new'));
+    await openAllOptions();
+    fireEvent.change(await screen.findByLabelText(/^Naam/), { target: { value: 'Bakker' } });
+    const box = () => screen.getByRole('checkbox', { name: 'Geen mail sturen (overgezet)' });
+    expect(box()).not.toBeChecked();
+    fireEvent.click(box());
+    await waitFor(() => expect(screen.getByLabelText(/^Tijd\*?$/)).not.toHaveValue(''));
+    fireEvent.click(screen.getByRole('button', { name: 'Opslaan als reservering' }));
+    await screen.findByText('Reservering opgeslagen.');
+    const posts = () => api.calls.filter((c) => c.key === `POST ${BASE}/reservations`);
+    expect(posts()).toHaveLength(1);
+    expect(posts()[0]!.body).toMatchObject({ notifyGuest: false });
+
+    // The saved booking opens; the checkbox is for a new booking only.
+    await waitFor(() => expect(router.state.location.search).toContain(`r=${first.id}`));
+    await screen.findByTestId('transferred');
+    expect(screen.queryByRole('checkbox', { name: 'Geen mail sturen (overgezet)' })).toBeNull();
+
+    // The next new booking starts with the box off; unticked, the field is left out.
+    fireEvent.click(screen.getByRole('button', { name: 'Toevoegen' }));
+    fireEvent.change(await screen.findByLabelText(/^Naam/), { target: { value: 'Visser' } });
+    expect(box()).not.toBeChecked();
+    await waitFor(() => expect(screen.getByLabelText(/^Tijd\*?$/)).not.toHaveValue(''));
+    fireEvent.click(screen.getByRole('button', { name: 'Opslaan als reservering' }));
+    await waitFor(() => expect(posts()).toHaveLength(2));
+    expect(Object.keys(posts()[1]!.body as object)).not.toContain('notifyGuest');
+  });
+
+  it('DR-191 (NM-2): unticked, the full form leaves notifyGuest out', async () => {
+    const api = setup({ handlers: { [`POST ${BASE}/reservations`]: () => result(reservation(9)) } });
+    renderApp(page('&r=new'));
+    await openAllOptions();
+    fireEvent.change(await screen.findByLabelText(/^Naam/), { target: { value: 'Jansen' } });
+    expect(screen.getByRole('checkbox', { name: 'Geen mail sturen (overgezet)' })).not.toBeChecked();
+    await waitFor(() => expect(screen.getByLabelText(/^Tijd\*?$/)).not.toHaveValue(''));
+    fireEvent.click(screen.getByRole('button', { name: 'Opslaan als reservering' }));
+    await screen.findByText('Reservering opgeslagen.');
+    const [post] = api.calls.filter((c) => c.key === `POST ${BASE}/reservations`);
+    expect(Object.keys(post!.body as object)).not.toContain('notifyGuest');
+  });
+
+  it('DR-191 (NM-2): an existing reservation has no "no e-mail (transferred)" checkbox', async () => {
+    const rows = [reservation(4, { time: '18:00', occasion: 'Verjaardag' })];
+    setup({ rows });
+    renderApp(page(`&r=${rows[0]!.id}`));
+    expect(await screen.findByLabelText('Gelegenheid')).toHaveValue('Verjaardag');
+    expect(screen.queryByRole('checkbox', { name: 'Geen mail sturen (overgezet)' })).toBeNull();
+  });
+
   it('needs a name before anything is sent', async () => {
     const api = setup();
     renderApp(page('&r=new'));

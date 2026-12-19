@@ -39,6 +39,8 @@ export interface QuickDraft {
   email: string;
   note: string;
   reservationTypeId: string;
+  /** DR-191 (NM-2): "Geen mail sturen (overgezet)" as ticked here. */
+  transferred: boolean;
 }
 
 const SALUTATIONS: readonly Salutation[] = ['mr', 'mrs', 'family', 'company'];
@@ -748,6 +750,7 @@ export function QuickReservationPanel({ date, slot, seat, tap, floor, onClose, o
                 email,
                 note,
                 reservationTypeId: typeId,
+                transferred,
               })
             }
           >
