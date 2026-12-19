@@ -226,4 +226,56 @@ describe('a time proposed for a request (ZC item 6)', () => {
     expect(ok.status, JSON.stringify(ok.body)).toBe(200);
     expect(await staffGet(asked.id)).toMatchObject({ bookingStatus: 'confirmed', time: '20:30', proposal: null });
   });
+
+  it('a locked table fixes the stay: no proposal for it, and a table locked after the proposal blocks the acceptance (409 ASSIGNMENT_LOCKED)', async () => {
+    const seated = async (email: string, date: string) => {
+      const asked = await ask(email, date);
+      const before = await staffGet(asked.id);
+      const res = await r.admin.send(
+        'patch',
+        r.path(`/reservations/${asked.id}`),
+        { version: before.version, patch: { seat: { type: 'table', id: r.k1.id } } },
+        { headers: idempotency() },
+      );
+      expect(res.status, JSON.stringify(res.body)).toBe(200);
+      return { asked, token: tokenOf(asked.manageUrl) };
+    };
+    const lockTable = async (id: string) => {
+      const current = await staffGet(id);
+      const res = await r.admin.send(
+        'post',
+        r.path(`/assignments/${current.assignment!.id}/lock`),
+        { version: current.version },
+        { headers: idempotency() },
+      );
+      expect(res.status, JSON.stringify(res.body)).toBe(200);
+    };
+
+    // Locked first: staff unlock before proposing another time, as before any move (block B18).
+    const one = await seated('slot-voorstel@test.nl', '2026-09-27');
+    await lockTable(one.asked.id);
+    const refused = await propose(one.asked.id, {
+      date: '2026-09-27',
+      time: '20:00',
+      version: (await staffGet(one.asked.id)).version,
+    });
+    expect(refused.status, JSON.stringify(refused.body)).toBe(409);
+    expect(err(refused).code).toBe('ASSIGNMENT_LOCKED');
+    expect((await staffGet(one.asked.id)).proposal).toBeNull();
+
+    // Locked after the proposal: the guest no longer sees it, and accepting does not move the locked table.
+    const two = await seated('slot-later@test.nl', '2026-09-28');
+    const proposed = await propose(two.asked.id, {
+      date: '2026-09-28',
+      time: '20:00',
+      version: (await staffGet(two.asked.id)).version,
+    });
+    expect(proposed.status, JSON.stringify(proposed.body)).toBe(200);
+    await lockTable(two.asked.id);
+    expect((await view(two.token)).proposal).toBeNull();
+    const blocked = await accept(two.token, { date: '2026-09-28', time: '20:00' });
+    expect(blocked.status, JSON.stringify(blocked.body)).toBe(409);
+    expect(err(blocked).code).toBe('ASSIGNMENT_LOCKED');
+    expect(await staffGet(two.asked.id)).toMatchObject({ bookingStatus: 'request', time: '19:00' });
+  });
 });

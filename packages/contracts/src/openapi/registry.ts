@@ -2462,7 +2462,10 @@ function registerReservations(registry: OpenAPIRegistry): void {
     responses: {
       200: withRequestId('Proposed', 'Reservation'),
       ...write,
-      409: err('STALE_VERSION, INVALID_TRANSITION (not a request), CAPACITY_CHANGED, IDEMPOTENCY_MISMATCH'),
+      409: err(
+        'STALE_VERSION, INVALID_TRANSITION (not a request), ASSIGNMENT_LOCKED (unlock the table first), ' +
+          'CAPACITY_CHANGED, IDEMPOTENCY_MISMATCH',
+      ),
     },
   });
   registry.registerPath({
@@ -2663,7 +2666,10 @@ function registerPublicBooking(registry: OpenAPIRegistry): void {
       200: withRequestId('Moved and confirmed', 'ManageView'),
       ...token,
       400: err('Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED)'),
-      409: err('NO_PROPOSAL (none, passed, or not the one shown), CAPACITY_CHANGED, IDEMPOTENCY_MISMATCH'),
+      409: err(
+        'NO_PROPOSAL (none, passed, or not the one shown), ASSIGNMENT_LOCKED (staff locked the table), ' +
+          'CAPACITY_CHANGED, IDEMPOTENCY_MISMATCH',
+      ),
     },
   });
   // FEAT-022 (DR-147, DR-159): the guest changes date, time and party size through the one engine.

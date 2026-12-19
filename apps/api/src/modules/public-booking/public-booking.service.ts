@@ -524,10 +524,12 @@ export class PublicBookingService extends ScopedRepository implements OnModuleIn
       canChange: guestMayChange(reservation) && this.clock.now().getTime() <= cancelUntil.getTime(),
       maxPartySize: settings.onlineMaxParty,
       // ZC item 6: only a standing proposal for an open request; the date and time, nothing else.
+      // A table staff locked fixes the stay, so the proposal cannot be accepted then (block B18).
       proposal:
         reservation.proposal &&
         reservation.bookingStatus === 'request' &&
         reservation.visitStatus === 'expected' &&
+        !reservation.assignment?.locked &&
         new Date(reservation.proposal.startAt).getTime() > this.clock.now().getTime()
           ? { date: reservation.proposal.date, time: reservation.proposal.time }
           : null,

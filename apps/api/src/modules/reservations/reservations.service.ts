@@ -1614,6 +1614,8 @@ export class ReservationsService extends ScopedRepository {
       if (current.bookingStatus !== 'request' || current.visitStatus !== 'expected') {
         throw ApiError.invalidTransition('bookingStatus', `${current.bookingStatus}->proposal`);
       }
+      // A locked table fixes the stay: unlock before proposing another time (block B18; DR-71 b).
+      if (current.assignment?.locked) throw assignmentLocked();
       const checked = await this.capacity.lockAndCheck(
         trx,
         scope,
@@ -1636,6 +1638,7 @@ export class ReservationsService extends ScopedRepository {
       if (before.bookingStatus !== 'request') {
         throw ApiError.invalidTransition('bookingStatus', `${before.bookingStatus}->proposal`);
       }
+      if (before.assignment?.locked) throw assignmentLocked();
       await trx
         .updateTable('reservation')
         .set((eb) => ({ proposed_start_at: startAt, version: eb('version', '+', 1) }))
@@ -1704,6 +1707,8 @@ export class ReservationsService extends ScopedRepository {
         throw ApiError.conflict('NO_PROPOSAL', 'The proposed time changed; please look at the reservation again.');
       }
       const at = moveTo ? toLocal(moveTo, current.timeZone) : null;
+      // ZC item 6: accepting moves the stay, and a locked table fixes it (block B18): staff unlock it first.
+      if (moveTo && current.assignment?.locked) throw assignmentLocked();
       // A locked table stays (block B18): confirming keeps it, naming another seat is refused.
       if (
         current.assignment?.locked &&
@@ -1743,6 +1748,8 @@ export class ReservationsService extends ScopedRepository {
       if (moveTo && before.proposal?.startAt !== current.proposal?.startAt) {
         throw ApiError.conflict('NO_PROPOSAL', 'The proposed time changed; please look at the reservation again.');
       }
+      // The table may have been locked while this acceptance waited for the row (locking takes the row first).
+      if (moveTo && before.assignment?.locked) throw assignmentLocked();
       const verdict = bookingTransition(before.bookingStatus, before.visitStatus, command);
       if (verdict.kind === 'noop') return { ...before, overridden: [] };
       if (verdict.kind === 'invalid') throw ApiError.invalidTransition('bookingStatus', verdict.code);
