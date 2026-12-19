@@ -652,3 +652,22 @@
 .cms-shell .cms-topbar .guestit-brand > [data-guestit-module] {
   color: var(--navigation-text);
 }
+
+/* the sign-in steps: cms.css and login.css write olive (#646246, #56543b) on the main button, the focus ring, the
+   remember box and the links; guestit. one makes them the action blue (BOOK-A 19-12-2026) */
+.auth .auth-submit {
+  background: var(--action-bg);
+  color: var(--action-text);
+}
+.auth .auth-submit:hover {
+  background: var(--action-hover);
+}
+.auth.auth-login :is(button, a, input):focus-visible {
+  outline-color: var(--focus-ring);
+}
+.auth .login-remember input {
+  accent-color: var(--action-bg);
+}
+.auth {
+  --signal-ink: var(--action-bg);
+}
