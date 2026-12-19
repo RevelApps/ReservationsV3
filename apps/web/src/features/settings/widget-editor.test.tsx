@@ -282,10 +282,16 @@ describe('the widget editor (FEAT-021)', () => {
     expect(price).toHaveAttribute('aria-invalid', 'true');
     expect(screen.getByText('Vul een bedrag in, bijvoorbeeld 39,50.')).toBeVisible();
     fireEvent.change(price, { target: { value: '39,50' } });
+    // ZC item 9: what the price is for.
+    fireEvent.change(screen.getByLabelText('Prijs geldt'), { target: { value: 'per_person' } });
     await waitFor(
       () =>
         expect(api.calls.filter((c) => c.key === `PUT ${BASE}/widget-design/draft`).at(-1)?.body).toMatchObject({
-          design: { packages: { items: { [LUNCH]: { description: { nl: 'Drie gangen' }, priceCents: 3950 } } } },
+          design: {
+            packages: {
+              items: { [LUNCH]: { description: { nl: 'Drie gangen' }, priceCents: 3950, priceBasis: 'per_person' } },
+            },
+          },
         }),
       { timeout: 2000 },
     );

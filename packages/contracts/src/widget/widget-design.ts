@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { Locale } from '../common/locale.ts';
 import { translationsOf } from '../common/translations.ts';
+import { RewardBasis } from '../experiences/experiences.ts';
 import { HexColour } from '../settings/settings.ts';
 
 /**
@@ -58,6 +59,12 @@ export const WidgetPackage = z.strictObject({
   description: z.partialRecord(Locale, z.string().trim().max(200)),
   /** In cents of the location's currency; null shows no price. */
   priceCents: z.int().min(0).max(10_000_000).nullable(),
+  /**
+   * ZC item 9: what the price is for — per person ("€ 65,00 p.p.") or per
+   * reservation. Null shows the amount alone, as before. Informational only:
+   * nothing is charged.
+   */
+  priceBasis: RewardBasis.nullable().default(null),
   /** Part (b): the package photo. */
   photo: AssetRef.default(null),
 });

@@ -26,6 +26,26 @@ describe('the widget design', () => {
     expect(WidgetDesign.safeParse({ ...design, texts: { nl: { title: 'x'.repeat(81) } } }).success).toBe(false);
   });
 
+  it('a package price may say per person or per reservation; an older package reads without it (ZC item 9)', () => {
+    const design = defaultWidgetDesign({ accent: '#7D7B57', headings: 'sans', corners: 12 });
+    const TYPE = '0190a000-0000-7000-8000-000000000001';
+    const withItem = (item: Record<string, unknown>) => ({
+      ...design,
+      packages: { ...design.packages, items: { [TYPE]: item } },
+    });
+    const old = WidgetDesign.parse(withItem({ description: {}, priceCents: 6500, photo: null }));
+    expect(old.packages.items[TYPE]?.priceBasis).toBeNull();
+    const perPerson = WidgetDesign.parse(withItem({ description: {}, priceCents: 6500, priceBasis: 'per_person' }));
+    expect(perPerson.packages.items[TYPE]).toEqual({
+      description: {},
+      priceCents: 6500,
+      priceBasis: 'per_person',
+      photo: null,
+    });
+    const unknown = withItem({ description: {}, priceCents: 6500, priceBasis: 'per_table' });
+    expect(WidgetDesign.safeParse(unknown).success).toBe(false);
+  });
+
   it('automatic button text reaches at least 4.5:1 on every grey and a spread of colours (AC-5)', () => {
     const colours: string[] = [];
     for (let v = 0; v <= 255; v += 1) colours.push(hex(v, v, v));

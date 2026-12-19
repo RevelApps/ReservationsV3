@@ -591,7 +591,7 @@ describe('the reservation type question (block B29; FEAT-003 C1, C2, C6, C7)', (
               packages: {
                 columns: 2,
                 photo: 'none',
-                items: { [LUNCH]: { description: { nl: 'Drie gangen' }, priceCents: 3950 } },
+                items: { [LUNCH]: { description: { nl: 'Drie gangen' }, priceCents: 3950, priceBasis: 'per_person' } },
               },
             },
           }),
@@ -610,6 +610,8 @@ describe('the reservation type question (block B29; FEAT-003 C1, C2, C6, C7)', (
     const lunch = within(group).getByRole('radio', { name: /Lunch/ });
     expect(lunch).toHaveTextContent('Drie gangen');
     expect(lunch).toHaveTextContent(/€\s?39,50/);
+    // ZC item 9: the price says it is per person.
+    expect(lunch).toHaveTextContent(/€\s?39,50 p\.p\./);
     expect(group).toHaveClass('pub-pkgs');
     expect(group).toHaveAttribute('data-cols', '2');
     fireEvent.click(lunch);

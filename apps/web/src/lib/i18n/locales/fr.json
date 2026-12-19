@@ -3097,6 +3097,10 @@
         "description": "Description courte ({language})",
         "price": "Prix (facultatif)",
         "priceInvalid": "Saisissez un montant, par exemple 39,50.",
+        "priceBasis": "Le prix s'applique",
+        "basisNone": "Non précisé",
+        "basisPerPerson": "Par personne",
+        "basisPerReservation": "Par réservation",
         "photo": "Photo",
         "photoAt": {
           "left": "À gauche",
@@ -4528,7 +4532,9 @@
       "required": "(obligatoire)",
       "choose": "Choisissez ce pour quoi vous venez afin de continuer.",
       "summary": "Réservé pour",
-      "noneThisDay": "Rien n’est réservable en ligne ce jour-là. Choisissez un autre jour."
+      "noneThisDay": "Rien n’est réservable en ligne ce jour-là. Choisissez un autre jour.",
+      "pricePerPerson": "{price} par personne",
+      "pricePerReservation": "{price} par réservation"
     },
     "experience": {
       "label": "Booking Experience",

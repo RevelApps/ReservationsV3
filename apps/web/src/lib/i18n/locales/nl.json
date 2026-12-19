@@ -3097,6 +3097,10 @@
         "description": "Korte beschrijving ({language})",
         "price": "Prijs (optioneel)",
         "priceInvalid": "Vul een bedrag in, bijvoorbeeld 39,50.",
+        "priceBasis": "Prijs geldt",
+        "basisNone": "Niet vermeld",
+        "basisPerPerson": "Per persoon",
+        "basisPerReservation": "Per reservering",
         "photo": "Foto",
         "photoAt": {
           "left": "Links",
@@ -4528,7 +4532,9 @@
       "required": "(verplicht)",
       "choose": "Kies waarvoor je komt om verder te gaan.",
       "summary": "Waarvoor",
-      "noneThisDay": "Op deze dag is online niets te reserveren. Kies een andere dag."
+      "noneThisDay": "Op deze dag is online niets te reserveren. Kies een andere dag.",
+      "pricePerPerson": "{price} p.p.",
+      "pricePerReservation": "{price} per reservering"
     },
     "experience": {
       "label": "Booking Experience",
