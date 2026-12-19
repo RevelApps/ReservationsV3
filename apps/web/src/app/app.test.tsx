@@ -174,43 +174,22 @@ describe('the shared sign-in GuestitLogin (OS-003)', () => {
     expect(screen.queryByLabelText('Code van 6 cijfers')).not.toBeInTheDocument();
   });
 
-  it('a code request that answers late never replaces the challenge of a newer one (Codex 505bde0)', async () => {
-    const answers: ((value: { status: number; body?: unknown }) => void)[] = [];
-    const ids = ['0192f0a0-0000-7000-8000-00000000c0a1', '0192f0a0-0000-7000-8000-00000000c0a2'];
-    const api = fakeApi({
+  it('no switch to the password step while a code request is on its way (Codex 1585c92)', async () => {
+    let release: (() => void) | undefined;
+    fakeApi({
       'GET /me': () => error(401, 'UNAUTHENTICATED'),
-      'POST /auth/email-code/request': () => new Promise((resolve) => answers.push(resolve)),
-      'POST /auth/email-code/verify': () => error(401, 'CODE_INVALID'),
+      'POST /auth/email-code/request': () =>
+        new Promise((resolve) => {
+          release = () => resolve(codeChallenge());
+        }),
     });
-    const answer = (i: number) =>
-      answers[i]!({
-        status: 202,
-        body: {
-          challengeId: ids[i],
-          expiresAt: new Date(Date.now() + 600_000).toISOString(),
-          resendAt: new Date(Date.now() + 60_000).toISOString(),
-        },
-      });
     renderApp('/login');
     fireEvent.click(await screen.findByRole('button', { name: /^Inloggen/ }));
     fireEvent.change(screen.getByLabelText('E-mailadres'), { target: { value: 'a@test.invalid' } });
     fireEvent.click(screen.getByRole('button', { name: 'Doorgaan met e-mail' }));
-    await waitFor(() => expect(answers).toHaveLength(1));
-    // away to the password step and back while the first request is still on its way, then a second request
-    fireEvent.click(screen.getByRole('button', { name: 'Inloggen met wachtwoord' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Inloggen met een code' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Doorgaan met e-mail' }));
-    await waitFor(() => expect(answers).toHaveLength(2));
-    answer(1);
-    fireEvent.change(await screen.findByLabelText('Code van 6 cijfers'), { target: { value: '123456' } });
-    answer(0);
-    // let the late answer land before the code is sent
-    await new Promise((settle) => setTimeout(settle, 50));
-    fireEvent.click(screen.getByRole('button', { name: 'Inloggen met code' }));
-    await screen.findByRole('alert');
-    expect(api.calls.find((c) => c.key === 'POST /auth/email-code/verify')?.body).toMatchObject({
-      challengeId: ids[1],
-    });
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Inloggen met wachtwoord' })).toBeDisabled());
+    release!();
+    await screen.findByLabelText('Code van 6 cijfers');
   });
 
   it('a failure follows a change of language (Codex 505bde0)', async () => {
