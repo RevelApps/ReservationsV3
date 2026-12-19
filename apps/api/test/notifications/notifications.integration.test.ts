@@ -666,8 +666,8 @@ describe('texts: built-in → HQ → location (DR-74 g)', () => {
     expect(NotificationTemplate.parse(hq.body)).toMatchObject({ source: 'organisation', version: 1 });
 
     const list = NotificationTemplateList.parse((await send('get', r.path('/notification-templates'))).body);
-    // FEAT-019: eight messages in four languages.
-    expect(list.items).toHaveLength(32);
+    // FEAT-019: eight messages in four languages; ZC item 6: plus the time proposal.
+    expect(list.items).toHaveLength(36);
     const inherited = list.items.find((t) => t.key === 'confirmation' && t.locale === 'nl')!;
     expect(inherited).toMatchObject({ source: 'organisation', subject: 'HQ: {restaurant}', version: 0 });
     expect(list.items.find((t) => t.key === 'confirmation' && t.locale === 'en')!.source).toBe('default');

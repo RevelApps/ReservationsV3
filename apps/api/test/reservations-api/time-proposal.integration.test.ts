@@ -100,32 +100,32 @@ describe('a time proposed for a request (ZC item 6)', () => {
     expect(before).toMatchObject({ bookingStatus: 'request', proposal: null });
     expect((await view(token)).proposal).toBeNull();
 
-    const res = await propose(asked.id, { date: '2026-09-23', time: '20:30', version: before.version });
+    const res = await propose(asked.id, { date: '2026-09-23', time: '20:00', version: before.version });
     expect(res.status, JSON.stringify(res.body)).toBe(200);
     expect(Reservation.parse(res.body)).toMatchObject({
       bookingStatus: 'request',
       time: '19:00',
-      proposal: { date: '2026-09-23', time: '20:30', startAt: '2026-09-23T18:30:00.000Z' },
+      proposal: { date: '2026-09-23', time: '20:00', startAt: '2026-09-23T18:00:00.000Z' },
     });
     const shown = await view(token);
-    expect(shown.proposal).toEqual({ date: '2026-09-23', time: '20:30' });
+    expect(shown.proposal).toEqual({ date: '2026-09-23', time: '20:00' });
     expect(await mails(asked.id, 'time_proposal')).toBe(1);
 
     const ok = await accept(token);
     expect(ok.status, JSON.stringify(ok.body)).toBe(200);
     expect(ManageView.parse(ok.body)).toMatchObject({
-      reservation: { date: '2026-09-23', time: '20:30', bookingStatus: 'confirmed' },
+      reservation: { date: '2026-09-23', time: '20:00', bookingStatus: 'confirmed' },
       proposal: null,
     });
     const after = await staffGet(asked.id);
-    expect(after).toMatchObject({ bookingStatus: 'confirmed', time: '20:30', proposal: null });
+    expect(after).toMatchObject({ bookingStatus: 'confirmed', time: '20:00', proposal: null });
     expect(await mails(asked.id, 'request_confirmed')).toBe(1);
     const { rows } = await owner.query(
       "SELECT action, actor_type, after_json FROM audit_event WHERE entity_id = $1 AND action IN ('reservation.time_proposed', 'reservation.confirm') ORDER BY occurred_at, id",
       [asked.id],
     );
     expect(rows.map((row: { action: string; actor_type: string }) => [row.action, row.actor_type])).toEqual([
-      ['reservation.time_proposed', 'user'],
+      ['reservation.time_proposed', 'staff'],
       ['reservation.confirm', 'guest'],
     ]);
     expect(rows[1].after_json).toMatchObject({ proposalAccepted: true });
@@ -170,17 +170,17 @@ describe('a time proposed for a request (ZC item 6)', () => {
     const asked = await ask('twee-voorstellen@test.nl', '2026-09-25');
     const first = await propose(asked.id, {
       date: '2026-09-25',
-      time: '20:00',
+      time: '18:00',
       version: (await staffGet(asked.id)).version,
     });
     expect(first.status, JSON.stringify(first.body)).toBe(200);
     const second = await propose(asked.id, {
       date: '2026-09-25',
-      time: '21:00',
+      time: '18:30',
       version: Reservation.parse(first.body).version,
     });
     expect(second.status, JSON.stringify(second.body)).toBe(200);
-    expect(Reservation.parse(second.body).proposal).toMatchObject({ time: '21:00' });
+    expect(Reservation.parse(second.body).proposal).toMatchObject({ time: '18:30' });
 
     // Any change of status clears the proposal (trigger); a proposal on a non-request is refused (CHECK).
     await owner.query("UPDATE reservation SET booking_status = 'confirmed' WHERE id = $1", [asked.id]);

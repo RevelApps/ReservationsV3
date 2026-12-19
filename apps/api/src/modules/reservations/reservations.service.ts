@@ -1722,6 +1722,10 @@ export class ReservationsService extends ScopedRepository {
       if (command === 'restore' && before.experience) {
         await recheckRestoredAgreement(trx, location, id, before.experience);
       }
+      // ZC item 6: the proposal checked above must still be the one that stands, under the row lock.
+      if (moveTo && before.proposal?.startAt !== current.proposal?.startAt) {
+        throw ApiError.conflict('NO_PROPOSAL', 'The proposed time changed; please look at the reservation again.');
+      }
       const verdict = bookingTransition(before.bookingStatus, before.visitStatus, command);
       if (verdict.kind === 'noop') return { ...before, overridden: [] };
       if (verdict.kind === 'invalid') throw ApiError.invalidTransition('bookingStatus', verdict.code);
