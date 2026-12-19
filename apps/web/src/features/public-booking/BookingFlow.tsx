@@ -388,6 +388,15 @@ export function BookingFlow({
     const alternative = slot.time;
     setExperience(null);
     setExperienceNotice({ alternative, own: own.time });
+    await holdOwnTime(own, alternative);
+  };
+
+  /**
+   * The guest's own time after the offer went (P5). A 403 CAPTCHA_REQUIRED shows the challenge and holds the
+   * own time again with its answer, the form kept (DR-77, review round 2); only a refusal of the time itself
+   * sends the guest back to the times.
+   */
+  const holdOwnTime = async (own: AvailabilitySlot, alternative: string, captchaToken?: string) => {
     try {
       const taken = await publicApi.hold(
         slug,
@@ -398,11 +407,18 @@ export function BookingFlow({
           partySize: pax,
           ...(bookedType ? { reservationTypeId: bookedType } : {}),
         },
-        { idempotencyKey: newIdempotencyKey() },
+        { idempotencyKey: newIdempotencyKey(), ...(captchaToken ? { captchaToken } : {}) },
       );
       setSlot(own);
       setHold(taken);
-    } catch {
+    } catch (error) {
+      if (isCode(error, 'CAPTCHA_REQUIRED')) {
+        // Until it is held the form shows the own time and no longer the alternative's spent hold.
+        setSlot(own);
+        setHold(null);
+        requestCaptcha((token) => void holdOwnTime(own, alternative, token), captchaToken !== undefined);
+        return;
+      }
       setExperienceNotice({ alternative, own: null });
       backToTimes('taken');
     }
@@ -445,62 +461,65 @@ export function BookingFlow({
           {own('title', t('pub.party.title'))}
         </h1>
         <Notices location={location} locale={locale} />
-        <div className="pub-row">
-          <label className="pub-sel">
-            <select
-              aria-label={t('pub.party.label')}
-              value={pax}
-              onChange={(event) => {
-                setPax(Number(event.target.value));
-                setSelected(null);
-                setOffers(null);
-              }}
-            >
-              {Array.from({ length: Math.max(maxPax, pax) }, (_, i) => i + 1).map((n) => (
-                <option key={n} value={n}>
-                  {t('pub.party.persons', { count: n })}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="pub-sel">
-            <select
-              aria-label={t('pub.date.label')}
-              value={date ?? ''}
-              onChange={(event) => {
-                setChosen(event.target.value);
-                setSelected(null);
-                setOffers(null);
-              }}
-            >
-              {date === null ? <option value="">{t('pub.date.label')}</option> : null}
-              {dates.map((d) => (
-                <option key={d} value={d} disabled={statuses ? !open(statuses[d]) : false}>
-                  {dateLabel(d, locale)}
-                  {statuses?.[d] === 'closed' ? ` · ${t('pub.date.closed')}` : ''}
-                </option>
-              ))}
-            </select>
-          </label>
-        </div>
-        <GiftCardCode
-          slug={slug}
-          preview={preview}
-          applied={giftCard}
-          onApply={(applied) => {
-            setGiftCard(applied);
-            setSelected(null);
-            setOffers(null);
-            // A package suggests its guests; the guest may still change the party.
-            const guestsOfPackage = applied.check.kind === 'package' ? applied.check.packageGuests : null;
-            if (guestsOfPackage && guestsOfPackage <= maxPax) setPax(guestsOfPackage);
-          }}
-          onRemove={() => {
-            setGiftCard(null);
-            setSelected(null);
-            setOffers(null);
-          }}
-        />
+        {/* Locked while a challenge is open (DR-77): its answer repeats exactly the hold the guest asked for. */}
+        <fieldset className="pub-choose-fields" disabled={challenge !== null}>
+          <div className="pub-row">
+            <label className="pub-sel">
+              <select
+                aria-label={t('pub.party.label')}
+                value={pax}
+                onChange={(event) => {
+                  setPax(Number(event.target.value));
+                  setSelected(null);
+                  setOffers(null);
+                }}
+              >
+                {Array.from({ length: Math.max(maxPax, pax) }, (_, i) => i + 1).map((n) => (
+                  <option key={n} value={n}>
+                    {t('pub.party.persons', { count: n })}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="pub-sel">
+              <select
+                aria-label={t('pub.date.label')}
+                value={date ?? ''}
+                onChange={(event) => {
+                  setChosen(event.target.value);
+                  setSelected(null);
+                  setOffers(null);
+                }}
+              >
+                {date === null ? <option value="">{t('pub.date.label')}</option> : null}
+                {dates.map((d) => (
+                  <option key={d} value={d} disabled={statuses ? !open(statuses[d]) : false}>
+                    {dateLabel(d, locale)}
+                    {statuses?.[d] === 'closed' ? ` · ${t('pub.date.closed')}` : ''}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+          <GiftCardCode
+            slug={slug}
+            preview={preview}
+            applied={giftCard}
+            onApply={(applied) => {
+              setGiftCard(applied);
+              setSelected(null);
+              setOffers(null);
+              // A package suggests its guests; the guest may still change the party.
+              const guestsOfPackage = applied.check.kind === 'package' ? applied.check.packageGuests : null;
+              if (guestsOfPackage && guestsOfPackage <= maxPax) setPax(guestsOfPackage);
+            }}
+            onRemove={() => {
+              setGiftCard(null);
+              setSelected(null);
+              setOffers(null);
+            }}
+          />
+        </fieldset>
         {route === 'request' ? (
           <p className="pub-note">{t('pub.party.request', { max: location.onlineMaxParty })}</p>
         ) : null}
@@ -523,7 +542,12 @@ export function BookingFlow({
                 {nextFree ? (
                   <p>
                     {t('pub.date.next')}{' '}
-                    <button type="button" className="pub-link" onClick={() => setChosen(nextFree)}>
+                    <button
+                      type="button"
+                      className="pub-link"
+                      disabled={challenge !== null}
+                      onClick={() => setChosen(nextFree)}
+                    >
                       {formatBusinessDate(nextFree, locale)}
                     </button>
                   </p>
@@ -570,6 +594,7 @@ export function BookingFlow({
                         role="radio"
                         className="pub-pkg"
                         aria-checked={chosenType === type.id}
+                        disabled={challenge !== null}
                         onClick={() => {
                           setTypeId(type.id);
                           setSelected(null);

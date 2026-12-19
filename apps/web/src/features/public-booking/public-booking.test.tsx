@@ -312,6 +312,27 @@ describe('the booking page', () => {
     expect(calls.calls.filter((c) => c.key === HOLDS)[1]!.headers[CAPTCHA_HEADER]).toBe('captcha-test-pass');
   });
 
+  it('the choices are locked while the challenge is open, so its answer holds what the guest sees (review round 2)', async () => {
+    let first = true;
+    const calls = api({
+      [HOLDS]: () => {
+        if (first) {
+          first = false;
+          return error(403, 'CAPTCHA_REQUIRED');
+        }
+        return { status: 201, body: hold('19:00', 2) };
+      },
+    });
+    renderPublic(`/book/${SLUG}`);
+    await chooseTime();
+    await screen.findByRole('button', { name: 'Ik ben geen robot' });
+    expect(screen.getByRole('combobox', { name: 'Aantal personen' })).toBeDisabled();
+    expect(screen.getByRole('combobox', { name: 'Datum' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Ik ben geen robot' }));
+    expect(await screen.findByRole('heading', { name: 'Je gegevens' })).toBeVisible();
+    expect(calls.calls.filter((c) => c.key === HOLDS)[1]!.body).toMatchObject({ partySize: 2 });
+  });
+
   it('without a configured captcha provider a challenge refers the guest to the restaurant', async () => {
     api({
       [`GET ${BOOK}`]: () => ok(publicLocation({ captcha: { provider: 'unconfigured' } })),

@@ -1905,8 +1905,10 @@
   padding: 10px 12px;
   resize: vertical;
 }
-/* DR-77: the shop's fields, locked while a captcha challenge is open; laid out as if not wrapped. */
-.pub-shop-fields {
+/* DR-77: the shop's fields and the booking page's choices, locked while a captcha challenge is open; laid out as if
+   not wrapped. */
+.pub-shop-fields,
+.pub-choose-fields {
   display: contents;
 }
 .pub-shop-total {

@@ -270,6 +270,42 @@ describe('the Booking Experience card', () => {
     expect(calls.calls.filter((c) => c.key === RESERVE)[1]!.body).toMatchObject({ time: '19:00' });
   });
 
+  it('a challenge on holding the own time again shows the captcha and keeps the details (DR-77, review round 2)', async () => {
+    let holds = 0;
+    const calls = api({
+      [HOLDS]: (body) => {
+        holds += 1;
+        // The second hold is the own time after the offer went: the server asks for a captcha first.
+        if (holds === 2) return error(403, 'CAPTCHA_REQUIRED');
+        return { status: 201, body: hold((body as { time: string }).time, 2) };
+      },
+      [RESERVE]: (body) =>
+        (body as { experience?: unknown }).experience
+          ? error(409, 'EXPERIENCE_UNAVAILABLE', [{ field: 'experience', code: 'cap_reached' }])
+          : { status: 201, body: booked('19:00', 2) },
+    });
+    renderPublic(`/book/${SLUG}`);
+    await chooseSeven();
+    const card = await screen.findByRole('group', { name: 'Kom iets eerder' });
+    fireEvent.click(within(card).getByRole('button', { name: /17:30 – Inclusief/ }));
+    fireEvent.click(within(card).getByRole('button', { name: 'Verder' }));
+    await screen.findByRole('heading', { name: 'Je gegevens', level: 1 });
+    fillGuest();
+    fireEvent.click(screen.getByRole('button', { name: 'Reserveren' }));
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Ik ben geen robot' }));
+    await waitFor(() => expect(calls.count(HOLDS)).toBe(3));
+    const retried = calls.calls.filter((c) => c.key === HOLDS)[2]!;
+    expect(retried.body).toEqual({ date: TODAY, time: '19:00', occurrence: null, partySize: 2 });
+    expect(retried.headers[CAPTCHA_HEADER]).toBe('captcha-test-pass');
+    // Still the details step, with what the guest typed; never back to the times.
+    expect(await screen.findByLabelText('Naam')).toHaveValue('Sanne de Vries');
+    expect(screen.getByRole('heading', { name: 'Je gegevens', level: 1 })).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Reserveren' }));
+    expect(await screen.findByRole('heading', { name: 'Je tafel staat klaar.' })).toBeVisible();
+    expect(calls.calls.filter((c) => c.key === RESERVE).at(-1)!.body).toMatchObject({ time: '19:00' });
+  });
+
   it('without an offer the guest goes straight on, as before', async () => {
     const calls = api({ [OFFERS]: () => ok({ chosenTime: '19:00', offers: [] }) });
     renderPublic(`/book/${SLUG}`);
