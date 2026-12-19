@@ -843,6 +843,10 @@
       "slotTotal": "{time}: {count, plural, one {# Reservierung} other {# Reservierungen}}, {guests, plural, one {# Gast} other {# Gäste}}",
       "total": "Gesamt: {count, plural, one {# Reservierung} other {# Reservierungen}}, {guests, plural, one {# Gast} other {# Gäste}}",
       "noGuestNotes": "Notizen und Labels aus dem Gastprofil fehlen: Sie dürfen Gastprofile nicht lesen."
+    },
+    "guestBlocked": {
+      "title": "Gesperrter Gast",
+      "detail": "Eine Online-Buchung dieses Gastes geht als Anfrage ohne Tisch ein; der Gast sieht das nicht. Nur bewusst bestätigen."
     }
   },
   "wait": {

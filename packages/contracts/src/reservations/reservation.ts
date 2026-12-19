@@ -476,6 +476,12 @@ export const Reservation = z.object({
   /** DR-191 (NM): created with `notifyGuest: false` (transferred): no confirmation was sent at creation. */
   transferred: z.boolean(),
   guestId: z.uuid().nullable(),
+  /**
+   * DR-191 (BG): the linked guest is blocked now (its own profile or one merged
+   * into it). Staff only: never on a public answer. An online booking by a
+   * blocked guest is stored as a request without a table.
+   */
+  guestBlocked: z.boolean(),
   guest: z
     .object({
       name: z.string(),

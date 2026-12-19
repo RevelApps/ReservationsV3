@@ -168,6 +168,12 @@ const Row = memo(function Row({ r, selected, seat, zone, type, showEnd, can, act
         ) : null}
         <Paperclip facts={infoFacts(r)} onOpen={phone ? undefined : () => actions.openInfo(r.id)} />
         <GiftMark r={r} />
+        {r.guestBlocked ? (
+          // DR-191 (BG): the guest is blocked (an online booking by them arrives as a request).
+          <span className="pill neg" style={{ marginLeft: 8 }} data-testid="row-guest-blocked">
+            {t('res.guestBlocked.title')}
+          </span>
+        ) : null}
         {r.occasion ? (
           <span className="pill neu" style={{ marginLeft: 8 }}>
             {r.occasion}

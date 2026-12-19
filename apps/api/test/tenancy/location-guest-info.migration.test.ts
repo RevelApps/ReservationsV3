@@ -15,6 +15,7 @@ const SERVICE_ZONE = '20270103020000_service_zone.sql';
 const ZONE_BOOKING_MODE = '20270103030000_zone_booking_mode.sql';
 const TYPE_PERIOD = '20270103040000_reservation_type_period_visibility.sql';
 const TRANSFERRED = '20270103050000_reservation_transferred.sql';
+const MERGED_INTO_INDEX = '20270103060000_guest_merged_into_index.sql';
 /** How many migrations to step back so that `name` is the last one undone. */
 const stepsTo = (name: string) => MIGRATIONS.filter((f) => f >= name).length;
 const back = (url: string, steps: number) => {
@@ -227,5 +228,37 @@ describe('DR-191 migrations', () => {
       dbmate(db.migrationUrl, 'up');
     });
     expect(await columns('reservation')).toContain('transferred');
+  }, 120_000);
+
+  it('(BG) the merged-profile index: added with merged guests in place; down drops only the index', async () => {
+    expect(MIGRATIONS).toContain(MERGED_INTO_INDEX);
+    const indexes = async () =>
+      (
+        await client.query<{ indexname: string }>("SELECT indexname FROM pg_indexes WHERE tablename = 'guest'")
+      ).rows.map((row) => row.indexname);
+    const organisation = (
+      await client.query<{ id: string }>('SELECT organisation_id AS id FROM location WHERE id = $1', [location])
+    ).rows[0]!.id;
+    const survivor = (
+      await client.query<{ id: string }>(
+        `INSERT INTO guest (organisation_id, name, blocked, last_activity_at) VALUES ($1, 'Blijft', false, now()) RETURNING id`,
+        [organisation],
+      )
+    ).rows[0]!.id;
+    await client.query(
+      `INSERT INTO guest (organisation_id, name, blocked, last_activity_at, merged_into_id) VALUES ($1, 'Opgegaan', true, now(), $2)`,
+      [organisation, survivor],
+    );
+    expect(await indexes()).toContain('guest_merged_into_idx');
+    await withServerLock(async () => {
+      back(db.migrationUrl, stepsTo(MERGED_INTO_INDEX));
+    });
+    expect(await indexes()).not.toContain('guest_merged_into_idx');
+    const kept = await client.query('SELECT 1 FROM guest WHERE merged_into_id = $1', [survivor]);
+    expect(kept.rowCount).toBe(1);
+    await withServerLock(async () => {
+      dbmate(db.migrationUrl, 'up');
+    });
+    expect(await indexes()).toContain('guest_merged_into_idx');
   }, 120_000);
 });

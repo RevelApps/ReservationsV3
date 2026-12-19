@@ -883,6 +883,10 @@ the guest or of a profile merged into it decides).
 An anonymised guest keeps no name, email, phone, notes, tags or external id
 (a check constraint); a merged guest stays as a row with `merged_into_id`,
 so the merge can be undone. The application may not delete guests.
+DR-191 (BG): a guest counts as blocked when its canonical profile (followed up
+`merged_into_id`) or any profile merged into it is `blocked`; a partial index
+`guest_merged_into_idx` on `(organisation_id, merged_into_id)` for merged profiles
+serves the way down the chain.
 `ConsentEvent`: `id`, `organisation_id`, `guest_id`, `kind` (`marketing|sms`),
 `granted`, `source` (`staff|booking|import|guest`), `recorded_by`,
 `occurred_at` — consent and opt-out are recorded, never overwritten (the

@@ -405,6 +405,7 @@ export function toDto(r: Reservation): ReservationDto {
     sourceDetail: r.sourceDetail,
     transferred: r.transferred,
     guestId: r.guestId,
+    guestBlocked: r.guestBlocked,
     guest: r.guest,
     language: r.language,
     occasion: r.occasion,

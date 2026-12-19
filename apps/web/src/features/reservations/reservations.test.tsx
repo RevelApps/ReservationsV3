@@ -116,6 +116,31 @@ describe('the day and the service (acceptances 4 and 6)', () => {
     expect(await screen.findByTestId('transferred')).toHaveTextContent('Overgezet: geen bevestiging verstuurd.');
   });
 
+  it('DR-191 (BG): a blocked guest is marked "Geblokkeerde gast" in the list and in the reservation', async () => {
+    const rows = [
+      reservation(4, { time: '18:00', bookingStatus: 'request', seatId: null, assignment: null, guestBlocked: true }),
+      reservation(5, { time: '18:30' }),
+    ];
+    setup({ rows });
+    renderApp(page(`&r=${rows[0]!.id}`));
+    const table = await screen.findByRole('table', { name: 'Reserveringen' });
+    const lines = within(table).getAllByRole('row').slice(1);
+    expect(within(lines[0]!).getByTestId('row-guest-blocked')).toHaveTextContent('Geblokkeerde gast');
+    expect(within(lines[1]!).queryByTestId('row-guest-blocked')).toBeNull();
+    expect(await screen.findByTestId('guest-blocked')).toHaveTextContent('Geblokkeerde gast');
+  });
+
+  it('DR-191 (BG): no warning for a guest who is not blocked', async () => {
+    const rows = [reservation(4, { time: '18:00' })];
+    setup({ rows });
+    renderApp(page(`&r=${rows[0]!.id}`));
+    await screen.findByRole('table', { name: 'Reserveringen' });
+    // The reservation is open (its tabs are shown) before the warning is looked for.
+    await screen.findAllByRole('tab');
+    expect(screen.queryByTestId('guest-blocked')).toBeNull();
+    expect(screen.queryByTestId('row-guest-blocked')).toBeNull();
+  });
+
   it('a walk-in the POS reported says so; a staff walk-in stays a walk-in (block B35; DR-99 c)', async () => {
     const rows = [
       reservation(4, { time: '18:00', source: 'walkin', sourceDetail: 'pos', channel: 'counter' }),

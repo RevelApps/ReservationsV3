@@ -32,6 +32,7 @@ import {
 import type { CandidateReason } from '../constraints/constraint-engine';
 import { OVERRIDABLE, type OverridableCode } from '../constraints/capacity-rules';
 import { type BookingContact, GuestLinker, type LinkOutcome } from '../guests/guest-linker';
+import { isGuestBlocked } from '../guests/guest-records';
 import { loadExceptions, loadServices, toDateException, toWeekService } from '../services/service-records';
 import {
   addDays,
@@ -628,7 +629,7 @@ export class ReservationsService extends ScopedRepository {
     }
     if (input.holdId) await this.capacity.claimHold(trx, scope, input.holdId);
     // DR-191 (B): placed in a request zone, the booking arrives as a request without a table.
-    const status = checked.requestZone ? 'request' : bookingStatus;
+    const checkedStatus = checked.requestZone ? 'request' : bookingStatus;
     const now = this.clock.now();
     let guestId = input.guestId ?? null;
     let guestLink: CreatedReservation['guestLink'] = input.guestId ? 'given' : 'none';
@@ -642,6 +643,15 @@ export class ReservationsService extends ScopedRepository {
       guestId = linked.guestId;
       guestLink = linked.outcome;
     }
+    // DR-191 (BG): a guest's own online booking (booking page, Google link, gift card) by a blocked guest is
+    // stored as a request without a table. The capacity check above ran as for anyone, so the guest meets the
+    // same refusals; the seat it chose (or the hold's) is simply not taken. Staff bookings are unchanged.
+    const blockedGuest =
+      input.channel === 'online' &&
+      actor.actorType === 'guest' &&
+      guestId !== null &&
+      (await isGuestBlocked(trx, scope.organisationId, guestId));
+    const status = blockedGuest ? 'request' : checkedStatus;
     const plannedEnd = new Date(checked.candidate.startsAt.getTime() + checked.candidate.durationMinutes * MINUTE);
     const row = await trx
       .insertInto('reservation')
@@ -706,7 +716,7 @@ export class ReservationsService extends ScopedRepository {
       : null;
     // The advisory stay, no-show and cancellation prediction, before the table so the decision log has it (B21b).
     await this.predictions.record(trx, scope, predictionInput(row.id, checked, input.date, input.time), now);
-    if (checked.seat) {
+    if (checked.seat && !blockedGuest) {
       await this.seat(
         trx,
         scope,
@@ -736,6 +746,18 @@ export class ReservationsService extends ScopedRepository {
     }
     const created = (await loadReservation(trx, location, row.id))!;
     await this.record(trx, scope, actor, 'reservation.create', row.id, undefined, snapshot(created));
+    if (blockedGuest) {
+      // DR-191 (BG): what the check would have given, and that the blocked guest's booking became a request.
+      await this.record(
+        trx,
+        scope,
+        actor,
+        'reservation.blocked_guest_request',
+        row.id,
+        { bookingStatus: checkedStatus, seatId: checked.seat?.seatId ?? null },
+        { bookingStatus: 'request', seatId: null, guestId },
+      );
+    }
     if (invoice) await this.recordInvoice(trx, scope, actor, row.id, [], filledInvoiceFields(invoice));
     if (experience) {
       // P11: the guest's own time before, the booked time and the experience after.

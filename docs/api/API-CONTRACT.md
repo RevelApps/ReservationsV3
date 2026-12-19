@@ -375,6 +375,12 @@ without permission · `404` for a location or table outside the scope.
 overridable, with `reservation.overbook` and a mandatory reason; table and
 zone limits never.
 **Audit:** `reservation.create` (and `capacity.override` on an override).
+**Blocked guest (DR-191 BG):** a guest's own online booking (`POST /public/book/:slug/reservations`, with or
+without a hold, `ref=google`, a gift card code) whose contact links to a blocked guest (the canonical profile
+or a profile merged into it) is stored as `request` without a table, audited
+`reservation.blocked_guest_request`; the answer is that of any other request and no public answer carries
+the block. The staff `Reservation` carries `guestBlocked` (derived from the guest's current status). Staff
+bookings are unchanged.
 
 ## PATCH /reservations/:id — in full
 

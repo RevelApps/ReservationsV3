@@ -7,7 +7,7 @@ import {
   type GuestSummary,
   type InvoiceDetails,
 } from '@guestit/contracts';
-import { sql, type Selectable, type Transaction } from 'kysely';
+import { type RawBuilder, sql, type Selectable, type Transaction } from 'kysely';
 import type { DB, Guest as GuestRow, GuestLocationData as LocationDataRow } from '../../database/db.generated';
 import type { Reach } from '../tenancy/access';
 
@@ -53,6 +53,43 @@ export async function mergedFamily(trx: Transaction<DB>, organisationId: string,
     )
     SELECT id FROM family`.execute(trx);
   return rows.map((row) => row.id);
+}
+
+/**
+ * DR-191 (BG): whether a guest counts as blocked. From the given profile the
+ * merge chain is followed up (`merged_into_id`) to the canonical profile; the
+ * guest is blocked when that profile, or any profile merged into it (directly
+ * or through earlier merges), is blocked. False without a guest. One
+ * definition, used by the online booking check and the staff `guestBlocked`
+ * flag; the arguments are SQL expressions (a column reference or a value).
+ */
+export function guestBlockedSql(
+  guestId: RawBuilder<unknown>,
+  organisationId: RawBuilder<unknown>,
+): RawBuilder<boolean> {
+  return sql<boolean>`(
+    WITH RECURSIVE up AS (
+      SELECT g.id, g.merged_into_id FROM guest g WHERE g.organisation_id = ${organisationId} AND g.id = ${guestId}
+      UNION
+      SELECT g.id, g.merged_into_id FROM guest g JOIN up ON g.id = up.merged_into_id
+        WHERE g.organisation_id = ${organisationId}
+    ), family AS (
+      SELECT g.id, g.blocked FROM guest g JOIN up ON g.id = up.id
+        WHERE up.merged_into_id IS NULL AND g.organisation_id = ${organisationId}
+      UNION
+      SELECT g.id, g.blocked FROM guest g JOIN family f ON g.merged_into_id = f.id
+        WHERE g.organisation_id = ${organisationId}
+    )
+    SELECT coalesce(bool_or(family.blocked), false) FROM family)`;
+}
+
+/** DR-191 (BG): `guestBlockedSql` for one guest id. */
+export async function isGuestBlocked(trx: Transaction<DB>, organisationId: string, guestId: string): Promise<boolean> {
+  const { rows } = await sql<{ blocked: boolean }>`SELECT ${guestBlockedSql(
+    sql`${guestId}::uuid`,
+    sql`${organisationId}::uuid`,
+  )} AS blocked`.execute(trx);
+  return rows[0]?.blocked === true;
 }
 
 /**

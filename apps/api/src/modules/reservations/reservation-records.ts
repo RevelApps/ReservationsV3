@@ -5,6 +5,7 @@ import type { DB } from '../../database/db.generated';
 import type { InvoiceDetails, ReservationExperience, TableAttribute, Locale } from '@guestit/contracts';
 import { SUPPORTED_LOCALES } from '@guestit/contracts';
 import { agreementJson, toAgreement } from '../experiences/experience-records';
+import { guestBlockedSql } from '../guests/guest-records';
 import { BUILT_IN_DEFAULTS, resolve } from '../settings/settings-records';
 import type { BookingStatus, VisitStatus } from './reservation-transitions';
 
@@ -64,6 +65,11 @@ export interface Reservation {
   /** DR-191 (NM): created without the guest confirmation (transferred from another system). */
   transferred: boolean;
   guestId: string | null;
+  /**
+   * DR-191 (BG): the linked guest counts as blocked now (its canonical profile
+   * or a profile merged into it); derived on every read, staff only.
+   */
+  guestBlocked: boolean;
   /** The contact as the booker gave it (block B15). */
   guest: {
     name: string;
@@ -172,6 +178,8 @@ function reservationRows(trx: Transaction<DB>, locationId: string) {
       )
       // Block B32: the frozen agreement and its redemptions.
       .select(agreementJson.as('agreement'))
+      // DR-191 (BG): the guest's current block, through merges (one definition in guest-records.ts).
+      .select(guestBlockedSql(sql`r.guest_id`, sql`r.organisation_id`).as('guest_blocked'))
       .where('r.location_id', '=', locationId)
   );
 }
@@ -223,6 +231,7 @@ function toReservation(row: ReservationRow, locationId: string, seat: Assignment
     sourceDetail: row.source_detail,
     transferred: row.transferred,
     guestId: row.guest_id,
+    guestBlocked: row.guest_blocked === true,
     guest:
       row.guest_name === null
         ? null

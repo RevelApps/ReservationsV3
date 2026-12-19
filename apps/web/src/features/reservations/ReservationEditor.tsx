@@ -1732,6 +1732,17 @@ export function ReservationEditor({ reservation, defaults, floor, onClose, onCre
       </div>
 
       <div className="pbody" ref={body} onBlur={onLeave}>
+        {r?.guestBlocked ? (
+          // DR-191 (BG): staff see the block on every tab; the guest never does.
+          <div className="vwrap" role="note" data-testid="guest-blocked">
+            <div className="vmsg waar">
+              <Icon name="userx" />
+              <span>
+                <strong>{t('res.guestBlocked.title')}</strong> {t('res.guestBlocked.detail')}
+              </span>
+            </div>
+          </div>
+        ) : null}
         {tab === 'messages' && r ? (
           <div className="edsec">
             <h3>{t('notify.reservation.title')}</h3>

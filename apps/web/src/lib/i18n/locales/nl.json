@@ -843,6 +843,10 @@
       "slotTotal": "{time}: {count, plural, one {# reservering} other {# reserveringen}}, {guests, plural, one {# gast} other {# gasten}}",
       "total": "Totaal: {count, plural, one {# reservering} other {# reserveringen}}, {guests, plural, one {# gast} other {# gasten}}",
       "noGuestNotes": "Notities en labels uit het gastprofiel staan er niet bij: je hebt geen recht om gastprofielen te lezen."
+    },
+    "guestBlocked": {
+      "title": "Geblokkeerde gast",
+      "detail": "Een online boeking van deze gast komt binnen als aanvraag zonder tafel; de gast ziet dit niet. Bevestig alleen bewust."
     }
   },
   "wait": {

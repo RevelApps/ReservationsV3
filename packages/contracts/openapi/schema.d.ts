@@ -7317,6 +7317,7 @@ export interface components {
             sourceDetail: string | null;
             transferred: boolean;
             guestId: string | null;
+            guestBlocked: boolean;
             guest: {
                 name: string;
                 email: string | null;
@@ -7451,6 +7452,7 @@ export interface components {
                 sourceDetail: string | null;
                 transferred: boolean;
                 guestId: string | null;
+                guestBlocked: boolean;
                 guest: {
                     name: string;
                     email: string | null;
@@ -7586,6 +7588,7 @@ export interface components {
                 sourceDetail: string | null;
                 transferred: boolean;
                 guestId: string | null;
+                guestBlocked: boolean;
                 guest: {
                     name: string;
                     email: string | null;
@@ -7977,6 +7980,7 @@ export interface components {
                 sourceDetail: string | null;
                 transferred: boolean;
                 guestId: string | null;
+                guestBlocked: boolean;
                 guest: {
                     name: string;
                     email: string | null;
@@ -8110,6 +8114,7 @@ export interface components {
                 sourceDetail: string | null;
                 transferred: boolean;
                 guestId: string | null;
+                guestBlocked: boolean;
                 guest: {
                     name: string;
                     email: string | null;
@@ -8768,6 +8773,7 @@ export interface components {
                 sourceDetail: string | null;
                 transferred: boolean;
                 guestId: string | null;
+                guestBlocked: boolean;
                 guest: {
                     name: string;
                     email: string | null;
@@ -9344,6 +9350,7 @@ export interface components {
                 sourceDetail: string | null;
                 transferred: boolean;
                 guestId: string | null;
+                guestBlocked: boolean;
                 guest: {
                     name: string;
                     email: string | null;

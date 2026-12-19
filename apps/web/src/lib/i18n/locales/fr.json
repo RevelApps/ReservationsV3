@@ -843,6 +843,10 @@
       "slotTotal": "{time} : {count, plural, one {# réservation} other {# réservations}}, {guests, plural, one {# client} other {# clients}}",
       "total": "Total : {count, plural, one {# réservation} other {# réservations}}, {guests, plural, one {# client} other {# clients}}",
       "noGuestNotes": "Les notes et étiquettes du profil client ne figurent pas : vous ne pouvez pas lire les profils clients."
+    },
+    "guestBlocked": {
+      "title": "Client bloqué",
+      "detail": "Une réservation en ligne de ce client arrive comme demande sans table ; le client ne le voit pas. Ne confirmez qu’en connaissance de cause."
     }
   },
   "wait": {
