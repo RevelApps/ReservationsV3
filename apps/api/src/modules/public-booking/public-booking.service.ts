@@ -245,16 +245,19 @@ export class PublicBookingService extends ScopedRepository implements OnModuleIn
     return this.availability.month(scope, { ...query, channel: 'online' });
   }
 
-  /** DR-191 (K): a staff-only type is unknown to a guest (422 `reservationTypeId` `unknown`). */
+  /**
+   * DR-191 (K): a staff-only type is unknown to a guest (422 `reservationTypeId` `unknown`), unless a package
+   * books with it: the widget then asks with the package's type (review round 2).
+   */
   private async guestType(scope: PublicScope, typeId: string | undefined): Promise<void> {
-    if (typeId) await this.inScope(scope, (trx) => refuseStaffType(trx, scope.locationId, typeId));
+    if (typeId) await this.inScope(scope, (trx) => refuseStaffType(trx, scope.locationId, typeId, { packages: true }));
   }
 
   /** A hold for a party that books a table; large-party requests book without one (RES-014). */
   async hold(scope: PublicScope, body: PublicHoldRequest): Promise<PublicHold> {
     const settings = await this.inScope(scope, async (trx) => {
       if (await bookingClosed(trx, scope.organisationId)) throw publicBookingClosed();
-      await refuseStaffType(trx, scope.locationId, body.reservationTypeId);
+      await refuseStaffType(trx, scope.locationId, body.reservationTypeId, { packages: true });
       return loadReservationSettings(trx, scope.locationId);
     });
     if (body.partySize > settings.onlineMaxParty) {

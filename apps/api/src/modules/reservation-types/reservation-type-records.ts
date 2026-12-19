@@ -217,11 +217,18 @@ export async function countActiveReservationTypes(trx: Transaction<DB>, location
  * the same 422 `reservationTypeId` `unknown` as an unknown id. Only the
  * guest's own choice is checked — a package's type (chosen by the business)
  * and the type a reservation already carries (manage page) stay as they are.
+ *
+ * `packages` (review round 2): availability and holds carry no gift card
+ * code, yet the widget asks them with the package's type once a code was
+ * accepted. There a staff-only type that a package of this location books
+ * with is accepted, as the booking with the code accepts it; the booking
+ * itself still refuses it without the code.
  */
 export async function refuseStaffType(
   trx: Transaction<DB>,
   locationId: string,
   typeId: string | null | undefined,
+  options: { packages?: boolean } = {},
 ): Promise<void> {
   if (!typeId) return;
   const row = await trx
@@ -230,5 +237,37 @@ export async function refuseStaffType(
     .where('location_id', '=', locationId)
     .where('id', '=', typeId)
     .executeTakeFirst();
-  if (row?.visibility === 'staff') throw ApiError.validation([{ field: 'reservationTypeId', code: 'unknown' }]);
+  if (row?.visibility !== 'staff') return;
+  if (options.packages && (await packageBooksWith(trx, locationId, typeId))) return;
+  throw ApiError.validation([{ field: 'reservationTypeId', code: 'unknown' }]);
+}
+
+/**
+ * Whether a package that is not archived books with this type here: a
+ * package of this location with the type, or this location's link to a
+ * shared package while head office allows links (DR-174 h; the same sources
+ * as the code check).
+ */
+async function packageBooksWith(trx: Transaction<DB>, locationId: string, typeId: string): Promise<boolean> {
+  const own = await trx
+    .selectFrom('gift_card_product')
+    .select('id')
+    .where('location_id', '=', locationId)
+    .where('kind', '=', 'package')
+    .where('reservation_type_id', '=', typeId)
+    .where('archived_at', 'is', null)
+    .executeTakeFirst();
+  if (own) return true;
+  const linked = await trx
+    .selectFrom('gift_card_product_location_type as l')
+    .innerJoin('gift_card_product as p', 'p.id', 'l.product_id')
+    .select('p.id')
+    .where('l.location_id', '=', locationId)
+    .where('l.reservation_type_id', '=', typeId)
+    .where('p.location_id', 'is', null)
+    .where('p.kind', '=', 'package')
+    .where('p.locations_may_link_type', '=', true)
+    .where('p.archived_at', 'is', null)
+    .executeTakeFirst();
+  return linked !== undefined;
 }

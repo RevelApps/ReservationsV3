@@ -200,6 +200,52 @@ describe('booking a package through the widget (acceptance 4, 5)', () => {
     expect((await check(sold.code)).status).toBe(404);
   });
 
+  it('DR-191 (K), review round 2: a package with a staff-only type gets times and a hold for it, and books', async () => {
+    const created = await staff('post', '/reservation-types', {
+      name: 'Besloten proeverij',
+      colour: '#335577',
+      active: true,
+      visibility: 'staff',
+    });
+    expect(created.status, JSON.stringify(created.body)).toBe(201);
+    const staffType = created.body.id as string;
+    const guestGet = (path: string) =>
+      request(app.getHttpServer()).get(`/public/book/pub-${KEY}${path}`).set('X-Forwarded-For', guestIp());
+    const asked = () => [
+      `/availability?date=2026-10-27&pax=2&type=${staffType}`,
+      `/availability/month?month=2026-10&pax=2&type=${staffType}`,
+    ];
+    // No package books with it yet: a guest does not know the type.
+    for (const path of asked()) expect((await guestGet(path)).status, path).toBe(422);
+
+    const staffPackage = await product({
+      ...packageProduct,
+      name: 'Besloten proeverij voor twee',
+      reservationTypeId: staffType,
+    });
+    const sold = await sell(staffPackage.id);
+    expect(PublicGiftCardCheck.parse((await check(sold.code)).body).reservationTypeId).toBe(staffType);
+    for (const path of asked()) {
+      const res = await guestGet(path);
+      expect(res.status, `${path} ${JSON.stringify(res.body)}`).toBe(200);
+    }
+    const held = await request(app.getHttpServer())
+      .post(`/public/book/pub-${KEY}/holds`)
+      .set('X-Forwarded-For', guestIp())
+      .set(idempotency())
+      .send({ date: '2026-10-27', time: '19:00', partySize: 2, reservationTypeId: staffType });
+    expect(held.status, JSON.stringify(held.body)).toBe(201);
+    const res = await book({ giftCardCode: sold.code, date: '2026-10-27', time: '19:00', holdId: held.body.id });
+    expect(res.status, JSON.stringify(res.body)).toBe(201);
+    const { reservation } = PublicReservationResult.parse(res.body);
+    expect((await r.admin.send('get', r.path(`/reservations/${reservation.id}`))).body.reservationTypeId).toBe(
+      staffType,
+    );
+    // Without the code the booking still refuses the staff type.
+    const plain = await book({ date: '2026-10-27', time: '20:00', reservationTypeId: staffType });
+    expect(plain.status).toBe(422);
+  });
+
   it('a booking after the last day books nothing', async () => {
     const sold = await sell(pkg.id);
     await owner.query(`UPDATE gift_card SET expires_on = '2026-10-21' WHERE id = $1`, [sold.card.id]);
