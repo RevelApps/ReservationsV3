@@ -599,3 +599,56 @@
     min-width: 0;
   }
 }
+
+/* guestit. one (Alex 19-12-2026, OS-002): the staff shell's brand roles come from vendor/guestit-one. Only here,
+   under .cms-shell: theme-tokens.css is shared with the booking pages, which keep the restaurant's style.
+   Status colours (error, success, warning) stay as they are: coral is a brand accent, never an error.
+   .auth is the staff sign-in (AuthLayout), part of the same app. */
+.cms-shell,
+.auth {
+  --navigation-bg: var(--guestit-graphite);
+  --navigation-hover: var(--g1-overlay);
+  --navigation-selected: var(--g1-selected);
+  --navigation-text: var(--g1-text);
+  --navigation-muted: var(--g1-text-muted);
+  --navigation-border: var(--g1-line);
+  --brand-coral: var(--guestit-coral);
+  --workspace-bg: var(--guestit-linen);
+  --panel-bg: var(--guestit-white);
+  --text-primary: var(--guestit-graphite);
+  --focus-ring: var(--guestit-action);
+  --focus-on-dark: var(--g1-focus);
+  --action-bg: var(--guestit-action);
+  --action-hover: var(--g1-primary-hover);
+  --action-text: var(--g1-on-primary);
+  --signal: var(--action-bg);
+  --signal-press: var(--action-hover);
+  --color-brand-primary: var(--action-bg);
+  --color-brand-primary-hover: var(--action-hover);
+  font-family: var(--guestit-font);
+}
+/* the sign-in page's dark surround (login.css writes #1e1e1b) */
+.auth.auth-login {
+  background: var(--guestit-graphite);
+}
+
+/* the mark: the package's SVG, the module name in Inter 700 beside it (data-guestit-* only exists on that mark) */
+.guestit-brand > [data-guestit-mark] {
+  display: block;
+  height: auto;
+  flex: none;
+}
+.guestit-brand > [data-guestit-module] {
+  font-family: var(--guestit-font);
+  font-weight: 700;
+  font-size: 15px;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.guestit-brand:has(> [data-guestit-mark]) {
+  align-items: center;
+  gap: 12px;
+}
+.cms-shell .cms-topbar .guestit-brand > [data-guestit-module] {
+  color: var(--navigation-text);
+}

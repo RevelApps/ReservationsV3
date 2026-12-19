@@ -1,13 +1,13 @@
 {
-  "name": "Guestit Book",
-  "short_name": "Guestit",
+  "name": "Book · guestit. one",
+  "short_name": "Book",
   "description": "Reservations for your restaurant",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#fafaf8",
-  "theme_color": "#7d7b57",
+  "background_color": "#0E1118",
+  "theme_color": "#0E1118",
   "icons": [
     { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
     { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png" }

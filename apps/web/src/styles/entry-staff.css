@@ -2,6 +2,8 @@
    One file per entry on purpose (register DR-122): imported one by one, the
    sheets both entries use became a shared chunk that the build loaded first,
    so tokens and tablet rules lost to the sheets they are meant to override. */
+/* guestit. one (OS-002): the one brand source, first, so the sheets below can use its variables. */
+@import '../../vendor/guestit-one/guestit-one.css';
 @import './tokens.css';
 @import './base.css';
 @import './auth.css';
