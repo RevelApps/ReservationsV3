@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { type FillProfile, markNotFilled } from './fill.ts';
 import { groupRows, type MappedColumn, parseRows, useAlternatives } from './rows.ts';
 import { readSource } from './source.ts';
 
@@ -100,7 +101,7 @@ describe('DR-189 review: limits of the profile', () => {
     );
     expect(row!.values.tags).toHaveLength(50);
     expect(row!.values.tags).not.toContain('Excellent');
-    expect(row!.issues).toEqual([{ field: 'guest.status', code: 'ignored_value' }]);
+    expect(row!.issues).toEqual([{ field: 'guest.status', code: 'tag_limit' }]);
   });
 
   it('A5: the dietary line keeps room in the notes only when dietary import is on', () => {
@@ -125,5 +126,55 @@ describe('DR-189 review: limits of the profile', () => {
     expect(off.values.notes).toBe(`${'n'.repeat(3990)}\nExtra: x`);
     const on = read(true);
     expect(on.issues).toEqual([{ field: 'guest.noteField', code: 'too_long' }]);
+  });
+});
+
+describe('DR-189 review: never past 50 tags (guest_tags_check)', () => {
+  const tagsOf = (n: number, prefix = 'tag') => Array.from({ length: n }, (_, i) => `${prefix}${i + 1}`);
+
+  it("a file's own list past 50 keeps its first 50, with the notice tag_limit", () => {
+    const [row] = parseRows(
+      csv([
+        ['Name', 'Tags'],
+        ['Hans Hof', tagsOf(55).join(',')],
+      ]),
+      columnsOf([
+        ['Name', 'guest.name'],
+        ['Tags', 'guest.tags'],
+      ]),
+      [],
+      'NL',
+    );
+    expect(row!.values.tags).toEqual(tagsOf(50));
+    expect(row!.issues).toEqual([{ field: 'guest.tags', code: 'tag_limit' }]);
+  });
+
+  it('a fill into an existing profile keeps its tags and the first new ones up to 50; the rest are marked', () => {
+    const rows = parseRows(
+      csv([
+        ['Name', 'Email', 'Tags'],
+        ['Ivo Ivens', 'ivo@example.test', tagsOf(5, 'new').join(',')],
+      ]),
+      columnsOf([
+        ['Name', 'guest.name'],
+        ['Email', 'guest.email'],
+        ['Tags', 'guest.tags'],
+      ]),
+      [],
+      'NL',
+    );
+    const ivo = {
+      name: 'Ivo Ivens',
+      email: 'ivo@example.test',
+      existed: true,
+      lastActivity: null,
+      blocked: false,
+      tags: tagsOf(48),
+    } as unknown as FillProfile;
+    markNotFilled(rows, groupRows(rows, 3), () => ({ kind: 'existing', profile: ivo }), {
+      dietary: false,
+      instantOf: () => 0,
+    });
+    expect(rows[0]!.issues).toEqual([{ field: 'guest.tags', code: 'not_filled' }]);
   });
 });

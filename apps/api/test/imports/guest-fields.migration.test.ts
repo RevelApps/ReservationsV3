@@ -11,7 +11,8 @@ import { getJob, requestAnalysis, requestDryRun, runAnalysis, runDryRun, saveMap
 
 // DR-189: migrations 20270104100000_import_row_notices (part 1),
 // 20270104110000_guest_country_birthday (part 2),
-// 20270104120000_import_fill_notice and 20270104130000_import_computed_notice,
+// 20270104120000_import_fill_notice and 20270104130000_import_computed_notice (20270104140000_import_tag_limit_notice,
+// a later review fix, steps down first with the newer ones),
 // MIGRATION-STANDARD.md:
 //   - their checks hold: an ISO country, a whole birthday on a day the month
 //     has (29 February allowed), the six import notices;
@@ -129,7 +130,7 @@ describe('DR-189 migrations: guest country and birthday, import notices', () => 
       );
     }
     const check = await issuesCheck();
-    for (const code of ['shared_value', 'ignored_value', 'too_long', 'not_filled', 'computed_value']) {
+    for (const code of ['shared_value', 'ignored_value', 'too_long', 'not_filled', 'computed_value', 'tag_limit']) {
       expect(check).toContain(code);
     }
   });

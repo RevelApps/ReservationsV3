@@ -902,7 +902,9 @@ Migration `20270104120000_import_fill_notice` adds `not_filled`: a value of
 the file that does not reach the guest because the profile already has
 another one (fill only where empty). Migration
 `20270104130000_import_computed_notice` adds `computed_value`: a tag the
-source computes itself (Zenchef's visit frequency), left out.
+source computes itself (Zenchef's visit frequency), left out. Migration
+`20270104140000_import_tag_limit_notice` adds `tag_limit`: tags past the 50
+a guest holds (`guest_tags_check`); the first 50 are kept.
 
 ### Migration entities (AI Migration Engine, `../ai/AI-MIGRATION-ARCHITECTURE.md`)
 

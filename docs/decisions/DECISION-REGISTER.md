@@ -276,7 +276,14 @@ left out gets the notice `not_filled`. One source customer stays one profile.
 is left out with the notice `ignored_value`. The dry run and the commit agree.
 
 (A4) The rating tag never takes a guest past 50 tags (`guest_tags_check`). It
-is left out with the notice `ignored_value` for `status`.
+is left out with the notice `tag_limit` for `status`.
+
+(A4b) The same limit applies to the file's own tags and to a fill (lead,
+2026-12-19). A row's own tags count once each, and past 50 the first 50 are
+kept with the notice `tag_limit` (migration
+`20270104140000_import_tag_limit_notice`). A fill into an existing profile
+keeps the profile's tags plus the file's first new ones up to 50. The dry run
+marks the rest `not_filled` and the commit stores exactly that.
 
 (A5) Room for the dietary line in a new profile's notes is kept only when the
 dietary import is on.

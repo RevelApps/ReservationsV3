@@ -1,6 +1,6 @@
 import type { RowIssue, RowIssueCode, TargetField } from '@guestit/contracts';
 import { blockingIssues, pickLocale } from '@guestit/contracts';
-import { DIETARY_LABEL, type ParsedRow, type RowValues } from './rows.ts';
+import { DIETARY_LABEL, GUEST_TAG_LIMIT, type ParsedRow, type RowValues } from './rows.ts';
 
 /**
  * DR-189: values of the file that will not reach the guest. Pure.
@@ -284,10 +284,14 @@ export function markNotFilled(
       if (fills && (has === null || has === '')) profile[key] = value;
       else fieldsOf(row, key).forEach((f) => left.add(f));
     }
-    // Tags are combined on a fill; a merge takes none from the file.
+    // Tags are combined on a fill, up to the limit (review 2026-12-19: the commit keeps the profile's tags,
+    // then the file's first ones; the rest do not reach the guest); a merge takes none from the file.
     const newTags = row.values.tags.filter((tag) => !profile.tags.includes(tag));
-    if (fills) profile.tags.push(...newTags);
-    else if (newTags.length > 0) left.add('guest.tags');
+    if (fills) {
+      const room = Math.max(0, GUEST_TAG_LIMIT - profile.tags.length);
+      profile.tags.push(...newTags.slice(0, room));
+      if (newTags.length > room) left.add('guest.tags');
+    } else if (newTags.length > 0) left.add('guest.tags');
     // A fill never blocks a guest: a row's block reaches only the profile its own row creates.
     if (row.values.blocked === true && !profile.blocked) left.add('guest.blocked');
     // The dietary line is added to the notes on a fill (after the notes are filled); a merge adds none.

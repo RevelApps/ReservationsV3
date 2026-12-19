@@ -82,7 +82,14 @@ ReservationRow  { externalId, guestRef, date, time, partySize, status,
     value-mapped onto `excellent|very_good|issue|none` and becomes the staff-only
     guest tag `Excellent`, `Very good` or `Issue`; `none` adds no tag. A
     row that already has 50 tags (the profile's limit) gets no rating tag and
-    the notice `ignored_value` for `status`. Guest
+    the notice `tag_limit` for `status`.
+  - Tags (review 2026-12-19): a guest holds at most 50 tags
+    (`guest_tags_check`). A row's own tags count once each; past 50 the first
+    50 are kept and the row gets the notice `tag_limit` (migration
+    `20270104140000_import_tag_limit_notice`). A fill into an existing
+    profile (or a later row of a new one) keeps the profile's tags and adds
+    the file's first new ones up to 50; the dry run marks the rest
+    `not_filled` for `tags`, and the commit stores exactly that. Guest
     tags are never sent to the guest. Known values, as for the salutation:
     Excellent, Very good, Issue, Normal (→ `none`) and their Dutch words. A
     column whose name points at a person (such as "Guest Status") never sends

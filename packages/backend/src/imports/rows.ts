@@ -184,7 +184,7 @@ export function entitiesOf(columns: readonly MappedColumn[]): { guest: boolean; 
 }
 
 /** The most tags a guest profile holds (`guest_tags_check`; `Tags` in the guest contract). */
-const GUEST_TAG_LIMIT = 50;
+export const GUEST_TAG_LIMIT = 50;
 
 export function parseRows(
   document: SourceDocument,
@@ -369,10 +369,17 @@ export function parseRows(
     // DR-189: the parts are kept too, when they fit their columns (FEAT-023 limits).
     if (firstName && firstName.length <= NAME_PART_MAX.firstName) values.firstName = firstName;
     if (lastName && lastName.length <= NAME_PART_MAX.lastName) values.lastName = lastName;
+    // DR-189 (review 2026-12-19): a profile holds at most GUEST_TAG_LIMIT tags (guest_tags_check). The file's
+    // own tags count once each; past the limit the first are kept and the row gets the notice tag_limit.
+    values.tags = [...new Set(values.tags)];
+    if (values.tags.length > GUEST_TAG_LIMIT) {
+      values.tags = values.tags.slice(0, GUEST_TAG_LIMIT);
+      issues.push({ field: 'guest.tags', code: 'tag_limit' });
+    }
     if (ratingTag && !values.tags.includes(ratingTag)) {
-      // DR-189 (review 2026-12-19, A4): never past the profile's tag limit (guest_tags_check); left out, with a notice.
+      // DR-189 (review 2026-12-19, A4): the rating tag never takes the guest past the limit either.
       if (values.tags.length < GUEST_TAG_LIMIT) values.tags = [...values.tags, ratingTag];
-      else issues.push({ field: 'guest.status', code: 'ignored_value' });
+      else issues.push({ field: 'guest.status', code: 'tag_limit' });
     }
     // DR-189 (part 2): the address columns form the invoice details, whole or not at all.
     if (Object.keys(address).length > 0) {

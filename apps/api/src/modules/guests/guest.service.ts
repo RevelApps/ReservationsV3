@@ -19,7 +19,7 @@ import {
   normaliseInvoiceDetails,
   type GuestInvoiceDetailsRequest,
 } from '@guestit/contracts';
-import { anonymiseGuest } from '@guestit/backend';
+import { anonymiseGuest, GUEST_TAG_LIMIT } from '@guestit/backend';
 import { sql, type Transaction } from 'kysely';
 import { ApiError } from '../../common/api-error';
 import { Clock } from '../../common/clock';
@@ -481,7 +481,9 @@ export class GuestService extends ScopedRepository {
       notes = notes ? `${notes}\n${fields.dietaryLine}` : fields.dietaryLine;
     }
     if (notes !== current.notes) set.notes = notes;
-    const tags = [...new Set([...current.tags, ...wanted.tags])];
+    // DR-189 (review 2026-12-19): the profile's tags first, then the file's, up to the limit (guest_tags_check);
+    // the dry run marks the rest not_filled.
+    const tags = [...new Set([...current.tags, ...wanted.tags])].slice(0, GUEST_TAG_LIMIT);
     if (tags.length !== current.tags.length) set.tags = tags;
     const keys = Object.keys(set) as (keyof typeof set)[];
     if (keys.length === 0) return null;

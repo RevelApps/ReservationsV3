@@ -427,6 +427,8 @@ export const RowIssueCode = z.enum([
   'not_filled',
   // DR-189: a value the source computes itself (Zenchef's visit-frequency tags); left out.
   'computed_value',
+  // DR-189 (review 2026-12-19): tags past the 50 a guest holds; the first 50 are kept.
+  'tag_limit',
 ]);
 export type RowIssueCode = z.infer<typeof RowIssueCode>;
 
@@ -440,6 +442,7 @@ export const NOTICE_ROW_ISSUES: readonly RowIssueCode[] = [
   'too_long',
   'not_filled',
   'computed_value',
+  'tag_limit',
 ];
 /** The issues that keep a row from being imported (every issue but a notice). */
 export const blockingIssues = <T extends { code: RowIssueCode }>(issues: readonly T[]): T[] =>
