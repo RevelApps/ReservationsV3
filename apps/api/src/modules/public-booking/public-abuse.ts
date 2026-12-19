@@ -182,8 +182,9 @@ export class TurnstileCaptcha extends CaptchaVerifier {
         this.logger.log(`turnstile token not accepted (${codes || 'no error code'})`);
         return false;
       }
+      // A success without a hostname is refused too: the token's hostname must be one allowed (DR-77).
       const hostname = answer.data.hostname?.toLowerCase() ?? '';
-      if (!this.allowed.has(hostname)) {
+      if (hostname === '' || !this.allowed.has(hostname)) {
         this.logger.warn('turnstile token solved on a hostname that is not allowed; captcha refused');
         return false;
       }
@@ -238,7 +239,9 @@ export function turnstileHostnames(env: NodeJS.ProcessEnv): string[] {
   const derived = [env.PUBLIC_BOOKING_BASE_URL, env.APP_BASE_URL].flatMap((url) => {
     if (!url?.trim()) return [];
     try {
-      return [new URL(url.trim()).hostname.toLowerCase()];
+      // A URL without a host (file:///book) adds nothing: an empty hostname is never allowed.
+      const host = new URL(url.trim()).hostname.toLowerCase();
+      return host ? [host] : [];
     } catch {
       return [];
     }
@@ -265,6 +268,8 @@ export function captchaFromEnv(env: NodeJS.ProcessEnv = process.env, fetchFn?: t
   if (secret === '') throw new Error('CAPTCHA_PROVIDER=turnstile needs TURNSTILE_SECRET_KEY');
   const siteKey = env.TURNSTILE_SITE_KEY?.trim() ?? '';
   if (siteKey === '') throw new Error('CAPTCHA_PROVIDER=turnstile needs TURNSTILE_SITE_KEY');
+  // The site key goes to every page; the same value in both means the secret was pasted there (DR-77).
+  if (siteKey === secret) throw new Error('TURNSTILE_SITE_KEY must differ from TURNSTILE_SECRET_KEY');
   if (env.NODE_ENV === 'production') {
     // The message names the variable, never its value.
     for (const [name, value] of [

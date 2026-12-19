@@ -110,6 +110,35 @@ describe('CAPTCHA_PROVIDER=turnstile at start', () => {
     }
   });
 
+  it('refuses to start when the site key is the secret key, naming the variables and never the value', () => {
+    // A secret pasted as the site key would go to every booking and sign-up page (review round 2).
+    for (const key of [SECRET, ' test-secret ']) {
+      let message = 'started';
+      try {
+        captchaFromEnv({ ...turnstileEnv, TURNSTILE_SITE_KEY: key });
+      } catch (error) {
+        message = (error as Error).message;
+      }
+      expect(message).toBe('TURNSTILE_SITE_KEY must differ from TURNSTILE_SECRET_KEY');
+      expect(message).not.toContain(SECRET);
+    }
+  });
+
+  it('a base address without a host adds no hostname, and a success without one is refused', async () => {
+    // Review round 2: `file:///book` has the empty hostname, which must never be allowed.
+    expect(turnstileHostnames({ PUBLIC_BOOKING_BASE_URL: 'file:///book' })).toEqual([]);
+    expect(
+      turnstileHostnames({ PUBLIC_BOOKING_BASE_URL: 'file:///book', APP_BASE_URL: 'https://staff.example.test' }),
+    ).toEqual(['staff.example.test']);
+    const fetchFn = vi.fn<typeof fetch>(() =>
+      Promise.resolve(new Response(JSON.stringify({ success: true }), { status: 200 })),
+    );
+    const { verifier } = captchaFromEnv({ ...turnstileEnv, PUBLIC_BOOKING_BASE_URL: 'file:///book' }, fetchFn);
+    expect(await verifier.verify(TOKEN, null)).toBe(false);
+    // Also when an empty name reaches the verifier some other way.
+    expect(await new TurnstileCaptcha(SECRET, ['', 'book.example.test'], fetchFn).verify(TOKEN)).toBe(false);
+  });
+
   it('refuses to start without the site key', () => {
     expect(() => captchaFromEnv({ ...turnstileEnv, TURNSTILE_SITE_KEY: '' })).toThrow(
       'CAPTCHA_PROVIDER=turnstile needs TURNSTILE_SITE_KEY',
