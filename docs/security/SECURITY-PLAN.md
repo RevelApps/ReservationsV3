@@ -42,7 +42,9 @@ See `AUTHORIZATION-MATRIX.md`: capability-based, server-side, scope per role,
   web image and by the preview server the end-to-end tests run against):
   `Content-Security-Policy` (`default-src 'self'`, no inline scripts or
   styles, no `eval`, `connect-src 'self'` — browser error reports go through
-  the api's relay), `Strict-Transport-Security`, `X-Content-Type-Options`,
+  the api's relay; `script-src` and `frame-src` also allow
+  `https://challenges.cloudflare.com` for the Cloudflare Turnstile captcha,
+  register DR-77 a, in all three header files), `Strict-Transport-Security`, `X-Content-Type-Options`,
   `Referrer-Policy`, `Permissions-Policy`, `Cross-Origin-Opener-Policy`,
   `X-Frame-Options: DENY` and `frame-ancestors 'none'`: no page — staff app
   or booking page — may be framed by another site (register DR-108).

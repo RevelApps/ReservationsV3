@@ -1,6 +1,7 @@
-import { ExperienceOffer } from '@guestit/contracts';
+import { CAPTCHA_HEADER, ExperienceOffer } from '@guestit/contracts';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { TurnstileApi } from '../../lib/captcha/Turnstile';
 import { error, fakeApi, ok } from '../../test/harness';
 import {
   booked,
@@ -97,6 +98,54 @@ beforeEach(() => {
 });
 
 describe('the Booking Experience card', () => {
+  it('with Turnstile, a token spent on a gone alternative is never sent again (DR-77 a)', async () => {
+    // The fake server consumes each token once, like Cloudflare; the alternative is gone (409).
+    const spent = new Set<string>();
+    let first = true;
+    const calls = api({
+      [`GET ${BOOK}`]: () =>
+        ok(publicLocation({ bookingExperiences: true, captcha: { provider: 'turnstile', siteKey: 'test-site-key' } })),
+      [HOLDS]: (body) => {
+        const token = calls.calls.at(-1)!.headers[CAPTCHA_HEADER];
+        if (first || !token || spent.has(token)) {
+          first = false;
+          return error(403, 'CAPTCHA_REQUIRED');
+        }
+        spent.add(token);
+        if ((body as { experienceId?: string }).experienceId) return error(409, 'CAPACITY_CHANGED');
+        return { status: 201, body: hold('19:00', 2) };
+      },
+    });
+    let solved = 0;
+    const render = vi.fn<TurnstileApi['render']>((_box, options) => {
+      solved += 1;
+      options.callback(`turnstile-token-${solved}`);
+      return `widget-${solved}`;
+    });
+    window.turnstile = { render, remove: vi.fn() };
+    try {
+      renderPublic(`/book/${SLUG}`);
+      await chooseSeven();
+      const card = await screen.findByRole('group', { name: 'Kom iets eerder' });
+      fireEvent.click(within(card).getByRole('button', { name: /17:30 – Inclusief/ }));
+      fireEvent.click(within(card).getByRole('button', { name: 'Verder' }));
+      expect(await screen.findByRole('heading', { name: 'Je gegevens', level: 1 })).toBeVisible();
+      // One solve for the challenge, one more after the alternative spent it; never a loop.
+      expect(render).toHaveBeenCalledTimes(2);
+      const sent = calls.calls.filter((c) => c.key === HOLDS).map((c) => c.headers[CAPTCHA_HEADER]);
+      const tokens = sent.filter((token) => token !== undefined);
+      expect(new Set(tokens).size).toBe(tokens.length);
+      expect(calls.calls.filter((c) => c.key === HOLDS).at(-1)!.body).toEqual({
+        date: TODAY,
+        time: '19:00',
+        occurrence: null,
+        partySize: 2,
+      });
+    } finally {
+      delete window.turnstile;
+    }
+  });
+
   it('appears below the times with the guest’s own time pre-selected, a labelled group (P4; acceptance 2, 19)', async () => {
     const calls = api();
     renderPublic(`/book/${SLUG}`);

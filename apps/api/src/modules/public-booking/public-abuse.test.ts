@@ -1,22 +1,50 @@
+import { Logger } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
 import { TEST_CAPTCHA_TOKEN } from '@guestit/contracts';
-import { describe, expect, it } from 'vitest';
-import { captchaProviderFromEnv, captchaVerifierFor, TestDoubleCaptcha, UnconfiguredCaptcha } from './public-abuse';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+  CAPTCHA_PROVIDERS,
+  CAPTCHA_SETTINGS,
+  captchaFromEnv,
+  CaptchaVerifier,
+  captchaProviderFromEnv,
+  TestDoubleCaptcha,
+  TURNSTILE_SITEVERIFY_URL,
+  TurnstileCaptcha,
+  turnstileHostnames,
+  UnconfiguredCaptcha,
+} from './public-abuse';
 
 // Block B37 (register DR-77): the captcha provider comes from CAPTCHA_PROVIDER;
-// the test double never runs in production.
+// the test double never runs in production. DR-67 a, DR-77 a: Cloudflare
+// Turnstile is the provider for now. Cloudflare is never called here: every
+// siteverify answer comes from a fake fetch. The keys are obvious fakes.
+
+const SECRET = 'test-secret';
+const SITE_KEY = 'test-site-key';
+const TOKEN = 'turnstile-token-from-the-widget';
+const turnstileEnv = {
+  CAPTCHA_PROVIDER: 'turnstile',
+  TURNSTILE_SECRET_KEY: SECRET,
+  TURNSTILE_SITE_KEY: SITE_KEY,
+  PUBLIC_BOOKING_BASE_URL: 'https://book.example.test',
+  APP_BASE_URL: 'https://staff.example.test',
+};
 
 describe('CAPTCHA_PROVIDER', () => {
-  it('unset or "unconfigured" is the production default, which verifies nothing', async () => {
+  it('unset or "unconfigured" is the default, which verifies nothing', async () => {
     expect(captchaProviderFromEnv({})).toBe('unconfigured');
     expect(captchaProviderFromEnv({ CAPTCHA_PROVIDER: ' unconfigured ' })).toBe('unconfigured');
-    const verifier = captchaVerifierFor('unconfigured');
+    const { settings, verifier } = captchaFromEnv({});
+    expect(settings).toEqual({ provider: 'unconfigured' });
     expect(verifier).toBeInstanceOf(UnconfiguredCaptcha);
     expect(await verifier.verify(TEST_CAPTCHA_TOKEN, null)).toBe(false);
   });
 
   it('"test" binds the test double outside production: exactly the agreed answer verifies', async () => {
     expect(captchaProviderFromEnv({ CAPTCHA_PROVIDER: 'test', NODE_ENV: 'development' })).toBe('test');
-    const verifier = captchaVerifierFor('test');
+    const { settings, verifier } = captchaFromEnv({ CAPTCHA_PROVIDER: 'test', NODE_ENV: 'development' });
+    expect(settings).toEqual({ provider: 'test' });
     expect(verifier).toBeInstanceOf(TestDoubleCaptcha);
     expect(await verifier.verify(TEST_CAPTCHA_TOKEN, null)).toBe(true);
     expect(await verifier.verify('something-else', null)).toBe(false);
@@ -28,5 +56,163 @@ describe('CAPTCHA_PROVIDER', () => {
       /not allowed in production/,
     );
     expect(() => captchaProviderFromEnv({ CAPTCHA_PROVIDER: 'recaptcha' })).toThrow(/unknown provider/);
+  });
+});
+
+describe('the api starts without any Turnstile setting (trial environment)', () => {
+  const TURNSTILE_VARS = ['TURNSTILE_SECRET_KEY', 'TURNSTILE_SITE_KEY', 'TURNSTILE_ALLOWED_HOSTNAMES'];
+  const start = async (provider: string | undefined) => {
+    vi.stubEnv('CAPTCHA_PROVIDER', provider);
+    for (const name of TURNSTILE_VARS) vi.stubEnv(name, undefined);
+    const module = await Test.createTestingModule({ providers: CAPTCHA_PROVIDERS }).compile();
+    return { settings: module.get(CAPTCHA_SETTINGS), verifier: module.get(CaptchaVerifier) };
+  };
+  afterEach(() => vi.unstubAllEnvs());
+
+  it('CAPTCHA_PROVIDER unset: starts with the unconfigured provider, which verifies nothing (as before)', async () => {
+    const { settings, verifier } = await start(undefined);
+    expect(settings).toEqual({ provider: 'unconfigured' });
+    expect(verifier).toBeInstanceOf(UnconfiguredCaptcha);
+    expect(await verifier.verify(TEST_CAPTCHA_TOKEN, '203.0.113.7')).toBe(false);
+  });
+
+  it('CAPTCHA_PROVIDER=test: starts with the test double (as before)', async () => {
+    vi.stubEnv('NODE_ENV', 'development');
+    const { settings, verifier } = await start('test');
+    expect(settings).toEqual({ provider: 'test' });
+    expect(verifier).toBeInstanceOf(TestDoubleCaptcha);
+    expect(await verifier.verify(TEST_CAPTCHA_TOKEN, null)).toBe(true);
+  });
+
+  it('only CAPTCHA_PROVIDER=turnstile needs the keys: then the start fails', async () => {
+    await expect(start('turnstile')).rejects.toThrow('CAPTCHA_PROVIDER=turnstile needs TURNSTILE_SECRET_KEY');
+  });
+});
+
+describe('CAPTCHA_PROVIDER=turnstile at start', () => {
+  it('binds Turnstile and exposes only the site key to the pages', () => {
+    const { settings, verifier } = captchaFromEnv({ ...turnstileEnv, NODE_ENV: 'production' });
+    expect(settings).toEqual({ provider: 'turnstile', siteKey: SITE_KEY });
+    expect(verifier).toBeInstanceOf(TurnstileCaptcha);
+    expect(JSON.stringify(settings)).not.toContain(SECRET);
+    expect(JSON.stringify(verifier)).not.toContain(SECRET);
+  });
+
+  it('refuses to start without the secret key, and does not echo any key', () => {
+    for (const secret of [undefined, '', '   ']) {
+      const start = () => captchaFromEnv({ ...turnstileEnv, TURNSTILE_SECRET_KEY: secret });
+      expect(start).toThrow('CAPTCHA_PROVIDER=turnstile needs TURNSTILE_SECRET_KEY');
+    }
+    try {
+      captchaFromEnv({ ...turnstileEnv, TURNSTILE_SECRET_KEY: '' });
+    } catch (error) {
+      expect((error as Error).message).not.toContain(SITE_KEY);
+    }
+  });
+
+  it('refuses to start without the site key', () => {
+    expect(() => captchaFromEnv({ ...turnstileEnv, TURNSTILE_SITE_KEY: '' })).toThrow(
+      'CAPTCHA_PROVIDER=turnstile needs TURNSTILE_SITE_KEY',
+    );
+  });
+
+  it('refuses to start without any allowed hostname', () => {
+    expect(() => captchaFromEnv({ ...turnstileEnv, PUBLIC_BOOKING_BASE_URL: '', APP_BASE_URL: undefined })).toThrow(
+      /TURNSTILE_ALLOWED_HOSTNAMES/,
+    );
+  });
+
+  it('derives the hostnames from the booking and staff addresses, or takes the listed ones', () => {
+    expect(turnstileHostnames(turnstileEnv)).toEqual(['book.example.test', 'staff.example.test']);
+    expect(
+      turnstileHostnames({ ...turnstileEnv, TURNSTILE_ALLOWED_HOSTNAMES: ' Book.Example.test, other.example.test ,' }),
+    ).toEqual(['book.example.test', 'other.example.test']);
+    expect(() => turnstileHostnames({ TURNSTILE_ALLOWED_HOSTNAMES: 'https://book.example.test' })).toThrow(
+      /not a hostname/,
+    );
+    expect(() => turnstileHostnames({ TURNSTILE_ALLOWED_HOSTNAMES: 'book.example.test:443' })).toThrow(
+      /not a hostname/,
+    );
+  });
+});
+
+describe('TurnstileCaptcha (siteverify mocked)', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  const answer = (body: unknown, status = 200) =>
+    vi.fn<typeof fetch>(() => Promise.resolve(new Response(JSON.stringify(body), { status })));
+  const captcha = (fetchFn: typeof fetch, timeoutMs?: number) =>
+    new TurnstileCaptcha(SECRET, ['book.example.test', 'staff.example.test'], fetchFn, timeoutMs);
+  const logged = () => {
+    const spies = (['log', 'warn', 'error', 'debug', 'verbose'] as const).map((level) =>
+      vi.spyOn(Logger.prototype, level).mockImplementation(() => undefined),
+    );
+    return () => JSON.stringify(spies.flatMap((spy) => spy.mock.calls));
+  };
+
+  it('accepts a successful answer for an allowed hostname, sending secret, token and client address', async () => {
+    const fetchFn = answer({ success: true, hostname: 'book.example.test', 'error-codes': [] });
+    expect(await captcha(fetchFn).verify(TOKEN, '203.0.113.7')).toBe(true);
+    expect(fetchFn).toHaveBeenCalledTimes(1);
+    const [url, init] = fetchFn.mock.calls[0]!;
+    expect(url).toBe(TURNSTILE_SITEVERIFY_URL);
+    expect(init?.method).toBe('POST');
+    expect(init?.signal).toBeInstanceOf(AbortSignal);
+    const form = init?.body as URLSearchParams;
+    expect(form.get('secret')).toBe(SECRET);
+    expect(form.get('response')).toBe(TOKEN);
+    expect(form.get('remoteip')).toBe('203.0.113.7');
+  });
+
+  it('leaves out the client address when it is unknown; hostnames compare case-insensitively', async () => {
+    const fetchFn = answer({ success: true, hostname: 'Staff.Example.TEST' });
+    expect(await captcha(fetchFn).verify(TOKEN, null)).toBe(true);
+    expect((fetchFn.mock.calls[0]![1]?.body as URLSearchParams).has('remoteip')).toBe(false);
+  });
+
+  it('refuses a token Cloudflare does not accept, and logs neither the secret nor the token', async () => {
+    const logs = logged();
+    const fetchFn = answer({ success: false, 'error-codes': ['invalid-input-response'] });
+    expect(await captcha(fetchFn).verify(TOKEN, '203.0.113.7')).toBe(false);
+    expect(logs()).toContain('invalid-input-response');
+    expect(logs()).not.toContain(SECRET);
+    expect(logs()).not.toContain(TOKEN);
+  });
+
+  it('refuses a token solved on a hostname that is not allowed (or none)', async () => {
+    expect(await captcha(answer({ success: true, hostname: 'evil.example.test' })).verify(TOKEN, null)).toBe(false);
+    expect(await captcha(answer({ success: true })).verify(TOKEN, null)).toBe(false);
+  });
+
+  it('refuses when Cloudflare answers an error status or an unexpected body', async () => {
+    expect(await captcha(answer({ success: true, hostname: 'book.example.test' }, 500)).verify(TOKEN, null)).toBe(
+      false,
+    );
+    expect(await captcha(answer({ hostname: 'book.example.test' })).verify(TOKEN, null)).toBe(false);
+    const notJson = vi.fn<typeof fetch>(() => Promise.resolve(new Response('<html>', { status: 200 })));
+    expect(await captcha(notJson).verify(TOKEN, null)).toBe(false);
+  });
+
+  it('refuses when Cloudflare cannot be reached', async () => {
+    const logs = logged();
+    const down = vi.fn<typeof fetch>(() => Promise.reject(new TypeError('fetch failed')));
+    expect(await captcha(down).verify(TOKEN, null)).toBe(false);
+    expect(logs()).toContain('unreachable');
+    expect(logs()).not.toContain(SECRET);
+  });
+
+  it('gives up after the timeout and refuses (fail closed)', async () => {
+    const logs = logged();
+    const hangs = vi.fn<typeof fetch>(
+      (_url, init) =>
+        new Promise<Response>((_resolve, reject) => {
+          init?.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')));
+        }),
+    );
+    const started = Date.now();
+    expect(await captcha(hangs, 50).verify(TOKEN, null)).toBe(false);
+    expect(Date.now() - started).toBeLessThan(2000);
+    expect(hangs.mock.calls[0]![1]?.signal?.aborted).toBe(true);
+    expect(logs()).toContain('timed out');
   });
 });

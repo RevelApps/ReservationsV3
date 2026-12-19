@@ -1,6 +1,7 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { error, fakeApi, LOC_A, location, me, ok, ORG, renderApp, session } from '../../test/harness';
+import type { TurnstileApi } from '../../lib/captcha/Turnstile';
 import { permissionsAt } from '../../lib/session/permissions';
 import { daysLeft, reasonOk, trialNotice } from './model';
 
@@ -21,8 +22,11 @@ afterEach(() => {
   window.history.replaceState(null, '', '/');
 });
 
-const settings = (provider: 'unconfigured' | 'test' = 'unconfigured') =>
-  ok({ captcha: { provider }, countries: ['NL', 'BE', 'DE', 'GB', 'FR'] });
+const settings = (provider: 'unconfigured' | 'test' | 'turnstile' = 'unconfigured') =>
+  ok({
+    captcha: provider === 'turnstile' ? { provider, siteKey: 'test-site-key' } : { provider },
+    countries: ['NL', 'BE', 'DE', 'GB', 'FR'],
+  });
 
 function fillForm() {
   fireEvent.change(screen.getByLabelText('Naam van het restaurant'), { target: { value: ' Café Zonnig ' } });
@@ -99,6 +103,48 @@ describe('the sign-up form (ONB-001)', () => {
     const [first, second] = api.calls.filter((c) => c.key === 'POST /onboarding/registrations');
     expect(first!.headers['X-Captcha-Token']).toBeUndefined();
     expect(second!.headers['X-Captcha-Token']).toBeTruthy();
+  });
+
+  it('with Turnstile (DR-77 a): the widget appears only after a refusal; each refusal gets a fresh widget', async () => {
+    const solved: Array<(token: string) => void> = [];
+    const render = vi.fn<TurnstileApi['render']>((_box, options) => {
+      solved.push(options.callback);
+      return `widget-${solved.length}`;
+    });
+    const remove = vi.fn();
+    window.turnstile = { render, remove };
+    try {
+      let calls = 0;
+      const api = fakeApi({
+        'GET /me': () => error(401, 'UNAUTHENTICATED'),
+        'GET /onboarding/settings': () => settings('turnstile'),
+        'POST /onboarding/registrations': () => {
+          calls += 1;
+          return calls < 3 ? error(403, 'CAPTCHA_REQUIRED') : { status: 202, body: { status: 'accepted' } };
+        },
+      });
+      renderApp('/signup');
+      await screen.findByLabelText('Naam van het restaurant');
+      expect(render).not.toHaveBeenCalled();
+      fillForm();
+      fireEvent.click(screen.getByRole('button', { name: 'Registreren' }));
+      await waitFor(() => expect(render).toHaveBeenCalledTimes(1));
+      expect(render.mock.calls[0]![1]).toMatchObject({ sitekey: 'test-site-key' });
+      act(() => solved[0]!('turnstile-token-1'));
+      // Refused again: the used token is dropped with its widget and a new one is shown.
+      await waitFor(() => expect(render).toHaveBeenCalledTimes(2));
+      expect(remove).toHaveBeenCalledWith('widget-1');
+      act(() => solved[1]!('turnstile-token-2'));
+      expect(await screen.findByText(/Kijk in je inbox/)).toBeInTheDocument();
+      const tries = api.calls.filter((c) => c.key === 'POST /onboarding/registrations');
+      expect(tries.map((c) => c.headers['X-Captcha-Token'])).toEqual([
+        undefined,
+        'turnstile-token-1',
+        'turnstile-token-2',
+      ]);
+    } finally {
+      delete window.turnstile;
+    }
   });
 });
 

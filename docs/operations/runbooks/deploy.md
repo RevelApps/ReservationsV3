@@ -34,6 +34,43 @@ staging and was approved (block B26 acceptance 8: the same images).
 4. Watch the alerts (`../ALERTS.md`) for 30 minutes: `api-server-errors`,
    `error-reports`, `jobs-stuck`.
 
+## Captcha keys (Cloudflare Turnstile) — for Slobodan, server admin
+
+The public booking pages and `/signup` show a captcha only when the abuse
+signals fire (decision B10). The provider is Cloudflare Turnstile (register
+DR-67 a, DR-77 a), widget "Guestit Book" (mode Managed), set up in Cloudflare
+for `reserveer.guestit.nl` and `book.guestit.nl`.
+
+Ask Alex for the Turnstile keys (TURNSTILE_SITE_KEY, TURNSTILE_SECRET_KEY); server environment only, never in the repo, a chat or logs.
+
+1. In the **api** environment (not the web image, not the repository) set:
+   - `CAPTCHA_PROVIDER=turnstile`
+   - `TURNSTILE_SITE_KEY=<site key from Alex>` (public; the api hands it to the pages)
+   - `TURNSTILE_SECRET_KEY=<secret key from Alex>` (secret store only)
+   - optional `TURNSTILE_ALLOWED_HOSTNAMES=reserveer.guestit.nl,book.guestit.nl`
+     (comma-separated, no `https://`, no port). Unset = the hosts of
+     `PUBLIC_BOOKING_BASE_URL` and `APP_BASE_URL`. A token solved on any other
+     hostname is refused, so every hostname here must also be on the widget in
+     Cloudflare — including the staff host if `/signup` is to work.
+2. Restart the api. With `turnstile` and a missing key or no hostname the api
+   **does not start** (one `fatal` log line naming the missing variable, never
+   a key value). Never use Cloudflare's public test keys outside local
+   development.
+3. The web image needs no setting: its Content-Security-Policy already allows
+   `https://challenges.cloudflare.com` as `script-src` and `frame-src`
+   (`apps/web/security-headers.conf`, `embed-headers.conf`,
+   `staff-headers.conf`). A reverse proxy in front of it must not replace these
+   headers.
+4. Check: `GET /api/onboarding/settings` answers
+   `"captcha":{"provider":"turnstile","siteKey":"…"}` and never the secret.
+   The widget appears only after many bookings or sign-ups from one address
+   (403 `CAPTCHA_REQUIRED`).
+5. If Cloudflare is unreachable or slow (4 seconds), a challenged request is
+   refused (fails closed); ordinary bookings are not affected. Log lines
+   `turnstile siteverify …` show the reason. To switch the captcha off, unset
+   `CAPTCHA_PROVIDER` and restart: challenged guests are then referred to the
+   restaurant.
+
 ## Check
 `GET /health` on every api instance shows the released SHA; the worker logs
 `job completed` lines again; no alert fires.

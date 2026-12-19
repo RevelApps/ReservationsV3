@@ -48,16 +48,27 @@ export type PublicBookingState = z.infer<typeof PublicBookingState>;
 
 /**
  * The captcha the page shows when the server answers 403 CAPTCHA_REQUIRED
- * (decision B10; register DR-67 a, DR-77). No provider is chosen yet:
+ * (decision B10; register DR-67 a, DR-77 a): `turnstile` = Cloudflare
+ * Turnstile, the provider for now (free; an EU service may follow);
  * `unconfigured` means a challenge cannot be solved online (the page refers the
  * guest to the restaurant); `test` is the test double of the end-to-end tests
- * and local development, never allowed in production. The chosen provider adds
- * its own value and public site key here.
+ * and local development, never allowed in production.
  */
-export const CaptchaProvider = z.enum(['unconfigured', 'test']);
+export const CaptchaProvider = z.enum(['unconfigured', 'test', 'turnstile']);
 /** The answer the `test` provider's challenge produces and its verifier accepts. */
 export const TEST_CAPTCHA_TOKEN = 'captcha-test-pass';
 export type CaptchaProvider = z.infer<typeof CaptchaProvider>;
+
+/**
+ * What a page needs to show the captcha: the provider and, for `turnstile`,
+ * the public site key of the widget (TURNSTILE_SITE_KEY on the api). The
+ * secret key never leaves the api.
+ */
+export const CaptchaSettings = z.object({
+  provider: CaptchaProvider,
+  siteKey: z.string().min(1).optional(),
+});
+export type CaptchaSettings = z.infer<typeof CaptchaSettings>;
 
 export const PublicLocation = z.object({
   name: z.string(),
@@ -159,8 +170,8 @@ export const PublicLocation = z.object({
   google: z.enum(['open', 'paused']),
   /** Block B37: open or closed for online booking (see PublicBookingState). */
   publicBooking: PublicBookingState,
-  /** Block B37: the captcha the page shows when one is asked (see CaptchaProvider). */
-  captcha: z.object({ provider: CaptchaProvider }),
+  /** Block B37: the captcha the page shows when one is asked (see CaptchaSettings; DR-77 a: Turnstile). */
+  captcha: CaptchaSettings,
   /**
    * FEAT-024 P8 (DR-161 s): the coming closures that ask for a notice on the
    * widget (online, from today to the booking horizon), earliest first —

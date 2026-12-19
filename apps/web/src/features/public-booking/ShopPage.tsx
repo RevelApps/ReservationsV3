@@ -1,5 +1,5 @@
 import {
-  type CaptchaProvider,
+  type CaptchaSettings,
   type CreateGiftCardOrderRequest,
   giftCardTerms,
   type Locale,
@@ -70,7 +70,7 @@ export function ShopPage() {
 function ShopPageBody({ slug }: { slug: string }) {
   const { t, i18n } = useTranslation();
   const shop = useQuery({ queryKey: ['pub', 'shop', slug], queryFn: () => publicApi.shop(slug), retry: false });
-  // The booking page's design and captcha provider; the shop works without it.
+  // The booking page's design and captcha settings; the shop works without it.
   const location = useQuery({
     queryKey: ['pub', 'location', slug],
     queryFn: () => publicApi.location(slug),
@@ -128,7 +128,7 @@ function ShopPageBody({ slug }: { slug: string }) {
       <ShopForm
         slug={slug}
         shop={data}
-        captcha={location.data?.captcha.provider ?? 'unconfigured'}
+        captcha={location.data?.captcha ?? { provider: 'unconfigured' }}
         phone={location.data?.phone ?? null}
       />
     </PublicShell>
@@ -143,7 +143,7 @@ function ShopForm({
 }: {
   slug: string;
   shop: PublicShop;
-  captcha: CaptchaProvider;
+  captcha: CaptchaSettings;
   phone: string | null;
 }) {
   const { t, i18n } = useTranslation();
@@ -162,6 +162,8 @@ function ShopForm({
   const [busy, setBusy] = useState(false);
   const [attempted, setAttempted] = useState(false);
   const [challenge, setChallenge] = useState<((token: string) => void) | null>(null);
+  // Every challenge mounts a fresh captcha widget: a Turnstile token verifies once (DR-77 a).
+  const [challengeRound, setChallengeRound] = useState(0);
   const product = shop.products.find((p) => p.id === productId) ?? null;
   const free = product?.customMinCents != null && product.customMaxCents != null;
   const otherCents = choice === 'other' ? cents(other) : null;
@@ -237,11 +239,13 @@ function ShopForm({
   const handle = (error: unknown) => {
     if (error instanceof NetworkError) return setFormError(t('pub.shop.errors.NETWORK'));
     if (!(error instanceof ApiError)) return setFormError(t('pub.shop.errors.failed'));
-    if (error.code === 'CAPTCHA_REQUIRED')
+    if (error.code === 'CAPTCHA_REQUIRED') {
+      setChallengeRound((round) => round + 1);
       return setChallenge(() => (token: string) => {
         setChallenge(null);
         pay(token);
       });
+    }
     if (EXPLAINED.has(error.code)) return setFormError(t(`pub.shop.errors.${error.code}`));
     if (error.status === 422) return setFormError(t('pub.shop.errors.fixFields'));
     setFormError(t('pub.shop.errors.failed'));
@@ -464,7 +468,13 @@ function ShopForm({
         </p>
       ) : null}
       {challenge ? (
-        <CaptchaChallenge provider={captcha} phone={phone} onSolved={challenge} onBack={() => setChallenge(null)} />
+        <CaptchaChallenge
+          key={challengeRound}
+          captcha={captcha}
+          phone={phone}
+          onSolved={challenge}
+          onBack={() => setChallenge(null)}
+        />
       ) : (
         <button type="submit" className="pub-cta" disabled={busy} aria-disabled={busy}>
           {busy ? t('pub.shop.busy') : t('pub.shop.pay')}

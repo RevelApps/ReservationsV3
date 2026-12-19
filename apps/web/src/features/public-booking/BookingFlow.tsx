@@ -124,6 +124,8 @@ export function BookingFlow({
   const [notice, setNotice] = useState<Notice | null>(null);
   const [busy, setBusy] = useState(false);
   const [challenge, setChallenge] = useState<((token: string) => void) | null>(null);
+  // Every challenge mounts a fresh captcha widget: a Turnstile token verifies once (DR-77 a).
+  const [challengeRound, setChallengeRound] = useState(0);
   const holdKey = useSubmitKey();
   const heading = useRef<HTMLHeadingElement>(null);
   // Block B32: the offers for the time the guest chose, what they picked, and the choice being booked.
@@ -197,11 +199,13 @@ export function BookingFlow({
   };
 
   /** After 403 CAPTCHA_REQUIRED: shows the challenge, then repeats the refused write with its answer. */
-  const requestCaptcha = (retry: (token: string) => void) =>
+  const requestCaptcha = (retry: (token: string) => void) => {
+    setChallengeRound((round) => round + 1);
     setChallenge(() => (token: string) => {
       setChallenge(null);
       retry(token);
     });
+  };
 
   /** P13 (DR-19): "shown" and "selected", once per widget session and offer; a lost signal is no error. */
   const signal = (kind: 'shown' | 'selected', chosen: AvailabilitySlot, offer: ExperienceOffer) => {
@@ -304,6 +308,9 @@ export function BookingFlow({
     }
     holdKey.once(async () => {
       setBusy(true);
+      // A captcha token verifies once (Turnstile, DR-77 a): once the alternative's hold used it, the
+      // guest's own time goes without it, and a new challenge retries the own time only.
+      let offerTried = false;
       try {
         if (offer) {
           try {
@@ -329,11 +336,12 @@ export function BookingFlow({
           } catch (error) {
             if (!(error instanceof ApiError && (error.status === 409 || error.status === 422))) throw error;
             // P5: the alternative went meanwhile — the guest's own time instead, said plainly.
+            offerTried = true;
             holdKey.renew();
             setExperienceNotice({ alternative: offer.alternativeTime, own: option.time });
           }
         }
-        const taken = await holdAt(option.time, option.occurrence, {}, captchaToken);
+        const taken = await holdAt(option.time, option.occurrence, {}, offerTried ? undefined : captchaToken);
         setSlot(option);
         setHold(taken);
         setOffers(null);
@@ -341,7 +349,7 @@ export function BookingFlow({
       } catch (error) {
         if (!(error instanceof NetworkError)) holdKey.renew();
         if (isCode(error, 'CAPTCHA_REQUIRED')) {
-          requestCaptcha((token) => takeHold(option, offer, token));
+          requestCaptcha((token) => takeHold(option, offerTried ? undefined : offer, token));
           return;
         }
         if (isCode(error, 'PUBLIC_BOOKING_CLOSED')) {
@@ -606,7 +614,8 @@ export function BookingFlow({
             ) : null}
             {challenge ? (
               <CaptchaChallenge
-                provider={location.captcha.provider}
+                key={challengeRound}
+                captcha={location.captcha}
                 phone={location.phone}
                 onSolved={challenge}
                 onBack={() => setChallenge(null)}
@@ -681,7 +690,8 @@ export function BookingFlow({
         </h1>
         {challenge ? (
           <CaptchaChallenge
-            provider={location.captcha.provider}
+            key={challengeRound}
+            captcha={location.captcha}
             phone={location.phone}
             onSolved={challenge}
             onBack={() => setChallenge(null)}
