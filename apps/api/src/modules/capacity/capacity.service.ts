@@ -254,7 +254,14 @@ export class CapacityService extends ScopedRepository {
       if (!verdict.ok) refuse(verdict.candidateReasons, verdict.reasons, 'seatId');
       return { ...base, seat, zoneId: seat!.zoneId, overridden: verdict.overridden };
     }
-    const verdict = validateZone(world, candidate, request.zoneId!);
+    // ZC item 6 (Codex): a time proposal and its acceptance judge the request's own zone by the stored table
+    // requirement too (block B19), as the zone picked instead; every other zone check is unchanged.
+    const verdict = validateZone(
+      world,
+      candidate,
+      request.zoneId!,
+      extra.otherZoneIfFull ? { requiredAttributes: true } : {},
+    );
     if (!verdict.ok && extra.otherZoneIfFull && verdict.candidateReasons.length === 0) {
       // ZC item 6: the party does not fit the named zone; another zone of this location's world takes it,
       // under the same lock. A zone other than the named one meets the type's zone rule, and its table for

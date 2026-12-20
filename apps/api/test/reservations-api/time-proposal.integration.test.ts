@@ -556,7 +556,23 @@ describe('a time proposed for a large request that needs an accessible table (ZC
       { headers: idempotency() },
     );
     expect(res.status, JSON.stringify(res.body)).toBe(201);
+    return (res.body as { id: string }).id;
   };
+  const askWheelchair = async (email: string, date: string, partySize: number) => {
+    const res = await client().post(`/public/book/${accessSlug}/reservations`, {
+      date,
+      time: '19:00',
+      partySize,
+      language: 'nl',
+      guest: { name: 'Toegankelijk Gezelschap', email, phone: '+31 6 1234 5678' },
+    });
+    expect(res.status, JSON.stringify(res.body)).toBe(201);
+    const asked = PublicReservationResult.parse(res.body).reservation;
+    await owner.query(`UPDATE reservation SET required_attributes = ARRAY['wheelchair'] WHERE id = $1`, [asked.id]);
+    return { asked, token: tokenOf(asked.manageUrl) };
+  };
+  let terrasId = '';
+  let t1Id = '';
 
   beforeAll(async () => {
     a = await restaurant(app, 'proposal-access');
@@ -597,7 +613,8 @@ describe('a time proposed for a large request that needs an accessible table (ZC
 
     // Terras, later in zone order, has an accessible table for 14: the proposal and the acceptance land there.
     const terras = await zone('Terras', 3);
-    await table(terras, 'T1', 16, ['wheelchair']);
+    terrasId = terras;
+    t1Id = await table(terras, 'T1', 16, ['wheelchair']);
     const proposed = await proposeIn(asked.id, { date: '2026-10-05', time: '20:00', version: before.version });
     expect(proposed.status, JSON.stringify(proposed.body)).toBe(200);
     const shown = await view(token);
@@ -610,5 +627,18 @@ describe('a time proposed for a large request that needs an accessible table (ZC
       zoneId: terras,
       requiredAttributes: ['wheelchair'],
     });
+  });
+
+  // Codex (ZC item 6): the request's own zone is judged by the same rule when it is kept.
+  it('the request’s own zone has no accessible table for the party: the proposal moves it to a zone with one', async () => {
+    const { asked, token } = await askWheelchair('rolstoel-eigen-zone@test.nl', '2026-10-06', 4);
+    const before = await get(asked.id);
+    // Kamer seats 4 at one table, but at no wheelchair-accessible table.
+    expect(before).toMatchObject({ bookingStatus: 'request', zoneId: a.kamer.id, requiredAttributes: ['wheelchair'] });
+    const proposed = await proposeIn(asked.id, { date: '2026-10-06', time: '20:00', version: before.version });
+    expect(proposed.status, JSON.stringify(proposed.body)).toBe(200);
+    const ok = await accept(token, (await view(token)).proposal!);
+    expect(ok.status, JSON.stringify(ok.body)).toBe(200);
+    expect(await get(asked.id)).toMatchObject({ bookingStatus: 'confirmed', time: '20:00', zoneId: terrasId });
   });
 });
