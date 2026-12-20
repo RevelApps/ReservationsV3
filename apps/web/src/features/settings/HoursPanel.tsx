@@ -9,7 +9,7 @@ import type {
 } from '@guestit/contracts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { TFunction } from 'i18next';
-import { useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 import { useCurrent } from '../../app/LocationContext';
@@ -454,6 +454,11 @@ function ClosedTimesField({
   const [seen, setSeen] = useState(shown);
   /** Counts the edits, so a late refusal can tell whether the user typed on since (ZC item 14, Codex). */
   const edits = useRef(0);
+  /** The times last confirmed by the server: a refusal goes back to these (ZC item 14, Codex: overlapping saves). */
+  const confirmed = useRef(shown);
+  useEffect(() => {
+    confirmed.current = shown;
+  }, [shown]);
   if (seen !== shown) {
     setSeen(shown);
     setText(shown);
@@ -491,10 +496,12 @@ function ClosedTimesField({
           // ZC item 14 (Codex): a refused save must not look saved; show the stored times again,
           // unless the user has typed on since (a late refusal never erases newer input).
           // An edit counter, not the text: typing the same text again is still a newer edit.
-          const stored = shown;
+          // The reset uses the last confirmed times, not those shown at submission: an earlier
+          // overlapping save may have been confirmed in between.
           const revision = edits.current;
           void onCommit(next).then((saved) => {
-            if (!saved && edits.current === revision) setText(stored);
+            if (saved) confirmed.current = next.join(', ');
+            else if (edits.current === revision) setText(confirmed.current);
           });
         }}
       />

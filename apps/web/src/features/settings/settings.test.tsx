@@ -776,6 +776,43 @@ describe('opening hours, closing days and bookability (FEAT-024 P8)', () => {
     expect(closed).toHaveValue('19:00');
   });
 
+  it('a late refusal after an overlapping save shows the times that were saved (ZC item 14, Codex)', async () => {
+    const answers: Array<(body: unknown) => void> = [];
+    const api = setup({
+      [`GET ${BASE}/services`]: () => ok({ items: week }),
+      // Each save waits for the test: 19:00 is saved, 20:00 is refused after it.
+      [`PUT ${BASE}/services/${sid(1)}`]: (body) =>
+        new Promise((resolve) => {
+          answers.push(() =>
+            resolve(
+              answers.length === 1
+                ? ok({ ...week[0], ...(body as object), version: 2 })
+                : error(422, 'VALIDATION_FAILED'),
+            ),
+          );
+        }),
+    });
+    renderApp(`/l/${LOC_A}/settings/hours`);
+    fireEvent.click(await screen.findByRole('button', { name: 'Diner · 17:00–22:00' }));
+    const dialog = await screen.findByRole('dialog');
+    const closed = within(dialog).getByLabelText('Online gesloten aankomsttijden');
+    fireEvent.change(closed, { target: { value: '19:00' } });
+    fireEvent.blur(closed);
+    await waitFor(() => expect(api.count(`PUT ${BASE}/services/${sid(1)}`)).toBe(1));
+    fireEvent.change(closed, { target: { value: '20:00' } });
+    fireEvent.blur(closed);
+    answers[0]!(undefined);
+    await waitFor(() => expect(api.count(`PUT ${BASE}/services/${sid(1)}`)).toBe(2));
+    expect(api.calls.filter((c) => c.key === `PUT ${BASE}/services/${sid(1)}`)[1]!.body).toMatchObject({
+      onlineClosedTimes: ['20:00'],
+    });
+    answers[1]!(undefined);
+    // 20:00 is refused; 19:00 is what is stored, so the field shows 19:00, not the empty start.
+    expect(await within(dialog).findByRole('alert')).toBeInTheDocument();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(closed).toHaveValue('19:00');
+  });
+
   it('a closing day can close part of the day, with a notice for guests and a preview', async () => {
     let current = exc(1);
     const api = setup({
