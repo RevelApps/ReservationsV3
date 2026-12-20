@@ -3945,3 +3945,8 @@ body:has(.toast) .planbody .mx-wrap {
     gap: 8px;
   }
 }
+
+/* the text button Vandaag is a 44 px target like every control in the toolbar */
+.dayhead-bar .todaybtn {
+  min-height: 44px;
+}

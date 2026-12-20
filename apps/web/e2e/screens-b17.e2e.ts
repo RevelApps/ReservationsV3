@@ -109,10 +109,11 @@ for (const { lang, english } of LANGS) {
     await expect(page.getByRole('table', { name: t('Reserveringen', 'Reservations') })).toContainText('00:15+1');
     await shot('06-service-view-after-midnight');
     await page.goto(day);
-    // FEAT-024 P2: the search opens from its icon.
+    // OS-002 § 8.2: the search is an action in Meer opties.
+    await page.getByRole('button', { name: new RegExp(`^${t('Meer opties', 'More options')}`) }).click();
     await page.getByRole('button', { name: t('Zoek een gast of tafel', 'Search a guest or table') }).click();
     await page.getByRole('searchbox', { name: t('Zoek een gast of tafel', 'Search a guest or table') }).fill('Jansen');
-    await page.getByRole('button', { name: 'Filters' }).click();
+    await page.getByRole('button', { name: new RegExp(`^${t('Meer opties', 'More options')}`) }).click();
     await shot('07-search-and-filters');
 
     // The editor on a phone: the guest name stays readable (DEF-004).

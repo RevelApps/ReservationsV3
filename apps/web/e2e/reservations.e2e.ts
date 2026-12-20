@@ -574,13 +574,16 @@ test('at 1024 px with the forecast and "zonder tafel" pills the header wraps ins
   if ((await row(page, name).count()) === 0) await create(page, { name, time: '19:00', request: true });
   else await row(page, name).getByRole('button', { name, exact: true }).click();
   await page.setViewportSize({ width: 1024, height: 768 });
-  // FEAT-024 P2: "N without table" sits in the toolbar, the forecast in the Filters popover (prototype layout).
-  await expect(page.locator('.planhead .pill.cau')).toBeVisible();
-  // Nothing of the reservations screen sticks out sideways, and the pill and the forecast stay readable.
+  // OS-002 § 8.2: one compact row; "N without table" and the forecast are in Meer opties.
   expect(await page.locator('.resscreen').evaluate((e) => e.scrollWidth <= e.clientWidth + 1)).toBe(true);
-  await expect(page.locator('.planhead .pill.cau')).toBeInViewport({ ratio: 1 });
   await closePanel(page);
-  await page.getByRole('button', { name: 'Filters' }).click();
+  await page.getByRole('button', { name: /^Meer opties/ }).click();
+  await expect(
+    page
+      .getByRole('group', { name: 'Meer opties' })
+      .getByRole('button', { name: /zonder tafel/ })
+      .first(),
+  ).toBeInViewport({ ratio: 1 });
   await expect(page.getByTestId('day-forecast')).toBeInViewport({ ratio: 1 });
 });
 
@@ -589,8 +592,9 @@ test('Week and Month show the figures per day from the server; a day opens the d
   await signedIn(page, env.people.manager);
   await page.goto(day(UTRECHT, DATE));
   await expect(page.locator('#day-title')).toBeVisible();
-  const period = page.getByRole('group', { name: 'Periode' });
-  await period.getByRole('button', { name: 'Week' }).click();
+  // OS-002 § 8.2: Dag/Week/Maand is a select list.
+  const period = page.getByRole('combobox', { name: 'Periode' });
+  await period.selectOption('week');
   const week = page.getByTestId('period-week');
   await expect(week.locator('.pw-dag')).toHaveCount(7);
   // The flow date has bookings from the other tests: its card counts them.
@@ -599,15 +603,15 @@ test('Week and Month show the figures per day from the server; a day opens the d
     .filter({ hasText: /[1-9]\d* gast/ })
     .first();
   await expect(card).toBeVisible();
-  // The day-only controls leave the toolbar.
+  // The search is a day action in Meer opties, not in the toolbar.
   await expect(page.getByRole('button', { name: 'Zoek een gast of tafel' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Volgende week' }).click();
   await page.getByRole('button', { name: 'Vorige week' }).click();
-  await period.getByRole('button', { name: 'Maand' }).click();
+  await period.selectOption('month');
   const month = page.getByTestId('period-month');
   await expect(month.locator('.pw-cel').first()).toBeVisible();
   expect((await month.locator('.pw-cel').count()) % 7).toBe(0);
   await month.locator('.pw-cel:not(.buiten)').first().click();
-  await expect(period.getByRole('button', { name: 'Dag' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(period).toHaveValue('day');
   await expect(page.getByTestId('period-month')).toHaveCount(0);
 });

@@ -109,7 +109,9 @@ test('Bookings and Tables have one toolbar: same place and size, 44 px, no count
       ]);
       const heights = await bar
         // Each control as a whole: a segment counts with its border, not its inner buttons.
-        .locator(':is(.ph-left, .ph-mid, .ph-right, .datenav, .filterwrap) > :is(button, .iconseg, .srch), .zoneseg')
+        .locator(
+          ':is(.ph-left, .ph-mid, .ph-right, .datenav, .filterwrap) > :is(button, .iconseg, .srch, .tbselect), .zoneseg',
+        )
         .evaluateAll((els) =>
           els.filter((el) => el.getClientRects().length).map((el) => el.getBoundingClientRect().height),
         );
@@ -136,16 +138,16 @@ test('Bookings and Tables have one toolbar: same place and size, 44 px, no count
   }
 });
 
-test('every filter is in the Filters menu; the button shows what is active; Escape closes it (AC-2)', async ({
+test('every filter is in Meer opties (OS-002 § 8.2); the button shows what is active; Escape closes it (AC-2)', async ({
   browser,
 }) => {
   const page = await open(browser, { width: 1440, height: 900 });
   await page.goto(`/l/${UTRECHT}/reservations?date=${DATE}`);
   await expect(page.locator('#day-title')).toBeVisible();
   await expect(page.locator('.typebar')).toHaveCount(0);
-  const button = page.getByRole('button', { name: 'Filters', exact: true });
+  const button = page.getByRole('button', { name: 'Meer opties', exact: true });
   await button.click();
-  const menu = page.getByRole('group', { name: 'Filters' });
+  const menu = page.getByRole('group', { name: 'Meer opties' });
   await expect(menu).toBeVisible();
   for (const label of ['Status', 'Bezoek', 'Verder'])
     await expect(menu.getByText(label, { exact: true })).toBeVisible();
@@ -165,25 +167,23 @@ test('every filter is in the Filters menu; the button shows what is active; Esca
   await expect(menu.getByRole('button', { name: 'Zonder tafel' })).toBeVisible();
   await expect(menu.getByRole('button', { name: 'Met factuurgegevens' })).toBeVisible();
   // Non-modal: the screen behind stays usable while the menu is open.
-  // FEAT-024 P2: the search is an icon button that opens the field, as in the prototype.
-  await expect(
-    page.locator('.planhead .ph-right').getByRole('button', { name: 'Zoek een gast of tafel' }),
-  ).toBeEnabled();
+  // OS-002 § 8.2: the search is an action in the same menu.
+  await expect(menu.getByRole('button', { name: 'Zoek een gast of tafel' })).toBeEnabled();
   await shot(page, 'filters-menu-1440');
 
   await menu.getByRole('button', { name: 'Zonder tafel' }).click();
-  await expect(page.getByRole('button', { name: 'Filters, 1 actief' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Meer opties, Filters, 1 actief' })).toBeVisible();
   await expect(page.locator('.filtercount')).toHaveText('1');
   await page.keyboard.press('Escape');
   await expect(menu).toBeHidden();
-  await expect(page.getByRole('button', { name: 'Filters, 1 actief' })).toBeFocused();
+  await expect(page.getByRole('button', { name: 'Meer opties, Filters, 1 actief' })).toBeFocused();
   // Clearing is in the menu too.
-  await page.getByRole('button', { name: 'Filters, 1 actief' }).click();
-  await page.getByRole('group', { name: 'Filters' }).getByRole('button', { name: 'Filters wissen' }).click();
+  await page.getByRole('button', { name: 'Meer opties, Filters, 1 actief' }).click();
+  await page.getByRole('group', { name: 'Meer opties' }).getByRole('button', { name: 'Filters wissen' }).click();
   await expect(button).toBeVisible();
   // A click outside closes it.
   await page.locator('#main').click({ position: { x: 4, y: 4 } });
-  await expect(page.getByRole('group', { name: 'Filters' })).toBeHidden();
+  await expect(page.getByRole('group', { name: 'Meer opties' })).toBeHidden();
   await page.context().close();
 });
 
