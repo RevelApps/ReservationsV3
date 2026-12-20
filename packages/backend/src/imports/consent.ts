@@ -41,78 +41,100 @@ export interface ConsentContacts {
 }
 
 /**
- * DR-187/DR-189 (review 2026-12-19): the contacts of rows whose yes is undated
- * (consentInstant null): their emails (marketing) and phones read in the
- * organisation's country (marketing SMS). Only these need the opt-out check.
+ * DR-187/DR-189, DR-194 (Codex review of e960dd01, point 1): the contacts of
+ * rows with a yes, dated or not: their emails (marketing) and phones read in
+ * the organisation's country (marketing SMS). Each is checked for an opt-out.
  */
-export function undatedContacts(rows: readonly ParsedRow[], zone: string, now: Date, country: string): ConsentContacts {
+export function consentContacts(rows: readonly ParsedRow[], zone: string, now: Date, country: string): ConsentContacts {
   const emails = new Set<string>();
   const phones = new Set<string>();
   for (const row of rows) {
-    const contacts = undatedContactsOf(row.values, zone, now, country);
+    const contacts = consentContactsOf(row.values, zone, now, country);
     if (contacts.email) emails.add(contacts.email);
     if (contacts.phone) phones.add(contacts.phone);
   }
   return { emails: [...emails], phones: [...phones] };
 }
 
-/** One row's contacts with an undated yes: its email key (marketing) and its E.164 number (marketing SMS). */
-export function undatedContactsOf(
+/**
+ * One row's contacts with a yes: its email key (marketing) and its E.164
+ * number (marketing SMS), each with the moment the file dates the yes
+ * (consentInstant; null when undated).
+ */
+export function consentContactsOf(
   values: RowValues,
   zone: string,
   now: Date,
   country: string,
-): { email: string | null; phone: string | null } {
+): { email: string | null; emailAt: Date | null; phone: string | null; phoneAt: Date | null } {
   let email: string | null = null;
   let phone: string | null = null;
-  if (values.marketingConsent === true && !consentInstant(values.marketingConsentAt, zone, now) && values.email) {
-    email = emailKey(values.email) || null;
-  }
-  if (values.smsConsent === true && !consentInstant(values.smsConsentAt, zone, now) && values.phone) {
+  if (values.marketingConsent === true && values.email) email = emailKey(values.email) || null;
+  if (values.smsConsent === true && values.phone) {
     const read = normalisePhone(values.phone, country);
     if (read.ok) phone = read.e164;
   }
-  return { email, phone };
+  return {
+    email,
+    emailAt: email ? consentInstant(values.marketingConsentAt, zone, now) : null,
+    phone,
+    phoneAt: phone ? consentInstant(values.smsConsentAt ?? null, zone, now) : null,
+  };
 }
 
 /**
- * DR-187/DR-189 (review 2026-12-19): the contacts that have opted out in the
- * organisation, on any profile (phone numbers are not unique, and an archived
- * or merged profile's opt-out still binds its address). An email has opted out
- * when the latest `marketing` event of the profiles with that address is a no;
- * a number when the latest `marketing_sms` or the latest `sms` event of the
- * profiles with that number is a no, as the sender reads it (smsOptedOut). An
- * undated import grant never overrides one: it is not recorded
- * (`consent_opted_out`). The transaction carries the tenant context.
+ * DR-187/DR-189, DR-194 (Codex review, point 1): the contacts that have opted
+ * out in the organisation, on any profile (phone numbers are not unique, and
+ * an archived or merged profile's opt-out still binds its address), with the
+ * moment of that no. An email has opted out when the latest `marketing` event
+ * of the profiles with that address is a no; a number when the latest
+ * `marketing_sms` or the latest `sms` event of the profiles with that number
+ * is a no, as the sender reads it (smsOptedOut). The transaction carries the
+ * tenant context.
  */
 export async function consentOptOuts(
   trx: Transaction<DB>,
   organisationId: string,
   contacts: ConsentContacts,
-): Promise<{ emails: Set<string>; phones: Set<string> }> {
-  const emails = new Set<string>();
-  const phones = new Set<string>();
+): Promise<{ emails: Map<string, Date>; phones: Map<string, Date> }> {
+  const emails = new Map<string, Date>();
+  const phones = new Map<string, Date>();
   if (contacts.emails.length > 0) {
-    const { rows } = await sql<{ contact: string; granted: boolean }>`
-      SELECT DISTINCT ON (g.email_key) g.email_key AS contact, c.granted
+    const { rows } = await sql<{ contact: string; granted: boolean; occurred_at: Date }>`
+      SELECT DISTINCT ON (g.email_key) g.email_key AS contact, c.granted, c.occurred_at
       FROM consent_event c
       JOIN guest g ON g.id = c.guest_id AND g.organisation_id = c.organisation_id
       WHERE c.organisation_id = ${organisationId} AND c.kind = 'marketing'
         AND g.email_key = ANY (${contacts.emails}::text[])
       ORDER BY g.email_key, c.occurred_at DESC, c.id DESC`.execute(trx);
-    for (const row of rows) if (!row.granted) emails.add(row.contact);
+    for (const row of rows) if (!row.granted) emails.set(row.contact, new Date(row.occurred_at));
   }
   if (contacts.phones.length > 0) {
-    const { rows } = await sql<{ contact: string; granted: boolean }>`
-      SELECT DISTINCT ON (g.phone, c.kind) g.phone AS contact, c.granted
+    const { rows } = await sql<{ contact: string; granted: boolean; occurred_at: Date }>`
+      SELECT DISTINCT ON (g.phone, c.kind) g.phone AS contact, c.granted, c.occurred_at
       FROM consent_event c
       JOIN guest g ON g.id = c.guest_id AND g.organisation_id = c.organisation_id
       WHERE c.organisation_id = ${organisationId} AND c.kind IN ('marketing_sms', 'sms')
         AND g.phone = ANY (${contacts.phones}::text[])
       ORDER BY g.phone, c.kind, c.occurred_at DESC, c.id DESC`.execute(trx);
-    for (const row of rows) if (!row.granted) phones.add(row.contact);
+    for (const row of rows) {
+      if (row.granted) continue;
+      const at = new Date(row.occurred_at);
+      const known = phones.get(row.contact);
+      if (!known || at > known) phones.set(row.contact, at);
+    }
   }
   return { emails, phones };
+}
+
+/**
+ * DR-194 (Codex review, point 1): whether an opt-out bars the file's yes. It
+ * does, unless the file dates the yes, demonstrably, after that no; an undated
+ * yes (dated by the import) never overrides one.
+ */
+export function optOutBars(yesAt: Date | null, optedOutAt: Date | undefined): boolean {
+  if (!optedOutAt) return false;
+  return !(yesAt !== null && yesAt.getTime() > optedOutAt.getTime());
 }
 
 /** True when the row supplies the profile's contact itself (compared trimmed, case-insensitive). */

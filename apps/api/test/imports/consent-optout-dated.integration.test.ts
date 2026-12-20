@@ -1,0 +1,133 @@
+import type { INestApplication } from '@nestjs/common';
+import { createDatabase, type Database, memoryObjectStore } from '@guestit/backend';
+import { Client } from 'pg';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { ImportCommitService } from '../../src/modules/import/import-commit.service';
+import { restaurant, type Restaurant } from '../capacity/capacity-setup';
+import { FakeClock, startTestApp } from '../support/test-app';
+import { startTestDatabase, type TestDatabase } from '../support/test-database';
+import {
+  getJob,
+  requestAnalysis,
+  requestCommit,
+  requestDryRun,
+  runAnalysis,
+  runDryRun,
+  saveMapping,
+  uploaded,
+} from './imports-setup';
+
+let tdb: TestDatabase;
+let app: INestApplication;
+let owner: Client;
+let worker: Database;
+let commits: ImportCommitService;
+const clock = new FakeClock(new Date('2026-12-20T10:00:00.000Z'));
+const store = memoryObjectStore();
+const deps = () => ({ db: worker, store, now: () => clock.now() });
+
+beforeAll(async () => {
+  tdb = await startTestDatabase();
+  app = await startTestApp({ url: tdb.appUrl, memberships: false, clock, imports: { store } });
+  commits = app.get(ImportCommitService);
+  owner = new Client({ connectionString: tdb.migrationUrl });
+  await owner.connect();
+  worker = createDatabase(tdb.appUrl, { maxConnections: 2 });
+}, 180_000);
+
+afterAll(async () => {
+  await worker?.destroy();
+  await owner?.end();
+  await app?.close();
+  await tdb?.stop();
+});
+
+/** Uploads an invented file, maps it as given (AI off) and runs the dry run. */
+async function dryRun(r: Restaurant, file: string, mappings: [string, string][] | null, body: object = {}) {
+  const analysed = await requestAnalysis(r, await uploaded(r, 'file.csv', Buffer.from(file, 'utf8')));
+  await runAnalysis({ ...deps(), ai: null }, r, analysed.id);
+  const proposed = await getJob(r, analysed.id);
+  const mapped = await saveMapping(r, proposed, {
+    mappings: mappings
+      ? mappings.map(([sourceColumn, targetField]) => ({ sourceColumn, targetField }))
+      : (proposed.mapping?.entries ?? []).map((e) => ({ sourceColumn: e.sourceColumn, targetField: e.targetField })),
+    valueMappings: mappings ? [] : (proposed.mapping?.valueMappings ?? []),
+  });
+  const requested = await requestDryRun(r, mapped, body);
+  expect(await runDryRun(deps(), r, requested.id)).toBe('validated');
+  return { proposed, job: await getJob(r, requested.id) };
+}
+
+// Codex review of e960dd01, point 1 (DR-194): an imported yes, dated or not,
+// never overrides an opt-out of the same email or number on another profile
+// of the organisation (archived or merged too), unless the yes is dated after
+// that no. Invented data; the phone is a fixture number of the repository.
+describe('a dated import yes against an opt-out on another profile', () => {
+  it('an earlier dated yes is not recorded (consent_opted_out); a yes dated after the no is', async () => {
+    const r = await restaurant(app, 'codex-1-optout');
+    const seed = async (
+      name: string,
+      email: string | null,
+      phone: string | null,
+      kind: string,
+      archived: boolean,
+      merged = false,
+    ) => {
+      const target = merged
+        ? (
+            await owner.query<{ id: string }>(
+              `INSERT INTO guest (organisation_id, name) VALUES ($1, 'Doel') RETURNING id`,
+              [r.scope.organisationId],
+            )
+          ).rows[0]!.id
+        : null;
+      const { rows } = await owner.query<{ id: string }>(
+        `INSERT INTO guest (organisation_id, name, email, phone, archived_at, merged_into_id)
+         VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
+        [r.scope.organisationId, name, email, phone, archived ? '2026-07-01T10:00:00Z' : null, target],
+      );
+      await owner.query(
+        `INSERT INTO consent_event (organisation_id, guest_id, kind, granted, source, occurred_at)
+         VALUES ($1, $2, $3, false, 'unsubscribe', '2026-06-01T10:00:00Z')`,
+        [r.scope.organisationId, rows[0]!.id, kind],
+      );
+    };
+    await seed('Piet Oud', 'piet@example.test', null, 'marketing', true);
+    await seed('Rita Oud', 'rita@example.test', null, 'marketing', true);
+    await seed('Mia Oud', 'mia@example.test', null, 'marketing', false, true);
+    await seed('Lies Oud', null, '+31612345001', 'marketing_sms', true);
+    const file = [
+      'Naam;E-mail;Telefoon;Nieuwsbrief;Datum nieuwsbrief;SMS;Datum SMS',
+      // A yes dated before the June no: not recorded.
+      'Piet Nieuw;piet@example.test;;ja;2026-01-15 10:00;;',
+      // A yes dated after the June no: recorded.
+      'Rita Nieuw;rita@example.test;;ja;2026-08-01 10:00;;',
+      // The no is on a profile merged into another one: it binds the address too.
+      'Mia Nieuw;mia@example.test;;ja;2026-01-15 10:00;;',
+      // Marketing SMS: a yes dated before the no of the number: not recorded.
+      'Lies Nieuw;lies@example.test;+31612345001;;;ja;2026-01-15 10:00',
+    ].join('\n');
+    const { job } = await dryRun(r, file, [
+      ['Naam', 'guest.name'],
+      ['E-mail', 'guest.email'],
+      ['Telefoon', 'guest.phone'],
+      ['Nieuwsbrief', 'guest.marketingConsent'],
+      ['Datum nieuwsbrief', 'guest.marketingConsentAt'],
+      ['SMS', 'guest.smsConsent'],
+      ['Datum SMS', 'guest.smsConsentAt'],
+    ]);
+    const causes = await owner.query<{ row_number: number; causes: string[] }>(
+      'SELECT row_number, causes FROM import_record WHERE import_job_id = $1 ORDER BY row_number',
+      [job.id],
+    );
+    expect(causes.rows.map((row) => row.causes.includes('consent_opted_out'))).toEqual([true, false, true, true]);
+    await requestCommit(r, job);
+    expect(await commits.runCommit(r.scope, job.id)).toBe('committed');
+    const recorded = await owner.query<{ name: string; kind: string }>(
+      `SELECT g.name, c.kind FROM consent_event c JOIN guest g ON g.id = c.guest_id
+        WHERE c.organisation_id = $1 AND c.granted AND c.import_job_id = $2 ORDER BY g.name`,
+      [r.scope.organisationId, job.id],
+    );
+    expect(recorded.rows).toEqual([{ name: 'Rita Nieuw', kind: 'marketing' }]);
+  });
+});

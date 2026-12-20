@@ -50,8 +50,9 @@ import {
   groupEmails,
   groupPhones,
   sameContact,
-  undatedContacts,
-  undatedContactsOf,
+  consentContacts,
+  consentContactsOf,
+  optOutBars,
 } from './consent.ts';
 
 /** DR-194: the fields that hold allergy or dietary data (health data; the dry run's dietary permission). */
@@ -247,7 +248,7 @@ export async function dryRunImport(
     const optOuts = await consentOptOuts(
       trx,
       scope.organisationId,
-      undatedContacts(rows, job.timezone, now, job.country),
+      consentContacts(rows, job.timezone, now, job.country),
     );
     // DR-194: allergy columns need the same permission as the dietary column.
     const dietaryMapped = columns.some((c) => DIETARY_FIELDS.includes(c.targetField));
@@ -290,13 +291,14 @@ export async function dryRunImport(
       else duplicateOf = first;
     }
     const group = groups[i] ?? null;
-    const undated = undatedContactsOf(row.values, job.timezone, now, job.country);
+    const contacts = consentContactsOf(row.values, job.timezone, now, job.country);
     const facts: RecordFacts = {
       group: group ? groupFacts.get(group)! : null,
       ownEmail: group ? sameContact(row.values.email, emails.get(group)) : false,
       ownPhone: group ? sameContact(row.values.phone, phones.get(group)) : false,
-      emailOptedOut: undated.email !== null && optOuts.emails.has(undated.email),
-      phoneOptedOut: undated.phone !== null && optOuts.phones.has(undated.phone),
+      // DR-194 (Codex review, point 1): every yes, dated or not, against the opt-outs of its contact.
+      emailOptedOut: contacts.email !== null && optOutBars(contacts.emailAt, optOuts.emails.get(contacts.email)),
+      phoneOptedOut: contacts.phone !== null && optOutBars(contacts.phoneAt, optOuts.phones.get(contacts.phone)),
       readings: readings[i]!.readings,
       tableNamed: row.values.areaOrTable !== null,
       tableId: readings[i]!.tableId,

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { consentInstant, groupEmails, groupPhones, sameContact, undatedContactsOf } from './consent.ts';
+import { consentContactsOf, consentInstant, groupEmails, groupPhones, optOutBars, sameContact } from './consent.ts';
 import type { ParsedRow } from './rows.ts';
 
 // DR-187 (review 2026-12-19): a row's consent counts only for a contact it
@@ -48,7 +48,7 @@ describe('groupPhones (DR-189)', () => {
   });
 });
 
-describe('consentInstant and undatedContactsOf (review 2026-12-19)', () => {
+describe('consentInstant and consentContactsOf (review 2026-12-19; DR-194)', () => {
   const NOW = new Date('2026-09-24T10:00:00Z');
   const ZONE = 'Europe/Amsterdam';
 
@@ -60,13 +60,30 @@ describe('consentInstant and undatedContactsOf (review 2026-12-19)', () => {
     expect(consentInstant('2031-01-01 12:00', ZONE, NOW)).toBeNull();
   });
 
-  it('names the contacts of an undated yes only: the email key and the number in E.164', () => {
+  // DR-194 (Codex review of e960dd01, point 1): every yes is checked, dated or not, with the moment of the yes.
+  it('names the contacts of every yes: the email key and the number in E.164, with their dates', () => {
     const values = (extra: object) => ({ email: ' Yara@Example.test', phone: '06 12345301', ...extra }) as never;
-    expect(undatedContactsOf(values({ marketingConsent: true, smsConsent: true }), ZONE, NOW, 'NL')).toEqual({
+    expect(consentContactsOf(values({ marketingConsent: true, smsConsent: true }), ZONE, NOW, 'NL')).toEqual({
       email: 'yara@example.test',
+      emailAt: null,
       phone: '+31612345301',
+      phoneAt: null,
     });
     const dated = { marketingConsent: true, marketingConsentAt: '2026-01-01 00:00', smsConsent: false };
-    expect(undatedContactsOf(values(dated), ZONE, NOW, 'NL')).toEqual({ email: null, phone: null });
+    expect(consentContactsOf(values(dated), ZONE, NOW, 'NL')).toEqual({
+      email: 'yara@example.test',
+      emailAt: new Date('2025-12-31T23:00:00Z'),
+      phone: null,
+      phoneAt: null,
+    });
+  });
+
+  it('an opt-out bars a yes unless the yes is dated after it', () => {
+    const no = new Date('2026-06-01T10:00:00Z');
+    expect(optOutBars(null, undefined)).toBe(false);
+    expect(optOutBars(null, no)).toBe(true);
+    expect(optOutBars(new Date('2026-01-15T10:00:00Z'), no)).toBe(true);
+    expect(optOutBars(new Date('2026-06-01T10:00:00Z'), no)).toBe(true);
+    expect(optOutBars(new Date('2026-08-01T10:00:00Z'), no)).toBe(false);
   });
 });

@@ -25,6 +25,7 @@ import {
   type ConsentContacts,
   consentInstant,
   consentOptOuts,
+  optOutBars,
   emailKey,
   sameContact,
   normalisePhone,
@@ -1224,10 +1225,11 @@ export class ImportCommitService extends ScopedRepository {
 
   /**
    * DR-187: records the file's yes, dated by the file when that date is in the
-   * past (consentInstant), otherwise by the moment of the import. Such an
-   * undated yes never overrides an opt-out of the same email or number on any
-   * profile (review 2026-12-19; consentOptOuts): it is then not recorded, and
-   * the dry run gave the row the cause `consent_opted_out`.
+   * past (consentInstant), otherwise by the moment of the import. A yes never
+   * overrides an opt-out of the same email or number on any profile (review
+   * 2026-12-19; consentOptOuts), unless the file dates it after that no
+   * (DR-194, Codex review of e960dd01, point 1: dated ones are checked too):
+   * it is then not recorded, and the dry run gave the row `consent_opted_out`.
    */
   private async recordFileConsent(
     trx: Transaction<DB>,
@@ -1240,9 +1242,9 @@ export class ImportCommitService extends ScopedRepository {
   ): Promise<void> {
     const now = this.clock.now();
     const at = value ? consentInstant(value, await this.zone(trx, context), now) : null;
-    if (!at) {
-      const optOuts = await consentOptOuts(trx, scope.organisationId, contacts);
-      if (optOuts.emails.size > 0 || optOuts.phones.size > 0) return;
+    const optOuts = await consentOptOuts(trx, scope.organisationId, contacts);
+    for (const optedOutAt of [...optOuts.emails.values(), ...optOuts.phones.values()]) {
+      if (optOutBars(at, optedOutAt)) return;
     }
     await this.guests.recordImportedConsent(
       trx,
