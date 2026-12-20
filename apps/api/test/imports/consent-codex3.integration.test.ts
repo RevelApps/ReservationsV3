@@ -4,7 +4,7 @@ import {
   consentOptOuts,
   createDatabase,
   type Database,
-  guestRetention,
+  anonymiseOrganisation,
   locationGuests,
   type MailTransport,
   NotificationPlanner,
@@ -532,7 +532,7 @@ describe('round 4, point 3: contact keys are hashes, and anonymisation keeps onl
     expect(await decide(r, max, 'sms')).toEqual({ send: false, reason: 'unsubscribed' });
   });
 
-  // Last in the file: the retention job anonymises every guest of the test database.
+  // The retention job's per-organisation path, for this test's organisation only.
   it('the retention job anonymises a guest: the same', async () => {
     const r = await restaurant(app, 'codex4-3-retention');
     const mia = await guest(
@@ -541,16 +541,17 @@ describe('round 4, point 3: contact keys are hashes, and anonymisation keeps onl
       yes('marketing_sms'),
       no('marketing', '2026-09-01T10:00:00Z'),
     );
-    await guestRetention(
+    await anonymiseOrganisation(
       worker,
-      { months: 1, start: 'created', anonymise: true },
+      r.scope.organisationId,
       new Date('2040-01-01T00:00:00Z'),
-      quiet,
+      'created',
+      new Date('2040-01-01T00:00:00Z'),
     );
     const anonymised = await owner.query(`SELECT 1 FROM guest WHERE id = $1 AND anonymised_at IS NOT NULL`, [mia]);
     expect(anonymised.rowCount).toBe(1);
     const keys = await keysOf(mia);
     expect(keys.find((e) => e.granted)).toMatchObject({ email_key: null, phone_key: null });
     expect(keys.find((e) => !e.granted)!.email_key).toMatch(hex);
-  }, 60_000);
+  });
 });

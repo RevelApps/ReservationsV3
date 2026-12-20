@@ -75,7 +75,8 @@ export async function guestRetention(
       guestsDue: Number(row.rows_due),
       anonymised: 0,
     };
-    if (config.anonymise) line.anonymised = await anonymise(db, row.organisation_id, cutoff, config.start, now);
+    if (config.anonymise)
+      line.anonymised = await anonymiseOrganisation(db, row.organisation_id, cutoff, config.start, now);
     logger.info('guest retention', {
       operation: 'retention.guests',
       outcome: config.anonymise ? 'anonymised' : 'reported',
@@ -90,8 +91,11 @@ export async function guestRetention(
   return report;
 }
 
-/** One organisation, inside its tenant context; running it again finds nothing more to do. */
-async function anonymise(
+/**
+ * One organisation, inside its tenant context; running it again finds nothing more to do. Exported so a test can
+ * run the job's path for its own organisation only.
+ */
+export async function anonymiseOrganisation(
   db: Database,
   organisationId: string,
   cutoff: Date,
