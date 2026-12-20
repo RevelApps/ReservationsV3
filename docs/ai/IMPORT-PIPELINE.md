@@ -71,12 +71,13 @@ ReservationRow  { externalId, guestRef, date, time, partySize, status,
   existed gets none, even without any event, so an import or a merge never
   overrides an earlier opt-out; its row gets the exception cause
   `consent_not_recorded` (migration
-  `20270104030000_import_consent_not_recorded_cause`). A yes that is dated by
-  the moment of the import (no date, unreadable, or in the future) is never
-  recorded when its email address has opted out on any profile of the
-  organisation (the latest `marketing` event of the profiles with that
-  address is a no; an archived or merged profile counts too): it would
-  override that opt-out. Its row gets the exception cause
+  `20270104030000_import_consent_not_recorded_cause`). A yes, dated by the
+  file or by the moment of the import, is never recorded when its email
+  address has opted out on any profile of the organisation (the latest
+  `marketing` event of the profiles with that address is a no; an archived
+  or merged profile counts too), unless the yes is dated after that no: it
+  would override that opt-out (Codex review of `e960dd01`, register DR-194
+  (h)). Its row gets the exception cause
   `consent_opted_out` (review 2026-12-19; migration
   `20270104040000_import_consent_opted_out_cause`); the dry run gives the
   notice, the commit checks the rule itself. A rollback leaves the event (events are never
@@ -103,8 +104,8 @@ ReservationRow  { externalId, guestRef, date, time, partySize, status,
   the commit compares it, read in the organisation's country, with the
   profile's stored number), dated as above, never on a profile that existed
   and never a second event of that kind (an event of another kind does not
-  count). An undated yes is never recorded for a number that has opted out
-  on any profile (phone numbers are not unique: the latest `marketing_sms` or
+  count). A yes is never recorded for a number that has opted out on any
+  profile, unless it is dated after that no (phone numbers are not unique: the latest `marketing_sms` or
   `sms` event of the profiles with that number is a no, as the sender reads
   it), with the cause `consent_opted_out`. The causes are the same four, once
   per row whichever consent gives them. A rollback withdraws it as the marketing consent. An SMS campaign
@@ -281,7 +282,9 @@ ReservationRow  { externalId, guestRef, date, time, partySize, status,
   as they are.
 - **Zenchef guest export (register DR-194).** A deterministic header pass
   (`dictionary.ts`) gives each of the 32 columns its guest field by exact
-  name ("Bookings number <location>" by prefix), with the AI off as well
+  name ("Bookings number <location>" only under the exact name of the job's
+  location; another location's column is not imported and never a note
+  line), with the AI off as well
   and over an AI answer; the file is recognised as Zenchef from its columns
   (`recognisedSource`), and then `'-` is an empty cell in every column. New
   fields: `guest.reviewEmailConsent`/`At`, `guest.reviewSmsConsent`/`At`
@@ -289,7 +292,8 @@ ReservationRow  { externalId, guestRef, date, time, partySize, status,
   `guest.importedBookings`, `guest.importedNoShow` (the source's own history,
   never our counts), `guest.allergens` and `guest.allergyText` (table
   `guest_allergy`, unconfirmed; only with the dietary permission, otherwise
-  `dietary_skipped`). Naive dates are read in the location's time zone.
+  `dietary_skipped`, and the values are dropped when the row is read, so
+  they are not in `import_record.normalised_json` either). Naive dates are read in the location's time zone.
   Open: register DR-188 (no content on any branch).
 
 ## Validation and duplicates

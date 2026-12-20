@@ -350,8 +350,9 @@ with a notice), never as a row issue:
 - `consent_date_unreadable`: the consent is dated by the import.
 - `consent_not_recorded`: a yes for a profile that existed; an import never
   overrides an opt-out.
-- `consent_opted_out`: an undated yes for an e-mail address or phone number
-  that opted out on another profile; it is not recorded (see (e)).
+- `consent_opted_out`: a yes for an e-mail address or phone number that
+  opted out on another profile, unless the yes is dated after that no; it is
+  not recorded (see (e) and DR-194 (h)).
 
 Each cause appears once per row. Only the consent branch changes
 `import_record_causes_check`; the DR-189 profile fields change only
@@ -392,8 +393,12 @@ its contact has opted out on any profile in the organisation:
 
 The row is imported with the cause `consent_opted_out` (migration
 `20270104040000_import_consent_opted_out_cause`). The dry run gives the notice
-and the commit enforces the rule. A yes with a date in the past is recorded
-with that date; if the opt-out is later, the opt-out stays the latest event.
+and the commit enforces the rule. Since DR-194 (h) (Codex review of
+`e960dd01`) a dated yes is checked the same way: it is recorded only when its
+date is later than the latest no of its contact; otherwise it is not recorded
+(`consent_opted_out`). A yes dated before the no is no longer recorded with
+that date, because the sender reads the latest event per profile and an
+archived or merged profile's no would not stop it.
 
 (f) **Consent history** (review 2026-12-19). The data export names every
 source the database accepts, including `unsubscribe` (the opt-out link of a
@@ -413,9 +418,10 @@ read by the lead from the job's column summary with digits masked (never from
 the file).
 
 (a) **Header pass.** A deterministic pass (`dictionary.ts`) knows the 32
-column names exactly and "Bookings number <location>" by prefix (one such
-column is the location's; with several, the one named after the job's
-location, the others are guest note lines). It runs with the AI off too, and
+column names exactly and "Bookings number <location>" only under the exact
+name of the job's location (compared as a value key). A column with another
+location's name is not imported, also when it is the only one, and never
+becomes a guest note line (see (h)). It runs with the AI off too, and
 over an AI answer: a known column takes its field, an AI choice of that field
 for another column disappears. An exactly matching template is left alone.
 "Guest tags" is `guest.tags` (never the name), "Allergies tags" never tags,
@@ -440,6 +446,9 @@ the import (DR-187). A review request stays governed by the location's switch
 (DR-148); a guest whose latest `review_email` event is a no is skipped
 (`stale`); no opt-in is required. `review_sms` is evidence only until review
 requests go out by SMS. The rollback withdraws them as it does marketing.
+A withdrawal counts across the merge family: the sender reads the
+`review_email` events of the booking's guest and of every profile merged into
+it, as the guest detail does (see (h)).
 
 (d) **Source history.** "Bookings number" is stored exactly as Zenchef gives
 it (`guest_location_data.imported_bookings`), shown as "Reserveringen in
@@ -455,11 +464,15 @@ unconfirmed (`confirmed_at` null). Shown only in the guest detail; never sent
 to the AI (masked), never in a summary, list, search, the organisation ZIP, a
 log, an audit value, marketing or a report. Free guest notes are not parsed.
 Imported only with the dry run's dietary permission (lawful basis); without
-it nothing is imported and the rows are counted (`dietary_skipped`).
+it nothing is imported and the rows are counted (`dietary_skipped`). The
+values are then dropped when the row is read, so they are stored nowhere,
+also not in the dry run's normalised rows (`import_record.normalised_json`).
 **Decision by Alex (owner), 20 Dec 2026: allergies imported from Zenchef
 before the DR-09 legal review, behind the dry-run dietary permission.** This
 adds to DR-181 (allergies in a table of their own); the DR-09 legal review
-stays open and the gate stays. Anonymising erases them; a rollback removes
+stays open and the gate stays. Anonymising erases them for the whole merge
+family (a profile merged into the anonymised one included), and the guest
+detail never shows allergies of an anonymised profile; a rollback removes
 them. Unlike the other tables, the application role may DELETE from
 `guest_allergy` (no `REVOKE DELETE`): the rollback of an import and the
 anonymisation of a guest must remove the imported allergy rows, not keep
@@ -482,6 +495,31 @@ be read on a row with a valid email of its own is left out with the notice
 `ignored_value` (counted in the dry run); the row is imported on its email.
 Without a valid email the row stays invalid (`invalid_value` on the phone),
 as before. Before this, an unreadable phone made every row invalid.
+
+(h) **Codex review of `e960dd01` (DO NOT MERGE; all six points accepted by
+the lead, 2026-12-20).**
+1. *Consent against opt-outs.* Every import yes, dated or not, is checked
+   against the opt-outs of its e-mail address or phone number on every
+   profile of the organisation (archived and merged included). A no there
+   means the yes is not recorded (`consent_opted_out`), unless the yes is
+   dated after that no. The dry run gives the notice; the commit checks it
+   itself. The review kinds (`review_email`, `review_sms`) are not yet checked
+   against other profiles; an import records them only for a profile it
+   creates.
+2. *Allergies without the permission* are dropped when the row is read and
+   stored nowhere, not in `import_record.normalised_json` either; the rows
+   are still counted (`dietary_skipped`).
+3. *Anonymising a merge family* deletes the `guest_allergy` rows of the
+   whole family; the guest detail of an anonymised profile shows no
+   allergies.
+4. *"Bookings number <location>"* counts only under the exact name of the
+   job's location; other locations' columns are not imported (no field, the
+   reason on the column) and never land in the organisation-wide notes.
+5. *Review withdrawal after a merge* stops a review request: the sender reads
+   `review_email` across the merge family.
+6. *The down of `20270107100000_consent_review_kinds`* never erases consent
+   evidence: it raises an exception while any `review_email` or `review_sms`
+   event exists, and otherwise only narrows the check again.
 
 **Open point DR-188.** Referred to as the gate for the no-show flag and the
 bookings number, but no branch has a row or text for it. Its content is not

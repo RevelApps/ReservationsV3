@@ -878,7 +878,9 @@ per guest — `allergens` (keys of the 14 EU allergens, checked), `text`
 `confirmed_at`/`confirmed_by` (null: imported, not confirmed), `version`;
 row-level security on `organisation_id`. Read only for the guest detail;
 not in the organisation data ZIP. An import writes it only with the dry
-run's dietary permission; anonymisation and the import's rollback delete it.
+run's dietary permission; anonymisation deletes it for the whole merge
+family, the guest detail of an anonymised profile shows none, and the
+import's rollback deletes it.
 An anonymised guest keeps no name, email, phone, notes, tags or external id
 (a check constraint); a merged guest stays as a row with `merged_into_id`,
 so the merge can be undone. The application may not delete guests.
@@ -1007,8 +1009,9 @@ new profile's own email, which is not recorded, and `consent_not_recorded`
 (migration `20270104030000_import_consent_not_recorded_cause`), a yes for a
 profile that existed, which is never recorded, and `consent_opted_out`
 (migration `20270104040000_import_consent_opted_out_cause`, review
-2026-12-19), an undated yes for an email or phone number that opted out on
-another profile, which is never recorded either.
+2026-12-19), a yes for an email or phone number that opted out on another
+profile, which is never recorded either unless it is dated after that no
+(DR-194 (h)).
 Permission `import.dietary` is granted to `organisation_admin` only.
 
 *Built in block B25 (migration `20261211090000_import_commit`; register
