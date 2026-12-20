@@ -1,6 +1,16 @@
 import type { INestApplication } from '@nestjs/common';
-import { DayAvailability, Reservation, ReservationResult, ReservationType } from '@guestit/contracts';
+import {
+  DayAvailability,
+  ErrorEnvelope,
+  LocationSettings,
+  PublicHold,
+  PublicReservationResult,
+  Reservation,
+  ReservationResult,
+  ReservationType,
+} from '@guestit/contracts';
 import { Client } from 'pg';
+import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { restaurant, type Restaurant } from '../capacity/capacity-setup';
 import { idempotency } from '../support/authz';
@@ -27,9 +37,29 @@ const TUE = '2026-09-29';
 // Each scenario books on a day of its own, so no zone fills up across tests.
 const WED = '2026-09-30';
 const THU = '2026-10-01';
+const SLUG = 'pub-tdur-a';
+let ips = 0;
 
 const send = (method: 'get' | 'post' | 'put' | 'patch', path: string, payload?: object) =>
   method === 'get' ? r.admin.send('get', path) : r.admin.send(method, path, payload ?? {}, { headers: idempotency() });
+
+function guest() {
+  const ip = `198.51.100.${(ips += 1)}`;
+  const server = () => request(app.getHttpServer());
+  return {
+    post: (path: string, body: object) => server().post(path).set('X-Forwarded-For', ip).set(idempotency()).send(body),
+  };
+}
+
+/** "Select reservation type" on the booking page, so a guest may name a type. */
+async function askForType(): Promise<void> {
+  const { locationId: _l, inherited, ...local } = LocationSettings.parse((await send('get', r.path('/settings'))).body);
+  const overrides = Object.fromEntries(
+    Object.entries(inherited).map(([key, v]) => [key, v.source === 'location' ? v.value : null]),
+  );
+  const res = await send('put', r.path('/settings'), { ...local, overrides, widgetAskReservationType: true });
+  expect(res.status, JSON.stringify(res.body)).toBe(200);
+}
 
 async function addType(name: string, durationMinutes?: number | null): Promise<ReservationType> {
   const res = await send('post', r.path('/reservation-types'), {
@@ -56,6 +86,7 @@ async function booked(body: Record<string, unknown>): Promise<Reservation> {
 }
 
 beforeAll(async () => {
+  process.env.TRUST_PROXY = 'loopback';
   tdb = await startTestDatabase();
   app = await startTestApp({ url: tdb.appUrl, memberships: false, clock });
   r = await restaurant(app, 'tdur-a');
@@ -64,6 +95,7 @@ beforeAll(async () => {
 }, 180_000);
 
 afterAll(async () => {
+  delete process.env.TRUST_PROXY;
   await owner?.end();
   await app?.close();
   await tdb?.stop();
@@ -138,7 +170,7 @@ describe('the stay of a type (ZC item 8)', () => {
 
   it('availability and the booking use the same stay; a later change of type keeps the length', async () => {
     const FRI = '2026-10-02';
-    const tasting = await addType('Proeverij', 150);
+    const tasting = await addType('Degustatie', 150);
     const res = await send('get', r.path(`/availability?date=${FRI}&pax=2&channel=counter&type=${tasting.id}`));
     expect(res.status, JSON.stringify(res.body)).toBe(200);
     const slot = DayAvailability.parse(res.body).slots[0]!;
@@ -153,5 +185,73 @@ describe('the stay of a type (ZC item 8)', () => {
     });
     expect(changed.status, JSON.stringify(changed.body)).toBe(200);
     expect(ReservationResult.parse(changed.body).reservation.durationMinutes).toBe(150);
+  });
+
+  it('a guest’s hold must last the stay of the type booked with it (Codex: no shorter hold for a longer type)', async () => {
+    const MON = '2026-10-05';
+    await askForType();
+    const tasting = await addType('Menu du chef', 180);
+    const reservation = (holdId: string, time: string) => ({
+      holdId,
+      date: MON,
+      time,
+      partySize: 2,
+      language: 'nl',
+      guest: { name: 'Gast', email: 'gast@example.test', phone: '+31 6 1234 5678' },
+      reservationTypeId: tasting.id,
+    });
+    // A hold without a type lasts the usual 90 minutes; booking the 180-minute type on it is refused.
+    const short = await guest().post(`/public/book/${SLUG}/holds`, { date: MON, time: '18:00', partySize: 2 });
+    expect(short.status, JSON.stringify(short.body)).toBe(201);
+    const shortHold = PublicHold.parse(short.body);
+    expect(shortHold.durationMinutes).toBe(90);
+    const refused = await guest().post(`/public/book/${SLUG}/reservations`, reservation(shortHold.id, '18:00'));
+    expect(refused.status, JSON.stringify(refused.body)).toBe(422);
+    expect(ErrorEnvelope.parse(refused.body).error.details).toEqual([{ field: 'holdId', code: 'hold-mismatch' }]);
+    const { rows } = await owner.query<{ n: number }>(
+      `SELECT count(*)::int AS n FROM reservation WHERE reservation_type_id = $1`,
+      [tasting.id],
+    );
+    expect(rows[0]!.n).toBe(0);
+    // A hold for the type lasts its stay, and the booking on it does too.
+    const long = await guest().post(`/public/book/${SLUG}/holds`, {
+      date: MON,
+      time: '19:00',
+      partySize: 2,
+      reservationTypeId: tasting.id,
+    });
+    expect(long.status, JSON.stringify(long.body)).toBe(201);
+    const longHold = PublicHold.parse(long.body);
+    expect(longHold.durationMinutes).toBe(180);
+    const made = await guest().post(`/public/book/${SLUG}/reservations`, reservation(longHold.id, '19:00'));
+    expect(made.status, JSON.stringify(made.body)).toBe(201);
+    expect(PublicReservationResult.parse(made.body).reservation.durationMinutes).toBe(180);
+  });
+
+  it('a hold made with a short fixed stay does not book a type that follows the usual rule', async () => {
+    const TUE2 = '2026-10-06';
+    await askForType();
+    const aperitif = await addType('Aperitief', 60);
+    const dinner = await addType('Gewoon diner');
+    const short = await guest().post(`/public/book/${SLUG}/holds`, {
+      date: TUE2,
+      time: '18:00',
+      partySize: 2,
+      reservationTypeId: aperitif.id,
+    });
+    expect(short.status, JSON.stringify(short.body)).toBe(201);
+    const shortHold = PublicHold.parse(short.body);
+    expect(shortHold.durationMinutes).toBe(60);
+    const refused = await guest().post(`/public/book/${SLUG}/reservations`, {
+      holdId: shortHold.id,
+      date: TUE2,
+      time: '18:00',
+      partySize: 2,
+      language: 'nl',
+      guest: { name: 'Gast', email: 'gast2@example.test', phone: '+31 6 1234 5678' },
+      reservationTypeId: dinner.id,
+    });
+    expect(refused.status, JSON.stringify(refused.body)).toBe(422);
+    expect(ErrorEnvelope.parse(refused.body).error.details).toEqual([{ field: 'holdId', code: 'hold-mismatch' }]);
   });
 });
