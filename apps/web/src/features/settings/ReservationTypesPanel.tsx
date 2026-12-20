@@ -10,6 +10,7 @@ import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 import { api } from '../../lib/api/endpoints';
+import { isCode } from '../../lib/api/messages';
 import { Icon } from '../../ui/Icon';
 import { SlideOver } from '../../ui/SlideOver';
 import { DockedLayout } from '../../ui/Docked';
@@ -413,6 +414,8 @@ function TypeEditor({
   // change updates it with its id and version and never creates it a second time.
   const created = useRef<{ saved: ReservationType; sent: string } | null>(null);
   const [createdId, setCreatedId] = useState<string | null>(null);
+  // Someone else changed the new type meanwhile: the draft is not saved until the next change goes through.
+  const [stale, setStale] = useState(false);
   const create = useMutation({
     mutationFn: async (d: Draft) => {
       let state = created.current;
@@ -435,11 +438,21 @@ function TypeEditor({
               version: state.saved.version,
             });
           } catch (error) {
+            if (isCode(error, 'STALE_VERSION')) {
+              // Someone else changed the type: take over the server's copy and version. The draft stays as it is,
+              // marked as not saved; it is never sent over the other change on its own.
+              const id = state.saved.id;
+              const fresh = (await api.reservationTypes(scope)).items.find((x) => x.id === id);
+              if (fresh) created.current = { saved: fresh, sent: JSON.stringify(bodyOf({ ...fresh })) };
+              setStale(true);
+              throw error;
+            }
             // A change made while the refused save was on its way gets its own save.
             if (newest.current !== latest) continue;
             throw error;
           }
           state = created.current = { saved, sent: body };
+          setStale(false);
           continue;
         }
         // The list holds the new type before the editor reopens on it.
@@ -493,7 +506,9 @@ function TypeEditor({
     setDraft(next);
     if (now) commit(next);
   };
-  const problem = [...auto.problem, ...(create.error ? settingsProblem(create.error, t) : [])];
+  const problem = stale
+    ? [t('settings.rtypes.staleType')]
+    : [...auto.problem, ...(create.error ? settingsProblem(create.error, t) : [])];
   return (
     <div className="edcard">
       <div className="edbar">
@@ -502,7 +517,11 @@ function TypeEditor({
         ) : taken ? (
           <span className="saved err">{t('settings.rtypes.nameExists')}</span>
         ) : (
-          <SavedState saving={auto.saving || create.isPending} error={null} creating={!type} />
+          <SavedState
+            saving={auto.saving || create.isPending}
+            error={stale ? t('settings.autosave.notSaved') : null}
+            creating={!type}
+          />
         )}
         <button type="button" className="icbtn" aria-label={t('common.close')} onClick={onClose}>
           <Icon name="x" />

@@ -1972,6 +1972,7 @@
     },
     "rtypes": {
       "title": "Reservation types",
+      "staleType": "Someone else changed this type in the meantime. Your change has not been saved; check it and save again.",
       "count": "{total} types · {active} active",
       "add": "Type",
       "type": "Type",
@@ -3246,6 +3247,7 @@
     },
     "autosave": {
       "saving": "Saving…",
+      "notSaved": "Not saved",
       "saved": "Saved",
       "new": "New — saved as soon as it is complete"
     },

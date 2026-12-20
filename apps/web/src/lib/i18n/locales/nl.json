@@ -1972,6 +1972,7 @@
     },
     "rtypes": {
       "title": "Reserveringstypes",
+      "staleType": "Dit type is intussen door iemand anders gewijzigd. Jouw wijziging is niet opgeslagen; controleer en sla opnieuw op.",
       "count": "{total} types · {active} actief",
       "add": "Type",
       "type": "Type",
@@ -3246,6 +3247,7 @@
     },
     "autosave": {
       "saving": "Opslaan…",
+      "notSaved": "Niet opgeslagen",
       "saved": "Opgeslagen",
       "new": "Nieuw — wordt opgeslagen zodra het compleet is"
     },
