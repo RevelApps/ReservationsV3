@@ -289,6 +289,13 @@ marks the rest `not_filled` and the commit stores exactly that.
 (A5) Room for the dietary line in a new profile's notes is kept only when the
 dietary import is on.
 
+(A6) Codex review of `ea0d5ecf`, 2026-12-20 (lead). The holders of a
+professional value are counted per source customer id when a row has one
+(else per group): two source customers who share a phone and give the same
+office email are two holders, so the value is `shared_value` for both. A row
+with a blocking issue never gets or claims a professional value; it still
+counts as a holder for the shared check.
+
 ---
 
 ## DR-119 — Passwordless Book entry (2026-11-23)
@@ -511,7 +518,13 @@ the lead, 2026-12-20).**
    the profiles with that address, and a `review_sms` yes against the latest
    `review_sms` event of the profiles with that number. A no there means the
    yes is not recorded (`consent_opted_out`), unless it is dated after that
-   no.
+   no. Every review yes is in the dry run's causes under the marketing rules
+   (Codex review of `1612437b`): a profile that existed gets
+   `consent_not_recorded`, a row without its own contact
+   `consent_other_contact`, an opted-out contact `consent_opted_out`; a tie
+   (the yes at the very moment of the no) is refused; only the import's own
+   organisation counts; and the commit checks the opt-outs again, so a no
+   recorded between the dry run and the commit holds.
 2. *Allergies without the permission* are dropped when the row is read and
    stored nowhere, not in `import_record.normalised_json` either; the rows
    are still counted (`dietary_skipped`).
