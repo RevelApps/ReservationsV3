@@ -183,14 +183,21 @@ function Interrupted({ job, progress }: { job: ImportJob; progress: ImportProgre
     <div data-testid="import-interrupted">
       <div className="vmsg waar" role="alert">
         <Icon name="help" />
-        <span>{t('settings.import.commit.interrupted', { done: progress.done, total: progress.total })}</span>
+        <span>
+          {progress.resumable
+            ? t('settings.import.commit.interrupted', { done: progress.done, total: progress.total })
+            : t('settings.import.commit.notResumable', { done: progress.done, total: progress.total })}
+        </span>
       </div>
       <ProgressBar progress={progress} />
       <div className="rowflex impactions">
-        <button type="button" className="btn" disabled={resume.isPending} onClick={() => resume.mutate()}>
-          {t('settings.import.commit.resume')}
-        </button>
-        <RollbackForm job={job} />
+        {progress.resumable && (
+          <button type="button" className="btn" disabled={resume.isPending} onClick={() => resume.mutate()}>
+            {t('settings.import.commit.resume')}
+          </button>
+        )}
+        {/* DR-194 (D1): an import that cannot be resumed can only be rolled back, so that is the action. */}
+        <RollbackForm job={job} prominent={!progress.resumable} />
       </div>
     </div>
   );
@@ -354,7 +361,7 @@ function ReportDownload({ job }: { job: ImportJob }) {
   );
 }
 
-function RollbackForm({ job }: { job: ImportJob }) {
+function RollbackForm({ job, prominent = false }: { job: ImportJob; prominent?: boolean }) {
   const { t } = useTranslation();
   const scope = useScope();
   const submit = useSubmitKey();
@@ -387,7 +394,7 @@ function RollbackForm({ job }: { job: ImportJob }) {
       : t('settings.import.commit.rollback');
   if (!open) {
     return (
-      <button type="button" className="btn-secondary" onClick={() => setOpen(true)}>
+      <button type="button" className={prominent ? 'btn' : 'btn-secondary'} onClick={() => setOpen(true)}>
         {label}
       </button>
     );

@@ -52,6 +52,7 @@ const progress = (overrides: Partial<ImportProgress> = {}): ImportProgress => ({
   startedAt: '2026-11-19T09:02:00.000Z',
   finishedAt: '2026-11-19T09:02:04.000Z',
   stopReason: null,
+  resumable: false,
   ...overrides,
 });
 
@@ -226,7 +227,7 @@ describe('the import (block B25; AIMIG-010..013)', () => {
   it('an interrupted import offers resume, with the version read', async () => {
     let current = job({
       status: 'interrupted',
-      commit: progress({ done: 5, finishedAt: null, stopReason: 'stopped' }),
+      commit: progress({ done: 5, finishedAt: null, stopReason: 'stopped', resumable: true }),
     });
     const api = setup(() => current, {
       [`POST ${BASE}/imports/${JOB}/resume`]: () => {
@@ -239,6 +240,19 @@ describe('the import (block B25; AIMIG-010..013)', () => {
     fireEvent.click(within(section).getByRole('button', { name: 'Hervatten' }));
     await waitFor(() => expect(api.count(`POST ${BASE}/imports/${JOB}/resume`)).toBe(1));
     expect(api.calls.find((c) => c.key === `POST ${BASE}/imports/${JOB}/resume`)!.body).toEqual({ version: 6 });
+  });
+
+  it('an interrupted import that cannot be resumed says so and offers only the rollback', async () => {
+    const current = job({
+      status: 'interrupted',
+      commit: progress({ done: 5, finishedAt: null, stopReason: 'dry_run_stale', resumable: false }),
+    });
+    setup(() => current);
+    const section = await openCommit();
+    const box = within(section).getByTestId('import-interrupted');
+    expect(box).toHaveTextContent('Deze import kan niet worden hervat');
+    expect(within(box).queryByRole('button', { name: 'Hervatten' })).toBeNull();
+    expect(within(box).getByRole('button', { name: 'Terugdraaien' })).toHaveClass('btn');
   });
 
   it('rolls back only with a reason and downloads the CSV report', async () => {

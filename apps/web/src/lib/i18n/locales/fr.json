@@ -2724,7 +2724,8 @@
           "IMPORT_UNKNOWN_GROUP": "Un client de vos décisions ne figure plus dans l’import d’essai.",
           "IMPORT_UNKNOWN_ROW": "Une ligne de vos décisions ne figure plus dans l’import d’essai.",
           "IMPORT_VALUE_MAPPING": "Une valeur ne correspond pas au champ choisi.",
-          "IMPORT_FILE_MISSING": "Le fichier téléversé n’est plus disponible. Téléversez-le à nouveau."
+          "IMPORT_FILE_MISSING": "Le fichier téléversé n’est plus disponible. Téléversez-le à nouveau.",
+          "IMPORT_BATCH_COMMITTING": "Un fichier de ce téléversement est en cours d’import. Modifiez la correspondance une fois terminé."
         },
         "invalidRows": "{count, plural, one {# ligne ne peut pas être importée. Corrigez-la dans le fichier source, sinon elle sera laissée de côté.} other {# lignes ne peuvent pas être importées. Corrigez-les dans le fichier source, sinon elles seront laissées de côté.}}",
         "automatic": "{percent} % des colonnes ont été associées comme Guestit l’a proposé.",
@@ -2752,6 +2753,7 @@
         "running": "Import en cours : {done} sur {total} lignes.",
         "interrupted": "L’import a été interrompu après {done} sur {total} lignes. Reprenez-le : les lignes déjà importées ne sont pas réécrites.",
         "resume": "Reprendre",
+        "notResumable": "Cet import ne peut pas être repris : il s’est arrêté après {done} sur {total} lignes et un fichier de cet import a changé depuis l’import d’essai. Annulez-le et recommencez.",
         "done": "Import terminé ({when}).",
         "fig": {
           "guestsCreated": "Nouveaux clients",

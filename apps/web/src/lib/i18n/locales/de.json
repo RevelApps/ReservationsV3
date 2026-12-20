@@ -2724,7 +2724,8 @@
           "IMPORT_UNKNOWN_GROUP": "Ein Gast in Ihren Entscheidungen ist nicht mehr im Probeimport enthalten.",
           "IMPORT_UNKNOWN_ROW": "Eine Zeile in Ihren Entscheidungen ist nicht mehr im Probeimport enthalten.",
           "IMPORT_VALUE_MAPPING": "Ein Wert passt nicht zum gewählten Feld.",
-          "IMPORT_FILE_MISSING": "Die hochgeladene Datei ist nicht mehr verfügbar. Laden Sie sie erneut hoch."
+          "IMPORT_FILE_MISSING": "Die hochgeladene Datei ist nicht mehr verfügbar. Laden Sie sie erneut hoch.",
+          "IMPORT_BATCH_COMMITTING": "Eine Datei dieses Uploads wird gerade importiert. Ändern Sie die Zuordnung, wenn das abgeschlossen ist."
         },
         "invalidRows": "{count, plural, one {# Zeile kann nicht importiert werden. Korrigieren Sie sie in der Quelldatei, sonst wird sie weggelassen.} other {# Zeilen können nicht importiert werden. Korrigieren Sie sie in der Quelldatei, sonst werden sie weggelassen.}}",
         "automatic": "{percent} % der Spalten wurden so zugeordnet, wie Guestit vorgeschlagen hat.",
@@ -2752,6 +2753,7 @@
         "running": "Import läuft: {done} von {total} Zeilen.",
         "interrupted": "Der Import wurde nach {done} von {total} Zeilen unterbrochen. Setzen Sie ihn fort: Bereits importierte Zeilen werden nicht erneut geschrieben.",
         "resume": "Fortsetzen",
+        "notResumable": "Dieser Import kann nicht fortgesetzt werden: Er wurde nach {done} von {total} Zeilen beendet, und eine Datei dieses Imports wurde nach dem Probeimport geändert. Machen Sie ihn rückgängig und beginnen Sie neu.",
         "done": "Import abgeschlossen ({when}).",
         "fig": {
           "guestsCreated": "Neue Gäste",

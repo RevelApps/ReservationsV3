@@ -706,6 +706,13 @@ export const ImportProgress = z.object({
   finishedAt: z.iso.datetime().nullable(),
   /** Why the commit stopped (`interrupted`); resume continues it. */
   stopReason: ImportCode.nullable(),
+  /**
+   * DR-194 (D1): whether an interrupted commit can be resumed. Not when the
+   * files its dry run read changed since, or that dry run predates the
+   * record of them (`dry_run_stale`), or a mapping gives a bookings column
+   * of another location a field: such an import can only be rolled back.
+   */
+  resumable: z.boolean(),
 });
 export type ImportProgress = z.infer<typeof ImportProgress>;
 

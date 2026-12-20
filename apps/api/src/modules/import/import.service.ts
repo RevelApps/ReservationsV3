@@ -12,7 +12,7 @@ import {
   type IdentityResolution,
   type ImportExceptions,
   type ImportExceptionsQuery,
-  type ImportPreview,
+  ImportPreview,
   type OccupancyChoice,
   type ResolveImportRequest,
   type RowIssue,
@@ -66,6 +66,7 @@ import {
   type JobLocation,
   DEPENDENCIES_KEY,
   dependenciesOf,
+  lockBatch,
   otherLocationColumns,
 } from '@guestit/backend';
 import { sql, type Transaction } from 'kysely';
@@ -568,6 +569,14 @@ export class ImportService extends ScopedRepository {
 
     const now = this.clock.now();
     return this.inScope(scope, async (trx) => {
+      // DR-194 (D1; Codex review of 68096c27): the files of the batch are held, in the commit worker's order, and
+      // none is remapped while a file of the batch is queued or committing (its dry run read them).
+      if ((await lockBatch(trx, id)).committing) {
+        throw ApiError.conflict(
+          'IMPORT_BATCH_COMMITTING',
+          'A file of this upload is being imported; change the mapping once it is done.',
+        );
+      }
       const row = await this.row(trx, scope, id, true);
       // Checked again under the row lock: another save or an analysis may have finished in between.
       checkVersion(row.version, body.version);
@@ -1242,7 +1251,8 @@ export class ImportService extends ScopedRepository {
         missing: missingFields(entries.flatMap((entry) => (entry.targetField ? [entry.targetField] : []))),
       };
     }
-    const preview = row.dry_run > 0 && row.counts_json ? (row.counts_json as unknown as ImportPreview) : null;
+    // Parsed, not cast: what the API sends is the preview's own fields (the dry run's record stays internal).
+    const preview = row.dry_run > 0 && row.counts_json ? ImportPreview.parse(row.counts_json) : null;
     // FEAT-027 (DR-178 g): what the file holds; configuration is reported, not imported.
     const categories = schema
       ? categoriesOf(

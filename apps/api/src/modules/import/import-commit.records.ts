@@ -1,4 +1,5 @@
 import type { ImportProgress, ImportReconciliation, ImportRollback } from '@guestit/contracts';
+import { heldDependencies } from '@guestit/backend';
 import type { Transaction } from 'kysely';
 import type { DB } from '../../database/db.generated';
 
@@ -75,8 +76,15 @@ export async function progressOf(trx: Transaction<DB>, row: CommitColumns): Prom
     startedAt: row.commit_started_at!.toISOString(),
     finishedAt: row.commit_finished_at?.toISOString() ?? null,
     stopReason: stopped ? row.stop_reason : null,
+    resumable:
+      row.status === 'interrupted' &&
+      !UNRESUMABLE.has(row.stop_reason ?? '') &&
+      (await heldDependencies(trx, row.id)) !== null,
   };
 }
+
+/** DR-194 (D1): the stops a resume cannot get past; only a rollback ends them. */
+const UNRESUMABLE = new Set(['dry_run_stale', 'other_location_column']);
 
 /** What the import wrote, per entity and action, counted from its provenance (rolled back or not). */
 export async function provenanceCounts(

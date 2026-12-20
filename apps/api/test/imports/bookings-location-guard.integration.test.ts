@@ -26,6 +26,9 @@ import {
 // outside the running transaction. Each case was red before the filter. Invented data.
 // Codex review of 368e3ab1: a dry run records the mapping versions of the files it read; a commit carries out the
 // stored rows only while they hold (else 409, a new dry run), and only those files count (a cancelled one does not).
+// Codex review of 68096c27: a file of a batch is not remapped while a file of it commits (409), the worker holds
+// the files it read while it writes, a commit with nothing left completes, a stale interruption is not offered for
+// resume, and the record of what a dry run read stays internal.
 
 let tdb: TestDatabase;
 let app: INestApplication;
@@ -120,6 +123,34 @@ const SIBLING_MAPPING = [
   { sourceColumn: 'E-mail', targetField: 'guest.email' },
   { sourceColumn: 'Bookings number Elders', targetField: null },
 ];
+
+const BOOKINGS_MAPPING = [
+  { sourceColumn: 'Klant', targetField: 'reservation.guestRef' },
+  { sourceColumn: 'Datum', targetField: 'reservation.date' },
+  { sourceColumn: 'Tijd', targetField: 'reservation.time' },
+  { sourceColumn: 'Personen', targetField: 'reservation.partySize' },
+];
+
+/** A batch whose reservation file is dry-run and validated against its guest file. */
+async function validatedBatch(r: Restaurant, email: string): Promise<[ImportJob, ImportJob]> {
+  const [guests, bookings] = await batchOf(
+    r,
+    `Klantnummer;Naam;E-mail;Bookings number Elders\nK-1;Fenna Bakker;${email};4321\n`,
+    'Klant;Datum;Tijd;Personen\nK-1;14-10-2026;19:00;2\nK-1;15-10-2026;19:00;2\n',
+  );
+  await saveMapping(r, await getJob(r, guests.id), { mappings: SIBLING_MAPPING });
+  const mapped = await saveMapping(r, await getJob(r, bookings.id), { mappings: BOOKINGS_MAPPING });
+  await requestDryRun(r, mapped);
+  expect(await runDryRun(deps(), r, bookings.id)).toBe('validated');
+  return [guests, bookings];
+}
+
+const written = async (id: string) =>
+  (
+    await owner.query(`SELECT count(*)::int AS n FROM import_record WHERE import_job_id = $1 AND result IS NOT NULL`, [
+      id,
+    ])
+  ).rows[0].n as number;
 
 describe('a bookings column of another location never reaches a guest, whatever path (DR-194 k)', () => {
   it('a linked guest file of the batch with such a mapping gives the reservation file no note from it', async () => {
@@ -290,8 +321,71 @@ describe('a bookings column of another location never reaches a guest, whatever 
       [job.id, r.adminId],
     );
     expect(await commits.runCommit(r.scope, job.id)).toBe('interrupted');
-    expect((await getJob(r, job.id)).commit?.stopReason).toBe('dry_run_stale');
+    const stopped = await getJob(r, job.id);
+    expect(stopped.commit?.stopReason).toBe('dry_run_stale');
+    expect(stopped.commit?.resumable).toBe(false);
     expect(await guestHolds(r, 'anna.guard@example.test')).toBe(false);
+  }, 60_000);
+
+  it('a file of a batch is not remapped while a file of the batch is queued or committing (409)', async () => {
+    const r = await restaurant(app, 'guard-remap-busy');
+    const [guests, bookings] = await validatedBatch(r, 'fenna.busy@example.test');
+    await requestCommit(r, await getJob(r, bookings.id));
+    const current = await getJob(r, guests.id);
+    const res = await r.admin.send(
+      'post',
+      r.path(`/imports/${guests.id}/map`),
+      { version: current.version, valueMappings: [], mappings: SIBLING_MAPPING },
+      { headers: idempotency() },
+    );
+    expect([res.status, codeOf(res)]).toEqual([409, 'IMPORT_BATCH_COMMITTING']);
+    expect(await commits.runCommit(r.scope, bookings.id)).toBe('committed');
+  }, 60_000);
+
+  it('the worker holds the files its dry run read while it writes: a remap that slips in is seen, nothing written', async () => {
+    const r = await restaurant(app, 'guard-remap-race');
+    const [guests, bookings] = await validatedBatch(r, 'fenna.race@example.test');
+    await requestCommit(r, await getJob(r, bookings.id));
+    // A remap in flight (past its checks, before its commit) holds the sibling's row.
+    const remap = new Client({ connectionString: tdb.migrationUrl });
+    await remap.connect();
+    try {
+      await remap.query('BEGIN');
+      await remap.query('SELECT id FROM import_job WHERE id = $1 FOR UPDATE', [guests.id]);
+      const running = commits.runCommit(r.scope, bookings.id);
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+      await remap.query('UPDATE import_job SET mapping_version = mapping_version + 1 WHERE id = $1', [guests.id]);
+      await remap.query('COMMIT');
+      expect(await running).toBe('interrupted');
+    } finally {
+      await remap.end();
+    }
+    expect((await getJob(r, bookings.id)).commit?.stopReason).toBe('dry_run_stale');
+    expect(await written(bookings.id)).toBe(0);
+  }, 60_000);
+
+  it('a commit with nothing left to write completes, even when a file of the batch changed since', async () => {
+    const r = await restaurant(app, 'guard-complete');
+    const [guests, bookings] = await validatedBatch(r, 'fenna.done@example.test');
+    await requestCommit(r, await getJob(r, bookings.id));
+    // Every row written, the job not yet completed (the last transaction did not run).
+    expect(await commits.runCommit(r.scope, bookings.id, { batchSize: 2, stopAfterBatches: 1 })).toBe('interrupted');
+    expect(await written(bookings.id)).toBe(2);
+    await owner.query(`UPDATE import_job SET status = 'committing' WHERE id = $1`, [bookings.id]);
+    await owner.query('UPDATE import_job SET mapping_version = mapping_version + 1 WHERE id = $1', [guests.id]);
+    expect(await commits.runCommit(r.scope, bookings.id)).toBe('committed');
+  }, 60_000);
+
+  it('the record of what a dry run read stays internal: the job as the API sends it has no versions or files', async () => {
+    const r = await restaurant(app, 'guard-internal');
+    const [guests, bookings] = await validatedBatch(r, 'fenna.internal@example.test');
+    const res = await r.admin.send('get', r.path(`/imports/${bookings.id}`));
+    expect(res.status).toBe(200);
+    const raw = JSON.stringify(res.body);
+    expect(raw).toContain('"preview"');
+    expect(raw).not.toContain('mappingVersions');
+    // The batch lists its files by design; the preview names none of them.
+    expect(JSON.stringify((res.body as { preview: unknown }).preview)).not.toContain(guests.id);
   }, 60_000);
 
   it('the dry run reads the location without a second connection (a pool of one does not stall)', async () => {

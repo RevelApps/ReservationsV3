@@ -12435,6 +12435,7 @@ export interface components {
                 startedAt: string;
                 finishedAt: string | null;
                 stopReason: string | null;
+                resumable: boolean;
             } | null;
             reconciliation: {
                 /** Format: date-time */
@@ -12816,6 +12817,7 @@ export interface components {
                 startedAt: string;
                 finishedAt: string | null;
                 stopReason: string | null;
+                resumable: boolean;
             } | null;
             durationSeconds: number | null;
             reconciliation: {
@@ -12873,6 +12875,7 @@ export interface components {
             startedAt: string;
             finishedAt: string | null;
             stopReason: string | null;
+            resumable: boolean;
         };
         ImportReconciliation: {
             /** Format: date-time */

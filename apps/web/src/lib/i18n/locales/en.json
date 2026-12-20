@@ -2724,7 +2724,8 @@
           "IMPORT_UNKNOWN_GROUP": "A guest in your decisions is no longer in the dry run.",
           "IMPORT_UNKNOWN_ROW": "A row in your decisions is no longer in the dry run.",
           "IMPORT_VALUE_MAPPING": "A value does not fit the chosen field.",
-          "IMPORT_FILE_MISSING": "The uploaded file is no longer available. Upload it again."
+          "IMPORT_FILE_MISSING": "The uploaded file is no longer available. Upload it again.",
+          "IMPORT_BATCH_COMMITTING": "A file of this upload is being imported. Change the mapping once it is done."
         },
         "invalidRows": "{count, plural, one {# row cannot be imported. Correct it in the source file, or it is left out.} other {# rows cannot be imported. Correct them in the source file, or they are left out.}}",
         "automatic": "{percent}% of the columns were mapped as Guestit proposed.",
@@ -2752,6 +2753,7 @@
         "running": "Importing: {done} of {total} rows.",
         "interrupted": "The import was interrupted after {done} of {total} rows. Resume it: rows already imported are not written again.",
         "resume": "Resume",
+        "notResumable": "The import stopped after {done} of {total} rows and cannot be resumed: a file of this import changed since the dry run. Roll it back and start again.",
         "done": "Import finished ({when}).",
         "fig": {
           "guestsCreated": "New guests",

@@ -40590,6 +40590,9 @@
                         "type": "null"
                       }
                     ]
+                  },
+                  "resumable": {
+                    "type": "boolean"
                   }
                 },
                 "required": [
@@ -40603,7 +40606,8 @@
                   "committedBy",
                   "startedAt",
                   "finishedAt",
-                  "stopReason"
+                  "stopReason",
+                  "resumable"
                 ],
                 "additionalProperties": false
               },
@@ -43243,6 +43247,9 @@
                         "type": "null"
                       }
                     ]
+                  },
+                  "resumable": {
+                    "type": "boolean"
                   }
                 },
                 "required": [
@@ -43256,7 +43263,8 @@
                   "committedBy",
                   "startedAt",
                   "finishedAt",
-                  "stopReason"
+                  "stopReason",
+                  "resumable"
                 ],
                 "additionalProperties": false
               },
@@ -43659,6 +43667,9 @@
                 "type": "null"
               }
             ]
+          },
+          "resumable": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -43672,7 +43683,8 @@
           "committedBy",
           "startedAt",
           "finishedAt",
-          "stopReason"
+          "stopReason",
+          "resumable"
         ],
         "additionalProperties": false
       },

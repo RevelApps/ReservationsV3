@@ -54,3 +54,40 @@ export async function heldDependencies(trx: Transaction<DB>, importJobId: string
   const versions = new Map(current.map((row) => [row.id, row.mapping_version]));
   return dependencies.every((d) => versions.get(d.jobId) === d.mappingVersion) ? dependencies : null;
 }
+
+/**
+ * Codex review of 68096c27: the commit worker holds the files its dry run
+ * read for the whole transaction that checks their versions and writes the
+ * batch — its own job FOR UPDATE, the other files FOR SHARE — taken in id
+ * order, the order a remap takes the files of its batch (`lockBatch`), so
+ * the two never wait on each other in a circle. A remap waits for the batch
+ * to be written; the next batch sees the new version and stops. Call it
+ * before any other lock on these rows in the transaction.
+ */
+export async function lockDependencies(trx: Transaction<DB>, importJobId: string): Promise<void> {
+  const job = await trx.selectFrom('import_job').select('counts_json').where('id', '=', importJobId).executeTakeFirst();
+  const ids = [...new Set([importJobId, ...(dependenciesOf(job?.counts_json) ?? []).map((d) => d.jobId)])].sort();
+  for (const id of ids) {
+    const query = trx.selectFrom('import_job').select('id').where('id', '=', id);
+    await (id === importJobId ? query.forUpdate() : query.forShare()).execute();
+  }
+}
+
+/**
+ * A remap takes every file of the job's batch FOR UPDATE, in id order (see
+ * `lockDependencies`), and says whether one of them is being committed
+ * (queued or running): a file of that batch is then not remapped.
+ */
+export async function lockBatch(trx: Transaction<DB>, importJobId: string): Promise<{ committing: boolean }> {
+  const job = await trx.selectFrom('import_job').select('batch_id').where('id', '=', importJobId).executeTakeFirst();
+  const rows = job?.batch_id
+    ? await trx
+        .selectFrom('import_job')
+        .select(['id', 'status'])
+        .where('batch_id', '=', job.batch_id)
+        .orderBy('id')
+        .forUpdate()
+        .execute()
+    : await trx.selectFrom('import_job').select(['id', 'status']).where('id', '=', importJobId).forUpdate().execute();
+  return { committing: rows.some((row) => row.status === 'committing') };
+}

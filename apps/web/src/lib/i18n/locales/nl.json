@@ -2724,7 +2724,8 @@
           "IMPORT_UNKNOWN_GROUP": "Een gast in je beslissingen staat niet meer in de proefimport.",
           "IMPORT_UNKNOWN_ROW": "Een rij in je beslissingen staat niet meer in de proefimport.",
           "IMPORT_VALUE_MAPPING": "Een waarde past niet bij het gekozen veld.",
-          "IMPORT_FILE_MISSING": "Het geüploade bestand is niet meer beschikbaar. Upload het opnieuw."
+          "IMPORT_FILE_MISSING": "Het geüploade bestand is niet meer beschikbaar. Upload het opnieuw.",
+          "IMPORT_BATCH_COMMITTING": "Een bestand van deze upload wordt geïmporteerd. Wijzig de koppeling als dat klaar is."
         },
         "invalidRows": "{count, plural, one {# rij kan niet worden geïmporteerd. Verbeter hem in het bronbestand, anders wordt hij weggelaten.} other {# rijen kunnen niet worden geïmporteerd. Verbeter ze in het bronbestand, anders worden ze weggelaten.}}",
         "automatic": "{percent}% van de kolommen is gekoppeld zoals Guestit voorstelde.",
@@ -2752,6 +2753,7 @@
         "running": "Bezig met importeren: {done} van {total} rijen.",
         "interrupted": "De import is onderbroken na {done} van {total} rijen. Hervat hem: rijen die al geïmporteerd zijn worden niet opnieuw geschreven.",
         "resume": "Hervatten",
+        "notResumable": "Deze import kan niet worden hervat: hij stopte na {done} van {total} rijen en een bestand van deze import is na de proefimport gewijzigd. Draai hem terug en begin opnieuw.",
         "done": "Import klaar ({when}).",
         "fig": {
           "guestsCreated": "Nieuwe gasten",

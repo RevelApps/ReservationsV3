@@ -40,6 +40,7 @@ import {
   type JobLocation,
   mappedOtherLocationColumns,
   heldDependencies,
+  lockDependencies,
 } from '@guestit/backend';
 import { sql, type Transaction } from 'kysely';
 import { ApiError } from '../../common/api-error';
@@ -391,8 +392,25 @@ export class ImportCommitService extends ScopedRepository {
     location: JobLocation,
     batchSize = COMMIT_BATCH,
   ): Promise<'more' | 'committed' | 'interrupted' | 'noop'> {
+    // Codex review of 68096c27: the files the dry run read are held until this batch is written (a remap waits).
+    await lockDependencies(trx, id);
     const job = await this.lockJob(trx, scope, id);
     if (job.status !== 'committing' || job.commit_run === null || !job.committed_by) return 'noop';
+    const run = job.commit_run;
+    const records = await trx
+      .selectFrom('import_record')
+      .select(['id', 'row_number', 'group_key', 'normalised_json', 'plan_json', 'occurrence'])
+      .where('import_job_id', '=', id)
+      .where('run', '=', run)
+      .where('result', 'is', null)
+      .orderBy('row_number')
+      .limit(batchSize)
+      .execute();
+    // Nothing left to write: the commit completes, whatever changed since (Codex review of 68096c27).
+    if (records.length === 0) {
+      await this.finishCommit(trx, scope, job);
+      return 'committed';
+    }
     // DR-194 (D1, the central filter): the central filter of the commit. Its rows were planned with the mapping in force (and the
     // files of its batch); one that gives a bookings column of another location a field — saved before D1, a
     // commit queued or resumed since — is not carried out: the commit stops before the next row, interrupted.
@@ -422,20 +440,6 @@ export class ImportCommitService extends ScopedRepository {
         now,
       );
       return 'interrupted';
-    }
-    const run = job.commit_run;
-    const records = await trx
-      .selectFrom('import_record')
-      .select(['id', 'row_number', 'group_key', 'normalised_json', 'plan_json', 'occurrence'])
-      .where('import_job_id', '=', id)
-      .where('run', '=', run)
-      .where('result', 'is', null)
-      .orderBy('row_number')
-      .limit(batchSize)
-      .execute();
-    if (records.length === 0) {
-      await this.finishCommit(trx, scope, job);
-      return 'committed';
     }
     const actor: AuditActor = { actorType: 'staff', actorId: job.committed_by };
     const context: CommitContext = {

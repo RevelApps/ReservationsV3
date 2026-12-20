@@ -53,7 +53,13 @@ const RESOLVE_ERRORS = [
   'IMPORT_UNKNOWN_ROW',
   'FORBIDDEN',
 ] as const;
-const MAP_ERRORS = ['STALE_VERSION', 'IMPORT_VALUE_MAPPING', 'IMPORT_BUSY', 'IMPORT_FILE_MISSING'] as const;
+const MAP_ERRORS = [
+  'STALE_VERSION',
+  'IMPORT_VALUE_MAPPING',
+  'IMPORT_BUSY',
+  'IMPORT_FILE_MISSING',
+  'IMPORT_BATCH_COMMITTING',
+] as const;
 const IDENTITY: readonly ExceptionCause[] = ['identity_conflict', 'identity_ambiguous'];
 const fieldKey = (field: TargetField) => field.replace('.', '_');
 /** An unreadable block or consent says what it means for the guest: not blocked, no consent. */
