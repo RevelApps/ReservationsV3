@@ -473,6 +473,13 @@ row with notices only now gives its group the row's own email and phone (it
 is imported); consent stays on the safe side (only the row's own contact,
 never another's; no, empty or unreadable records nothing).
 
+(g) **An unreadable phone** (lead, 2026-12-20). Wherever the guest identity
+is built from a row (guest and reservations files alike): a phone that cannot
+be read on a row with a valid email of its own is left out with the notice
+`ignored_value` (counted in the dry run); the row is imported on its email.
+Without a valid email the row stays invalid (`invalid_value` on the phone),
+as before. Before this, an unreadable phone made every row invalid.
+
 **Open point DR-188.** Referred to as the gate for the no-show flag and the
 bookings number, but no branch has a row or text for it. Its content is not
 invented here; it stays open for the product owner.

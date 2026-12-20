@@ -279,6 +279,8 @@ export function parseRows(
     let ratingTag: string | null = null;
     // DR-189: the second email and phone count only for a row without its own (read after the loop).
     const given = new Set<TargetField>();
+    // DR-192: an unreadable phone; decided after the loop, when the row's email is known.
+    let phoneUnreadable = false;
     const alternative: Partial<Record<'guest.emailAlt' | 'guest.phoneAlt', string | null>> = {};
     // DR-189 (part 2): a phone without a country code is read in the row's country, else the organisation's.
     const cellOf = (column: MappedColumn) => readCell(cells[index.get(column.sourceColumn) ?? -1]);
@@ -310,6 +312,7 @@ export function parseRows(
         // DR-187: an unreadable consent date never stops the row; the import moment dates the consent.
         if (field === 'guest.marketingConsentAt') values.marketingConsentAtUnreadable = true;
         else if (field === 'guest.smsConsentAt') values.smsConsentAtUnreadable = true;
+        else if (field === 'guest.phone') phoneUnreadable = true;
         else issues.push({ field, code: 'invalid_value' });
         continue;
       }
@@ -515,6 +518,9 @@ export function parseRows(
       if (joined.length + reserved <= IMPORT_NOTE_LIMITS[entity]) values[key] = joined;
       else issues.push({ field, code: 'too_long' });
     }
+    // DR-192 (lead, 2026-12-20): with a valid email of its own the row is imported without the unreadable phone
+    // (a notice, counted); without one it stays invalid, as before. Guest and reservation files alike.
+    if (phoneUnreadable) issues.push({ field: 'guest.phone', code: values.email ? 'ignored_value' : 'invalid_value' });
     // A row without its own email (phone) may use the second one; useAlternatives decides whether it is unique.
     const second: ParsedRow['alternative'] = { email: null, phone: null };
     const professional: ParsedRow['alternative'] = { email: null, phone: null };

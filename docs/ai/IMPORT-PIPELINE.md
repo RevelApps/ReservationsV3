@@ -301,6 +301,7 @@ ReservationRow  { externalId, guestRef, date, time, partySize, status,
 | Unknown status or source | row error `unmapped_value` |
 | Unknown guest rating (`status`) or salutation | notice `ignored_value`: the row is imported without it |
 | Customer since, the source's booking count or no-show flag, a review consent or its date that cannot be read (DR-192) | notice `ignored_value`: the row is imported without it; an unreadable review consent records nothing |
+| A phone that cannot be read, on a row with a valid email of its own (DR-192), in a guest or a reservations file | notice `ignored_value`: the row is imported without the phone; without a valid email the row stays invalid (`invalid_value`) |
 | Allergy text over 2,000 characters (DR-192) | notice `too_long`: the allergies of the row are imported without that text, never cut |
 | Blocked, marketing or SMS consent that cannot be read | notice `ignored_value`: the row is imported without it; an unreadable block imports the guest as **not blocked** and the dry run says so per field before the commit; an unreadable consent records **no consent**, never a yes. Yes/no reads `true/false`, `yes/no`, `ja/nee`, `oui/non`, `1/0`, `y/n`, `j`, `waar/onwaar`, `x` (case and surrounding spaces ignored) |
 | Second email or phone another row or a live guest has (DR-189) | notice `shared_value`: the row is imported without that value |
