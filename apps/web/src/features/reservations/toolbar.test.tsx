@@ -1,10 +1,11 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { addDays } from '../../lib/i18n';
 import { fakeApi, LOC_A, location, me, ok, ORG, renderApp } from '../../test/harness';
 import { ALL_PERMISSIONS, DATE, floor, operationalDay } from '../../test/reservation-fixtures';
 
-// OS-002 § 8.2: the day view's one toolbar (Alex' design 20-12-2026).
+// OS-002 § 8.2: the day view's one compact toolbar (Alex' example 20-12-2026). It never jumps: every control
+// stays in its place for Dag, Week, Maand and another day; what only works in the day view is disabled.
 
 const BASE = `/orgs/${ORG}/locations/${LOC_A}`;
 
@@ -21,11 +22,15 @@ function setup() {
     [`GET ${BASE}/reservations`]: () => ok({ items: [] }),
     [`GET ${BASE}/operational-day`]: () => ok(operationalDay()),
     [`GET ${BASE}/floor`]: () => ok(floor()),
+    [`GET ${BASE}/day-summary`]: () => ok({ items: [], today: DATE }),
   });
 }
 
 const dateIn = (router: { state: { location: { search: string } } }) =>
   new URLSearchParams(router.state.location.search).get('date');
+
+/** The number of controls in the toolbar: the same number in the same order means nothing moved. */
+const controls = () => document.querySelectorAll('.dayhead-bar button, .dayhead-bar select').length;
 
 describe('the day toolbar (OS-002 § 8.2)', () => {
   it('five quick taps on Volgende dag land exactly five days later, and five on Vorige dag back again', async () => {
@@ -39,23 +44,38 @@ describe('the day toolbar (OS-002 § 8.2)', () => {
     await waitFor(() => expect(dateIn(router)).toBe(DATE));
   });
 
-  it('Vandaag shows on another day and goes back to today in one tap', async () => {
+  it('Vandaag goes back to today in one tap and then stays in place, disabled', async () => {
     setup();
     const { router } = renderApp(`/l/${LOC_A}/reservations?date=${DATE}&view=list`);
-    fireEvent.click(await screen.findByRole('button', { name: 'Vandaag' }));
+    const today = await screen.findByRole('button', { name: 'Vandaag' });
+    expect(today).toBeEnabled();
+    fireEvent.click(today);
     await waitFor(() => expect(dateIn(router)).toBeNull());
-    await waitFor(() => expect(screen.queryByRole('button', { name: 'Vandaag' })).not.toBeInTheDocument());
+    expect(screen.getByRole('button', { name: 'Vandaag' })).toBeDisabled();
   });
 
-  it('the groups in the order of the design: date and period left, view in the middle, + Reservering right', async () => {
+  it('Dag, Week and Maand keep every control in its place; day-only controls are disabled', async () => {
     setup();
     renderApp(`/l/${LOC_A}/reservations?date=${DATE}&view=list`);
-    const bar = (await screen.findByRole('button', { name: 'Volgende dag' })).closest('.dayhead-bar')!;
-    const part = (name: string) => bar.querySelector(name)!;
-    const [left, middle, right] = [part('.ph-left'), part('.ph-mid'), part('.ph-right')];
-    expect(left.querySelector('[aria-label="Periode"], .periodseg')).not.toBeNull();
-    expect(left.textContent).toContain('Vandaag');
-    expect(middle.querySelector('.iconseg')).not.toBeNull();
-    expect(right.querySelector('.newresbtn')).not.toBeNull();
+    // Period and zone (the fixture has Kamer and Serre) once the floor is there.
+    await waitFor(() => expect(screen.getAllByRole('combobox')).toHaveLength(2));
+    const inDay = controls();
+    for (const value of ['week', 'month', 'day']) {
+      fireEvent.change(screen.getByRole('combobox', { name: 'Periode' }), { target: { value } });
+      await waitFor(() => expect(screen.getByRole('combobox', { name: 'Periode' })).toHaveValue(value));
+      expect(controls()).toBe(inDay);
+      expect(screen.getByRole('button', { name: 'Lijst' })).toHaveProperty('disabled', value !== 'day');
+      expect(screen.getByRole('button', { name: /^Meer opties/ })).toBeEnabled();
+    }
+  });
+
+  it('search, full screen and the filters sit behind Meer opties', async () => {
+    setup();
+    renderApp(`/l/${LOC_A}/reservations?date=${DATE}&view=list`);
+    fireEvent.click(await screen.findByRole('button', { name: /^Meer opties/ }));
+    const menu = screen.getByRole('group', { name: 'Meer opties' });
+    expect(within(menu).getByRole('button', { name: /gast of tafel/i })).toBeInTheDocument();
+    expect(within(menu).getByRole('button', { name: 'Volledig scherm plannen' })).toBeInTheDocument();
+    expect(within(menu).getByRole('button', { name: 'Hele dag' })).toBeInTheDocument();
   });
 });
