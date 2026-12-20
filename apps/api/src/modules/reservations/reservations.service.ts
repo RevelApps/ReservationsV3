@@ -1292,7 +1292,12 @@ export class ReservationsService extends ScopedRepository {
    * The checked stay of a move (swap): time, day, length, party, zone and the version. A new arrival is
    * an agreement with the guest, so it clears the deadline kept at a late guest move (ZC item 3, Codex).
    */
-  private async writeStay(trx: Transaction<DB>, location: string, before: Reservation, checked: Checked): Promise<void> {
+  private async writeStay(
+    trx: Transaction<DB>,
+    location: string,
+    before: Reservation,
+    checked: Checked,
+  ): Promise<void> {
     const id = before.id;
     await trx
       .updateTable('reservation')
