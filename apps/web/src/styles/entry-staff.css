@@ -4,6 +4,8 @@
    so tokens and tablet rules lost to the sheets they are meant to override. */
 /* guestit. one (OS-002): the one brand source, first, so the sheets below can use its variables. */
 @import '../../vendor/guestit-one/guestit-one.css';
+/* OS-002: the guestit. one shell (top bar and navigation panel), before Book's own sheets. */
+@import '../../vendor/guestit-one/shell.css';
 @import './tokens.css';
 @import './base.css';
 @import './auth.css';
@@ -23,3 +25,5 @@
 @import './staff-theme.css';
 @import './responsive.css';
 @import './phone.css';
+/* Book inside the guestit. one shell (OS-002), last: it places Book's work area in the shell. */
+@import './g1-shell.css';

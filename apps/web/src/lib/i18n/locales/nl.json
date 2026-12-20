@@ -198,7 +198,10 @@
       "guests": "Gasten",
       "waitingCount": "{count, plural, one {# gast wacht} other {# gasten wachten}}",
       "marketing": "Marketing",
-      "campaigns": "Campagnes"
+      "campaigns": "Campagnes",
+      "planning": "Planning",
+      "insights": "Inzichten",
+      "guestList": "Gastenbestand"
     },
     "location": {
       "label": "Locatie",
