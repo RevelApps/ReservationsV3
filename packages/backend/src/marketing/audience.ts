@@ -88,10 +88,10 @@ export const numberOptedOut = sql<boolean>`(number_no.no_at IS NOT NULL AND numb
 
 /** A marketing consent event as the decision reads it: whether it is for the profile's current contact. */
 type FactEvent = { id: string; granted: boolean; source: string; address: boolean; number: boolean };
-const eventFact = (alias: string) =>
-  sql.raw(`jsonb_build_object('id', ${alias}.id, 'granted', ${alias}.granted, 'source', ${alias}.source,
-    'address', COALESCE(${alias}.email_key = consent_email_key(g.email_key), false),
-    'number', COALESCE(${alias}.phone_key = consent_phone_key(g.phone), false))`);
+// Codex review of 9ce42f96, point 5: a tagged expression, no raw SQL text (sql-static.test.ts).
+const eventFact = sql`jsonb_build_object('id', c.id, 'granted', c.granted, 'source', c.source,
+    'address', COALESCE(c.email_key = consent_email_key(g.email_key), false),
+    'number', COALESCE(c.phone_key = consent_phone_key(g.phone), false))`;
 
 /**
  * The consent facts of the guest `g` that the marketing decision reads
@@ -102,12 +102,12 @@ const eventFact = (alias: string) =>
  * event's key is the profile's current one (point 2).
  */
 export const consentFacts = [
-  sql<FactEvent | null>`(SELECT ${eventFact('c')}
+  sql<FactEvent | null>`(SELECT ${eventFact}
     FROM consent_event c
     WHERE c.organisation_id = g.organisation_id AND c.guest_id = g.id AND c.kind = 'marketing'
     ORDER BY c.occurred_at DESC, c.id DESC LIMIT 1)`.as('consent'),
   // DR-194 (j), Codex review of 0fb2c210, point 3: for SMS, an e-mail change's withdrawal does not count.
-  sql<FactEvent | null>`(SELECT ${eventFact('c')}
+  sql<FactEvent | null>`(SELECT ${eventFact}
     FROM consent_event c
     WHERE c.organisation_id = g.organisation_id AND c.guest_id = g.id AND c.kind = 'marketing'
       AND c.source <> 'contact_changed'

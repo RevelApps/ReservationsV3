@@ -666,6 +666,8 @@ the person's decision (the lead, 2026-12-20).**
    A stays in force for A after the guest says yes to service SMS on number B.
    A no of the profile counts whatever contact it was given for. The weighing
    of item 8 counts only the profile's own yes for the current contact.
+15. *`eventFact` is a tagged SQL expression* (Codex review of `9ce42f96`,
+   point 5): no `sql.raw`, as `sql-static.test.ts` requires.
 
 (k) **Lead decisions D1 and D2, 2026-12-20.**
 - *D1, a bookings column of another location can only be ignored.* The
