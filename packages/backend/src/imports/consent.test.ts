@@ -103,6 +103,11 @@ describe('a consent date to the second (Codex delta review of ff79e6be, point 3)
     expect(normaliseConsentDateTime('2026-06-01 10:00:50')).toBe('2026-06-01 10:00:50.000');
     expect(normaliseConsentDateTime('2026-06-01 10:00')).toBe('2026-06-01 10:00');
     expect(normaliseConsentDateTime('2026-06-01T08:00:50Z')).toBe('2026-06-01T08:00:50.000Z');
+    // Codex review of 851bf2b8, point 3: milliseconds with a zone or an offset are read, never dropped.
+    expect(normaliseConsentDateTime('2026-01-01T10:11:12.123Z')).toBe('2026-01-01T10:11:12.123Z');
+    expect(normaliseConsentDateTime('2026-01-01T10:11:12.123+01:00')).toBe('2026-01-01T09:11:12.123Z');
+    expect(normaliseConsentDateTime('2026-01-01 10:11:12.123+0100')).toBe('2026-01-01T09:11:12.123Z');
+    expect(normaliseConsentDateTime('2026-01-01T19.30Z')).toBe('2026-01-01T19:30:00.000Z');
     const value = normaliseField('guest.marketingConsentAt', '2026-06-01 10:00:50', {
       country: 'NL',
       values: new Map(),

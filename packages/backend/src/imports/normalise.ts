@@ -99,9 +99,11 @@ export function normaliseDateTime(raw: string): string | null {
   const time = normaliseTime(match[2]!);
   if (!date || !time) return null;
   if (match[3]) {
-    const instant = new Date(
-      `${date}T${match[2]!.replace('.', ':')}${match[3].length === 5 ? `${match[3].slice(0, 3)}:${match[3].slice(3)}` : match[3]}`,
-    );
+    // Codex review of 851bf2b8, point 3: the hour may be written with a dot (19.30), the seconds may carry a
+    // fraction (12.123): only the first separator is read as the hour's.
+    const seconds = /^\d{1,2}[:.]\d{2}(:\d{2}(?:\.\d{1,3})?)?/.exec(match[2]!)?.[1] ?? '';
+    const offset = match[3].length === 5 ? `${match[3].slice(0, 3)}:${match[3].slice(3)}` : match[3];
+    const instant = new Date(`${date}T${time}${seconds}${offset}`);
     return Number.isNaN(instant.getTime()) ? null : instant.toISOString();
   }
   return `${date} ${time}`;
