@@ -66,7 +66,7 @@ describe('the widget design', () => {
     expect(kept.welcome).toEqual({ en: 'Welcome' });
   });
 
-  it('reads a stored design with an unknown top-level field instead of dropping it (ZC item 10, Codex 1)', () => {
+  it('reads a stored design with a welcome text and an unknown field instead of dropping it (ZC item 10, Codex 1)', () => {
     const design = defaultWidgetDesign({ accent: '#7D7B57', headings: 'sans', corners: 12 });
     // Older designs (no welcome) and designs from a later release (an extra field) both still read.
     expect(parseStoredWidgetDesign(design)).toEqual(design);
@@ -74,7 +74,10 @@ describe('the widget design', () => {
       ...design,
       welcome: { nl: 'Welkom' },
     });
-    expect(parseStoredWidgetDesign({ ...design, welcome: { nl: '' } })).toEqual(design);
+    // Reading does not clean (main's tolerant reader); cleaning happens when the design is stored.
+    const empty = parseStoredWidgetDesign({ ...design, welcome: { nl: '' } });
+    expect(empty).toEqual({ ...design, welcome: { nl: '' } });
+    expect(storableWidgetDesign(empty!)).toEqual(design);
     // A design that is not one still does not read.
     expect(parseStoredWidgetDesign({ ...design, corners: 99 })).toBeNull();
     expect(parseStoredWidgetDesign(null)).toBeNull();
