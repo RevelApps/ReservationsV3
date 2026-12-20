@@ -532,3 +532,80 @@ describe('a time proposed for a large request in a zone too small for it (ZC ite
     expect(rows[0].n).toBe(0);
   });
 });
+// Codex (ZC item 6): a zone picked instead of the request's own one must have a table the party may sit at. A
+// stored table requirement (block B19), such as a wheelchair-accessible table, is never dropped by the move.
+describe('a time proposed for a large request that needs an accessible table (ZC item 6, Codex)', () => {
+  let a: Restaurant;
+  const accessSlug = 'pub-proposal-access';
+  const get = async (id: string) => Reservation.parse((await a.admin.send('get', a.path(`/reservations/${id}`))).body);
+  const proposeIn = (id: string, body: object) =>
+    a.admin.send('post', a.path(`/reservations/${id}/proposal`), body, { headers: idempotency() });
+  const zone = async (name: string, sortOrder: number) => {
+    const res = await a.admin.send('post', a.path('/zones'), { name, sortOrder }, { headers: idempotency() });
+    expect(res.status, JSON.stringify(res.body)).toBe(201);
+    return Zone.parse(res.body).id;
+  };
+  const table = async (zoneId: string, label: string, seats: number, attributes: string[] = []) => {
+    const res = await a.admin.send(
+      'post',
+      a.path('/tables'),
+      { zoneId, label, seats, attributes },
+      { headers: idempotency() },
+    );
+    expect(res.status, JSON.stringify(res.body)).toBe(201);
+  };
+
+  beforeAll(async () => {
+    a = await restaurant(app, 'proposal-access');
+    await owner.query(
+      `INSERT INTO location_reservation_settings (organisation_id, location_id, online_max_party, lead_minutes)
+       VALUES ($1, $2, 2, 60)
+       ON CONFLICT (location_id) DO UPDATE SET online_max_party = 2, lead_minutes = 60,
+         version = location_reservation_settings.version + 1`,
+      [a.scope.organisationId, a.scope.locationId],
+    );
+    // Kamer, the first zone, takes the large request (20 seats) but has no table for 14.
+    await table(a.kamer.id, 'K3', 12);
+  }, 60_000);
+
+  it('the only zone with a table for the party has no accessible table: 422 no-zone; a zone with one takes it', async () => {
+    // Zaal comes first in zone order and seats 14 at one table, but not at a wheelchair-accessible one.
+    const zaal = await zone('Zaal', 2);
+    await table(zaal, 'Z1', 16);
+    const res = await client().post(`/public/book/${accessSlug}/reservations`, {
+      date: '2026-10-05',
+      time: '19:00',
+      partySize: 14,
+      language: 'nl',
+      guest: { name: 'Toegankelijk Gezelschap', email: 'rolstoel@test.nl', phone: '+31 6 1234 5678' },
+    });
+    expect(res.status, JSON.stringify(res.body)).toBe(201);
+    const asked = PublicReservationResult.parse(res.body).reservation;
+    const token = tokenOf(asked.manageUrl);
+    // Staff noted that the party needs a wheelchair-accessible table (the stored requirement, block B19).
+    await owner.query(`UPDATE reservation SET required_attributes = ARRAY['wheelchair'] WHERE id = $1`, [asked.id]);
+    const before = await get(asked.id);
+    expect(before).toMatchObject({ bookingStatus: 'request', zoneId: a.kamer.id, requiredAttributes: ['wheelchair'] });
+
+    const refused = await proposeIn(asked.id, { date: '2026-10-05', time: '20:00', version: before.version });
+    expect(refused.status, JSON.stringify(refused.body)).toBe(422);
+    expect(err(refused).details).toEqual([{ field: 'zoneId', code: 'no-zone' }]);
+    expect(await get(asked.id)).toMatchObject({ zoneId: a.kamer.id, proposal: null, version: before.version });
+
+    // Terras, later in zone order, has an accessible table for 14: the proposal and the acceptance land there.
+    const terras = await zone('Terras', 3);
+    await table(terras, 'T1', 16, ['wheelchair']);
+    const proposed = await proposeIn(asked.id, { date: '2026-10-05', time: '20:00', version: before.version });
+    expect(proposed.status, JSON.stringify(proposed.body)).toBe(200);
+    const shown = await view(token);
+    expect(shown.proposal).toEqual({ date: '2026-10-05', time: '20:00' });
+    const ok = await accept(token, shown.proposal!);
+    expect(ok.status, JSON.stringify(ok.body)).toBe(200);
+    expect(await get(asked.id)).toMatchObject({
+      bookingStatus: 'confirmed',
+      time: '20:00',
+      zoneId: terras,
+      requiredAttributes: ['wheelchair'],
+    });
+  });
+});

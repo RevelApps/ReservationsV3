@@ -21,6 +21,7 @@ import {
   typeReasons,
   validateSeat,
   validateZone,
+  type ZoneOptions,
   type World,
 } from '../constraints/constraint-engine';
 import { type LoadedWorld, loadWorld } from '../constraints/constraints.service';
@@ -256,11 +257,12 @@ export class CapacityService extends ScopedRepository {
     const verdict = validateZone(world, candidate, request.zoneId!);
     if (!verdict.ok && extra.otherZoneIfFull && verdict.candidateReasons.length === 0) {
       // ZC item 6: the party does not fit the named zone; another zone of this location's world takes it,
-      // under the same lock. A zone other than the named one meets the type's zone rule.
+      // under the same lock. A zone other than the named one meets the type's zone rule, and its table for
+      // the party meets the stored table requirement (block B19; Codex: never an inaccessible zone).
       const moved: Candidate = candidate.typeRule
         ? { ...candidate, typeRule: { ...candidate.typeRule, zoneIds: typeZoneIds } }
         : candidate;
-      const zoneId = chooseZone(world, moved);
+      const zoneId = chooseZone(world, moved, { requiredAttributes: true });
       return { ...base, candidate: moved, seat: null, zoneId, overridden: [] };
     }
     if (!verdict.ok) refuse(verdict.candidateReasons, verdict.reasons, 'zoneId');
@@ -637,9 +639,9 @@ export function rankSeats(feasible: readonly FeasibleSeat[], partySize: number):
 }
 
 /** The zone of a large-party request without a table (RES-014): the first zone, in zone order, with room. */
-export function chooseZone(world: World, candidate: Candidate): string {
+export function chooseZone(world: World, candidate: Candidate, options: ZoneOptions = {}): string {
   const zones = [...world.zones].sort((a, b) => a.sortOrder - b.sortOrder || (a.id < b.id ? -1 : 1));
-  const verdicts = zones.map((zone) => ({ zone, verdict: validateZone(world, candidate, zone.id) }));
+  const verdicts = zones.map((zone) => ({ zone, verdict: validateZone(world, candidate, zone.id, options) }));
   const fit = verdicts.find((entry) => entry.verdict.ok);
   if (fit) return fit.zone.id;
   const first = verdicts[0]?.verdict;

@@ -300,7 +300,21 @@ export interface ZoneVerdict {
  * plus the party stays within its seats plus the margin (when switched on).
  * A table is assigned later; nothing here picks one.
  */
-export function validateZone(world: World, candidate: Candidate, zoneId: string): ZoneVerdict {
+export interface ZoneOptions {
+  /**
+   * ZC item 6 (Codex): the zone is picked instead of the one named, so the
+   * fitting table must also meet the stored table requirement (block B19),
+   * such as a wheelchair-accessible table.
+   */
+  requiredAttributes?: boolean;
+}
+
+export function validateZone(
+  world: World,
+  candidate: Candidate,
+  zoneId: string,
+  options: ZoneOptions = {},
+): ZoneVerdict {
   const context = prepare(world, candidate);
   const verdict = (reasons: ZoneReason[]): ZoneVerdict => ({
     ok: reasons.length === 0 && context.candidateReasons.length === 0,
@@ -320,6 +334,12 @@ export function validateZone(world: World, candidate: Candidate, zoneId: string)
     const members = seat.tableIds.map((id) => context.tables.get(id)!);
     const combination = seat.kind === 'combination' ? context.combinations.get(seat.seatId)! : null;
     if (combination?.archived || members.some((table) => table.archived)) return false;
+    if (
+      options.requiredAttributes &&
+      !members.every((table) => meetsRequirements(table.attributes, candidate.requiredAttributes))
+    ) {
+      return false;
+    }
     return !online || ((combination?.onlineBookable ?? true) && members.every((table) => table.onlineBookable));
   });
   if (!fits && !candidate.groupRequest) reasons.push('no-fitting-seat');
