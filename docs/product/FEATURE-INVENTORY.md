@@ -378,6 +378,15 @@ mapping is possible.
 Schema, types, mandatory fields, sample over N rows. **Acceptance:** a mapping
 that fails on the sample drops to LOW and goes to review.
 
+**Rule (register DR-178 i; decision by Alex RS, 20 Dec 2026):** an invalid
+value mapping in an AI answer (a column that is not in the file or not mapped
+to status or language, or a value outside that field's allowed values) is
+dropped on its own. That source value stays not yet mapped for the person to
+decide; the column mappings and the other valid value mappings stay, and the
+AI outcome stays `proposed`. Only the number of dropped value mappings is
+logged. Every other violation (unknown field, unknown column, the same target
+twice, an answer outside the schema) still rejects the whole answer.
+
 ### AIMIG-004 — Normalisation (phone, date/time, status, text)
 E.164, timezone of the target location, status mapping through a table.
 **Acceptance:** `00316…`, `06…` and `+316…` produce the same normalised value;

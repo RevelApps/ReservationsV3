@@ -36,7 +36,8 @@ import { documentFromExtraction, type ExtractedDocument, extractionRequest, PAGE
  * proposal when one is configured, validate that proposal deterministically
  * and store it as mapping version 1 (append-only). Without an AI provider, or
  * when its answer is rejected or the call fails, no proposal is stored and
- * the mapping is manual (AIMIG-003). A file that cannot be read fails the job
+ * the mapping is manual (AIMIG-003); an invalid value mapping alone only drops
+ * that value mapping (register DR-178 i). A file that cannot be read fails the job
  * once, without a retry; a database or storage error is retried.
  *
  * Never logs a value from the file: only ids, counts and outcomes.
@@ -185,6 +186,13 @@ export async function analyzeImport(
         outcome = 'proposed';
         source = result.source;
         proposal = { choices: result.choices, valueMappings: result.valueMappings };
+        // DR-178 (i): only the count — never a value, a target value or a column name.
+        if (result.droppedValueMappings > 0) {
+          logger.warn('import AI value mappings dropped as invalid; those values wait for the person', {
+            ...fields,
+            droppedValueMappings: result.droppedValueMappings,
+          });
+        }
       } else {
         outcome = 'rejected';
         rejection = result.rejection;

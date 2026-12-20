@@ -373,6 +373,8 @@ export const ImportAiRejection = z.enum([
   'unknown_field',
   'unknown_column',
   'duplicate_target',
+  // No longer produced since register DR-178 (i): an invalid value mapping is dropped on its own.
+  // Kept for the jobs analysed before (historic rows, the database check) and for API compatibility.
   'invalid_value_mapping',
 ]);
 export type ImportAiRejection = z.infer<typeof ImportAiRejection>;

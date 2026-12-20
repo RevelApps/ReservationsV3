@@ -100,6 +100,9 @@ are optional and change nothing about the core.
 4. Sampling: the mapping is applied to N rows and must validate there; if it
    does not, confidence drops to LOW.
 5. Unknown or invented fields → reject, do not apply "best effort".
+6. An invalid value mapping (a value outside the allowed values) → drop only
+   that value mapping; the value stays unmapped for the person and the rest of
+   the proposal stays (register DR-178 i).
 
 ## 5. Confidence model
 

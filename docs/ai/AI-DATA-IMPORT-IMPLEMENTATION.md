@@ -182,9 +182,14 @@ No compatibility with a named platform is claimed until real exports pass
    per column.
 3. Claude proposes `{sourceColumn, targetField, confidence, rationale}` and
    value mappings for status and language.
-4. `validateProposal` rejects the whole answer when any of these holds: a
-   field outside the allowlist, an unknown column, the same target twice, or
-   a value outside the allowed values.
+4. `validateProposal` rejects the whole answer when any of these holds: an
+   answer outside the schema, a field outside the allowlist, an unknown
+   column, or the same target twice. An invalid value mapping (a value
+   outside the allowed values, or a column that is not mapped to status or
+   language) is dropped on its own and counted; that value stays unmapped
+   for the person, and only the count is logged (register DR-178 i). The
+   rejection `invalid_value_mapping` is no longer produced but stays in the
+   contract for older jobs.
 5. Each accepted entry is checked on the first 200 rows. HIGH needs a
    confidence of at least 0.90 and a fully valid sample; otherwise it is LOW.
 6. The person confirms or changes the mapping. Every save is a mapping version.
@@ -301,7 +306,8 @@ overwrite it.
   - File content is data inside tags it cannot close.
   - The system prompts forbid following instructions.
   - The answer is strictly validated; an answer that obeys an injection is
-    rejected as a whole.
+    rejected as a whole. An injected value mapping is dropped on its own
+    (register DR-178 i): nothing of it is used.
   - Invented fields are dropped and counted.
   - Values stay text: CSV output is formula-escaped.
   - SQL is parsed, never executed.
