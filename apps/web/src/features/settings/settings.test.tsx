@@ -1435,6 +1435,31 @@ describe('reservation types (block B29; FEAT-003 C4, C8, C13; register DR-78 c)'
     });
   });
 
+  it('a change set back while its save is on its way is saved too', async () => {
+    const PUT = `PUT ${BASE}/reservation-types/${T1}`;
+    const gates: (() => void)[] = [];
+    let version = types[0]!.version;
+    const api = typesApi({
+      [PUT]: (body) =>
+        new Promise((done) =>
+          gates.push(() => done(ok({ ...types[0]!, ...(body as object), version: (version += 1) }))),
+        ),
+    });
+    renderApp(`/l/${LOC_A}/settings/rtypes`);
+    fireEvent.click(await screen.findByRole('button', { name: 'Lunch' }));
+    fireEvent.click(await screen.findByRole('button', { name: '#5B7290' }));
+    await waitFor(() => expect(gates).toHaveLength(1));
+    // Back to the stored colour before that save answers: the server must end with it.
+    fireEvent.click(screen.getByRole('button', { name: types[0]!.colour }));
+    gates.shift()!();
+    await waitFor(() => expect(api.count(PUT)).toBe(2));
+    gates.shift()!();
+    expect(api.calls.filter((c) => c.key === PUT).map((c) => (c.body as { colour: string }).colour)).toEqual([
+      '#5B7290',
+      types[0]!.colour,
+    ]);
+  });
+
   it('FEAT-020: zones, days and arrival times with quick picks, copies and a summary', async () => {
     const api = typesApi({
       [`GET ${BASE}/floor`]: () => ok(floor()),
