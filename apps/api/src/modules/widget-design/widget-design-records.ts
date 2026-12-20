@@ -1,4 +1,4 @@
-import { defaultWidgetDesign, designAssetIds, WidgetDesign } from '@guestit/contracts';
+import { defaultWidgetDesign, designAssetIds, parseStoredWidgetDesign, type WidgetDesign } from '@guestit/contracts';
 import type { Transaction } from 'kysely';
 import type { DB } from '../../database/db.generated';
 import { loadWidgetSettings } from '../settings/settings-records';
@@ -13,10 +13,13 @@ export async function startingDesign(
   return defaultWidgetDesign(look);
 }
 
-/** A stored design, or null when it no longer reads as one (it then falls back to the starting design). */
+/**
+ * A stored design, or null when it no longer reads as one (it then falls back
+ * to the starting design). A field of a later release, at any depth, is
+ * dropped rather than losing the design (ZC tolerant read).
+ */
 export function parseDesign(value: unknown): WidgetDesign | null {
-  const parsed = WidgetDesign.safeParse(value);
-  return parsed.success ? parsed.data : null;
+  return parseStoredWidgetDesign(value);
 }
 
 /**
