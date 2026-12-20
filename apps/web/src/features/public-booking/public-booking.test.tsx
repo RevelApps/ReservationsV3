@@ -629,7 +629,10 @@ describe('the reservation type question (block B29; FEAT-003 C1, C2, C6, C7)', (
       [`GET ${BOOK}`]: () =>
         ok(
           publicLocation({
-            design: { ...design, welcome: { nl: 'Welkom <b>vet</b> & <img src=x onerror=alert(1)>', de: 'Willkommen' } },
+            design: {
+              ...design,
+              welcome: { nl: 'Welkom <b>vet</b> & <img src=x onerror=alert(1)>', de: 'Willkommen' },
+            },
           }),
         ),
     });

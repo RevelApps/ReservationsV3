@@ -8286,8 +8286,7 @@ export interface components {
                         floatingButton?: string;
                     };
                 };
-                /** @default {} */
-                welcome: {
+                welcome?: {
                     [key: string]: string;
                 };
                 /** @enum {string} */
@@ -11290,8 +11289,7 @@ export interface components {
                     floatingButton?: string;
                 };
             };
-            /** @default {} */
-            welcome: {
+            welcome?: {
                 [key: string]: string;
             };
             /** @enum {string} */
@@ -11433,8 +11431,7 @@ export interface components {
                         floatingButton?: string;
                     };
                 };
-                /** @default {} */
-                welcome: {
+                welcome?: {
                     [key: string]: string;
                 };
                 /** @enum {string} */
@@ -11575,8 +11572,7 @@ export interface components {
                         floatingButton?: string;
                     };
                 };
-                /** @default {} */
-                welcome: {
+                welcome?: {
                     [key: string]: string;
                 };
                 /** @enum {string} */
@@ -11726,8 +11722,7 @@ export interface components {
                         floatingButton?: string;
                     };
                 };
-                /** @default {} */
-                welcome: {
+                welcome?: {
                     [key: string]: string;
                 };
                 /** @enum {string} */

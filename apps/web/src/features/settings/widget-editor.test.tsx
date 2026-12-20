@@ -317,8 +317,7 @@ describe('the widget editor (FEAT-021)', () => {
     const languages = () => within(field().closest<HTMLElement>('.card')!).getByRole('group', { name: 'Taal' });
     const lastSaved = () =>
       api.calls.filter((c) => c.key === `PUT ${BASE}/widget-design/draft`).at(-1)?.body as
-        | { design: WidgetDesign }
-        | undefined;
+        { design: WidgetDesign } | undefined;
     fireEvent.change(await screen.findByLabelText('Welkomsttekst bovenaan de reserveerpagina'), {
       target: { value: 'Welkom!' },
     });

@@ -17323,7 +17323,6 @@
                 }
               },
               "welcome": {
-                "default": {},
                 "type": "object",
                 "propertyNames": {
                   "type": "string",
@@ -17602,7 +17601,6 @@
               "corners",
               "font",
               "texts",
-              "welcome",
               "placement",
               "floatingCorner",
               "identity",
@@ -34093,7 +34091,6 @@
             }
           },
           "welcome": {
-            "default": {},
             "type": "object",
             "propertyNames": {
               "type": "string",
@@ -34372,7 +34369,6 @@
           "corners",
           "font",
           "texts",
-          "welcome",
           "placement",
           "floatingCorner",
           "identity",
@@ -34738,7 +34734,6 @@
                 }
               },
               "welcome": {
-                "default": {},
                 "type": "object",
                 "propertyNames": {
                   "type": "string",
@@ -35017,7 +35012,6 @@
               "corners",
               "font",
               "texts",
-              "welcome",
               "placement",
               "floatingCorner",
               "identity",
@@ -35380,7 +35374,6 @@
                 }
               },
               "welcome": {
-                "default": {},
                 "type": "object",
                 "propertyNames": {
                   "type": "string",
@@ -35659,7 +35652,6 @@
               "corners",
               "font",
               "texts",
-              "welcome",
               "placement",
               "floatingCorner",
               "identity",
@@ -36084,7 +36076,6 @@
                 }
               },
               "welcome": {
-                "default": {},
                 "type": "object",
                 "propertyNames": {
                   "type": "string",
@@ -36363,7 +36354,6 @@
               "corners",
               "font",
               "texts",
-              "welcome",
               "placement",
               "floatingCorner",
               "identity",

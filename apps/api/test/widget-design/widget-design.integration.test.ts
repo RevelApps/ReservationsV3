@@ -226,7 +226,9 @@ describe('the widget design (FEAT-021)', () => {
     expect('welcome' in (await stored('draft'))).toBe(false);
 
     // Written, the text is kept; an empty language is left out.
-    const written = state(await saveOther(published.version, { ...published.draft, welcome: { nl: 'Welkom', en: ' ' } }));
+    const written = state(
+      await saveOther(published.version, { ...published.draft, welcome: { nl: 'Welkom', en: ' ' } }),
+    );
     expect(written.draft.welcome).toEqual({ nl: 'Welkom' });
     expect((await stored('draft')).welcome).toEqual({ nl: 'Welkom' });
 

@@ -39,7 +39,10 @@ describe('the widget design', () => {
     // Codex finding 1: the starting design carries no welcome key, so code without item 10 still reads it.
     expect('welcome' in design).toBe(false);
     expect(WidgetDesign.parse(design).welcome).toBeUndefined();
-    const parsed = WidgetDesign.parse({ ...design, welcome: { nl: '  Welkom!\nFijn dat je er bent.  ', en: 'Welcome' } });
+    const parsed = WidgetDesign.parse({
+      ...design,
+      welcome: { nl: '  Welkom!\nFijn dat je er bent.  ', en: 'Welcome' },
+    });
     expect(parsed.welcome).toEqual({ nl: 'Welkom!\nFijn dat je er bent.', en: 'Welcome' });
     expect(WidgetDesign.safeParse({ ...design, welcome: { nl: 'x'.repeat(500) } }).success).toBe(true);
     expect(WidgetDesign.safeParse({ ...design, welcome: { nl: 'x'.repeat(501) } }).success).toBe(false);
@@ -80,7 +83,9 @@ describe('the widget design', () => {
 
   it('the API contract does not require a welcome text (ZC item 10, Codex 2)', () => {
     const doc = buildOpenApiDocument('test') as unknown as {
-      components: { schemas: Record<string, { required?: string[]; properties?: Record<string, { required?: string[] }> }> };
+      components: {
+        schemas: Record<string, { required?: string[]; properties?: Record<string, { required?: string[] }> }>;
+      };
     };
     const schemas = doc.components.schemas;
     const draftDesign = schemas.SaveWidgetDraftRequest!.properties!.design!;
