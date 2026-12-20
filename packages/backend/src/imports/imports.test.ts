@@ -602,6 +602,25 @@ describe('AI answers from fixtures: deterministic validation (acceptance 1, 2, 3
       }
     });
 
+    it.each([
+      [0.95, 0.1],
+      [0.1, 0.95],
+    ])('the same target at %s and %s stands: one sure proposal is enough (Codex review of 8fe13c48)', (a, b) => {
+      const result = validateProposal(
+        answer([...good, status], {
+          valueMappings: [
+            { sourceColumn: 'Status', sourceValue: 'Bevestigd', targetValue: 'confirmed', confidence: a },
+            { sourceColumn: 'Status', sourceValue: 'bevestigd ', targetValue: 'confirmed', confidence: b },
+          ],
+        }),
+        sent,
+        document.header,
+      );
+      expect(result.ok && result.valueMappings).toEqual([
+        { sourceColumn: 'Status', sourceValue: 'Bevestigd', targetValue: 'confirmed' },
+      ]);
+    });
+
     it('the same target proposed twice is no conflict', () => {
       const result = proposalOf([
         { sourceValue: 'Bevestigd', targetValue: 'confirmed' },
