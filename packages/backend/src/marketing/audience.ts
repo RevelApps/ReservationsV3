@@ -27,9 +27,10 @@ const isLocale = (value: string | null): value is Locale =>
  * contact the decision was given for; Codex review of 0fb2c210, point 1), not
  * the profile's current one, so an opt-out stays with the old address after a
  * change and the new address does not inherit it.
- * Only a no of the guest or staff counts (an opt-out, an unsubscribe,
- * `contact_changed`); a rolled-back import's withdrawal (`import_rollback`)
- * does not (the lead, 2026-12-20: a rolled-back import neutralises its own
+ * Only a no of the guest or an explicit no of staff counts (an opt-out, an
+ * unsubscribe, a STOP). A `contact_changed` withdrawal does not (the lead,
+ * 2026-12-20: it is not the guest's choice and ends only its own profile's
+ * consent), nor does a rolled-back import's withdrawal (`import_rollback`) (the lead, 2026-12-20: a rolled-back import neutralises its own
  * grant; ROLLED_BACK in imports/consent.ts). It still binds its own profile
  * through that profile's latest event.
  */
@@ -37,7 +38,7 @@ export function addressNoes(organisationId: string) {
   return sql<{ key: string; no_at: Date }>`(SELECT c.email_key AS key, max(c.occurred_at) AS no_at
     FROM consent_event c
     WHERE c.organisation_id = ${organisationId} AND c.kind = 'marketing' AND NOT c.granted
-      AND c.source <> 'import_rollback' AND c.email_key IS NOT NULL
+      AND c.source NOT IN ('import_rollback', 'contact_changed') AND c.email_key IS NOT NULL
     GROUP BY c.email_key)`.as('address_no');
 }
 
@@ -46,7 +47,7 @@ export function numberNoes(organisationId: string) {
   return sql<{ key: string; no_at: Date }>`(SELECT c.phone_key AS key, max(c.occurred_at) AS no_at
     FROM consent_event c
     WHERE c.organisation_id = ${organisationId} AND c.kind IN ('marketing_sms', 'sms') AND NOT c.granted
-      AND c.source <> 'import_rollback' AND c.phone_key IS NOT NULL
+      AND c.source NOT IN ('import_rollback', 'contact_changed') AND c.phone_key IS NOT NULL
     GROUP BY c.phone_key)`.as('number_no');
 }
 

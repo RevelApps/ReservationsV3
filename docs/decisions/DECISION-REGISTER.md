@@ -574,8 +574,8 @@ the person's decision (the lead, 2026-12-20).**
    and merged included; per E.164 number the same for `marketing_sms` and
    `sms`. Such a no wins over the profile's own yes when it is not older than
    that yes, and ends soft opt-in (`unsubscribed`). A yes on another profile
-   grants nothing. Only a no of the guest or staff counts (an opt-out, an
-   unsubscribe, `contact_changed`).
+   grants nothing. Only a no of the guest or an explicit no of staff counts
+   (an opt-out, an unsubscribe, a STOP; not `contact_changed`, item 9).
 2. *A changed contact withdraws its consent.* When staff change a guest's
    email address or phone number, the marketing consent in force for the old
    contact is withdrawn in the same transaction, whatever its source: a new
@@ -603,8 +603,8 @@ the person's decision (the lead, 2026-12-20).**
    checks of points 1 and 3 read these keys, not the profile's current
    contact: after a change the old address keeps its opt-out and the new one
    does not inherit it. A trigger fills the keys from the profile when the
-   writer sets neither; a `contact_changed` withdrawal records the old contact,
-   so it binds the old address or number organisation-wide as any no does.
+   writer sets neither; a `contact_changed` withdrawal records the old contact
+   (it binds only its own profile, item 9).
    Events from before the migration are backfilled from the profile's contact
    at that time: the best approximation, since earlier contacts were not
    kept. The down step drops the columns and relabels `contact_changed` rows
@@ -625,6 +625,14 @@ the person's decision (the lead, 2026-12-20).**
    latest yes that counts for SMS: a `marketing_sms` yes, or a `marketing` yes
    that counts for SMS (not an import's). A service-SMS yes (`sms`) does not
    count; for e-mail the own latest `marketing` yes.
+9. *`contact_changed` is no organisation-wide no* (the lead, 2026-12-20).
+   Like a rollback's withdrawal
+   it is not the guest's choice: it only ends this profile's consent for that
+   channel. The organisation-wide checks (items 1, 3, 5) count only the
+   guest's own no (an opt-out, an unsubscribe, a STOP) and an explicit no
+   recorded by staff; a typo corrected in an address leaves a yes on another
+   profile with the old address in force. The new contact inherits no consent
+   either, since events carry their own contact.
 
 (k) **Lead decisions D1 and D2, 2026-12-20.**
 - *D1, a bookings column of another location can only be ignored.* The

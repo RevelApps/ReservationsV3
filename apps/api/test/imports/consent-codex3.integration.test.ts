@@ -320,3 +320,37 @@ describe('point 4: a number opt-out is weighed against the consent that counts f
     expect(await decide(r, hans, 'sms')).toEqual({ send: false, reason: 'unsubscribed' });
   });
 });
+
+// The lead, 2026-12-20 (DR-194 (j) 9): a `contact_changed` withdrawal is no organisation-wide no.
+describe('a changed contact withdraws only its own profile consent', () => {
+  it('a corrected address or number leaves a yes on another profile with the old one in force', async () => {
+    const r = await restaurant(app, 'codex3-5-typo');
+    const org = r.scope.organisationId;
+    const ida = await guest(
+      r,
+      { name: 'Ida', email: 'ida@exampel.test', phone: '+31612345002' },
+      yes('marketing'),
+      yes('marketing_sms'),
+    );
+    // Staff correct a typo in the address and replace the number: Ida's own consent of both ends.
+    await put(r, ida, { email: 'ida@example.test', phone: '+31612345003' });
+    expect(await decide(r, ida, 'email')).toEqual({ send: false, reason: 'unsubscribed' });
+    expect(await decide(r, ida, 'sms')).toEqual({ send: false, reason: 'unsubscribed' });
+    // Jan has the old address and number now, with his own explicit yes from before the correction.
+    const jan = await guest(
+      r,
+      { name: 'Jan', email: 'ida@exampel.test', phone: '+31612345002' },
+      yes('marketing'),
+      yes('marketing_sms'),
+    );
+    expect(await decide(r, jan, 'email')).toMatchObject({ send: true });
+    expect(await decide(r, jan, 'sms')).toMatchObject({ send: true });
+    const optOuts = await withTenantContext(worker, r.scope, (trx) =>
+      consentOptOuts(trx, org, { emails: ['ida@exampel.test'], phones: ['+31612345002'] }),
+    );
+    expect(optOuts.emails.size + optOuts.phones.size).toBe(0);
+    // At send time too.
+    expect(await delivered(r, await queued(r, jan, 'email'))).toEqual({ outcome: 'sent', skipReason: null });
+    expect(await delivered(r, await queued(r, jan, 'sms'))).toEqual({ outcome: 'sent', skipReason: null });
+  });
+});

@@ -960,6 +960,12 @@ export async function smsOptedOut(
       guestId ? eb.or([eb('c.phone_key', '=', phone), eb('c.guest_id', '=', guestId)]) : eb('c.phone_key', '=', phone),
     )
     .where(sql<boolean>`NOT ${ROLLED_BACK}`)
+    // DR-194 (j), the lead 2026-12-20: a contact_changed withdrawal ends only its own profile's consent.
+    .where((eb) =>
+      guestId
+        ? eb.or([eb('c.source', '<>', 'contact_changed'), eb('c.guest_id', '=', guestId)])
+        : eb('c.source', '<>', 'contact_changed'),
+    )
     .orderBy('c.occurred_at', 'desc')
     .orderBy('c.id', 'desc')
     .limit(1)
