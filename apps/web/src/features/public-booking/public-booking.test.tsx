@@ -623,6 +623,31 @@ describe('the reservation type question (block B29; FEAT-003 C1, C2, C6, C7)', (
     expect(screen.getByRole('button', { name: 'Verder' })).toBeInTheDocument();
   });
 
+  it('ZC item 10: the welcome text shows as literal text, and only in its own language (Codex 3)', async () => {
+    const design = defaultWidgetDesign({ accent: '#7D7B57', headings: 'sans', corners: 12 });
+    api({
+      [`GET ${BOOK}`]: () =>
+        ok(
+          publicLocation({
+            design: { ...design, welcome: { nl: 'Welkom <b>vet</b> & <img src=x onerror=alert(1)>', de: 'Willkommen' } },
+          }),
+        ),
+    });
+    const { container } = renderPublic(`/book/${SLUG}`);
+    await screen.findByRole('heading', { name: 'Reserveer je tafel', level: 1 });
+    const welcome = () => container.querySelector<HTMLElement>('.pub-welcome');
+    // HTML-like input is shown as typed, never as markup.
+    expect(welcome()!.textContent).toBe('Welkom <b>vet</b> & <img src=x onerror=alert(1)>');
+    expect(welcome()!.querySelector('b, img')).toBeNull();
+    // No English text: nothing shows, no other language stands in (decision: no fallback).
+    fireEvent.click(screen.getByRole('button', { name: 'English' }));
+    await screen.findByRole('heading', { name: 'Reserve your table', level: 1 });
+    expect(welcome()).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Deutsch' }));
+    await screen.findByRole('heading', { name: 'Tisch reservieren', level: 1 });
+    expect(welcome()).toHaveTextContent('Willkommen');
+  });
+
   it('FEAT-021 part (b): the logo, the top photo and package photos come from the public image route', async () => {
     const design = defaultWidgetDesign({ accent: '#7D7B57', headings: 'sans', corners: 12 });
     const LOGO = '0192f0a0-0000-7000-8000-0000000000a1';
