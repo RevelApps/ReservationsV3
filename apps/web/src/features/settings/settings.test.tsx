@@ -1511,9 +1511,7 @@ describe('reservation types (block B29; FEAT-003 C4, C8, C13; register DR-78 c)'
         new Promise((done) =>
           gates.push((refuse) =>
             done(
-              refuse
-                ? error(409, 'STALE_VERSION')
-                : ok({ ...types[0]!, ...(body as object), version: (version += 1) }),
+              refuse ? error(409, 'STALE_VERSION') : ok({ ...types[0]!, ...(body as object), version: (version += 1) }),
             ),
           ),
         ),
@@ -1530,11 +1528,7 @@ describe('reservation types (block B29; FEAT-003 C4, C8, C13; register DR-78 c)'
     gates.shift()!();
     await waitFor(() => expect(api.count(PUT)).toBe(3));
     gates.shift()!();
-    expect(api.calls.filter((c) => c.key === PUT).map((c) => (c.body as { colour: string }).colour)).toEqual([
-      B,
-      C,
-      A,
-    ]);
+    expect(api.calls.filter((c) => c.key === PUT).map((c) => (c.body as { colour: string }).colour)).toEqual([B, C, A]);
   });
 
   // Codex (autosave, ZC item 8 point 3): the create succeeds and the follow-up save is refused. The created type is
