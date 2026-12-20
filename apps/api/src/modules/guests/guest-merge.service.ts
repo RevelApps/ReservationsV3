@@ -38,7 +38,11 @@ interface LocationSnapshot {
   tags: string[];
   visits: number;
   noShows: number;
-  /** ZC item 1. Absent in the audit of a merge made before the column existed: then 0. */
+  /**
+   * ZC item 1. Absent in the audit of a merge made by code without the counter (main before ZC item 1):
+   * that merge never changed it (no sum; a moved row kept its own), so the undo neither compares nor
+   * restores it for such a row. The counter stays as it is.
+   */
   lateCancellations?: number;
 }
 
@@ -439,7 +443,8 @@ export class GuestMergeService extends ScopedRepository {
         tags: row.tags,
         visits: row.visits,
         no_shows: row.noShows,
-        late_cancellations: row.lateCancellations ?? 0,
+        // A legacy snapshot (no counter): leave it as it is, as that merge did (see LocationSnapshot).
+        ...(row.lateCancellations !== undefined ? { late_cancellations: row.lateCancellations } : {}),
         version: eb('version', '+', 1),
       }))
       .where('organisation_id', '=', organisationId)
@@ -479,15 +484,24 @@ function locationSnapshot(row: LocationDataRecord): LocationSnapshot {
   };
 }
 
-function sameLocations(a: LocationSnapshot[], b: LocationSnapshot[]): boolean {
+function sameLocations(current: LocationSnapshot[], recorded: LocationSnapshot[]): boolean {
+  // A row recorded without the late-cancellation counter (a legacy snapshot) does not compare it.
+  const legacy = new Set(recorded.filter((r) => r.lateCancellations === undefined).map((r) => r.locationId));
   // Field by field: the audit's jsonb does not keep the key order.
   const key = (rows: LocationSnapshot[]) =>
     JSON.stringify(
       [...rows]
         .sort((x, y) => x.locationId.localeCompare(y.locationId))
-        .map((r) => [r.locationId, r.notes, [...r.tags].sort(), r.visits, r.noShows, r.lateCancellations ?? 0]),
+        .map((r) => [
+          r.locationId,
+          r.notes,
+          [...r.tags].sort(),
+          r.visits,
+          r.noShows,
+          legacy.has(r.locationId) ? null : (r.lateCancellations ?? null),
+        ]),
     );
-  return key(a) === key(b);
+  return key(current) === key(recorded);
 }
 
 function joinNotes(own: string | null, other: string | null): string | null {
