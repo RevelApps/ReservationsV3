@@ -1,4 +1,4 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 import type { Person } from './environment';
 import { mailsTo, readEnvironment, SMTP_PORT, WEB_BASE_URL } from './environment';
 import { decoded } from './mail';
@@ -110,4 +110,14 @@ export async function chooseLanguage(page: Page, name: string): Promise<void> {
     await page.getByRole('menuitemradio', { name, exact: true }).click();
   }
   await expect(page.locator('html')).toHaveAttribute('lang', LANGUAGE_CODES[name]!);
+}
+
+/** OS-002: opens a main group of the guestit. one menu (a popover in the compact panel, the tree when wide) and
+ *  returns the group, so a spec finds a destination the way a person does. */
+export async function openMenuGroup(page: Page, name: string): Promise<Locator> {
+  const button = page.locator('nav').getByRole('button', { name, exact: true }).first();
+  if ((await button.getAttribute('aria-expanded')) !== 'true') await button.click();
+  const group = page.getByRole('group', { name, exact: true });
+  await expect(group).toBeVisible();
+  return group;
 }

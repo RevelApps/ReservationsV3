@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
-import { signIn } from './support/actions';
+import { openMenuGroup, signIn } from './support/actions';
 import { type Person, readEnvironment } from './support/environment';
 
 // Block B22a end to end, against the real api and database: the settings
@@ -34,13 +34,15 @@ test('HQ sets a default; a location follows it, takes its own value and goes bac
   // The Utrecht manager sees HQ's value, with its source.
   const page = await browser.newPage();
   await signedIn(page, env.people.manager);
-  await page.getByRole('button', { name: 'Beheer' }).click();
+  // OS-002: Beheer is a menu group; its first page is Restaurantgegevens.
+  await (await openMenuGroup(page, 'Beheer')).getByRole('link', { name: 'Restaurantgegevens' }).click();
   await expect(page).toHaveURL(new RegExp(`/l/${UTRECHT}/settings/general$`));
   // A location manager has no HQ screen.
-  await expect(page.getByRole('link', { name: 'Hoofdkantoor' })).toHaveCount(0);
+  const beheer = await openMenuGroup(page, 'Beheer');
+  await expect(beheer.getByRole('link', { name: 'Hoofdkantoor' })).toHaveCount(0);
   // FEAT-024 P8 part 4: as in v48, the horizon is under Reservation rules → Online booking,
   // saved at once (DR-161 b).
-  await page.getByRole('link', { name: 'Reserveringsregels' }).click();
+  await beheer.getByRole('link', { name: 'Reserveringsregels' }).click();
   await page.getByRole('button', { name: 'Online boeken' }).click();
   const utrechtHorizon = () => page.locator('.linkrow', { has: page.getByRole('group', { name: 'Boekingshorizon' }) });
   await expect(utrechtHorizon()).toContainText('Van het hoofdkantoor');
