@@ -405,26 +405,39 @@ function TypeEditor({
   const newest = useRef(draft);
   // A new type is created once: two commits in one tick (leaving the name and a click) both see `isPending` false.
   const creating = useRef(false);
-  // The body the queued saves of an existing type leave on the server, while any is on its way.
-  const queued = useRef<string | null>(null);
+  // The last save queued for an existing type: its number and the body it leaves on the server. Numbered, not
+  // compared by body: an earlier save may carry the same body, and a refused one must not drop later changes.
+  const queued = useRef<{ seq: number; body: string } | null>(null);
+  const seq = useRef(0);
+  // The new type once the server created it, with the body it holds: a refused follow-up save keeps it, so the next
+  // change updates it with its id and version and never creates it a second time.
+  const created = useRef<{ saved: ReservationType; sent: string } | null>(null);
+  const [createdId, setCreatedId] = useState<string | null>(null);
   const create = useMutation({
     mutationFn: async (d: Draft) => {
-      let saved = await api.createReservationType(scope, bodyOf(d));
-      let sent = JSON.stringify(bodyOf(d));
+      let state = created.current;
+      if (!state) {
+        const saved = await api.createReservationType(scope, bodyOf(d));
+        state = created.current = { saved, sent: JSON.stringify(bodyOf(d)) };
+        setCreatedId(saved.id);
+      }
       // Every change made meanwhile is saved — also during these saves and the list refresh — before the editor
       // reopens on the stored type, which would otherwise drop them.
       for (;;) {
         const latest = newest.current;
         const body = JSON.stringify(bodyOf(latest));
         const valid = latest.name.trim() !== '' && !latest.availability.days.some(badWindow);
-        if (valid && body !== sent) {
-          saved = await api.updateReservationType(scope, saved.id, { ...bodyOf(latest), version: saved.version });
-          sent = body;
+        if (valid && body !== state.sent) {
+          const saved = await api.updateReservationType(scope, state.saved.id, {
+            ...bodyOf(latest),
+            version: state.saved.version,
+          });
+          state = created.current = { saved, sent: body };
           continue;
         }
         // The list holds the new type before the editor reopens on it.
         await auto.refresh();
-        if (newest.current === latest) return saved;
+        if (newest.current === latest) return state.saved;
       }
     },
     onSuccess: (saved) => onCreated(saved.id),
@@ -436,11 +449,14 @@ function TypeEditor({
   const zones = useZones();
   const name = draft.name.trim();
   const empty = name === '';
-  const taken = !empty && others.some((x) => x.name.trim().toLowerCase() === name.toLowerCase());
+  // The new type itself, once created and listed, is not another type with its name.
+  const rivals = (id: string | null) => others.filter((x) => x.id !== id);
+  const taken = !empty && rivals(createdId).some((x) => x.name.trim().toLowerCase() === name.toLowerCase());
   const used = (type?.usage ?? 0) > 0;
   const commit = (next: Draft) => {
     if (readOnly || next.name.trim() === '' || next.availability.days.some(badWindow)) return;
-    if (others.some((x) => x.name.trim().toLowerCase() === next.name.trim().toLowerCase())) return;
+    const rival = rivals(created.current?.saved.id ?? null);
+    if (rival.some((x) => x.name.trim().toLowerCase() === next.name.trim().toLowerCase())) return;
     if (!type) {
       // While it is being created, the create saves `newest` itself.
       if (!creating.current) {
@@ -453,13 +469,15 @@ function TypeEditor({
     // back while its save is on its way is a change too.
     const stored = auto.latest.current ?? type;
     const body = JSON.stringify(bodyOf(next));
-    if (body === (queued.current ?? JSON.stringify(bodyOf({ ...stored })))) return;
-    queued.current = body;
+    if (body === (queued.current?.body ?? JSON.stringify(bodyOf({ ...stored })))) return;
+    const mine = (seq.current += 1);
+    queued.current = { seq: mine, body };
     void auto
       .save((current) => api.updateReservationType(scope, current.id, { ...bodyOf(next), version: current.version }))
-      .then((saved) => {
-        // The last queued save is done (or one was refused): compare with the stored copy again.
-        if (saved === null || queued.current === body) queued.current = null;
+      .then(() => {
+        // Only the last queued save, done or refused, lets the next change compare with the stored copy again. An
+        // earlier one, even refused, leaves the later saves on their way.
+        if (queued.current?.seq === mine) queued.current = null;
       });
   };
   const change = (patch: Partial<Draft>, now = true) => {
