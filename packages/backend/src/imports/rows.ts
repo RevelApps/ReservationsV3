@@ -654,7 +654,11 @@ export function useAlternatives(
       hold(row.alternative[key], guestOf[i]!);
       hold(row.professional?.[key], guestOf[i]!);
     });
-    const withOwn = new Set(rows.flatMap((row, i) => (row.values[key] ? [guestOf[i]!] : [])));
+    // Codex review of 851bf2b8, point 4: as below, a row that cannot be imported gives the guest no own value
+    // (it still counts as a holder for the shared check).
+    const withOwn = new Set(
+      rows.flatMap((row, i) => (row.values[key] && blockingIssues(row.issues).length === 0 ? [guestOf[i]!] : [])),
+    );
     const chosen = new Map<string, string>();
     const known = key === 'email' ? taken.emails : taken.phones;
     rows.forEach((row, i) => {
