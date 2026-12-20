@@ -14,8 +14,10 @@ import {
   withTenantContext,
 } from '@guestit/backend';
 import type { Logger } from '@guestit/observability/node';
+import { PublicUnsubscribe } from '@guestit/contracts';
 import { sql } from 'kysely';
 import { Client } from 'pg';
+import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { restaurant, type Restaurant } from '../capacity/capacity-setup';
 import { GuestLinker } from '../../src/modules/guests/guest-linker';
@@ -527,6 +529,23 @@ describe('round 5, A: every writer records the contact it acted on', () => {
       .get(MarketingPublicService)
       .unsubscribe({ organisationId: org, locationId: r.scope.locationId, recipientId: rows[0]!.recipient_id }, token);
     expect(await decide(r, oud, 'email')).toEqual({ send: false, reason: 'unsubscribed' });
+  });
+
+  // Codex review of 14851207, point 2: the page (GET) reads the same contact as the button (POST).
+  it('the unsubscribe page after an address change offers the button, and confirming unsubscribes', async () => {
+    const r = await restaurant(app, 'codex6-a-page');
+    const pia = await guest(r, { name: 'Pia', email: 'pia@example.test' }, yes('marketing'));
+    expect((await delivered(r, await queued(r, pia, 'email'))).outcome).toBe('sent');
+    const token = /unsubscribe\/([A-Za-z0-9_-]{22})/.exec(mailTexts.at(-1)!)![1]!;
+    await put(r, pia, { email: 'pia.nieuw@example.test', phone: null });
+    const opened = await request(app.getHttpServer()).get(`/public/unsubscribe/${token}`);
+    expect(opened.status).toBe(200);
+    expect(PublicUnsubscribe.parse(opened.body).state).toBe('subscribed');
+    const confirmed = await request(app.getHttpServer()).post(`/public/unsubscribe/${token}`);
+    expect(confirmed.status).toBe(200);
+    expect(PublicUnsubscribe.parse(confirmed.body).state).toBe('unsubscribed');
+    const again = await request(app.getHttpServer()).get(`/public/unsubscribe/${token}`);
+    expect(PublicUnsubscribe.parse(again.body).state).toBe('unsubscribed');
   });
 
   it('the database refuses a yes without the key of its contact', async () => {

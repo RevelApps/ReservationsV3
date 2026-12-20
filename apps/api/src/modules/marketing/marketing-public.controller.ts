@@ -42,10 +42,11 @@ export class PublicUnsubscribeController {
   @PublicKindOf('unsubscribe_view')
   view(
     @PublicScoped() scope: MarketingScope,
+    @Param('token') token: string,
     @Res({ passthrough: true }) response: Response,
   ): Promise<PublicUnsubscribe> {
     response.setHeader('Cache-Control', 'no-store');
-    return this.marketing.view(scope);
+    return this.marketing.view(scope, token);
   }
 
   @Post()
