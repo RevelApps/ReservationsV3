@@ -128,6 +128,7 @@ function ManageDetails({
         key.renew();
         setConfirming(false);
         setMessage('cancelled');
+        setAcceptFailed(false);
         onChanged(next);
       } catch (error) {
         if (!(error instanceof NetworkError)) key.renew();
@@ -166,7 +167,7 @@ function ManageDetails({
       }
     });
   // The note stays when the fresh state no longer shows the proposal (Codex: e.g. staff locked the table).
-  const acceptNote = acceptFailed ? (
+  const acceptNote = acceptFailed && reservation.bookingStatus === 'request' ? (
     <p className="pub-note pub-warn" role="alert">
       {t('pub.manage.proposal.failed')} {contact}
     </p>

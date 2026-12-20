@@ -153,6 +153,25 @@ describe('a time proposed by the restaurant on the manage page (ZC item 6)', () 
     expect(calls.count(ACCEPT)).toBe(1);
     expect(screen.queryByText(/lock|vergrendel/i)).toBeNull();
   });
+
+  // Codex (ZC item 6): a failed acceptance's note does not outlive a cancellation.
+  it('a failed acceptance, then a cancellation: only the cancellation is shown', async () => {
+    fakeApi({
+      [VIEW]: () => ok(proposed()),
+      [ACCEPT]: () => error(409, 'NO_PROPOSAL'),
+      [CANCEL]: () => ok(manageView({ canCancel: false, proposal: null }, { bookingStatus: 'cancelled' })),
+    });
+    renderPublic(`/manage/${TOKEN}`);
+    fireEvent.click(await screen.findByRole('button', { name: 'Ja, dit tijdstip bevestigen' }));
+    const failed = 'Dit voorstel kan niet meer bevestigd worden. Neem contact op met het restaurant: 030 123 4567.';
+    expect(await screen.findByText(failed)).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Reservering annuleren' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Ja, annuleren' }));
+    expect(
+      await screen.findByText('Je reservering is geannuleerd. De tafel is weer vrij voor andere gasten.'),
+    ).toBeVisible();
+    expect(screen.queryByText(failed)).toBeNull();
+  });
 });
 
 describe('the reservation type on the manage page (block B29; decision B13)', () => {
