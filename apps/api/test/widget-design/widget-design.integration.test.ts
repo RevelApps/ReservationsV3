@@ -247,6 +247,38 @@ describe('the widget design (FEAT-021)', () => {
     expect((await load(other)).draft.layout).toBe('banner');
   });
 
+  it('a row stored with an empty welcome by an earlier build restores without a false change (ZC item 10, Codex 2)', async () => {
+    // Its own location, so it depends on no other test.
+    const own = await restaurant(app, 'wd-lw');
+    const send = (method: 'get' | 'put' | 'post', path: string, body?: object) =>
+      method === 'get'
+        ? own.admin.send('get', own.path(path))
+        : own.admin.send(method, own.path(path), body ?? {}, { headers: idempotency() });
+    const start = state(await send('get', '/widget-design'));
+    const published = state(await send('post', '/widget-design/publish', { version: start.version }));
+    // Both rows as an earlier build stored them: with an empty welcome.
+    for (const status of ['draft', 'published'] as const) {
+      const updated = await owner.query(
+        `UPDATE widget_design SET design = design || '{"welcome": {}}'::jsonb WHERE location_id = $1 AND status = $2`,
+        [own.scope.locationId, status],
+      );
+      expect(updated.rowCount).toBe(1);
+    }
+    expect(state(await send('get', '/widget-design')).changed).toBe(false);
+
+    // A change, then Restore: the draft is stored without the empty welcome, and is not a change.
+    const changed = state(
+      await send('put', '/widget-design/draft', {
+        version: published.version,
+        design: { ...published.draft, layout: 'banner' },
+      }),
+    );
+    expect(changed.changed).toBe(true);
+    const restored = state(await send('post', '/widget-design/restore', { version: changed.version }));
+    expect(restored.changed).toBe(false);
+    expect(state(await send('get', '/widget-design')).changed).toBe(false);
+  });
+
   it('reads a stored design with fields of a later release, at any depth, back intact (ZC tolerant read)', async () => {
     // Its own location and data, so it depends on no other test.
     const own = await restaurant(app, 'wd-tr');

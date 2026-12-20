@@ -253,7 +253,8 @@ export class WidgetDesignService extends ScopedRepository {
       draft,
       published,
       everPublished: rows.published !== undefined,
-      changed: canonical(draft) !== canonical(published),
+      // Compared as stored: a value an earlier build stored empty is not a change (Codex).
+      changed: canonical(storableWidgetDesign(draft)) !== canonical(storableWidgetDesign(published)),
       version: rows.draft?.version ?? 0,
       draftSavedAt: rows.draft ? new Date(rows.draft.updated_at).toISOString() : null,
       publishedAt: rows.published?.published_at ? new Date(rows.published.published_at).toISOString() : null,
