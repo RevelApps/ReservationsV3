@@ -147,6 +147,25 @@ describe('guestit. one navigation in the reservation workspace', () => {
     expect(screen.getByRole('main')).toHaveFocus();
   });
 
+  it('opens when the browser blocks site storage (Codex 6bcbabab)', async () => {
+    setup();
+    const own = Object.getOwnPropertyDescriptor(window, 'localStorage');
+    Object.defineProperty(window, 'localStorage', {
+      configurable: true,
+      get() {
+        throw new DOMException('The operation is insecure.', 'SecurityError');
+      },
+    });
+    try {
+      renderApp(`/l/${LOC_A}/reservations`);
+      expect(await mainMenu()).toBeInTheDocument();
+      expect(await screen.findByRole('heading', { name: 'Reserveringen' })).toBeInTheDocument();
+    } finally {
+      if (own) Object.defineProperty(window, 'localStorage', own);
+      else Reflect.deleteProperty(window, 'localStorage');
+    }
+  });
+
   it('selects only the exact HQ page on a deep link, under Inzichten', async () => {
     fakeApi({
       'GET /me': () => ok(me({ permissions: ['location.read', 'reservation.read', 'report.read'] })),
