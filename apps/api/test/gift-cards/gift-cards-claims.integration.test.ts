@@ -417,6 +417,38 @@ describe('a staff-only type and the guest’s code (Codex review 20-12)', () => 
       await small.close();
     }
   }, 60_000);
+
+  it('with gift cards not configured, a code gives a staff-only type the answer of a type that does not exist', async () => {
+    const off = await startTestApp({ url: tdb.appUrl, memberships: false, clock, giftCards: false });
+    try {
+      let n = 0;
+      const ip = () => `198.18.30.${(n += 1)}`;
+      const answers = async (type: string, code?: string) => {
+        const day = await get(off, `/availability?date=2026-10-27&pax=2&type=${type}`, ip(), code);
+        const month = await get(off, `/availability/month?month=2026-10&pax=2&type=${type}`, ip(), code);
+        const holding = request(off.getHttpServer())
+          .post(`/public/book/pub-${KEY}/holds`)
+          .set('X-Forwarded-For', ip())
+          .set(idempotency());
+        const hold = await (code ? holding.set('X-Gift-Card-Code', code) : holding).send({
+          date: '2026-10-27',
+          time: '18:30',
+          partySize: 2,
+          reservationTypeId: type,
+        });
+        return [day, month, hold].map((res) => {
+          const error = ErrorEnvelope.safeParse(res.body).data?.error;
+          return { status: res.status, code: error?.code ?? null, details: error?.details ?? null };
+        });
+      };
+      const missing = await answers('00000000-0000-7000-8000-000000000000', unusable);
+      expect(missing.map((a) => a.status)).toEqual([422, 422, 422]);
+      expect(await answers(staffType, unusable)).toEqual(missing);
+      expect(await answers(staffType)).toEqual(missing);
+    } finally {
+      await off.close();
+    }
+  }, 60_000);
 });
 
 describe('a shared package books with the location’s own type only while HQ allows it (DR-174 h)', () => {

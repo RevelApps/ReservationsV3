@@ -1275,6 +1275,11 @@ export class GiftCardsService extends ScopedRepository implements IdempotencyRep
     };
   }
 
+  /** Whether codes can be looked up here: GIFT_CARD_CODE_SECRET and ENCRYPTION_KEY are configured. */
+  get codesConfigured(): boolean {
+    return this.codes !== null;
+  }
+
   /**
    * DR-191 (K), review round 4: the reservation type the package behind this
    * code books with here, for availability and holds — the card checked by the

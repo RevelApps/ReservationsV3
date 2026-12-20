@@ -278,13 +278,14 @@ export class PublicBookingService extends ScopedRepository implements OnModuleIn
    * The type the package behind the guest's code books with (null: no usable package; counted as a miss). The miss
    * is written only after the request's transaction has ended (Codex review 20-12): written through the pool while
    * that transaction holds a connection, concurrent requests with unusable codes could take every connection and
-   * each wait for one more.
+   * each wait for one more. Without gift card configuration a code is as no code (Codex review 20-12): no lookup
+   * and no miss, so a staff-only type is refused as a type that does not exist, never with 503.
    */
   private codeLookup(scope: PublicScope, code: GuestCode | undefined, date: string | null) {
     let missed = false;
     return {
       packageType: (trx: Transaction<DB>): (() => Promise<string | null>) | undefined =>
-        code
+        code && this.giftCards.codesConfigured
           ? async () => {
               const type = await this.giftCards.packageTypeOf(trx, scope, code.code, date);
               if (type === null) missed = true;

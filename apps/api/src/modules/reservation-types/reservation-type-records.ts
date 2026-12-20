@@ -223,7 +223,7 @@ export async function countActiveReservationTypes(trx: Transaction<DB>, location
  * package behind that code books with, the code checked as the booking checks
  * it (usable here, active, not past its last day, not reserved for another
  * live booking). Without a code, or with one that cannot be used, it stays
- * unknown.
+ * unknown. An id that is no type here asks the code too (Codex review 20-12).
  */
 export async function refuseStaffType(
   trx: Transaction<DB>,
@@ -238,7 +238,10 @@ export async function refuseStaffType(
     .where('location_id', '=', locationId)
     .where('id', '=', typeId)
     .executeTakeFirst();
-  if (row?.visibility !== 'staff') return;
-  if (options.packageType && (await options.packageType()) === typeId) return;
+  if (row?.visibility === 'public') return;
+  // Codex review 20-12: an id that is no type here consults the guest's code as a staff-only type does, so neither
+  // the answer nor the code's miss count tells the two apart; the unknown id is then refused as before.
+  const opened = options.packageType ? (await options.packageType()) === typeId : false;
+  if (!row || opened) return;
   throw ApiError.validation([{ field: 'reservationTypeId', code: 'unknown' }]);
 }
