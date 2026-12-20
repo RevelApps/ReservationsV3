@@ -138,35 +138,61 @@ export function isOwnBookingsColumn(name: string, locationName: string | null): 
   return locationKey(suffix) === locationKey(locationName);
 }
 
+/** DR-194 (Codex delta review, point 2): why the own location's bookings column is not imported. */
+export const AMBIGUOUS_LOCATION_RATIONALE =
+  'Another location of the organisation has the same name: the bookings are not imported (no guess).';
+
+const OWN_LOCATION_RATIONALE = "The bookings at this location (the column names the location's exact name).";
+
 /**
- * DR-194 (Codex review, point 4): every bookings column that does not name
- * the import's own location is not imported, whatever proposed it (the
- * header pass, the AI or a template the organisation learned at another
- * location); its value mappings go with it.
+ * DR-194 (Codex review of e960dd01, point 4; Codex delta review of ff79e6be,
+ * points 1 and 2): the bookings columns, recomputed for the import's own
+ * location whatever proposed them (the header pass, the AI, or a template the
+ * organisation learned at another location). The column naming this location
+ * is the count; every other bookings column is not imported, never a note.
+ * When another location of the organisation has the same name (compared as
+ * isOwnBookingsColumn does), no column is the count: `ambiguous` says how many
+ * columns were left out for that reason. Value mappings of a column left out
+ * go with it; one column per field.
  */
-export function ownBookingsOnly(
+export function bookingsForLocation(
   proposal: { choices: readonly ColumnChoice[]; valueMappings: readonly ValueMapping[] },
-  locationName: string | null,
-): { choices: ColumnChoice[]; valueMappings: ValueMapping[] } {
-  const other = new Set(
-    proposal.choices
-      .filter(
-        (choice) => isBookingsColumn(choice.sourceColumn) && !isOwnBookingsColumn(choice.sourceColumn, locationName),
-      )
-      .map((choice) => choice.sourceColumn),
-  );
+  location: { name: string | null; others: readonly string[] },
+): { choices: ColumnChoice[]; valueMappings: ValueMapping[]; ambiguous: number } {
+  const twin =
+    location.name !== null && location.others.some((other) => locationKey(other) === locationKey(location.name!));
+  const own = proposal.choices
+    .filter(
+      (choice) => isBookingsColumn(choice.sourceColumn) && isOwnBookingsColumn(choice.sourceColumn, location.name),
+    )
+    .map((choice) => choice.sourceColumn);
+  const count = twin ? null : (own[0] ?? null);
+  const dropped = new Set<string>();
+  const choices = proposal.choices.map((choice): ColumnChoice => {
+    const column = choice.sourceColumn;
+    if (column === count) {
+      return {
+        sourceColumn: column,
+        targetField: 'guest.importedBookings',
+        confidence: 0.95,
+        rationale: OWN_LOCATION_RATIONALE,
+      };
+    }
+    if (isBookingsColumn(column)) {
+      dropped.add(column);
+      const rationale = twin && own.includes(column) ? AMBIGUOUS_LOCATION_RATIONALE : OTHER_LOCATION_RATIONALE;
+      return { sourceColumn: column, targetField: null, confidence: null, rationale };
+    }
+    if (count !== null && choice.targetField === 'guest.importedBookings') {
+      dropped.add(column);
+      return { sourceColumn: column, targetField: null, confidence: null, rationale: null };
+    }
+    return choice;
+  });
   return {
-    choices: proposal.choices.map((choice) =>
-      other.has(choice.sourceColumn)
-        ? {
-            sourceColumn: choice.sourceColumn,
-            targetField: null,
-            confidence: null,
-            rationale: OTHER_LOCATION_RATIONALE,
-          }
-        : choice,
-    ),
-    valueMappings: proposal.valueMappings.filter((mapping) => !other.has(mapping.sourceColumn)),
+    choices,
+    valueMappings: proposal.valueMappings.filter((mapping) => !dropped.has(mapping.sourceColumn)),
+    ambiguous: twin ? own.length : 0,
   };
 }
 

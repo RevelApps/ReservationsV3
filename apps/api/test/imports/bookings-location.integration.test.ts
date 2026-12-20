@@ -58,6 +58,26 @@ async function dryRun(r: Restaurant, file: string, mappings: [string, string][] 
   return { proposed, job: await getJob(r, requested.id) };
 }
 
+/** As dryRun, with the proposal kept except the columns given (a person's own choice). */
+async function dryRunOverriding(r: Restaurant, file: string, override: Record<string, string | null>) {
+  const analysed = await requestAnalysis(r, await uploaded(r, 'file.csv', Buffer.from(file, 'utf8')));
+  await runAnalysis({ ...deps(), ai: null }, r, analysed.id);
+  const proposed = await getJob(r, analysed.id);
+  const mapped = await saveMapping(r, proposed, {
+    mappings: (proposed.mapping?.entries ?? []).map((e) => ({
+      sourceColumn: e.sourceColumn,
+      targetField: e.sourceColumn in override ? override[e.sourceColumn]! : e.targetField,
+    })),
+    valueMappings: proposed.mapping?.valueMappings ?? [],
+  });
+  const requested = await requestDryRun(r, mapped, {});
+  expect(await runDryRun(deps(), r, requested.id)).toBe('validated');
+  return { proposed, job: await getJob(r, requested.id) };
+}
+
+const locationName = async (r: Restaurant) =>
+  (await owner.query<{ name: string }>('SELECT name FROM location WHERE id = $1', [r.scope.locationId])).rows[0]!.name;
+
 // Codex review of e960dd01, point 4 (DR-194): only the "Bookings number"
 // column of the import's own location (by its exact name) is the imported
 // booking count. A column of another location is not imported: never the
@@ -176,6 +196,54 @@ describe('"Bookings number <location>" only for the import\'s own location', () 
     expect(proposed.template).toMatchObject({ match: 'exact' });
     const entry = (proposed.mapping?.entries ?? []).find((e) => e.sourceColumn === `Bookings number ${name}`);
     expect(entry?.targetField).toBeNull();
+    const rows = await owner.query('SELECT normalised_json FROM import_record WHERE import_job_id = $1', [job.id]);
+    expect(JSON.stringify(rows.rows)).not.toContain('4321');
+  });
+
+  // Codex delta review of ff79e6be, point 1: a template applied at another location is recomputed for that
+  // location — its own column is the count, the other's is ignored and never a note. Both columns present.
+  for (const learnedAs of ['proposed', 'note'] as const) {
+    it(`a template learned at A (other column ${learnedAs === 'note' ? 'as a note' : 'not imported'}) applied at B: B's column is the count, A's is ignored`, async () => {
+      const r = await restaurant(app, `codex-d1-${learnedAs}`);
+      const a = await locationName(r);
+      const header = [`Bookings number ${a}`, 'Bookings number Elders'];
+      const first = await dryRunOverriding(
+        r,
+        csv(header, ['7', '4321']),
+        learnedAs === 'note' ? { 'Bookings number Elders': 'guest.noteField' } : {},
+      );
+      await requestCommit(r, first.job);
+      expect(await commits.runCommit(r.scope, first.job.id)).toBe('committed');
+      // The organisation's templates are shared by its locations: the same export imported at "Elders".
+      await owner.query('UPDATE location SET name = $2 WHERE id = $1', [r.scope.locationId, 'Elders']);
+      const { proposed, job } = await dryRun(r, csv(header, ['6789', '55']), null);
+      expect(proposed.template).toMatchObject({ match: 'exact' });
+      const fields = Object.fromEntries((proposed.mapping?.entries ?? []).map((e) => [e.sourceColumn, e.targetField]));
+      expect(fields['Bookings number Elders']).toBe('guest.importedBookings');
+      expect(fields[`Bookings number ${a}`]).toBeNull();
+      const rows = await owner.query<{ normalised_json: Record<string, unknown> }>(
+        'SELECT normalised_json FROM import_record WHERE import_job_id = $1',
+        [job.id],
+      );
+      expect(rows.rows[0]!.normalised_json).toMatchObject({ importedBookings: 55 });
+      expect(JSON.stringify(rows.rows)).not.toContain('6789');
+      expect(JSON.stringify(rows.rows)).not.toContain('Bookings number');
+    });
+  }
+
+  // Codex delta review of ff79e6be, point 2: two locations of the organisation with the same name — no guess.
+  it('two locations with the same name: the column is ignored and the job says why', async () => {
+    const r = await restaurant(app, 'codex-d2-twins');
+    const a = await locationName(r);
+    await owner.query(
+      `INSERT INTO location (organisation_id, name, slug, public_slug, timezone, town, country)
+       VALUES ($1, $2, 'tweede', 'pub-codex-d2-tweede', 'Europe/Amsterdam', 'Town', 'NL')`,
+      [r.scope.organisationId, a.toUpperCase()],
+    );
+    const { proposed, job } = await dryRun(r, csv([`Bookings number ${a}`], ['4321']), null);
+    const entry = (proposed.mapping?.entries ?? []).find((e) => e.sourceColumn === `Bookings number ${a}`);
+    expect(entry?.targetField).toBeNull();
+    expect(proposed.notes).toContainEqual({ code: 'bookings_location_ambiguous', count: 1 });
     const rows = await owner.query('SELECT normalised_json FROM import_record WHERE import_job_id = $1', [job.id]);
     expect(JSON.stringify(rows.rows)).not.toContain('4321');
   });

@@ -19,7 +19,7 @@ import { withTenantContext } from '../database/tenant-context.ts';
 import type { ObjectStore } from '../files/object-store.ts';
 import type { AiUsage, ImportAiProvider } from './ai.ts';
 import { estimateCostMicros } from './anthropic.ts';
-import { dictionaryChoices, isBookingsColumn, ownBookingsOnly, recognisedSource } from './dictionary.ts';
+import { bookingsForLocation, dictionaryChoices, isBookingsColumn, recognisedSource } from './dictionary.ts';
 import { ImportFileError, NeedsExtractionError } from './errors.ts';
 import { importAiSwitchOn } from './ai-switch.ts';
 import { type ColumnChoice, evaluateMapping, keepGuestFile, validateProposal } from './mapping.ts';
@@ -143,6 +143,22 @@ export async function analyzeImport(
   if (!document) return fail(deps, scope, job, 'file_missing');
   const schema = discoverSchema(document);
   const notes = mergeNotes(job.notes_json, [...(document.notes ?? []), ...(extracted?.notes ?? [])]);
+  // DR-194 (Codex delta review, point 2): the names of the organisation's other locations, to never guess
+  // which location a "Bookings number <location>" column is about.
+  // Read at the organisation's level: a location's context sees only its own location (row-level security);
+  // only the names, only of this organisation.
+  const otherLocations = (
+    await withTenantContext(db, { organisationId: scope.organisationId }, (trx) =>
+      trx
+        .selectFrom('location')
+        .select('name')
+        .where('organisation_id', '=', scope.organisationId)
+        .where('id', '!=', job.location_id)
+        .execute(),
+    )
+  ).map((row) => row.name);
+  const location = { name: job.location_name, others: otherLocations };
+  let ambiguousBookings = 0;
 
   // FEAT-027: a learned template of the organisation — the same columns need no AI call at all.
   const print = fingerprintOf(document.header);
@@ -215,13 +231,20 @@ export async function analyzeImport(
   }
   // DR-194 (Codex review, point 4): a bookings column of another location is never this location's, also when
   // the AI chose it for a file the header pass did not recognise.
-  if (proposal) proposal = ownBookingsOnly(proposal, job.location_name);
+  if (proposal) {
+    const recomputed = bookingsForLocation(proposal, location);
+    proposal = { choices: recomputed.choices, valueMappings: recomputed.valueMappings };
+    ambiguousBookings = recomputed.ambiguous;
+  }
 
   const options = { country: job.country, version: job.mapping_version + 1 };
   if (matched) {
     // Known columns follow the approved template; new columns keep the AI's proposal or wait for the person.
     // DR-194 (Codex review, point 4): the organisation's template may come from another location.
-    const merged = ownBookingsOnly(mergeChoices(document.header, matched, proposal), job.location_name);
+    // Codex delta review, point 1: recomputed for this location, so the template's own count of another
+    // location, or its note line, never carries over.
+    const merged = bookingsForLocation(mergeChoices(document.header, matched, proposal), location);
+    ambiguousBookings = merged.ambiguous;
     if (matched.match === 'exact') outcome = 'template';
     const evaluated = evaluateMapping(document, schema, merged.choices, merged.valueMappings, 'ai', options);
     const fromAi = new Set(proposal?.choices.flatMap((c) => (c.targetField ? [c.sourceColumn] : [])) ?? []);
@@ -290,7 +313,12 @@ export async function analyzeImport(
         sheet: schema.sheet,
         record_count: schema.recordCount,
         schema_json: JSON.stringify(schema),
-        notes_json: JSON.stringify(notes),
+        // DR-194 (Codex delta review, point 2): the preview says why a bookings column was not imported.
+        notes_json: JSON.stringify(
+          ambiguousBookings > 0
+            ? mergeNotes(notes, [{ code: 'bookings_location_ambiguous', count: ambiguousBookings }])
+            : notes.filter((note) => note.code !== 'bookings_location_ambiguous'),
+        ),
         ...(extractedRef ? { extracted_ref: extractedRef } : {}),
       })
       .where('import_job_id', '=', job.id)

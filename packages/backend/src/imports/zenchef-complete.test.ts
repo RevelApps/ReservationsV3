@@ -3,10 +3,11 @@ import { TARGET_FIELDS } from '@guestit/contracts';
 import { simulatedImportAi } from './ai.ts';
 import { withDictionary } from './analyze.ts';
 import {
+  AMBIGUOUS_LOCATION_RATIONALE,
+  bookingsForLocation,
   dictionaryChoices,
   isOwnBookingsColumn,
   OTHER_LOCATION_RATIONALE,
-  ownBookingsOnly,
   ZENCHEF_GUEST_EXPORT_HEADERS,
 } from './dictionary.ts';
 import { type FillOptions, type FillProfile, markNotFilled } from './fill.ts';
@@ -409,8 +410,8 @@ describe('a bookings column of another location (Codex review of e960dd01, point
     expect(isOwnBookingsColumn('Bookings number', 'De Kas')).toBe(false);
   });
 
-  it('is not imported, whatever proposed it (a template of another location, the AI), with its value mappings', () => {
-    const result = ownBookingsOnly(
+  it('is recomputed for the location, whatever proposed it (a template of another location, the AI)', () => {
+    const result = bookingsForLocation(
       {
         choices: [
           {
@@ -419,20 +420,46 @@ describe('a bookings column of another location (Codex review of e960dd01, point
             confidence: 1,
             rationale: null,
           },
+          { sourceColumn: 'Bookings number De Kas', targetField: 'guest.noteField', confidence: 1, rationale: null },
+          { sourceColumn: 'Email', targetField: 'guest.email', confidence: 1, rationale: null },
+        ],
+        valueMappings: [{ sourceColumn: 'Bookings number Elders', sourceValue: 'x', targetValue: 'y' }],
+      },
+      { name: 'De Kas', others: ['Elders'] },
+    );
+    expect(result.choices.map((choice) => choice.targetField)).toEqual([null, 'guest.importedBookings', 'guest.email']);
+    expect(result.choices[0]!.rationale).toBe(OTHER_LOCATION_RATIONALE);
+    expect(result.valueMappings).toEqual([]);
+    expect(result.ambiguous).toBe(0);
+  });
+
+  it('a template that left the own column out gives it the count again', () => {
+    const result = bookingsForLocation(
+      {
+        choices: [{ sourceColumn: 'Bookings number De Kas', targetField: null, confidence: null, rationale: null }],
+        valueMappings: [],
+      },
+      { name: 'De Kas', others: [] },
+    );
+    expect(result.choices[0]!.targetField).toBe('guest.importedBookings');
+  });
+
+  it('two locations of the organisation with the same name: no column is the count, never a guess', () => {
+    const result = bookingsForLocation(
+      {
+        choices: [
           {
             sourceColumn: 'Bookings number De Kas',
             targetField: 'guest.importedBookings',
             confidence: 1,
             rationale: null,
           },
-          { sourceColumn: 'Email', targetField: 'guest.email', confidence: 1, rationale: null },
         ],
-        valueMappings: [{ sourceColumn: 'Bookings number Elders', sourceValue: 'x', targetValue: 'y' }],
+        valueMappings: [],
       },
-      'De Kas',
+      { name: 'De Kas', others: [' de  KAS '] },
     );
-    expect(result.choices.map((choice) => choice.targetField)).toEqual([null, 'guest.importedBookings', 'guest.email']);
-    expect(result.choices[0]!.rationale).toBe(OTHER_LOCATION_RATIONALE);
-    expect(result.valueMappings).toEqual([]);
+    expect(result.choices[0]).toMatchObject({ targetField: null, rationale: AMBIGUOUS_LOCATION_RATIONALE });
+    expect(result.ambiguous).toBe(1);
   });
 });

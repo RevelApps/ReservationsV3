@@ -2853,7 +2853,8 @@
         "zip_entry_skipped": "Fichiers ignorés dans le ZIP : {count} (dossiers, fichiers cachés ou non pris en charge).",
         "zip_nested_skipped": "Fichiers ZIP dans le ZIP non ouverts : {count}.",
         "document_pages_cut": "Pages non lues : {count}.",
-        "extraction_field_unsupported": "Types de données non lus (aucun champ correspondant) : {count}."
+        "extraction_field_unsupported": "Types de données non lus (aucun champ correspondant) : {count}.",
+        "bookings_location_ambiguous": "Nombres de réservations non importés : un autre établissement de l’organisation porte le même nom, la colonne ne peut donc pas être attribuée ({count})."
       },
       "categories": {
         "guests": "clients",

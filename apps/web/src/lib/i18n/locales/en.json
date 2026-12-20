@@ -2853,7 +2853,8 @@
         "zip_entry_skipped": "Files in the ZIP skipped: {count} (folders, hidden or unsupported files).",
         "zip_nested_skipped": "ZIP files inside the ZIP not opened: {count}.",
         "document_pages_cut": "Pages not read: {count}.",
-        "extraction_field_unsupported": "Kinds of data not read (no matching field): {count}."
+        "extraction_field_unsupported": "Kinds of data not read (no matching field): {count}.",
+        "bookings_location_ambiguous": "Booking counts not imported: another location of the organisation has the same name, so the column could not be assigned ({count})."
       },
       "categories": {
         "guests": "guests",

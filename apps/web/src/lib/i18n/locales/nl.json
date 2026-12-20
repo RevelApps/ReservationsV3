@@ -2853,7 +2853,8 @@
         "zip_entry_skipped": "Overgeslagen bestanden in de ZIP: {count} (mappen, verborgen of niet-ondersteunde bestanden).",
         "zip_nested_skipped": "ZIP-bestanden in de ZIP die niet geopend zijn: {count}.",
         "document_pages_cut": "Niet gelezen pagina’s: {count}.",
-        "extraction_field_unsupported": "Soorten gegevens die niet gelezen zijn (geen passend veld): {count}."
+        "extraction_field_unsupported": "Soorten gegevens die niet gelezen zijn (geen passend veld): {count}.",
+        "bookings_location_ambiguous": "Aantallen reserveringen niet geïmporteerd: een andere locatie van de organisatie heeft dezelfde naam, dus de kolom is niet toe te wijzen ({count})."
       },
       "categories": {
         "guests": "gasten",

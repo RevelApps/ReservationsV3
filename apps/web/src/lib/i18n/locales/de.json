@@ -2853,7 +2853,8 @@
         "zip_entry_skipped": "Übersprungene Dateien im ZIP: {count} (Ordner, versteckte oder nicht unterstützte Dateien).",
         "zip_nested_skipped": "Nicht geöffnete ZIP-Dateien im ZIP: {count}.",
         "document_pages_cut": "Nicht gelesene Seiten: {count}.",
-        "extraction_field_unsupported": "Nicht gelesene Datenarten (kein passendes Feld): {count}."
+        "extraction_field_unsupported": "Nicht gelesene Datenarten (kein passendes Feld): {count}.",
+        "bookings_location_ambiguous": "Reservierungszahlen nicht importiert: ein anderer Standort der Organisation hat denselben Namen, daher ist die Spalte nicht zuzuordnen ({count})."
       },
       "categories": {
         "guests": "Gäste",

@@ -39576,7 +39576,8 @@
                     "zip_entry_skipped",
                     "zip_nested_skipped",
                     "document_pages_cut",
-                    "extraction_field_unsupported"
+                    "extraction_field_unsupported",
+                    "bookings_location_ambiguous"
                   ]
                 },
                 "count": {
@@ -41233,7 +41234,8 @@
                           "zip_entry_skipped",
                           "zip_nested_skipped",
                           "document_pages_cut",
-                          "extraction_field_unsupported"
+                          "extraction_field_unsupported",
+                          "bookings_location_ambiguous"
                         ]
                       },
                       "count": {

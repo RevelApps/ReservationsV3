@@ -12304,7 +12304,7 @@ export interface components {
             } | null;
             notes: {
                 /** @enum {string} */
-                code: "sql_statement_skipped" | "sql_syntax_unsupported" | "zip_entry_skipped" | "zip_nested_skipped" | "document_pages_cut" | "extraction_field_unsupported";
+                code: "sql_statement_skipped" | "sql_syntax_unsupported" | "zip_entry_skipped" | "zip_nested_skipped" | "document_pages_cut" | "extraction_field_unsupported" | "bookings_location_ambiguous";
                 count: number;
             }[];
             extraction: {
@@ -12526,7 +12526,7 @@ export interface components {
                 } | null;
                 notes: {
                     /** @enum {string} */
-                    code: "sql_statement_skipped" | "sql_syntax_unsupported" | "zip_entry_skipped" | "zip_nested_skipped" | "document_pages_cut" | "extraction_field_unsupported";
+                    code: "sql_statement_skipped" | "sql_syntax_unsupported" | "zip_entry_skipped" | "zip_nested_skipped" | "document_pages_cut" | "extraction_field_unsupported" | "bookings_location_ambiguous";
                     count: number;
                 }[];
                 extraction: {

@@ -894,6 +894,9 @@ export const ImportNoteCode = z.enum([
   'zip_nested_skipped',
   'document_pages_cut',
   'extraction_field_unsupported',
+  // DR-194 (Codex delta review of ff79e6be, point 2): two locations of the organisation share the name in a
+  // "Bookings number <location>" column; the column is not imported.
+  'bookings_location_ambiguous',
 ]);
 export const ImportNote = z.object({ code: ImportNoteCode, count: z.int().min(1) });
 export type ImportNote = z.infer<typeof ImportNote>;
