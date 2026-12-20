@@ -195,6 +195,10 @@ No compatibility with a named platform is claimed until real exports pass
    template (Codex review of `47f3fb14`). The
    rejection `invalid_value_mapping` is no longer produced but stays in the
    contract for older jobs.
+   An AI mapping that would flip a canonical value (`Cancelled` → `confirmed`),
+   and AI mappings of one source value that disagree (in any order), hold that
+   value too; only a person's own mapping is read before the canonical value
+   (Codex review of `609fae2b`).
 5. Each accepted entry is checked on the first 200 rows. HIGH needs a
    confidence of at least 0.90 and a fully valid sample; otherwise it is LOW.
 6. The person confirms or changes the mapping. Every save is a mapping version.

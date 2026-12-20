@@ -555,6 +555,69 @@ describe('AI answers from fixtures: deterministic validation (acceptance 1, 2, 3
     );
   });
 
+  // Codex review of 609fae2b, points 1, 2 and 4: an AI answer never decides a value a person has to.
+  describe('AI value mappings a person decides (Codex review of 609fae2b)', () => {
+    const status = { sourceColumn: 'Status', targetField: 'reservation.status', confidence: 0.95 };
+    const proposalOf = (valueMappings: { sourceValue: string; targetValue: string }[]) =>
+      validateProposal(
+        answer([...good, status], {
+          valueMappings: valueMappings.map((m) => ({ sourceColumn: 'Status', confidence: 0.95, ...m })),
+        }),
+        sent,
+        document.header,
+      );
+    const read = (result: ReturnType<typeof validateProposal>, raw: string) =>
+      result.ok
+        ? normaliseField('reservation.status', raw, {
+            country: 'NL',
+            values: valueMapsOf(result.valueMappings).get('Status'),
+          })
+        : null;
+
+    it('an AI answer never flips a canonical status: Cancelled -> confirmed is held, never read as confirmed', () => {
+      const result = proposalOf([{ sourceValue: 'Cancelled', targetValue: 'confirmed' }]);
+      expect(result).toMatchObject({
+        ok: true,
+        valueMappings: [{ sourceColumn: 'Status', sourceValue: 'Cancelled', targetValue: HELD_VALUE }],
+      });
+      expect(read(result, 'Cancelled')).toEqual({ unmapped: true });
+    });
+
+    it.each([
+      ['an invalid and a valid target', 'paid_in_full', 'cancelled'],
+      ['two different valid targets', 'cancelled', 'no_show'],
+    ])('conflicting proposals for one source value (%s) are held, in either order', (_case, first, second) => {
+      for (const order of [
+        [first, second],
+        [second, first],
+      ]) {
+        const result = proposalOf([
+          { sourceValue: 'Bevestigd', targetValue: order[0]! },
+          { sourceValue: ' bevestigd', targetValue: order[1]! },
+        ]);
+        expect(result.ok && result.valueMappings).toEqual([
+          { sourceColumn: 'Status', sourceValue: 'Bevestigd', targetValue: HELD_VALUE },
+        ]);
+        expect(read(result, 'Bevestigd')).toEqual({ unmapped: true });
+      }
+    });
+
+    it('the same target proposed twice is no conflict', () => {
+      const result = proposalOf([
+        { sourceValue: 'Bevestigd', targetValue: 'confirmed' },
+        { sourceValue: 'BEVESTIGD', targetValue: 'confirmed' },
+      ]);
+      expect(read(result, 'Bevestigd')).toEqual({ ok: true, value: 'confirmed' });
+    });
+
+    it("a person's own mapping of a canonical value is read (an explicit override)", () => {
+      const values = valueMapsOf([{ sourceColumn: 'Status', sourceValue: 'Cancelled', targetValue: 'no_show' }]);
+      expect(
+        normaliseField('reservation.status', 'Cancelled', { country: 'NL', values: values.get('Status') }),
+      ).toEqual({ ok: true, value: 'no_show' });
+    });
+  });
+
   it('a value mapping on a column that is not a value-mapped field, or not in the file, is dropped too', () => {
     const result = validateProposal(
       answer(good, {
