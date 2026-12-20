@@ -1411,6 +1411,50 @@ describe('reservation types (block B29; FEAT-003 C4, C8, C13; register DR-78 c)'
     });
   });
 
+  // e2e type-availability: leaving the name and a click arrive together, and changes go on while the new type is
+  // being created and saved; it is created once, and the last change is saved before the editor reopens on it.
+  it('a new type is created once and every change made while it is created is saved', async () => {
+    const NEW = '0192f0a0-0000-7000-8000-00000000c023';
+    const POST = `POST ${BASE}/reservation-types`;
+    const PUT = `PUT ${BASE}/reservation-types/${NEW}`;
+    const gates: (() => void)[] = [];
+    const later = <T,>(answer: T) => new Promise<T>((done) => gates.push(() => done(answer)));
+    let stored: (typeof types)[number] | null = null;
+    const keep = (body: unknown, version: number) =>
+      (stored = { ...types[1]!, ...(body as object), id: NEW, usage: 0, version } as (typeof types)[number]);
+    const api = typesApi({
+      [`GET ${BASE}/reservation-types`]: () => ok({ items: stored ? [...types, stored] : types }),
+      [POST]: (body) => later(ok(keep(body, 1))),
+      [PUT]: (body) => later(ok(keep(body, (stored?.version ?? 1) + 1))),
+    });
+    renderApp(`/l/${LOC_A}/settings/rtypes`);
+    fireEvent.click(await screen.findByRole('button', { name: /^Type/ }));
+    const name = screen.getByLabelText(/^Naam\b(?! ·)/);
+    fireEvent.change(name, { target: { value: 'Weekendbrunch' } });
+    fireEvent.blur(name);
+    fireEvent.click(
+      within(screen.getByRole('group', { name: 'Snelkeuze dagen' })).getByRole('button', { name: 'Weekend' }),
+    );
+    await waitFor(() => expect(gates).toHaveLength(1));
+    fireEvent.change(screen.getByRole('combobox', { name: 'zaterdag: laatste aankomst' }), {
+      target: { value: '20:00' },
+    });
+    // The create answers; the changes so far are saved.
+    gates.shift()!();
+    await waitFor(() => expect(api.count(PUT)).toBe(1));
+    // Sunday gets Saturday's times while that save is on its way.
+    fireEvent.click(screen.getByRole('button', { name: 'Tijden van zaterdag ook op zondag' }));
+    gates.shift()!();
+    await waitFor(() => expect(api.count(PUT)).toBe(2));
+    gates.shift()!();
+    await waitFor(() => expect(stored?.version).toBe(3));
+    expect(api.count(POST)).toBe(1);
+    expect((api.calls.filter((c) => c.key === PUT).at(-1)!.body as { availability: unknown }).availability).toEqual({
+      zoneIds: [],
+      days: [6, 7].map((weekday) => ({ weekday, from: null, until: '20:00' })),
+    });
+  });
+
   it('FEAT-020: zones, days and arrival times with quick picks, copies and a summary', async () => {
     const api = typesApi({
       [`GET ${BASE}/floor`]: () => ok(floor()),
