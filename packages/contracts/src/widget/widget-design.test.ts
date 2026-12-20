@@ -236,17 +236,20 @@ describe('the widget design', () => {
       expect(parseStoredWidgetDesign([])).toBeNull();
     });
 
-    it('a chosen price basis of a later release (item 9) is the only thing dropped', () => {
-      for (const priceBasis of ['per_person', 'per_reservation']) {
+    it('a chosen price basis is kept here (item 9 knows it); main drops only that field', () => {
+      // On main (fix/widget-design-tolerant-read) the same input is an unknown package field and
+      // only it is dropped; see the test of that name there. On this branch it is a known value.
+      for (const priceBasis of ['per_person', 'per_reservation'] as const) {
         const value = withExtra(['packages', 'items', PACKAGE], { priceBasis });
-        expect(WidgetDesign.safeParse(value).success).toBe(false);
-        expect(parseStoredWidgetDesign(value)).toEqual(stored());
-        expect(WidgetDesignResponse.parse(value)).toEqual(stored());
+        const kept = stored();
+        kept.packages.items[PACKAGE] = { ...kept.packages.items[PACKAGE]!, priceBasis };
+        expect(parseStoredWidgetDesign(value)).toEqual(kept);
+        expect(WidgetDesignResponse.parse(value)).toEqual(kept);
       }
     });
 
     it('API responses read by the web app are tolerant the same way; an invalid known value still fails', () => {
-      const later = withExtra(['packages', 'items', PACKAGE], { priceBasis: 'per_person', deposit: 1000 });
+      const later = withExtra(['packages', 'items', PACKAGE], { deposit: 1000 });
       Object.assign(later, { later: true });
       const state = {
         draft: later,
