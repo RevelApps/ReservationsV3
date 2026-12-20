@@ -9861,7 +9861,7 @@ export interface components {
             widgetBookingExperiences: boolean;
             smsEnabled: boolean;
             reminderEnabled: boolean;
-            reminderMinDays: 1 | 2 | 3 | 7;
+            reminderMinDays: 0 | 1 | 2 | 3 | 7;
             reminderHours?: number;
             cancellationEmailEnabled: boolean;
             waitlistOfferEmailEnabled: boolean;
@@ -9905,7 +9905,7 @@ export interface components {
             widgetBookingExperiences: boolean;
             smsEnabled: boolean;
             reminderEnabled: boolean;
-            reminderMinDays: 1 | 2 | 3 | 7;
+            reminderMinDays: 0 | 1 | 2 | 3 | 7;
             reminderHours?: number;
             cancellationEmailEnabled: boolean;
             waitlistOfferEmailEnabled: boolean;
