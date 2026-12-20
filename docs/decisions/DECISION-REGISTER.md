@@ -614,6 +614,11 @@ accepted by the lead, 2026-12-20).**
   the import screen offers no Resume, explains why and makes Roll back the
   action. The record stays internal: the API parses the preview, so neither
   the versions nor the files it names are sent.
+  After the Codex review of `1e57fef0`: one check (`commitBlocker`) decides
+  for the commit worker, the commit and resume requests and `resumable`
+  (`canResume`), including the location's names as they are now, so the
+  screen never offers a resume the API refuses; the main mapping editor
+  explains `IMPORT_BATCH_COMMITTING` too.
 - *D2, a review yes with an unreadable date* is dated by the import with the
   cause `consent_date_unreadable`, as a marketing yes is. The unreadable date
   keeps its notice `ignored_value`, so it is also counted without a yes.
