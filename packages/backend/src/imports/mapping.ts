@@ -95,6 +95,38 @@ export function validateProposal(
   };
 }
 
+const RESERVATION_CORE = new Set<TargetField>(['reservation.date', 'reservation.time', 'reservation.partySize']);
+const GUEST_FILE_RATIONALE = 'A guest file has no reservations: no column is mapped to a reservation field.';
+
+/**
+ * A guest file stays a guest file. When no column of an AI proposal is a
+ * reservation date, time or party size, the file holds no reservations (a
+ * guest export such as Zenchef's) and the proposal keeps no reservation
+ * field: a note becomes the guest note when that is still free, every other
+ * reservation field becomes "do not import". Otherwise one stray column
+ * (a no-show flag, a note, a reference) turns the file into a reservations
+ * file whose every row lacks a date, a time and a party size. A person can
+ * still map any column by hand.
+ */
+export function keepGuestFile<T extends { choices: ColumnChoice[]; valueMappings: ValueMapping[] }>(proposal: T): T {
+  if (proposal.choices.some((choice) => choice.targetField && RESERVATION_CORE.has(choice.targetField))) {
+    return proposal;
+  }
+  const taken = new Set(proposal.choices.flatMap((choice) => (choice.targetField ? [choice.targetField] : [])));
+  const changed = new Set<string>();
+  const choices = proposal.choices.map((choice): ColumnChoice => {
+    if (!choice.targetField || targetSpec(choice.targetField).entity !== 'reservation') return choice;
+    changed.add(choice.sourceColumn);
+    if (choice.targetField === 'reservation.note' && !taken.has('guest.notes')) {
+      taken.add('guest.notes');
+      return { ...choice, targetField: 'guest.notes', rationale: GUEST_FILE_RATIONALE };
+    }
+    return { ...choice, targetField: null, confidence: null, rationale: GUEST_FILE_RATIONALE };
+  });
+  const valueMappings = proposal.valueMappings.filter((mapping) => !changed.has(mapping.sourceColumn));
+  return { ...proposal, choices, valueMappings };
+}
+
 /** Manual value mappings: only for a value-mapped field of a mapped column, only to an allowed value. */
 export function checkValueMappings(choices: readonly ColumnChoice[], valueMappings: readonly ValueMapping[]): boolean {
   const fieldOf = new Map(choices.map((choice) => [choice.sourceColumn, choice.targetField]));

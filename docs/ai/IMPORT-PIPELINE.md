@@ -262,6 +262,15 @@ ReservationRow  { externalId, guestRef, date, time, partySize, status,
 - The mapping is stored on the job (`mapping_json`) and is reusable, so a
   second file from the same vendor runs deterministically.
 - Mandatory fields per entity are checked before validation.
+- A guest file stays a guest file: when no column of an AI proposal is a
+  reservation date, time or party size (a guest export such as Zenchef's),
+  the proposal keeps no reservation field (`keepGuestFile` in `mapping.ts`).
+  A note becomes the guest note while that field is free; any other
+  reservation field (a no-show flag, a reference) becomes "do not import",
+  with that reason on the column. One stray column no longer turns the file
+  into a reservations file whose rows all lack a date, a time and a party
+  size. An approved template's choices and a person's own mapping are left
+  as they are.
 
 ## Validation and duplicates
 

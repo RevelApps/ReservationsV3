@@ -22,7 +22,9 @@ import {
   fixtureAi,
   getJob,
   requestAnalysis,
+  requestDryRun,
   runAnalysis,
+  saveMapping,
   uploaded,
   uploadFile,
 } from './imports-setup';
@@ -299,6 +301,49 @@ describe('AI answers from fixtures (acceptance 1, 2)', () => {
     const down = await analysed(deps(fixtureAi(new Error('503 model overloaded'))), r, 'reservations-semicolon.csv');
     expect(down).toMatchObject({ status: 'analyzed', mapping: null });
     expect(down.ai.outcome).toBe('unavailable');
+  });
+});
+
+describe('a guest file stays a guest file (Zenchef guest export)', () => {
+  it('without a date, time or party size the AI proposal keeps no reservation field and the dry run starts', async () => {
+    // Invented guests; the columns a guest export has, none for a reservation.
+    const bytes = Buffer.from(
+      [
+        'Voornaam;Achternaam;E-mail;No show;Opmerkingen;Referentie',
+        'Anna;Voorbeeld;anna.voorbeeld@example.test;0;Graag bij het raam;G-1',
+        'Bram;Testman;bram.testman@example.test;1;;G-2',
+        '',
+      ].join('\n'),
+    );
+    const ai = fixtureAi({
+      mappings: [
+        { sourceColumn: 'Voornaam', targetField: 'guest.firstName', confidence: 0.95 },
+        { sourceColumn: 'Achternaam', targetField: 'guest.lastName', confidence: 0.95 },
+        { sourceColumn: 'E-mail', targetField: 'guest.email', confidence: 0.95 },
+        { sourceColumn: 'No show', targetField: 'reservation.noShow', confidence: 0.95 },
+        { sourceColumn: 'Opmerkingen', targetField: 'reservation.note', confidence: 0.95 },
+        { sourceColumn: 'Referentie', targetField: 'reservation.externalId', confidence: 0.95 },
+      ],
+    });
+    const job = await analysed(deps(ai), r, 'guest-export.csv', bytes);
+    expect(job.ai).toMatchObject({ outcome: 'proposed' });
+    const fields = Object.fromEntries(job.mapping!.entries.map((e) => [e.sourceColumn, e.targetField]));
+    expect(fields).toEqual({
+      Voornaam: 'guest.firstName',
+      Achternaam: 'guest.lastName',
+      'E-mail': 'guest.email',
+      'No show': null,
+      Opmerkingen: 'guest.notes',
+      Referentie: null,
+    });
+    expect(job.mapping!.missing).toEqual([]);
+    expect(job.categories?.found ?? []).not.toContain('reservations');
+    // The person accepts the proposal as it is; the dry run starts (before: IMPORT_MAPPING_INCOMPLETE).
+    const accepted = await saveMapping(r, job, {
+      mappings: job.mapping!.entries.map((e) => ({ sourceColumn: e.sourceColumn, targetField: e.targetField })),
+    });
+    expect(accepted.mapping!.missing).toEqual([]);
+    await requestDryRun(r, accepted);
   });
 });
 
