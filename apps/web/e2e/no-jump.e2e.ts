@@ -190,7 +190,9 @@ for (const language of LANGUAGES) {
           // the chips in Meer opties carry the day's counts: stepping days with the menu open moves no chip
           await page.goto(`${base}/reservations?date=2026-12-18`);
           await page.locator(NAV).filter({ visible: true }).first().waitFor();
-          // open the menu on a settled bar: opened earlier it keeps the place it got before the zones arrived
+          // open the menu once the day is loaded (the zone choice is there; the floor answers 700 ms late here, and
+          // networkidle does not wait for it); on a first visit no zones are known yet
+          await page.locator('.dayhead-bar .zoneselect').waitFor();
           await settle(page);
           await page.locator(MORE).click();
           await expect(page.locator('.filtermenu')).toBeVisible();
