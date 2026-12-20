@@ -9,7 +9,7 @@ import { Icon } from '../../ui/Icon';
 import type { TypeInfo } from './ReservationList';
 import { blockClass, guestLabel } from './labels';
 import { textOn, topTag, TYPE_NONE, TYPE_WALKIN, vividColour } from './block-colour';
-import { ProposalBadge } from './ProposeTime';
+import { openProposal, ProposalBadge } from './ProposeTime';
 import { isLive, type MatrixWindow, packLanes, snap, type SeatInfo } from './model';
 
 /** Pixels per 15 minutes and the width of the table column, as in the prototype (MXW, .mx-tab). */
@@ -273,7 +273,8 @@ export function TimeMatrix(props: Props) {
     const dragging = drag?.id === r.id && drag.active;
     const type = r.reservationTypeId ? types.get(r.reservationTypeId) : undefined;
     // ZC item 6: an open time proposal on a request.
-    const proposal = r.proposal ? t('res.proposal.pill', { date: r.proposal.date, time: r.proposal.time }) : null;
+    const proposed = openProposal(r);
+    const proposal = proposed ? t('res.proposal.pill', { date: proposed.date, time: proposed.time }) : null;
     const title = [
       `${name} · ${t('res.guests', { count: r.partySize })}`,
       type?.name,
@@ -362,7 +363,7 @@ export function TimeMatrix(props: Props) {
           <span className="pax">{r.partySize}</span>
           <span className="nm">{first ? name : `↔ ${name}`}</span>
           {first && !short && r.offerName ? <span className="bar-arr">{r.offerName.split('·')[0]!.trim()}</span> : null}
-          {first && w >= (vertical ? 120 : 170) ? <ProposalBadge proposal={r.proposal} /> : null}
+          {first && w >= (vertical ? 120 : 170) ? <ProposalBadge reservation={r} /> : null}
           {vertical ? <span className="mxv-ic">{icons}</span> : icons}
           {r.assignment?.locked ? <Icon name="lock" /> : null}
           {movable ? <span className="mx-grip" data-grip="1" aria-hidden="true" /> : null}

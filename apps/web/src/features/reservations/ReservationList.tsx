@@ -8,7 +8,7 @@ import { Icon } from '../../ui/Icon';
 import { BOOKING_PILL, guestLabel, originLabel } from './labels';
 import { isLive, isNextDay, nextVisit, type SeatInfo } from './model';
 import { topTag } from './block-colour';
-import { ProposalBadge } from './ProposeTime';
+import { openProposal, ProposalBadge } from './ProposeTime';
 import { stackTable } from '../../ui/stackTable';
 
 /** A reservation type as the team sees it (block B29): the name and the colour. */
@@ -205,10 +205,10 @@ const Row = memo(function Row({ r, selected, seat, zone, type, showEnd, can, act
       <td className="ink2 t-sm col-src">{originLabel(t, r)}</td>
       <td className="c-status">
         <span className={`pill ${BOOKING_PILL[r.bookingStatus]}`}>{t(`res.booking.${r.bookingStatus}`)}</span>
-        {r.proposal ? (
+        {openProposal(r) ? (
           <>
             {' '}
-            <ProposalBadge proposal={r.proposal} />
+            <ProposalBadge reservation={r} />
           </>
         ) : null}
         {live && r.visitStatus !== 'expected' ? (

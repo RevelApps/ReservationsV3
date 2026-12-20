@@ -8,11 +8,26 @@ import { describeProblem } from './labels';
 import { useRefreshReservations, useScope } from './queries';
 
 /**
- * ZC item 6: the mark on a request with an open time proposal, in the list and
- * the matrix; the title says the proposed date and time, as the editor's pill.
+ * ZC item 6: the proposal that is marked in the list, the matrix and on a phone:
+ * only while the reservation is an open request, the same status check as the
+ * guest's manage page (a request, guest not yet arrived). No time check: a
+ * proposal whose time passed stays marked, so staff follow it up. Once the
+ * request is confirmed or cancelled there is no mark, whatever the data says.
  */
-export function ProposalBadge({ proposal }: { proposal: Reservation['proposal'] }) {
+export function openProposal(
+  r: Pick<Reservation, 'proposal' | 'bookingStatus' | 'visitStatus'>,
+): NonNullable<Reservation['proposal']> | null {
+  return r.bookingStatus === 'request' && r.visitStatus === 'expected' ? (r.proposal ?? null) : null;
+}
+
+/**
+ * ZC item 6: the mark on a request with an open time proposal, in the list,
+ * the matrix and on a phone; the title says the proposed date and time, as the
+ * editor's pill.
+ */
+export function ProposalBadge({ reservation }: { reservation: Reservation }) {
   const { t } = useTranslation();
+  const proposal = openProposal(reservation);
   if (!proposal) return null;
   return (
     <span className="pill sig propmark" title={t('res.proposal.pill', { date: proposal.date, time: proposal.time })}>

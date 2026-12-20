@@ -205,7 +205,7 @@ function Line({ r, table, onOpen }: { r: Reservation; table: string | null; onOp
         <span className={`pill ${BOOKING_PILL[r.bookingStatus]}`}>
           {live && r.visitStatus !== 'expected' ? t(`res.visit.${r.visitStatus}`) : t(`res.booking.${r.bookingStatus}`)}
         </span>
-        <ProposalBadge proposal={r.proposal} />
+        <ProposalBadge reservation={r} />
         <span>
           <Icon name="users" className="cardicon" />
           {r.partySize}
