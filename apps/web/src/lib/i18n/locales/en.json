@@ -825,6 +825,13 @@
       "plannedSms": "Reminder: 24 hours ahead by e-mail and text message.",
       "off": "No reminder: reminders are off for this location.",
       "none": "{count, plural, one {No reminder: booked # day ahead, the threshold is {min}.} other {No reminder: booked # days ahead, the threshold is {min}.}}"
+    },
+    "toolbar": {
+      "more": "More options",
+      "actions": "Actions",
+      "allZones": "All areas",
+      "dayOnly": "Day view only",
+      "walkinTodayOnly": "A walk-in is for today only"
     }
   },
   "wait": {

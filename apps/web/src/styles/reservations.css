@@ -3863,3 +3863,85 @@ body:has(.toast) .planbody .mx-wrap {
     overflow: visible;
   }
 }
+/* OS-002 § 8.2, Alex 20-12: one compact toolbar that never jumps (his example). */
+.dayhead-bar .datenav .iconbtn {
+  border-color: transparent;
+  background: transparent;
+}
+.dayhead-bar .datenav .datebox {
+  border-color: transparent;
+  background: transparent;
+  font-weight: 700;
+  /* one width for a day, a week and a month: the controls after it never move */
+  width: 7rem;
+  padding-inline: 4px;
+  justify-content: center;
+}
+.dayhead-bar .datenav .datebox svg {
+  display: none;
+}
+.dayhead-bar .todaybtn {
+  flex: none;
+  white-space: nowrap;
+  color: var(--ink);
+  padding-inline: 8px;
+}
+.dayhead-bar .todaybtn:disabled {
+  color: var(--ink-2);
+  opacity: 0.7;
+  cursor: default;
+}
+.dayhead-bar .tbselect {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+}
+.dayhead-bar .tbselect select {
+  appearance: none;
+  height: var(--btn-h);
+  min-height: 44px;
+  padding: 0 34px 0 12px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-btn);
+  background: var(--surface-1);
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+.dayhead-bar .periodselect select {
+  width: 5.75rem;
+}
+.dayhead-bar .zoneselect select {
+  width: 8.75rem;
+}
+.dayhead-bar .tbselect select:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.dayhead-bar .tbselect select:focus-visible {
+  outline: 2px solid var(--g1-focus);
+  outline-offset: 2px;
+}
+.dayhead-bar .tbselect svg {
+  position: absolute;
+  right: 10px;
+  width: 16px;
+  height: 16px;
+  pointer-events: none;
+}
+/* the chosen view: a light action-blue background, the icon in action blue */
+.dayhead-bar .iconseg button.on {
+  background: color-mix(in srgb, var(--g1-primary) 12%, transparent);
+  color: var(--g1-primary);
+}
+.dayhead-bar .iconseg button:disabled {
+  opacity: 0.55;
+}
+@media (min-width: 641px) {
+  .resscreen > .dayhead-bar > .ph-mid {
+    flex: 1 1 auto;
+    min-width: 0;
+    gap: 8px;
+  }
+}

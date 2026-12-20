@@ -537,74 +537,124 @@ export function ReservationsPage() {
               </button>
             </div>
           )}
-          {/* OS-002 § 8.2: back to today in one tap when another day or period is shown. */}
-          {date !== today ? (
-            <button
-              type="button"
-              className="btn-secondary todaybtn"
-              onClick={() => update({ date: null, svc: null, r: null })}
-            >
-              {t('day.today')}
-            </button>
-          ) : null}
-          <span className="iconseg periodseg" role="group" aria-label={t('res.period.label')}>
-            {(['day', 'week', 'month'] as const).map((p) => (
-              <button
-                key={p}
-                type="button"
-                className={period === p ? 'on' : undefined}
-                aria-pressed={period === p}
-                onClick={() => {
-                  setFiltersOpen(false);
-                  update({ period: p === 'day' ? null : p, r: null });
-                }}
-              >
-                {t(`res.period.${p}`)}
-              </button>
-            ))}
-          </span>
+          <button
+            type="button"
+            className="btn-text todaybtn"
+            disabled={date === today}
+            onClick={() => update({ date: null, svc: null, r: null })}
+          >
+            {t('day.today')}
+          </button>
         </div>
         <div className="ph-mid">
-          {inDay && zones.length > 1 ? (
-            <span className="zonewrap">
-              <span className="zoneseg" role="group" aria-label={t('res.zone.label')}>
-                <button
-                  type="button"
-                  className={!zone ? 'on' : undefined}
-                  aria-pressed={!zone}
-                  onClick={() => update({ zone: null })}
-                >
-                  {t('res.zone.all')}
-                </button>
-                {zones.map((z) => (
-                  <button
-                    key={z.id}
-                    type="button"
-                    className={zone === z.id ? 'on' : undefined}
-                    aria-pressed={zone === z.id}
-                    onClick={() => update({ zone: z.id })}
-                  >
-                    {z.name}
-                  </button>
-                ))}
-              </span>
-            </span>
-          ) : null}
-          {/* FEAT-024 P2: "N without table" sits in the toolbar, as in the prototype. */}
-          {inDay && count.unassigned ? (
-            <button
-              type="button"
-              className="pill cau notable"
-              aria-pressed={unassigned}
-              onClick={() => {
-                setUnassigned((u) => !u);
-                update({ view: 'list' });
+          <label className="tbselect periodselect">
+            <span className="sr-only">{t('res.period.label')}</span>
+            <select
+              value={period}
+              onChange={(e) => {
+                const p = e.target.value as Period;
+                setFiltersOpen(false);
+                update({ period: p === 'day' ? null : p, r: null });
               }}
             >
-              {t('res.withoutTable', { count: count.unassigned })}
-            </button>
+              {(['day', 'week', 'month'] as const).map((p) => (
+                <option key={p} value={p}>
+                  {t(`res.period.${p}`)}
+                </option>
+              ))}
+            </select>
+            <Icon name="chev" />
+          </label>
+          {zones.length > 1 ? (
+            <label className="tbselect zoneselect">
+              <span className="sr-only">{t('res.zone.label')}</span>
+              <select
+                value={zone ?? ''}
+                disabled={!inDay}
+                title={inDay ? undefined : t('res.toolbar.dayOnly')}
+                onChange={(e) => update({ zone: e.target.value || null })}
+              >
+                <option value="">{t('res.toolbar.allZones')}</option>
+                {zones.map((z) => (
+                  <option key={z.id} value={z.id}>
+                    {z.name}
+                  </option>
+                ))}
+              </select>
+              <Icon name="chev" />
+            </label>
           ) : null}
-          <FiltersMenu open={filtersOpen} onOpenChange={setFiltersOpen} active={menuCount} onClear={clearFilters}>
+          <span className="iconseg" role="group" aria-label={t('res.view.label')}>
+            <button
+              type="button"
+              className={view === 'matrix' ? 'on' : undefined}
+              aria-pressed={view === 'matrix'}
+              aria-label={t('res.view.matrix')}
+              title={mode === 'service' ? t('res.view.matrixDayOnly') : t('res.view.matrix')}
+              disabled={!inDay || mode === 'service'}
+              onClick={() => update({ view: listFirst ? 'matrix' : null })}
+            >
+              <Icon name="matrix" />
+            </button>
+            <button
+              type="button"
+              className={view === 'list' ? 'on' : undefined}
+              aria-pressed={view === 'list'}
+              aria-label={t('res.view.list')}
+              title={t('res.view.list')}
+              disabled={!inDay}
+              onClick={() => update({ view: 'list' })}
+            >
+              <Icon name="list" />
+            </button>
+          </span>
+          <FiltersMenu
+            open={filtersOpen}
+            onOpenChange={setFiltersOpen}
+            active={menuCount}
+            onClear={clearFilters}
+            icon="dots"
+            label={t('res.toolbar.more')}
+          >
+            {/* OS-002 § 8.2: the actions that do not need a place of their own in the toolbar. */}
+            <FilterRow label={t('res.toolbar.actions')}>
+              <button
+                type="button"
+                className="chip"
+                disabled={!inDay}
+                onClick={() => {
+                  setFiltersOpen(false);
+                  setSearchOpen(true);
+                }}
+              >
+                <Icon name="search" /> {t('res.search.label')}
+              </button>
+              <button
+                type="button"
+                className="chip"
+                aria-pressed={focus}
+                disabled={!inDay}
+                onClick={() => {
+                  setFiltersOpen(false);
+                  setFocus(!focus);
+                }}
+              >
+                <Icon name={focus ? 'shrink' : 'expand'} /> {focus ? t('res.focus.leave') : t('res.focus.enter')}
+              </button>
+              {inDay && count.unassigned ? (
+                <button
+                  type="button"
+                  className="chip"
+                  aria-pressed={unassigned}
+                  onClick={() => {
+                    setUnassigned((u) => !u);
+                    update({ view: 'list' });
+                  }}
+                >
+                  {t('res.withoutTable', { count: count.unassigned })}
+                </button>
+              ) : null}
+            </FilterRow>
             {/* FEAT-024 P2: the prototype keeps Whole day / Per service in the Filters popover. */}
             <FilterRow label={t('res.filter.view')}>
               {(['day', 'service'] as const).map((m) => (
@@ -715,34 +765,9 @@ export function ReservationsPage() {
               <DayForecast date={date} />
             </div>
           </FiltersMenu>
-          {inDay ? (
-            <span className="iconseg" role="group" aria-label={t('res.view.label')}>
-              <button
-                type="button"
-                className={view === 'matrix' ? 'on' : undefined}
-                aria-pressed={view === 'matrix'}
-                aria-label={t('res.view.matrix')}
-                title={mode === 'service' ? t('res.view.matrixDayOnly') : t('res.view.matrix')}
-                disabled={mode === 'service'}
-                onClick={() => update({ view: listFirst ? 'matrix' : null })}
-              >
-                <Icon name="matrix" />
-              </button>
-              <button
-                type="button"
-                className={view === 'list' ? 'on' : undefined}
-                aria-pressed={view === 'list'}
-                aria-label={t('res.view.list')}
-                title={t('res.view.list')}
-                onClick={() => update({ view: 'list' })}
-              >
-                <Icon name="list" />
-              </button>
-            </span>
-          ) : null}
         </div>
         <div className="ph-right">
-          {!inDay ? null : searchOpen || q ? (
+          {inDay && (searchOpen || q) ? (
             <div className="srch klein open">
               <Icon name="search" />
               <input
@@ -771,39 +796,34 @@ export function ReservationsPage() {
                 <Icon name="x" />
               </button>
             </div>
-          ) : (
-            <button
-              type="button"
-              className="iconbtn"
-              aria-label={t('res.search.label')}
-              title={t('res.search.placeholder')}
-              onClick={() => setSearchOpen(true)}
-            >
-              <Icon name="search" />
-            </button>
-          )}
-          {/* Full screen in the time grid and in the list (the prototype only offers it in the grid; owner
-              2026-12-10: it must not disappear, or full screen in the list has no visible way out). */}
-          {inDay ? (
+          ) : null}
+          {/* Full screen always has a visible way out (owner 2026-12-10). */}
+          {focus ? (
             <button
               type="button"
               className="iconbtn planfocus"
-              aria-pressed={focus}
-              aria-label={focus ? t('res.focus.leave') : t('res.focus.enter')}
-              title={focus ? t('res.focus.leave') : t('res.focus.enter')}
-              onClick={() => setFocus(!focus)}
+              aria-pressed
+              aria-label={t('res.focus.leave')}
+              title={t('res.focus.leave')}
+              onClick={() => setFocus(false)}
             >
-              <Icon name={focus ? 'shrink' : 'expand'} />
+              <Icon name="shrink" />
             </button>
           ) : null}
-          {date === today && can('reservation.create') && can('table.assign') ? (
-            <button type="button" className="btn-secondary walkinbtn" onClick={() => setWalkIn(true)}>
-              {t('walkin.button')}
+          {can('reservation.create') && can('table.assign') ? (
+            <button
+              type="button"
+              className="btn-secondary walkinbtn"
+              disabled={date !== today}
+              title={date !== today ? t('res.toolbar.walkinTodayOnly') : undefined}
+              onClick={() => setWalkIn(true)}
+            >
+              <Icon name="plus" /> {t('walkin.button')}
             </button>
           ) : null}
           {can('reservation.create') ? (
             <button type="button" className="btn-primary newresbtn" onClick={() => startNew()}>
-              <span className="btn-label">{t('res.new')}</span> <Icon name="plus" />
+              <Icon name="plus" /> <span className="btn-label">{t('res.new')}</span>
             </button>
           ) : null}
         </div>

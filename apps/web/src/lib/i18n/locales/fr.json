@@ -825,6 +825,13 @@
       "plannedSms": "Rappel : 24 heures avant par e-mail et SMS.",
       "off": "Pas de rappel : les rappels sont désactivés pour ce site.",
       "none": "{count, plural, one {Pas de rappel : réservé # jour à l’avance, le seuil est {min}.} other {Pas de rappel : réservé # jours à l’avance, le seuil est {min}.}}"
+    },
+    "toolbar": {
+      "more": "Plus d'options",
+      "actions": "Actions",
+      "allZones": "Toutes les salles",
+      "dayOnly": "Uniquement en vue jour",
+      "walkinTodayOnly": "Un walk-in, c'est seulement aujourd'hui"
     }
   },
   "wait": {

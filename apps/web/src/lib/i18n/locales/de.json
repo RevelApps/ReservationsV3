@@ -825,6 +825,13 @@
       "plannedSms": "Erinnerung: 24 Stunden vorher per E-Mail und SMS.",
       "off": "Keine Erinnerung: Erinnerungen sind für diesen Standort aus.",
       "none": "{count, plural, one {Keine Erinnerung: # Tag im Voraus gebucht, die Schwelle ist {min}.} other {Keine Erinnerung: # Tage im Voraus gebucht, die Schwelle ist {min}.}}"
+    },
+    "toolbar": {
+      "more": "Weitere Optionen",
+      "actions": "Aktionen",
+      "allZones": "Alle Bereiche",
+      "dayOnly": "Nur in der Tagesansicht",
+      "walkinTodayOnly": "Ein Walk-in geht nur heute"
     }
   },
   "wait": {
