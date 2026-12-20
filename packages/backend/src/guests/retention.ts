@@ -154,7 +154,11 @@ export async function eraseGuestTraces(
 ): Promise<void> {
   if (ids.length === 0) return;
   // DR-192: allergies are health data: erased, never kept anonymised.
-  await trx.deleteFrom('guest_allergy').where('organisation_id', '=', organisationId).where('guest_id', 'in', ids).execute();
+  await trx
+    .deleteFrom('guest_allergy')
+    .where('organisation_id', '=', organisationId)
+    .where('guest_id', 'in', ids)
+    .execute();
   await trx
     .updateTable('guest_location_data')
     .set((eb) => ({

@@ -461,12 +461,28 @@ export class ImportCommitService extends ScopedRepository {
     if (plan.guest.action === 'new' && guest.guestId && values.reviewEmailConsent === true) {
       const email = await this.profileEmail(trx, scope, guest.guestId);
       if (sameContact(values.email, email)) {
-        await this.recordFileConsent(trx, scope, context, guest.guestId, 'review_email', values.reviewEmailConsentAt ?? null, NO_CONTACTS);
+        await this.recordFileConsent(
+          trx,
+          scope,
+          context,
+          guest.guestId,
+          'review_email',
+          values.reviewEmailConsentAt ?? null,
+          NO_CONTACTS,
+        );
       }
     }
     if (plan.guest.action === 'new' && guest.guestId && values.reviewSmsConsent === true) {
       if (await this.ownPhone(trx, scope, guest.guestId, values.phone)) {
-        await this.recordFileConsent(trx, scope, context, guest.guestId, 'review_sms', values.reviewSmsConsentAt ?? null, NO_CONTACTS);
+        await this.recordFileConsent(
+          trx,
+          scope,
+          context,
+          guest.guestId,
+          'review_sms',
+          values.reviewSmsConsentAt ?? null,
+          NO_CONTACTS,
+        );
       }
     }
     const reservation = plan.reservation;
@@ -1318,7 +1334,12 @@ export class ImportCommitService extends ScopedRepository {
       };
       await trx
         .insertInto('guest_location_data')
-        .values({ guest_id: guestId, organisation_id: scope.organisationId, location_id: locationOf(scope), ...imported })
+        .values({
+          guest_id: guestId,
+          organisation_id: scope.organisationId,
+          location_id: locationOf(scope),
+          ...imported,
+        })
         .onConflict((oc) => oc.columns(['guest_id', 'location_id']).doUpdateSet(imported))
         .execute();
     }

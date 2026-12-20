@@ -121,10 +121,7 @@ const RATIONALE = 'A known column name of a guest export.';
  * columns, the one naming the import's location (or, when none does, none)
  * is the count and every other one becomes a note line, so nothing is lost.
  */
-export function dictionaryChoices(
-  header: readonly string[],
-  options: { locationName: string | null },
-): ColumnChoice[] {
+export function dictionaryChoices(header: readonly string[], options: { locationName: string | null }): ColumnChoice[] {
   const keys = header.map((name) => valueKey(name));
   const reservations = keys.some((key) => CORE.has(key));
   const bookings = keys.flatMap((key, i) => (key.startsWith(BOOKINGS_PREFIX) ? [i] : []));

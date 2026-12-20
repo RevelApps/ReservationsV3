@@ -264,7 +264,11 @@ export function markNotFilled(
   const firstOnly = (row: FillRow) =>
     FIRST_ONLY.filter(([, , dietary]) => !dietary || options.dietary).map(
       ([field, get]) =>
-        [field === 'guest.allergens' && !row.values.allergens?.length ? 'guest.allergyText' : field, field, get(row.values)] as const,
+        [
+          field === 'guest.allergens' && !row.values.allergens?.length ? 'guest.allergyText' : field,
+          field,
+          get(row.values),
+        ] as const,
     );
   const dietaryOf = (row: FillRow) =>
     options.dietary && row.values.dietary ? `${DIETARY_LABEL} ${row.values.dietary}` : null;

@@ -20,12 +20,43 @@ import { discoverSchema } from './schema.ts';
  * held only markers). Value shapes are those of a real export (digits
  * masked); every value here is invented.
  */
-const HEADER = ZENCHEF_GUEST_EXPORT_HEADERS.map((name) => (name === 'Bookings number' ? 'Bookings number Testzaak' : name));
+const HEADER = ZENCHEF_GUEST_EXPORT_HEADERS.map((name) =>
+  name === 'Bookings number' ? 'Bookings number Testzaak' : name,
+);
 const DATE = '2025-05-06 07:08:09';
 const row = (i: number, consent: 'yes' | 'no', date: string, birthday = "'-") => [
-  `Voornaam${i}`, `Achternaam${i}`, 'Mr', `gast${i}@example.test`, `+3161234567${i}`, 'NL', 'Excellent customer',
-  consent, date, 'no', "'-", 'yes', date, 'no', "'-", "'-", "'-", "'-", birthday, "'-", "'-", "'-", 'nl',
-  'Non', 'Non', "'-", "'-", "'-", "'-", '3', '2026-11-01 10:11:12', '2024-03-02 09:08:07',
+  `Voornaam${i}`,
+  `Achternaam${i}`,
+  'Mr',
+  `gast${i}@example.test`,
+  `+3161234567${i}`,
+  'NL',
+  'Excellent customer',
+  consent,
+  date,
+  'no',
+  "'-",
+  'yes',
+  date,
+  'no',
+  "'-",
+  "'-",
+  "'-",
+  "'-",
+  birthday,
+  "'-",
+  "'-",
+  "'-",
+  'nl',
+  'Non',
+  'Non',
+  "'-",
+  "'-",
+  "'-",
+  "'-",
+  '3',
+  '2026-11-01 10:11:12',
+  '2024-03-02 09:08:07',
 ];
 const ROWS = [row(1, 'yes', DATE), row(2, 'yes', "'-"), row(3, 'no', "'-"), row(4, 'yes', DATE, '31-02-1990')];
 const document = { sourceType: 'csv', encoding: 'utf-8', sheet: null, header: HEADER, rows: ROWS } as never;
@@ -37,7 +68,13 @@ async function analysed() {
   } as never);
   const proposal = validateProposal(answer, HEADER, HEADER);
   if (!proposal.ok) throw new Error(proposal.rejection);
-  return { schema, mapping: evaluateMapping(document, schema, proposal.choices, proposal.valueMappings, 'ai', { country: 'NL', version: 1 }) };
+  return {
+    schema,
+    mapping: evaluateMapping(document, schema, proposal.choices, proposal.valueMappings, 'ai', {
+      country: 'NL',
+      version: 1,
+    }),
+  };
 }
 
 describe('DR-192: the trial file, with the value shapes of a real Zenchef guest export', () => {
@@ -45,13 +82,17 @@ describe('DR-192: the trial file, with the value shapes of a real Zenchef guest 
     const { schema, mapping } = await analysed();
     expect(schema.columns.flatMap((column) => column.samples)).not.toContain("'-");
     // Only the birthday column holds an unreadable value (row 4); the columns of markers only are no longer invalid.
-    expect(mapping.entries.filter((entry) => entry.issues.length > 0).map((entry) => entry.sourceColumn)).toEqual(['Birthdate']);
+    expect(mapping.entries.filter((entry) => entry.issues.length > 0).map((entry) => entry.sourceColumn)).toEqual([
+      'Birthdate',
+    ]);
     expect(mapping.entries.find((entry) => entry.sourceColumn === 'Registration date optin SMS')?.sampleValid).toBe(1);
   });
 
   it('every row is valid and has no notice from an empty marker', async () => {
     const { mapping } = await analysed();
-    const columns = mapping.entries.flatMap((e) => (e.targetField ? [{ sourceColumn: e.sourceColumn, targetField: e.targetField }] : []));
+    const columns = mapping.entries.flatMap((e) =>
+      e.targetField ? [{ sourceColumn: e.sourceColumn, targetField: e.targetField }] : [],
+    );
     const rows = parseRows(document, columns, mapping.valueMappings, 'NL');
     expect(rows.map((r) => blockingIssues(r.issues))).toEqual([[], [], [], []]);
     expect(rows.slice(0, 3).map((r) => r.issues)).toEqual([[], [], []]);
@@ -68,9 +109,11 @@ describe('DR-192: the trial file, with the value shapes of a real Zenchef guest 
     expect(rows[1]!.values.marketingConsentAtUnreadable).toBeUndefined();
   });
 
-  it('a yes from the row\'s own email is recorded, a notice on the row does not change that', async () => {
+  it("a yes from the row's own email is recorded, a notice on the row does not change that", async () => {
     const { mapping } = await analysed();
-    const columns = mapping.entries.flatMap((e) => (e.targetField ? [{ sourceColumn: e.sourceColumn, targetField: e.targetField }] : []));
+    const columns = mapping.entries.flatMap((e) =>
+      e.targetField ? [{ sourceColumn: e.sourceColumn, targetField: e.targetField }] : [],
+    );
     const rows = parseRows(document, columns, mapping.valueMappings, 'NL');
     const groups = groupRows(rows, 0.9);
     const emails = groupEmails(rows, groups);
@@ -85,19 +128,28 @@ describe('DR-192: the trial file, with the value shapes of a real Zenchef guest 
     expect(causes).toEqual([[], [], [], []]);
   });
 
-  it('a naive date is read in the location\'s time zone (seconds are dropped)', () => {
+  it("a naive date is read in the location's time zone (seconds are dropped)", () => {
     const now = new Date('2026-12-20T12:00:00Z');
     expect(consentInstant('2025-05-06 07:08', 'Europe/Amsterdam', now)?.toISOString()).toBe('2025-05-06T05:08:00.000Z');
     expect(consentInstant('2025-05-06 07:08', 'Europe/London', now)?.toISOString()).toBe('2025-05-06T06:08:00.000Z');
   });
 
   it('"\'-" stays a value in a file that is no Zenchef export', () => {
-    const other = { ...(document as object), header: ['Naam', 'E-mail', 'Geboortedatum'], rows: [['Testgast', 'a@example.test', "'-"]] } as never;
-    const rows = parseRows(other, [
-      { sourceColumn: 'Naam', targetField: 'guest.name' },
-      { sourceColumn: 'E-mail', targetField: 'guest.email' },
-      { sourceColumn: 'Geboortedatum', targetField: 'guest.birthday' },
-    ], [], 'NL');
+    const other = {
+      ...(document as object),
+      header: ['Naam', 'E-mail', 'Geboortedatum'],
+      rows: [['Testgast', 'a@example.test', "'-"]],
+    } as never;
+    const rows = parseRows(
+      other,
+      [
+        { sourceColumn: 'Naam', targetField: 'guest.name' },
+        { sourceColumn: 'E-mail', targetField: 'guest.email' },
+        { sourceColumn: 'Geboortedatum', targetField: 'guest.birthday' },
+      ],
+      [],
+      'NL',
+    );
     expect(rows[0]!.issues).toEqual([{ field: 'guest.birthday', code: 'ignored_value' }]);
   });
 });

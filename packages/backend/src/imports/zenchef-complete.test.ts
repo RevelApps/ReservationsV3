@@ -285,7 +285,10 @@ describe('allergies only with the dry run’s dietary permission', () => {
 
 describe('values a profile that existed does not get (not_filled)', () => {
   it('customer since, Zenchef history and allergies reach new profiles only', () => {
-    const doc = csv([HEAD, ['Ann Test', 'ann@example.test', '', '2019-03-04', '4', 'no', '', '', '', '', 'Gluten', '']]);
+    const doc = csv([
+      HEAD,
+      ['Ann Test', 'ann@example.test', '', '2019-03-04', '4', 'no', '', '', '', '', 'Gluten', ''],
+    ]);
     const rows = parseRows(doc, FULL, [], 'NL');
     const profile = {
       name: 'Ann Test',
