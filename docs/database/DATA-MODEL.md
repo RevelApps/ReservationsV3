@@ -899,6 +899,14 @@ job). The rollback withdraws only the event of its own job. Migration
 withdrawal the rollback of an import writes when the profile it created stays
 live and the import's yes is still its latest event of that kind (the down
 step relabels these rows `import`, deleting nothing).
+Migration `20270108100000_consent_contact_changed` (DR-194 (j)): `source` gains
+`contact_changed`, the withdrawal written when staff change the contact the
+consent was given for (the down step relabels these rows `staff`); and the
+nullable columns `email_key` (normalised as `guest.email_key`) and `phone_key`
+(E.164): the contact the decision was given for, which the organisation-wide
+opt-out checks read. A trigger fills them from the profile when the writer sets
+neither; events from before the migration carry the profile's contact at that
+time (the best approximation). The down step drops both columns.
 `GuestMerge` (block B08): `id`, `organisation_id`, `target_guest_id`,
 `source_guest_id`, `merged_by`, `merged_at`, `target_version_after`,
 `undone_at`, `undone_by`; the before- and after-state of both profiles is the

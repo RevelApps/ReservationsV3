@@ -596,6 +596,19 @@ the person's decision (the lead, 2026-12-20).**
 4. *A decision keeps the parse's notices.* Deciding a guest group recomputes
    `not_filled`, but the parse's `not_filled` on a second email or phone (the
    guest has another value) stays.
+5. *An opt-out stays with the contact it was given for* (Codex review of
+   `0fb2c210`, point 1; the lead, 2026-12-20). `consent_event` records that
+   contact itself: `email_key` (normalised as `guest.email_key`) and
+   `phone_key` (E.164), in migration `20270108100000`. The organisation-wide
+   checks of points 1 and 3 read these keys, not the profile's current
+   contact: after a change the old address keeps its opt-out and the new one
+   does not inherit it. A trigger fills the keys from the profile when the
+   writer sets neither; a `contact_changed` withdrawal records the old contact,
+   so it binds the old address or number organisation-wide as any no does.
+   Events from before the migration are backfilled from the profile's contact
+   at that time: the best approximation, since earlier contacts were not
+   kept. The down step drops the columns and relabels `contact_changed` rows
+   `staff` (they stay withdrawals; up cannot tell them apart again).
 
 (k) **Lead decisions D1 and D2, 2026-12-20.**
 - *D1, a bookings column of another location can only be ignored.* The

@@ -932,7 +932,8 @@ export class NotificationSender {
  * The latest SMS consent event of the reservation's guest and of every
  * profile with this number decides; no event = not opted out (an SMS is a
  * service message of a booking, sent while the location has SMS on).
- * DR-194 (j): a rolled-back import's yes and its withdrawal do not count (ROLLED_BACK).
+ * DR-194 (j): a rolled-back import's yes and its withdrawal do not count (ROLLED_BACK); the number is the
+ * one the event was given for (consent_event.phone_key; Codex review of 0fb2c210, point 1).
  */
 export async function smsOptedOut(
   trx: Transaction<DB>,
@@ -943,13 +944,12 @@ export async function smsOptedOut(
 ): Promise<boolean> {
   const latest = await trx
     .selectFrom('consent_event as c')
-    .innerJoin('guest as g', (join) =>
-      join.onRef('g.id', '=', 'c.guest_id').onRef('g.organisation_id', '=', 'c.organisation_id'),
-    )
     .select('c.granted')
     .where('c.organisation_id', '=', organisationId)
     .where('c.kind', '=', kind)
-    .where((eb) => (guestId ? eb.or([eb('g.phone', '=', phone), eb('g.id', '=', guestId)]) : eb('g.phone', '=', phone)))
+    .where((eb) =>
+      guestId ? eb.or([eb('c.phone_key', '=', phone), eb('c.guest_id', '=', guestId)]) : eb('c.phone_key', '=', phone),
+    )
     .where(sql<boolean>`NOT ${ROLLED_BACK}`)
     .orderBy('c.occurred_at', 'desc')
     .orderBy('c.id', 'desc')

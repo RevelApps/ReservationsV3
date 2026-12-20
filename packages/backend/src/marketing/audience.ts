@@ -23,6 +23,10 @@ const isLocale = (value: string | null): value is Locale =>
  * the address or the number, not only the profile that gave it. Per e-mail
  * key (marketing) and per E.164 number (`marketing_sms` and `sms`), the latest
  * no over every profile of the organisation, archived and merged included.
+ * The contact is the event's own (consent_event.email_key, phone_key: the
+ * contact the decision was given for; Codex review of 0fb2c210, point 1), not
+ * the profile's current one, so an opt-out stays with the old address after a
+ * change and the new address does not inherit it.
  * Only a no of the guest or staff counts (an opt-out, an unsubscribe,
  * `contact_changed`); a rolled-back import's withdrawal (`import_rollback`)
  * does not (the lead, 2026-12-20: a rolled-back import neutralises its own
@@ -30,22 +34,20 @@ const isLocale = (value: string | null): value is Locale =>
  * through that profile's latest event.
  */
 export function addressNoes(organisationId: string) {
-  return sql<{ key: string; no_at: Date }>`(SELECT g2.email_key AS key, max(c.occurred_at) AS no_at
+  return sql<{ key: string; no_at: Date }>`(SELECT c.email_key AS key, max(c.occurred_at) AS no_at
     FROM consent_event c
-    JOIN guest g2 ON g2.id = c.guest_id AND g2.organisation_id = c.organisation_id
     WHERE c.organisation_id = ${organisationId} AND c.kind = 'marketing' AND NOT c.granted
-      AND c.source <> 'import_rollback' AND g2.email_key IS NOT NULL
-    GROUP BY g2.email_key)`.as('address_no');
+      AND c.source <> 'import_rollback' AND c.email_key IS NOT NULL
+    GROUP BY c.email_key)`.as('address_no');
 }
 
 /** As addressNoes, per number: the latest no of `marketing_sms` (the SMS opt-out link) or `sms` (STOP). */
 export function numberNoes(organisationId: string) {
-  return sql<{ key: string; no_at: Date }>`(SELECT g2.phone AS key, max(c.occurred_at) AS no_at
+  return sql<{ key: string; no_at: Date }>`(SELECT c.phone_key AS key, max(c.occurred_at) AS no_at
     FROM consent_event c
-    JOIN guest g2 ON g2.id = c.guest_id AND g2.organisation_id = c.organisation_id
     WHERE c.organisation_id = ${organisationId} AND c.kind IN ('marketing_sms', 'sms') AND NOT c.granted
-      AND c.source <> 'import_rollback' AND g2.phone IS NOT NULL
-    GROUP BY g2.phone)`.as('number_no');
+      AND c.source <> 'import_rollback' AND c.phone_key IS NOT NULL
+    GROUP BY c.phone_key)`.as('number_no');
 }
 
 /**

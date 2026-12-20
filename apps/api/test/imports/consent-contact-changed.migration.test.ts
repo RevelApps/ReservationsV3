@@ -12,6 +12,9 @@ import { dbmate, startTestDatabase, withServerLock, type TestDatabase } from '..
 //   - its check holds: the source `contact_changed`, nothing else new;
 //   - its down step runs with data in place: the withdrawal stays a
 //     withdrawal, labelled `staff` (the old check is back); up applies again.
+// Codex review of 0fb2c210, point 1: the contact of each event (email_key,
+// phone_key) is filled on insert from the profile, unless the writer set it;
+// the down step drops both columns; up backfills them from the profile.
 
 const OWN = '20270108100000';
 const MIGRATIONS = readdirSync(resolve(__dirname, '../../../../db/migrations')).filter((f) => f.endsWith('.sql'));
@@ -57,6 +60,21 @@ const events = async () =>
     )
   ).rows;
 
+const keys = async () =>
+  (
+    await owner.query<{ email_key: string | null; phone_key: string | null }>(
+      `SELECT email_key, phone_key FROM consent_event WHERE guest_id = $1 ORDER BY occurred_at`,
+      [guest],
+    )
+  ).rows;
+const keyColumns = async () =>
+  (
+    await owner.query<{ column_name: string }>(
+      `SELECT column_name FROM information_schema.columns
+        WHERE table_name = 'consent_event' AND column_name IN ('email_key', 'phone_key')`,
+    )
+  ).rows;
+
 describe('DR-194 (j) migration: the source contact_changed', () => {
   it('its check holds', async () => {
     expect(await sourceCheck()).toContain('contact_changed');
@@ -76,9 +94,15 @@ describe('DR-194 (j) migration: the source contact_changed', () => {
               ($1, $2, 'marketing', false, 'contact_changed', '2026-12-02T10:00:00Z')`,
       [r.scope.organisationId, guest],
     );
+    // The trigger keyed both events by the profile's contact.
+    expect(await keys()).toEqual([
+      { email_key: 'lot@example.test', phone_key: null },
+      { email_key: 'lot@example.test', phone_key: null },
+    ]);
     await withServerLock(async () => {
       for (let step = 0; step < NEWER; step++) dbmate(tdb.migrationUrl, 'rollback');
       dbmate(tdb.migrationUrl, 'rollback');
+      expect(await keyColumns()).toEqual([]);
       expect(await sourceCheck()).not.toContain('contact_changed');
       expect(await sourceCheck()).toContain('import_rollback');
       // The withdrawal stays a withdrawal.
@@ -86,8 +110,23 @@ describe('DR-194 (j) migration: the source contact_changed', () => {
         { granted: true, source: 'staff' },
         { granted: false, source: 'staff' },
       ]);
+      // The profile's contact changed meanwhile: up backfills the profile's contact of now.
+      await owner.query(`UPDATE guest SET email = 'Lot.Nieuw@example.test', phone = '+31612345002' WHERE id = $1`, [
+        guest,
+      ]);
       dbmate(tdb.migrationUrl, 'up');
     });
     expect(await sourceCheck()).toContain('contact_changed');
+    expect(await keys()).toEqual([
+      { email_key: 'lot.nieuw@example.test', phone_key: '+31612345002' },
+      { email_key: 'lot.nieuw@example.test', phone_key: '+31612345002' },
+    ]);
+    // A writer that records the contact itself (contact_changed: the old one) keeps it.
+    await owner.query(
+      `INSERT INTO consent_event (organisation_id, guest_id, kind, granted, source, occurred_at, email_key, phone_key)
+       VALUES ($1, $2, 'marketing', false, 'contact_changed', '2026-12-03T10:00:00Z', 'lot@example.test', NULL)`,
+      [r.scope.organisationId, guest],
+    );
+    expect((await keys())[2]).toEqual({ email_key: 'lot@example.test', phone_key: null });
   }, 120_000);
 });

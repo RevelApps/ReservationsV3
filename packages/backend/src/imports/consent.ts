@@ -132,7 +132,9 @@ export const ROLLED_BACK = sql<boolean>`(c.source = 'import_rollback' OR (c.sour
  * is a no, as the sender reads it (smsOptedOut). For review requests
  * (DR-194 (h)): the latest `review_email` event of an address, the latest
  * `review_sms` event of a number. A rolled-back import's yes and withdrawal
- * do not count (ROLLED_BACK). The transaction carries the tenant context.
+ * do not count (ROLLED_BACK). The contact is the event's own (email_key,
+ * phone_key; DR-194 (j), Codex review of 0fb2c210, point 1). The transaction
+ * carries the tenant context.
  */
 export async function consentOptOuts(
   trx: Transaction<DB>,
@@ -144,22 +146,20 @@ export async function consentOptOuts(
   const phones = new Map<string, Date>();
   if (contacts.emails.length > 0) {
     const { rows } = await sql<{ contact: string; granted: boolean; occurred_at: Date }>`
-      SELECT DISTINCT ON (g.email_key) g.email_key AS contact, c.granted, c.occurred_at
+      SELECT DISTINCT ON (c.email_key) c.email_key AS contact, c.granted, c.occurred_at
       FROM consent_event c
-      JOIN guest g ON g.id = c.guest_id AND g.organisation_id = c.organisation_id
       WHERE c.organisation_id = ${organisationId} AND c.kind = ANY (${OPT_OUT_KINDS[kinds].email}::text[])
-        AND g.email_key = ANY (${contacts.emails}::text[]) AND NOT ${ROLLED_BACK}
-      ORDER BY g.email_key, c.occurred_at DESC, c.id DESC`.execute(trx);
+        AND c.email_key = ANY (${contacts.emails}::text[]) AND NOT ${ROLLED_BACK}
+      ORDER BY c.email_key, c.occurred_at DESC, c.id DESC`.execute(trx);
     for (const row of rows) if (!row.granted) emails.set(row.contact, new Date(row.occurred_at));
   }
   if (contacts.phones.length > 0) {
     const { rows } = await sql<{ contact: string; granted: boolean; occurred_at: Date }>`
-      SELECT DISTINCT ON (g.phone, c.kind) g.phone AS contact, c.granted, c.occurred_at
+      SELECT DISTINCT ON (c.phone_key, c.kind) c.phone_key AS contact, c.granted, c.occurred_at
       FROM consent_event c
-      JOIN guest g ON g.id = c.guest_id AND g.organisation_id = c.organisation_id
       WHERE c.organisation_id = ${organisationId} AND c.kind = ANY (${OPT_OUT_KINDS[kinds].phone}::text[])
-        AND g.phone = ANY (${contacts.phones}::text[]) AND NOT ${ROLLED_BACK}
-      ORDER BY g.phone, c.kind, c.occurred_at DESC, c.id DESC`.execute(trx);
+        AND c.phone_key = ANY (${contacts.phones}::text[]) AND NOT ${ROLLED_BACK}
+      ORDER BY c.phone_key, c.kind, c.occurred_at DESC, c.id DESC`.execute(trx);
     for (const row of rows) {
       if (row.granted) continue;
       const at = new Date(row.occurred_at);
