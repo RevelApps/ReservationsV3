@@ -832,6 +832,61 @@ describe('the booking page', () => {
     expect(gets).toBe(3);
   });
 
+  // ZC item 11, round 5 (Codex): a reload started by a form the guest left (back, then a time again) answers late;
+  // it must not overwrite the settings the reopened form reloaded meanwhile.
+  it('ZC11R5: a reload from a form the guest left writes nothing when it answers late', async () => {
+    let phase = 0;
+    let hangNext = false;
+    let releaseOld: () => void = () => undefined;
+    const settings = (askPhone: boolean, showOffers: boolean) =>
+      ok(publicLocation({ offers: [chefsMenu], widget: { ...publicLocation().widget, askPhone, showOffers } }));
+    let current = settings(false, true);
+    const calls = api({
+      [`GET ${BOOK}`]: () => {
+        if (!hangNext) return current;
+        hangNext = false;
+        // The first form's reload is slow and answers with the settings of its moment: phone asked, offers on.
+        return new Promise((resolve) => {
+          releaseOld = () => resolve(settings(true, true));
+        });
+      },
+      [RESERVE]: (body) => {
+        phase += 1;
+        if (phase === 1) {
+          hangNext = true;
+          return error(422, 'VALIDATION_FAILED', [{ field: 'guest.phone', code: 'required' }]);
+        }
+        // Later the restaurant dropped the phone question and switched the offers off.
+        current = settings(false, false);
+        if ((body as { offerId?: string }).offerId) {
+          return error(422, 'VALIDATION_FAILED', [{ field: 'offerId', code: 'unknown' }]);
+        }
+        return { status: 201, body: booked('19:00', 2) };
+      },
+    });
+    renderPublic(`/book/${SLUG}`);
+    await toDetails();
+    fillGuest();
+    fireEvent.click(screen.getByRole('button', { name: 'Reserveren' }));
+    await screen.findByLabelText('Mobiel nummer');
+    // The guest goes back and opens the form again while the first reload still runs.
+    fireEvent.click(screen.getByRole('button', { name: /Terug/ }));
+    await toDetails();
+    fireEvent.click(screen.getByRole('radio', { name: 'Chefsmenu' }));
+    fillGuest();
+    fireEvent.click(screen.getByRole('button', { name: 'Reserveren' }));
+    await waitFor(() => expect(screen.queryByRole('radio', { name: 'Chefsmenu' })).toBeNull());
+    releaseOld();
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(screen.queryByRole('radio', { name: 'Chefsmenu' })).toBeNull();
+    expect(screen.queryByLabelText('Mobiel nummer')).toBeNull();
+    fireEvent.click(await cta('Reserveren'));
+    expect(await screen.findByRole('heading', { name: 'Je tafel staat klaar.', level: 1 })).toBeVisible();
+    const last = calls.calls.filter((c) => c.key === RESERVE).at(-1)!.body as { guest: Record<string, unknown> };
+    expect(last).not.toHaveProperty('offerId');
+    expect(last.guest).not.toHaveProperty('phone');
+  });
+
   it('FEAT-021 item 7: after the first attempt each field is checked again as the guest types', async () => {
     api();
     renderPublic(`/book/${SLUG}`);

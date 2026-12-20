@@ -5,7 +5,7 @@ import {
   type PublicHold,
   type PublicLocation,
 } from '@guestit/contracts';
-import { type FormEvent, useRef, useState } from 'react';
+import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { translated } from '@guestit/contracts';
 import { useTranslation } from 'react-i18next';
 import { ApiError, NetworkError } from '../../lib/api/client';
@@ -111,6 +111,14 @@ export function DetailsForm({
   // ZC item 11: a 422 during a reload outdates it (the sequence number moves on) and queues exactly one more.
   const reloadSequence = useRef(0);
   const pendingReload = useRef(false);
+  // ZC item 11: once the form closes (the guest went back), a reload it started is outdated and writes nothing,
+  // so a late answer can never overwrite the settings a reopened form reloaded meanwhile.
+  useEffect(
+    () => () => {
+      reloadSequence.current += 1;
+    },
+    [],
+  );
   // ZC item 11: the restaurant may require an asked occasion or note; the server checks the same rule.
   const askPhone = widget.askPhone || serverRequired.has('phone');
   const askOccasion = widget.askOccasion || serverRequired.has('occasion');
