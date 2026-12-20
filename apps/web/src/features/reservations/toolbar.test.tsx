@@ -88,6 +88,10 @@ describe('the day toolbar (OS-002 § 8.2)', () => {
     await waitFor(() => expect(floors).toBe(2));
     expect(screen.getAllByRole('combobox')).toHaveLength(2);
     expect(controls()).toBe(inDay);
+    // and Meer opties keeps its zone row, so the rows below it do not move either
+    fireEvent.click(screen.getByRole('button', { name: /^Meer opties/ }));
+    const menu = screen.getByRole('group', { name: 'Meer opties' });
+    expect(within(menu).getByRole('button', { name: 'Serre' })).toBeInTheDocument();
   });
 
   it('a new render does not format the date samples again (Codex 740360c6)', async () => {

@@ -703,9 +703,10 @@ export function ReservationsPage() {
                 ))}
               </FilterRow>
             ) : null}
-            {zones.length > 1 ? (
+            {/* the known zones while another day loads, as in the toolbar: no row appears or vanishes */}
+            {barZones.length > 1 ? (
               <FilterRow label={t('res.zone.label')}>
-                {zones.map((z) => (
+                {barZones.map((z) => (
                   <button
                     key={z.id}
                     type="button"
