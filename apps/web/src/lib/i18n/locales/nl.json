@@ -2799,6 +2799,7 @@
           "IMPORT_COMMITTED": "Deze import is al gestart.",
           "IMPORT_BUSY": "De import loopt nog.",
           "IMPORT_NOT_INTERRUPTED": "Alleen een onderbroken import kan worden hervat.",
+          "IMPORT_DRY_RUN_STALE": "Een bestand van deze import is na de proefimport gewijzigd. Start de proefimport opnieuw.",
           "IMPORT_NOT_COMMITTED": "Alleen een geïmporteerd bestand kan worden teruggedraaid.",
           "IMPORT_ROLLED_BACK": "Deze import is al teruggedraaid.",
           "FORBIDDEN": "Je hebt hier geen rechten voor."

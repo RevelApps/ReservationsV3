@@ -2799,6 +2799,7 @@
           "IMPORT_COMMITTED": "Dieser Import wurde bereits gestartet.",
           "IMPORT_BUSY": "Der Import läuft noch.",
           "IMPORT_NOT_INTERRUPTED": "Nur ein unterbrochener Import kann fortgesetzt werden.",
+          "IMPORT_DRY_RUN_STALE": "Eine Datei dieses Imports wurde nach dem Probeimport geändert. Führen Sie den Probeimport erneut durch.",
           "IMPORT_NOT_COMMITTED": "Nur eine importierte Datei kann rückgängig gemacht werden.",
           "IMPORT_ROLLED_BACK": "Dieser Import wurde bereits rückgängig gemacht.",
           "FORBIDDEN": "Dafür haben Sie keine Berechtigung."

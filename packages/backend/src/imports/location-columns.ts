@@ -3,6 +3,7 @@ import type { Database } from '../database/database.ts';
 import type { DB } from '../database/db.generated.ts';
 import { withTenantContext } from '../database/tenant-context.ts';
 import { isOtherLocationColumn } from './dictionary.ts';
+import type { DryRunDependency } from './dry-run-dependencies.ts';
 
 /**
  * DR-194 (D1, the central filter), the lead's design decision after the Codex review of 0c6faf66:
@@ -58,27 +59,26 @@ export function withoutOtherLocation<T extends { sourceColumn: string }>(
 }
 
 /**
- * The bookings columns of another location that the job's mapping in force,
- * or that of a file of its batch, gives a field — read in the caller's
- * transaction (no second connection). Empty: nothing to stop.
+ * The bookings columns of another location that the mappings a dry run read
+ * (its recorded dependencies, at their recorded versions) give a field — read
+ * in the caller's transaction (no second connection). Empty: nothing to stop.
  */
 export async function mappedOtherLocationColumns(
   trx: Transaction<DB>,
-  importJobId: string,
+  dependencies: readonly DryRunDependency[],
   location: JobLocation,
 ): Promise<string[]> {
-  const job = await trx.selectFrom('import_job').select(['batch_id']).where('id', '=', importJobId).executeTakeFirst();
+  if (dependencies.length === 0) return [];
   const mapped = await trx
-    .selectFrom('import_mapping as m')
-    .innerJoin('import_job as j', (join) =>
-      join.onRef('j.id', '=', 'm.import_job_id').onRef('j.mapping_version', '=', 'm.mapping_version'),
-    )
-    .select('m.source_column')
-    .where('m.target_field', 'is not', null)
+    .selectFrom('import_mapping')
+    .select('source_column')
+    .where('target_field', 'is not', null)
     .where((eb) =>
-      job?.batch_id
-        ? eb.or([eb('j.id', '=', importJobId), eb('j.batch_id', '=', job.batch_id)])
-        : eb('j.id', '=', importJobId),
+      eb.or(
+        dependencies.map((d) =>
+          eb.and([eb('import_job_id', '=', d.jobId), eb('mapping_version', '=', d.mappingVersion)]),
+        ),
+      ),
     )
     .execute();
   return [

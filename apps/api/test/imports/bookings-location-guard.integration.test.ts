@@ -16,6 +16,7 @@ import {
   runAnalysis,
   runDryRun,
   saveMapping,
+  sendCommit,
   sendResume,
 } from './imports-setup';
 
@@ -23,6 +24,8 @@ import {
 // another location never reaches a guest is a central filter where a mapping is applied to rows — the dry run
 // (also the columns of a linked file of the batch) and the commit (queued, resumed). The location is read once,
 // outside the running transaction. Each case was red before the filter. Invented data.
+// Codex review of 368e3ab1: a dry run records the mapping versions of the files it read; a commit carries out the
+// stored rows only while they hold (else 409, a new dry run), and only those files count (a cancelled one does not).
 
 let tdb: TestDatabase;
 let app: INestApplication;
@@ -90,6 +93,33 @@ async function legacyCommit(r: Restaurant): Promise<ImportJob> {
   await legacyNote(committing);
   return committing;
 }
+
+/** Whether any guest of the organisation holds this text (its own row or a location's). */
+async function guestHolds(r: Restaurant, text: string): Promise<boolean> {
+  const { rows } = await owner.query(
+    `SELECT (SELECT count(*) FROM guest g WHERE g.organisation_id = $1 AND g::text LIKE '%' || $2 || '%')
+          + (SELECT count(*) FROM guest_location_data gl WHERE gl.organisation_id = $1 AND gl::text LIKE '%' || $2 || '%') AS n`,
+    [r.scope.organisationId, text],
+  );
+  return Number(rows[0].n) > 0;
+}
+
+async function batchOf(r: Restaurant, guestsCsv: string, bookingsCsv: string): Promise<[ImportJob, ImportJob]> {
+  const guests = await upload(r, guestsCsv, 'guests.csv', '&group=true');
+  const bookings = await upload(r, bookingsCsv, 'bookings.csv', `&batchId=${guests.batch!.id}`);
+  for (const job of [guests, bookings]) {
+    await requestAnalysis(r, job);
+    expect(await runAnalysis({ ...deps(), ai: null }, r, job.id)).toBe('analyzed');
+  }
+  return [guests, bookings];
+}
+
+const SIBLING_MAPPING = [
+  { sourceColumn: 'Klantnummer', targetField: 'guest.externalId' },
+  { sourceColumn: 'Naam', targetField: 'guest.name' },
+  { sourceColumn: 'E-mail', targetField: 'guest.email' },
+  { sourceColumn: 'Bookings number Elders', targetField: null },
+];
 
 describe('a bookings column of another location never reaches a guest, whatever path (DR-194 k)', () => {
   it('a linked guest file of the batch with such a mapping gives the reservation file no note from it', async () => {
@@ -173,6 +203,95 @@ describe('a bookings column of another location never reaches a guest, whatever 
       [job.id],
     );
     expect(written.rows[0].n).toBe(1);
+  }, 60_000);
+
+  it('a file of the batch remapped after the dry run: the commit asks for a new dry run and writes nothing', async () => {
+    const r = await restaurant(app, 'guard-remap');
+    const [guests, bookings] = await batchOf(
+      r,
+      'Klantnummer;Naam;E-mail;Bookings number Elders\nK-1;Fenna Bakker;fenna.remap@example.test;4321\n',
+      'Klant;Datum;Tijd;Personen\nK-1;14-10-2026;19:00;2\n',
+    );
+    await saveMapping(r, await getJob(r, guests.id), { mappings: SIBLING_MAPPING });
+    const mapped = await saveMapping(r, await getJob(r, bookings.id), {
+      mappings: [
+        { sourceColumn: 'Klant', targetField: 'reservation.guestRef' },
+        { sourceColumn: 'Datum', targetField: 'reservation.date' },
+        { sourceColumn: 'Tijd', targetField: 'reservation.time' },
+        { sourceColumn: 'Personen', targetField: 'reservation.partySize' },
+      ],
+    });
+    await requestDryRun(r, mapped);
+    expect(await runDryRun(deps(), r, bookings.id)).toBe('validated');
+    // The rows as a dry run from before the filter stored them: the sibling's count of another location in the notes.
+    await owner.query(
+      `UPDATE import_record SET normalised_json = jsonb_set(normalised_json, '{notes}', '"4321"') WHERE import_job_id = $1`,
+      [bookings.id],
+    );
+    // The sibling is remapped since (its mapping version changes); the stored rows are not what it gives now.
+    await saveMapping(r, await getJob(r, guests.id), {
+      mappings: SIBLING_MAPPING.map((m) => (m.sourceColumn === 'Naam' ? { ...m, targetField: 'guest.firstName' } : m)),
+    });
+    const res = await sendCommit(r, await getJob(r, bookings.id));
+    expect([res.status, codeOf(res)]).toEqual([409, 'IMPORT_DRY_RUN_STALE']);
+    await commits.runCommit(r.scope, bookings.id);
+    expect((await getJob(r, bookings.id)).status).toBe('validated');
+    expect(await guestHolds(r, '4321')).toBe(false);
+  }, 60_000);
+
+  it('a cancelled file of the batch with such a mapping blocks nothing: the clean file is committed', async () => {
+    const r = await restaurant(app, 'guard-cancelled');
+    const [guests, bookings] = await batchOf(
+      r,
+      'Klantnummer;Naam;E-mail;Bookings number Elders\nK-1;Fenna Bakker;fenna.cancel@example.test;4321\n',
+      'Klant;Naam;Datum;Tijd;Personen\nK-2;Gijs Test;14-10-2026;19:00;2\n',
+    );
+    await legacyNote(await saveMapping(r, await getJob(r, guests.id), { mappings: SIBLING_MAPPING }), 'guest.notes');
+    const cancel = await r.admin.send(
+      'post',
+      r.path(`/imports/${guests.id}/cancel`),
+      { version: (await getJob(r, guests.id)).version },
+      { headers: idempotency() },
+    );
+    expect(cancel.status, JSON.stringify(cancel.body)).toBe(200);
+    const mapped = await saveMapping(r, await getJob(r, bookings.id), {
+      mappings: [
+        { sourceColumn: 'Klant', targetField: 'reservation.guestRef' },
+        { sourceColumn: 'Naam', targetField: 'guest.name' },
+        { sourceColumn: 'Datum', targetField: 'reservation.date' },
+        { sourceColumn: 'Tijd', targetField: 'reservation.time' },
+        { sourceColumn: 'Personen', targetField: 'reservation.partySize' },
+      ],
+    });
+    await requestDryRun(r, mapped);
+    expect(await runDryRun(deps(), r, bookings.id)).toBe('validated');
+    const res = await sendCommit(r, await getJob(r, bookings.id));
+    expect(res.status, JSON.stringify(res.body)).toBe(202);
+    expect(await commits.runCommit(r.scope, bookings.id)).toBe('committed');
+    const { rows } = await owner.query('SELECT result FROM import_record WHERE import_job_id = $1', [bookings.id]);
+    expect(rows).toEqual([{ result: 'created' }]);
+    expect(await guestHolds(r, '4321')).toBe(false);
+  }, 60_000);
+
+  it('a dry run from before the record of what it read: the commit asks for a new dry run', async () => {
+    const r = await restaurant(app, 'guard-legacy-preview');
+    const job = await upload(r, GUESTS, 'guests.csv');
+    await requestAnalysis(r, job);
+    expect(await runAnalysis({ ...deps(), ai: null }, r, job.id)).toBe('analyzed');
+    const mapped = await saveMapping(r, await getJob(r, job.id), { mappings: MAPPING });
+    await requestDryRun(r, mapped, {});
+    expect(await runDryRun(deps(), r, job.id)).toBe('validated');
+    await owner.query(`UPDATE import_job SET counts_json = counts_json - 'mappingVersions' WHERE id = $1`, [job.id]);
+    const res = await sendCommit(r, await getJob(r, job.id));
+    expect([res.status, codeOf(res)]).toEqual([409, 'IMPORT_DRY_RUN_STALE']);
+    // A commit queued before the deploy: the worker stops it without writing a row.
+    await owner.query(
+      `UPDATE import_job SET status = 'committing', commit_run = dry_run, committed_by = $2, commit_started_at = now() WHERE id = $1`,
+      [job.id, r.adminId],
+    );
+    expect(await commits.runCommit(r.scope, job.id)).toBe('interrupted');
+    expect((await getJob(r, job.id)).commit?.stopReason).toBe('dry_run_stale');
+    expect(await guestHolds(r, 'anna.guard@example.test')).toBe(false);
   }, 60_000);
 
   it('the dry run reads the location without a second connection (a pool of one does not stall)', async () => {

@@ -2799,6 +2799,7 @@
           "IMPORT_COMMITTED": "This import has already started.",
           "IMPORT_BUSY": "The import is still running.",
           "IMPORT_NOT_INTERRUPTED": "Only an interrupted import can be resumed.",
+          "IMPORT_DRY_RUN_STALE": "A file of this import changed since the dry run. Run the dry run again.",
           "IMPORT_NOT_COMMITTED": "Only an imported file can be rolled back.",
           "IMPORT_ROLLED_BACK": "This import was already rolled back.",
           "FORBIDDEN": "You do not have permission for this."

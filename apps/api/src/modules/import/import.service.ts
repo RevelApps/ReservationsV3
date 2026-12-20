@@ -64,6 +64,8 @@ import {
   NeedsExtractionError,
   jobLocationOf,
   type JobLocation,
+  DEPENDENCIES_KEY,
+  dependenciesOf,
   otherLocationColumns,
 } from '@guestit/backend';
 import { sql, type Transaction } from 'kysely';
@@ -949,7 +951,12 @@ export class ImportService extends ScopedRepository {
       const preview = await computePreview(trx, id, run, { ...fixed, notices });
       await trx
         .updateTable('import_job')
-        .set({ counts_json: JSON.stringify(preview), updated_at: now, version: row.version + 1 })
+        .set({
+          // DR-194 (D1, the dry run's dependencies): the record of what the dry run read stays.
+          counts_json: JSON.stringify({ ...preview, [DEPENDENCIES_KEY]: dependenciesOf(job.counts_json) }),
+          updated_at: now,
+          version: row.version + 1,
+        })
         .where('id', '=', id)
         .execute();
       await this.audit.tenant(

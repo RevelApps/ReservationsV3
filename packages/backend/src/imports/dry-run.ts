@@ -34,6 +34,7 @@ import { ImportFileError, NeedsExtractionError } from './errors.ts';
 import { loadDocument } from './document-store.ts';
 import { type BatchSibling, linkBatch } from './batch-link.ts';
 import { type JobLocation, jobLocationOf, withoutOtherLocation } from './location-columns.ts';
+import { DEPENDENCIES_KEY, type DryRunDependency } from './dry-run-dependencies.ts';
 import { importedInstant } from './normalise.ts';
 import { type FillProfile, fillProfileOf, fillSourcesOf, markNotFilled } from './fill.ts';
 import {
@@ -115,7 +116,7 @@ async function batchSiblings(
   store: ObjectStore,
   job: JobRow,
   location: JobLocation,
-): Promise<BatchSibling[]> {
+): Promise<{ siblings: BatchSibling[]; read: DryRunDependency[] }> {
   const others = await trx
     .selectFrom('import_job as j')
     .innerJoin('import_source as s', 's.import_job_id', 'j.id')
@@ -126,6 +127,8 @@ async function batchSiblings(
     .orderBy('j.batch_index')
     .execute();
   const siblings: BatchSibling[] = [];
+  // DR-194 (D1, the dry run's dependencies): every file of the batch this dry run may read, at its version.
+  const read = others.map((other) => ({ jobId: other.id, mappingVersion: other.mapping_version }));
   for (const other of others) {
     const mapping = await trx
       .selectFrom('import_mapping')
@@ -151,7 +154,7 @@ async function batchSiblings(
       ),
     });
   }
-  return siblings;
+  return { siblings, read };
 }
 
 export async function dryRunImport(
@@ -232,8 +235,10 @@ export async function dryRunImport(
     const valueMappings = mapping.flatMap((m) => m.value_mappings_json as unknown as ValueMapping[]);
     // FEAT-027: a guest number in this file brings the guest's details from another file of the batch.
     let linkedRows = 0;
+    const dependencies: DryRunDependency[] = [{ jobId: job.id, mappingVersion: job.mapping_version }];
     if (job.batch_id) {
-      const siblings = await batchSiblings(trx, deps.store!, job, location);
+      const { siblings, read } = await batchSiblings(trx, deps.store!, job, location);
+      dependencies.push(...read);
       const linked = linkBatch(table, columns, siblings);
       table = linked.document;
       columns = linked.columns;
@@ -295,6 +300,7 @@ export async function dryRunImport(
       dietaryMapped,
       automatic,
       linkedRows,
+      dependencies,
       definedTags: definedTags.map((t) => t.name),
     };
   });
@@ -372,7 +378,7 @@ export async function dryRunImport(
         status: 'validated',
         dry_run: run,
         dry_run_at: now,
-        counts_json: JSON.stringify(preview),
+        counts_json: JSON.stringify({ ...preview, [DEPENDENCIES_KEY]: prepared.dependencies }),
         updated_at: now,
         version: job.version + 1,
       })

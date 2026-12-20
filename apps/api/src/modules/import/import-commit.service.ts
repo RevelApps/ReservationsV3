@@ -39,6 +39,7 @@ import {
   jobLocationOf,
   type JobLocation,
   mappedOtherLocationColumns,
+  heldDependencies,
 } from '@guestit/backend';
 import { sql, type Transaction } from 'kysely';
 import { ApiError } from '../../common/api-error';
@@ -124,9 +125,9 @@ export class ImportCommitService extends ScopedRepository {
       if (job.status !== 'validated' || job.dry_run === 0) {
         throw ApiError.conflict('IMPORT_NOT_READY', 'Run the dry run and decide every exception first.');
       }
-      // DR-194 (D1, the central filter): never a bookings column of another location, also from a mapping saved before D1 or
-      // from a file of the batch (early feedback; the worker checks again).
-      if ((await mappedOtherLocationColumns(trx, id, location)).length > 0) throw otherLocationRefused();
+      // DR-194 (D1): the rows as the dry run read them, and never a bookings column of another location (early
+      // feedback; the worker checks again before every batch).
+      await this.refuseUnsound(trx, id, location);
       const pending = await trx
         .selectFrom('import_record')
         .select('id')
@@ -218,8 +219,9 @@ export class ImportCommitService extends ScopedRepository {
       if (job.status !== 'interrupted') {
         throw ApiError.conflict('IMPORT_NOT_INTERRUPTED', 'Only an interrupted commit can be resumed.');
       }
-      // DR-194 (D1, the central filter): a commit interrupted before D1 is not resumed with a bookings column of another location.
-      if ((await mappedOtherLocationColumns(trx, id, location)).length > 0) throw otherLocationRefused();
+      // DR-194 (D1): a commit is resumed only as its dry run read the files, and never with a bookings column of
+      // another location.
+      await this.refuseUnsound(trx, id, location);
       const now = this.clock.now();
       await trx
         .updateTable('import_job')
@@ -394,11 +396,14 @@ export class ImportCommitService extends ScopedRepository {
     // DR-194 (D1, the central filter): the central filter of the commit. Its rows were planned with the mapping in force (and the
     // files of its batch); one that gives a bookings column of another location a field — saved before D1, a
     // commit queued or resumed since — is not carried out: the commit stops before the next row, interrupted.
-    if ((await mappedOtherLocationColumns(trx, id, location)).length > 0) {
+    // A file of the batch remapped since the dry run, or a dry run from before its dependencies were recorded:
+    // the stored rows may hold what the mapping no longer gives (dry_run_stale).
+    const unsound = await this.unsound(trx, id, location);
+    if (unsound) {
       const now = this.clock.now();
       await trx
         .updateTable('import_job')
-        .set({ status: 'interrupted', stop_reason: 'other_location_column', updated_at: now, version: job.version + 1 })
+        .set({ status: 'interrupted', stop_reason: unsound, updated_at: now, version: job.version + 1 })
         .where('id', '=', id)
         .execute();
       await this.audit.tenant(
@@ -412,7 +417,7 @@ export class ImportCommitService extends ScopedRepository {
           entityType: 'import_job',
           entityId: id,
           before: { status: 'committing' },
-          after: { status: 'interrupted', reason: 'other_location_column' },
+          after: { status: 'interrupted', reason: unsound },
         },
         now,
       );
@@ -469,6 +474,33 @@ export class ImportCommitService extends ScopedRepository {
       .where('id', '=', id)
       .execute();
     return 'more';
+  }
+
+  /**
+   * DR-194 (D1, the dry run's dependencies and the central filter): why the
+   * stored rows may not be carried out, or null. Stale: a file the dry run
+   * read was remapped since, or the dry run predates the record (a new dry
+   * run is needed). Other location: the mappings it read give a bookings
+   * column of another location a field. Only the files it read count, so a
+   * cancelled file of the batch blocks nothing.
+   */
+  private async unsound(
+    trx: Transaction<DB>,
+    id: string,
+    location: JobLocation,
+  ): Promise<'dry_run_stale' | 'other_location_column' | null> {
+    const dependencies = await heldDependencies(trx, id);
+    if (!dependencies) return 'dry_run_stale';
+    if ((await mappedOtherLocationColumns(trx, dependencies, location)).length > 0) return 'other_location_column';
+    return null;
+  }
+
+  private async refuseUnsound(trx: Transaction<DB>, id: string, location: JobLocation): Promise<void> {
+    const unsound = await this.unsound(trx, id, location);
+    if (unsound === 'dry_run_stale') {
+      throw ApiError.conflict('IMPORT_DRY_RUN_STALE', 'A file of this import changed since the dry run: run it again.');
+    }
+    if (unsound) throw otherLocationRefused();
   }
 
   /** One row: its guest, then its reservation, exactly as the stored plan says. */

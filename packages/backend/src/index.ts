@@ -67,6 +67,7 @@ export * from './imports/ai-switch.ts';
 export * from './imports/schema.ts';
 export * from './imports/normalise.ts';
 export * from './imports/location-columns.ts';
+export * from './imports/dry-run-dependencies.ts';
 export * from './imports/consent.ts';
 export * from './imports/masking.ts';
 export * from './imports/ai.ts';
