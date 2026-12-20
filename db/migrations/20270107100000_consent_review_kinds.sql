@@ -15,11 +15,17 @@ COMMENT ON COLUMN consent_event.kind IS
   'marketing = marketing e-mail; sms = every SMS (STOP reply, staff); marketing_sms = marketing SMS only (the SMS opt-out link, DR-176); review_email, review_sms = review requests (DR-194).';
 
 -- migrate:down
--- Reason (MIGRATION-STANDARD): the old check has no review kinds. Their events are evidence of a consent this
--- version cannot represent; they are removed with the kinds (the import that wrote them names its job, and the
--- import can be run again after a new up). Product owner approval of this down step is required (DR-194).
+-- Reason (MIGRATION-STANDARD; DR-194, Codex review of e960dd01, point 6): consent evidence is never erased. While
+-- review consent events exist (a yes of an import, a later withdrawal) this down step fails and changes nothing;
+-- the events stay. Without them the old check comes back.
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM consent_event WHERE kind IN ('review_email', 'review_sms')) THEN
+    RAISE EXCEPTION 'review consent events exist: the review consent kinds cannot be removed (consent evidence stays)';
+  END IF;
+END
+$$;
 ALTER TABLE consent_event DROP CONSTRAINT consent_event_kind_check;
-DELETE FROM consent_event WHERE kind IN ('review_email', 'review_sms');
 ALTER TABLE consent_event ADD CONSTRAINT consent_event_kind_check
   CHECK (kind IN ('marketing', 'sms', 'marketing_sms'));
 COMMENT ON COLUMN consent_event.kind IS
