@@ -4771,6 +4771,8 @@
         "title": "Afmelden voor nieuws en aanbiedingen",
         "body": "Wil je geen nieuws en aanbiedingen meer ontvangen van {restaurant}? Bevestig het hieronder.",
         "address": "Dit gaat over {address}.",
+        "yourEmail": "Dit gaat over je e-mailadres.",
+        "yourPhone": "Dit gaat over je telefoonnummer.",
         "button": "Afmelden bevestigen"
       },
       "sms": {

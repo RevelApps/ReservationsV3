@@ -1,7 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { Locale, MarketingChannel, PublicUnsubscribe } from '@guestit/contracts';
 import { campaignTarget, maskEmail, maskPhone, parseCta, profileConsentKeys, sha256 } from '@guestit/backend';
-import type { RawBuilder, Transaction } from 'kysely';
+import { sql, type RawBuilder, type Transaction } from 'kysely';
 import { ApiError } from '../../common/api-error';
 import { Clock } from '../../common/clock';
 import { DATABASE } from '../../database/database.module';
@@ -67,7 +67,7 @@ export class MarketingPublicService extends ScopedRepository {
         : null;
       return {
         restaurant: recipient.restaurant,
-        addressMasked: guestId ? await maskedAddress(trx, scope.organisationId, guestId, channel) : null,
+        addressMasked: guestId ? await maskedAddress(trx, scope.organisationId, guestId, channel, token) : null,
         channel,
         language: language(recipient.language),
         // E-mail: subscribed while the latest marketing consent is yes. SMS: while marketing SMS is not withdrawn.
@@ -137,7 +137,7 @@ export class MarketingPublicService extends ScopedRepository {
         .execute();
       return {
         restaurant: recipient.restaurant,
-        addressMasked: guestId ? await maskedAddress(trx, scope.organisationId, guestId, channel) : null,
+        addressMasked: guestId ? await maskedAddress(trx, scope.organisationId, guestId, channel, token) : null,
         channel,
         language: language(recipient.language),
         state: 'unsubscribed',
@@ -244,12 +244,32 @@ async function maskedAddress(
   organisationId: string,
   guestId: string,
   channel: MarketingChannel,
+  token: string,
 ): Promise<string | null> {
+  // The lead, 2026-12-21: only while the profile still has the contact the message went to; after a change the
+  // holder of the old address sees nothing of the new one (the page then says "your e-mail address").
   const guest = await trx
-    .selectFrom('guest')
-    .select(['email', 'phone'])
-    .where('organisation_id', '=', organisationId)
-    .where('id', '=', guestId)
+    .selectFrom('guest as g')
+    .select(['g.email', 'g.phone'])
+    .where('g.organisation_id', '=', organisationId)
+    .where('g.id', '=', guestId)
+    .where((eb) =>
+      eb.not(
+        eb.exists(
+          eb
+            .selectFrom('marketing_unsubscribe_token as t')
+            .select('t.token_hash')
+            .where('t.organisation_id', '=', organisationId)
+            .where('t.token_hash', '=', sha256(token))
+            .where('t.contact_key', 'is not', null)
+            .where(
+              sql<boolean>`t.contact_key IS DISTINCT FROM ${
+                channel === 'sms' ? sql`consent_phone_key(g.phone)` : sql`consent_email_key(g.email_key)`
+              }`,
+            ),
+        ),
+      ),
+    )
     .executeTakeFirst();
   if (channel === 'sms') return guest?.phone ? maskPhone(guest.phone) : null;
   return guest?.email ? maskEmail(guest.email) : null;

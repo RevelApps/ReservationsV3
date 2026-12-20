@@ -781,6 +781,19 @@ describe('the public unsubscribe page /unsubscribe/<token> (DR-166; DR-175 i, ch
     expect(api.count(`POST /public/unsubscribe/${TOKEN}`)).toBe(0);
   });
 
+  // Codex review of 14851207 (the lead, 2026-12-21): after an address change the page names no address.
+  it('without a masked address the page says "your e-mail address" (or "your phone number")', async () => {
+    fakeApi({ [`GET /public/unsubscribe/${TOKEN}`]: () => ok({ ...page('subscribed'), addressMasked: null }) });
+    const { unmount } = renderPublic(`/unsubscribe/${TOKEN}`);
+    expect(await screen.findByText('Dit gaat over je e-mailadres.')).toBeInTheDocument();
+    unmount();
+    fakeApi({
+      [`GET /public/unsubscribe/${TOKEN}`]: () => ok({ ...page('subscribed'), channel: 'sms', addressMasked: null }),
+    });
+    renderPublic(`/unsubscribe/${TOKEN}`);
+    expect(await screen.findByText('Dit gaat over je telefoonnummer.')).toBeInTheDocument();
+  });
+
   it('the confirm button unsubscribes once and says booking e-mails keep coming', async () => {
     const api = fakeApi({
       [`GET /public/unsubscribe/${TOKEN}`]: () => ok(page('subscribed')),

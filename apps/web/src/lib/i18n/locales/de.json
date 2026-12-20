@@ -4771,6 +4771,8 @@
         "title": "Von Neuigkeiten und Angeboten abmelden",
         "body": "Sie möchten keine Neuigkeiten und Angebote mehr von {restaurant} erhalten? Bestätigen Sie es unten.",
         "address": "Es geht um {address}.",
+        "yourEmail": "Es geht um Ihre E-Mail-Adresse.",
+        "yourPhone": "Es geht um Ihre Telefonnummer.",
         "button": "Abmeldung bestätigen"
       },
       "sms": {

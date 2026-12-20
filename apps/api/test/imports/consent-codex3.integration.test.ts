@@ -541,6 +541,9 @@ describe('round 5, A: every writer records the contact it acted on', () => {
     const opened = await request(app.getHttpServer()).get(`/public/unsubscribe/${token}`);
     expect(opened.status).toBe(200);
     expect(PublicUnsubscribe.parse(opened.body).state).toBe('subscribed');
+    // The lead, 2026-12-21: the holder of the old address sees nothing of the new one.
+    expect(PublicUnsubscribe.parse(opened.body).addressMasked).toBeNull();
+    expect(JSON.stringify(opened.body)).not.toContain('nieuw');
     const confirmed = await request(app.getHttpServer()).post(`/public/unsubscribe/${token}`);
     expect(confirmed.status).toBe(200);
     expect(PublicUnsubscribe.parse(confirmed.body).state).toBe('unsubscribed');

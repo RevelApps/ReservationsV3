@@ -4771,6 +4771,8 @@
         "title": "Unsubscribe from news and offers",
         "body": "No longer want news and offers from {restaurant}? Confirm below.",
         "address": "This is about {address}.",
+        "yourEmail": "This is about your e-mail address.",
+        "yourPhone": "This is about your phone number.",
         "button": "Confirm unsubscribe"
       },
       "sms": {

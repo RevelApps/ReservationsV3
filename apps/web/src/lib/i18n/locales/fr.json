@@ -4771,6 +4771,8 @@
         "title": "Se désinscrire des nouvelles et des offres",
         "body": "Vous ne souhaitez plus recevoir les nouvelles et les offres de {restaurant} ? Confirmez ci-dessous.",
         "address": "Il s’agit de {address}.",
+        "yourEmail": "Il s’agit de votre adresse e-mail.",
+        "yourPhone": "Il s’agit de votre numéro de téléphone.",
         "button": "Confirmer la désinscription"
       },
       "sms": {
