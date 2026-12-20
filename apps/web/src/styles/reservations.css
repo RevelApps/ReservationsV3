@@ -3819,3 +3819,47 @@ body:has(.toast) .planbody .mx-wrap {
   border-radius: 10px;
   padding: 12px;
 }
+
+/* ============================================================
+   OS-002 § 8.2 (Alex' design 20-12-2026): one toolbar for the day view.
+   Left the date, Vandaag and the period; in the middle zones, "zonder tafel", Filters and the view;
+   right search, full screen, Walk-in and + Reservering in the guestit. one action blue.
+   ============================================================ */
+.dayhead-bar .newresbtn {
+  background: var(--g1-primary);
+  border-color: var(--g1-primary);
+  color: var(--g1-on-primary);
+}
+.dayhead-bar .newresbtn:hover {
+  background: var(--g1-primary-hover, var(--g1-primary));
+  border-color: var(--g1-primary-hover, var(--g1-primary));
+}
+.dayhead-bar .newresbtn:focus-visible {
+  outline: 2px solid var(--g1-focus, var(--g1-primary));
+  outline-offset: 2px;
+}
+.dayhead-bar .todaybtn {
+  flex: none;
+  white-space: nowrap;
+}
+/* The view switch belongs with the zones: never cut off, the zones scroll first. */
+.dayhead-bar > .ph-mid > .iconseg {
+  flex: none;
+}
+/* The chosen period, zone and view in the same action blue as + Reservering (one accent in the toolbar). */
+.dayhead-bar :is(.iconseg, .zoneseg) button.on {
+  background: var(--g1-primary);
+  color: var(--g1-on-primary);
+}
+/* OS-002 § 8.2: on a narrower screen the toolbar wraps by whole groups; nothing is cut off or hidden. */
+@media (min-width: 641px) {
+  .resscreen > .planhead.dayhead-bar {
+    flex-wrap: wrap;
+    row-gap: 8px;
+  }
+  .resscreen > .dayhead-bar > .ph-mid {
+    flex: 0 1 auto;
+    min-width: max-content;
+    overflow: visible;
+  }
+}
