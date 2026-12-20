@@ -2721,6 +2721,8 @@
         "notice": {
           "shared_value": "{field}: {count, plural, one {# row is imported without this value} other {# rows are imported without this value}}, because another row or an existing guest has the same one.",
           "ignored_value": "{field}: {count, plural, one {# row is imported without this value} other {# rows are imported without this value}}, because the value could not be read.",
+          "ignored_blocked": "{field}: {count, plural, one {# value could not be read; that guest is imported as not blocked} other {# values could not be read; those guests are imported as not blocked}}. Check them before the import.",
+          "ignored_consent": "{field}: {count, plural, one {# value could not be read; no consent is recorded for that guest} other {# values could not be read; no consent is recorded for those guests}}.",
           "too_long": "{field}: {count, plural, one {# row is imported without these lines} other {# rows are imported without these lines}}, because the note would be too long.",
           "not_filled": "{field}: {count, plural, one {# row has a value that does not reach the guest} other {# rows have a value that does not reach the guest}}, because the guest already has another one (only empty fields are filled).",
           "computed_value": "{field}: {count, plural, one {# row is imported without a computed tag} other {# rows are imported without a computed tag}} (the previous system's visit frequency, such as Vaste gast or Verloren); the other tags are kept.",

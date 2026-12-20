@@ -62,7 +62,22 @@ export const isComputedTag = (tag: string) => COMPUTED_TAG_KEYS.has(tagKey(tag))
  * notice ignored_value instead of stopping the row. A date that can only be
  * read month first (12/31/1980) is unreadable: never read silently wrong.
  */
-const LEFT_OUT_WHEN_UNREADABLE = new Set<TargetField>(['guest.country', 'guest.birthday', 'guest.lastActivityAt']);
+const LEFT_OUT_WHEN_UNREADABLE = new Set<TargetField>([
+  'guest.country',
+  'guest.birthday',
+  'guest.lastActivityAt',
+  // An unreadable block imports the guest as not blocked (never guessed); the notice counts it before the commit.
+  'guest.blocked',
+  // An unreadable consent records no consent, never a yes.
+  'guest.marketingConsent',
+  'guest.smsConsent',
+]);
+/**
+ * Optional value-mapped guest fields: a value without a mapping is left out
+ * with the notice ignored_value (the person may still map it and run the dry
+ * run again). The reservation status stays a row error.
+ */
+const LEFT_OUT_WHEN_UNMAPPED = new Set<TargetField>(['guest.status', 'guest.salutation']);
 
 /** The label of the dietary line an import adds to a new profile's notes (block B25). */
 export const DIETARY_LABEL = 'Dieet/allergie:';
@@ -247,7 +262,7 @@ export function parseRows(
         continue;
       }
       if ('unmapped' in result) {
-        issues.push({ field, code: 'unmapped_value' });
+        issues.push({ field, code: LEFT_OUT_WHEN_UNMAPPED.has(field) ? 'ignored_value' : 'unmapped_value' });
         unmapped.push({ field: field as ValueMappedField, value: raw });
         continue;
       }

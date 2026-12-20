@@ -7,7 +7,22 @@ import type { SourceDocument } from './source.ts';
  * distinct values. Deterministic: the same file gives the same schema.
  */
 
-const BOOLEAN_WORDS = new Set(['true', 'false', 'yes', 'no', 'ja', 'nee', 'y', 'n', 'j', 'waar', 'onwaar', 'x']);
+const BOOLEAN_WORDS = new Set([
+  'true',
+  'false',
+  'yes',
+  'no',
+  'ja',
+  'nee',
+  'y',
+  'n',
+  'j',
+  'waar',
+  'onwaar',
+  'x',
+  'oui',
+  'non',
+]);
 const EMAIL = /^[^\s@<>()[\],;:"]+@[^\s@<>()[\],;:"]+\.[A-Za-z]{2,}$/;
 const PHONE_CHARS = /^\+?[\d\s\-()./]{8,22}$/;
 const INTEGER = /^[+-]?\d{1,15}$/;

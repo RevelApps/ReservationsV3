@@ -24,6 +24,7 @@ import {
   requestAnalysis,
   requestDryRun,
   runAnalysis,
+  runDryRun,
   saveMapping,
   uploaded,
   uploadFile,
@@ -344,6 +345,137 @@ describe('a guest file stays a guest file (Zenchef guest export)', () => {
     });
     expect(accepted.mapping!.missing).toEqual([]);
     await requestDryRun(r, accepted);
+  });
+
+  it('a Zenchef guest export through the simulated proposal stays a guest file', async () => {
+    // The documented columns; one invented guest.
+    const header = [
+      'First Name',
+      'Last Name',
+      'Civility',
+      'Email',
+      'Phone',
+      'Country',
+      'Guest Status',
+      'Email optin market',
+      'Registration date optin mail',
+      'SMS optin market',
+      'Registration date optin SMS',
+      'Mail optin review',
+      'Registration date optin review mail',
+      'SMS optin review',
+      'Registration date optin review SMS',
+      'Company',
+      'Professional email',
+      'Professional phone',
+      'Birthdate',
+      'Address',
+      'City',
+      'Zip',
+      'Lang',
+      'Has no show',
+      'Is blacklisted',
+      'Allergies notes',
+      'Allergies tags',
+      'Guest notes',
+      'Guest tags',
+      'Bookings number Bistro Voorbeeld',
+      'Updated at',
+      'Created at',
+    ];
+    const row = [
+      'Anna',
+      'Voorbeeld',
+      'Mrs',
+      'anna.zenchef@example.test',
+      '+31612345678',
+      'NL',
+      'Excellent customer',
+      'true',
+      '2024-01-31 10:00',
+      'false',
+      '',
+      'false',
+      '2024-01-31 10:00',
+      'false',
+      '',
+      '',
+      '',
+      '',
+      '',
+      '',
+      '',
+      '',
+      'nl',
+      'false',
+      'false',
+      '',
+      '',
+      '',
+      '',
+      '3',
+      '2026-01-05 12:00',
+      '2023-05-01 09:00',
+    ];
+    const bytes = Buffer.from(`${header.join(';')}\n${row.join(';')}\n`);
+    const job = await analysed(deps(simulatedImportAi()), r, 'zenchef-guests.csv', bytes);
+    const fields = Object.fromEntries(job.mapping!.entries.map((e) => [e.sourceColumn, e.targetField]));
+    expect(Object.values(fields).filter((field) => field?.startsWith('reservation.'))).toEqual([]);
+    expect(fields).toMatchObject({
+      'Registration date optin review mail': null,
+      'Created at': null,
+      'Has no show': null,
+    });
+    expect(job.mapping!.missing).toEqual([]);
+    expect(job.categories?.found ?? []).not.toContain('reservations');
+  });
+
+  it('unreadable optional values are notices counted in the dry run, never an invalid guest', async () => {
+    // Invented guests; each row has one value the import cannot read.
+    const bytes = Buffer.from(
+      [
+        'Naam;E-mail;Geblokkeerd;Nieuwsbrief;Status;Aanhef',
+        'Anna Voorbeeld;anna.notice@example.test;peut-être;oui;Excellent customer;Mx',
+        'Bram Testman;bram.notice@example.test;non;misschien;Very good customer;Mr',
+        'Chris Proef;chris.notice@example.test;Oui;Non;Good customer;Professor',
+        '',
+      ].join('\n'),
+    );
+    const job = await analysed(deps(null), r, 'guest-notices.csv', bytes);
+    const mapped = await saveMapping(r, job, {
+      mappings: [
+        { sourceColumn: 'Naam', targetField: 'guest.name' },
+        { sourceColumn: 'E-mail', targetField: 'guest.email' },
+        { sourceColumn: 'Geblokkeerd', targetField: 'guest.blocked' },
+        { sourceColumn: 'Nieuwsbrief', targetField: 'guest.marketingConsent' },
+        { sourceColumn: 'Status', targetField: 'guest.status' },
+        { sourceColumn: 'Aanhef', targetField: 'guest.salutation' },
+      ],
+    });
+    await requestDryRun(r, mapped);
+    expect(await runDryRun({ db: worker, store, now: () => clock.now() }, r, job.id)).toBe('validated');
+    const preview = (await getJob(r, job.id)).preview!;
+    expect(preview).toMatchObject({ records: 3, invalid: 0, guests: { new: 3 } });
+    expect(preview.notices).toHaveLength(4);
+    expect(preview.notices).toEqual(
+      expect.arrayContaining([
+        { field: 'guest.blocked', code: 'ignored_value', count: 1 },
+        { field: 'guest.marketingConsent', code: 'ignored_value', count: 1 },
+        { field: 'guest.status', code: 'ignored_value', count: 1 },
+        { field: 'guest.salutation', code: 'ignored_value', count: 1 },
+      ]),
+    );
+    const { rows } = await owner.query<{ normalised_json: Record<string, unknown> }>(
+      'SELECT normalised_json FROM import_record WHERE import_job_id = $1 ORDER BY row_number',
+      [job.id],
+    );
+    // Never a guessed block, never a guessed consent; Mx is no salutation.
+    expect(rows.map((x) => [x.normalised_json.blocked, x.normalised_json.marketingConsent])).toEqual([
+      [null, true],
+      [false, null],
+      [true, false],
+    ]);
+    expect(rows.map((x) => x.normalised_json.salutation)).toEqual([null, 'mr', null]);
   });
 });
 

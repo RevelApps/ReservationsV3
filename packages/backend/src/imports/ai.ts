@@ -217,7 +217,19 @@ const SYNONYMS: Record<TargetField, readonly string[]> = {
  * would turn a guest file into a reservation file whose every row lacks a
  * date, a time and a party size.
  */
-const NEVER_MAPPED = new Set(['hasnoshow', 'hasnoshows', 'noshowcount', 'noshows', 'numberofnoshows']);
+const NEVER_MAPPED = new Set([
+  'hasnoshow',
+  'hasnoshows',
+  'noshowcount',
+  'noshows',
+  'numberofnoshows',
+  // Zenchef's review opt-ins and their dates: no import field (FEAT-032 § 4, "leave"). The date would read as
+  // reservation.date and the opt-in as the marketing consent.
+  'mailoptinreview',
+  'smsoptinreview',
+  'registrationdateoptinreviewmail',
+  'registrationdateoptinreviewsms',
+]);
 
 /**
  * DR-189 (part 2): fields whose words match only a whole column name. Short

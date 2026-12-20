@@ -116,9 +116,9 @@ describe('DR-189: Zenchef guest fields in parseRows', () => {
     expect(rows[4]!.values.email).toBeNull();
   });
 
-  it('an unknown salutation is unmapped (as an unknown language); a used but unreadable second email is invalid', () => {
+  it('an unknown salutation is left out with a notice (still mappable); a used but unreadable second email is invalid', () => {
     expect(rows[3]!.issues).toEqual([
-      { field: 'guest.salutation', code: 'unmapped_value' },
+      { field: 'guest.salutation', code: 'ignored_value' },
       { field: 'guest.emailAlt', code: 'invalid_value' },
     ]);
     expect(rows[3]!.unmapped).toEqual([{ field: 'guest.salutation', value: 'Dr' }]);

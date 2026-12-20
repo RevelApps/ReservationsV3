@@ -92,3 +92,62 @@ describe('a guest file stays a guest file', () => {
     expect(fields(kept.choices)).toMatchObject({ Opmerkingen: 'guest.notes', 'No show': null, Referentie: null });
   });
 });
+
+/** The columns of a Zenchef guest export as documented (FEAT-032 § 4); the restaurant name is invented. */
+const ZENCHEF_GUEST_HEADERS = [
+  'First Name',
+  'Last Name',
+  'Civility',
+  'Email',
+  'Phone',
+  'Country',
+  'Guest Status',
+  'Email optin market',
+  'Registration date optin mail',
+  'SMS optin market',
+  'Registration date optin SMS',
+  'Mail optin review',
+  'Registration date optin review mail',
+  'SMS optin review',
+  'Registration date optin review SMS',
+  'Company',
+  'Professional email',
+  'Professional phone',
+  'Birthdate',
+  'Address',
+  'City',
+  'Zip',
+  'Lang',
+  'Has no show',
+  'Is blacklisted',
+  'Allergies notes',
+  'Allergies tags',
+  'Guest notes',
+  'Guest tags',
+  'Bookings number Bistro Voorbeeld',
+  'Updated at',
+  'Created at',
+];
+
+describe('the Zenchef guest export', () => {
+  it('the simulated proposal keeps no reservation field: no review date as the date, no creation date', async () => {
+    const names = ZENCHEF_GUEST_HEADERS;
+    const answer = await simulatedImportAi().propose({
+      columns: names.map((name) => ({ name, inferredType: 'text', samples: [], nullRatio: 0, uniqueRatio: 1 })),
+    } as never);
+    const validated = validateProposal(answer, names, names);
+    if (!validated.ok) throw new Error(validated.rejection);
+    const kept = keepGuestFile(validated);
+    expect(kept.choices.filter((c) => c.targetField?.startsWith('reservation.'))).toEqual([]);
+    expect(fields(kept.choices)).toMatchObject({
+      'Registration date optin review mail': null,
+      'Registration date optin review SMS': null,
+      'Mail optin review': null,
+      'SMS optin review': null,
+      'Created at': null,
+      'Has no show': null,
+      'Email optin market': 'guest.marketingConsent',
+      'Registration date optin mail': 'guest.marketingConsentAt',
+    });
+  });
+});

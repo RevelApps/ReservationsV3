@@ -30,8 +30,8 @@ export interface NormaliseContext {
   values?: ReadonlyMap<string, string>;
 }
 
-const TRUE_WORDS = new Set(['true', 'yes', 'ja', 'y', 'j', '1', 'waar', 'x']);
-const FALSE_WORDS = new Set(['false', 'no', 'nee', 'n', '0', 'onwaar']);
+const TRUE_WORDS = new Set(['true', 'yes', 'ja', 'y', 'j', '1', 'waar', 'x', 'oui']);
+const FALSE_WORDS = new Set(['false', 'no', 'nee', 'n', '0', 'onwaar', 'non']);
 const EMAIL = /^[^\s@<>()[\],;:"]+@[^\s@<>()[\],;:"]+\.[A-Za-z]{2,}$/;
 
 /** The value mappings of each column, keyed by the trimmed lower-case source value. */
@@ -282,12 +282,17 @@ export const KNOWN_VALUES: Record<
     fam: 'family',
     familie: 'family',
     family: 'family',
+    // A neutral salutation: no salutation, never mr or mrs.
+    mx: 'none',
   },
   'guest.status': {
     excellent: 'excellent',
     uitstekend: 'excellent',
+    // Zenchef's guest status labels; its "Good customer" has no rating yet (a notice, never a higher rating).
+    excellentcustomer: 'excellent',
     verygood: 'very_good',
     zeergoed: 'very_good',
+    verygoodcustomer: 'very_good',
     issue: 'issue',
     probleem: 'issue',
     normal: 'none',
