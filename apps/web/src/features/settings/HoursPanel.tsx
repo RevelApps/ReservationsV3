@@ -509,6 +509,8 @@ function ServiceEditor({ service, readOnly, onClose }: { service: Service; readO
   const auto = useAutosave(service);
   const capacity = useQuery({ queryKey: useSettingsKey('capacity'), queryFn: () => api.capacitySettings(scope) });
   const [name, setName] = useState(service.name);
+  // ZC item 14 (Codex): a cancelled copy says so until the next copy, even when a later save clears the refusal.
+  const [copyRefused, setCopyRefused] = useState(false);
   const s = auto.latest.current ?? service;
   const day = t(`settings.days.long.${s.weekday}`);
   const save = (change: Partial<UpdateServiceRequest>) =>
@@ -521,8 +523,12 @@ function ServiceEditor({ service, readOnly, onClose }: { service: Service; readO
     mutationFn: async (weekday: number) => {
       // ZC item 14 (Codex): a change still being saved (a field left by clicking Copy) is copied too;
       // when that save is refused nothing is copied, and the refusal stays in the alert.
+      setCopyRefused(false);
       const from = await auto.settled();
-      if (!from) return null;
+      if (!from) {
+        setCopyRefused(true);
+        return null;
+      }
       return api.createService(scope, {
         weekday,
         name: from.name,
@@ -556,6 +562,7 @@ function ServiceEditor({ service, readOnly, onClose }: { service: Service; readO
       });
     },
   });
+  const problems = copyRefused ? [...auto.problem, t('settings.hours2.copyCancelled')] : auto.problem;
   const cap = s.capacity;
   const generalCap = capacity.data?.serviceCap ?? null;
   return (
@@ -584,9 +591,9 @@ function ServiceEditor({ service, readOnly, onClose }: { service: Service; readO
         </p>
       </div>
       <div className="pbody">
-        {auto.problem.length ? (
+        {problems.length ? (
           <div className="vwrap" role="alert">
-            {auto.problem.map((message) => (
+            {problems.map((message) => (
               <div key={message} className="vmsg fout">
                 <Icon name="x" />
                 <span>{message}</span>

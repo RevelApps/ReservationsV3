@@ -3310,6 +3310,7 @@
       "sec4Sub": "Zet dezelfde tijden op andere dagen neer.",
       "copyTo": "Kopiëren naar {day}",
       "copied": "{name} gekopieerd naar {day}.",
+      "copyCancelled": "Kopiëren niet uitgevoerd: een wijziging werd geweigerd.",
       "archiveService": "Dienst archiveren",
       "restoreService": "Dienst terugzetten",
       "deleteService": "Dienst verwijderen",

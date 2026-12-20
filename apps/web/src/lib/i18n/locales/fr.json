@@ -3310,6 +3310,7 @@
       "sec4Sub": "Reprendre les mêmes horaires d’autres jours.",
       "copyTo": "Copier vers {day}",
       "copied": "{name} copié vers {day}.",
+      "copyCancelled": "Copie non effectuée : une modification a été refusée.",
       "archiveService": "Archiver le service",
       "restoreService": "Restaurer le service",
       "deleteService": "Supprimer le service",

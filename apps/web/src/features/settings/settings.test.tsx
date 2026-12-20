@@ -722,6 +722,35 @@ describe('opening hours, closing days and bookability (FEAT-024 P8)', () => {
     expect(closed).toHaveValue('20:00');
   });
 
+  it('a cancelled copy keeps its own message when a later save goes through (ZC item 14, Codex)', async () => {
+    let puts = 0;
+    const api = setup({
+      [`GET ${BASE}/services`]: () => ok({ items: week }),
+      // The closed time is refused; the rename after it is saved.
+      [`PUT ${BASE}/services/${sid(1)}`]: (body) =>
+        ++puts === 1 ? error(422, 'VALIDATION_FAILED') : ok({ ...week[0], ...(body as object), version: 2 }),
+      [`POST ${BASE}/services`]: (body) => ok({ ...week[0], ...(body as object), id: sid(9) }),
+    });
+    renderApp(`/l/${LOC_A}/settings/hours`);
+    fireEvent.click(await screen.findByRole('button', { name: 'Diner · 17:00–22:00' }));
+    const dialog = await screen.findByRole('dialog');
+    const closed = within(dialog).getByLabelText('Online gesloten aankomsttijden');
+    fireEvent.change(closed, { target: { value: '19:00' } });
+    fireEvent.blur(closed);
+    const name = within(dialog).getByLabelText(/^Naam van de dienst/);
+    fireEvent.change(name, { target: { value: 'Avond' } });
+    fireEvent.blur(name);
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Kopiëren naar Donderdag' }));
+    await waitFor(() => expect(api.count(`PUT ${BASE}/services/${sid(1)}`)).toBe(2));
+    // The rename's success does not hide that the copy was not made.
+    expect(
+      await within(dialog).findByText('Kopiëren niet uitgevoerd: een wijziging werd geweigerd.'),
+    ).toBeInTheDocument();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(within(dialog).getByText('Kopiëren niet uitgevoerd: een wijziging werd geweigerd.')).toBeInTheDocument();
+    expect(api.count(`POST ${BASE}/services`)).toBe(0);
+  });
+
   it('a closing day can close part of the day, with a notice for guests and a preview', async () => {
     let current = exc(1);
     const api = setup({

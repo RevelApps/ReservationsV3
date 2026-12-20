@@ -3310,6 +3310,7 @@
       "sec4Sub": "Dieselben Zeiten an anderen Tagen eintragen.",
       "copyTo": "Nach {day} kopieren",
       "copied": "{name} nach {day} kopiert.",
+      "copyCancelled": "Nicht kopiert: eine Änderung wurde abgelehnt.",
       "archiveService": "Service archivieren",
       "restoreService": "Service wiederherstellen",
       "deleteService": "Service löschen",
