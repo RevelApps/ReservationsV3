@@ -1,11 +1,12 @@
-# OS-002 — Book in de guestit. one-navigatie
+# OS-002 — Book in the guestit. one navigation
 
-Branch `feature/guestit-one-shell`, built on top of `feature/guestit-one-brand` (f8bba602). Nothing has been pushed or
-merged. Merging happens only after the go-live of 22-12, through Slobodan.
+Branch `feature/guestit-one-shell`, built on top of `feature/guestit-one-brand` (f8bba602). The day-view toolbar
+(OS-002 § 8.2) follows on `feature/guestit-one-toolbar`, built on top of this branch. Merging into the main line is done
+by the maintainer, after the go-live of 22-12.
 
 ## What changes
 
-- The staff shell (`apps/web/src/app/StaffLayout.tsx`) now uses `GuestitShell` from guestit-one 1.3.0
+- The staff shell (`apps/web/src/app/StaffLayout.tsx`) now uses `GuestitShell` from the guestit-one package
   (`apps/web/vendor/guestit-one/react/GuestitShell.tsx`, `shell.css`).
 - Book's menu is created in `apps/web/src/app/book-menu.ts`. It reads the existing `useWorkspaceNavigation` and makes no
   routing or permission decisions of its own: a page that is missing there (no right) is missing here too. The Help
@@ -17,6 +18,8 @@ merged. Merging happens only after the go-live of 22-12, through Slobodan.
   central preferences service exists.
 
 ## Route mapping (nothing disappears)
+
+The menu names are the Dutch interface labels as staff see them.
 
 | Old place in the rail | Route | New place | Right (unchanged) |
 |---|---|---|---|
@@ -42,19 +45,25 @@ merged. Merging happens only after the go-live of 22-12, through Slobodan.
 Deep links and back/forward keep working: the routes have not changed, and the shell derives the active group from the
 path (the longest route wins).
 
-## Deviations from Alex' design (20-12-2026), with reason
+## Deviations from the product owner's design (20-12-2026), with reason
 
 - **Colours.** The design's values (#2860DE, #121318, #ED7973) are not used. We use the approved tokens instead (action
   blue #295FE3, graphite #0E1118, coral #FF5B52) and the existing dark style `bediening`. No new colour was added.
 - **Beheer › Algemeen** (an overview with a search across all settings) is not built yet. Help already searches every
   settings page. The overview page is a new screen and follows in its own step.
-- **The day view and the guest list** (§ 8: one toolbar, arrival row, status colours, list status) are not part of this
-  step. That is Book product work on the most important screen. BOOK-A does it after go-live, together with the
-  day-button fix.
-- **Clicking a group no longer opens its first page.** It opens the sub-menu (design: "zodat de gebruiker bewust
-  kiest").
+- **The day view and the guest list** (§ 8) are not part of this branch. The day view's one compact toolbar (§ 8.2) is
+  on `feature/guestit-one-toolbar`; the arrival row, status colours and list status follow after go-live.
+- **Clicking a group no longer opens its first page.** It opens the sub-menu, so that the user chooses deliberately (as
+  the design asks).
 - **Phone.** The design falls apart at 390 px. On a phone, Teams' floating bottom bar is used, plus the menu over the
   whole screen.
+
+## Nothing jumps (product owner, 20-12-2026)
+
+A control never moves because a label next to it changes. Date labels reserve the width of their widest possible text in
+the active language (`apps/web/src/ui/useStableWidth.ts`); `apps/web/e2e/no-jump.e2e.ts` steps through days, weeks and
+months in four languages at 1440, 1133 and 390 px and fails on any shift of more than 1 px. (The hook and the test are on
+`feature/guestit-one-toolbar`.)
 
 ## Rollback
 

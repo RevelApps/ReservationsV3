@@ -65,7 +65,7 @@ export const CODE_REQUEST_TIMEOUT_MS = 15_000;
 const WELCOME_MS = import.meta.env.MODE === 'test' ? 0 : Number(import.meta.env.VITE_LOGIN_WELCOME_MS ?? 1200);
 
 /**
- * Email codes in the guestit. one sign-in (OS-003, Alex 19-12-2026): the package draws welcome, email and code;
+ * Email codes in the guestit. one sign-in (OS-003, product owner 19-12-2026): the package draws welcome, email and code;
  * Book keeps every rule — the codes, remember, the non-revealing errors and rate limits (errorKey), the redirect.
  * A small "sign in with password" link stays as a backup for accounts that have a password (owner 2026-11-24,
  * register DR-119); that step keeps Book's own screen.

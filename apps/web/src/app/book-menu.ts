@@ -2,7 +2,7 @@ import type { ShellNavItem } from '../../vendor/guestit-one/react/shell-model';
 import { groupItems, type NavigationGroup } from './workspace-navigation';
 
 /**
- * Book's menu for the guestit. one shell (OS-002, Alex' navigation design of 20-12-2026): the existing routes and
+ * Book's menu for the guestit. one shell (OS-002, the product owner's navigation design of 20-12-2026): the existing routes and
  * permission rules of useWorkspaceNavigation, regrouped into Vandaag, Planning, Gasten, Inzichten and Beheer. Nothing
  * is decided here that useWorkspaceNavigation did not already decide: a route missing there (no right) is missing
  * here, so the search under Help and the menu always agree. Labels arrive translated, so the shell gets `t = same`.

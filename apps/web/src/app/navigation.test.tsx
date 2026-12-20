@@ -33,7 +33,7 @@ const storedPrefs = () => {
   return key ? (JSON.parse(localStorage.getItem(key)!) as { compact: boolean; favourites: string[] }) : undefined;
 };
 
-// OS-002 (Alex' navigation design of 20-12-2026): the guestit. one shell with Vandaag, Planning, Gasten, Inzichten
+// OS-002 (the product owner's navigation design of 20-12-2026): the guestit. one shell with Vandaag, Planning, Gasten, Inzichten
 // and Beheer apart at the bottom; compact at first on an operational screen; the page search sits under Help.
 describe('guestit. one navigation in the reservation workspace', () => {
   it('starts compact with the five groups, only what the user may open, and the other products in the app menu', async () => {

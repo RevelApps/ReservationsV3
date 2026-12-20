@@ -53,7 +53,7 @@ const LANGUAGES: ShellLanguage[] = ['nl', 'en', 'de', 'fr'];
 const PHONE_TABS = ['today', 'reservations', 'messages', 'reports'];
 
 /**
- * The staff shell: the guestit. one shell (OS-002, Alex' navigation design of 20-12-2026) with Book's menu —
+ * The staff shell: the guestit. one shell (OS-002, the product owner's navigation design of 20-12-2026) with Book's menu —
  * Vandaag, Planning, Gasten, Inzichten and Beheer apart at the bottom — the location chooser, Help with the page
  * search, the bell (unread messages) and the user menu. Every route and right is the one useWorkspaceNavigation
  * already decided; the shell only shows them. On a phone (FEAT-017, DR-142) only Today, Bookings, Messages and

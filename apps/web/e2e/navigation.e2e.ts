@@ -2,7 +2,7 @@ import { expect, type Page, test } from '@playwright/test';
 import { signIn } from './support/actions';
 import { readEnvironment } from './support/environment';
 
-// OS-002 end to end: Book in the guestit. one shell (Alex' navigation design of 20-12-2026), against the real api.
+// OS-002 end to end: Book in the guestit. one shell (the product owner's navigation design of 20-12-2026), against the real api.
 // Every group of the menu opens, names its destinations and gives the focus back; targets are at least 44 px.
 // With AXE_PATH set (a local axe-core build, not a dependency of the app) axe also checks the shell per group.
 
