@@ -98,21 +98,31 @@ describe('parallel adds against the waitlist maximum (ZC item 7)', () => {
     const original = target.ensureRoom.bind(service);
     let calls = 0;
     let secondCounted = false;
+    // The backend of each add, read inside its own transaction before it takes the waitlist lock.
+    const pids: { a?: number; b?: number } = {};
     const spy = vi.spyOn(target, 'ensureRoom').mockImplementation(async (trx, location, businessDate, max) => {
       const first = (calls += 1) === 1;
+      const { rows } = await sql<{ pid: number }>`SELECT pg_backend_pid() AS pid`.execute(trx);
+      pids[first ? 'a' : 'b'] = rows[0]!.pid;
       await original(trx, location, businessDate, max);
       if (first) await sql`SELECT pg_advisory_xact_lock(${GATE}::bigint)`.execute(trx);
       else secondCounted = true;
     });
     const gate = new Client({ connectionString: tdb.migrationUrl });
     await gate.connect();
-    const waitingOn = async (gateLock: boolean): Promise<number> => {
-      const { rows } = await owner.query<{ n: number }>(
-        `SELECT count(*)::int AS n FROM pg_locks
-          WHERE locktype = 'advisory' AND NOT granted AND ${gateLock ? '' : 'NOT'} (classid = 0 AND objid = $1)`,
-        [GATE],
+    const gatePid = (await gate.query<{ pid: number }>('SELECT pg_backend_pid() AS pid')).rows[0]!.pid;
+    // `waiter` is blocked by `holder` (pg_blocking_pids), on an advisory lock in this test's database only:
+    // a shared PostgreSQL server may have other databases with their own advisory waiters.
+    const blockedBy = async (waiter: number | undefined, holder: number): Promise<boolean> => {
+      if (waiter === undefined) return false;
+      const { rows } = await owner.query<{ ok: boolean }>(
+        `SELECT $2::int = ANY (pg_blocking_pids($1::int))
+            AND EXISTS (SELECT 1 FROM pg_locks
+                         WHERE pid = $1::int AND locktype = 'advisory' AND NOT granted
+                           AND database = (SELECT oid FROM pg_database WHERE datname = current_database())) AS ok`,
+        [waiter, holder],
       );
-      return rows[0]!.n;
+      return rows[0]!.ok;
     };
     const until = async (done: () => Promise<boolean>, what: string) => {
       for (let i = 0; i < 400; i += 1) {
@@ -124,16 +134,21 @@ describe('parallel adds against the waitlist maximum (ZC item 7)', () => {
     try {
       await gate.query('SELECT pg_advisory_lock($1::bigint)', [GATE]);
       const a = addAt(r.path('/waitlist'), date, 1);
-      // A holds the waitlist lock and has counted 0 open entries; it waits on the gate.
-      await until(async () => (await waitingOn(true)) === 1, 'add A at the gate');
+      // A holds the waitlist lock and has counted 0 open entries; it waits on the gate (blocked by the gate).
+      await until(() => blockedBy(pids.a, gatePid), 'add A at the gate');
       const b = addAt(upperPath('/waitlist'), date, 2);
-      // B either waits on A's waitlist lock (one key), or counted already (two keys: the bug).
-      await until(async () => secondCounted || (await waitingOn(false)) === 1, 'add B at the waitlist lock');
+      // B either waits on A's waitlist lock (one key: blocked by A), or counted already (two keys: the bug).
+      let bWaitedOnA = false;
+      await until(async () => {
+        bWaitedOnA = await blockedBy(pids.b, pids.a!);
+        return bWaitedOnA || secondCounted;
+      }, 'add B at the waitlist lock');
       await gate.query('SELECT pg_advisory_unlock($1::bigint)', [GATE]);
       const [resA, resB] = await Promise.all([a, b]);
       expect(resA.status, JSON.stringify(resA.body)).toBe(201);
       expect(resB.status, JSON.stringify(resB.body)).toBe(409);
       expect(errorOf(resB).code).toBe('WAITLIST_FULL');
+      expect(bWaitedOnA).toBe(true);
       expect(secondCounted).toBe(false);
       expect(await openOn(date)).toBe(1);
     } finally {
