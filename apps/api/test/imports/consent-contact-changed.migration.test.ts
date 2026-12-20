@@ -1,4 +1,5 @@
 import type { INestApplication } from '@nestjs/common';
+import { createHash } from 'node:crypto';
 import { readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { Client } from 'pg';
@@ -15,10 +16,17 @@ import { dbmate, startTestDatabase, withServerLock, type TestDatabase } from '..
 // Codex review of 0fb2c210, point 1: the contact of each event (email_key,
 // phone_key) is filled on insert from the profile, unless the writer set it;
 // the down step drops both columns; up backfills them from the profile.
+// Codex review of 221fb1e3, point 1: an upgrade from main (its newest
+// migration 20270101140000) with consent events in place backfills the keys
+// as sha256 hashes of the normalised contact.
 
 const OWN = '20270108100000';
 const MIGRATIONS = readdirSync(resolve(__dirname, '../../../../db/migrations')).filter((f) => f.endsWith('.sql'));
 const NEWER = MIGRATIONS.filter((f) => f.slice(0, 14) > OWN).length;
+/** origin/main's newest migration when this branch was cut; everything after it is the branch's. */
+const MAIN = '20270101140000';
+const AFTER_MAIN = MIGRATIONS.filter((f) => f.slice(0, 14) > MAIN).length;
+const sha256 = (value: string) => createHash('sha256').update(value, 'utf8').digest('hex');
 
 let tdb: TestDatabase;
 let app: INestApplication;
@@ -134,4 +142,33 @@ describe('DR-194 (j) migration: the source contact_changed', () => {
     );
     expect((await keys())[2]).toEqual({ email_key: await emailKey('lot@example.test'), phone_key: null });
   }, 120_000);
+
+  it('upgrades from main with consent events in place: the keys are the hashes of the normalised contact', async () => {
+    let upgraded = '';
+    await withServerLock(async () => {
+      for (let step = 0; step < AFTER_MAIN; step++) dbmate(tdb.migrationUrl, 'rollback');
+      // The schema of main: no keys, no import job on an event.
+      expect(await keyColumns()).toEqual([]);
+      const { rows } = await owner.query<{ id: string }>(
+        `INSERT INTO guest (organisation_id, name, email, phone)
+         VALUES ($1, 'Uma Upgrade', 'Uma.Upgrade@Example.TEST', '+31612345003') RETURNING id`,
+        [r.scope.organisationId],
+      );
+      upgraded = rows[0]!.id;
+      await owner.query(
+        `INSERT INTO consent_event (organisation_id, guest_id, kind, granted, source, occurred_at)
+         VALUES ($1, $2, 'marketing', true, 'booking', '2026-10-01T10:00:00Z'),
+                ($1, $2, 'marketing_sms', false, 'unsubscribe', '2026-11-01T10:00:00Z')`,
+        [r.scope.organisationId, upgraded],
+      );
+      dbmate(tdb.migrationUrl, 'up');
+    });
+    const { rows } = await owner.query<{ email_key: string | null; phone_key: string | null }>(
+      `SELECT email_key, phone_key FROM consent_event WHERE guest_id = $1 ORDER BY occurred_at`,
+      [upgraded],
+    );
+    const expected = { email_key: sha256('uma.upgrade@example.test'), phone_key: sha256('+31612345003') };
+    expect(rows).toEqual([expected, expected]);
+    expect(await sourceCheck()).toContain('contact_changed');
+  }, 180_000);
 });
