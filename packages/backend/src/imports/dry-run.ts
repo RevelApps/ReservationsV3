@@ -33,7 +33,7 @@ import { auditImport } from './analyze.ts';
 import { ImportFileError, NeedsExtractionError } from './errors.ts';
 import { loadDocument } from './document-store.ts';
 import { type BatchSibling, linkBatch } from './batch-link.ts';
-import { otherLocationColumnsOf } from './location-columns.ts';
+import { type JobLocation, jobLocationOf, withoutOtherLocation } from './location-columns.ts';
 import { importedInstant } from './normalise.ts';
 import { type FillProfile, fillProfileOf, fillSourcesOf, markNotFilled } from './fill.ts';
 import {
@@ -110,7 +110,12 @@ interface JobRow {
 }
 
 /** The other analysed files of the batch with their current mapping (cancelled and failed ones do not count). */
-async function batchSiblings(trx: Transaction<DB>, store: ObjectStore, job: JobRow): Promise<BatchSibling[]> {
+async function batchSiblings(
+  trx: Transaction<DB>,
+  store: ObjectStore,
+  job: JobRow,
+  location: JobLocation,
+): Promise<BatchSibling[]> {
   const others = await trx
     .selectFrom('import_job as j')
     .innerJoin('import_source as s', 's.import_job_id', 'j.id')
@@ -139,7 +144,11 @@ async function batchSiblings(trx: Transaction<DB>, store: ObjectStore, job: JobR
     if (!document) continue;
     siblings.push({
       document,
-      columns: mapping.map((m) => ({ sourceColumn: m.source_column, targetField: m.target_field as TargetField })),
+      // DR-194 (D1, the central filter): the same filter for the columns a linked file takes from this one (Codex review of 0c6faf66).
+      columns: withoutOtherLocation(
+        mapping.map((m) => ({ sourceColumn: m.source_column, targetField: m.target_field as TargetField })),
+        location,
+      ),
     });
   }
   return siblings;
@@ -202,6 +211,8 @@ export async function dryRunImport(
     dietary: job.dietary_lawful_basis !== null,
   };
 
+  // DR-194 (D1, the central filter): the location, read once and outside the dry run's transaction.
+  const location = await jobLocationOf(db, located);
   const prepared = await withTenantContext(db, located, async (trx) => {
     const mapping = await trx
       .selectFrom('import_mapping')
@@ -210,21 +221,19 @@ export async function dryRunImport(
       .where('mapping_version', '=', job.mapping_version)
       .orderBy('position')
       .execute();
-    // DR-194 (D1; Codex review of 3cc150ad): a bookings column of another location is never read, also when a
-    // mapping saved before D1 gives it a field.
-    const otherLocation = await otherLocationColumnsOf(
-      db,
-      located,
-      mapping.map((m) => m.source_column),
+    // DR-194 (D1, the central filter): the central filter — a bookings column of another location is never read, whatever the
+    // mapping came from (also one saved before D1).
+    let columns: MappedColumn[] = withoutOtherLocation(
+      mapping
+        .filter((m) => m.target_field !== null)
+        .map((m) => ({ sourceColumn: m.source_column, targetField: m.target_field as TargetField })),
+      location,
     );
-    let columns: MappedColumn[] = mapping
-      .filter((m) => m.target_field !== null && !otherLocation.has(m.source_column))
-      .map((m) => ({ sourceColumn: m.source_column, targetField: m.target_field as TargetField }));
     const valueMappings = mapping.flatMap((m) => m.value_mappings_json as unknown as ValueMapping[]);
     // FEAT-027: a guest number in this file brings the guest's details from another file of the batch.
     let linkedRows = 0;
     if (job.batch_id) {
-      const siblings = await batchSiblings(trx, deps.store!, job);
+      const siblings = await batchSiblings(trx, deps.store!, job, location);
       const linked = linkBatch(table, columns, siblings);
       table = linked.document;
       columns = linked.columns;

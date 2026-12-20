@@ -36,6 +36,9 @@ import {
   exportHeaders,
   importedInstant,
   DIETARY_LABEL,
+  jobLocationOf,
+  type JobLocation,
+  mappedOtherLocationColumns,
 } from '@guestit/backend';
 import { sql, type Transaction } from 'kysely';
 import { ApiError } from '../../common/api-error';
@@ -53,7 +56,7 @@ import { PermissionChecker } from '../tenancy/access';
 import { ScopedRepository } from '../tenancy/scoped-repository';
 import type { RequestContext } from '../tenancy/request-context';
 import { COMMIT_STATES, commitParts, type CommitColumns, provenanceCounts } from './import-commit.records';
-import { ImportService, refuseOtherLocation } from './import.service';
+import { ImportService, otherLocationRefused } from './import.service';
 
 /** Rows per transaction: an interrupted commit or rollback loses at most one batch, which is redone. */
 export const COMMIT_BATCH = 200;
@@ -109,6 +112,8 @@ export class ImportCommitService extends ScopedRepository {
    */
   async commit(scope: TenantContext, id: string, body: CommitImportRequest, userId: string): Promise<ImportJob> {
     const locationId = locationOf(scope);
+    // DR-194 (D1, the central filter): the location, read before the transaction.
+    const location = await jobLocationOf(this.db, { organisationId: scope.organisationId, locationId });
     await this.inScope(scope, async (trx) => {
       const job = await this.lockJob(trx, scope, id);
       if (job.version !== body.version) throw stale();
@@ -119,15 +124,9 @@ export class ImportCommitService extends ScopedRepository {
       if (job.status !== 'validated' || job.dry_run === 0) {
         throw ApiError.conflict('IMPORT_NOT_READY', 'Run the dry run and decide every exception first.');
       }
-      // DR-194 (D1; Codex review of 3cc150ad): never a bookings column of another location, also from a mapping
-      // saved before D1.
-      const mapping = await trx
-        .selectFrom('import_mapping')
-        .select(['source_column', 'target_field'])
-        .where('import_job_id', '=', id)
-        .where('mapping_version', '=', job.mapping_version)
-        .execute();
-      await refuseOtherLocation(this.db, { organisationId: scope.organisationId, locationId }, mapping);
+      // DR-194 (D1, the central filter): never a bookings column of another location, also from a mapping saved before D1 or
+      // from a file of the batch (early feedback; the worker checks again).
+      if ((await mappedOtherLocationColumns(trx, id, location)).length > 0) throw otherLocationRefused();
       const pending = await trx
         .selectFrom('import_record')
         .select('id')
@@ -208,6 +207,10 @@ export class ImportCommitService extends ScopedRepository {
 
   /** Continues an interrupted commit with the rows not done (AIMIG-013). */
   async resume(scope: TenantContext, id: string, body: ResumeImportRequest, userId: string): Promise<ImportJob> {
+    const location = await jobLocationOf(this.db, {
+      organisationId: scope.organisationId,
+      locationId: locationOf(scope),
+    });
     await this.inScope(scope, async (trx) => {
       const job = await this.lockJob(trx, scope, id);
       if (job.version !== body.version) throw stale();
@@ -215,6 +218,8 @@ export class ImportCommitService extends ScopedRepository {
       if (job.status !== 'interrupted') {
         throw ApiError.conflict('IMPORT_NOT_INTERRUPTED', 'Only an interrupted commit can be resumed.');
       }
+      // DR-194 (D1, the central filter): a commit interrupted before D1 is not resumed with a bookings column of another location.
+      if ((await mappedOtherLocationColumns(trx, id, location)).length > 0) throw otherLocationRefused();
       const now = this.clock.now();
       await trx
         .updateTable('import_job')
@@ -306,8 +311,13 @@ export class ImportCommitService extends ScopedRepository {
     options: BatchOptions = {},
   ): Promise<'committed' | 'interrupted' | 'noop'> {
     let batches = 0;
+    // DR-194 (D1, the central filter): the location, read once per commit, outside its transactions.
+    const location = await jobLocationOf(this.db, {
+      organisationId: scope.organisationId,
+      locationId: locationOf(scope),
+    });
     for (;;) {
-      const outcome = await this.inScope(scope, (trx) => this.commitBatch(trx, scope, id, options.batchSize));
+      const outcome = await this.inScope(scope, (trx) => this.commitBatch(trx, scope, id, location, options.batchSize));
       if (outcome !== 'more') return outcome;
       batches += 1;
       if (options.stopAfterBatches !== undefined && batches >= options.stopAfterBatches) {
@@ -376,10 +386,38 @@ export class ImportCommitService extends ScopedRepository {
     trx: Transaction<DB>,
     scope: TenantContext,
     id: string,
+    location: JobLocation,
     batchSize = COMMIT_BATCH,
-  ): Promise<'more' | 'committed' | 'noop'> {
+  ): Promise<'more' | 'committed' | 'interrupted' | 'noop'> {
     const job = await this.lockJob(trx, scope, id);
     if (job.status !== 'committing' || job.commit_run === null || !job.committed_by) return 'noop';
+    // DR-194 (D1, the central filter): the central filter of the commit. Its rows were planned with the mapping in force (and the
+    // files of its batch); one that gives a bookings column of another location a field — saved before D1, a
+    // commit queued or resumed since — is not carried out: the commit stops before the next row, interrupted.
+    if ((await mappedOtherLocationColumns(trx, id, location)).length > 0) {
+      const now = this.clock.now();
+      await trx
+        .updateTable('import_job')
+        .set({ status: 'interrupted', stop_reason: 'other_location_column', updated_at: now, version: job.version + 1 })
+        .where('id', '=', id)
+        .execute();
+      await this.audit.tenant(
+        trx,
+        {
+          organisationId: scope.organisationId,
+          locationId: locationOf(scope),
+          actorType: 'system',
+          actorId: null,
+          action: 'import.interrupted',
+          entityType: 'import_job',
+          entityId: id,
+          before: { status: 'committing' },
+          after: { status: 'interrupted', reason: 'other_location_column' },
+        },
+        now,
+      );
+      return 'interrupted';
+    }
     const run = job.commit_run;
     const records = await trx
       .selectFrom('import_record')
