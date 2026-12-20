@@ -1,5 +1,5 @@
 import type { INestApplication } from '@nestjs/common';
-import { ErrorEnvelope, ManageView, PublicReservationResult, Reservation, ReservationType } from '@guestit/contracts';
+import { ErrorEnvelope, ManageView, PublicReservationResult, Reservation, ReservationType, Zone } from '@guestit/contracts';
 import { Client } from 'pg';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -390,5 +390,88 @@ describe('a time proposed for a request (ZC item 6)', () => {
     expect(accepted.status, JSON.stringify(accepted.body)).toBe(422);
     expect(err(accepted).details).toEqual([{ field: 'time', code: 'type-time' }]);
     expect(await staffGet(asked.id)).toMatchObject({ bookingStatus: 'request', time: '19:00' });
+  });
+});
+
+// Smoke test (ZC item 6): an online request above the online maximum lands in the first open zone without a
+// table, even where no table seats the party. A proposal keeps that zone only when the party fits there at
+// the proposed time; otherwise it takes a zone where the party fits, by the free-zone search's rule.
+describe('a time proposed for a large request in a zone too small for it (ZC item 6)', () => {
+  let z: Restaurant;
+  const zoneSlug = 'pub-proposal-zone';
+  const askLarge = async (email: string, date: string) => {
+    const res = await client().post(`/public/book/${zoneSlug}/reservations`, {
+      date,
+      time: '19:00',
+      partySize: 14,
+      language: 'nl',
+      guest: { name: 'Groot Gezelschap', email, phone: '+31 6 1234 5678' },
+    });
+    expect(res.status, JSON.stringify(res.body)).toBe(201);
+    return PublicReservationResult.parse(res.body).reservation;
+  };
+  const get = async (id: string) => Reservation.parse((await z.admin.send('get', z.path(`/reservations/${id}`))).body);
+  const proposeIn = (id: string, body: object) =>
+    z.admin.send('post', z.path(`/reservations/${id}/proposal`), body, { headers: idempotency() });
+  const table = async (zoneId: string, label: string, seats: number) => {
+    const res = await z.admin.send('post', z.path('/tables'), { zoneId, label, seats }, { headers: idempotency() });
+    expect(res.status, JSON.stringify(res.body)).toBe(201);
+  };
+
+  beforeAll(async () => {
+    z = await restaurant(app, 'proposal-zone');
+    await owner.query(
+      `INSERT INTO location_reservation_settings (organisation_id, location_id, online_max_party, lead_minutes)
+       VALUES ($1, $2, 2, 60)
+       ON CONFLICT (location_id) DO UPDATE SET online_max_party = 2, lead_minutes = 60,
+         version = location_reservation_settings.version + 1`,
+      [z.scope.organisationId, z.scope.locationId],
+    );
+    // Kamer, the first zone, seats 20 in all but at most 12 at one table.
+    await table(z.kamer.id, 'K3', 12);
+  }, 60_000);
+
+  it('no zone has a table for the party: 422 zoneId no-zone, and nothing is proposed', async () => {
+    const asked = await askLarge('groot-geen-zone@test.nl', '2026-10-01');
+    const before = await get(asked.id);
+    expect(before).toMatchObject({ bookingStatus: 'request', zoneId: z.kamer.id, seatId: null });
+    const res = await proposeIn(asked.id, { date: '2026-10-01', time: '20:00', version: before.version });
+    expect(res.status, JSON.stringify(res.body)).toBe(422);
+    expect(err(res).details).toEqual([{ field: 'zoneId', code: 'no-zone' }]);
+    expect(await get(asked.id)).toMatchObject({ zoneId: z.kamer.id, proposal: null, version: before.version });
+  });
+
+  it('another zone has a table for the party: the proposal succeeds and accepting lands the request there', async () => {
+    const zaal = await z.admin.send('post', z.path('/zones'), { name: 'Zaal', sortOrder: 2 }, { headers: idempotency() });
+    expect(zaal.status, JSON.stringify(zaal.body)).toBe(201);
+    const zaalId = Zone.parse(zaal.body).id;
+    await table(zaalId, 'Z1', 16);
+
+    const asked = await askLarge('groot-andere-zone@test.nl', '2026-10-02');
+    const token = tokenOf(asked.manageUrl);
+    const before = await get(asked.id);
+    // The request sits in the first zone, where no table seats 14.
+    expect(before).toMatchObject({ bookingStatus: 'request', zoneId: z.kamer.id, seatId: null });
+
+    const res = await proposeIn(asked.id, { date: '2026-10-02', time: '20:00', version: before.version });
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    // Nothing is held: the request stays where it is until the guest accepts.
+    expect(Reservation.parse(res.body)).toMatchObject({
+      bookingStatus: 'request',
+      time: '19:00',
+      zoneId: z.kamer.id,
+      proposal: { date: '2026-10-02', time: '20:00' },
+    });
+
+    const shown = await view(token);
+    expect(shown.proposal).toEqual({ date: '2026-10-02', time: '20:00' });
+    const ok = await accept(token, shown.proposal!);
+    expect(ok.status, JSON.stringify(ok.body)).toBe(200);
+    expect(await get(asked.id)).toMatchObject({
+      bookingStatus: 'confirmed',
+      time: '20:00',
+      zoneId: zaalId,
+      proposal: null,
+    });
   });
 });

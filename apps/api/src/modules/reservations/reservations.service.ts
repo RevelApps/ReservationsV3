@@ -1595,7 +1595,10 @@ export class ReservationsService extends ScopedRepository {
   /**
    * ZC item 6 (Zenchef: propose a new time on a request): staff propose another
    * arrival for a request. The time is checked like the request itself (the
-   * full check, no large-party exemption) but nothing is held; the guest gets
+   * full check, no large-party exemption) but nothing is held. The request's
+   * zone is kept when the party fits there at the proposed time; otherwise the
+   * first zone with room takes it (the guest's acceptance checks again and
+   * moves the zone). The guest gets
    * the `time_proposal` message and accepts from the manage link. A new
    * proposal replaces the old; confirming, cancelling or moving the request
    * clears it (database trigger).
@@ -1628,12 +1631,14 @@ export class ReservationsService extends ScopedRepository {
           channel: current.channel,
           zoneId: current.zoneId,
           // A move keeps the stored table requirement (block B19) and meets the type's day and time rules
-          // (FEAT-020); the zone stays, so its zone rule is not applied again (as requestFor).
+          // (FEAT-020); a zone that stays is not judged by its zone rule again (as requestFor).
           requiredAttributes: current.requiredAttributes,
           reservationTypeId: current.reservationTypeId,
           typeRules: { days: true, zones: false },
         },
-        { reservationId: id },
+        // The party may not fit the request's zone (an online large-party request lands in the first open
+        // zone without a table): then a zone where it fits, as the free-zone search picks one.
+        { reservationId: id, otherZoneIfFull: true },
       );
       const startAt = checked.candidate.startsAt;
       if (startAt.getTime() <= this.clock.now().getTime()) {
@@ -1697,7 +1702,8 @@ export class ReservationsService extends ScopedRepository {
       const first = bookingTransition(current.bookingStatus, current.visitStatus, command);
       if (first.kind === 'noop') return { ...current, overridden: [] };
       if (first.kind === 'invalid') throw ApiError.invalidTransition('bookingStatus', first.code);
-      // ZC item 6: accepting a proposal confirms at the proposed arrival, in the request's zone.
+      // ZC item 6: accepting a proposal confirms at the proposed arrival, in the request's zone when the party
+      // fits there, otherwise in a zone where it fits (as the proposal was checked).
       const seen = choice.acceptProposal;
       const moveTo = seen && current.proposal ? new Date(current.proposal.startAt) : null;
       if (seen && (!moveTo || moveTo.getTime() <= this.clock.now().getTime())) {
@@ -1738,7 +1744,8 @@ export class ReservationsService extends ScopedRepository {
           channel: current.channel,
           ...seat,
           // ZC item 6: accepting moves the arrival, so the stored table requirement (block B19) and the
-          // type's day and time rules (FEAT-020) apply as for any move; the zone stays.
+          // type's day and time rules (FEAT-020) apply as for any move; a zone that stays is not judged by its
+          // zone rule again.
           ...(moveTo
             ? {
                 requiredAttributes: current.requiredAttributes,
@@ -1747,7 +1754,11 @@ export class ReservationsService extends ScopedRepository {
               }
             : {}),
         },
-        { reservationId: id, overrides: choice.override?.codes },
+        {
+          reservationId: id,
+          overrides: choice.override?.codes,
+          ...(moveTo && choice.zoneId === undefined ? { otherZoneIfFull: true } : {}),
+        },
       );
       const before = await this.locked(trx, scope, id, options.version, true);
       // Block B32 (ADR 0008): a restored agreement takes a cap place again — after the capacity lock.

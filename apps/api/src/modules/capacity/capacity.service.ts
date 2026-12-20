@@ -77,6 +77,13 @@ export interface CheckExtras {
   autoSeat?: boolean;
   /** FEAT-023 (DR-160 d), with `autoSeat`: no proposable table keeps the booking without one. */
   autoSeatOrZone?: boolean;
+  /**
+   * ZC item 6, with a named zone: the zone is kept only when the party fits
+   * there; otherwise the first zone with room is taken, by `chooseZone`'s rule,
+   * with the type's zone rule applied to it. No zone with room: `chooseZone`'s
+   * refusal (`422 zoneId no-zone`, or `409` when other bookings fill them).
+   */
+  otherZoneIfFull?: boolean;
 }
 
 /** The outcome of a successful check under the lock. */
@@ -223,7 +230,7 @@ export class CapacityService extends ScopedRepository {
     if (extra.autoSeat ? named !== 0 : named !== 1) {
       throw ApiError.validation([{ field: 'seatId', code: 'seat_or_zone' }]);
     }
-    const { world, candidate, base } = await this.evaluate(trx, scope, request, extra, true);
+    const { world, candidate, base, typeZoneIds } = await this.evaluate(trx, scope, request, extra, true);
     if (extra.autoSeat) {
       if (extra.groupRequest) {
         const zoneId = chooseZone(world, candidate);
@@ -247,6 +254,15 @@ export class CapacityService extends ScopedRepository {
       return { ...base, seat, zoneId: seat!.zoneId, overridden: verdict.overridden };
     }
     const verdict = validateZone(world, candidate, request.zoneId!);
+    if (!verdict.ok && extra.otherZoneIfFull && verdict.candidateReasons.length === 0) {
+      // ZC item 6: the party does not fit the named zone; another zone of this location's world takes it,
+      // under the same lock. A zone other than the named one meets the type's zone rule.
+      const moved: Candidate = candidate.typeRule
+        ? { ...candidate, typeRule: { ...candidate.typeRule, zoneIds: typeZoneIds } }
+        : candidate;
+      const zoneId = chooseZone(world, moved);
+      return { ...base, candidate: moved, seat: null, zoneId, overridden: [] };
+    }
     if (!verdict.ok) refuse(verdict.candidateReasons, verdict.reasons, 'zoneId');
     return { ...base, seat: null, zoneId: request.zoneId!, overridden: verdict.overridden };
   }
@@ -277,7 +293,13 @@ export class CapacityService extends ScopedRepository {
     request: CapacityRequest,
     extra: CheckExtras,
     lock: boolean,
-  ): Promise<{ world: World; candidate: Candidate; base: Omit<Checked, 'seat' | 'zoneId' | 'overridden'> }> {
+  ): Promise<{
+    world: World;
+    candidate: Candidate;
+    base: Omit<Checked, 'seat' | 'zoneId' | 'overridden'>;
+    /** The type's zone rule, also when this check leaves it out (ZC item 6: a zone picked instead meets it). */
+    typeZoneIds: string[];
+  }> {
     const location = locationOf(scope);
     const loaded = await loadWorld(trx, scope, request.date, []);
     const { services, exceptions } = loaded.world;
@@ -342,7 +364,7 @@ export class CapacityService extends ScopedRepository {
       businessDate: arrival.businessDate,
       serviceId: classification?.day.service.id ?? null,
     };
-    return { world, candidate, base };
+    return { world, candidate, base, typeZoneIds: typeRule?.zoneIds ?? [] };
   }
 
   /** Locks the capacity domain one key at a time in the fixed order (ADR 0003), so two writers never deadlock. */
