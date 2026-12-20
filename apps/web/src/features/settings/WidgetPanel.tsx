@@ -1003,7 +1003,10 @@ function PackagesCard({ design, set, assets, language }: PaneProps & { assets: A
   const packages = design.packages;
   const setItem = (typeId: string, patch: Partial<WidgetDesign['packages']['items'][string]>) => {
     const current = packages.items[typeId] ?? { description: {}, priceCents: null, photo: null };
-    set({ packages: { ...packages, items: { ...packages.items, [typeId]: { ...current, ...patch } } } });
+    // ZC item 9: "not stated" leaves the price basis out, as it is stored.
+    const { priceBasis, ...rest } = { ...current, ...patch };
+    const next = priceBasis ? { ...rest, priceBasis } : rest;
+    set({ packages: { ...packages, items: { ...packages.items, [typeId]: next } } });
   };
   return (
     <div className="card">

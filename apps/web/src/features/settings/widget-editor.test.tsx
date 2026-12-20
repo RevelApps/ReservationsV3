@@ -295,6 +295,14 @@ describe('the widget editor (FEAT-021)', () => {
         }),
       { timeout: 2000 },
     );
+    // Back to "not stated": the basis is left out of the saved package, not sent as null.
+    const saves = () => api.calls.filter((c) => c.key === `PUT ${BASE}/widget-design/draft`);
+    const before = saves().length;
+    fireEvent.change(screen.getByLabelText('Prijs geldt'), { target: { value: '' } });
+    await waitFor(() => expect(saves().length).toBeGreaterThan(before), { timeout: 2000 });
+    const item = (saves().at(-1)!.body as { design: WidgetDesign }).design.packages.items[LUNCH]!;
+    expect(item).toMatchObject({ description: { nl: 'Drie gangen' }, priceCents: 3950 });
+    expect('priceBasis' in item).toBe(false);
   });
 
   it('a save refused as stale says so and offers to reload', async () => {
