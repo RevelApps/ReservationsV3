@@ -507,11 +507,10 @@ describe('a time proposed for a large request in a zone too small for it (ZC ite
     });
 
     // A party of 4 in Zaal at 20:00: its 16 seats no longer carry 14 more; no other zone has a table for 14.
-    await z.reservations.create(
-      z.scope,
-      booking({ date: '2026-10-03', time: '20:00', partySize: 4, zoneId: zaalId }),
-      { actorType: 'staff', actorId: z.adminId },
-    );
+    await z.reservations.create(z.scope, booking({ date: '2026-10-03', time: '20:00', partySize: 4, zoneId: zaalId }), {
+      actorType: 'staff',
+      actorId: z.adminId,
+    });
 
     const shown = (await view(token)).proposal!;
     expect(shown).toEqual({ date: '2026-10-03', time: '20:00' });

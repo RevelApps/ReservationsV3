@@ -111,8 +111,7 @@ describe('the manage page', () => {
 
 describe('a time proposed by the restaurant on the manage page (ZC item 6)', () => {
   const ACCEPT = `POST /manage/${TOKEN}/proposal/accept`;
-  const proposed = () =>
-    manageView({ proposal: { date: '2026-11-26', time: '20:00' } }, { bookingStatus: 'request' });
+  const proposed = () => manageView({ proposal: { date: '2026-11-26', time: '20:00' } }, { bookingStatus: 'request' });
 
   // The zone with room filled up before the guest accepted (409), or none has room (422): the request stays
   // open and the page says so in the guest's language, with the restaurant's phone.
