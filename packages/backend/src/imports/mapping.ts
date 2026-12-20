@@ -117,12 +117,13 @@ export function validateProposal(
       sourceValue: mapping.sourceValue,
       targets: new Set<string>(),
       held: false,
-      sure: true,
+      sure: false,
     };
     entry.targets.add(mapping.targetValue);
     if (!valid) entry.held = true;
     else if (allowed.includes(valueKey) && mapping.targetValue !== valueKey) entry.held = true;
-    if (mapping.confidence < IMPORT_THRESHOLDS.medium) entry.sure = false;
+    // Codex review of 8fe13c48: one sure proposal is enough when every proposal of the value agrees.
+    if (mapping.confidence >= IMPORT_THRESHOLDS.medium) entry.sure = true;
     proposals.set(key, entry);
   }
   const valueMappings: ValueMapping[] = [];

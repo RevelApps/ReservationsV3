@@ -83,6 +83,13 @@ describe('a template never learns a value held for the person (DR-178 i)', () =>
       [kept.id],
     );
     expect(held.rows.map((row) => row.values).join()).toContain('"?"');
+    // Codex review of 8fe13c48, point 2: the audit counts the real value mapping only, not the hold.
+    const audit = await owner.query<{ count: number }>(
+      `SELECT (after_json->>'valueMappings')::int AS count FROM audit_event
+        WHERE action = 'import.mapped' AND entity_id = $1`,
+      [kept.id],
+    );
+    expect(audit.rows.map((row) => row.count)).toEqual([1]);
     const dry = await requestDryRun(r, kept, {});
     expect(await runDryRun(deps(), r, dry.id)).toBe('validated');
     const previewed = await getJob(r, dry.id);
