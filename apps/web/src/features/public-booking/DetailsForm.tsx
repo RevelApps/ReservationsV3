@@ -44,9 +44,10 @@ interface Props {
   /**
    * ZC item 11: reloads the widget settings when the server requires a field the
    * form did not show or did not require (the restaurant changed them meanwhile).
-   * What the guest typed stays.
+   * What the guest typed stays. `isCurrent` turns false once a newer 422 makes this
+   * reload outdated; the settings it brings are then not written.
    */
-  onSettingsStale?: () => Promise<void>;
+  onSettingsStale?: (isCurrent: () => boolean) => Promise<void>;
 }
 
 type Field = 'name' | 'email' | 'phone' | 'occasion' | 'note';
@@ -107,6 +108,9 @@ export function DetailsForm({
   // is separate from `busy`: the guest can fill in the field and confirm again while it runs.
   const lastRequired = useRef<readonly Optional[]>([]);
   const reloading = useRef(false);
+  // ZC item 11: a 422 during a reload outdates it (the sequence number moves on) and queues exactly one more.
+  const reloadSequence = useRef(0);
+  const pendingReload = useRef(false);
   // ZC item 11: the restaurant may require an asked occasion or note; the server checks the same rule.
   const askPhone = widget.askPhone || serverRequired.has('phone');
   const askOccasion = widget.askOccasion || serverRequired.has('occasion');
@@ -187,23 +191,35 @@ export function DetailsForm({
   /**
    * ZC item 11: reloads the settings without blocking the form, at most one at a time and for at most
    * RELOAD_TIMEOUT_MS. Once they arrive, the fields only the fallback required follow them again: only those the
-   * latest 422 named stay required. A failed or timed-out reload keeps the fallback.
+   * latest 422 named stay required. A failed or timed-out reload keeps the fallback. A 422 that arrives while a
+   * reload runs outdates it (what it brings is not written) and starts exactly one new reload once it is done.
    */
   const reloadSettings = () => {
-    if (!onSettingsStale || reloading.current) return;
+    if (!onSettingsStale) return;
+    if (reloading.current) {
+      reloadSequence.current += 1;
+      pendingReload.current = true;
+      return;
+    }
     reloading.current = true;
+    const run = ++reloadSequence.current;
+    const isCurrent = () => run === reloadSequence.current;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const timeout = new Promise<'timeout'>((resolve) => {
       timer = setTimeout(() => resolve('timeout'), RELOAD_TIMEOUT_MS);
     });
-    void Promise.race([onSettingsStale().then(() => 'loaded' as const), timeout])
+    void Promise.race([onSettingsStale(isCurrent).then(() => 'loaded' as const), timeout])
       .then((outcome) => {
-        if (outcome === 'loaded') setServerRequired(new Set(lastRequired.current));
+        if (outcome === 'loaded' && isCurrent()) setServerRequired(new Set(lastRequired.current));
       })
       .catch(() => undefined)
       .finally(() => {
         clearTimeout(timer);
         reloading.current = false;
+        if (pendingReload.current) {
+          pendingReload.current = false;
+          reloadSettings();
+        }
       });
   };
 
