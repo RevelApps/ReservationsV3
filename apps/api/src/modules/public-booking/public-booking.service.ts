@@ -385,7 +385,9 @@ export class PublicBookingService extends ScopedRepository implements OnModuleIn
       const held = input.durationMinutes;
       const fixed = await typeDurationOf(trx, scope.locationId, input.reservationTypeId);
       const shortest =
-        fixed ?? stayRule(toStaySettings(await loadSettings(trx, scope.locationId)), body.partySize, body.date, body.time).minMinutes;
+        fixed ??
+        stayRule(toStaySettings(await loadSettings(trx, scope.locationId)), body.partySize, body.date, body.time)
+          .minMinutes;
       if (held === undefined || (fixed !== null ? held !== fixed : held < shortest)) {
         throw ApiError.validation([{ field: 'holdId', code: 'hold-mismatch' }]);
       }
