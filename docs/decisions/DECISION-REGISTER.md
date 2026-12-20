@@ -293,8 +293,9 @@ dietary import is on.
 professional value are counted per source customer id when a row has one
 (else per group): two source customers who share a phone and give the same
 office email are two holders, so the value is `shared_value` for both. A row
-with a blocking issue never gets or claims a professional value; it still
-counts as a holder for the shared check.
+with a blocking issue never gets or claims a professional value, and its own
+email or phone does not count as the guest's own either (Codex review of
+`851bf2b8`); it still counts as a holder for the shared check.
 
 ---
 
@@ -553,12 +554,29 @@ accepted by the lead, 2026-12-20).**
    when the template made it a note line.
 2. *Two locations with the same name* (compared as in (a)): no column is the
    count, nothing is guessed; the column carries the reason and the job the
-   notice `bookings_location_ambiguous`. A person may still map it by hand.
+   notice `bookings_location_ambiguous`. No automatic proposal (the AI or a
+   template) gives another column (`Total`) the count either; it is left out
+   and counted in the same notice (Codex review of `851bf2b8`). A person may
+   not map it by hand (D1 below).
 3. *Seconds count.* A consent date keeps its seconds (and milliseconds) when
    it is read, and is compared with an opt-out at that precision; the other
-   dates of the file still drop their seconds.
+   dates of the file still drop their seconds. A time with milliseconds and a
+   zone or offset (`10:11:12.123Z`, `10:11:12.123+01:00`) is read to the
+   millisecond (Codex review of `851bf2b8`).
 4. *An allergy text over the limit* without the dietary permission is not
    looked at (no `too_long`) and the row is counted as `dietary_skipped`.
+
+(j) **Lead decisions D1 and D2, 2026-12-20.**
+- *D1, a bookings column of another location can only be ignored.* The
+  analysis marks every "Bookings number <location>" column that is not the
+  import's own (another location's, or a name another location of the
+  organisation shares) as `otherLocation` on the source column. The mapping
+  screen offers it only "Do not import", with a short note, and the API
+  refuses any field for it, also a note field chosen by hand, with 422
+  `IMPORT_OTHER_LOCATION_COLUMN`.
+- *D2, a review yes with an unreadable date* is dated by the import with the
+  cause `consent_date_unreadable`, as a marketing yes is. The unreadable date
+  keeps its notice `ignored_value`, so it is also counted without a yes.
 
 **Open point DR-188.** Referred to as the gate for the no-show flag and the
 bookings number, but no branch has a row or text for it. Its content is not

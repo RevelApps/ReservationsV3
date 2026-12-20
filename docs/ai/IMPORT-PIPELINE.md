@@ -286,8 +286,11 @@ ReservationRow  { externalId, guestRef, date, time, partySize, status,
   location, case and spacing aside; another location's column is not
   imported and never a note line, also when the AI or a template learned at
   another location proposes it; a template is recomputed for the location;
-  when two locations of the organisation share the name, none is the count
-  and the job gets the notice `bookings_location_ambiguous`), with the AI
+  when two locations of the organisation share the name, none is the count,
+  no automatic mapping of another column is either, and the job gets the
+  notice `bookings_location_ambiguous`; such a column is marked
+  `otherLocation` and can only be ignored: the API refuses any field for it
+  with 422 `IMPORT_OTHER_LOCATION_COLUMN`), with the AI
   off as well
   and over an AI answer; the file is recognised as Zenchef from its columns
   (`recognisedSource`), and then `'-` is an empty cell in every column. New
