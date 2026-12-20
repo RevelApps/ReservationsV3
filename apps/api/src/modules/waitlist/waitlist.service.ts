@@ -158,10 +158,17 @@ export class WaitlistService extends ScopedRepository {
   /**
    * ZC item 7: the waitlist limit — at most `max` open entries (waiting or
    * offered) on one business date. The lock makes two adds at once count in
-   * turn; seated, booked and removed entries free their place.
+   * turn (the count runs after the lock, so under READ COMMITTED it sees the
+   * entry the other add committed); seated, booked and removed entries free
+   * their place.
    */
   private async ensureRoom(trx: Transaction<DB>, location: string, businessDate: string, max: number): Promise<void> {
-    await sql`SELECT pg_advisory_xact_lock(hashtext(${`waitlist:${location}:${businessDate}`}))`.execute(trx);
+    // The key is built in SQL from the canonical uuid and date text: the same
+    // location spelled in upper case (or a date written differently) must take
+    // the same lock, or two adds could each see the last free place.
+    await sql`SELECT pg_advisory_xact_lock(hashtext('waitlist:' || ${location}::uuid::text || ':' || ${businessDate}::date::text))`.execute(
+      trx,
+    );
     const { open } = await trx
       .selectFrom('waitlist_entry')
       .select((eb) => eb.fn.countAll<string>().as('open'))
