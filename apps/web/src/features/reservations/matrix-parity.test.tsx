@@ -117,11 +117,11 @@ describe('the time matrix as in the prototype', () => {
 });
 
 describe('the Bookings toolbar as in the prototype', () => {
-  it('has no Today button; the search opens from its icon and Escape closes it', async () => {
+  it('shows Vandaag only on another day (OS-002 § 8.2); the search opens from its icon and Escape closes it', async () => {
     setup([reservation(1, { time: '19:00' })]);
     renderApp(matrix);
     await screen.findByRole('button', { name: /^Gast 1, 19:00/ });
-    expect(screen.queryByRole('button', { name: 'Vandaag' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Vandaag' })).toBeInTheDocument();
     expect(screen.queryByRole('searchbox')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: /gast of tafel/i }));
     const search = screen.getByRole('searchbox', { name: /gast of tafel/i });

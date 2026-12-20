@@ -1,6 +1,6 @@
 import type { BookingStatus, Locale, Reservation, SeatChoice, VisitStatus } from '@guestit/contracts';
 import { useMutation } from '@tanstack/react-query';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router';
 import { useCurrent } from '../../app/LocationContext';
@@ -68,6 +68,11 @@ export function ReservationsPage() {
   const today = businessDate(new Date(now), location.timezone);
   const requested = params.get('date');
   const date = isBusinessDate(requested) ? requested : today;
+  // Quick taps on previous/next count from the date the last tap went to, not from a render that is not there yet.
+  const stepFrom = useRef(date);
+  useEffect(() => {
+    stepFrom.current = date;
+  }, [date]);
   const mode = params.get('mode') === 'service' ? 'service' : 'day';
   // FEAT-024 P3: Day, Week or Month (prototype `resPeriode`); Week and Month show one card per day.
   const periodParam = params.get('period');
@@ -127,6 +132,12 @@ export function ReservationsPage() {
       ),
     [setParams],
   );
+
+  const stepDay = (delta: number) => {
+    const next = addDays(stepFrom.current, delta);
+    stepFrom.current = next;
+    update({ date: next === today ? null : next, svc: null, r: null });
+  };
 
   const reservations = useReservations(date);
   const day = useOperationalDay(date);
@@ -465,7 +476,8 @@ export function ReservationsPage() {
                 aria-label={t(`res.period.previous.${period}`)}
                 title={t(`res.period.previous.${period}`)}
                 onClick={() => {
-                  const next = period === 'week' ? addDays(date, -7) : shiftMonth(date, -1);
+                  const next = period === 'week' ? addDays(stepFrom.current, -7) : shiftMonth(stepFrom.current, -1);
+                  stepFrom.current = next;
                   update({ date: next === today ? null : next });
                 }}
               >
@@ -490,7 +502,8 @@ export function ReservationsPage() {
                 aria-label={t(`res.period.next.${period}`)}
                 title={t(`res.period.next.${period}`)}
                 onClick={() => {
-                  const next = period === 'week' ? addDays(date, 7) : shiftMonth(date, 1);
+                  const next = period === 'week' ? addDays(stepFrom.current, 7) : shiftMonth(stepFrom.current, 1);
+                  stepFrom.current = next;
                   update({ date: next === today ? null : next });
                 }}
               >
@@ -499,14 +512,7 @@ export function ReservationsPage() {
             </div>
           ) : (
             <div className="datenav" role="group" aria-label={t('day.dateLabel')}>
-              <button
-                type="button"
-                className="iconbtn"
-                aria-label={t('day.previous')}
-                onClick={() =>
-                  update({ date: addDays(date, -1) === today ? null : addDays(date, -1), svc: null, r: null })
-                }
-              >
+              <button type="button" className="iconbtn" aria-label={t('day.previous')} onClick={() => stepDay(-1)}>
                 <Icon name="left" />
               </button>
               {/* FEAT-024 P2: a relative label (today, tomorrow, yesterday) that opens the browser's date picker. */}
@@ -526,14 +532,7 @@ export function ReservationsPage() {
                   }}
                 />
               </label>
-              <button
-                type="button"
-                className="iconbtn"
-                aria-label={t('day.next')}
-                onClick={() =>
-                  update({ date: addDays(date, 1) === today ? null : addDays(date, 1), svc: null, r: null })
-                }
-              >
+              <button type="button" className="iconbtn" aria-label={t('day.next')} onClick={() => stepDay(1)}>
                 <Icon name="right" />
               </button>
             </div>
