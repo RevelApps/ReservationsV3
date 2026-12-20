@@ -639,3 +639,132 @@ describe('a late guest move with late cancellation (ZC items 1 and 3)', () => {
     }
   });
 });
+
+// ZC item 3 (Codex, round 2): only a staff move of the arrival is a new agreement. A staff edit that keeps
+// the arrival (party size, table, zone, or the same date and time sent again) keeps the deadline of a late
+// guest move; a real move of the arrival clears it, through the edit and through the table swap alike.
+describe('only a staff move of the arrival clears the kept deadline (ZC item 3, Codex)', () => {
+  // The staff session of this file started on 20 September and lasts 30 days: these dates stay before 20 October.
+  /** The stored guest_cancel_until of a booking, as an ISO string (null when none is kept). */
+  const keptOf = async (id: string) => {
+    const res = await owner.query<{ guest_cancel_until: Date | null }>(
+      'SELECT guest_cancel_until FROM reservation WHERE id = $1',
+      [id],
+    );
+    return res.rows[0]!.guest_cancel_until?.toISOString() ?? null;
+  };
+  const staffPatch = async (id: string, patch: object) => {
+    const current = await staffGet(id);
+    const res = await r.admin.send(
+      'patch',
+      r.path(`/reservations/${id}`),
+      { version: current.version, patch },
+      { headers: idempotency() },
+    );
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+  };
+  const swap = async (id: string, otherId: string, when: { date?: string; time?: string } = {}) => {
+    const [a, b] = [await staffGet(id), await staffGet(otherId)];
+    const res = await r.admin.send(
+      'post',
+      r.path(`/reservations/${id}/swap`),
+      { version: a.version, otherId, otherVersion: b.version, ...when },
+      { headers: idempotency() },
+    );
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+  };
+
+  it('the edit: party size, table and zone keep the deadline; a new arrival time clears it', async () => {
+    const booked = await book({
+      date: '2026-10-17',
+      time: '19:00',
+      partySize: 2,
+      email: 'alleen-tafel@test.nl',
+      phone: '+31 6 3000 0011',
+    });
+    const token = tokenOf(booked.manageUrl);
+    await putSettings({ changeHours: 1 });
+    try {
+      // 90 minutes before 19:00 CEST (17:00 UTC): cancelling closed, changing open; the guest moves it.
+      clock.advance(new Date('2026-10-17T15:30:00.000Z').getTime() - clock.now().getTime());
+      const moved = await change(token, { date: '2026-10-20', time: '19:00', partySize: 2 });
+      expect(moved.status, JSON.stringify(moved.body)).toBe(200);
+      const kept = '2026-10-16T17:00:00.000Z';
+      expect(await keptOf(booked.id)).toBe(kept);
+
+      // Another zone, without a table.
+      const seated = await staffGet(booked.id);
+      const otherZone = seated.zoneId === r.kamer.id ? r.serre.id : r.kamer.id;
+      await staffPatch(booked.id, { seat: { type: 'zone', id: otherZone } });
+      expect(await staffGet(booked.id)).toMatchObject({ zoneId: otherZone, seatId: null });
+      expect(await keptOf(booked.id)).toBe(kept);
+      // Another table, with the same date and time sent again (as the editor does).
+      await staffPatch(booked.id, { date: '2026-10-20', time: '19:00', seat: { type: 'table', id: r.k1.id } });
+      expect(await staffGet(booked.id)).toMatchObject({ seatId: r.k1.id, time: '19:00' });
+      expect(await keptOf(booked.id)).toBe(kept);
+      // Another party size.
+      await staffPatch(booked.id, { partySize: 3 });
+      expect(await staffGet(booked.id)).toMatchObject({ partySize: 3 });
+      expect(await keptOf(booked.id)).toBe(kept);
+      expect(await view(token)).toMatchObject({ canCancel: false, cancelUntil: kept });
+
+      // Staff move the arrival: a new agreement. 18:30 CEST on 20 October is 16:30 UTC.
+      await staffPatch(booked.id, { time: '18:30' });
+      expect(await keptOf(booked.id)).toBeNull();
+      expect(await view(token)).toMatchObject({ canCancel: true, cancelUntil: '2026-10-19T16:30:00.000Z' });
+    } finally {
+      await putSettings({ changeHours: null });
+    }
+  });
+
+  it('the swap: a table swap at the same time keeps the deadline; a swap to a new time clears it', async () => {
+    const a = await book({
+      date: '2026-10-19',
+      time: '19:00',
+      partySize: 2,
+      email: 'wissel-a@test.nl',
+      phone: '+31 6 3000 0012',
+    });
+    const b = await book({
+      date: '2026-10-19',
+      time: '19:00',
+      partySize: 2,
+      email: 'wissel-b@test.nl',
+      phone: '+31 6 3000 0013',
+    });
+    const [tokenA, tokenB] = [tokenOf(a.manageUrl), tokenOf(b.manageUrl)];
+    await putSettings({ changeHours: 1 });
+    try {
+      // 90 minutes before 19:00 CEST (17:00 UTC): both guests move to 21 October, past the free deadline.
+      clock.advance(new Date('2026-10-19T15:30:00.000Z').getTime() - clock.now().getTime());
+      for (const token of [tokenA, tokenB]) {
+        const moved = await change(token, { date: '2026-10-21', time: '19:00', partySize: 2 });
+        expect(moved.status, JSON.stringify(moved.body)).toBe(200);
+      }
+      const kept = '2026-10-18T17:00:00.000Z';
+      expect(await keptOf(a.id)).toBe(kept);
+      expect(await keptOf(b.id)).toBe(kept);
+      const [seatA, seatB] = [(await staffGet(a.id)).seatId, (await staffGet(b.id)).seatId];
+      expect(seatA).not.toBeNull();
+      expect(seatB).not.toBeNull();
+
+      // Swap the tables, with the same date and time sent again: no arrival moves, both deadlines stay.
+      await swap(a.id, b.id, { date: '2026-10-21', time: '19:00' });
+      expect(await staffGet(a.id)).toMatchObject({ seatId: seatB, time: '19:00' });
+      expect(await keptOf(a.id)).toBe(kept);
+      expect(await keptOf(b.id)).toBe(kept);
+
+      // Swap back with a new time for A: A's arrival moves (a new agreement), B's does not.
+      await swap(a.id, b.id, { date: '2026-10-21', time: '20:00' });
+      expect(await staffGet(a.id)).toMatchObject({ seatId: seatA, time: '20:00' });
+      expect(await staffGet(b.id)).toMatchObject({ seatId: seatB, time: '19:00' });
+      expect(await keptOf(a.id)).toBeNull();
+      expect(await keptOf(b.id)).toBe(kept);
+      // 20:00 CEST on 21 October is 18:00 UTC.
+      expect(await view(tokenA)).toMatchObject({ canCancel: true, cancelUntil: '2026-10-20T18:00:00.000Z' });
+      expect(await view(tokenB)).toMatchObject({ canCancel: false, cancelUntil: kept });
+    } finally {
+      await putSettings({ changeHours: null });
+    }
+  });
+});
