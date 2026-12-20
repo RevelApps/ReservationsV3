@@ -1,5 +1,6 @@
-import { fireEvent, screen } from '@testing-library/react';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { focusManager } from '@tanstack/react-query';
+import { act, fireEvent, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { error, fakeApi, ok } from '../../test/harness';
 import { manageView, renderPublic } from '../../test/public-kit';
 
@@ -12,6 +13,9 @@ const CANCEL = `POST /manage/${TOKEN}/cancel`;
 
 beforeEach(() => {
   window.localStorage.clear();
+});
+afterEach(() => {
+  focusManager.setFocused(undefined);
 });
 
 describe('the manage page', () => {
@@ -106,6 +110,35 @@ describe('the manage page', () => {
       await screen.findByText('Je reservering is geannuleerd. De tafel is weer vrij voor andere gasten.'),
     ).toBeVisible();
     expect(calls.calls.filter((c) => c.key === CANCEL).map((c) => c.body)).toEqual([{}, { acceptLate: true }]);
+  });
+
+  it('late cancellation (ZC item 1, Codex): a background refresh that makes it late closes the open confirmation', async () => {
+    let late = false;
+    const calls = fakeApi({
+      [VIEW]: () => ok(manageView(late ? { canCancel: true, lateCancel: true } : {})),
+      [CANCEL]: () => ok(manageView({ canCancel: false, lateCancel: false }, { bookingStatus: 'cancelled' })),
+    });
+    renderPublic(`/manage/${TOKEN}`);
+    expect(await screen.findByText(/Gratis annuleren kan tot/)).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Reservering annuleren' }));
+    expect(await screen.findByRole('button', { name: 'Ja, annuleren' })).toBeVisible();
+    // The guest leaves the tab and comes back after the deadline: the page refreshes in the background.
+    late = true;
+    act(() => {
+      focusManager.setFocused(false);
+      focusManager.setFocused(true);
+    });
+    expect(await screen.findByText(/De gratis annuleringstermijn is voorbij \(24 nov 2026, 19:00\)/)).toBeVisible();
+    // The free-cancellation confirmation is gone; nothing was sent.
+    expect(screen.queryByRole('button', { name: 'Ja, annuleren' })).toBeNull();
+    expect(calls.count(CANCEL)).toBe(0);
+    // Asked again, now with the warning in view, the guest confirms the late cancellation.
+    fireEvent.click(screen.getByRole('button', { name: 'Reservering annuleren' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Ja, annuleren' }));
+    expect(
+      await screen.findByText('Je reservering is geannuleerd. De tafel is weer vrij voor andere gasten.'),
+    ).toBeVisible();
+    expect(calls.calls.filter((c) => c.key === CANCEL).map((c) => c.body)).toEqual([{ acceptLate: true }]);
   });
 
   it('the deadline passing while the page is open: the fresh state replaces the button', async () => {

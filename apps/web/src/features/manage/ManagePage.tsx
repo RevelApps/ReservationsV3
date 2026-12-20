@@ -97,7 +97,15 @@ function ManageDetails({
   const { t, i18n } = useTranslation();
   const locale = (i18n.resolvedLanguage ?? 'nl') as Locale;
   const key = useSubmitKey();
-  const [confirming, setConfirming] = useState(false);
+  // ZC item 1 (Codex): the confirmation belongs to the eligibility the guest saw when asked (late or free).
+  // A refresh that flips lateCancel (the deadline passed while the page was open) closes it, so the
+  // guest is asked again with the right text and an old button can never send acceptLate.
+  const late = data.lateCancel === true;
+  const [askedLate, setAskedLate] = useState<boolean | null>(null);
+  // A stale confirmation is dropped (adjusting state while rendering), so it never comes back by itself.
+  if (askedLate !== null && askedLate !== late) setAskedLate(null);
+  const confirming = askedLate === late;
+  const setConfirming = (on: boolean) => setAskedLate(on ? late : null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<'cancelled' | 'failed' | null>(null);
   const confirmRef = useRef<HTMLButtonElement>(null);
@@ -122,7 +130,7 @@ function ManageDetails({
       setBusy(true);
       try {
         // ZC item 1: a late cancellation only when the guest saw the warning; else 409 and they are asked again.
-        const next = await publicApi.manageCancel(token, key.current(), data.lateCancel === true);
+        const next = await publicApi.manageCancel(token, key.current(), late);
         key.renew();
         setConfirming(false);
         setMessage('cancelled');
@@ -150,7 +158,7 @@ function ManageDetails({
     action = (
       <>
         {/* ZC item 1: past the deadline the restaurant still allows it; the guest is told it counts as late. */}
-        {data.lateCancel ? (
+        {late ? (
           <p className="pub-note pub-warn" role="status">
             {t('pub.manage.lateCancel', { when: cancelUntil })}
           </p>
