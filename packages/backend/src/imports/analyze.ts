@@ -19,7 +19,7 @@ import { withTenantContext } from '../database/tenant-context.ts';
 import type { ObjectStore } from '../files/object-store.ts';
 import type { AiUsage, ImportAiProvider } from './ai.ts';
 import { estimateCostMicros } from './anthropic.ts';
-import { dictionaryChoices, recognisedSource } from './dictionary.ts';
+import { dictionaryChoices, isBookingsColumn, recognisedSource } from './dictionary.ts';
 import { ImportFileError, NeedsExtractionError } from './errors.ts';
 import { importAiSwitchOn } from './ai-switch.ts';
 import { type ColumnChoice, evaluateMapping, keepGuestFile, validateProposal } from './mapping.ts';
@@ -514,6 +514,8 @@ export function withDictionary(
   const fromAi = new Map(proposal?.choices.map((choice) => [choice.sourceColumn, choice]) ?? []);
   const choices = known.map((choice): ColumnChoice => {
     if (choice.targetField) return choice;
+    // DR-194 (Codex review, point 4): a bookings column the pass did not give this location stays not imported.
+    if (isBookingsColumn(choice.sourceColumn)) return choice;
     const ai = fromAi.get(choice.sourceColumn);
     if (!ai?.targetField || (fixed.has(ai.targetField) && !MULTI_COLUMN_FIELDS.includes(ai.targetField))) {
       return { sourceColumn: choice.sourceColumn, targetField: null, confidence: null, rationale: null };

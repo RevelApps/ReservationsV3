@@ -115,26 +115,37 @@ const CORE = new Set<string>(Object.values(RESERVATION_CORE_WORDS).flat());
 
 const RATIONALE = 'A known column name of a guest export.';
 
+/** DR-194: whether a column is a "Bookings number <location>" column of a guest export. */
+export function isBookingsColumn(name: string): boolean {
+  return valueKey(name).startsWith(BOOKINGS_PREFIX);
+}
+
+/** DR-194 (Codex review, point 4): why a bookings column of another location is not imported. */
+export const OTHER_LOCATION_RATIONALE = 'The bookings at another location: not imported into this location.';
+
 /**
- * The field of every column this pass knows, else null. Each field once,
- * except the note-line field: of several "Bookings number <location>"
- * columns, the one naming the import's location (or, when none does, none)
- * is the count and every other one becomes a note line, so nothing is lost.
+ * The field of every column this pass knows, else null. Each field once.
+ * DR-194 (Codex review, point 4): only the "Bookings number <location>"
+ * column naming the import's own location (its exact name, as valueKey) is
+ * the count; a column of another location is not imported (never the count,
+ * never a line in the organisation-wide notes), also when it is the only one.
  */
 export function dictionaryChoices(header: readonly string[], options: { locationName: string | null }): ColumnChoice[] {
   const keys = header.map((name) => valueKey(name));
   const reservations = keys.some((key) => CORE.has(key));
   const bookings = keys.flatMap((key, i) => (key.startsWith(BOOKINGS_PREFIX) ? [i] : []));
   const own = options.locationName ? valueKey(options.locationName) : null;
-  const countColumn =
-    bookings.length === 1
-      ? bookings[0]
-      : bookings.find((i) => own !== null && own !== '' && keys[i]!.slice(BOOKINGS_PREFIX.length) === own);
+  const countColumn = bookings.find(
+    (i) => own !== null && own !== '' && keys[i]!.slice(BOOKINGS_PREFIX.length) === own,
+  );
   const taken = new Set<TargetField>();
   return header.map((sourceColumn, i) => {
     const key = keys[i]!;
     let field: TargetField | null = KNOWN_HEADERS[key] ?? (reservations ? null : (GUEST_FILE_ONLY[key] ?? null));
-    if (bookings.includes(i)) field = i === countColumn ? 'guest.importedBookings' : 'guest.noteField';
+    if (bookings.includes(i) && i !== countColumn) {
+      return { sourceColumn, targetField: null, confidence: null, rationale: OTHER_LOCATION_RATIONALE };
+    }
+    if (bookings.includes(i)) field = 'guest.importedBookings';
     if (field && taken.has(field) && !MULTI_COLUMN_FIELDS.includes(field)) field = null;
     if (!field) return { sourceColumn, targetField: null, confidence: null, rationale: null };
     taken.add(field);

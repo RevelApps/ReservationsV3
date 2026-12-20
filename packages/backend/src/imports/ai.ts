@@ -1,6 +1,6 @@
 import type { AiMappingRequest, TargetField } from '@guestit/contracts';
 import { anthropicConfigFromEnv, anthropicImportAi } from './anthropic.ts';
-import { dictionaryChoices, RESERVATION_CORE_WORDS } from './dictionary.ts';
+import { dictionaryChoices, isBookingsColumn, RESERVATION_CORE_WORDS } from './dictionary.ts';
 import { KNOWN_VALUES, valueKey } from './normalise.ts';
 
 /**
@@ -280,7 +280,8 @@ export function simulatedImportAi(): ImportAiProvider {
         const name = key(column.name);
         const fixed = known[index]!.targetField;
         let best: { field: TargetField; confidence: number } | null = fixed ? { field: fixed, confidence: 0.95 } : null;
-        for (const [field, words] of fixed || NEVER_MAPPED.has(name) ? [] : fields) {
+        // DR-194 (Codex review, point 4): a bookings column is the location's count only by its exact name (the pass).
+        for (const [field, words] of fixed || NEVER_MAPPED.has(name) || isBookingsColumn(column.name) ? [] : fields) {
           if (taken.has(field)) continue;
           if (words.includes(name)) {
             best = { field, confidence: 0.95 };

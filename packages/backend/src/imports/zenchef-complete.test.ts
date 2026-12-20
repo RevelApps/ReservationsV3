@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { TARGET_FIELDS } from '@guestit/contracts';
 import { simulatedImportAi } from './ai.ts';
 import { withDictionary } from './analyze.ts';
-import { dictionaryChoices, ZENCHEF_GUEST_EXPORT_HEADERS } from './dictionary.ts';
+import { dictionaryChoices, OTHER_LOCATION_RATIONALE, ZENCHEF_GUEST_EXPORT_HEADERS } from './dictionary.ts';
 import { type FillOptions, type FillProfile, markNotFilled } from './fill.ts';
 import { buildAiRequest } from './masking.ts';
 import { normaliseField } from './normalise.ts';
@@ -56,16 +56,20 @@ describe('the deterministic header pass (also with the AI off)', () => {
     });
   });
 
-  it('reads any location name after "Bookings number" (nothing hardcoded)', () => {
+  // DR-194 (Codex review of e960dd01, point 4): only the column of the import's own location, by its exact name.
+  it('a single "Bookings number" column of another location is not given to this one', () => {
     const one = dictionaryChoices(['First Name', 'Bookings number Elders'], { locationName: 'Somewhere else' });
-    expect(one[1]!.targetField).toBe('guest.importedBookings');
+    expect(one[1]).toMatchObject({ targetField: null, rationale: OTHER_LOCATION_RATIONALE });
+    const own = dictionaryChoices(['First Name', 'Bookings number Elders'], { locationName: 'elders' });
+    expect(own[1]!.targetField).toBe('guest.importedBookings');
+    expect(dictionaryChoices(['Bookings number Elders'], { locationName: null })[0]!.targetField).toBeNull();
   });
 
-  it('with several "Bookings number" columns, the location’s own is the count and the rest become note lines', () => {
+  it('with several "Bookings number" columns, the location’s own is the count; the others are not imported', () => {
     const choices = dictionaryChoices(['Email', 'Bookings number Noord', 'Bookings number Zuid'], {
       locationName: 'Zuid',
     });
-    expect(choices.map((c) => c.targetField)).toEqual(['guest.email', 'guest.noteField', 'guest.importedBookings']);
+    expect(choices.map((c) => c.targetField)).toEqual(['guest.email', null, 'guest.importedBookings']);
   });
 
   it('keeps "Created at" a booking date in a reservations file', () => {
@@ -80,9 +84,10 @@ describe('the deterministic header pass (also with the AI off)', () => {
       mappings: { sourceColumn: string; targetField: string }[];
       unmapped: string[];
     };
-    expect(answer.unmapped).toEqual([]);
+    // The bookings column waits for the header pass, which knows the import's location (Codex review, point 4).
+    expect(answer.unmapped).toEqual(['Bookings number Testzaak']);
     expect(answer.mappings.filter((m) => m.targetField.startsWith('reservation.'))).toEqual([]);
-    expect(answer.mappings).toHaveLength(32);
+    expect(answer.mappings).toHaveLength(31);
   });
 });
 
@@ -331,6 +336,26 @@ describe('allergy values never reach the AI', () => {
 });
 
 describe('the header pass laid over an AI proposal (withDictionary)', () => {
+  it('an AI choice for a bookings column of another location disappears (Codex review, point 4)', () => {
+    const cols = ['Email', 'Bookings number Noord'];
+    const result = withDictionary(
+      {
+        choices: [
+          { sourceColumn: 'Email', targetField: 'guest.email', confidence: 0.9, rationale: null },
+          {
+            sourceColumn: 'Bookings number Noord',
+            targetField: 'guest.importedBookings',
+            confidence: 0.7,
+            rationale: null,
+          },
+        ],
+        valueMappings: [],
+      } as Parameters<typeof withDictionary>[0],
+      dictionaryChoices(cols, { locationName: 'Zuid' }),
+    )!;
+    expect(result.choices.map((c) => c.targetField)).toEqual(['guest.email', null]);
+  });
+
   const header = ['Name', 'Created at', 'Registration date optin review mail', 'Wine'];
   const known = dictionaryChoices(header, { locationName: null });
 

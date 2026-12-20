@@ -197,8 +197,16 @@ afterAll(async () => {
   await tdb?.stop();
 });
 
+// "Bookings number <location>" is the count only under the import's own location name
+// (Codex review of e960dd01, point 4): the file carries the name of the test's location.
+async function fileFor(r: Restaurant): Promise<string> {
+  const { rows } = await owner.query<{ name: string }>('SELECT name FROM location WHERE id = $1', [r.scope.locationId]);
+  return csv.replace('Bookings number Testzaak', `Bookings number ${rows[0]!.name}`);
+}
+
 async function dryRun(r: Restaurant, body: object = {}) {
-  const analysed = await requestAnalysis(r, await uploaded(r, 'zenchef.csv', Buffer.from(csv, 'utf8')));
+  const file = await fileFor(r);
+  const analysed = await requestAnalysis(r, await uploaded(r, 'zenchef.csv', Buffer.from(file, 'utf8')));
   await runAnalysis({ ...deps(), ai: null }, r, analysed.id);
   const proposed = await getJob(r, analysed.id);
   const entries = proposed.mapping?.entries ?? [];
@@ -225,7 +233,7 @@ describe('a Zenchef guest export, completely (DR-194)', () => {
       'Guest tags': 'guest.tags',
       'Allergies tags': 'guest.allergens',
       'Allergies notes': 'guest.allergyText',
-      'Bookings number Testzaak': 'guest.importedBookings',
+      'Bookings number Restaurant zenchef-complete': 'guest.importedBookings',
       'Has no show': 'guest.importedNoShow',
       'Created at': 'guest.customerSince',
       'Updated at': 'guest.lastActivityAt',

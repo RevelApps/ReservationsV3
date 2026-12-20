@@ -1,0 +1,153 @@
+import type { INestApplication } from '@nestjs/common';
+import { createDatabase, type Database, memoryObjectStore } from '@guestit/backend';
+import { Client } from 'pg';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { restaurant, type Restaurant } from '../capacity/capacity-setup';
+import { FakeClock, startTestApp } from '../support/test-app';
+import { startTestDatabase, type TestDatabase } from '../support/test-database';
+import { getJob, requestAnalysis, requestDryRun, runAnalysis, runDryRun, saveMapping, uploaded } from './imports-setup';
+
+let tdb: TestDatabase;
+let app: INestApplication;
+let owner: Client;
+let worker: Database;
+const clock = new FakeClock(new Date('2026-12-20T10:00:00.000Z'));
+const store = memoryObjectStore();
+const deps = () => ({ db: worker, store, now: () => clock.now() });
+
+beforeAll(async () => {
+  tdb = await startTestDatabase();
+  app = await startTestApp({ url: tdb.appUrl, memberships: false, clock, imports: { store } });
+  owner = new Client({ connectionString: tdb.migrationUrl });
+  await owner.connect();
+  worker = createDatabase(tdb.appUrl, { maxConnections: 2 });
+}, 180_000);
+
+afterAll(async () => {
+  await worker?.destroy();
+  await owner?.end();
+  await app?.close();
+  await tdb?.stop();
+});
+
+/** Uploads an invented file, maps it as given (AI off) and runs the dry run. */
+async function dryRun(r: Restaurant, file: string, mappings: [string, string][] | null, body: object = {}) {
+  const analysed = await requestAnalysis(r, await uploaded(r, 'file.csv', Buffer.from(file, 'utf8')));
+  await runAnalysis({ ...deps(), ai: null }, r, analysed.id);
+  const proposed = await getJob(r, analysed.id);
+  const mapped = await saveMapping(r, proposed, {
+    mappings: mappings
+      ? mappings.map(([sourceColumn, targetField]) => ({ sourceColumn, targetField }))
+      : (proposed.mapping?.entries ?? []).map((e) => ({ sourceColumn: e.sourceColumn, targetField: e.targetField })),
+    valueMappings: mappings ? [] : (proposed.mapping?.valueMappings ?? []),
+  });
+  const requested = await requestDryRun(r, mapped, body);
+  expect(await runDryRun(deps(), r, requested.id)).toBe('validated');
+  return { proposed, job: await getJob(r, requested.id) };
+}
+
+// Codex review of e960dd01, point 4 (DR-194): only the "Bookings number"
+// column of the import's own location (by its exact name) is the imported
+// booking count. A column of another location is not imported: never the
+// count, never a line in the organisation-wide guest notes. Invented data.
+const HEADER = (bookings: string[]) => [
+  'First Name',
+  'Last Name',
+  'Civility',
+  'Email',
+  'Phone',
+  'Country',
+  'Guest Status',
+  'Email optin market',
+  'Registration date optin mail',
+  'SMS optin market',
+  'Registration date optin SMS',
+  'Mail optin review',
+  'Registration date optin review mail',
+  'SMS optin review',
+  'Registration date optin review SMS',
+  'Company',
+  'Professional email',
+  'Professional phone',
+  'Birthdate',
+  'Address',
+  'City',
+  'Zip',
+  'Lang',
+  'Has no show',
+  'Is blacklisted',
+  'Allergies notes',
+  'Allergies tags',
+  'Guest notes',
+  'Guest tags',
+  ...bookings,
+  'Updated at',
+  'Created at',
+];
+const row = (counts: string[]) => [
+  'Anna',
+  'Test',
+  'Mrs',
+  'anna@example.test',
+  "'-",
+  'NL',
+  "'-",
+  'no',
+  "'-",
+  'no',
+  "'-",
+  'no',
+  "'-",
+  'no',
+  "'-",
+  "'-",
+  "'-",
+  "'-",
+  "'-",
+  "'-",
+  "'-",
+  "'-",
+  'nl',
+  'Non',
+  'Non',
+  "'-",
+  "'-",
+  'Vaste gast',
+  "'-",
+  ...counts,
+  '2026-11-01 10:11:12',
+  '2024-03-02 09:08:07',
+];
+const csv = (bookings: string[], counts: string[]) =>
+  [HEADER(bookings), row(counts)].map((r) => r.join(';')).join('\n');
+
+describe('"Bookings number <location>" only for the import\'s own location', () => {
+  it("the own column is the count; another location's column is not imported and not a note line", async () => {
+    const r = await restaurant(app, 'codex-4-own');
+    const name = (await owner.query<{ name: string }>('SELECT name FROM location WHERE id = $1', [r.scope.locationId]))
+      .rows[0]!.name;
+    const { proposed, job } = await dryRun(
+      r,
+      csv([`Bookings number ${name}`, 'Bookings number Elders'], ['7', '4321']),
+      null,
+    );
+    const fields = Object.fromEntries((proposed.mapping?.entries ?? []).map((e) => [e.sourceColumn, e.targetField]));
+    expect(fields[`Bookings number ${name}`]).toBe('guest.importedBookings');
+    expect(fields['Bookings number Elders']).toBeNull();
+    const rows = await owner.query<{ normalised_json: Record<string, unknown> }>(
+      'SELECT normalised_json FROM import_record WHERE import_job_id = $1',
+      [job.id],
+    );
+    expect(rows.rows[0]!.normalised_json).toMatchObject({ importedBookings: 7 });
+    expect(JSON.stringify(rows.rows)).not.toContain('4321');
+  });
+
+  it('a single column of another location is not given to this one', async () => {
+    const r = await restaurant(app, 'codex-4-other');
+    const { proposed, job } = await dryRun(r, csv(['Bookings number Elders'], ['4321']), null);
+    const entry = (proposed.mapping?.entries ?? []).find((e) => e.sourceColumn === 'Bookings number Elders');
+    expect(entry?.targetField).toBeNull();
+    const rows = await owner.query('SELECT normalised_json FROM import_record WHERE import_job_id = $1', [job.id]);
+    expect(JSON.stringify(rows.rows)).not.toContain('4321');
+  });
+});
