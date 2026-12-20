@@ -245,6 +245,55 @@ describe('the shared sign-in GuestitLogin (OS-003)', () => {
     await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('This code is incorrect'));
   });
 
+  it('no PIN switch while a password sign-in is on its way (Codex f8bba602)', async () => {
+    // On a shared device a late password answer must never land after another employee switched in with a PIN.
+    localStorage.setItem('guestit.trustedDeviceId', '0192f0a0-0000-7000-8000-0000000000f1');
+    let release: (() => void) | undefined;
+    fakeApi({
+      'GET /me': () => error(401, 'UNAUTHENTICATED'),
+      'POST /auth/login': () =>
+        new Promise((resolve) => {
+          release = () => resolve(error(401, 'INVALID_CREDENTIALS'));
+        }),
+    });
+    renderApp('/login');
+    fireEvent.click(await screen.findByRole('button', { name: /^Inloggen/ }));
+    fireEvent.change(screen.getByLabelText('E-mailadres'), { target: { value: 'a@test.invalid' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Inloggen met wachtwoord' }));
+    fireEvent.change(screen.getByLabelText('Wachtwoord', { exact: true }), { target: { value: 'geheim wachtwoord' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Inloggen' }));
+    await waitFor(() => expect(screen.queryByRole('link', { name: 'Wisselen met pincode' })).not.toBeInTheDocument());
+    expect(screen.getByText('Wisselen met pincode')).toHaveAttribute('aria-disabled', 'true');
+    release!();
+    expect(await screen.findByRole('link', { name: 'Wisselen met pincode' })).toHaveAttribute('href', '/pin');
+  });
+
+  it('a code request that times out is cancelled, so a late answer cannot replace a newer code (Codex f8bba602)', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'], shouldAdvanceTime: true });
+    try {
+      fakeApi({
+        'GET /me': () => error(401, 'UNAUTHENTICATED'),
+        'POST /auth/email-code/request': () => new Promise(() => undefined),
+      });
+      renderApp('/login');
+      fireEvent.click(await screen.findByRole('button', { name: /^Inloggen/ }));
+      fireEvent.change(screen.getByLabelText('E-mailadres'), { target: { value: 'a@test.invalid' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Doorgaan met e-mail' }));
+      await waitFor(() => expect(screen.getByRole('button', { name: 'Inloggen met wachtwoord' })).toBeDisabled());
+      const request = vi
+        .mocked(globalThis.fetch)
+        .mock.calls.find(([input]) => String(input).endsWith('/auth/email-code/request'));
+      const signal = (request?.[1] as RequestInit | undefined)?.signal;
+      expect(signal?.aborted).toBe(false);
+      await vi.advanceTimersByTimeAsync(15_000);
+      expect(await screen.findByRole('alert')).toHaveTextContent('Geen verbinding');
+      // the request itself is cancelled: its answer can no longer set an older verification cookie
+      expect(signal?.aborted).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('a trusted shared device keeps its PIN shortcut on the password step (Codex 505bde0)', async () => {
     localStorage.setItem('guestit.trustedDeviceId', '0192f0a0-0000-7000-8000-0000000000f1');
     fakeApi({ 'GET /me': () => error(401, 'UNAUTHENTICATED') });
