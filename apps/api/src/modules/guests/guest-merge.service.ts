@@ -40,8 +40,7 @@ interface LocationSnapshot {
   noShows: number;
   /**
    * ZC item 1. Absent in the audit of a merge made by code without the counter (main before ZC item 1):
-   * that merge never changed it (no sum; a moved row kept its own), so the undo neither compares nor
-   * restores it for such a row. The counter stays as it is.
+   * such a merge cannot be undone automatically (409 MERGE_UNDO_LEGACY, see `isLegacy`).
    */
   lateCancellations?: number;
 }
@@ -254,7 +253,8 @@ export class GuestMergeService extends ScopedRepository {
   /**
    * The undo in the caller's transaction (block B25: the rollback of an
    * import undoes the merges it made). The same checks: a profile changed
-   * since refuses with MERGE_CHANGED_SINCE.
+   * since refuses with MERGE_CHANGED_SINCE; a merge audited before the
+   * late-cancellation counter refuses with MERGE_UNDO_LEGACY.
    */
   async undoWithin(
     trx: Transaction<DB>,
@@ -290,6 +290,14 @@ export class GuestMergeService extends ScopedRepository {
         .executeTakeFirst();
       const before = event?.before_json as unknown as MergeBefore | null;
       const after = event?.after_json as unknown as MergeAfter | null;
+      // ZC item 1 (Codex): a merge audited without the late-cancellation counter cannot say whose late
+      // cancellations the survivor's counter holds; an undo could leave one on the wrong guest. Refused.
+      if (before && after && isLegacy(before, after)) {
+        throw ApiError.conflict(
+          'MERGE_UNDO_LEGACY',
+          'This merge was made before the update and cannot be undone automatically.',
+        );
+      }
       const currentLocations = (await this.locations(trx, scope.organisationId, target.id)).map(locationSnapshot);
       if (
         !before ||
@@ -443,8 +451,7 @@ export class GuestMergeService extends ScopedRepository {
         tags: row.tags,
         visits: row.visits,
         no_shows: row.noShows,
-        // A legacy snapshot (no counter): leave it as it is, as that merge did (see LocationSnapshot).
-        ...(row.lateCancellations !== undefined ? { late_cancellations: row.lateCancellations } : {}),
+        late_cancellations: row.lateCancellations ?? 0,
         version: eb('version', '+', 1),
       }))
       .where('organisation_id', '=', organisationId)
@@ -484,9 +491,14 @@ function locationSnapshot(row: LocationDataRecord): LocationSnapshot {
   };
 }
 
+/** A merge audited by code without the late-cancellation counter (main before ZC item 1). */
+function isLegacy(before: MergeBefore, after: MergeAfter): boolean {
+  return [...before.targetLocations, ...before.sourceLocations, ...after.targetLocations].some(
+    (row) => row.lateCancellations === undefined,
+  );
+}
+
 function sameLocations(current: LocationSnapshot[], recorded: LocationSnapshot[]): boolean {
-  // A row recorded without the late-cancellation counter (a legacy snapshot) does not compare it.
-  const legacy = new Set(recorded.filter((r) => r.lateCancellations === undefined).map((r) => r.locationId));
   // Field by field: the audit's jsonb does not keep the key order.
   const key = (rows: LocationSnapshot[]) =>
     JSON.stringify(
@@ -498,7 +510,7 @@ function sameLocations(current: LocationSnapshot[], recorded: LocationSnapshot[]
           [...r.tags].sort(),
           r.visits,
           r.noShows,
-          legacy.has(r.locationId) ? null : (r.lateCancellations ?? null),
+          r.lateCancellations ?? 0,
         ]),
     );
   return key(current) === key(recorded);

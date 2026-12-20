@@ -358,9 +358,9 @@ describe('merge and undo (acceptances 1 and 4)', () => {
     expect(errorOf(again).code).toBe('MERGE_ALREADY_UNDONE');
   });
 
-  it('undoes a merge recorded without the late-cancellation counter (a legacy audit) and leaves the counters as they are', async () => {
-    // ZC item 1 (Codex): main's merge audit has no lateCancellations, and main's merge never changed the
-    // counter. Such an undo must not refuse with MERGE_CHANGED_SINCE, nor reset the counters to 0.
+  it('refuses to undo a merge recorded without the late-cancellation counter (a legacy audit): 409 MERGE_UNDO_LEGACY', async () => {
+    // ZC item 1 (Codex): main's merge audit has no lateCancellations. A late cancellation after such a
+    // merge cannot be given back to the right guest, so the undo is refused and nothing changes.
     const target = await create({ name: 'Lot Legacy', email: nextEmail('lot') });
     const source = await create({ name: 'L. Legacy', phone: '0612345622' });
     await seedLocationData(target.id, org.locationId, { notes: 'Eigen zaak', visits: 3, lateCancellations: 2 });
@@ -399,13 +399,15 @@ describe('merge and undo (acceptances 1 and 4)', () => {
       { reason: 'Twee mensen' },
       { headers: idempotency() },
     );
-    expect(undo.status, JSON.stringify(undo.body)).toBe(200);
-    const restored = UndoMergeResult.parse(undo.body);
-    const targetData = new Map(restored.guest.locations.map((l) => [l.locationId, l]));
-    expect(targetData.get(org.locationId)).toMatchObject({ visits: 3, lateCancellations: 2, notes: 'Eigen zaak' });
-    expect(targetData.has(secondLocation)).toBe(false);
-    const sourceData = new Map(restored.restored.locations.map((l) => [l.locationId, l]));
-    expect(sourceData.get(secondLocation)).toMatchObject({ visits: 1, lateCancellations: 3, notes: 'Andere zaak' });
+    expect(undo.status, JSON.stringify(undo.body)).toBe(409);
+    expect(errorOf(undo).code).toBe('MERGE_UNDO_LEGACY');
+    // Nothing was restored: both profiles and the counters are as the merge left them.
+    expect(await fetchGuest(source.id)).toMatchObject({ status: 'merged', mergedIntoId: target.id });
+    const survivor = new Map((await fetchGuest(target.id)).locations.map((l) => [l.locationId, l]));
+    expect(survivor.get(org.locationId)).toMatchObject({ lateCancellations: 2 });
+    expect(survivor.get(secondLocation)).toMatchObject({ lateCancellations: 3 });
+    const { rows: still } = await owner.query('SELECT undone_at FROM guest_merge WHERE id = $1', [merged.mergeId]);
+    expect(still[0]!.undone_at).toBeNull();
   });
 
   it('an undo is refused once the surviving profile changed after the merge', async () => {

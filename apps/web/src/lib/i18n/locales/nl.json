@@ -48,7 +48,8 @@
     "TRIAL_READ_ONLY": "Je proefperiode is voorbij: je kunt alles bekijken en je gegevens downloaden, maar niets wijzigen. Neem contact op met Guestit om klant te worden.",
     "ROLE_NOT_GRANTABLE": "Je kunt alleen een functie geven waarvan je de rechten zelf hebt.",
     "PERMISSION_NOT_GRANTABLE": "Je kunt alleen een recht geven of afnemen dat je zelf hebt.",
-    "OWN_PERMISSIONS": "Je kunt je eigen functie of rechten niet wijzigen."
+    "OWN_PERMISSIONS": "Je kunt je eigen functie of rechten niet wijzigen.",
+    "MERGE_UNDO_LEGACY": "Deze samenvoeging is van vóór de update en kan niet automatisch worden teruggedraaid."
   },
   "passwordPolicy": {
     "too_short": "Minstens 12 tekens.",
