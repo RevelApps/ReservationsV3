@@ -602,7 +602,18 @@ accepted by the lead, 2026-12-20).**
   (`dry_run_stale`). The location check uses exactly those recorded files at
   their recorded versions, so a cancelled file of the batch blocks nothing.
   An interrupted commit whose dry run predates the record can only be rolled
-  back.
+  back. After the Codex review of `68096c27`: no file of a batch is remapped
+  while a file of that batch is queued or committing (409
+  `IMPORT_BATCH_COMMITTING`); the commit worker holds the files its dry run
+  read (its own job FOR UPDATE, the others FOR SHARE, in id order — the order
+  a remap takes its batch FOR UPDATE) through the transaction that checks
+  their versions and writes the batch; a commit with nothing left to write
+  completes without the check. The job's progress says whether an
+  interrupted commit can be resumed (`resumable`); when it cannot (stale, a
+  dry run from before the record, or a bookings column of another location)
+  the import screen offers no Resume, explains why and makes Roll back the
+  action. The record stays internal: the API parses the preview, so neither
+  the versions nor the files it names are sent.
 - *D2, a review yes with an unreadable date* is dated by the import with the
   cause `consent_date_unreadable`, as a marketing yes is. The unreadable date
   keeps its notice `ignored_value`, so it is also counted without a yes.
