@@ -104,6 +104,7 @@ async function seeded(
 }
 
 describe('finding 3: a rolled-back SMS yes on an archived profile', () => {
+  // DB-heavy integration test; under CI load up to ~16 s
   it('no longer counts against an earlier opt-out of its number once the profile is archived', async () => {
     const r = await restaurant(app, 'codex2-3-rollback');
     const number = '+31612345002';
@@ -160,7 +161,7 @@ describe('finding 3: a rolled-back SMS yes on an archived profile', () => {
       consentOptOuts(trx, r.scope.organisationId, { emails: [], phones: [number] }),
     );
     expect(optOuts.phones.has(number)).toBe(true);
-  });
+  }, 30_000);
 });
 
 // The lead, 2026-12-20 (DR-194 (j)): a rolled-back import neutralises its own grant. Its yes and its own
@@ -188,6 +189,7 @@ describe('finding 3: a re-import after a rollback', () => {
     clock.advance(3_600_000);
   };
 
+  // DB-heavy integration test; under CI load up to ~16 s
   it('gives the same consent as the first import', async () => {
     const r = await restaurant(app, 'codex2-3-reimport');
     try {
@@ -199,8 +201,9 @@ describe('finding 3: a re-import after a rollback', () => {
     } finally {
       clock.advance(-7_200_000);
     }
-  });
+  }, 30_000);
 
+  // DB-heavy integration test; under CI load up to ~16 s
   it('an opt-out of the guest between the rollback and the re-import wins', async () => {
     const r = await restaurant(app, 'codex2-3-reimport-optout');
     try {
@@ -218,7 +221,7 @@ describe('finding 3: a re-import after a rollback', () => {
     } finally {
       clock.advance(-7_200_000);
     }
-  });
+  }, 30_000);
 });
 
 const quiet = { info: () => undefined, warn: () => undefined, error: () => undefined } as unknown as Logger;
@@ -265,6 +268,7 @@ async function decide(r: Restaurant, guestId: string, channel: 'email' | 'sms', 
 }
 
 describe('finding 1: an e-mail opt-out on another profile, on the campaign side', () => {
+  // DB-heavy integration test; under CI load up to ~16 s
   it('a new profile with an opted-out address is unsubscribed in the count, the snapshot and the batch (soft opt-in on)', async () => {
     const r = await restaurant(app, 'codex2-1-campaign');
     const org = r.scope.organisationId;
@@ -341,7 +345,7 @@ describe('finding 1: an e-mail opt-out on another profile, on the campaign side'
       [scheduled, sending].sort().map((id) => ({ campaign_id: id, status: 'skipped', skip_reason: 'unsubscribed' })),
     );
     expect(planned).toEqual([]);
-  });
+  }, 30_000);
 });
 
 describe('finding 2: a changed contact withdraws the consent of its channel', () => {
@@ -359,6 +363,7 @@ describe('finding 2: a changed contact withdraws the consent of its channel', ()
     expect(res.status, JSON.stringify(res.body)).toBe(200);
   };
 
+  // DB-heavy integration test; under CI load up to ~16 s
   it('an imported SMS yes for number A does not follow the guest to number B; an e-mail yes not to a new address', async () => {
     const r = await restaurant(app, 'codex2-2-contact');
     await imported(
@@ -398,8 +403,9 @@ describe('finding 2: a changed contact withdraws the consent of its channel', ()
       { kind: 'marketing_sms', granted: false, source: 'contact_changed' },
       { kind: 'marketing', granted: false, source: 'contact_changed' },
     ]);
-  });
+  }, 30_000);
 
+  // DB-heavy integration test; under CI load up to ~16 s
   it('a marketing yes from any other source does not follow a changed phone either (SMS)', async () => {
     const r = await restaurant(app, 'codex2-2-any-source');
     const kim = await seeded(
@@ -422,5 +428,5 @@ describe('finding 2: a changed contact withdraws the consent of its channel', ()
     await put(r, kim, { email: 'KIM@example.test', phone: '+31612345003' });
     expect((await owner.query(`SELECT 1 FROM consent_event WHERE guest_id = $1`, [kim])).rowCount).toBe(before);
     expect(await decide(r, kim, 'email')).toMatchObject({ send: true });
-  });
+  }, 30_000);
 });
