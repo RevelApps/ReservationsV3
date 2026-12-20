@@ -13,7 +13,7 @@ import {
   type PublicHoldRequest,
   PublicGiftCardCheck,
   PublicGiftCardOrder,
-  PublicLocation,
+  PublicLocationResponse,
   PublicShop,
   PublicUnsubscribe,
   PublicVoucher,
@@ -40,7 +40,7 @@ export interface Write {
 }
 
 export const publicApi = {
-  location: (slug: string) => apiRequest('GET', book(slug), { schema: PublicLocation, anonymous: true }),
+  location: (slug: string) => apiRequest('GET', book(slug), { schema: PublicLocationResponse, anonymous: true }),
   // FEAT-020: `type` is the reservation type the guest chose; its days, times and zones then apply.
   month: (slug: string, month: string, pax: number, type?: string | null) =>
     apiRequest('GET', book(slug, `/availability/month?month=${month}&pax=${pax}${type ? `&type=${type}` : ''}`), {

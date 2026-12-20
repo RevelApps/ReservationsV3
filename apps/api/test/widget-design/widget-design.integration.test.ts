@@ -42,9 +42,9 @@ const save = (version: number, design: WidgetDesign, client = r.admin) =>
   client.send('put', r.path('/widget-design/draft'), { version, design }, { headers: idempotency() });
 const act = (action: 'publish' | 'restore', version: number, client = r.admin) =>
   client.send('post', r.path(`/widget-design/${action}`), { version }, { headers: idempotency() });
-const page = async () => {
+const page = async (slug = SLUG) => {
   const res = await request(app.getHttpServer())
-    .get(`/public/book/${SLUG}`)
+    .get(`/public/book/${slug}`)
     .set('X-Forwarded-For', `198.51.100.${(ips += 1)}`);
   expect(res.status, JSON.stringify(res.body)).toBe(200);
   return PublicLocation.parse(res.body);
@@ -248,41 +248,60 @@ describe('the widget design (FEAT-021)', () => {
   });
 
   it('reads a stored design with fields of a later release, at any depth, back intact (ZC tolerant read)', async () => {
-    const before = await load();
-    const shown = await page();
-    // The published design has the Lunch package of the test above; give both
-    // stored rows fields this release does not know, at several depths.
-    expect(Object.keys(before.published.packages.items).length).toBeGreaterThan(0);
-    const later = (design: WidgetDesign) => ({
-      ...design,
-      later: { anything: 1 },
-      logo: { ...design.logo, shadow: true },
+    // Its own location and data, so it depends on no other test.
+    const own = await restaurant(app, 'wd-tr');
+    const send = (method: 'get' | 'put' | 'post', path: string, body?: object) =>
+      method === 'get'
+        ? own.admin.send('get', own.path(path))
+        : own.admin.send(method, own.path(path), body ?? {}, { headers: idempotency() });
+    const start = state(await send('get', '/widget-design'));
+    const design: WidgetDesign = {
+      ...start.draft,
+      layout: 'cards',
+      font: 'modern_serif',
+      palette: { ...start.draft.palette, button: '#1E3A5F', page: '#FAF7F2' },
+      texts: { nl: { title: 'Reserveer bij ons' } },
       packages: {
-        ...design.packages,
+        columns: 2,
+        photo: 'none',
+        items: {
+          '0190a000-0000-7000-8000-0000000007a1': { description: { nl: 'Drie gangen' }, priceCents: 3950, photo: null },
+        },
+      },
+      email: { ...start.draft.email, heading: { nl: 'Tot snel!' } },
+    };
+    const saved = state(await send('put', '/widget-design/draft', { version: start.version, design }));
+    const published = state(await send('post', '/widget-design/publish', { version: saved.version }));
+    expect(published.published).toEqual(design);
+    const shown = await page('pub-wd-tr');
+    expect(shown.design.layout).toBe('cards');
+
+    // Both stored rows get fields this release does not know, at several depths.
+    const later = (stored: WidgetDesign) => ({
+      ...stored,
+      later: { anything: 1 },
+      logo: { ...stored.logo, shadow: true },
+      packages: {
+        ...stored.packages,
         items: Object.fromEntries(
-          Object.entries(design.packages.items).map(([id, item]) => [id, { ...item, priceBasis: 'per_person' }]),
+          Object.entries(stored.packages.items).map(([id, item]) => [id, { ...item, deposit: 1000 }]),
         ),
       },
-      texts: { ...design.texts, nl: { ...design.texts.nl, title: 'Reserveer', subtitle: 'Welkom' } },
-      email: { ...design.email, promotion: { ...design.email.promotion, colour: '#000000' } },
-    });
-    const expected = (design: WidgetDesign) => ({
-      ...design,
-      texts: { ...design.texts, nl: { ...design.texts.nl, title: 'Reserveer' } },
+      texts: { ...stored.texts, nl: { ...stored.texts.nl, subtitle: 'Welkom' } },
+      email: { ...stored.email, promotion: { ...stored.email.promotion, colour: '#000000' } },
     });
     for (const status of ['draft', 'published'] as const) {
       const updated = await owner.query(
         'UPDATE widget_design SET design = $1::jsonb WHERE location_id = $2 AND status = $3',
-        [JSON.stringify(later(before[status])), r.scope.locationId, status],
+        [JSON.stringify(later(design)), own.scope.locationId, status],
       );
       expect(updated.rowCount).toBe(1);
     }
-    const after = await load();
+    const after = state(await send('get', '/widget-design'));
     // Not the starting design: every known value is kept, only the unknown fields are left out.
-    expect(after.draft).toEqual(expected(before.draft));
-    expect(after.published).toEqual(expected(before.published));
-    expect(after.published.layout).not.toBe('compact');
-    expect((await page()).design).toEqual(expected(shown.design));
+    expect(after.draft).toEqual(design);
+    expect(after.published).toEqual(design);
+    expect((await page('pub-wd-tr')).design).toEqual(shown.design);
   });
 
   it('needs an Idempotency-Key on every change', async () => {

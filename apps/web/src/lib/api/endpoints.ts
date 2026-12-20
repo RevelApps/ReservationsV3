@@ -58,7 +58,7 @@ import {
   type UpdateMenuRequest,
   WidgetAssetUploadResult,
   WidgetEmbed,
-  WidgetDesignState,
+  WidgetDesignStateResponse,
   ActivityPage,
   ActivityPeople,
   type ActivityQuery,
@@ -640,13 +640,13 @@ export const api = {
   updateLocationSettings: (scope: Scope, body: UpdateLocationSettingsRequest) =>
     apiRequest('PUT', at(scope, '/settings'), { body, schema: LocationSettings }),
   // FEAT-021: the widget editor's draft, Publish and Restore.
-  widgetDesign: (scope: Scope) => apiRequest('GET', at(scope, '/widget-design'), { schema: WidgetDesignState }),
+  widgetDesign: (scope: Scope) => apiRequest('GET', at(scope, '/widget-design'), { schema: WidgetDesignStateResponse }),
   saveWidgetDraft: (scope: Scope, body: SaveWidgetDraftRequest, keepalive = false) =>
-    apiRequest('PUT', at(scope, '/widget-design/draft'), { body, schema: WidgetDesignState, keepalive }),
+    apiRequest('PUT', at(scope, '/widget-design/draft'), { body, schema: WidgetDesignStateResponse, keepalive }),
   publishWidgetDesign: (scope: Scope, version: number) =>
-    apiRequest('POST', at(scope, '/widget-design/publish'), { body: { version }, schema: WidgetDesignState }),
+    apiRequest('POST', at(scope, '/widget-design/publish'), { body: { version }, schema: WidgetDesignStateResponse }),
   restoreWidgetDesign: (scope: Scope, version: number) =>
-    apiRequest('POST', at(scope, '/widget-design/restore'), { body: { version }, schema: WidgetDesignState }),
+    apiRequest('POST', at(scope, '/widget-design/restore'), { body: { version }, schema: WidgetDesignStateResponse }),
   // FEAT-021 part (b): widget images and the allowed-domain list.
   widgetAssets: (scope: Scope) => apiRequest('GET', at(scope, '/widget-assets'), { schema: WidgetAssetList }),
   uploadWidgetAsset: (scope: Scope, file: Blob) =>
