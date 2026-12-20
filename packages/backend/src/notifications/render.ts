@@ -1,4 +1,8 @@
-import type { NotificationLocale, NotificationTemplateKey } from '@guestit/contracts';
+import {
+  type NotificationLocale,
+  type NotificationTemplateKey,
+  REQUIRED_BODY_PLACEHOLDERS,
+} from '@guestit/contracts';
 import de from './locales/de.json';
 import en from './locales/en.json';
 import fr from './locales/fr.json';
@@ -77,6 +81,8 @@ const OPTIONAL_LINES = ['type', 'experience'] as const;
  * Block B29 (DR-78 b): a line that holds `{type}` is left out when the
  * reservation has no type, so "Booked for:" never stands there empty. Block
  * B32 (FEAT-007 P14): the same for `{experience}` without an agreement.
+ * ZC item 6 (Codex): such a line never takes the manage link with it; the
+ * link stays on a line of its own.
  */
 function withoutEmptyLines(text: string, values: MessageValues): string {
   const empty = OPTIONAL_LINES.filter((name) => !values[name]);
@@ -84,8 +90,24 @@ function withoutEmptyLines(text: string, values: MessageValues): string {
   return text
     .replace(/\r\n/g, '\n')
     .split('\n')
-    .filter((line) => !empty.some((name) => line.includes(`{${name}}`)))
+    .flatMap((line) => {
+      if (!empty.some((name) => line.includes(`{${name}}`))) return [line];
+      return line.includes('{link}') ? ['{link}'] : [];
+    })
     .join('\n');
+}
+
+/**
+ * ZC item 6 (Codex): a message that is acted on only through a placeholder
+ * (the time proposal's `{link}`) always carries it, also when a stored text
+ * lacks it: then it is added as a paragraph of its own.
+ */
+function withRequired(body: string, values: MessageValues, key: NotificationTemplateKey | undefined): string {
+  const missing = (key ? (REQUIRED_BODY_PLACEHOLDERS[key] ?? []) : []).filter(
+    (name) => values[name] && !body.includes(`{${name}}`),
+  );
+  if (missing.length === 0) return body;
+  return `${body.trimEnd()}\n\n${missing.map((name) => `{${name}}`).join('\n')}`;
 }
 
 /**
@@ -180,8 +202,10 @@ export function renderMessage(
   given: MessageText,
   values: MessageValues & { restaurant: string },
   extra?: EmailLayout,
+  /** The message, for the placeholders it must carry (ZC item 6: the proposal's link). */
+  key?: NotificationTemplateKey,
 ): RenderedMessage {
-  const template = { subject: given.subject, body: withoutEmptyLines(given.body, values) };
+  const template = { subject: given.subject, body: withRequired(withoutEmptyLines(given.body, values), values, key) };
   const look = extra?.look ?? STANDARD;
   const shown = { ...values, __accent: look.accent };
   const layout = LOCALES[locale].layout;

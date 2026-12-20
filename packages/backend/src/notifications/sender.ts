@@ -227,7 +227,7 @@ export class NotificationSender {
       imageUrl: (assetId) => publicImageUrl(this.options.publicBaseUrl, published.slug, assetId),
       manageLink: link,
     });
-    const rendered = renderMessage(locale, text, values, layout);
+    const rendered = renderMessage(locale, text, values, layout, template);
     const message: MailMessage = {
       to: prepared.to,
       subject: rendered.subject,
