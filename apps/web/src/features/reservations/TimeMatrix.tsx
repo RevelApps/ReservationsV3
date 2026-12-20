@@ -362,7 +362,7 @@ export function TimeMatrix(props: Props) {
           <span className="pax">{r.partySize}</span>
           <span className="nm">{first ? name : `↔ ${name}`}</span>
           {first && !short && r.offerName ? <span className="bar-arr">{r.offerName.split('·')[0]!.trim()}</span> : null}
-          {first && !short ? <ProposalBadge proposal={r.proposal} /> : null}
+          {first && w >= (vertical ? 120 : 170) ? <ProposalBadge proposal={r.proposal} /> : null}
           {vertical ? <span className="mxv-ic">{icons}</span> : icons}
           {r.assignment?.locked ? <Icon name="lock" /> : null}
           {movable ? <span className="mx-grip" data-grip="1" aria-hidden="true" /> : null}
