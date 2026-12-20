@@ -182,9 +182,9 @@ const EXISTED: readonly GuestAction[] = ['existing', 'update', 'merge'];
  * that existed records none (`consent_not_recorded`); a new profile records
  * none from a row without its own contact (`consent_other_contact`), and dates
  * it by the import when the file's date could not be read
- * (`consent_date_unreadable`). An undated yes for a contact that has opted out
- * on another profile is not recorded either (`consent_opted_out`, review
- * 2026-12-19). Each cause once per row. A row waiting for a decision gets its
+ * (`consent_date_unreadable`). A yes for a contact that has opted out on
+ * another profile, not dated after that no, is not recorded either
+ * (`consent_opted_out`, review 2026-12-19; DR-194 (h)). Each cause once per row. A row waiting for a decision gets its
  * causes when the decision plans it again.
  */
 export function consentCauses(guestAction: GuestAction, values: RowValues, facts: RecordFacts): ExceptionCause[] {

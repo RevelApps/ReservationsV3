@@ -244,7 +244,8 @@ export async function dryRunImport(
       },
       { dietary: options.dietary, instantOf: (value) => importedInstant(value, job.timezone, now).getTime() },
     );
-    // Review 2026-12-19: an undated yes never overrides an opt-out of its email or number on another profile.
+    // Review 2026-12-19, DR-194 (h): a yes never overrides an opt-out of its email or number on another profile,
+    // unless the file dates it after that no.
     const optOuts = await consentOptOuts(
       trx,
       scope.organisationId,

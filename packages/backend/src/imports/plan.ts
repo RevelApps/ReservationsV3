@@ -78,9 +78,9 @@ export interface RecordFacts {
   /** DR-189: as ownEmail, the phone its group's new profile ends up with (groupPhones), for marketing SMS. */
   ownPhone?: boolean;
   /**
-   * Review 2026-12-19: the row's yes is undated (consentInstant) and its email
-   * has opted out of marketing on another profile (consentOptOuts): the yes is
-   * not recorded. Absent in facts of dry runs made before; the commit checks it.
+   * Review 2026-12-19, DR-194 (h): the row's yes is not dated after an opt-out
+   * of its email from marketing on another profile (consentOptOuts,
+   * optOutBars): the yes is not recorded. Absent in facts of dry runs made before; the commit checks it.
    */
   emailOptedOut?: boolean;
   /** As emailOptedOut, for the marketing-SMS yes and the row's phone. */
