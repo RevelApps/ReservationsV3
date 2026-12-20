@@ -1972,6 +1972,7 @@
         "minutes": "Reactietijd"
       },
       "unknown": "Dit veld bestaat niet in dit bericht: {fields}",
+      "missing": "De tekst moet dit veld houden: {fields}",
       "preview": "Voorbeeld",
       "sample": {
         "name": "Jan Jansen",

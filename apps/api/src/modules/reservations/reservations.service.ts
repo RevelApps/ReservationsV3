@@ -1627,6 +1627,11 @@ export class ReservationsService extends ScopedRepository {
           durationMinutes: current.durationMinutes,
           channel: current.channel,
           zoneId: current.zoneId,
+          // A move keeps the stored table requirement (block B19) and meets the type's day and time rules
+          // (FEAT-020); the zone stays, so its zone rule is not applied again (as requestFor).
+          requiredAttributes: current.requiredAttributes,
+          reservationTypeId: current.reservationTypeId,
+          typeRules: { days: true, zones: false },
         },
         { reservationId: id },
       );
@@ -1736,6 +1741,15 @@ export class ReservationsService extends ScopedRepository {
           durationMinutes: current.durationMinutes,
           channel: current.channel,
           ...seat,
+          // ZC item 6: accepting moves the arrival, so the stored table requirement (block B19) and the
+          // type's day and time rules (FEAT-020) apply as for any move; the zone stays.
+          ...(moveTo
+            ? {
+                requiredAttributes: current.requiredAttributes,
+                reservationTypeId: current.reservationTypeId,
+                typeRules: { days: true, zones: false },
+              }
+            : {}),
         },
         { reservationId: id, overrides: choice.override?.codes },
       );

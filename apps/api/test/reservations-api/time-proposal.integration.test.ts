@@ -1,5 +1,5 @@
 import type { INestApplication } from '@nestjs/common';
-import { ErrorEnvelope, ManageView, PublicReservationResult, Reservation } from '@guestit/contracts';
+import { ErrorEnvelope, ManageView, PublicReservationResult, Reservation, ReservationType } from '@guestit/contracts';
 import { Client } from 'pg';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -327,4 +327,68 @@ describe('a time proposed for a request (ZC item 6)', () => {
       proposal: { time: '20:00' },
     });
   }, 30_000);
+
+  it('the proposal text keeps its {link}: the guest accepts only on the manage page (422 missing_placeholder)', async () => {
+    const save = (body: string) =>
+      r.admin.send(
+        'put',
+        r.path('/notification-templates/time_proposal/nl'),
+        { subject: 'Ander tijdstip bij {restaurant}', body, version: 0 },
+        { headers: idempotency() },
+      );
+    const without = await save('Beste {name}, kan het op {date} om {time}? Bel ons even.');
+    expect(without.status, JSON.stringify(without.body)).toBe(422);
+    expect(err(without).details).toEqual([{ field: 'body', code: 'missing_placeholder' }]);
+    const withLink = await save('Beste {name}, kan het op {date} om {time}? Bevestig via {link}');
+    expect(withLink.status, JSON.stringify(withLink.body)).toBe(200);
+  });
+
+  // Last: it gives the location a reservation type.
+  it('the reservation type’s arrival window holds when proposing and again when accepting (422 type-time)', async () => {
+    const days = (until: string) => [1, 2, 3, 4, 5, 6, 7].map((weekday) => ({ weekday, from: null, until }));
+    const created = await r.admin.send(
+      'post',
+      r.path('/reservation-types'),
+      { name: 'Vroeg diner', colour: '#a8761f', active: true, availability: { zoneIds: [], days: days('19:30') } },
+      { headers: idempotency() },
+    );
+    expect(created.status, JSON.stringify(created.body)).toBe(201);
+    const type = ReservationType.parse(created.body);
+    const asked = await ask('type-voorstel@test.nl', '2026-09-30');
+    const token = tokenOf(asked.manageUrl);
+    await owner.query('UPDATE reservation SET reservation_type_id = $2 WHERE id = $1', [asked.id, type.id]);
+
+    const late = await propose(asked.id, {
+      date: '2026-09-30',
+      time: '20:00',
+      version: (await staffGet(asked.id)).version,
+    });
+    expect(late.status, JSON.stringify(late.body)).toBe(422);
+    expect(err(late).details).toEqual([{ field: 'time', code: 'type-time' }]);
+
+    const inside = await propose(asked.id, {
+      date: '2026-09-30',
+      time: '19:30',
+      version: (await staffGet(asked.id)).version,
+    });
+    expect(inside.status, JSON.stringify(inside.body)).toBe(200);
+    // The window narrows before the guest accepts: nothing was held, so the acceptance checks it again.
+    const narrowed = await r.admin.send(
+      'put',
+      r.path(`/reservation-types/${type.id}`),
+      {
+        name: type.name,
+        colour: type.colour,
+        active: true,
+        version: type.version,
+        availability: { zoneIds: [], days: days('19:00') },
+      },
+      { headers: idempotency() },
+    );
+    expect(narrowed.status, JSON.stringify(narrowed.body)).toBe(200);
+    const accepted = await accept(token, { date: '2026-09-30', time: '19:30' });
+    expect(accepted.status, JSON.stringify(accepted.body)).toBe(422);
+    expect(err(accepted).details).toEqual([{ field: 'time', code: 'type-time' }]);
+    expect(await staffGet(asked.id)).toMatchObject({ bookingStatus: 'request', time: '19:00' });
+  });
 });

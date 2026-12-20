@@ -1972,6 +1972,7 @@
         "minutes": "Délai de réponse"
       },
       "unknown": "Ce champ n'existe pas dans ce message : {fields}",
+      "missing": "Le texte doit garder ce champ : {fields}",
       "preview": "Aperçu",
       "sample": {
         "name": "Jean Dupont",

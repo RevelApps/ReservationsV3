@@ -3533,7 +3533,10 @@ function registerNotifications(registry: OpenAPIRegistry): void {
     400: err('Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED)'),
     403: err('FORBIDDEN or CSRF_INVALID'),
     409: err('STALE_VERSION, IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS'),
-    422: err('VALIDATION_FAILED (unknown_placeholder: a placeholder the message does not offer)'),
+    422: err(
+      'VALIDATION_FAILED (unknown_placeholder: a placeholder the message does not offer; missing_placeholder: ' +
+        'the time proposal without {link})',
+    ),
   };
   for (const [prefix, level, idPart] of [
     ['/orgs/{orgId}', ['OrgId'], 'Organisation'],

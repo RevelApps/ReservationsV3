@@ -8,6 +8,7 @@ import {
   type NotificationStatus,
   type NotificationTemplate,
   type NotificationTemplateKey,
+  missingPlaceholders,
   unknownPlaceholders,
   type UpdateNotificationTemplateRequest,
 } from '@guestit/contracts';
@@ -60,6 +61,8 @@ export class NotificationAdminService extends ScopedRepository {
         code: 'unknown_placeholder',
       })),
       ...unknownPlaceholders(key, body.body, 'body').map(() => ({ field: 'body', code: 'unknown_placeholder' })),
+      // ZC item 6: the time proposal is accepted through its link only, so its text keeps {link}.
+      ...missingPlaceholders(key, body.body).map(() => ({ field: 'body', code: 'missing_placeholder' })),
     ];
     if (problems.length > 0) throw ApiError.validation(problems.slice(0, 2));
     const locationId = scope.locationId ?? null;

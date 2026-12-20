@@ -65,6 +65,20 @@ export const TEMPLATE_PLACEHOLDERS: Record<NotificationTemplateKey, readonly Not
   time_proposal: [...BASE, 'link', 'type'],
 };
 
+/**
+ * ZC item 6: the placeholders a message's body must keep. The time proposal is
+ * accepted only on the manage page and the e-mail has no button for it (decision
+ * of the product owner), so its text always carries `{link}`.
+ */
+export const REQUIRED_BODY_PLACEHOLDERS: Partial<Record<NotificationTemplateKey, readonly NotificationPlaceholder[]>> = {
+  time_proposal: ['link'],
+};
+
+/** The placeholders a body must keep and does not (empty = valid). */
+export function missingPlaceholders(key: NotificationTemplateKey, body: string): string[] {
+  return (REQUIRED_BODY_PLACEHOLDERS[key] ?? []).filter((name) => !body.includes(`{${name}}`));
+}
+
 /** The placeholders in a text that the message does not offer (empty = valid). */
 export function unknownPlaceholders(key: NotificationTemplateKey, text: string, part: 'subject' | 'body'): string[] {
   const allowed = new Set<string>(TEMPLATE_PLACEHOLDERS[key]);

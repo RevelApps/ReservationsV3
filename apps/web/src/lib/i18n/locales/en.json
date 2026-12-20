@@ -1972,6 +1972,7 @@
         "minutes": "Answer time"
       },
       "unknown": "This field does not exist in this message: {fields}",
+      "missing": "The text must keep this field: {fields}",
       "preview": "Preview",
       "sample": {
         "name": "Jane Doe",

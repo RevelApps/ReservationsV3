@@ -1972,6 +1972,7 @@
         "minutes": "Reaktionszeit"
       },
       "unknown": "Dieses Feld gibt es in dieser Nachricht nicht: {fields}",
+      "missing": "Der Text muss dieses Feld behalten: {fields}",
       "preview": "Vorschau",
       "sample": {
         "name": "Max Mustermann",
