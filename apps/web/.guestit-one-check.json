@@ -19,7 +19,7 @@
     },
     {
       "path": "^src/ui/PublicWordmark\\.tsx$|^src/styles/brand\\.css$",
-      "reason": "the booking pages' lettering stays until Alex decides on a 'powered by' mark (BOOK-A)"
+      "reason": "the booking pages' lettering stays until the product owner decides on a 'powered by' mark (BOOK-A)"
     },
     {
       "path": "^src/features/(settings|public-booking)/",
