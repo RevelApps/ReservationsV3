@@ -1,3 +1,5 @@
+import { validateProposal } from './mapping.ts';
+import { HELD_VALUE } from './normalise.ts';
 import { describe, expect, it } from 'vitest';
 import { TARGET_FIELDS } from '@guestit/contracts';
 import { simulatedImportAi } from './ai.ts';
@@ -489,5 +491,41 @@ describe('a bookings column of another location (Codex review of e960dd01, point
     );
     expect(alone.choices[0]!.targetField).toBeNull();
     expect(alone.ambiguous).toBe(1);
+  });
+});
+
+// Codex review of 4f42c459, point 1 (DR-194): the AI never overrides a salutation or rating the built-in
+// aliases already read (Mx is none, never mr); such a value waits for the person. Invented data.
+describe('the AI does not override a built-in value alias', () => {
+  const names = ['Civility', 'Guest Status'];
+  const proposal = (valueMappings: { sourceColumn: string; sourceValue: string; targetValue: string }[]) =>
+    validateProposal(
+      {
+        mappings: [
+          { sourceColumn: 'Civility', targetField: 'guest.salutation', confidence: 0.95 },
+          { sourceColumn: 'Guest Status', targetField: 'guest.status', confidence: 0.95 },
+        ],
+        valueMappings: valueMappings.map((m) => ({ ...m, confidence: 0.95 })),
+      },
+      names,
+      names,
+    );
+
+  it('Mx -> mr is held; Mx -> none (the alias) stands', () => {
+    const flipped = proposal([{ sourceColumn: 'Civility', sourceValue: 'Mx', targetValue: 'mr' }]);
+    expect(flipped.ok && flipped.valueMappings).toEqual([
+      { sourceColumn: 'Civility', sourceValue: 'Mx', targetValue: HELD_VALUE },
+    ]);
+    const agreed = proposal([{ sourceColumn: 'Civility', sourceValue: 'Mx', targetValue: 'none' }]);
+    expect(agreed.ok && agreed.valueMappings).toEqual([
+      { sourceColumn: 'Civility', sourceValue: 'Mx', targetValue: 'none' },
+    ]);
+  });
+
+  it('a rating alias is not overridden either (Very good is very_good, not issue)', () => {
+    const flipped = proposal([{ sourceColumn: 'Guest Status', sourceValue: 'Very good', targetValue: 'issue' }]);
+    expect(flipped.ok && flipped.valueMappings).toEqual([
+      { sourceColumn: 'Guest Status', sourceValue: 'Very good', targetValue: HELD_VALUE },
+    ]);
   });
 });

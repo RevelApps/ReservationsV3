@@ -19,7 +19,7 @@ import {
   VALUE_TARGETS,
 } from '@guestit/contracts';
 import { cellReader } from './dictionary.ts';
-import { HELD_VALUE, normaliseField, valueMapsOf } from './normalise.ts';
+import { HELD_VALUE, KNOWN_VALUES, normaliseField, valueKey as aliasKey, valueMapsOf } from './normalise.ts';
 import type { SourceDocument } from './source.ts';
 
 /**
@@ -121,7 +121,13 @@ export function validateProposal(
     };
     entry.targets.add(mapping.targetValue);
     if (!valid) entry.held = true;
-    else if (allowed.includes(valueKey) && mapping.targetValue !== valueKey) entry.held = true;
+    else {
+      // Codex review of 4f42c459, point 1 (DR-194): a value the normaliser reads without the AI — a canonical
+      // value or a built-in alias (Mx is none) — is never overridden by the AI.
+      const known = KNOWN_VALUES[field as keyof typeof KNOWN_VALUES] as Readonly<Record<string, string>> | undefined;
+      const deterministic = allowed.includes(valueKey) ? valueKey : known?.[aliasKey(mapping.sourceValue)];
+      if (deterministic !== undefined && mapping.targetValue !== deterministic) entry.held = true;
+    }
     // Codex review of 8fe13c48: one sure proposal is enough when every proposal of the value agrees.
     if (mapping.confidence >= IMPORT_THRESHOLDS.medium) entry.sure = true;
     proposals.set(key, entry);
