@@ -653,6 +653,53 @@ describe('change and review request (FEAT-019 item 7; DR-148)', () => {
   }, 40_000);
 });
 
+describe('review request and review consent (DR-192)', () => {
+  it('a guest who withdrew consent to review requests gets none; without any event the switch decides', async () => {
+    const withdrawn = address();
+    const silent = address();
+    const first = await book({ date: '2026-09-24', time: '19:00', guest: { name: 'Geen Review', email: withdrawn } });
+    const second = await book({ date: '2026-09-24', time: '19:00', guest: { name: 'Wel Review', email: silent } });
+    await eventually(() => expect(mailsTo(withdrawn)).toHaveLength(1));
+    await eventually(() => expect(mailsTo(silent)).toHaveLength(1));
+    const guestOf = async (id: string) =>
+      (await owner.query<{ guest_id: string }>('SELECT guest_id FROM reservation WHERE id = $1', [id])).rows[0]!
+        .guest_id;
+    // An imported yes, later withdrawn: the latest event decides.
+    for (const [granted, at] of [
+      [true, '2025-01-01T10:00:00Z'],
+      [false, '2026-01-01T10:00:00Z'],
+    ] as const) {
+      await owner.query(
+        `INSERT INTO consent_event (organisation_id, guest_id, kind, granted, source, occurred_at)
+         VALUES ($1, $2, 'review_email', $3, 'import', $4)`,
+        [r.scope.organisationId, await guestOf(first.id), granted, at],
+      );
+    }
+    const visit = async (id: string, visitStatus: string) => {
+      const res = await send('post', r.path(`/reservations/${id}/visit`), { visitStatus });
+      expect(res.status, JSON.stringify(res.body)).toBe(200);
+    };
+    await putSettings({ reviewRequestEnabled: true, reviewLink: 'https://g.page/r/notify/review' });
+    setClock(new Date('2026-09-24T17:00:00.000Z'));
+    try {
+      for (const booked of [first, second]) await visit(booked.id, 'seated');
+      setClock(new Date('2026-09-24T19:00:00.000Z'));
+      for (const booked of [first, second]) await visit(booked.id, 'done');
+      setClock(new Date('2026-09-24T22:00:30.000Z'));
+      await worker.boss.send('notification.dispatch', { payload: {} });
+      await eventually(() => expect(mailsTo(silent)).toHaveLength(2));
+      await eventually(async () => {
+        const review = (await rowsOf(first.id)).filter((n) => n.template === 'review_request');
+        expect(review.map((n) => [n.status, n.skip_reason])).toEqual([['skipped', 'stale']]);
+      });
+      expect(mailsTo(withdrawn)).toHaveLength(1);
+    } finally {
+      setClock(START);
+      await putSettings({ reviewRequestEnabled: false });
+    }
+  }, 40_000);
+});
+
 describe('texts: built-in → HQ → location (DR-74 g)', () => {
   const put = (path: string, body: object) => send('put', path, body);
 
