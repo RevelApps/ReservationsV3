@@ -24,7 +24,8 @@ import { NotYet, useLocationAutosave } from './parts';
 import { useSettingsKey } from './queries';
 import type { TFunction } from 'i18next';
 
-const REMINDER_DAYS = [1, 2, 3, 7] as const;
+/** ZC item 4: 0 = always, only the hours window counts. */
+const REMINDER_DAYS = [0, 1, 2, 3, 7] as const;
 /** ZC item 4: the reminder's lead in hours (Zenchef: 4 hours before). */
 const REMINDER_HOURS: readonly number[] = [2, 4, 24, 48];
 
@@ -297,7 +298,7 @@ function MessageEditor({
                     disabled={readOnly || !settings.reminderEnabled}
                     onClick={() => void store(() => ({ reminderMinDays: n }))}
                   >
-                    {t('settings.emails.days', { count: n })}
+                    {n === 0 ? t('settings.emails.reminderDays.always') : t('settings.emails.days', { count: n })}
                   </button>
                 ))}
               </span>

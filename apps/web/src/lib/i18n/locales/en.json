@@ -819,7 +819,8 @@
       "planned": "Reminder: {count, plural, one {# hour} other {# hours}} ahead by e-mail.",
       "plannedSms": "Reminder: {count, plural, one {# hour} other {# hours}} ahead by e-mail and text message.",
       "off": "No reminder: reminders are off for this location.",
-      "none": "{count, plural, one {No reminder: booked # day ahead, the threshold is {min}.} other {No reminder: booked # days ahead, the threshold is {min}.}}"
+      "none": "{count, plural, one {No reminder: booked # day ahead, the threshold is {min}.} other {No reminder: booked # days ahead, the threshold is {min}.}}",
+      "noneWindow": "No reminder: booked after the reminder would have gone."
     }
   },
   "wait": {
@@ -1846,7 +1847,8 @@
       },
       "reminderDays": {
         "title": "Booked at least this far ahead",
-        "hint": "Only guests who book further ahead get a reminder. Booking today for tonight does not."
+        "hint": "Only guests who book further ahead get a reminder. Booking today for tonight does not, unless you choose Always.",
+        "always": "Always (hours window only)"
       },
       "days": "{count, plural, one {# day} other {# days}}",
       "other": "3. Cancellation and waitlist",

@@ -218,6 +218,25 @@ describe('messages to guests', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: '4 uur' })).toHaveAttribute('aria-pressed', 'true'));
   });
 
+  it('ZC item 4: "Always" (0 days) saves reminderMinDays 0, so only the hours window counts', async () => {
+    const api = setup({ [`PUT ${BASE}/settings`]: (body) => ok({ ...settings(), ...(body as object), version: 4 }) });
+    renderApp(`/l/${LOC_A}/settings/emails`);
+    fireEvent.click(await screen.findByRole('button', { name: /^Herinnering$/ }));
+    const group = await screen.findByRole('group', { name: 'Vanaf hoeveel dagen vooruit geboekt' });
+    fireEvent.click(within(group).getByRole('button', { name: 'Altijd (alleen het urenvenster)' }));
+    await waitFor(() => expect(api.count(`PUT ${BASE}/settings`)).toBe(1));
+    expect(api.calls.find((c) => c.key === `PUT ${BASE}/settings`)!.body).toMatchObject({
+      version: 3,
+      reminderMinDays: 0,
+    });
+    await waitFor(() =>
+      expect(within(group).getByRole('button', { name: 'Altijd (alleen het urenvenster)' })).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      ),
+    );
+  });
+
   it('shows own templates and the no-show e-mail as not available, never as working', async () => {
     setup();
     renderApp(`/l/${LOC_A}/settings/emails`);

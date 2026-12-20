@@ -1427,7 +1427,10 @@ export function ReservationEditor({ reservation, defaults, floor, onClose, onCre
                 })
               : !reminder.data.enabled
                 ? t('res.reminder.off')
-                : t('res.reminder.none', { count: reminder.data.daysAhead, min: reminder.data.minDays })}
+                : reminder.data.minDays === 0
+                  ? // ZC item 4: "always": only the hours window counts, so it was booked inside it.
+                    t('res.reminder.noneWindow')
+                  : t('res.reminder.none', { count: reminder.data.daysAhead, min: reminder.data.minDays })}
           </p>
         ) : null}
         <div className="fgrid2">

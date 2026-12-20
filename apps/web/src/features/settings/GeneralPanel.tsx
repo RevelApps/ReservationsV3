@@ -240,9 +240,11 @@ export function GeneralPanel({ readOnly }: { readOnly: boolean }) {
             <Choice
               label={t('settings.emails.reminderDays.title')}
               value={s.reminderMinDays}
-              options={[1, 2, 3, 7] as const}
+              options={[0, 1, 2, 3, 7] as const}
               disabled={readOnly || !s.reminderEnabled}
-              format={(n) => t('settings.emails.days', { count: n })}
+              format={(n) =>
+                n === 0 ? t('settings.emails.reminderDays.always') : t('settings.emails.days', { count: n })
+              }
               onChange={(v) => void loc.store(() => ({ reminderMinDays: v }))}
             />
           </Row>

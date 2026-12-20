@@ -819,7 +819,8 @@
       "planned": "Herinnering: {count, plural, one {# uur} other {# uur}} vooraf per e-mail.",
       "plannedSms": "Herinnering: {count, plural, one {# uur} other {# uur}} vooraf per e-mail en sms.",
       "off": "Geen herinnering: herinneringen staan uit voor deze locatie.",
-      "none": "{count, plural, one {Geen herinnering: # dag vooruit geboekt, de drempel is {min}.} other {Geen herinnering: # dagen vooruit geboekt, de drempel is {min}.}}"
+      "none": "{count, plural, one {Geen herinnering: # dag vooruit geboekt, de drempel is {min}.} other {Geen herinnering: # dagen vooruit geboekt, de drempel is {min}.}}",
+      "noneWindow": "Geen herinnering: geboekt toen de herinnering al had moeten gaan."
     }
   },
   "wait": {
@@ -1846,7 +1847,8 @@
       },
       "reminderDays": {
         "title": "Vanaf hoeveel dagen vooruit geboekt",
-        "hint": "Alleen wie verder vooruit boekt krijgt een herinnering. Wie vandaag voor vanavond boekt niet."
+        "hint": "Alleen wie verder vooruit boekt krijgt een herinnering. Wie vandaag voor vanavond boekt niet, tenzij je Altijd kiest.",
+        "always": "Altijd (alleen het urenvenster)"
       },
       "days": "{count, plural, one {# dag} other {# dagen}}",
       "other": "3. Annulering en wachtlijst",

@@ -307,7 +307,7 @@ export interface ReservationSettings {
   /** Messages to guests (block B22b; DR-74 d, e). */
   smsEnabled: boolean;
   reminderEnabled: boolean;
-  reminderMinDays: 1 | 2 | 3 | 7;
+  reminderMinDays: 0 | 1 | 2 | 3 | 7;
   /** ZC item 4: the reminder goes this many hours before arrival (default 24). */
   reminderHours: number;
   cancellationEmailEnabled: boolean;

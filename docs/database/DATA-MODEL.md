@@ -1207,7 +1207,7 @@ Since block B36 an SMS row is queued when a provider is configured
 sent the switch is checked again and the guest's SMS opt-out (a `sms` consent
 event) skips it with `opted_out`. The message switches live on
 `location_reservation_settings` (block B22b): `reminder_enabled`,
-`reminder_min_days` (1, 2, 3 or 7; default 2), `cancellation_email_enabled`,
+`reminder_min_days` (0, 1, 2, 3 or 7; default 2; 0 = always, only the `reminder_hours` window counts, ZC item 4), `cancellation_email_enabled`,
 `waitlist_offer_email_enabled`.
 
 ### Integration entities (ADR 0015; details unverified, register DR-02, DR-03)

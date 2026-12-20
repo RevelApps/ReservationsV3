@@ -98,9 +98,13 @@ const LocalFields = {
   widgetBookingExperiences: z.boolean(),
   /** Messages to guests (block B22b; DR-74 d, e). SMS is off for every new location (decision B18). */
   smsEnabled: z.boolean(),
-  /** The reminder: `reminderHours` before arrival, only for a booking made at least `reminderMinDays` ahead. */
+  /**
+   * The reminder: `reminderHours` before arrival, only for a booking made at least `reminderMinDays` ahead.
+   * ZC item 4: `reminderMinDays` 0 = always, only the hours window counts (a booking for tonight made
+   * before that window gets one too).
+   */
   reminderEnabled: z.boolean(),
-  reminderMinDays: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(7)]),
+  reminderMinDays: z.union([z.literal(0), z.literal(1), z.literal(2), z.literal(3), z.literal(7)]),
   /** ZC item 4: hours before arrival, 1 to 168 (default 24). Optional: left out of an update = unchanged. */
   reminderHours: z.int().min(1).max(168).optional(),
   cancellationEmailEnabled: z.boolean(),

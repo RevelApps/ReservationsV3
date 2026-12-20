@@ -819,7 +819,8 @@
       "planned": "Rappel : {count, plural, one {# heure} other {# heures}} avant par e-mail.",
       "plannedSms": "Rappel : {count, plural, one {# heure} other {# heures}} avant par e-mail et SMS.",
       "off": "Pas de rappel : les rappels sont désactivés pour ce site.",
-      "none": "{count, plural, one {Pas de rappel : réservé # jour à l’avance, le seuil est {min}.} other {Pas de rappel : réservé # jours à l’avance, le seuil est {min}.}}"
+      "none": "{count, plural, one {Pas de rappel : réservé # jour à l’avance, le seuil est {min}.} other {Pas de rappel : réservé # jours à l’avance, le seuil est {min}.}}",
+      "noneWindow": "Pas de rappel : réservé après le moment où le rappel aurait dû partir."
     }
   },
   "wait": {
@@ -1846,7 +1847,8 @@
       },
       "reminderDays": {
         "title": "Réservé à partir de combien de jours à l'avance",
-        "hint": "Seuls les clients qui réservent plus à l'avance reçoivent un rappel. Pas ceux qui réservent aujourd'hui pour ce soir."
+        "hint": "Seuls les clients qui réservent plus à l'avance reçoivent un rappel. Pas ceux qui réservent aujourd'hui pour ce soir, sauf si vous choisissez Toujours.",
+        "always": "Toujours (seulement la fenêtre en heures)"
       },
       "days": "{count, plural, one {# jour} other {# jours}}",
       "other": "3. Annulation et liste d'attente",

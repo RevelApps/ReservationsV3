@@ -100,6 +100,7 @@ async function messaging(trx: Transaction<DB>, locationId: string): Promise<Mess
 /**
  * The reminder's moment (DR-74 e): `leadMs` before arrival (24 hours unless the
  * location set its own, ZC item 4), only for a booking made N days ahead; else null.
+ * N = 0 (ZC item 4, "always"): only the hours window counts.
  */
 export function reminderDue(startAt: Date, bookedAt: Date, minDays: number, leadMs = REMINDER_LEAD_MS): Date | null {
   if (startAt.getTime() - bookedAt.getTime() < minDays * DAY) return null;
