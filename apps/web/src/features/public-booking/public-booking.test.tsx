@@ -887,6 +887,47 @@ describe('the booking page', () => {
     expect(last.guest).not.toHaveProperty('phone');
   });
 
+  // ZC item 11, round 6 (Codex): a form the guest left starts no reload of its own any more, also not the one a
+  // second 422 queued while its slow reload was running.
+  it('ZC11R6: a reload queued by a form the guest left never starts', async () => {
+    let phase = 0;
+    let gets = 0;
+    let releaseOld: () => void = () => undefined;
+    const settings = (askPhone: boolean, showOffers: boolean) =>
+      ok(publicLocation({ offers: [chefsMenu], widget: { ...publicLocation().widget, askPhone, showOffers } }));
+    api({
+      [`GET ${BOOK}`]: () => {
+        gets += 1;
+        if (gets !== 2) return settings(false, true);
+        return new Promise((resolve) => {
+          releaseOld = () => resolve(settings(true, true));
+        });
+      },
+      [RESERVE]: () => {
+        phase += 1;
+        if (phase === 1) return error(422, 'VALIDATION_FAILED', [{ field: 'guest.phone', code: 'required' }]);
+        return error(422, 'VALIDATION_FAILED', [{ field: 'offerId', code: 'unknown' }]);
+      },
+    });
+    renderPublic(`/book/${SLUG}`);
+    await toDetails();
+    fireEvent.click(screen.getByRole('radio', { name: 'Chefsmenu' }));
+    fillGuest();
+    fireEvent.click(screen.getByRole('button', { name: 'Reserveren' }));
+    const phone = await screen.findByLabelText('Mobiel nummer');
+    await waitFor(() => expect(gets).toBe(2));
+    // A second rejection while the slow reload runs queues one more reload.
+    fireEvent.change(phone, { target: { value: '+31 6 1234 5678' } });
+    fireEvent.click(await cta('Reserveren'));
+    await waitFor(() => expect(phase).toBe(2));
+    // The guest goes back and opens the form again; then the slow reload answers.
+    fireEvent.click(screen.getByRole('button', { name: /Terug/ }));
+    await toDetails();
+    releaseOld();
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(gets).toBe(2);
+  });
+
   it('FEAT-021 item 7: after the first attempt each field is checked again as the guest types', async () => {
     api();
     renderPublic(`/book/${SLUG}`);

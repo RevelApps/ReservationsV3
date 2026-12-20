@@ -112,13 +112,16 @@ export function DetailsForm({
   const reloadSequence = useRef(0);
   const pendingReload = useRef(false);
   // ZC item 11: once the form closes (the guest went back), a reload it started is outdated and writes nothing,
-  // so a late answer can never overwrite the settings a reopened form reloaded meanwhile.
-  useEffect(
-    () => () => {
+  // so a late answer can never overwrite the settings a reopened form reloaded meanwhile; a queued one never starts.
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
       reloadSequence.current += 1;
-    },
-    [],
-  );
+      pendingReload.current = false;
+    };
+  }, []);
   // ZC item 11: the restaurant may require an asked occasion or note; the server checks the same rule.
   const askPhone = widget.askPhone || serverRequired.has('phone');
   const askOccasion = widget.askOccasion || serverRequired.has('occasion');
@@ -203,7 +206,7 @@ export function DetailsForm({
    * reload runs outdates it (what it brings is not written) and starts exactly one new reload once it is done.
    */
   const reloadSettings = () => {
-    if (!onSettingsStale) return;
+    if (!onSettingsStale || !mounted.current) return;
     if (reloading.current) {
       reloadSequence.current += 1;
       pendingReload.current = true;
