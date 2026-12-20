@@ -469,12 +469,13 @@ export class ImportCommitService extends ScopedRepository {
           guest.guestId,
           'review_email',
           values.reviewEmailConsentAt ?? null,
-          NO_CONTACTS,
+          { emails: [emailKey(email!)], phones: [] },
         );
       }
     }
     if (plan.guest.action === 'new' && guest.guestId && values.reviewSmsConsent === true) {
-      if (await this.ownPhone(trx, scope, guest.guestId, values.phone)) {
+      const phone = await this.ownPhone(trx, scope, guest.guestId, values.phone);
+      if (phone) {
         await this.recordFileConsent(
           trx,
           scope,
@@ -482,7 +483,7 @@ export class ImportCommitService extends ScopedRepository {
           guest.guestId,
           'review_sms',
           values.reviewSmsConsentAt ?? null,
-          NO_CONTACTS,
+          { emails: [], phones: [phone] },
         );
       }
     }
@@ -1242,7 +1243,13 @@ export class ImportCommitService extends ScopedRepository {
   ): Promise<void> {
     const now = this.clock.now();
     const at = value ? consentInstant(value, await this.zone(trx, context), now) : null;
-    const optOuts = await consentOptOuts(trx, scope.organisationId, contacts);
+    // DR-194 (h), the lead 2026-12-20: a review yes against the review opt-outs of its contact.
+    const optOuts = await consentOptOuts(
+      trx,
+      scope.organisationId,
+      contacts,
+      kind === 'review_email' || kind === 'review_sms' ? 'review' : 'marketing',
+    );
     for (const optedOutAt of [...optOuts.emails.values(), ...optOuts.phones.values()]) {
       if (optOutBars(at, optedOutAt)) return;
     }
@@ -1534,7 +1541,6 @@ type ProvenanceRow = {
 };
 
 /** DR-194: review consent checks no opt-out of other profiles (a withdrawal is respected when sending). */
-const NO_CONTACTS = { emails: [], phones: [] };
 
 function ids(guest: { guestId: string | null }, reservationId: string | null) {
   return { guestId: guest.guestId, reservationId };

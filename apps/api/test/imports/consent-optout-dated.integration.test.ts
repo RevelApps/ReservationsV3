@@ -130,4 +130,69 @@ describe('a dated import yes against an opt-out on another profile', () => {
     );
     expect(recorded.rows).toEqual([{ name: 'Rita Nieuw', kind: 'marketing' }]);
   });
+
+  // The lead, 2026-12-20 (DR-194 (h)): review consent gets the same check. Invented data.
+  it('a review yes (email or SMS) not dated after an opt-out of its contact is not recorded either', async () => {
+    const r = await restaurant(app, 'codex-1-review');
+    const seed = async (name: string, email: string | null, phone: string | null, kind: string, merged = false) => {
+      const target = merged
+        ? (
+            await owner.query<{ id: string }>(
+              `INSERT INTO guest (organisation_id, name) VALUES ($1, 'Doel') RETURNING id`,
+              [r.scope.organisationId],
+            )
+          ).rows[0]!.id
+        : null;
+      const { rows } = await owner.query<{ id: string }>(
+        `INSERT INTO guest (organisation_id, name, email, phone, archived_at, merged_into_id)
+         VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
+        [r.scope.organisationId, name, email, phone, merged ? null : '2026-07-01T10:00:00Z', target],
+      );
+      await owner.query(
+        `INSERT INTO consent_event (organisation_id, guest_id, kind, granted, source, occurred_at)
+         VALUES ($1, $2, $3, false, 'guest', '2026-06-01T10:00:00Z')`,
+        [r.scope.organisationId, rows[0]!.id, kind],
+      );
+    };
+    await seed('Piet Oud', 'piet@example.test', null, 'review_email');
+    await seed('Rita Oud', 'rita@example.test', null, 'review_email');
+    await seed('Mia Oud', 'mia@example.test', null, 'review_email', true);
+    await seed('Lies Oud', null, '+31612345001', 'review_sms');
+    await seed('Kees Oud', 'kees@example.test', null, 'review_email');
+    const file = [
+      'Naam;E-mail;Telefoon;Review mail;Datum review mail;Review sms;Datum review sms',
+      // Dated before the June no of the address (archived profile): not recorded.
+      'Piet Nieuw;piet@example.test;;ja;2026-01-15 10:00;;',
+      // Dated after the no: recorded.
+      'Rita Nieuw;rita@example.test;;ja;2026-08-01 10:00;;',
+      // The no is on a merged profile: it binds the address too.
+      'Mia Nieuw;mia@example.test;;ja;2026-01-15 10:00;;',
+      // Review SMS: dated before the no of the number.
+      'Lies Nieuw;lies@example.test;+31612345001;;;ja;2026-01-15 10:00',
+      // Undated (dated by the import): never over an opt-out.
+      'Kees Nieuw;kees@example.test;;ja;;;',
+    ].join('\n');
+    const { job } = await dryRun(r, file, [
+      ['Naam', 'guest.name'],
+      ['E-mail', 'guest.email'],
+      ['Telefoon', 'guest.phone'],
+      ['Review mail', 'guest.reviewEmailConsent'],
+      ['Datum review mail', 'guest.reviewEmailConsentAt'],
+      ['Review sms', 'guest.reviewSmsConsent'],
+      ['Datum review sms', 'guest.reviewSmsConsentAt'],
+    ]);
+    const causes = await owner.query<{ causes: string[] }>(
+      'SELECT causes FROM import_record WHERE import_job_id = $1 ORDER BY row_number',
+      [job.id],
+    );
+    expect(causes.rows.map((row) => row.causes.includes('consent_opted_out'))).toEqual([true, false, true, true, true]);
+    await requestCommit(r, job);
+    expect(await commits.runCommit(r.scope, job.id)).toBe('committed');
+    const recorded = await owner.query<{ name: string; kind: string }>(
+      `SELECT g.name, c.kind FROM consent_event c JOIN guest g ON g.id = c.guest_id
+        WHERE c.organisation_id = $1 AND c.granted AND c.import_job_id = $2 ORDER BY g.name`,
+      [r.scope.organisationId, job.id],
+    );
+    expect(recorded.rows).toEqual([{ name: 'Rita Nieuw', kind: 'review_email' }]);
+  });
 });

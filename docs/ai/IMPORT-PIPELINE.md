@@ -289,7 +289,9 @@ ReservationRow  { externalId, guestRef, date, time, partySize, status,
   and over an AI answer; the file is recognised as Zenchef from its columns
   (`recognisedSource`), and then `'-` is an empty cell in every column. New
   fields: `guest.reviewEmailConsent`/`At`, `guest.reviewSmsConsent`/`At`
-  (consent kinds `review_email`, `review_sms`), `guest.customerSince`,
+  (consent kinds `review_email`, `review_sms`; a yes is not recorded over a
+  review opt-out of its address or number on another profile unless dated
+  after it, `consent_opted_out`), `guest.customerSince`,
   `guest.importedBookings`, `guest.importedNoShow` (the source's own history,
   never our counts), `guest.allergens` and `guest.allergyText` (table
   `guest_allergy`, unconfirmed; only with the dietary permission, otherwise

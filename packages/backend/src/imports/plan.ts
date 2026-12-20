@@ -85,6 +85,10 @@ export interface RecordFacts {
   emailOptedOut?: boolean;
   /** As emailOptedOut, for the marketing-SMS yes and the row's phone. */
   phoneOptedOut?: boolean;
+  /** DR-194 (h): as emailOptedOut, for the review e-mail yes (`review_email` opt-outs). */
+  reviewEmailOptedOut?: boolean;
+  /** DR-194 (h): as phoneOptedOut, for the review SMS yes (`review_sms` opt-outs). */
+  reviewSmsOptedOut?: boolean;
   /** Empty: no reservation, or a row that is invalid. */
   readings: Reading[];
   /** The source named a table or area. */

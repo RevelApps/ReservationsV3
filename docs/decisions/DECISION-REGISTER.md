@@ -446,7 +446,9 @@ profile it creates, from the row's own email or phone, dated by the file or by
 the import (DR-187). A review request stays governed by the location's switch
 (DR-148); a guest whose latest `review_email` event is a no is skipped
 (`stale`); no opt-in is required. `review_sms` is evidence only until review
-requests go out by SMS. The rollback withdraws them as it does marketing.
+requests go out by SMS. The rollback withdraws them as it does marketing. A
+review yes never overrides a review opt-out of its address or number on
+another profile, unless the file dates it after that no (see (h)).
 A withdrawal counts across the merge family: the sender reads the
 `review_email` events of the booking's guest and of every profile merged into
 it, as the guest detail does (see (h)).
@@ -504,9 +506,12 @@ the lead, 2026-12-20).**
    profile of the organisation (archived and merged included). A no there
    means the yes is not recorded (`consent_opted_out`), unless the yes is
    dated after that no. The dry run gives the notice; the commit checks it
-   itself. The review kinds (`review_email`, `review_sms`) are not yet checked
-   against other profiles; an import records them only for a profile it
-   creates.
+   itself. **The lead, 2026-12-20:** review consent gets the same check. A
+   `review_email` yes is checked against the latest `review_email` event of
+   the profiles with that address, and a `review_sms` yes against the latest
+   `review_sms` event of the profiles with that number. A no there means the
+   yes is not recorded (`consent_opted_out`), unless it is dated after that
+   no.
 2. *Allergies without the permission* are dropped when the row is read and
    stored nowhere, not in `import_record.normalised_json` either; the rows
    are still counted (`dietary_skipped`).

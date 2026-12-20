@@ -45,11 +45,17 @@ export interface ConsentContacts {
  * rows with a yes, dated or not: their emails (marketing) and phones read in
  * the organisation's country (marketing SMS). Each is checked for an opt-out.
  */
-export function consentContacts(rows: readonly ParsedRow[], zone: string, now: Date, country: string): ConsentContacts {
+export function consentContacts(
+  rows: readonly ParsedRow[],
+  zone: string,
+  now: Date,
+  country: string,
+  kinds: ConsentKinds = 'marketing',
+): ConsentContacts {
   const emails = new Set<string>();
   const phones = new Set<string>();
   for (const row of rows) {
-    const contacts = consentContactsOf(row.values, zone, now, country);
+    const contacts = consentContactsOf(row.values, zone, now, country, kinds);
     if (contacts.email) emails.add(contacts.email);
     if (contacts.phone) phones.add(contacts.phone);
   }
@@ -57,28 +63,46 @@ export function consentContacts(rows: readonly ParsedRow[], zone: string, now: D
 }
 
 /**
- * One row's contacts with a yes: its email key (marketing) and its E.164
- * number (marketing SMS), each with the moment the file dates the yes
- * (consentInstant; null when undated).
+ * Which consents a check is about: marketing (e-mail `marketing`, phone
+ * `marketing_sms`/`sms`) or review requests (e-mail `review_email`, phone
+ * `review_sms`; DR-194 (h), the lead 2026-12-20).
+ */
+export type ConsentKinds = 'marketing' | 'review';
+
+const OPT_OUT_KINDS: Record<ConsentKinds, { email: string[]; phone: string[] }> = {
+  marketing: { email: ['marketing'], phone: ['marketing_sms', 'sms'] },
+  review: { email: ['review_email'], phone: ['review_sms'] },
+};
+
+/**
+ * One row's contacts with a yes: its email key (marketing, or review e-mail)
+ * and its E.164 number (marketing SMS, or review SMS), each with the moment
+ * the file dates the yes (consentInstant; null when undated).
  */
 export function consentContactsOf(
   values: RowValues,
   zone: string,
   now: Date,
   country: string,
+  kinds: ConsentKinds = 'marketing',
 ): { email: string | null; emailAt: Date | null; phone: string | null; phoneAt: Date | null } {
+  const review = kinds === 'review';
+  const emailYes = review ? values.reviewEmailConsent : values.marketingConsent;
+  const emailAt = review ? values.reviewEmailConsentAt : values.marketingConsentAt;
+  const phoneYes = review ? values.reviewSmsConsent : values.smsConsent;
+  const phoneAt = review ? values.reviewSmsConsentAt : values.smsConsentAt;
   let email: string | null = null;
   let phone: string | null = null;
-  if (values.marketingConsent === true && values.email) email = emailKey(values.email) || null;
-  if (values.smsConsent === true && values.phone) {
+  if (emailYes === true && values.email) email = emailKey(values.email) || null;
+  if (phoneYes === true && values.phone) {
     const read = normalisePhone(values.phone, country);
     if (read.ok) phone = read.e164;
   }
   return {
     email,
-    emailAt: email ? consentInstant(values.marketingConsentAt, zone, now) : null,
+    emailAt: email ? consentInstant(emailAt ?? null, zone, now) : null,
     phone,
-    phoneAt: phone ? consentInstant(values.smsConsentAt ?? null, zone, now) : null,
+    phoneAt: phone ? consentInstant(phoneAt ?? null, zone, now) : null,
   };
 }
 
@@ -89,13 +113,15 @@ export function consentContactsOf(
  * moment of that no. An email has opted out when the latest `marketing` event
  * of the profiles with that address is a no; a number when the latest
  * `marketing_sms` or the latest `sms` event of the profiles with that number
- * is a no, as the sender reads it (smsOptedOut). The transaction carries the
- * tenant context.
+ * is a no, as the sender reads it (smsOptedOut). For review requests
+ * (DR-194 (h)): the latest `review_email` event of an address, the latest
+ * `review_sms` event of a number. The transaction carries the tenant context.
  */
 export async function consentOptOuts(
   trx: Transaction<DB>,
   organisationId: string,
   contacts: ConsentContacts,
+  kinds: ConsentKinds = 'marketing',
 ): Promise<{ emails: Map<string, Date>; phones: Map<string, Date> }> {
   const emails = new Map<string, Date>();
   const phones = new Map<string, Date>();
@@ -104,7 +130,7 @@ export async function consentOptOuts(
       SELECT DISTINCT ON (g.email_key) g.email_key AS contact, c.granted, c.occurred_at
       FROM consent_event c
       JOIN guest g ON g.id = c.guest_id AND g.organisation_id = c.organisation_id
-      WHERE c.organisation_id = ${organisationId} AND c.kind = 'marketing'
+      WHERE c.organisation_id = ${organisationId} AND c.kind = ANY (${OPT_OUT_KINDS[kinds].email}::text[])
         AND g.email_key = ANY (${contacts.emails}::text[])
       ORDER BY g.email_key, c.occurred_at DESC, c.id DESC`.execute(trx);
     for (const row of rows) if (!row.granted) emails.set(row.contact, new Date(row.occurred_at));
@@ -114,7 +140,7 @@ export async function consentOptOuts(
       SELECT DISTINCT ON (g.phone, c.kind) g.phone AS contact, c.granted, c.occurred_at
       FROM consent_event c
       JOIN guest g ON g.id = c.guest_id AND g.organisation_id = c.organisation_id
-      WHERE c.organisation_id = ${organisationId} AND c.kind IN ('marketing_sms', 'sms')
+      WHERE c.organisation_id = ${organisationId} AND c.kind = ANY (${OPT_OUT_KINDS[kinds].phone}::text[])
         AND g.phone = ANY (${contacts.phones}::text[])
       ORDER BY g.phone, c.kind, c.occurred_at DESC, c.id DESC`.execute(trx);
     for (const row of rows) {
@@ -201,6 +227,23 @@ export function consentCauses(guestAction: GuestAction, values: RowValues, facts
       optedOut: facts.phoneOptedOut,
       unreadable: values.smsConsentAtUnreadable,
     },
+    // DR-194 (h), the lead 2026-12-20: a review yes is checked against opt-outs the same way.
+    ...(facts.reviewEmailOptedOut || facts.reviewSmsOptedOut
+      ? [
+          {
+            yes: values.reviewEmailConsent === true && facts.reviewEmailOptedOut === true,
+            own: facts.ownEmail,
+            optedOut: true,
+            unreadable: false,
+          },
+          {
+            yes: values.reviewSmsConsent === true && facts.reviewSmsOptedOut === true,
+            own: facts.ownPhone,
+            optedOut: true,
+            unreadable: false,
+          },
+        ]
+      : []),
   ].filter((consent) => consent.yes);
   if (given.length === 0) return [];
   if (EXISTED.includes(guestAction)) return ['consent_not_recorded'];

@@ -251,6 +251,13 @@ export async function dryRunImport(
       scope.organisationId,
       consentContacts(rows, job.timezone, now, job.country),
     );
+    // DR-194 (h), the lead 2026-12-20: review consent gets the same check.
+    const reviewOptOuts = await consentOptOuts(
+      trx,
+      scope.organisationId,
+      consentContacts(rows, job.timezone, now, job.country, 'review'),
+      'review',
+    );
     // DR-194: allergy columns need the same permission as the dietary column.
     const dietaryMapped = columns.some((c) => DIETARY_FIELDS.includes(c.targetField));
     const automatic = mapping.length === 0 ? 0 : mapping.filter((m) => m.origin === 'ai').length / mapping.length;
@@ -267,6 +274,7 @@ export async function dryRunImport(
       groups,
       groupFacts,
       optOuts,
+      reviewOptOuts,
       dietaryMapped,
       automatic,
       linkedRows,
@@ -277,7 +285,7 @@ export async function dryRunImport(
     logger.info('import rows linked to guests of another file of the batch', { ...fields, rows: prepared.linkedRows });
   }
 
-  const { rows, readings, groups, groupFacts, optOuts } = prepared;
+  const { rows, readings, groups, groupFacts, optOuts, reviewOptOuts } = prepared;
   // DR-189: a last activity from the file before the retention cutoff (only when retention counts from it).
   const retention = deps.guestRetention ?? DEFAULT_GUEST_RETENTION;
   const cutoff = retention.start === 'last_activity' ? retentionCutoff(now, retention.months) : null;
@@ -293,6 +301,7 @@ export async function dryRunImport(
     }
     const group = groups[i] ?? null;
     const contacts = consentContactsOf(row.values, job.timezone, now, job.country);
+    const review = consentContactsOf(row.values, job.timezone, now, job.country, 'review');
     const facts: RecordFacts = {
       group: group ? groupFacts.get(group)! : null,
       ownEmail: group ? sameContact(row.values.email, emails.get(group)) : false,
@@ -300,6 +309,8 @@ export async function dryRunImport(
       // DR-194 (Codex review, point 1): every yes, dated or not, against the opt-outs of its contact.
       emailOptedOut: contacts.email !== null && optOutBars(contacts.emailAt, optOuts.emails.get(contacts.email)),
       phoneOptedOut: contacts.phone !== null && optOutBars(contacts.phoneAt, optOuts.phones.get(contacts.phone)),
+      reviewEmailOptedOut: review.email !== null && optOutBars(review.emailAt, reviewOptOuts.emails.get(review.email)),
+      reviewSmsOptedOut: review.phone !== null && optOutBars(review.phoneAt, reviewOptOuts.phones.get(review.phone)),
       readings: readings[i]!.readings,
       tableNamed: row.values.areaOrTable !== null,
       tableId: readings[i]!.tableId,
