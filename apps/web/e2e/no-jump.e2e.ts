@@ -66,13 +66,26 @@ async function snap(page: Page): Promise<Snap | null> {
   }, NAV);
 }
 
-/** The next-button of the navigation, and a wait until the label has changed and the page is still. */
+/** Waits until the page is still: data loaded (zones, counts) and two measurements 250 ms apart agree. */
+async function settle(page: Page) {
+  await page.waitForLoadState('networkidle').catch(() => {});
+  await page.evaluate(() => document.fonts.ready.then(() => undefined));
+  let last = '';
+  for (let i = 0; i < 20; i++) {
+    await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+    const now = JSON.stringify(await snap(page));
+    if (now === last) return;
+    last = now;
+    await page.waitForTimeout(250);
+  }
+}
+
+/** The next-button of the navigation (the first button after the date label, not "add guest" at the end). */
 async function step(page: Page, before: string) {
   const nav = page.locator(NAV).filter({ visible: true }).first();
-  await nav.locator('button').last().click();
+  await nav.locator('.datebox ~ button').first().click();
   await expect.poll(async () => ((await snap(page))?.label ?? before) !== before, { timeout: 5000 }).toBe(true);
-  await page.waitForLoadState('networkidle').catch(() => {});
-  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+  await settle(page);
 }
 
 function compare(where: string, first: Snap, now: Snap, out: string[]) {
@@ -86,6 +99,7 @@ function compare(where: string, first: Snap, now: Snap, out: string[]) {
 }
 
 async function walk(page: Page, where: string, steps: number, out: string[]) {
+  await settle(page);
   const first = await snap(page);
   if (!first) {
     out.push(`${where}: no date navigation`);
@@ -121,6 +135,7 @@ for (const language of LANGUAGES) {
           // Day, week and month share one width (product owner 20-12: choosing Week moved the bar).
           await page.goto(`${base}/reservations?date=${START}`);
           await page.locator(NAV).filter({ visible: true }).first().waitFor();
+          await settle(page);
           const day = (await snap(page))!;
           // the reserved width never makes the toolbar take two rows (OS-002 § 8.2: one row of 55 px at 1133)
           const barHeight = async () => Math.round((await page.locator('.dayhead-bar').boundingBox())!.height);
@@ -128,7 +143,7 @@ for (const language of LANGUAGES) {
             out.push(`${language} ${width} reservations: toolbar ${await barHeight()} px high`);
           for (const period of ['week', 'month', 'day'] as const) {
             await page.locator('.periodselect select').selectOption(period);
-            await page.waitForLoadState('networkidle').catch(() => {});
+            await settle(page);
             const now = (await snap(page))!;
             compare(`${language} ${width} reservations day→${period}`, day, now, out);
           }
