@@ -32,6 +32,10 @@ export interface ShellNavItem {
   /** a number on the entry (unread messages, open tasks) with its spoken label */
   count?: number
   countLabel?: string
+  /** 1.4.8: the count asks for action now (POS: a pickup order almost late, a printer alarm). Drawn in the error
+   *  colour at the same size, so nothing moves; a group's count turns alarm when one of its children is. Colour is
+   *  never the only signal: say it in countLabel too ("2 orders, 1 almost late"). */
+  countTone?: 'alarm'
   /** a live state of a phone tab (Teams: clocked in). Its word replaces the label in the bar, with a static dot
    *  instead of the icon, never a timer; `name` is the tab's accessible name and starts with that word (WCAG 2.5.3).
    *  Words, not keys: the app fills them in, like countLabel. */

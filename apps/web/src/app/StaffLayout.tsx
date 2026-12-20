@@ -52,6 +52,16 @@ const same = (text: string) => text;
 const LANGUAGES: ShellLanguage[] = ['nl', 'en', 'de', 'fr'];
 const PHONE_TABS = ['today', 'reservations', 'messages', 'reports'];
 
+/** Codex 6bcbabab: a browser that blocks site storage throws on window.localStorage itself; the shell then keeps
+    the panel choice and favourites for this visit only instead of failing to open. */
+function siteStorage(): Storage | undefined {
+  try {
+    return window.localStorage;
+  } catch {
+    return undefined;
+  }
+}
+
 /**
  * The staff shell: the guestit. one shell (OS-002, the product owner's navigation design of 20-12-2026) with Book's menu —
  * Vandaag, Planning, Gasten, Inzichten and Beheer apart at the bottom — the location chooser, Help with the page
@@ -109,7 +119,15 @@ export function StaffLayout() {
         : fullMenu,
     [fullMenu, phone],
   );
-  const phoneAreas = [`${base}/today`, `${base}/reservations`, `${base}/messages`, `${base}/reports`];
+  // Codex 6bcbabab: on a phone a page is offered only when the permission-aware menu offers it (Today always), so a
+  // deep link without its right goes to Today instead of a screen that never loads.
+  const phoneAreas = [
+    `${base}/today`,
+    ...menu
+      .flatMap((item) => item.children ?? [item])
+      .filter((item) => PHONE_TABS.includes(item.id) && item.to)
+      .map((item) => item.to!),
+  ];
   const offeredOnPhone = phoneAreas.some((area) => pathname === area || pathname.startsWith(`${area}/`));
 
   // The panel choice and favourites per user and organisation (a local fallback until a central preference
@@ -119,18 +137,18 @@ export function StaffLayout() {
     [location.organisationId, me.user.id],
   );
   const [prefs, setPrefs] = useState<ShellPreferences>(() =>
-    readPreferences(window.localStorage, scope, { compact: true, favourites: [] }),
+    readPreferences(siteStorage(), scope, { compact: true, favourites: [] }),
   );
   const [prefsScope, setPrefsScope] = useState(scope);
   if (prefsScope !== scope) {
     setPrefsScope(scope);
-    setPrefs(readPreferences(window.localStorage, scope, { compact: true, favourites: [] }));
+    setPrefs(readPreferences(siteStorage(), scope, { compact: true, favourites: [] }));
   }
   const update = useCallback(
     (next: Partial<ShellPreferences>) =>
       setPrefs((current) => {
         const merged = { ...current, ...next };
-        writePreferences(window.localStorage, scope, merged);
+        writePreferences(siteStorage(), scope, merged);
         return merged;
       }),
     [scope],

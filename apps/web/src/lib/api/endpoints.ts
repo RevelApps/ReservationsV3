@@ -472,11 +472,12 @@ export const api = {
       schema: PosEventList,
     }),
   stepUp: (password: string) => apiRequest('POST', '/auth/step-up', { body: { password }, schema: SessionResponse }),
-  requestEmailCode: (email: string, remember: boolean) =>
+  requestEmailCode: (email: string, remember: boolean, signal?: AbortSignal) =>
     apiRequest('POST', '/auth/email-code/request', {
       body: { email, remember },
       schema: EmailCodeChallenge,
       anonymous: true,
+      ...(signal ? { signal } : {}),
     }),
   verifyEmailCode: (challengeId: string, loginCode: string) =>
     apiRequest('POST', '/auth/email-code/verify', {
