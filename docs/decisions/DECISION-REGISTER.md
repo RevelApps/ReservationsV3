@@ -531,6 +531,22 @@ the lead, 2026-12-20).**
    evidence: it raises an exception while any `review_email` or `review_sms`
    event exists, and otherwise only narrows the check again.
 
+(i) **Codex delta review of `ff79e6be` (MERGE AFTER FIXES; all four points
+accepted by the lead, 2026-12-20).**
+1. *Templates across locations.* When a template (shared by the
+   organisation's locations) is applied, the bookings columns are recomputed
+   for the import's location: its own column is the count, also when the
+   template left it out, and every other location's column is ignored, also
+   when the template made it a note line.
+2. *Two locations with the same name* (compared as in (a)): no column is the
+   count, nothing is guessed; the column carries the reason and the job the
+   notice `bookings_location_ambiguous`. A person may still map it by hand.
+3. *Seconds count.* A consent date keeps its seconds (and milliseconds) when
+   it is read, and is compared with an opt-out at that precision; the other
+   dates of the file still drop their seconds.
+4. *An allergy text over the limit* without the dietary permission is not
+   looked at (no `too_long`) and the row is counted as `dietary_skipped`.
+
 **Open point DR-188.** Referred to as the gate for the no-show flag and the
 bookings number, but no branch has a row or text for it. Its content is not
 invented here; it stays open for the product owner.

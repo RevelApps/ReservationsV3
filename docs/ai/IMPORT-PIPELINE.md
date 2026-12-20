@@ -285,13 +285,17 @@ ReservationRow  { externalId, guestRef, date, time, partySize, status,
   name ("Bookings number <location>" only under the exact name of the job's
   location, case and spacing aside; another location's column is not
   imported and never a note line, also when the AI or a template learned at
-  another location proposes it), with the AI off as well
+  another location proposes it; a template is recomputed for the location;
+  when two locations of the organisation share the name, none is the count
+  and the job gets the notice `bookings_location_ambiguous`), with the AI
+  off as well
   and over an AI answer; the file is recognised as Zenchef from its columns
   (`recognisedSource`), and then `'-` is an empty cell in every column. New
   fields: `guest.reviewEmailConsent`/`At`, `guest.reviewSmsConsent`/`At`
   (consent kinds `review_email`, `review_sms`; a yes is not recorded over a
   review opt-out of its address or number on another profile unless dated
-  after it, `consent_opted_out`), `guest.customerSince`,
+  after it, `consent_opted_out`; consent dates keep their seconds for that
+  comparison), `guest.customerSince`,
   `guest.importedBookings`, `guest.importedNoShow` (the source's own history,
   never our counts), `guest.allergens` and `guest.allergyText` (table
   `guest_allergy`, unconfirmed; only with the dietary permission, otherwise
