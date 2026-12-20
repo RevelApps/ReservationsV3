@@ -177,6 +177,55 @@ describe('guestit. one navigation in the reservation workspace', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe(`/l/${LOC_A}/today`));
   });
 
+  it('a phone width never wipes the desktop favourites (Codex 6bcbabab)', async () => {
+    setup();
+    let phone = false;
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: phone && query.includes('560px'),
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }));
+    renderApp(`/l/${LOC_A}/reservations`);
+    await mainMenu();
+    expand();
+    const menu = await mainMenu();
+    fireEvent.click(within(menu).getByRole('button', { name: 'Favorieten aanpassen' }));
+    fireEvent.click(within(menu).getByRole('button', { name: 'Tafels aan favorieten toevoegen' }));
+    fireEvent.click(within(menu).getByRole('button', { name: 'Boekingen aan favorieten toevoegen' }));
+    expect(storedPrefs()?.favourites).toEqual(['floor', 'reservations']);
+    phone = true;
+    act(() => layoutMode.set('desktop'));
+    await screen.findByRole('button', { name: 'Menu openen' });
+    expect(storedPrefs()?.favourites).toEqual(['floor', 'reservations']);
+    phone = false;
+    act(() => layoutMode.set('desktop'));
+    const back = await mainMenu();
+    expect(
+      within(within(back).getByRole('region', { name: 'Favorieten' })).getByRole('link', { name: 'Tafels' }),
+    ).toBeInTheDocument();
+  });
+
+  it('the menu over the page holds the focus: the rest is inert and Tab stays inside (Codex 6bcbabab)', async () => {
+    setup(undefined, true);
+    renderApp(`/l/${LOC_A}/settings/general`);
+    fireEvent.click(await screen.findByRole('button', { name: 'Menu openen' }));
+    const drawer = screen.getByRole('dialog', { name: 'Hoofdmenu' });
+    const work = document.querySelector('main')!;
+    expect(work).toHaveAttribute('inert');
+    const items = [
+      ...drawer.querySelectorAll<HTMLElement>(
+        'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+      ),
+    ];
+    items.at(-1)!.focus();
+    fireEvent.keyDown(document, { key: 'Tab' });
+    expect(items[0]).toHaveFocus();
+    fireEvent.keyDown(document, { key: 'Tab', shiftKey: true });
+    expect(items.at(-1)).toHaveFocus();
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(work).not.toHaveAttribute('inert');
+  });
+
   it('selects only the exact HQ page on a deep link, under Inzichten', async () => {
     fakeApi({
       'GET /me': () => ok(me({ permissions: ['location.read', 'reservation.read', 'report.read'] })),

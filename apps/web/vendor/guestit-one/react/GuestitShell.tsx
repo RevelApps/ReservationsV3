@@ -264,10 +264,9 @@ export function GuestitShell(props: GuestitShellProps) {
   const main = props.mainRef ?? ownMain
   const panelId = useId()
 
-  // Favourites that lost their right disappear from the stored list as well (never shown, never kept).
-  useEffect(() => {
-    if (validFavourites.length !== favourites.length) onFavouritesChange(validFavourites)
-  }, [validFavourites, favourites, onFavouritesChange])
+  // 1.4.10 (Codex): a favourite that is not shown now (a layout that hides its page, a right that is gone) keeps its
+  // place in the stored list and shows again when its page does. Only the user removes one; the shell never prunes
+  // the stored list, so a phone width can no longer wipe the desktop favourites.
   // A layout change closes the menu over the page.
   useEffect(() => setDrawer(false), [layout])
 
@@ -279,7 +278,7 @@ export function GuestitShell(props: GuestitShellProps) {
     props.onNavigate?.()
   }
   const toggleFavourite = (id: string) =>
-    onFavouritesChange(validFavourites.includes(id) ? validFavourites.filter((f) => f !== id) : [...validFavourites, id])
+    onFavouritesChange(favourites.includes(id) ? favourites.filter((f) => f !== id) : [...favourites, id])
 
   const panelMode: 'expanded' | 'compact' = layout === 'wide' && !compact ? 'expanded' : 'compact'
   const toggleLabel = layout === 'wide' ? (compact ? tx.expand : tx.collapse) : drawer ? tx.closeMenu : tx.openMenu
@@ -403,11 +402,7 @@ export function GuestitShell(props: GuestitShellProps) {
               >
                 {item.status ? <span className="g1s-tab-dot" aria-hidden="true" /> : item.icon ? icon(item.icon) : null}
                 <span>{item.status ? item.status.label : item.shortLabel}</span>
-                {item.count ? (
-                  <span className="g1s-count" aria-label={item.countLabel}>
-                    {item.count}
-                  </span>
-                ) : null}
+                <Count item={item} />
               </Link>
             ))}
         </nav>
@@ -516,9 +511,13 @@ function Status({ item }: { item: ShellResolvedItem }) {
   ) : null
 }
 
+/** 1.4.8: alarm when the entry or one of its children is (the group shows that one of its pages needs action) */
+const countTone = (item: ShellResolvedItem) =>
+  item.countTone === 'alarm' || item.children?.some((child) => child.countTone === 'alarm') ? 'alarm' : undefined
+
 function Count({ item }: { item: ShellResolvedItem }) {
   return item.count ? (
-    <span className="g1s-count" aria-label={item.countLabel}>
+    <span className="g1s-count" data-tone={countTone(item)} aria-label={item.countLabel}>
       {item.count}
     </span>
   ) : null
@@ -698,16 +697,48 @@ function CompactGroup({ item, ...p }: PanelProps & { item: ShellResolvedItem }) 
   )
 }
 
+const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+
 function Drawer({ id, tx, onClose, children }: { id: string; tx: ShellTexts; onClose: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null)
+  const close = useRef(onClose)
   useEffect(() => {
-    ref.current?.querySelector<HTMLElement>('a[href], button')?.focus()
+    close.current = onClose
+  })
+  useEffect(() => {
+    const drawer = ref.current
+    drawer?.querySelector<HTMLElement>('a[href], button')?.focus()
+    // 1.4.10 (Codex): aria-modal holds: while the menu is open the rest of the shell is inert, and Tab stays inside.
+    const root = drawer?.closest('.g1s')
+    const outside = root
+      ? [...root.querySelectorAll<HTMLElement>(':scope > .g1s-skip, :scope > .g1s-top, :scope > .g1s-body > nav.g1s-panel, :scope > .g1s-body > .g1s-main, :scope > .g1s-tabbar')]
+      : []
+    for (const el of outside) el.setAttribute('inert', '')
     const key = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose()
+      if (event.key === 'Escape') close.current()
+      if (event.key !== 'Tab' || !drawer) return
+      const items = [...drawer.querySelectorAll<HTMLElement>(FOCUSABLE)]
+      if (!items.length) return
+      const first = items[0]!
+      const last = items[items.length - 1]!
+      const at = document.activeElement
+      if (!drawer.contains(at)) {
+        event.preventDefault()
+        first.focus()
+      } else if (event.shiftKey && at === first) {
+        event.preventDefault()
+        last.focus()
+      } else if (!event.shiftKey && at === last) {
+        event.preventDefault()
+        first.focus()
+      }
     }
     document.addEventListener('keydown', key)
-    return () => document.removeEventListener('keydown', key)
-  }, [onClose])
+    return () => {
+      document.removeEventListener('keydown', key)
+      for (const el of outside) el.removeAttribute('inert')
+    }
+  }, [])
   return (
     <>
       <div className="g1s-scrim" onClick={onClose} aria-hidden="true" />

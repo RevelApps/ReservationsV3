@@ -339,6 +339,11 @@ span.g1s-chooser {
   width: 16px;
   height: 16px;
 }
+/* 1.4.8: a count that asks for action now; same size, so nothing moves (error colour, never coral: coral is the brand accent) */
+.g1s-count[data-tone='alarm'] {
+  background: var(--g1-error);
+  color: var(--g1-background);
+}
 .g1s-count {
   flex: none;
   min-width: 22px;
@@ -647,6 +652,18 @@ span.g1s-chooser {
 }
 .g1s[data-layout='phone'] .g1s-context-name {
   max-width: 12ch;
+}
+/* 1.4.9: five 44 px buttons leave little room on a phone; the two choosers tighten (padding, gap, chevron) and
+   the spacer may close, so "Teams" and "Zuid" are whole at 375 px instead of "Z…" */
+.g1s[data-layout='phone'] .g1s-chooser {
+  gap: 4px;
+  padding: 0 6px;
+}
+.g1s[data-layout='phone'] .g1s-chooser > .g1s-glyph:last-child {
+  width: 14px;
+}
+.g1s[data-layout='phone'] .g1s-spacer {
+  min-width: 0;
 }
 .g1s[data-layout='phone'] .g1s-context > .g1s-glyph:first-child {
   display: none;
