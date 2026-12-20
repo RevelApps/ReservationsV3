@@ -93,31 +93,48 @@ export function validateProposal(
   // DR-178 (i): an invalid value mapping — a column that is not in the file or not mapped to a
   // value-mapped field, or a value outside that field's allowed values — is dropped on its own and
   // counted; its source value stays unmapped for the person. The rest of the answer stays.
-  const valueMappings: ValueMapping[] = [];
+  // Codex review of 609fae2b (points 1 and 2): the AI never decides a value a person has to. Per column and
+  // source value (trimmed, case ignored, as the normaliser reads it): proposals that disagree — an invalid
+  // target beside a valid one, or two different valid targets, in any order — and a proposal that maps a
+  // canonical value onto another one (Cancelled -> confirmed) hold the value for the person.
   let droppedValueMappings = 0;
-  const held: ValueMapping[] = [];
+  const proposals = new Map<
+    string,
+    { sourceColumn: string; sourceValue: string; targets: Set<string>; held: boolean; sure: boolean }
+  >();
   for (const mapping of proposal.valueMappings) {
     const column = byName.get(mapping.sourceColumn);
     const field = column === undefined ? undefined : choices.get(column)?.targetField;
-    const allowed = field ? VALUE_TARGETS[field as keyof typeof VALUE_TARGETS] : undefined;
-    if (!allowed || !allowed.includes(mapping.targetValue)) {
-      droppedValueMappings += 1;
-      // Codex review of 47f3fb14: on a value-mapped column its source value is held for the person, so a
-      // canonical-looking value ("Confirmed") is not read as that value without review.
-      if (allowed) held.push({ sourceColumn: column!, sourceValue: mapping.sourceValue, targetValue: HELD_VALUE });
-      continue;
-    }
-    if (mapping.confidence < IMPORT_THRESHOLDS.medium) continue;
-    valueMappings.push({ sourceColumn: column!, sourceValue: mapping.sourceValue, targetValue: mapping.targetValue });
+    const allowed: readonly string[] | undefined = field
+      ? VALUE_TARGETS[field as keyof typeof VALUE_TARGETS]
+      : undefined;
+    const valid = allowed !== undefined && allowed.includes(mapping.targetValue);
+    if (!valid) droppedValueMappings += 1;
+    // A value mapping of a column that is not value-mapped (or not in the file) is only dropped.
+    if (!allowed) continue;
+    const valueKey = mapping.sourceValue.trim().toLowerCase();
+    const key = `${column!}\u0000${valueKey}`;
+    const entry = proposals.get(key) ?? {
+      sourceColumn: column!,
+      sourceValue: mapping.sourceValue,
+      targets: new Set<string>(),
+      held: false,
+      sure: true,
+    };
+    entry.targets.add(mapping.targetValue);
+    if (!valid) entry.held = true;
+    else if (allowed.includes(valueKey) && mapping.targetValue !== valueKey) entry.held = true;
+    if (mapping.confidence < IMPORT_THRESHOLDS.medium) entry.sure = false;
+    proposals.set(key, entry);
   }
-  const mappedKeys = new Set(valueMappings.map((m) => `${m.sourceColumn}\u0000${m.sourceValue.trim().toLowerCase()}`));
-  for (const hold of held) {
-    const key = `${hold.sourceColumn}\u0000${hold.sourceValue.trim().toLowerCase()}`;
-    if (!mappedKeys.has(key)) {
-      mappedKeys.add(key);
-      valueMappings.push(hold);
-    }
+  const valueMappings: ValueMapping[] = [];
+  const held: ValueMapping[] = [];
+  for (const entry of proposals.values()) {
+    const value = { sourceColumn: entry.sourceColumn, sourceValue: entry.sourceValue };
+    if (entry.held || entry.targets.size > 1) held.push({ ...value, targetValue: HELD_VALUE });
+    else if (entry.sure) valueMappings.push({ ...value, targetValue: [...entry.targets][0]! });
   }
+  valueMappings.push(...held);
   // FEAT-027: the source recognition is checked on its own; an invalid one is dropped and the mapping stays.
   const recognition = AiSourceRecognition.safeParse(proposal.source);
   return {

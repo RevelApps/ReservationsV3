@@ -573,7 +573,8 @@ export class ImportService extends ScopedRepository {
           after: {
             mappingVersion: nextVersion,
             mapped: mapping.entries.filter((entry) => entry.targetField).length,
-            valueMappings: mapping.valueMappings.length,
+            // Codex review of 609fae2b, point 3: a value held for the person is no mapping.
+            valueMappings: mapping.valueMappings.filter((value) => !isHeldValue(value)).length,
             missing: mapping.missing,
           },
         },
