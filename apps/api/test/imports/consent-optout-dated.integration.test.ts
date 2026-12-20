@@ -195,4 +195,46 @@ describe('a dated import yes against an opt-out on another profile', () => {
     );
     expect(recorded.rows).toEqual([{ name: 'Rita Nieuw', kind: 'review_email' }]);
   });
+
+  it('seconds count: a yes 30 seconds after the no is recorded, one 10 seconds before it is not (Codex delta, point 3)', async () => {
+    const r = await restaurant(app, 'codex-d3-seconds');
+    for (const email of ['sem@example.test', 'tes@example.test']) {
+      const { rows } = await owner.query<{ id: string }>(
+        `INSERT INTO guest (organisation_id, name, email, archived_at) VALUES ($1, 'Oud', $2, now()) RETURNING id`,
+        [r.scope.organisationId, email],
+      );
+      // 10:00:20 in Amsterdam (summer time, UTC+2).
+      await owner.query(
+        `INSERT INTO consent_event (organisation_id, guest_id, kind, granted, source, occurred_at)
+         VALUES ($1, $2, 'marketing', false, 'guest', '2026-06-01T08:00:20Z')`,
+        [r.scope.organisationId, rows[0]!.id],
+      );
+    }
+    const file = [
+      'Naam;E-mail;Nieuwsbrief;Datum nieuwsbrief',
+      'Sem Nieuw;sem@example.test;ja;2026-06-01 10:00:50',
+      'Tes Nieuw;tes@example.test;ja;2026-06-01 10:00:10',
+    ].join('\n');
+    const { job } = await dryRun(r, file, [
+      ['Naam', 'guest.name'],
+      ['E-mail', 'guest.email'],
+      ['Nieuwsbrief', 'guest.marketingConsent'],
+      ['Datum nieuwsbrief', 'guest.marketingConsentAt'],
+    ]);
+    const causes = await owner.query<{ causes: string[] }>(
+      'SELECT causes FROM import_record WHERE import_job_id = $1 ORDER BY row_number',
+      [job.id],
+    );
+    expect(causes.rows.map((row) => row.causes.includes('consent_opted_out'))).toEqual([false, true]);
+    await requestCommit(r, job);
+    expect(await commits.runCommit(r.scope, job.id)).toBe('committed');
+    const recorded = await owner.query<{ name: string; occurred_at: Date }>(
+      `SELECT g.name, c.occurred_at FROM consent_event c JOIN guest g ON g.id = c.guest_id
+        WHERE c.organisation_id = $1 AND c.granted AND c.import_job_id = $2`,
+      [r.scope.organisationId, job.id],
+    );
+    expect(recorded.rows.map((row) => [row.name, row.occurred_at.toISOString()])).toEqual([
+      ['Sem Nieuw', '2026-06-01T08:00:50.000Z'],
+    ]);
+  });
 });

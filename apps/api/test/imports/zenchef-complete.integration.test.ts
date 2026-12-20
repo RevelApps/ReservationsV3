@@ -315,16 +315,17 @@ describe('a Zenchef guest export, completely (DR-194)', () => {
       { guest_id: anna, allergens: ['gluten', 'peanuts'], text: 'Ernstig', source: 'import', confirmed_at: null },
     ]);
     const consent = await owner.query(
-      `SELECT g.name, c.kind, c.granted, to_char(c.occurred_at AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI') AS at
+      `SELECT g.name, c.kind, c.granted, to_char(c.occurred_at AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS') AS at
          FROM consent_event c JOIN guest g ON g.id = c.guest_id
         WHERE c.organisation_id = $1 ORDER BY g.email, c.kind`,
       [r.scope.organisationId],
     );
     // A yes from the row's own email only; a no records nothing (DR-187); Chris's unreadable review opt-in is no yes.
     expect(consent.rows).toEqual([
-      { name: 'Anna Voorbeeld', kind: 'marketing', granted: true, at: '2025-05-06 05:08' },
-      { name: 'Anna Voorbeeld', kind: 'review_email', granted: true, at: '2025-05-07 06:09' },
-      { name: 'Chris Test', kind: 'marketing', granted: true, at: '2026-12-20 10:00' },
+      { name: 'Anna Voorbeeld', kind: 'marketing', granted: true, at: '2025-05-06 05:08:09' },
+      // A consent date keeps its seconds (Codex delta review of ff79e6be, point 3).
+      { name: 'Anna Voorbeeld', kind: 'review_email', granted: true, at: '2025-05-07 06:09:10' },
+      { name: 'Chris Test', kind: 'marketing', granted: true, at: '2026-12-20 10:00:00' },
     ]);
 
     // The guest detail shows it; the list and the search never carry the allergies.
@@ -337,7 +338,7 @@ describe('a Zenchef guest export, completely (DR-194)', () => {
     expect(guest.reviewConsent).toContainEqual({
       kind: 'review_email',
       granted: true,
-      since: '2025-05-07T06:09:00.000Z',
+      since: '2025-05-07T06:09:10.000Z',
     });
     expect(guest.locations.find((l) => l.locationId === r.scope.locationId)).toMatchObject({
       importedBookings: 12,

@@ -452,5 +452,28 @@ function mapped(
 }
 
 export function normaliseField(field: TargetField, raw: string, context: NormaliseContext): Normalised {
+  const consentAt = CONSENT_AT_FIELDS.has(field) ? normaliseConsentDateTime(raw) : null;
+  if (consentAt !== null) return { ok: true, value: consentAt };
   return normaliseValue(targetSpec(field).kind, raw, context);
+}
+
+/** The dates of a consent: compared with an opt-out to the second (Codex delta review of ff79e6be, point 3). */
+const CONSENT_AT_FIELDS: ReadonlySet<TargetField> = new Set<TargetField>([
+  'guest.marketingConsentAt',
+  'guest.smsConsentAt',
+  'guest.reviewEmailConsentAt',
+  'guest.reviewSmsConsentAt',
+]);
+
+/**
+ * DR-194 (h): a consent's date as normaliseDateTime, but a local time keeps
+ * its seconds and milliseconds (`YYYY-MM-DD HH:mm:ss.SSS`), so a yes given
+ * seconds after an opt-out is not read as given before it.
+ */
+export function normaliseConsentDateTime(raw: string): string | null {
+  const datetime = normaliseDateTime(raw);
+  if (!datetime || datetime.endsWith('Z')) return datetime;
+  const seconds = /[T\s]\d{1,2}[:.]\d{2}:(\d{2})(?:\.(\d+))?$/.exec(raw.trim());
+  if (!seconds) return datetime;
+  return `${datetime}:${seconds[1]}.${(seconds[2] ?? '').slice(0, 3).padEnd(3, '0')}`;
 }

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { consentContactsOf, consentInstant, groupEmails, groupPhones, optOutBars, sameContact } from './consent.ts';
+import { normaliseConsentDateTime, normaliseField } from './normalise.ts';
 import type { ParsedRow } from './rows.ts';
 
 // DR-187 (review 2026-12-19): a row's consent counts only for a contact it
@@ -85,5 +86,25 @@ describe('consentInstant and consentContactsOf (review 2026-12-19; DR-194)', () 
     expect(optOutBars(new Date('2026-01-15T10:00:00Z'), no)).toBe(true);
     expect(optOutBars(new Date('2026-06-01T10:00:00Z'), no)).toBe(true);
     expect(optOutBars(new Date('2026-08-01T10:00:00Z'), no)).toBe(false);
+  });
+});
+
+describe('a consent date to the second (Codex delta review of ff79e6be, point 3)', () => {
+  it('keeps the seconds of a local time and compares them with the opt-out', () => {
+    expect(normaliseConsentDateTime('2026-06-01 10:00:50')).toBe('2026-06-01 10:00:50.000');
+    expect(normaliseConsentDateTime('2026-06-01 10:00')).toBe('2026-06-01 10:00');
+    expect(normaliseConsentDateTime('2026-06-01T08:00:50Z')).toBe('2026-06-01T08:00:50.000Z');
+    const value = normaliseField('guest.marketingConsentAt', '2026-06-01 10:00:50', {
+      country: 'NL',
+      values: new Map(),
+    });
+    expect(value).toEqual({ ok: true, value: '2026-06-01 10:00:50.000' });
+    const now = new Date('2026-12-20T10:00:00Z');
+    const yes = consentInstant('2026-06-01 10:00:50.000', 'Europe/Amsterdam', now);
+    expect(yes).toEqual(new Date('2026-06-01T08:00:50.000Z'));
+    expect(optOutBars(yes, new Date('2026-06-01T08:00:20Z'))).toBe(false);
+    expect(
+      optOutBars(consentInstant('2026-06-01 10:00:10.000', 'Europe/Amsterdam', now), new Date('2026-06-01T08:00:20Z')),
+    ).toBe(true);
   });
 });

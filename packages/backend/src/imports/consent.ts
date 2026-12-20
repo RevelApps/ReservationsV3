@@ -25,9 +25,14 @@ export function consentInstant(value: string | null | undefined, zone: string, n
   if (!value) return null;
   let at: Date;
   try {
+    // Codex delta review of ff79e6be, point 3: to the millisecond (normaliseConsentDateTime keeps the seconds).
+    const seconds = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:(\d{2})\.(\d{3})$/.exec(value);
     at = /(Z|[+-]\d{2}:\d{2})$/.test(value)
       ? new Date(value)
-      : boundaryInstant(value.slice(0, 10), value.slice(11, 16), zone);
+      : new Date(
+          boundaryInstant(value.slice(0, 10), value.slice(11, 16), zone).getTime() +
+            (seconds ? Number(seconds[1]) * 1000 + Number(seconds[2]) : 0),
+        );
   } catch {
     return null;
   }
