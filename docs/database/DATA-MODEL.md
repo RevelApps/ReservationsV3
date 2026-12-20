@@ -865,10 +865,25 @@ import may also write `invoice_details` (from address columns), only on a
 profile without any. Marketing and SMS consent are not
 columns: the current state is derived from `ConsentEvent` (the latest event of
 the guest or of a profile merged into it decides).
+Register DR-192 (migration `20270107110000_guest_customer_since`) adds
+`customer_since` (timestamptz, null): when the guest became a customer in
+the source system, from an import of a new profile; shown on the profile,
+cleared by anonymisation. `guest_location_data` gains the source's own
+history (`20270107120000`): `imported_bookings` (≥ 0, as given),
+`imported_no_show`, `imported_source` and `imported_job_id` (the rollback
+clears them); never part of `visits` or `no_shows`. `GuestAllergy`
+(`guest_allergy`, `20270107130000`; health data, DR-192 and DR-181): one row
+per guest — `allergens` (keys of the 14 EU allergens, checked), `text`
+(1–2,000 characters), `source` (`import|staff`), `import_job_id`,
+`confirmed_at`/`confirmed_by` (null: imported, not confirmed), `version`;
+row-level security on `organisation_id`. Read only for the guest detail;
+not in the organisation data ZIP. An import writes it only with the dry
+run's dietary permission; anonymisation and the import's rollback delete it.
 An anonymised guest keeps no name, email, phone, notes, tags or external id
 (a check constraint); a merged guest stays as a row with `merged_into_id`,
 so the merge can be undone. The application may not delete guests.
-`ConsentEvent`: `id`, `organisation_id`, `guest_id`, `kind` (`marketing|sms`),
+`ConsentEvent`: `id`, `organisation_id`, `guest_id`, `kind` (`marketing|sms|marketing_sms|review_email|review_sms`;
+the review kinds are register DR-192),
 `granted`, `source` (`staff|booking|import|guest`), `recorded_by`,
 `occurred_at` — consent and opt-out are recorded, never overwritten (the
 application may neither update nor delete them). An import (DR-187) records
