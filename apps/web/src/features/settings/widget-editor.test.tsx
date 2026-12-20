@@ -305,6 +305,40 @@ describe('the widget editor (FEAT-021)', () => {
     expect('priceBasis' in item).toBe(false);
   });
 
+  it('ZC tolerant read: a design with fields of a later release is edited, and saved without them', async () => {
+    // As a newer api sends it: fields this editor does not know, at several depths.
+    const later = {
+      ...start,
+      later: { anything: 1 },
+      logo: { ...start.logo, shadow: true },
+      texts: { nl: { title: 'Reserveer bij ons', subtitle: 'Welkom' } },
+      packages: {
+        ...start.packages,
+        items: { [LUNCH]: { description: { nl: 'Drie gangen' }, priceCents: 3950, photo: null, deposit: 1000 } },
+      },
+      email: { ...start.email, promotion: { ...start.email.promotion, colour: '#000000' } },
+    } as unknown as WidgetDesign;
+    const api = setup({ [`GET ${BASE}/widget-design`]: () => ok(stateOf({ draft: later, published: later })) });
+    renderApp(`/l/${LOC_A}/settings/wed`);
+    await screen.findByText('Standaardontwerp · nog nooit gepubliceerd');
+    await within(preview()).findByRole('heading', { name: 'Reserveer bij ons', level: 1 });
+    fireEvent.click(screen.getByRole('button', { name: 'Fotokaarten' }));
+    await screen.findByText('Concept opgeslagen · nog niet gepubliceerd', {}, { timeout: 2000 });
+    // The save is a valid (strict) request: every known value, none of the unknown fields.
+    const sent = api.calls.find((c) => c.key === `PUT ${BASE}/widget-design/draft`)!.body as { design: WidgetDesign };
+    expect(sent.design).toEqual({
+      ...start,
+      layout: 'cards',
+      texts: { nl: { title: 'Reserveer bij ons' } },
+      // The "Fotokaarten" layout also sets two columns with photos on top.
+      packages: {
+        columns: 2,
+        photo: 'top',
+        items: { [LUNCH]: { description: { nl: 'Drie gangen' }, priceCents: 3950, photo: null } },
+      },
+    });
+  });
+
   it('a save refused as stale says so and offers to reload', async () => {
     setup({ [`PUT ${BASE}/widget-design/draft`]: () => error(409, 'STALE_VERSION') });
     renderApp(`/l/${LOC_A}/settings/wed`);

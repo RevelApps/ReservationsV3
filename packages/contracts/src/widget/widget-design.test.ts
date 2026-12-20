@@ -9,6 +9,9 @@ import {
   SaveWidgetDraftRequest,
   storableWidgetDesign,
   WidgetDesign,
+  WidgetDesignResponse,
+  WidgetDesignState,
+  WidgetDesignStateResponse,
   WidgetPackage,
 } from './widget-design.ts';
 
@@ -231,6 +234,37 @@ describe('the widget design', () => {
       expect(parseStoredWidgetDesign(null)).toBeNull();
       expect(parseStoredWidgetDesign('design')).toBeNull();
       expect(parseStoredWidgetDesign([])).toBeNull();
+    });
+
+    it('a chosen price basis of a later release (item 9) is the only thing dropped', () => {
+      for (const priceBasis of ['per_person', 'per_reservation']) {
+        const value = withExtra(['packages', 'items', PACKAGE], { priceBasis });
+        expect(WidgetDesign.safeParse(value).success).toBe(false);
+        expect(parseStoredWidgetDesign(value)).toEqual(stored());
+        expect(WidgetDesignResponse.parse(value)).toEqual(stored());
+      }
+    });
+
+    it('API responses read by the web app are tolerant the same way; an invalid known value still fails', () => {
+      const later = withExtra(['packages', 'items', PACKAGE], { priceBasis: 'per_person', deposit: 1000 });
+      Object.assign(later, { later: true });
+      const state = {
+        draft: later,
+        published: withExtra(['texts', 'nl'], { subtitle: 'x' }),
+        everPublished: true,
+        changed: true,
+        version: 3,
+        draftSavedAt: null,
+        publishedAt: null,
+        publishedBy: null,
+      };
+      expect(WidgetDesignState.safeParse(state).success).toBe(false);
+      expect(WidgetDesignStateResponse.parse(state)).toEqual({ ...state, draft: stored(), published: stored() });
+      expect(WidgetDesignResponse.safeParse({ ...later, corners: 99 }).success).toBe(false);
+      expect(WidgetDesignResponse.safeParse(null).success).toBe(false);
+      const before = JSON.stringify(later);
+      WidgetDesignResponse.parse(later);
+      expect(JSON.stringify(later)).toBe(before);
     });
 
     it('requests stay strict at every level', () => {

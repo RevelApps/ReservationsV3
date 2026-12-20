@@ -898,39 +898,53 @@ describe('the designed confirmation e-mail (FEAT-022)', () => {
   });
 
   it('a published design with fields of a later release, at any depth, still designs the e-mail (ZC tolerant read)', async () => {
-    const { rows } = await owner.query<{ design: WidgetDesign }>(
-      `SELECT design FROM widget_design WHERE location_id = $1 AND status = 'published'`,
-      [r.scope.locationId],
-    );
-    const stored = rows[0]!.design;
-    const design = {
-      ...stored,
-      later: { anything: 1 },
-      texts: { ...stored.texts, nl: { title: 'Reserveer', subtitle: 'Welkom' } },
+    // Its own design, published here, so it depends on no other test.
+    const start = WidgetDesignState.parse((await send('get', r.path('/widget-design'))).body);
+    const own: WidgetDesign = {
+      ...start.draft,
+      palette: { ...start.draft.palette, button: '#2B4C3F', page: '#F4EFE6' },
+      font: 'classic_serif',
+      texts: { nl: { title: 'Reserveer' } },
       email: {
-        ...stored.email,
-        logo: { ...stored.email.logo, shadow: true },
-        promotion: { ...stored.email.promotion, colour: '#000000' },
+        ...start.draft.email,
+        heading: { nl: 'Fijn dat je komt!' },
+        promotion: { ...start.draft.email.promotion, enabled: false, url: null },
       },
     };
-    await owner.query(`UPDATE widget_design SET design = $1::jsonb WHERE location_id = $2 AND status = 'published'`, [
-      JSON.stringify(design),
-      r.scope.locationId,
-    ]);
+    const saved = await send('put', r.path('/widget-design/draft'), { version: start.version, design: own });
+    expect(saved.status, JSON.stringify(saved.body)).toBe(200);
+    const published = await send('post', r.path('/widget-design/publish'), { version: saved.body.version });
+    expect(published.status, JSON.stringify(published.body)).toBe(200);
+
+    const design = {
+      ...own,
+      later: { anything: 1 },
+      texts: { nl: { title: 'Reserveer', subtitle: 'Welkom' } },
+      email: {
+        ...own.email,
+        logo: { ...own.email.logo, shadow: true },
+        promotion: { ...own.email.promotion, colour: '#000000' },
+      },
+    };
+    const updated = await owner.query(
+      `UPDATE widget_design SET design = $1::jsonb WHERE location_id = $2 AND status = 'published'`,
+      [JSON.stringify(design), r.scope.locationId],
+    );
+    expect(updated.rowCount).toBe(1);
+
     const to = address();
     await book({ guest: { name: 'Later Gast', email: to }, date: '2026-10-02', time: '17:00', language: 'nl' });
     const mail = await mailOf(to);
-    expect(mail.html).toContain('background:#FAF7F2');
+    expect(mail.html).toContain('background:#F4EFE6');
     expect(mail.html).toContain("font-family:Georgia,'Times New Roman',serif");
-    expect(mail.html).toContain('>Tot snel bij ons!</h1>');
+    expect(mail.html).toContain('>Fijn dat je komt!</h1>');
     expect(buttons(mail.html).map((b) => [b.label, b.background])).toEqual([
-      ['Reservering wijzigen', '#1E3A5F'],
+      ['Reservering wijzigen', '#2B4C3F'],
       ['Annuleren', '#B42318'],
     ]);
 
     // The editor reads it back intact too, without the unknown fields.
     const state = WidgetDesignState.parse((await send('get', r.path('/widget-design'))).body);
-    expect(state.published.texts.nl).toEqual({ title: 'Reserveer' });
-    expect(state.published.email.heading).toEqual({ nl: 'Tot snel bij ons!' });
+    expect(state.published).toEqual(own);
   });
 });
