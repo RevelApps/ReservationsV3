@@ -187,7 +187,12 @@ No compatibility with a named platform is claimed until real exports pass
    column, or the same target twice. An invalid value mapping (a value
    outside the allowed values, or a column that is not mapped to status or
    language) is dropped on its own and counted; that value stays unmapped
-   for the person, and only the count is logged (register DR-178 i). The
+   for the person, and only the count is logged (register DR-178 i). On a
+   status or language column the source value is held with the mapping
+   (`HELD_VALUE`), so the normaliser does not read it as a canonical value;
+   the hold survives a save that keeps the column's field, until the person
+   maps that value, and is never returned by the API or learned by a
+   template (Codex review of `47f3fb14`). The
    rejection `invalid_value_mapping` is no longer produced but stays in the
    contract for older jobs.
 5. Each accepted entry is checked on the first 200 rows. HIGH needs a

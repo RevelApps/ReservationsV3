@@ -6,7 +6,14 @@ import { importAiFromEnv, simulatedImportAi } from './ai.ts';
 import { ImportFileError } from './errors.ts';
 import { evaluateMapping, validateProposal } from './mapping.ts';
 import { assertMasked, buildAiRequest, maskPhoneValue, shapeToken, UnmaskedDataError } from './masking.ts';
-import { normaliseDate, normaliseDateTime, normaliseValue } from './normalise.ts';
+import {
+  HELD_VALUE,
+  normaliseDate,
+  normaliseDateTime,
+  normaliseField,
+  normaliseValue,
+  valueMapsOf,
+} from './normalise.ts';
 import { discoverSchema, inferValueType } from './schema.ts';
 import { detectDelimiter, detectFormat, excelSerial, parseCsv, readSource } from './source.ts';
 import { parseXml } from './xml.ts';
@@ -505,9 +512,13 @@ describe('AI answers from fixtures: deterministic validation (acceptance 1, 2, 3
       sent,
       document.header,
     );
+    // Codex review of 47f3fb14: the dropped value is held for the person (HELD_VALUE), not left to the normaliser.
     expect(result).toMatchObject({
       ok: true,
-      valueMappings: [{ sourceColumn: 'Status', sourceValue: 'Bevestigd', targetValue: 'confirmed' }],
+      valueMappings: [
+        { sourceColumn: 'Status', sourceValue: 'Bevestigd', targetValue: 'confirmed' },
+        { sourceColumn: 'Status', sourceValue: 'Geannuleerd', targetValue: HELD_VALUE },
+      ],
       droppedValueMappings: 1,
     });
     if (!result.ok) return;
@@ -523,9 +534,25 @@ describe('AI answers from fixtures: deterministic validation (acceptance 1, 2, 3
     });
     expect(mapping.valueMappings).toEqual([
       { sourceColumn: 'Status', sourceValue: 'Bevestigd', targetValue: 'confirmed' },
+      { sourceColumn: 'Status', sourceValue: 'Geannuleerd', targetValue: HELD_VALUE },
     ]);
     expect(mapping.entries.find((e) => e.sourceColumn === 'Status')!.issues).toContain('unmapped_value');
     expect(mapping.entries.find((e) => e.sourceColumn === 'Datum')).toMatchObject({ level: 'high', issues: [] });
+  });
+
+  it("a held value waits also when it looks canonical; a person's mapping of it is read (Codex review of 47f3fb14)", () => {
+    const values = valueMapsOf([{ sourceColumn: 'Status', sourceValue: 'Confirmed', targetValue: HELD_VALUE }]);
+    expect(normaliseField('reservation.status', 'Confirmed', { country: 'NL', values: values.get('Status') })).toEqual({
+      unmapped: true,
+    });
+    expect(normaliseField('reservation.status', 'Confirmed', { country: 'NL' })).toEqual({
+      ok: true,
+      value: 'confirmed',
+    });
+    const decided = valueMapsOf([{ sourceColumn: 'Status', sourceValue: 'Confirmed', targetValue: 'confirmed' }]);
+    expect(normaliseField('reservation.status', 'Confirmed', { country: 'NL', values: decided.get('Status') })).toEqual(
+      { ok: true, value: 'confirmed' },
+    );
   });
 
   it('a value mapping on a column that is not a value-mapped field, or not in the file, is dropped too', () => {

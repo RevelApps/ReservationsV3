@@ -1,6 +1,7 @@
 import { SOURCE_THRESHOLD, SourceSchema, type ValueMapping } from '@guestit/contracts';
 import type { Selectable, Transaction } from 'kysely';
 import type { DB, ImportTemplate } from '../database/db.generated.ts';
+import { isHeldValue } from './normalise.ts';
 import {
   type Fingerprint,
   fingerprintOf,
@@ -125,7 +126,10 @@ export async function learnTemplate(
   if (!entries.success || !entries.data.some((entry) => entry.targetField !== null)) {
     return { learned: false, reason: 'nothing_mapped' };
   }
-  const valueMappings = rows.flatMap((row) => row.value_mappings_json as unknown as ValueMapping[]);
+  // A value held for a person (DR-178 i) is no mapping: a template never learns it.
+  const valueMappings = rows
+    .flatMap((row) => row.value_mappings_json as unknown as ValueMapping[])
+    .filter((mapping) => !isHeldValue(mapping));
   const print = fingerprintOf(schema.data.columns.map((column) => column.name));
   const platform =
     job.source_platform && Number(job.source_confidence ?? 0) >= SOURCE_THRESHOLD ? job.source_platform : null;

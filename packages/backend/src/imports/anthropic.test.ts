@@ -5,6 +5,7 @@ import { type AiUsage, documentsAllowedFromEnv, importAiFromEnv, importAiProvide
 import { anthropicConfigFromEnv, anthropicImportAi, dataJson, dataText, estimateCostMicros } from './anthropic.ts';
 import { AiRefusedError } from './errors.ts';
 import { validateProposal } from './mapping.ts';
+import { HELD_VALUE } from './normalise.ts';
 
 // FEAT-027 part 2 (ADR 0021; DR-178 a): the Claude provider against a mocked SDK client — no network.
 
@@ -256,7 +257,12 @@ describe('prompt injection (FEAT-027 part 8)', () => {
       columns,
       columns,
     );
-    expect(value).toMatchObject({ ok: true, valueMappings: [], droppedValueMappings: 1 });
+    // Codex review of 47f3fb14: held for the person (HELD_VALUE), never read as the canonical "confirmed".
+    expect(value).toMatchObject({
+      ok: true,
+      valueMappings: [{ sourceColumn: 'State', sourceValue: 'Confirmed', targetValue: HELD_VALUE }],
+      droppedValueMappings: 1,
+    });
   });
 });
 

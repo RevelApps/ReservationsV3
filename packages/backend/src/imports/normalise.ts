@@ -36,6 +36,18 @@ const FALSE_WORDS = new Set(['false', 'no', 'nee', 'n', '0', 'onwaar', 'non']);
 const EMAIL = /^[^\s@<>()[\],;:"]+@[^\s@<>()[\],;:"]+\.[A-Za-z]{2,}$/;
 
 /** The value mappings of each column, keyed by the trimmed lower-case source value. */
+/**
+ * DR-178 (i), Codex review of 47f3fb14: the target of a value held for a
+ * person. An AI value mapping onto a value the field does not allow is
+ * dropped, and its source value waits for the person — also when it looks
+ * like a canonical value. Kept with the mapping (never shown, never a target
+ * value a person can choose) until a person maps that value.
+ */
+export const HELD_VALUE = '?';
+
+/** DR-178 (i): whether a stored value mapping is a held value (HELD_VALUE), not a mapping. */
+export const isHeldValue = (mapping: { targetValue: string }) => mapping.targetValue === HELD_VALUE;
+
 export function valueMapsOf(valueMappings: readonly ValueMapping[]): Map<string, Map<string, string>> {
   const byColumn = new Map<string, Map<string, string>>();
   for (const mapping of valueMappings) {
@@ -435,7 +447,7 @@ export const KNOWN_VALUES: Record<
   },
 };
 
-/** A canonical value as is; otherwise the column's value mapping; otherwise a known value; otherwise unmapped. */
+/** The column's value mapping (a held value waits); otherwise a canonical value as is; otherwise a known value; otherwise unmapped. */
 function mapped(
   value: string,
   context: NormaliseContext,
@@ -443,9 +455,10 @@ function mapped(
   known?: Readonly<Record<string, string>>,
 ): Normalised {
   const key = value.toLowerCase();
-  if (allowed.includes(key)) return { ok: true, value: key };
+  // The column's own mapping first: a value held for the person (HELD_VALUE, DR-178 i) waits, also a canonical one.
   const target = context.values?.get(key);
-  if (target !== undefined && allowed.includes(target)) return { ok: true, value: target };
+  if (target !== undefined) return allowed.includes(target) ? { ok: true, value: target } : { unmapped: true };
+  if (allowed.includes(key)) return { ok: true, value: key };
   const builtIn = known?.[valueKey(value)];
   if (builtIn !== undefined && allowed.includes(builtIn)) return { ok: true, value: builtIn };
   return { unmapped: true };

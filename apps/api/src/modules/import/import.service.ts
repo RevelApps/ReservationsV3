@@ -36,6 +36,7 @@ import {
 } from '@guestit/contracts';
 import {
   checkValueMappings,
+  isHeldValue,
   type ColumnChoice,
   computePreview,
   FILL_NOTICES,
@@ -523,7 +524,19 @@ export class ImportService extends ScopedRepository {
     if (!document)
       throw ApiError.conflict('IMPORT_FILE_MISSING', 'The uploaded file is no longer available; upload it again.');
     const nextVersion = before.mapping_version + 1;
-    const evaluated = evaluateMapping(document, schema, choices, body.valueMappings, 'manual', {
+    // DR-178 (i), Codex review of 47f3fb14: a value the AI's answer held for the person keeps waiting while
+    // the column keeps its field, until the person maps that value.
+    const given = new Set(
+      body.valueMappings.map((m) => `${m.sourceColumn}\u0000${m.sourceValue.trim().toLowerCase()}`),
+    );
+    const held = current.flatMap((row) =>
+      row.target_field !== null && chosen.get(row.source_column) === row.target_field
+        ? (row.value_mappings_json as unknown as ValueMapping[]).filter(
+            (m) => isHeldValue(m) && !given.has(`${m.sourceColumn}\u0000${m.sourceValue.trim().toLowerCase()}`),
+          )
+        : [],
+    );
+    const evaluated = evaluateMapping(document, schema, choices, [...body.valueMappings, ...held], 'manual', {
       country: before.country,
       version: nextVersion,
     });
@@ -1185,7 +1198,10 @@ export class ImportService extends ScopedRepository {
         sampleValid: m.sample_valid === null ? null : Number(m.sample_valid),
         issues: m.issues as MappingIssue[],
       }));
-      const valueMappings = rows.flatMap((m) => m.value_mappings_json as unknown as ValueMapping[]);
+      // A value held for the person (DR-178 i) is not a value mapping: the column's unmapped_value shows it waits.
+      const valueMappings = rows
+        .flatMap((m) => m.value_mappings_json as unknown as ValueMapping[])
+        .filter((m) => !isHeldValue(m));
       mapping = {
         version: row.mapping_version,
         origin: rows.some((m) => m.accepted_by !== null)

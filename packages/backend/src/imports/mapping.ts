@@ -19,7 +19,7 @@ import {
   VALUE_TARGETS,
 } from '@guestit/contracts';
 import { cellReader } from './dictionary.ts';
-import { normaliseField, valueMapsOf } from './normalise.ts';
+import { HELD_VALUE, normaliseField, valueMapsOf } from './normalise.ts';
 import type { SourceDocument } from './source.ts';
 
 /**
@@ -93,16 +93,28 @@ export function validateProposal(
   // counted; its source value stays unmapped for the person. The rest of the answer stays.
   const valueMappings: ValueMapping[] = [];
   let droppedValueMappings = 0;
+  const held: ValueMapping[] = [];
   for (const mapping of proposal.valueMappings) {
     const column = byName.get(mapping.sourceColumn);
     const field = column === undefined ? undefined : choices.get(column)?.targetField;
     const allowed = field ? VALUE_TARGETS[field as keyof typeof VALUE_TARGETS] : undefined;
     if (!allowed || !allowed.includes(mapping.targetValue)) {
       droppedValueMappings += 1;
+      // Codex review of 47f3fb14: on a value-mapped column its source value is held for the person, so a
+      // canonical-looking value ("Confirmed") is not read as that value without review.
+      if (allowed) held.push({ sourceColumn: column!, sourceValue: mapping.sourceValue, targetValue: HELD_VALUE });
       continue;
     }
     if (mapping.confidence < IMPORT_THRESHOLDS.medium) continue;
     valueMappings.push({ sourceColumn: column!, sourceValue: mapping.sourceValue, targetValue: mapping.targetValue });
+  }
+  const mappedKeys = new Set(valueMappings.map((m) => `${m.sourceColumn}\u0000${m.sourceValue.trim().toLowerCase()}`));
+  for (const hold of held) {
+    const key = `${hold.sourceColumn}\u0000${hold.sourceValue.trim().toLowerCase()}`;
+    if (!mappedKeys.has(key)) {
+      mappedKeys.add(key);
+      valueMappings.push(hold);
+    }
   }
   // FEAT-027: the source recognition is checked on its own; an invalid one is dropped and the mapping stays.
   const recognition = AiSourceRecognition.safeParse(proposal.source);
