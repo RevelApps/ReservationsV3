@@ -250,8 +250,15 @@ export class PublicBookingService extends ScopedRepository implements OnModuleIn
   }
 
   async month(scope: PublicScope, query: PublicAvailabilityMonthQuery, code?: GuestCode): Promise<MonthAvailability> {
-    await this.guestType(scope, query.type, code, null);
-    return this.availability.month(scope, { ...query, channel: 'online' });
+    const lastDay = await this.guestType(scope, query.type, code, null);
+    const month = await this.availability.month(scope, { ...query, channel: 'online' });
+    if (lastDay === null) return month;
+    // Codex review 20-12: a staff-only type opened by a package's code books up to the card's last day only, as its
+    // days and holds are checked; the month is shared through the cache, so the answer is a copy.
+    return {
+      ...month,
+      days: month.days.map((day) => (day.date > lastDay ? { ...day, status: 'outside' as const } : day)),
+    };
   }
 
   /**
@@ -264,14 +271,15 @@ export class PublicBookingService extends ScopedRepository implements OnModuleIn
     typeId: string | undefined,
     code: GuestCode | undefined,
     date: string | null,
-  ): Promise<void> {
-    if (!typeId) return;
+  ): Promise<string | null> {
+    if (!typeId) return null;
     const lookup = this.codeLookup(scope, code, date);
     await lookup.settled(
       this.inScope(scope, (trx) =>
         refuseStaffType(trx, scope.locationId, typeId, { packageType: lookup.packageType(trx) }),
       ),
     );
+    return lookup.lastDayOf(typeId);
   }
 
   /**
@@ -283,15 +291,18 @@ export class PublicBookingService extends ScopedRepository implements OnModuleIn
    */
   private codeLookup(scope: PublicScope, code: GuestCode | undefined, date: string | null) {
     let missed = false;
+    let found: { reservationTypeId: string; lastDay: string } | null = null;
     return {
       packageType: (trx: Transaction<DB>): (() => Promise<string | null>) | undefined =>
         code && this.giftCards.codesConfigured
           ? async () => {
-              const type = await this.giftCards.packageTypeOf(trx, scope, code.code, date);
-              if (type === null) missed = true;
-              return type;
+              found = await this.giftCards.packageTypeOf(trx, scope, code.code, date);
+              if (found === null) missed = true;
+              return found?.reservationTypeId ?? null;
             }
           : undefined,
+      /** The last day of the card whose code opened this type (null: the code opened nothing). */
+      lastDayOf: (typeId: string): string | null => (found?.reservationTypeId === typeId ? found.lastDay : null),
       /** The transaction's outcome, once it has ended and a miss it found is counted (also when it refused). */
       settled: async <T>(work: Promise<T>): Promise<T> => {
         try {

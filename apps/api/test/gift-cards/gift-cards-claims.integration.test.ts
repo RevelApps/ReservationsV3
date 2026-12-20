@@ -3,6 +3,7 @@ import {
   ErrorEnvelope,
   GiftCardDetail,
   GiftCardProduct,
+  MonthAvailability,
   PublicGiftCardCheck,
   PublicReservationResult,
   ReservationGiftCardLine,
@@ -375,6 +376,7 @@ describe('booking a package through the widget (acceptance 4, 5)', () => {
 
 describe('a staff-only type and the guest’s code (Codex review 20-12)', () => {
   let staffType: string;
+  let staffPackage: GiftCardProduct;
   /** A code in the right form that matches no card. */
   const unusable = 'ABCD-EFGH-JKLM-NPQ4';
   const get = (target: INestApplication, path: string, ip: string, code?: string) => {
@@ -391,6 +393,7 @@ describe('a staff-only type and the guest’s code (Codex review 20-12)', () => 
     });
     expect(created.status, JSON.stringify(created.body)).toBe(201);
     staffType = created.body.id as string;
+    staffPackage = await product({ ...packageProduct, name: 'Besloten diner voor twee', reservationTypeId: staffType });
   });
 
   it('concurrent unusable codes never wait for a second connection while a transaction holds one', async () => {
@@ -417,6 +420,30 @@ describe('a staff-only type and the guest’s code (Codex review 20-12)', () => 
       await small.close();
     }
   }, 60_000);
+
+  it('the month of a staff-only type ends with the last day of the card whose code opened it', async () => {
+    const open = await sell(staffPackage.id);
+    const ending = await sell(staffPackage.id);
+    await owner.query(`UPDATE gift_card SET expires_on = '2026-10-25' WHERE id = $1`, [ending.card.id]);
+    const month = async (code: string) => {
+      const res = await get(app, `/availability/month?month=2026-10&pax=2&type=${staffType}`, guestIp(), code);
+      expect(res.status, JSON.stringify(res.body)).toBe(200);
+      return Object.fromEntries(MonthAvailability.parse(res.body).days.map((d) => [d.date, d.status]));
+    };
+    const after = ['2026-10-26', '2026-10-27', '2026-10-28', '2026-10-29', '2026-10-30', '2026-10-31'];
+    // A card without that last day: the days after the 25th are open for this type.
+    const full = await month(open.code);
+    for (const date of after) expect(full[date], date).toBe('bookable');
+    // The card ending on the 25th: those days are outside its booking window, as its day and hold are refused.
+    const ended = await month(ending.code);
+    for (const date of after) expect(ended[date], date).toBe('outside');
+    for (const date of ['2026-10-21', '2026-10-25']) expect(ended[date], date).toBe(full[date]);
+    expect(
+      (await get(app, `/availability?date=2026-10-26&pax=2&type=${staffType}`, guestIp(), ending.code)).status,
+    ).toBe(422);
+    // The month is shared (cached) with every other asker: the other card still sees its days.
+    expect((await month(open.code))['2026-10-31']).toBe('bookable');
+  });
 
   it('with gift cards not configured, a code gives a staff-only type the answer of a type that does not exist', async () => {
     const off = await startTestApp({ url: tdb.appUrl, memberships: false, clock, giftCards: false });
