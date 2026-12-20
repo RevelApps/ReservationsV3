@@ -53,19 +53,25 @@ export function numberNoes(organisationId: string) {
 /**
  * Has the guest's address opted out (addressNoes, joined as `address_no` on
  * `g.email_key`)? Yes when that no is not older than the guest's own latest
- * marketing event: a yes the guest gave on this profile after the no counts
+ * marketing yes: a yes the guest gave on this profile after the no counts
  * again; a yes on another profile never grants anything here. Without an own
- * event, any no of the address ends soft opt-in.
+ * yes, any no of the address ends soft opt-in (the guest's own no decides
+ * through its latest event anyway).
  */
 export const addressOptedOut = sql<boolean>`(address_no.no_at IS NOT NULL AND address_no.no_at >= COALESCE(
   (SELECT max(c.occurred_at) FROM consent_event c
-    WHERE c.organisation_id = g.organisation_id AND c.guest_id = g.id AND c.kind = 'marketing'),
+    WHERE c.organisation_id = g.organisation_id AND c.guest_id = g.id AND c.kind = 'marketing' AND c.granted),
   '-infinity'::timestamptz))`;
 
-/** As addressOptedOut, for the number (`number_no` on `g.phone`), against the own latest SMS consent event. */
+/**
+ * As addressOptedOut, for the number (`number_no` on `g.phone`). DR-194 (j), Codex review of 0fb2c210, point 4:
+ * against the own latest yes that counts for marketing SMS, a `marketing_sms` yes or a `marketing` yes that counts
+ * for SMS (marketingYesCounts: not an import's); a service-SMS yes (`sms`) does not.
+ */
 export const numberOptedOut = sql<boolean>`(number_no.no_at IS NOT NULL AND number_no.no_at >= COALESCE(
   (SELECT max(c.occurred_at) FROM consent_event c
-    WHERE c.organisation_id = g.organisation_id AND c.guest_id = g.id AND c.kind IN ('marketing_sms', 'sms')),
+    WHERE c.organisation_id = g.organisation_id AND c.guest_id = g.id AND c.granted
+      AND (c.kind = 'marketing_sms' OR (c.kind = 'marketing' AND c.source <> 'import'))),
   '-infinity'::timestamptz))`;
 
 /**

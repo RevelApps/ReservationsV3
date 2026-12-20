@@ -299,3 +299,24 @@ describe('point 3: a changed e-mail address withdraws no SMS consent', () => {
     expect(await decide(r, fien, 'sms')).toMatchObject({ send: true });
   });
 });
+
+describe('point 4: a number opt-out is weighed against the consent that counts for marketing SMS', () => {
+  it('a later general marketing yes on the profile counts again over an older opt-out of the number', async () => {
+    const r = await restaurant(app, 'codex3-4-general');
+    await guest(r, { name: 'Gijs Oud', phone: '+31612345002', archived: true }, no('marketing_sms'));
+    const gijs = await guest(r, { name: 'Gijs', phone: '+31612345002' }, yes('marketing', '2026-09-01T10:00:00Z'));
+    expect(await decide(r, gijs, 'sms')).toMatchObject({ send: true });
+  });
+
+  it('a later service-SMS yes does not mask an opt-out of the number after the marketing-SMS yes', async () => {
+    const r = await restaurant(app, 'codex3-4-service');
+    await guest(r, { name: 'Hans Oud', phone: '+31612345002', archived: true }, no('marketing_sms'));
+    const hans = await guest(
+      r,
+      { name: 'Hans', phone: '+31612345002' },
+      yes('marketing_sms', '2026-05-01T10:00:00Z'),
+      yes('sms', '2026-09-01T10:00:00Z'),
+    );
+    expect(await decide(r, hans, 'sms')).toEqual({ send: false, reason: 'unsubscribed' });
+  });
+});

@@ -619,6 +619,12 @@ the person's decision (the lead, 2026-12-20).**
    worker read the profile's latest marketing event other than a
    `contact_changed` withdrawal: an e-mail change withdraws `marketing`
    (e-mail) only; a phone change withdraws `marketing_sms` (point 2).
+8. *A number opt-out is weighed against the consent that counts for
+   marketing SMS* (Codex review of `0fb2c210`, point 4). An opt-out of the
+   number on another profile wins when it is not older than the profile's own
+   latest yes that counts for SMS: a `marketing_sms` yes, or a `marketing` yes
+   that counts for SMS (not an import's). A service-SMS yes (`sms`) does not
+   count; for e-mail the own latest `marketing` yes.
 
 (k) **Lead decisions D1 and D2, 2026-12-20.**
 - *D1, a bookings column of another location can only be ignored.* The
