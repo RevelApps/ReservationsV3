@@ -464,7 +464,11 @@ function TypeEditor({
     // back while its save is on its way is a change too.
     const stored = auto.latest.current ?? type;
     const body = JSON.stringify(bodyOf(next));
-    if (body === (queued.current ?? JSON.stringify(bodyOf({ ...stored, durationMinutes: stored.durationMinutes ?? null })))) return;
+    if (
+      body ===
+      (queued.current ?? JSON.stringify(bodyOf({ ...stored, durationMinutes: stored.durationMinutes ?? null })))
+    )
+      return;
     queued.current = body;
     void auto
       .save((current) => api.updateReservationType(scope, current.id, { ...bodyOf(next), version: current.version }))
