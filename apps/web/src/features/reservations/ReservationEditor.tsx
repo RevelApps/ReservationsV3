@@ -1430,7 +1430,10 @@ export function ReservationEditor({ reservation, defaults, floor, onClose, onCre
                   t('res.reminder.plannedSmsOnly')
                 : !reminder.data.enabled
                   ? t('res.reminder.off')
-                  : reminder.data.daysAhead < reminder.data.minDays
+                  : // ZC item 4 (Codex): a night service can give daysAhead -1; only a real count below a real threshold.
+                    reminder.data.minDays > 0 &&
+                      reminder.data.daysAhead >= 0 &&
+                      reminder.data.daysAhead < reminder.data.minDays
                     ? t('res.reminder.none', { count: reminder.data.daysAhead, min: reminder.data.minDays })
                     : // ZC item 4 (Codex): the API gives no skip reason (no address, the hours window,
                       // a cancellation), so the line names none rather than a wrong one.

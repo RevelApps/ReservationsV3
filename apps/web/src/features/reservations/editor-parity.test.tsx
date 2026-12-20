@@ -272,6 +272,18 @@ describe('the reservation editor as in the prototype', () => {
     expect(screen.queryByText(/Geen herinnering/)).toBeNull();
   });
 
+  it('a night service booked the evening before (daysAhead -1) gets the neutral line, not "-1 day ahead" (ZC item 4, Codex)', async () => {
+    const r = reservation(1);
+    setup([r], {
+      [`GET ${BASE}/reservations/${r.id}/reminder`]: () =>
+        ok({ planned: false, sms: false, daysAhead: -1, minDays: 2, enabled: true, dueAt: null }),
+    });
+    renderApp(page(`&r=${r.id}`));
+    fireEvent.click(await screen.findByRole('tab', { name: 'Gast' }));
+    expect(await screen.findByText('Geen herinnering gepland voor deze reservering.')).toBeInTheDocument();
+    expect(screen.queryByText(/drempel/)).toBeNull();
+  });
+
   it('agreements: one quiet line, then the form; a discount is recorded, used and listed', async () => {
     const r = reservation(1, { partySize: 4 });
     const AG = '0192f0a0-0000-7000-8000-00000000a001';
