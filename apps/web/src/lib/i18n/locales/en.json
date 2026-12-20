@@ -2551,7 +2551,20 @@
         "reservation_tags": "Booking tags",
         "reservation_cancelledAt": "Cancelled at",
         "reservation_noShow": "No-show",
-        "reservation_createdAt": "Booked at"
+        "reservation_createdAt": "Booked at",
+        "guest_salutation": "Salutation",
+        "guest_companyName": "Company name",
+        "guest_status": "Guest rating (becomes a guest tag)",
+        "guest_emailAlt": "Second email (only without own email)",
+        "guest_phoneAlt": "Second phone (only without own phone)",
+        "guest_lastActivityAt": "Last activity",
+        "guest_country": "Country",
+        "guest_birthday": "Birthday (day and month, no year)",
+        "guest_addressLine": "Address (street and number, for invoice details)",
+        "guest_postalCode": "Postal code (for invoice details)",
+        "guest_town": "Town (for invoice details)",
+        "guest_noteField": "Line in guest notes",
+        "reservation_noteField": "Line in reservation note"
       },
       "dry": {
         "title": "Dry run",
@@ -2654,7 +2667,13 @@
           "required_field": "missing",
           "invalid_value": "not valid",
           "unmapped_value": "unknown value",
-          "nonexistent_time": "this time does not exist (the clocks go forward)"
+          "nonexistent_time": "this time does not exist (the clocks go forward)",
+          "shared_value": "another row or an existing guest has this value; left out",
+          "ignored_value": "could not be read; left out",
+          "too_long": "too long together for the note; left out",
+          "not_filled": "the guest already has another value here; not taken over",
+          "computed_value": "tag computed by the previous system (visit frequency); left out",
+          "tag_limit": "more than 50 tags; the rest left out"
         },
         "sameGuest": "Same guest as row {row}: decided there.",
         "whichGuest": "Which guest is this?",
@@ -2697,7 +2716,17 @@
           "IMPORT_FILE_MISSING": "The uploaded file is no longer available. Upload it again."
         },
         "invalidRows": "{count, plural, one {# row cannot be imported. Correct it in the source file, or it is left out.} other {# rows cannot be imported. Correct them in the source file, or they are left out.}}",
-        "automatic": "{percent}% of the columns were mapped as Guestit proposed."
+        "automatic": "{percent}% of the columns were mapped as Guestit proposed.",
+        "beyondRetention": "{count, plural, one {# new profile gets a last activity from before the retention period; the retention job counts it as due at once.} other {# new profiles get a last activity from before the retention period; the retention job counts them as due at once.}}",
+        "notice": {
+          "shared_value": "{field}: {count, plural, one {# row is imported without this value} other {# rows are imported without this value}}, because another row or an existing guest has the same one.",
+          "ignored_value": "{field}: {count, plural, one {# row is imported without this value} other {# rows are imported without this value}}, because the value could not be read.",
+          "too_long": "{field}: {count, plural, one {# row is imported without these lines} other {# rows are imported without these lines}}, because the note would be too long.",
+          "not_filled": "{field}: {count, plural, one {# row has a value that does not reach the guest} other {# rows have a value that does not reach the guest}}, because the guest already has another one (only empty fields are filled).",
+          "computed_value": "{field}: {count, plural, one {# row is imported without a computed tag} other {# rows are imported without a computed tag}} (the previous system's visit frequency, such as Vaste gast or Verloren); the other tags are kept.",
+          "tag_limit": "{field}: {count, plural, one {# row is imported without some of its tags} other {# rows are imported without some of their tags}}, because a guest holds at most 50 tags; the first 50 are kept."
+        },
+        "newGuestTags": "{count, plural, one {# guest tag does not exist yet and is added to the guests} other {# guest tags do not exist yet and are added to the guests}}: {names}. Check that no stray labels are among them."
       },
       "commit": {
         "title": "Import",
@@ -2832,6 +2861,12 @@
       "usage": {
         "tokens": "AI: {tokens} tokens",
         "cost": "AI: {tokens} tokens, about ${cost}"
+      },
+      "rating": {
+        "excellent": "Excellent",
+        "very_good": "Very good",
+        "issue": "Issue",
+        "none": "No tag"
       }
     },
     "translations": {
@@ -5943,7 +5978,14 @@
       "bxNotGiven": "not given yet",
       "message": "Send message",
       "lastChanged": "Last changed — {at}",
-      "conflict": "Someone else changed this guest in the meantime; you now see the newest version."
+      "conflict": "Someone else changed this guest in the meantime; you now see the newest version.",
+      "noSalutation": "None",
+      "country": "Country",
+      "noCountry": "None",
+      "birthday": "Birthday",
+      "birthDay": "Day",
+      "birthMonth": "Month",
+      "birthdayOn": "Birthday on {date}"
     },
     "delete": {
       "title": "Delete guest",

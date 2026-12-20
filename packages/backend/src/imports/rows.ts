@@ -1,12 +1,20 @@
 import {
+  blockingIssues,
+  type GUEST_RATINGS,
+  GUEST_RATING_TAGS,
+  IMPORT_NOTE_LIMITS,
+  type InvoiceDetails,
+  InvoiceDetailsInput,
+  normaliseInvoiceDetails,
   type RESERVATION_STATUSES,
   type RowIssue,
   TARGET_FIELDS,
   type TargetField,
+  type ValueMappedField,
   type ValueMapping,
-  type VALUE_MAPPED_FIELDS,
 } from '@guestit/contracts';
-import { normaliseDateTime, normaliseField, valueMapsOf } from './normalise.ts';
+import { isPhoneCountry } from '../guests/identity-keys.ts';
+import { countryCode, normaliseDateTime, normaliseField, valueMapsOf } from './normalise.ts';
 import type { SourceDocument } from './source.ts';
 
 /**
@@ -24,6 +32,43 @@ export interface MappedColumn {
 }
 
 type Status = (typeof RESERVATION_STATUSES)[number];
+
+/**
+ * DR-189: the visit-frequency labels Zenchef computes and exports as tags
+ * (Dutch interface). They describe the source's own visit count, not
+ * something staff chose, and would go stale: an imported tag list never
+ * carries them, whoever mapped the column. Compared ignoring case and spaces.
+ * Only the Dutch labels: no English, French or German ones are known from
+ * our own documents or tests.
+ */
+export const ZENCHEF_COMPUTED_TAGS: readonly string[] = [
+  'Nieuw',
+  'Recent',
+  'Regelmatig',
+  'Zeer regelmatig',
+  'Vaste gast',
+  'Te reactiveren',
+  'Verloren',
+];
+const COMPUTED_TAG_KEYS = new Set(ZENCHEF_COMPUTED_TAGS.map((tag) => tagKey(tag)));
+function tagKey(tag: string): string {
+  return tag.trim().replace(/\s+/g, ' ').toLowerCase();
+}
+/** Whether a tag is one of the source's computed labels (left out with the notice computed_value). */
+export const isComputedTag = (tag: string) => COMPUTED_TAG_KEYS.has(tagKey(tag));
+
+/**
+ * DR-189: optional guest fields whose unreadable value is left out with the
+ * notice ignored_value instead of stopping the row. A date that can only be
+ * read month first (12/31/1980) is unreadable: never read silently wrong.
+ */
+const LEFT_OUT_WHEN_UNREADABLE = new Set<TargetField>(['guest.country', 'guest.birthday', 'guest.lastActivityAt']);
+
+/** The label of the dietary line an import adds to a new profile's notes (block B25). */
+export const DIETARY_LABEL = 'Dieet/allergie:';
+
+/** The lengths the guest's FEAT-023 columns allow (database CHECKs). */
+const NAME_PART_MAX = { firstName: 100, lastName: 200, companyName: 200 } as const;
 
 /** The normalised values of one row (stored as `import_record.normalised_json`). */
 export interface RowValues {
@@ -48,6 +93,22 @@ export interface RowValues {
   dietary: string | null;
   blocked: boolean | null;
   guestExternalId: string | null;
+  /** DR-189: the FEAT-023 profile fields (a part too long for its column is left out; the full name keeps it). */
+  salutation: string | null;
+  firstName: string | null;
+  lastName: string | null;
+  companyName: string | null;
+  /**
+   * DR-189: the source's last change of the guest, the last activity of a new
+   * profile (`YYYY-MM-DD HH:MM` local, or an ISO instant).
+   */
+  lastActivityAt: string | null;
+  /** DR-189 (part 2): ISO 3166-1 alpha-2. */
+  country?: string | null;
+  /** DR-189 (part 2): `MM-DD`, never a year. */
+  birthday?: string | null;
+  /** DR-189 (part 2): name and address from the address columns, a whole record or none. */
+  invoiceDetails?: InvoiceDetails | null;
   externalId: string | null;
   guestRef: string | null;
   date: string | null;
@@ -68,12 +129,27 @@ export interface ParsedRow {
   rowNumber: number;
   values: RowValues;
   issues: RowIssue[];
-  /** Status and language values without a value mapping. */
-  unmapped: { field: (typeof VALUE_MAPPED_FIELDS)[number]; value: string }[];
+  /** Values of a value-mapped field without a value mapping. */
+  unmapped: { field: ValueMappedField; value: string }[];
+  /**
+   * DR-189: a second (professional) email or phone for a row without its own,
+   * normalised. Never grouped or matched: `useAlternatives` fills it in only
+   * when no other row and no live profile has it.
+   */
+  alternative: { email: string | null; phone: string | null };
+  /**
+   * DR-189 (review 2026-12-19, A1): every readable professional email and
+   * phone of the row, also when it has its own. `useAlternatives` counts them
+   * all, so an office address that one guest gives beside a private one is
+   * still shared with the next guest who gives it.
+   */
+  professional?: { email: string | null; phone: string | null };
   /** The source status word when it was converted (statusConversions). */
   statusFrom: string | null;
   hasGuest: boolean;
   hasReservation: boolean;
+  /** DR-189: the fields this row has a value for (to name a value that did not reach the guest). */
+  given?: readonly TargetField[];
 }
 
 const EMPTY: RowValues = {
@@ -90,6 +166,14 @@ const EMPTY: RowValues = {
   dietary: null,
   blocked: null,
   guestExternalId: null,
+  salutation: null,
+  firstName: null,
+  lastName: null,
+  companyName: null,
+  lastActivityAt: null,
+  country: null,
+  birthday: null,
+  invoiceDetails: null,
   externalId: null,
   guestRef: null,
   date: null,
@@ -113,16 +197,23 @@ export function entitiesOf(columns: readonly MappedColumn[]): { guest: boolean; 
   };
 }
 
+/** The most tags a guest profile holds (`guest_tags_check`; `Tags` in the guest contract). */
+export const GUEST_TAG_LIMIT = 50;
+
 export function parseRows(
   document: SourceDocument,
   columns: readonly MappedColumn[],
   valueMappings: readonly ValueMapping[],
   country: string,
+  // DR-189 (review 2026-12-19, A5): whether the dietary line goes into a new profile's notes (dietary import on).
+  options: { dietary?: boolean } = {},
 ): ParsedRow[] {
+  const dietaryImported = options.dietary ?? true;
   const index = new Map(document.header.map((name, i) => [name, i]));
   const valueMaps = valueMapsOf(valueMappings);
   const { guest: hasGuest, reservation: hasReservation } = entitiesOf(columns);
   const mappedFields = new Set(columns.map((c) => c.targetField));
+  const countryColumn = columns.find((c) => c.targetField === 'guest.country');
   return document.rows.map((cells, i) => {
     const values: RowValues = { ...EMPTY, tags: [], reservationTags: [] };
     const issues: RowIssue[] = [];
@@ -130,14 +221,34 @@ export function parseRows(
     let statusFrom: string | null = null;
     let firstName: string | null = null;
     let lastName: string | null = null;
+    let ratingTag: string | null = null;
+    // DR-189: the second email and phone count only for a row without its own (read after the loop).
+    const given = new Set<TargetField>();
+    const alternative: Partial<Record<'guest.emailAlt' | 'guest.phoneAlt', string | null>> = {};
+    // DR-189 (part 2): a phone without a country code is read in the row's country, else the organisation's.
+    const cellOf = (column: MappedColumn) => (cells[index.get(column.sourceColumn) ?? -1] ?? '').trim();
+    const ownCountry = countryColumn ? countryCode(cellOf(countryColumn)) : null;
+    const rowCountry = ownCountry && isPhoneCountry(ownCountry) ? ownCountry : country;
+    const address: Partial<Record<'guest.addressLine' | 'guest.postalCode' | 'guest.town', string>> = {};
+    const noteLines: Record<'guest' | 'reservation', string[]> = { guest: [], reservation: [] };
     for (const column of columns) {
-      const raw = (cells[index.get(column.sourceColumn) ?? -1] ?? '').trim();
+      const raw = cellOf(column);
       if (raw === '') continue;
       const field = column.targetField;
-      const result = normaliseField(field, raw, { country, values: valueMaps.get(column.sourceColumn) });
+      given.add(field);
+      const result = normaliseField(field, raw, { country: rowCountry, values: valueMaps.get(column.sourceColumn) });
+      if (field === 'guest.emailAlt' || field === 'guest.phoneAlt') {
+        alternative[field] = 'ok' in result && result.ok ? result.value : null;
+        continue;
+      }
+      // DR-189: an unreadable country, birthday or last activity is left out; the row is imported without it.
+      if (LEFT_OUT_WHEN_UNREADABLE.has(field) && 'ok' in result && !result.ok) {
+        issues.push({ field, code: 'ignored_value' });
+        continue;
+      }
       if ('unmapped' in result) {
         issues.push({ field, code: 'unmapped_value' });
-        unmapped.push({ field: field as (typeof VALUE_MAPPED_FIELDS)[number], value: raw });
+        unmapped.push({ field: field as ValueMappedField, value: raw });
         continue;
       }
       if (!result.ok) {
@@ -167,9 +278,13 @@ export function parseRows(
         case 'guest.language':
           values.language = value;
           break;
-        case 'guest.tags':
-          values.tags = value.split(',');
+        case 'guest.tags': {
+          // DR-189: the source's computed frequency labels are left out, with one notice for the row.
+          const tags = value.split(',');
+          values.tags = tags.filter((tag) => !isComputedTag(tag));
+          if (values.tags.length < tags.length) issues.push({ field, code: 'computed_value' });
           break;
+        }
         case 'guest.notes':
           values.notes = value;
           break;
@@ -193,6 +308,37 @@ export function parseRows(
           break;
         case 'guest.externalId':
           values.guestExternalId = value;
+          break;
+        case 'guest.salutation':
+          // `none` (a value mapped to no salutation) imports none.
+          values.salutation = value === 'none' ? null : value;
+          break;
+        case 'guest.companyName':
+          if (value.length > NAME_PART_MAX.companyName) issues.push({ field, code: 'invalid_value' });
+          else values.companyName = value;
+          break;
+        case 'guest.status':
+          ratingTag = GUEST_RATING_TAGS[value as (typeof GUEST_RATINGS)[number]] ?? null;
+          break;
+        case 'guest.lastActivityAt':
+          values.lastActivityAt = value;
+          break;
+        case 'guest.country':
+          values.country = value;
+          break;
+        case 'guest.birthday':
+          values.birthday = value;
+          break;
+        case 'guest.addressLine':
+        case 'guest.postalCode':
+        case 'guest.town':
+          address[field] = value;
+          break;
+        case 'guest.noteField':
+          noteLines.guest.push(`${column.sourceColumn}: ${value}`);
+          break;
+        case 'reservation.noteField':
+          noteLines.reservation.push(`${column.sourceColumn}: ${value}`);
           break;
         case 'reservation.externalId':
           values.externalId = value;
@@ -246,6 +392,51 @@ export function parseRows(
       }
     }
     if (values.name === null && (firstName || lastName)) values.name = [firstName, lastName].filter(Boolean).join(' ');
+    // DR-189: the parts are kept too, when they fit their columns (FEAT-023 limits).
+    if (firstName && firstName.length <= NAME_PART_MAX.firstName) values.firstName = firstName;
+    if (lastName && lastName.length <= NAME_PART_MAX.lastName) values.lastName = lastName;
+    // DR-189 (review 2026-12-19): a profile holds at most GUEST_TAG_LIMIT tags (guest_tags_check). The file's
+    // own tags count once each; past the limit the first are kept and the row gets the notice tag_limit.
+    values.tags = [...new Set(values.tags)];
+    if (values.tags.length > GUEST_TAG_LIMIT) {
+      values.tags = values.tags.slice(0, GUEST_TAG_LIMIT);
+      issues.push({ field: 'guest.tags', code: 'tag_limit' });
+    }
+    if (ratingTag && !values.tags.includes(ratingTag)) {
+      // DR-189 (review 2026-12-19, A4): the rating tag never takes the guest past the limit either.
+      if (values.tags.length < GUEST_TAG_LIMIT) values.tags = [...values.tags, ratingTag];
+      else issues.push({ field: 'guest.status', code: 'tag_limit' });
+    }
+    // DR-189 (part 2): the address columns form the invoice details, whole or not at all.
+    if (Object.keys(address).length > 0) {
+      values.invoiceDetails = invoiceDetailsOf(values.companyName ?? values.name, address);
+      if (!values.invoiceDetails) issues.push({ field: 'guest.addressLine', code: 'ignored_value' });
+    }
+    // DR-189 (part 2): note lines after the notes column, within the limit or not at all (never cut).
+    // A new profile's notes also get the dietary line (when dietary import is on): its room is kept.
+    const dietaryRoom = dietaryImported && values.dietary ? `\n${DIETARY_LABEL} ${values.dietary}`.length : 0;
+    for (const [entity, key, field, reserved] of [
+      ['guest', 'notes', 'guest.noteField', dietaryRoom],
+      ['reservation', 'note', 'reservation.noteField', 0],
+    ] as const) {
+      if (noteLines[entity].length === 0) continue;
+      const joined = [values[key], ...noteLines[entity]].filter(Boolean).join('\n');
+      if (joined.length + reserved <= IMPORT_NOTE_LIMITS[entity]) values[key] = joined;
+      else issues.push({ field, code: 'too_long' });
+    }
+    // A row without its own email (phone) may use the second one; useAlternatives decides whether it is unique.
+    const second: ParsedRow['alternative'] = { email: null, phone: null };
+    const professional: ParsedRow['alternative'] = { email: null, phone: null };
+    for (const [own, alt, key] of [
+      ['guest.email', 'guest.emailAlt', 'email'],
+      ['guest.phone', 'guest.phoneAlt', 'phone'],
+    ] as const) {
+      professional[key] = alternative[alt] ?? null;
+      if (given.has(own) || !(alt in alternative)) continue;
+      const value = alternative[alt];
+      if (value) second[key] = value;
+      else issues.push({ field: alt, code: 'invalid_value' });
+    }
     if (hasReservation) {
       if (values.status === null) values.status = values.cancelledAt ? 'cancelled' : 'confirmed';
       for (const [field, value] of [
@@ -263,8 +454,118 @@ export function parseRows(
       if (!issues.some((issue) => issue.field === 'guest.name'))
         issues.push({ field: 'guest.name', code: 'required_field' });
     }
-    return { rowNumber: i + 1, values, issues, unmapped, statusFrom, hasGuest, hasReservation };
+    return {
+      rowNumber: i + 1,
+      values,
+      issues,
+      unmapped,
+      alternative: second,
+      professional,
+      statusFrom,
+      hasGuest,
+      hasReservation,
+      given: [...given],
+    };
   });
+}
+
+/**
+ * DR-189 (part 2): invoice details from the address columns: the name (the
+ * company, else the guest) and the address "street\npostal code town". All
+ * three parts and a name are needed, and the profile's own rules
+ * (InvoiceDetailsInput) must pass; otherwise none, never half a record.
+ */
+export function invoiceDetailsOf(
+  name: string | null,
+  address: Partial<Record<'guest.addressLine' | 'guest.postalCode' | 'guest.town', string>>,
+): InvoiceDetails | null {
+  const street = address['guest.addressLine'];
+  const postalCode = address['guest.postalCode'];
+  const town = address['guest.town'];
+  if (!name || !street || !postalCode || !town) return null;
+  const parsed = InvoiceDetailsInput.safeParse({ name, address: `${street}\n${postalCode} ${town}` });
+  return parsed.success ? normaliseInvoiceDetails(parsed.data) : null;
+}
+
+/**
+ * DR-189: a second (professional) email or phone is often an office's,
+ * shared by several guests. It never joins rows or matches a profile. The
+ * guests of the file are first found from their own values (`groupRows`,
+ * else the source customer id, else the row). A second value is filled in
+ * only when (review 2026-12-19):
+ * - no other guest of the file gives it, as its own or as a second value,
+ *   counted over every row (also a row with its own value), and no live
+ *   profile of the organisation has it (`taken`, the email keys and phones
+ *   found); otherwise the notice `shared_value` (A1);
+ * - the row has a name: a row without one makes no profile (it stays on the
+ *   reservation), so its second value is left out with `ignored_value` (A3);
+ * - no row of the same guest gives its own value, and it is the guest's first
+ *   second value in the file; otherwise `not_filled`, as the guest has
+ *   another value (A2).
+ * So it is unique and a guest keeps one value: grouping after it finds the
+ * same guests. Runs before `groupRows`; changes the rows in place.
+ */
+export function useAlternatives(
+  rows: ParsedRow[],
+  taken: { emails: ReadonlySet<string>; phones: ReadonlySet<string> },
+  threshold = 3,
+): void {
+  const groups = groupRows(rows, threshold);
+  const guestOf = rows.map((row, i) => {
+    const customer = row.values.guestExternalId ?? row.values.guestRef;
+    return groups[i] ?? (customer ? `c:${customer}` : `r${i}`);
+  });
+  for (const [key, field] of [
+    ['email', 'guest.emailAlt'],
+    ['phone', 'guest.phoneAlt'],
+  ] as const) {
+    const holders = new Map<string, Set<string>>();
+    const hold = (value: string | null | undefined, guest: string) => {
+      if (!value) return;
+      const set = holders.get(value) ?? new Set<string>();
+      set.add(guest);
+      holders.set(value, set);
+    };
+    rows.forEach((row, i) => {
+      hold(row.values[key], guestOf[i]!);
+      hold(row.alternative[key], guestOf[i]!);
+      hold(row.professional?.[key], guestOf[i]!);
+    });
+    const withOwn = new Set(rows.flatMap((row, i) => (row.values[key] ? [guestOf[i]!] : [])));
+    const chosen = new Map<string, string>();
+    const known = key === 'email' ? taken.emails : taken.phones;
+    rows.forEach((row, i) => {
+      const value = row.alternative[key];
+      if (!value) return;
+      const guest = guestOf[i]!;
+      if (holders.get(value)!.size > 1 || known.has(value)) {
+        row.issues.push({ field, code: 'shared_value' });
+        return;
+      }
+      if (row.values.name === null) {
+        row.issues.push({ field, code: 'ignored_value' });
+        return;
+      }
+      const first = chosen.get(guest) ?? value;
+      if (withOwn.has(guest) || first !== value) {
+        row.issues.push({ field, code: 'not_filled' });
+        return;
+      }
+      chosen.set(guest, value);
+      row.values[key] = value;
+    });
+  }
+}
+
+/** DR-189: the second emails and phones of the rows, for the lookup `useAlternatives` needs. */
+export function alternativesOf(rows: readonly ParsedRow[]): { emails: string[]; phones: string[] } {
+  const emails = new Set<string>();
+  const phones = new Set<string>();
+  for (const row of rows) {
+    if (row.alternative.email) emails.add(row.alternative.email);
+    if (row.alternative.phone) phones.add(row.alternative.phone);
+  }
+  return { emails: [...emails], phones: [...phones] };
 }
 
 /**
@@ -300,7 +601,7 @@ export function groupRows(rows: readonly ParsedRow[], threshold: number): (strin
     emails[drop] = null;
     return true;
   };
-  const usable = (row: ParsedRow) => row.issues.length === 0 && row.hasGuest;
+  const usable = (row: ParsedRow) => blockingIssues(row.issues).length === 0 && row.hasGuest;
   const join = (key: (row: ParsedRow) => string | null, strict: boolean) => {
     const first = new Map<string, number>();
     rows.forEach((row, i) => {

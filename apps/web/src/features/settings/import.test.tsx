@@ -339,3 +339,55 @@ describe('data import (block B23; AIMIG-001..004)', () => {
     expect(within(detail).queryByRole('button', { name: 'Koppeling opslaan' })).toBeNull();
   });
 });
+
+describe('value mappings of the Zenchef guest fields (DR-189)', () => {
+  it('keeps the salutation and guest-status mappings of columns still mapped; drops those of a column taken off', async () => {
+    const columns = ['Naam', 'Civility', 'Guest Status'];
+    const zenchef = job({
+      schema: {
+        ...schema,
+        columns: columns.map((name) => ({ name, inferredType: 'text', samples: [], nullRatio: 0, uniqueRatio: 0.1 })),
+      },
+      mapping: {
+        version: 1,
+        origin: 'ai',
+        entries: [
+          entry({ sourceColumn: 'Naam', targetField: 'guest.name' }),
+          entry({ sourceColumn: 'Civility', targetField: 'guest.salutation' }),
+          entry({ sourceColumn: 'Guest Status', targetField: 'guest.status' }),
+        ],
+        valueMappings: [
+          { sourceColumn: 'Civility', sourceValue: 'Ms', targetValue: 'mrs' },
+          { sourceColumn: 'Guest Status', sourceValue: 'Normal', targetValue: 'none' },
+        ],
+        missing: [],
+      },
+    });
+    const api = setup({
+      [`GET ${BASE}/imports`]: () => ok({ items: [summary(zenchef)] }),
+      [`GET ${BASE}/imports/${JOB}`]: () => ok(zenchef),
+      [`POST ${BASE}/imports/${JOB}/map`]: () => ok({ ...zenchef, status: 'mapped', version: 3 }),
+    });
+    await open();
+    const detail = await openJob();
+    const civility = within(detail).getByRole('combobox', { name: 'Veld voor kolom Civility' });
+    expect(civility).toHaveValue('guest.salutation');
+    expect(within(civility).getByRole('option', { name: 'Aanhef' })).toBeInTheDocument();
+    expect(within(detail).getByRole('combobox', { name: 'Veld voor kolom Guest Status' })).toHaveValue('guest.status');
+    const saved = () =>
+      api.calls
+        .filter((c) => c.key === `POST ${BASE}/imports/${JOB}/map`)
+        .map((c) => (c.body as { valueMappings: unknown[] }).valueMappings);
+    fireEvent.click(within(detail).getByRole('button', { name: 'Koppeling opslaan' }));
+    await waitFor(() => expect(saved()).toHaveLength(1));
+    expect(saved()[0]).toEqual(zenchef.mapping!.valueMappings);
+
+    // The editor shows the saved job again: read the column's field anew.
+    fireEvent.change(await within(detail).findByRole('combobox', { name: 'Veld voor kolom Civility' }), {
+      target: { value: '' },
+    });
+    fireEvent.click(within(detail).getByRole('button', { name: 'Koppeling opslaan' }));
+    await waitFor(() => expect(saved()).toHaveLength(2));
+    expect(saved()[1]).toEqual([{ sourceColumn: 'Guest Status', sourceValue: 'Normal', targetValue: 'none' }]);
+  });
+});

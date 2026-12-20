@@ -13,7 +13,12 @@ const KEY = { ANTHROPIC_API_KEY: 'test-key-not-real' };
 const request: AiMappingRequest = {
   instructions: AI_INSTRUCTIONS,
   targetFields: ['guest.name', 'reservation.date', 'reservation.status'],
-  valueTargets: { 'reservation.status': ['confirmed', 'request', 'cancelled', 'no_show'], 'guest.language': ['nl'] },
+  valueTargets: {
+    'reservation.status': ['confirmed', 'request', 'cancelled', 'no_show'],
+    'guest.language': ['nl'],
+    'guest.salutation': ['mr'],
+    'guest.status': ['none'],
+  },
   columns: [
     { name: 'Customer', inferredType: 'text', samples: ['Xxxxx Xxxxxx'] },
     { name: 'Booking date', inferredType: 'date', samples: ['2026-01-02'] },

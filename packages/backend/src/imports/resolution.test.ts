@@ -132,6 +132,7 @@ describe('groupRows', () => {
     values: { email, phone, guestRef, guestExternalId: null } as ParsedRow['values'],
     issues: [],
     unmapped: [],
+    alternative: { email: null, phone: null },
     statusFrom: null,
     hasGuest: true,
     hasReservation: true,

@@ -1,13 +1,16 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type {
+  Birthday,
   ConsentHistoryKind,
   ConsentHistorySource,
   CreateGuestRequest,
+  InvoiceDetails,
   Guest,
   GuestExport,
   GuestPage,
   GuestQuery,
   RecordConsentRequest,
+  Salutation,
   UpdateGuestRequest,
   Locale,
 } from '@guestit/contracts';
@@ -17,7 +20,7 @@ import {
   normaliseInvoiceDetails,
   type GuestInvoiceDetailsRequest,
 } from '@guestit/contracts';
-import { anonymiseGuest } from '@guestit/backend';
+import { anonymiseGuest, GUEST_TAG_LIMIT } from '@guestit/backend';
 import { sql, type Transaction } from 'kysely';
 import { ApiError } from '../../common/api-error';
 import { Clock } from '../../common/clock';
@@ -49,12 +52,56 @@ interface GuestColumns {
   tags: string[];
   notes: string | null;
   blocked: boolean;
+  /**
+   * DR-189: the FEAT-023 name parts. Absent (undefined) when the request left
+   * them out, so an update keeps the stored value; null clears it.
+   */
+  salutation?: string | null;
+  first_name?: string | null;
+  last_name?: string | null;
+  company_name?: string | null;
+  /** DR-189 (part 2): as the name parts; the birthday is month and day together, never a year. */
+  country?: string | null;
+  birth_month?: number | null;
+  birth_day?: number | null;
 }
 
-const EDITABLE: (keyof GuestColumns)[] = ['name', 'email', 'phone', 'language', 'tags', 'notes', 'blocked'];
+const EDITABLE: (keyof GuestColumns)[] = [
+  'name',
+  'email',
+  'phone',
+  'language',
+  'tags',
+  'notes',
+  'blocked',
+  'salutation',
+  'first_name',
+  'last_name',
+  'company_name',
+  'country',
+  'birth_month',
+  'birth_day',
+];
 
-/** The fields an import may fill on an existing profile, and so revert (block B25). */
-const IMPORT_FILLABLE = new Set(['email', 'phone', 'language', 'notes', 'tags']);
+/**
+ * The fields an import may fill on an existing profile, and so revert (block
+ * B25; DR-189 the name parts, country, birthday and invoice details).
+ */
+const IMPORT_FILLABLE = new Set([
+  'email',
+  'phone',
+  'language',
+  'notes',
+  'tags',
+  'salutation',
+  'first_name',
+  'last_name',
+  'company_name',
+  'country',
+  'birth_month',
+  'birth_day',
+  'invoice_details',
+]);
 
 /** A guest as an import row gives it (block B25). */
 export interface ImportedGuestFields {
@@ -65,7 +112,27 @@ export interface ImportedGuestFields {
   tags: string[];
   notes: string | null;
   blocked: boolean;
+  /** DR-189: the FEAT-023 fields; an existing profile only gets them where it has none. */
+  salutation: Salutation | null;
+  firstName: string | null;
+  lastName: string | null;
+  companyName: string | null;
+  /** DR-189: the last activity of a new profile from the file; default the moment of the import. */
+  lastActivityAt?: Date;
+  /** DR-189 (part 2): only where the profile has none, as the name parts. */
+  country?: string | null;
+  birthday?: Birthday | null;
+  /** DR-189 (part 2): from the file's address columns; only on a profile without invoice details. */
+  invoiceDetails?: InvoiceDetails | null;
 }
+
+/** DR-189: the request field and the column of each FEAT-023 name part. */
+const NAME_PARTS = [
+  ['salutation', 'salutation'],
+  ['firstName', 'first_name'],
+  ['lastName', 'last_name'],
+  ['companyName', 'company_name'],
+] as const;
 
 /**
  * Guests of one organisation (block B08; GUEST-001..004, HQ-005). Every method
@@ -325,7 +392,13 @@ export class GuestService extends ScopedRepository {
     try {
       row = await trx
         .insertInto('guest')
-        .values({ organisation_id: organisationId, ...columns, name: fields.name, last_activity_at: now })
+        .values({
+          organisation_id: organisationId,
+          ...columns,
+          name: fields.name,
+          last_activity_at: fields.lastActivityAt ?? now,
+          invoice_details: fields.invoiceDetails ? JSON.stringify(fields.invoiceDetails) : null,
+        })
         .returning(['id', 'version'])
         .executeTakeFirstOrThrow();
     } catch (error) {
@@ -339,7 +412,14 @@ export class GuestService extends ScopedRepository {
         action: 'guest.created',
         entityType: 'guest',
         entityId: row.id,
-        after: { fields: filled({ ...columns, name: fields.name ?? '' }), origin: 'import', importJobId },
+        after: {
+          fields: [
+            ...filled({ ...columns, name: fields.name ?? '' }),
+            ...(fields.invoiceDetails ? ['invoice_details'] : []),
+          ],
+          origin: 'import',
+          importJobId,
+        },
       },
       now,
     );
@@ -491,17 +571,46 @@ export class GuestService extends ScopedRepository {
     if (!current) throw ApiError.notFound();
     requireLive(current);
     const wanted = await this.columns(trx, organisationId, { ...fields, name: fields.name ?? '' });
-    const set: Partial<Record<'email' | 'phone' | 'language' | 'notes' | 'tags', unknown>> = {};
+    const set: Partial<
+      Record<
+        | 'email'
+        | 'phone'
+        | 'language'
+        | 'notes'
+        | 'tags'
+        | (typeof NAME_PARTS)[number][1]
+        | 'country'
+        | 'birth_month'
+        | 'birth_day'
+        | 'invoice_details',
+        unknown
+      >
+    > = {};
     if (wanted.email && !current.email) set.email = wanted.email;
     if (wanted.phone && !current.phone) set.phone = wanted.phone;
     if (wanted.language && !current.language) set.language = wanted.language;
+    // DR-189: salutation and name parts only where the profile has none.
+    for (const [, column] of NAME_PARTS) {
+      if (wanted[column] && !current[column]) set[column] = wanted[column];
+    }
+    // DR-189 (part 2): country, birthday (both parts) and invoice details only where the profile has none.
+    if (wanted.country && !current.country) set.country = wanted.country;
+    if (wanted.birth_month && wanted.birth_day && current.birth_month === null) {
+      set.birth_month = wanted.birth_month;
+      set.birth_day = wanted.birth_day;
+    }
+    if (fields.invoiceDetails && current.invoice_details === null) {
+      set.invoice_details = JSON.stringify(fields.invoiceDetails);
+    }
     let notes = current.notes;
     if (wanted.notes && !notes) notes = wanted.notes;
     if (fields.dietaryLine && !(notes ?? '').includes(fields.dietaryLine)) {
       notes = notes ? `${notes}\n${fields.dietaryLine}` : fields.dietaryLine;
     }
     if (notes !== current.notes) set.notes = notes;
-    const tags = [...new Set([...current.tags, ...wanted.tags])];
+    // DR-189 (review 2026-12-19): the profile's tags first, then the file's, up to the limit (guest_tags_check);
+    // the dry run marks the rest not_filled.
+    const tags = [...new Set([...current.tags, ...wanted.tags])].slice(0, GUEST_TAG_LIMIT);
     if (tags.length !== current.tags.length) set.tags = tags;
     const keys = Object.keys(set) as (keyof typeof set)[];
     if (keys.length === 0) return null;
@@ -791,7 +900,7 @@ export class GuestService extends ScopedRepository {
       if (!result.ok) throw ApiError.validation([{ field: 'phone', code: 'invalid_phone' }]);
       phone = result.e164;
     }
-    return {
+    const columns: GuestColumns = {
       name: body.name,
       email: body.email ? body.email.trim() : null,
       phone,
@@ -800,6 +909,18 @@ export class GuestService extends ScopedRepository {
       notes: body.notes ? body.notes : null,
       blocked: body.blocked ?? false,
     };
+    // DR-189: a name part left out stays out (an update keeps it); null or empty clears it.
+    for (const [field, column] of NAME_PARTS) {
+      const value = body[field];
+      if (value !== undefined) columns[column] = value ? value : null;
+    }
+    // DR-189 (part 2): the same for the country and the birthday.
+    if (body.country !== undefined) columns.country = body.country ?? null;
+    if (body.birthday !== undefined) {
+      columns.birth_month = body.birthday?.month ?? null;
+      columns.birth_day = body.birthday?.day ?? null;
+    }
+    return columns;
   }
 
   private async sharedPhones(trx: Transaction<DB>, organisationId: string, rows: GuestRecord[]): Promise<Set<string>> {
@@ -837,7 +958,7 @@ export function stale(): ApiError {
 function filled(columns: GuestColumns): string[] {
   return EDITABLE.filter((key) => {
     const value = columns[key];
-    return Array.isArray(value) ? value.length > 0 : value !== null && value !== false;
+    return Array.isArray(value) ? value.length > 0 : value !== null && value !== undefined && value !== false;
   });
 }
 

@@ -2551,7 +2551,20 @@
         "reservation_tags": "Reserveringslabels",
         "reservation_cancelledAt": "Geannuleerd op",
         "reservation_noShow": "No-show",
-        "reservation_createdAt": "Geboekt op"
+        "reservation_createdAt": "Geboekt op",
+        "guest_salutation": "Aanhef",
+        "guest_companyName": "Bedrijfsnaam",
+        "guest_status": "Gastwaardering (wordt een gasttag)",
+        "guest_emailAlt": "Tweede e-mail (alleen zonder eigen e-mail)",
+        "guest_phoneAlt": "Tweede telefoon (alleen zonder eigen telefoon)",
+        "guest_lastActivityAt": "Laatste activiteit",
+        "guest_country": "Land",
+        "guest_birthday": "Verjaardag (dag en maand, geen jaar)",
+        "guest_addressLine": "Adres (straat en huisnummer, voor factuurgegevens)",
+        "guest_postalCode": "Postcode (voor factuurgegevens)",
+        "guest_town": "Plaats (voor factuurgegevens)",
+        "guest_noteField": "Regel in gastnotitie",
+        "reservation_noteField": "Regel in reserveringsnotitie"
       },
       "dry": {
         "title": "Proefimport",
@@ -2654,7 +2667,13 @@
           "required_field": "ontbreekt",
           "invalid_value": "niet geldig",
           "unmapped_value": "onbekende waarde",
-          "nonexistent_time": "deze tijd bestaat niet (de klok gaat vooruit)"
+          "nonexistent_time": "deze tijd bestaat niet (de klok gaat vooruit)",
+          "shared_value": "een andere rij of een bestaande gast heeft deze waarde; weggelaten",
+          "ignored_value": "niet te lezen; weggelaten",
+          "too_long": "samen te lang voor de notitie; weggelaten",
+          "not_filled": "de gast heeft hier al een andere waarde; niet overgenomen",
+          "computed_value": "berekende tag van het vorige systeem (bezoekfrequentie); niet overgenomen",
+          "tag_limit": "meer dan 50 tags; de rest niet overgenomen"
         },
         "sameGuest": "Zelfde gast als rij {row}: daar beslist.",
         "whichGuest": "Welke gast is dit?",
@@ -2697,7 +2716,17 @@
           "IMPORT_FILE_MISSING": "Het geüploade bestand is niet meer beschikbaar. Upload het opnieuw."
         },
         "invalidRows": "{count, plural, one {# rij kan niet worden geïmporteerd. Verbeter hem in het bronbestand, anders wordt hij weggelaten.} other {# rijen kunnen niet worden geïmporteerd. Verbeter ze in het bronbestand, anders worden ze weggelaten.}}",
-        "automatic": "{percent}% van de kolommen is gekoppeld zoals Guestit voorstelde."
+        "automatic": "{percent}% van de kolommen is gekoppeld zoals Guestit voorstelde.",
+        "beyondRetention": "{count, plural, one {# nieuw profiel krijgt een laatste activiteit van vóór de bewaartermijn; de bewaartaak telt het meteen als verlopen.} other {# nieuwe profielen krijgen een laatste activiteit van vóór de bewaartermijn; de bewaartaak telt ze meteen als verlopen.}}",
+        "notice": {
+          "shared_value": "{field}: {count, plural, one {# rij wordt zonder deze waarde geïmporteerd} other {# rijen worden zonder deze waarde geïmporteerd}}, omdat een andere rij of een bestaande gast dezelfde heeft.",
+          "ignored_value": "{field}: {count, plural, one {# rij wordt zonder deze waarde geïmporteerd} other {# rijen worden zonder deze waarde geïmporteerd}}, omdat de waarde niet te lezen is.",
+          "too_long": "{field}: {count, plural, one {# rij wordt zonder deze regels geïmporteerd} other {# rijen worden zonder deze regels geïmporteerd}}, omdat de notitie dan te lang wordt.",
+          "not_filled": "{field}: {count, plural, one {# rij heeft een waarde die niet bij de gast komt} other {# rijen hebben een waarde die niet bij de gast komt}}, omdat de gast al een andere heeft (alleen lege velden worden aangevuld).",
+          "computed_value": "{field}: {count, plural, one {# rij wordt zonder een berekende tag geïmporteerd} other {# rijen worden zonder een berekende tag geïmporteerd}} (bezoekfrequentie van het vorige systeem, zoals Vaste gast of Verloren); de andere tags gaan mee.",
+          "tag_limit": "{field}: {count, plural, one {# rij wordt zonder een deel van de tags geïmporteerd} other {# rijen worden zonder een deel van de tags geïmporteerd}}, omdat een gast hoogstens 50 tags heeft; de eerste 50 gaan mee."
+        },
+        "newGuestTags": "{count, plural, one {# gasttag bestaat nog niet en komt bij de gasten} other {# gasttags bestaan nog niet en komen bij de gasten}}: {names}. Controleer of er geen verdwaalde labels tussen zitten."
       },
       "commit": {
         "title": "Importeren",
@@ -2832,6 +2861,12 @@
       "usage": {
         "tokens": "AI: {tokens} tokens",
         "cost": "AI: {tokens} tokens, ongeveer ${cost}"
+      },
+      "rating": {
+        "excellent": "Excellent",
+        "very_good": "Very good",
+        "issue": "Issue",
+        "none": "Geen tag"
       }
     },
     "translations": {
@@ -5943,7 +5978,14 @@
       "bxNotGiven": "nog niet verstrekt",
       "message": "Bericht sturen",
       "lastChanged": "Laatst gewijzigd — {at}",
-      "conflict": "Iemand anders heeft deze gast intussen gewijzigd; je ziet nu de nieuwste versie."
+      "conflict": "Iemand anders heeft deze gast intussen gewijzigd; je ziet nu de nieuwste versie.",
+      "noSalutation": "Geen",
+      "country": "Land",
+      "noCountry": "Geen",
+      "birthday": "Verjaardag",
+      "birthDay": "Dag",
+      "birthMonth": "Maand",
+      "birthdayOn": "Jarig op {date}"
     },
     "delete": {
       "title": "Gast verwijderen",

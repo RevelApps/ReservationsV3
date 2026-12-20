@@ -43,7 +43,8 @@ GuestRow        { externalId, name, firstName, lastName, email, phone,
                   smsConsent?, smsConsentAt?, dietary?, blocked }
 ReservationRow  { externalId, guestRef, date, time, partySize, status,
                   source, areaOrTable, durationMin?, note, tags[],
-                  cancelledAt?, noShow?, createdAt? }
+                  cancelledAt?, noShow?, createdAt?, noteField* }
+                  (* several columns may map to it)
 ```
 
 - `dietary` (allergy/diet) is special category personal data: import it only
@@ -117,6 +118,140 @@ ReservationRow  { externalId, guestRef, date, time, partySize, status,
   never a guess.
 - Date and time are read in the **location timezone**; the businessDate
   follows from the service (`../product/PRODUCT-DECISIONS.md` §5).
+- Dates (register DR-189): `YYYY-MM-DD` (also with `/`, with or without a
+  time) is always year, month, day. A notation with the year last
+  (`31-12-1980`, `31/12/1980`, `31.12.1980`) is read day first. A date that
+  could only be read month first (`12/31/1980`) is never read: it is
+  unreadable, not silently a different day (a required date stops the row;
+  the optional `birthday` and `lastActivityAt` get the notice
+  `ignored_value`).
+- Guest fields of a Zenchef guest export (register DR-189, part 1; only
+  columns the guest already has). They extend `GuestRow` with `salutation`,
+  `companyName`, `status`, `emailAlt`, `phoneAlt` and `lastActivityAt`, and
+  (part 2) `country`, `birthday`, `addressLine`, `postalCode`, `town` and
+  `noteField*`:
+  - `salutation` is value-mapped onto `mr|mrs|family|company|none` (`none`
+    imports no salutation). A canonical value passes as is; then the column's
+    own value mapping; then the known values, applied without the AI (also
+    when masking keeps the values from it or the AI is off): Mr, M., Mister,
+    Meneer, Dhr. → `mr`; Mrs, Ms, Miss, Mme, Madame, Mevrouw, Mevr. → `mrs`;
+    Fam., Familie, Family → `family` (case, accents and punctuation ignored).
+    Any other value is `unmapped_value`, as an unknown language.
+  - `firstName` and `lastName` still form `name` and are also kept as
+    `first_name` and `last_name` (a part longer than its column, 100 or 200
+    characters, is left out; the full name keeps it); `companyName` fills
+    `company_name` and never sets the salutation.
+  - `status` (the source's guest rating, e.g. Zenchef "Guest Status") is
+    value-mapped onto `excellent|very_good|issue|none` and becomes the staff-only
+    guest tag `Excellent`, `Very good` or `Issue`; `none` adds no tag. A
+    row that already has 50 tags (the profile's limit) gets no rating tag and
+    the notice `tag_limit` for `status`.
+  - Tags (review 2026-12-19): a guest holds at most 50 tags
+    (`guest_tags_check`). A row's own tags count once each; past 50 the first
+    50 are kept and the row gets the notice `tag_limit` (migration
+    `20270104140000_import_tag_limit_notice`). A fill into an existing
+    profile (or a later row of a new one) keeps the profile's tags and adds
+    the file's first new ones up to 50; the dry run marks the rest
+    `not_filled` for `tags`, and the commit stores exactly that. Guest
+    tags are never sent to the guest. Known values, as for the salutation:
+    Excellent, Very good, Issue, Normal (→ `none`) and their Dutch words. A
+    column whose name points at a person (such as "Guest Status") never sends
+    its values to the AI; other values are mapped by hand in the dry run.
+  - `emailAlt` and `phoneAlt` (Zenchef "Professional email/phone") are used
+    only for a row without its own email (phone), and only when no other guest
+    of the file gives the value (own or second, counted over every row, also
+    a row with its own value) and no live profile of the organisation has it.
+    Such a value is unique, so it never joins rows or matches a guest. A
+    shared one (an office address) is left out: the row is imported without
+    it, with the notice `shared_value` (counted per field in the preview,
+    `notices`). An invalid own value never falls back to the second one.
+    Review 2026-12-19: the guests are first found from their own values
+    (grouping, else the source customer id); a guest with its own value in
+    any row, or a later second value of a guest that already has one, gets
+    `not_filled` (one guest stays one profile); a row without a name makes no
+    profile, so its second value is left out with `ignored_value`.
+  - `lastActivityAt` (Zenchef "Updated at") is the last activity of a new
+    profile (past only, read in the location's time zone; none, unreadable or
+    in the future gives the moment of the import); an existing profile keeps
+    its own. The dry run counts the new profiles whose last activity is
+    already past the guest retention period (`guests.beyondRetention`).
+    An unreadable value is left out with the notice `ignored_value`.
+  - On an existing profile the salutation and the name parts only fill what
+    is empty, and the rollback reverts them.
+- Values that do not reach the guest (register DR-189): a profile is only
+  filled where it is empty, so a value of the file that an existing profile
+  already has otherwise, or that a later row of the same new guest gives
+  after an earlier one, is left out. The dry run marks each such row with the
+  notice `not_filled`, per field (note lines under `notes`/`noteField`), but
+  only when the value differs from what the profile holds, normalised as the
+  commit does (case and spaces ignored; notes that already contain it; the
+  last activity compared as an instant): an equal value is no loss. It also
+  marks the file's last activity on a profile that existed (the profile
+  keeps its own) and a block (`blocked`: a fill never blocks a guest).
+  - A group waiting for a decision (conflict or ambiguous match) is marked
+    when the decision is made (`resolve` runs the same rule and counts the
+    notices of the run again): a new guest starts from its first row, a link
+    fills the chosen profile, a merge takes no values from the file at all
+    (the merge only joins the two profiles: everything the survivor does not
+    already hold is marked, tags and the dietary line included), a skip leaves
+    the group out and gets no notices. The dry run keeps which columns each
+    row's values came from in `facts_json.fill` (never the values) for this.
+  - Every notice (`shared_value`, `ignored_value`, `too_long`, `not_filled`)
+    is counted per field in the dry-run summary (`notices`) before the commit.
+- Computed tags (register DR-189): Zenchef exports its own visit-frequency
+  labels as tags (Dutch: Nieuw, Recent, Regelmatig, Zeer regelmatig, Vaste
+  gast, Te reactiveren, Verloren). They describe Zenchef's visit count, not a
+  choice of staff, so a mapped `guest.tags` column never imports them,
+  whoever made the mapping; case and spaces are ignored. A row that had one
+  gets the notice `computed_value` for `guest.tags` (counted per field in the
+  summary); its other tags are imported. Only whole values match (case,
+  surrounding and repeated spaces ignored): "Nieuwjaar" or "Vaste gast VIP"
+  stay. Only the Dutch labels are listed (one constant,
+  `ZENCHEF_COMPUTED_TAGS` in `rows.ts`): no English, French or German ones
+  are known from our own documents or tests. The dry-run summary also lists
+  the guest tag names the import brings that the location has not defined as
+  a guest tag yet (`newGuestTags`), so a stray label shows before the
+  commit; the import itself creates no tag definitions.
+- The rest of a Zenchef guest export (register DR-189, part 2):
+  - `country` takes an ISO 3166-1 alpha-2 code or a country name in Dutch,
+    English, German or French (NL, Netherlands, Nederland, België, Belgique,
+    Deutschland, France…; case, accents and punctuation ignored; the names
+    come from the runtime's Unicode data, old codes such as DD or UK are
+    read as their current one). It is stored as `guest.country`. A row's
+    phone without a country code is read in the row's country, otherwise
+    in the organisation's.
+  - `birthday` takes a date (`YYYY-MM-DD`, `DD-MM-YYYY`, with `/` or `.`,
+    a time after it ignored) or day and month (`DD-MM`). Only day and month
+    are stored (`guest.birth_month`, `guest.birth_day`); the year is dropped
+    when the row is read and is never stored, so no age either. 29 February
+    is a birthday.
+  - `addressLine`, `postalCode` and `town` are no columns: together they form
+    the guest's invoice details, address `street\npostal code town`, name the
+    company (`companyName`) if mapped and given, otherwise the guest's name.
+    The profile's own rules apply (`InvoiceDetailsInput`: name at most 200,
+    address at most 500). A row without all three parts and a name, or that
+    fails those rules, gets no invoice details (never half a record) and the
+    notice `ignored_value` on `addressLine`. Invoice details are written only
+    on a new profile or one without any; never over existing ones. Marketing
+    audiences and campaign filters never read invoice details.
+  - `guest.noteField` and `reservation.noteField` may each take several
+    columns (the only fields that may; any other field takes one column,
+    `IMPORT_DUPLICATE_TARGET`). Each value becomes the line
+    `<column header>: <value>` after the notes column's text. When the notes
+    would pass their limit (guest 4000, reservation 1000 characters; the
+    database checks), the lines are left out whole with the notice
+    `too_long`; a note is never cut. The room for a new profile's dietary
+    line is kept only when the dietary import is on. The import writes no location notes
+    (`guest_location_data`).
+  - A country or birthday that cannot be read gets the notice
+    `ignored_value`: the row is imported without it.
+  - On an existing profile the country, the birthday (both parts) and the
+    invoice details only fill what is empty; a merge keeps the target's own
+    and fills what it lacks, and its undo restores both; the rollback reverts
+    what the import filled; anonymisation clears country and birthday.
+  - The simulated AI never maps a column named "Has no show" (a guest fact of
+    Zenchef's guest export) to `reservation.noShow`: a guest file stays a
+    guest file.
 
 ## Mapping
 
@@ -135,6 +270,11 @@ ReservationRow  { externalId, guestRef, date, time, partySize, status,
 | Mandatory field empty | row error `required_field` |
 | Invalid date/time/count | row error `invalid_value` |
 | Unknown status or source | row error `unmapped_value` |
+| Second email or phone another row or a live guest has (DR-189) | notice `shared_value`: the row is imported without that value |
+| Country, birthday or address that cannot be read (DR-189) | notice `ignored_value`: the row is imported without it |
+| Note lines over the notes limit (DR-189) | notice `too_long`: the row is imported without those lines, never cut |
+| A guest value the profile already has otherwise (DR-189) | notice `not_filled`: the value does not reach the guest (only empty fields are filled) |
+| A computed frequency tag of the source (DR-189) | notice `computed_value`: the tag is left out, the other tags are imported |
 | Guest already exists (email or phone within the organisation) | merge: fill missing fields, do not overwrite existing ones unless chosen |
 | Reservation already exists (`externalSystem` + `externalId`) | skip (`duplicate`) |
 | Reservation clashes with existing occupancy | show the conflict; import without a table or skip, chosen per job |

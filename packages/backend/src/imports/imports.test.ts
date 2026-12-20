@@ -397,7 +397,7 @@ describe('masking: every outgoing AI request (acceptance 5; threat T18)', () => 
     const request: AiMappingRequest = {
       instructions: AI_INSTRUCTIONS,
       targetFields: ['guest.name'],
-      valueTargets: { 'reservation.status': [], 'guest.language': [] },
+      valueTargets: { 'reservation.status': [], 'guest.language': [], 'guest.salutation': [], 'guest.status': [] },
       columns: [{ name: 'x', inferredType: 'text', samples: ['anna@example.test'] }],
     };
     expect(() => assertMasked(request)).toThrow(UnmaskedDataError);

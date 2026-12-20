@@ -1,20 +1,25 @@
 import {
   GUEST_LANGUAGES,
+  GUEST_RATINGS,
+  GUEST_SALUTATION_TARGETS,
+  isBirthday,
   RESERVATION_STATUSES,
   type FieldKind,
   type TargetField,
   targetSpec,
+  type ValueMappedField,
   type ValueMapping,
 } from '@guestit/contracts';
 import { emailKey, normalisePhone } from '../guests/identity-keys.ts';
+import { boundaryInstant } from '../time/time.ts';
 import { DATE_PATTERNS } from './schema.ts';
 
 /**
  * Normalisation of one source value for one target field (block B23;
  * AIMIG-004; `docs/ai/IMPORT-PIPELINE.md`). Pure and deterministic: the same
  * functions check the mapping's sample here and convert the rows in block
- * B24. A status or language without a value mapping is `unmapped`, never a
- * guess.
+ * B24. A status, language, salutation or guest rating without a value mapping
+ * is `unmapped`, never a guess.
  */
 export type Normalised = { ok: true; value: string } | { ok: false } | { unmapped: true };
 
@@ -89,6 +94,21 @@ export function normaliseDateTime(raw: string): string | null {
   return `${date} ${time}`;
 }
 
+/**
+ * DR-189: the instant of a normalised date and time from the file (the last
+ * activity): an ISO instant as it is, a local `YYYY-MM-DD HH:mm`
+ * read in the location's zone; none, unreadable or in the future → `now`.
+ */
+export function importedInstant(value: string | null | undefined, zone: string, now: Date): Date {
+  if (!value) return now;
+  const at = /(Z|[+-]\d{2}:\d{2})$/.test(value)
+    ? new Date(value)
+    : /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/.test(value)
+      ? boundaryInstant(value.slice(0, 10), value.slice(11, 16), zone)
+      : new Date(Number.NaN);
+  return Number.isNaN(at.getTime()) || at > now ? now : at;
+}
+
 function integerIn(raw: string, min: number, max: number): string | null {
   const value = raw.trim();
   if (!/^\d{1,6}$/.test(value)) return null;
@@ -147,15 +167,147 @@ export function normaliseValue(kind: FieldKind, raw: string, context: NormaliseC
       return mapped(value, context, RESERVATION_STATUSES);
     case 'language':
       return mapped(value, context, GUEST_LANGUAGES);
+    case 'salutation':
+      return mapped(value, context, GUEST_SALUTATION_TARGETS, KNOWN_VALUES['guest.salutation']);
+    case 'rating':
+      return mapped(value, context, GUEST_RATINGS, KNOWN_VALUES['guest.status']);
+    case 'country':
+      return ok(countryCode(value));
+    case 'birthday':
+      return ok(birthdayOf(value));
   }
 }
 
-/** A canonical value as is; otherwise the column's value mapping; otherwise unmapped. */
-function mapped(value: string, context: NormaliseContext, allowed: readonly string[]): Normalised {
+// ── DR-189 (part 2): country and birthday ─────────────────────────────────────
+
+/** Region codes of the Unicode data that are no country (the EU, the UN, unknown, private use). */
+const NOT_COUNTRIES = new Set([
+  ...['EU', 'EZ', 'UN', 'QO', 'ZZ', 'XA', 'XB'],
+  // Exceptionally reserved codes, parts of a country with a code of its own (EA and IC are Spain…).
+  ...['AC', 'CP', 'CQ', 'DG', 'EA', 'IC', 'TA'],
+]);
+/** Names the Unicode data does not give but files use. */
+const COUNTRY_ALIASES: Readonly<Record<string, string>> = {
+  holland: 'NL',
+  thenetherlands: 'NL',
+  usa: 'US',
+  unitedstatesofamerica: 'US',
+  uk: 'GB',
+  england: 'GB',
+  greatbritain: 'GB',
+};
+let countryNames: Map<string, string> | null = null;
+
+/** Every country code with its names in Dutch, English, German and French (from the runtime's Unicode data). */
+function countries(): Map<string, string> {
+  if (countryNames) return countryNames;
+  const names = new Map<string, string>(Object.entries(COUNTRY_ALIASES));
+  const displays = ['nl', 'en', 'de', 'fr'].map(
+    (locale) => new Intl.DisplayNames([locale], { type: 'region', fallback: 'none' }),
+  );
+  for (let a = 65; a <= 90; a += 1) {
+    for (let b = 65; b <= 90; b += 1) {
+      const code = String.fromCharCode(a, b);
+      // Old codes (DD, FX, UK…) are aliases of a current one and carry its names: left out.
+      if (NOT_COUNTRIES.has(code) || Intl.getCanonicalLocales(`und-${code}`)[0] !== `und-${code}`) continue;
+      for (const display of displays) {
+        const name = display.of(code);
+        if (!name || name === code) continue;
+        names.set(code.toLowerCase(), code);
+        names.set(valueKey(name), code);
+      }
+    }
+  }
+  countryNames = names;
+  return names;
+}
+
+/** An ISO 3166-1 alpha-2 code from a code or a country name (NL, Netherlands, Nederland, België…); else null. */
+export function countryCode(raw: string): string | null {
+  const value = raw.trim();
+  if (value === '') return null;
+  return countries().get(/^[A-Za-z]{2}$/.test(value) ? value.toLowerCase() : valueKey(value)) ?? null;
+}
+
+/**
+ * A birthday as `MM-DD` from a date (`YYYY-MM-DD`, `DD-MM-YYYY`, with `/` or
+ * `.` too, a time after it ignored) or day and month only (`DD-MM`). The year
+ * is dropped here and never stored; 29 February is a birthday.
+ */
+export function birthdayOf(raw: string): string | null {
+  const value = raw.trim();
+  const iso = /^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})(?:[ T].*)?$/.exec(value);
+  const dayFirst = /^(\d{1,2})[-/.](\d{1,2})(?:[-/.](\d{2}|\d{4}))?(?:[ T].*)?$/.exec(value);
+  const [month, day] = iso
+    ? [Number(iso[2]), Number(iso[3])]
+    : dayFirst
+      ? [Number(dayFirst[2]), Number(dayFirst[1])]
+      : [0, 0];
+  if (!isBirthday(month, day)) return null;
+  return `${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+}
+
+/** The comparison key of a known value: accents, case, spaces and punctuation ignored ("Very good" → verygood). */
+export const valueKey = (value: string) =>
+  value
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, '');
+
+/**
+ * DR-189: the salutations and guest ratings sources write (Zenchef among
+ * them), applied without the AI: they also hold when masking keeps a column's
+ * values from the model or the AI is off. A column's own value mapping wins;
+ * a value in neither stays `unmapped`. The simulated AI proposes the same.
+ */
+export const KNOWN_VALUES: Record<
+  Extract<ValueMappedField, 'guest.salutation' | 'guest.status'>,
+  Readonly<Record<string, string>>
+> = {
+  'guest.salutation': {
+    mr: 'mr',
+    m: 'mr',
+    mister: 'mr',
+    meneer: 'mr',
+    dhr: 'mr',
+    deheer: 'mr',
+    mrs: 'mrs',
+    ms: 'mrs',
+    miss: 'mrs',
+    mme: 'mrs',
+    madame: 'mrs',
+    mevrouw: 'mrs',
+    mevr: 'mrs',
+    fam: 'family',
+    familie: 'family',
+    family: 'family',
+  },
+  'guest.status': {
+    excellent: 'excellent',
+    uitstekend: 'excellent',
+    verygood: 'very_good',
+    zeergoed: 'very_good',
+    issue: 'issue',
+    probleem: 'issue',
+    normal: 'none',
+    normaal: 'none',
+  },
+};
+
+/** A canonical value as is; otherwise the column's value mapping; otherwise a known value; otherwise unmapped. */
+function mapped(
+  value: string,
+  context: NormaliseContext,
+  allowed: readonly string[],
+  known?: Readonly<Record<string, string>>,
+): Normalised {
   const key = value.toLowerCase();
   if (allowed.includes(key)) return { ok: true, value: key };
   const target = context.values?.get(key);
   if (target !== undefined && allowed.includes(target)) return { ok: true, value: target };
+  const builtIn = known?.[valueKey(value)];
+  if (builtIn !== undefined && allowed.includes(builtIn)) return { ok: true, value: builtIn };
   return { unmapped: true };
 }
 
