@@ -579,7 +579,8 @@ describe('an expired hold (acceptance 5)', () => {
 // ZC item 1 (Codex): the late-cancellation decision is taken under the reservation's lock, and a guest
 // whose page still showed the free cancellation is asked again instead of being marked late. Last in the
 // file: the clock moves to 2 October.
-describe('late cancellation: decided under the lock, and only when confirmed as late (ZC item 1)', () => {
+// Several staff and guest calls per test: 30 s, not the default 5 s, on a loaded machine.
+describe('late cancellation: decided under the lock, and only when confirmed as late (ZC item 1)', { timeout: 30_000 }, () => {
   const cancel = (token: string, body: object) => publicClient().post(`/manage/${token}/cancel`, body);
   const made = async (email: string, phone: string) =>
     PublicReservationResult.parse(
@@ -591,6 +592,16 @@ describe('late cancellation: decided under the lock, and only when confirmed as 
       [guestId, r.scope.locationId],
     );
     return row.rows[0]?.n ?? 0;
+  };
+  // One hour before the 20:00 arrival (18:00 UTC): the 24-hour deadline has passed. Each test sets it
+  // itself, so it does not depend on the order or on running alone (ZC item 1, Codex). The clock moves
+  // at most 6 days at a time with a staff call in between: the staff session expires after 7 idle days.
+  const pastDeadline = async () => {
+    const target = new Date('2026-10-02T17:00:00.000Z').getTime();
+    while (clock.now().getTime() < target) {
+      clock.advance(Math.min(target - clock.now().getTime(), 6 * 86_400_000));
+      expect((await r.admin.send('get', r.path('/settings'))).status).toBe(200);
+    }
   };
   let moved: Awaited<ReturnType<typeof made>>;
   let unconfirmed: Awaited<ReturnType<typeof made>>;
@@ -604,8 +615,7 @@ describe('late cancellation: decided under the lock, and only when confirmed as 
     const booked = moved;
     const guestId = (await staffGet(booked.id)).guestId!;
     expect(guestId).not.toBeNull();
-    // One hour before the 20:00 arrival (18:00 UTC): the 24-hour deadline has passed.
-    clock.advance(new Date('2026-10-02T17:00:00.000Z').getTime() - clock.now().getTime());
+    await pastDeadline();
     await allowLate(true);
     try {
       expect(ManageView.parse((await publicClient().get(`/manage/${tokenOf(booked.manageUrl)}`)).body)).toMatchObject({
@@ -639,6 +649,7 @@ describe('late cancellation: decided under the lock, and only when confirmed as 
     const booked = unconfirmed;
     const guestId = (await staffGet(booked.id)).guestId!;
     expect(guestId).not.toBeNull();
+    await pastDeadline();
     await allowLate(true);
     try {
       // The page was opened before the deadline and shows the free cancellation; the deadline has passed since.
