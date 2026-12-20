@@ -760,7 +760,13 @@ describe('arrival times closed online every week (ZC item 14, Codex: persistence
       )
     ).id;
     const created = await createService(
-      { weekday: 3, name: 'Diner', startTime: '17:00', endTime: '22:00', onlineClosedTimes: ['19:15', '19:00', '19:15'] },
+      {
+        weekday: 3,
+        name: 'Diner',
+        startTime: '17:00',
+        endTime: '22:00',
+        onlineClosedTimes: ['19:15', '19:00', '19:15'],
+      },
       own,
     );
     expect(created.onlineClosedTimes).toEqual(['19:00', '19:15']);

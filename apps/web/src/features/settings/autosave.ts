@@ -63,9 +63,10 @@ export function useAutosave<T extends { version: number }>(item: T | null) {
     return run;
   };
   /** Waits for every queued change; resolves with the newest saved copy (ZC item 14, Codex: copy after a blur). */
-  const settled = (): Promise<T | null> => queue.current.then(
-    () => latest.current,
-    () => latest.current,
-  );
+  const settled = (): Promise<T | null> =>
+    queue.current.then(
+      () => latest.current,
+      () => latest.current,
+    );
   return { save, saving: saving > 0, problem, latest, refresh, settled };
 }
