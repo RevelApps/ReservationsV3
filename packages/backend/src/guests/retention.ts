@@ -122,7 +122,7 @@ function erasedGuest(now: Date) {
     first_name: null,
     last_name: null,
     company_name: null,
-    // DR-192: so is the imported customer-since date.
+    // DR-194: so is the imported customer-since date.
     customer_since: null,
     // DR-189 (part 2): so are the country and the birthday.
     country: null,
@@ -153,7 +153,7 @@ export async function eraseGuestTraces(
   now: Date,
 ): Promise<void> {
   if (ids.length === 0) return;
-  // DR-192: allergies are health data: erased, never kept anonymised.
+  // DR-194: allergies are health data: erased, never kept anonymised.
   await trx
     .deleteFrom('guest_allergy')
     .where('organisation_id', '=', organisationId)
@@ -164,7 +164,7 @@ export async function eraseGuestTraces(
     .set((eb) => ({
       notes: null,
       tags: [],
-      // DR-192: the imported history of the source system goes too.
+      // DR-194: the imported history of the source system goes too.
       imported_bookings: null,
       imported_no_show: null,
       imported_source: null,

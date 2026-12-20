@@ -173,7 +173,7 @@ export function evaluateMapping(
   options: { country: string; version: number },
 ): ImportMapping {
   const sample = document.rows.slice(0, IMPORT_LIMITS.sampleRows);
-  // DR-192: a Zenchef export's empty marker is an empty cell.
+  // DR-194: a Zenchef export's empty marker is an empty cell.
   const readCell = cellReader(document.header);
   const maps = valueMapsOf(valueMappings);
   const entries: MappingEntry[] = choices.map((choice) => {

@@ -326,7 +326,7 @@ describe('DR-189: filling country, birthday and invoice details', () => {
 });
 
 describe('DR-189: "Has no show" does not make a guest file a reservation file', () => {
-  // DR-192: "Has no show" now has a guest field of its own (the source's flag), never reservation.noShow.
+  // DR-194: "Has no show" now has a guest field of its own (the source's flag), never reservation.noShow.
   it('maps the column to the guest flag and maps the part 2 columns', async () => {
     const header = [
       'First name',

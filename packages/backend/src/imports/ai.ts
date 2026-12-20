@@ -156,7 +156,7 @@ const SYNONYMS: Record<TargetField, readonly string[]> = {
   'guest.emailAlt': ['professionalemail', 'workemail', 'zakelijkemail', 'emailzakelijk'],
   'guest.phoneAlt': ['professionalphone', 'workphone', 'zakelijktelefoon', 'telefoonzakelijk'],
   'guest.lastActivityAt': ['updatedat', 'lastupdated', 'laatstgewijzigd', 'lastactivity', 'lastactivityat'],
-  // DR-192 (the deterministic header pass, `dictionary.ts`, knows the exact Zenchef names first).
+  // DR-194 (the deterministic header pass, `dictionary.ts`, knows the exact Zenchef names first).
   'guest.reviewEmailConsent': ['reviewoptin', 'mailoptinreview', 'reviewconsent', 'reviewtoestemming'],
   'guest.reviewEmailConsentAt': ['registrationdateoptinreviewmail', 'reviewoptindatum'],
   'guest.reviewSmsConsent': ['smsoptinreview', 'smsreviewoptin'],
@@ -270,7 +270,7 @@ export function simulatedImportAi(): ImportAiProvider {
       const valueMappings: { sourceColumn: string; sourceValue: string; targetValue: string; confidence: number }[] =
         [];
       const fields = Object.entries(SYNONYMS) as [TargetField, readonly string[]][];
-      // DR-192: the known column names first (the same pass that runs without the AI); their fields are taken.
+      // DR-194: the known column names first (the same pass that runs without the AI); their fields are taken.
       const known = dictionaryChoices(
         request.columns.map((column) => column.name),
         { locationName: null },

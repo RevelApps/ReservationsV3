@@ -130,7 +130,7 @@ export function groupEmails(rows: readonly ParsedRow[], groups: readonly (string
   const emails = new Map<string, string>();
   rows.forEach((row, i) => {
     const group = groups[i];
-    // DR-192: a row with notices only is imported, so it gives the profile its email as any other.
+    // DR-194: a row with notices only is imported, so it gives the profile its email as any other.
     if (!group || blockingIssues(row.issues).length > 0 || !row.values.email || emails.has(group)) return;
     emails.set(group, row.values.email);
   });

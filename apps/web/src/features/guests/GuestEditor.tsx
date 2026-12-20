@@ -352,7 +352,7 @@ function Profile({ guest, onClose }: { guest: Guest; onClose: () => void }) {
                   })
                 : t('guests.editor.noVisits')}
             </p>
-            {/* DR-192: the source system's own history, as imported; never part of our visits or no-shows. */}
+            {/* DR-194: the source system's own history, as imported; never part of our visits or no-shows. */}
             {here && (here.importedBookings != null || here.importedNoShow) ? (
               <p className="meta" data-testid="guest-imported-history">
                 {here.importedBookings != null
@@ -385,7 +385,7 @@ function Profile({ guest, onClose }: { guest: Guest; onClose: () => void }) {
         </div>
       </div>
       <div className="pbody">
-        {/* DR-192: allergies (health data) only here, in the guest detail; an imported one is marked unconfirmed. */}
+        {/* DR-194: allergies (health data) only here, in the guest detail; an imported one is marked unconfirmed. */}
         {guest.allergies && guest.allergies.length > 0 ? (
           <section className="vwrap" data-testid="guest-allergies" aria-label={t('guests.editor.allergies')}>
             <strong>{t('guests.editor.allergies')}</strong>

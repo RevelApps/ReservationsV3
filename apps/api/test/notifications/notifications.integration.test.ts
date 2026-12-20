@@ -653,7 +653,7 @@ describe('change and review request (FEAT-019 item 7; DR-148)', () => {
   }, 40_000);
 });
 
-describe('review request and review consent (DR-192)', () => {
+describe('review request and review consent (DR-194)', () => {
   it('a guest who withdrew consent to review requests gets none; without any event the switch decides', async () => {
     const withdrawn = address();
     const silent = address();

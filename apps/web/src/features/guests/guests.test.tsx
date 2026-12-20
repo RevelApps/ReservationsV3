@@ -268,7 +268,7 @@ describe('Guests', () => {
     });
   });
 
-  it('shows what a Zenchef import brought, read-only: customer since, its own history, review consent, allergies (DR-192)', async () => {
+  it('shows what a Zenchef import brought, read-only: customer since, its own history, review consent, allergies (DR-194)', async () => {
     const guest = {
       ...created,
       id: summary('03', '').id,

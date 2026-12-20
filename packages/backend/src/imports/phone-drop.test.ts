@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { parseRows } from './rows.ts';
 
-// DR-192 (lead, 2026-12-20): a phone that cannot be read on a row with a valid
+// DR-194 (lead, 2026-12-20): a phone that cannot be read on a row with a valid
 // email is left out (notice ignored_value); the row is imported on its email.
 // Without a valid email the row stays invalid (invalid_value), as before.
 // Invented data; the phone values are no numbers libphonenumber accepts.

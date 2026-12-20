@@ -11,7 +11,7 @@ import { type MappedColumn, parseRows } from './rows.ts';
 import { discoverSchema } from './schema.ts';
 import { readSource } from './source.ts';
 
-// DR-192 and the complete Zenchef guest export (feature/import-zenchef-complete):
+// DR-194 and the complete Zenchef guest export (feature/import-zenchef-complete):
 // every one of the 32 columns has a field, a value that cannot be read is a
 // notice, never an invalid row. Invented data only; the location name is invented.
 

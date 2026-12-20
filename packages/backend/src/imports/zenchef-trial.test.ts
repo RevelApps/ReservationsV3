@@ -8,7 +8,7 @@ import { groupRows, parseRows } from './rows.ts';
 import { discoverSchema } from './schema.ts';
 
 /**
- * DR-192: the trial (proef 1873c5d6: a9e043a + the consent work cc2e890c)
+ * DR-194: the trial (proef 1873c5d6: a9e043a + the consent work cc2e890c)
  * read "yes" on "Email optin market" correctly, yet recorded no consent: every
  * row of a Zenchef guest export was invalid before consent was weighed.
  * "Is blacklisted" = "Non" was no boolean word (invalid_value), "Excellent
@@ -77,7 +77,7 @@ async function analysed() {
   };
 }
 
-describe('DR-192: the trial file, with the value shapes of a real Zenchef guest export', () => {
+describe('DR-194: the trial file, with the value shapes of a real Zenchef guest export', () => {
   it('"\'-" is an empty cell in every column: no type mismatch, no invalid sample, no sample sent', async () => {
     const { schema, mapping } = await analysed();
     expect(schema.columns.flatMap((column) => column.samples)).not.toContain("'-");

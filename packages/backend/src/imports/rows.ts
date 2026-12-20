@@ -68,7 +68,7 @@ const LEFT_OUT_WHEN_UNREADABLE = new Set<TargetField>([
   'guest.country',
   'guest.birthday',
   'guest.lastActivityAt',
-  // DR-192: the rest of a Zenchef guest export; a value that cannot be read is a notice, never an invalid row.
+  // DR-194: the rest of a Zenchef guest export; a value that cannot be read is a notice, never an invalid row.
   'guest.customerSince',
   'guest.importedBookings',
   'guest.importedNoShow',
@@ -90,7 +90,7 @@ const LEFT_OUT_WHEN_UNREADABLE = new Set<TargetField>([
  */
 const LEFT_OUT_WHEN_UNMAPPED = new Set<TargetField>(['guest.status', 'guest.salutation']);
 
-/** DR-192: the longest allergy text an import stores (the database checks it); longer is left out, never cut. */
+/** DR-194: the longest allergy text an import stores (the database checks it); longer is left out, never cut. */
 export const ALLERGY_TEXT_MAX = 2000;
 
 /** The label of the dietary line an import adds to a new profile's notes (block B25). */
@@ -138,17 +138,17 @@ export interface RowValues {
   birthday?: string | null;
   /** DR-189 (part 2): name and address from the address columns, a whole record or none. */
   invoiceDetails?: InvoiceDetails | null;
-  /** DR-192: customer since (`YYYY-MM-DD HH:MM` local, or an ISO instant). Absent in records stored before. */
+  /** DR-194: customer since (`YYYY-MM-DD HH:MM` local, or an ISO instant). Absent in records stored before. */
   customerSince?: string | null;
-  /** DR-192: the source's own booking count at this location and its no-show flag, as given. */
+  /** DR-194: the source's own booking count at this location and its no-show flag, as given. */
   importedBookings?: number | null;
   importedNoShow?: boolean | null;
-  /** DR-192: consent to review requests by e-mail and by SMS, with their dates, as the marketing consent. */
+  /** DR-194: consent to review requests by e-mail and by SMS, with their dates, as the marketing consent. */
   reviewEmailConsent?: boolean | null;
   reviewEmailConsentAt?: string | null;
   reviewSmsConsent?: boolean | null;
   reviewSmsConsentAt?: string | null;
-  /** DR-192: allergies (health data): EU allergen keys and free text (notes and tags outside the 14). */
+  /** DR-194: allergies (health data): EU allergen keys and free text (notes and tags outside the 14). */
   allergens?: Allergen[];
   allergyText?: string | null;
   externalId: string | null;
@@ -262,7 +262,7 @@ export function parseRows(
   const dietaryImported = options.dietary ?? true;
   const index = new Map(document.header.map((name, i) => [name, i]));
   const valueMaps = valueMapsOf(valueMappings);
-  // DR-192: a Zenchef export's empty marker is an empty cell.
+  // DR-194: a Zenchef export's empty marker is an empty cell.
   const readCell = cellReader(document.header);
   const { guest: hasGuest, reservation: hasReservation } = entitiesOf(columns);
   const mappedFields = new Set(columns.map((c) => c.targetField));
@@ -279,7 +279,7 @@ export function parseRows(
     let ratingTag: string | null = null;
     // DR-189: the second email and phone count only for a row without its own (read after the loop).
     const given = new Set<TargetField>();
-    // DR-192: an unreadable phone; decided after the loop, when the row's email is known.
+    // DR-194: an unreadable phone; decided after the loop, when the row's email is known.
     let phoneUnreadable = false;
     const alternative: Partial<Record<'guest.emailAlt' | 'guest.phoneAlt', string | null>> = {};
     // DR-189 (part 2): a phone without a country code is read in the row's country, else the organisation's.
@@ -495,7 +495,7 @@ export function parseRows(
       if (values.tags.length < GUEST_TAG_LIMIT) values.tags = [...values.tags, ratingTag];
       else issues.push({ field: 'guest.status', code: 'tag_limit' });
     }
-    // DR-192: the allergy text is the notes, then the tags outside the 14 allergens; over the limit left out.
+    // DR-194: the allergy text is the notes, then the tags outside the 14 allergens; over the limit left out.
     if (allergyNotes || allergyOther.length > 0) {
       const text = [allergyNotes, allergyOther.join(', ')].filter(Boolean).join('\n');
       if (text.length <= ALLERGY_TEXT_MAX) values.allergyText = text;
@@ -518,7 +518,7 @@ export function parseRows(
       if (joined.length + reserved <= IMPORT_NOTE_LIMITS[entity]) values[key] = joined;
       else issues.push({ field, code: 'too_long' });
     }
-    // DR-192 (lead, 2026-12-20): with a valid email of its own the row is imported without the unreadable phone
+    // DR-194 (lead, 2026-12-20): with a valid email of its own the row is imported without the unreadable phone
     // (a notice, counted); without one it stays invalid, as before. Guest and reservation files alike.
     if (phoneUnreadable) issues.push({ field: 'guest.phone', code: values.email ? 'ignored_value' : 'invalid_value' });
     // A row without its own email (phone) may use the second one; useAlternatives decides whether it is unique.

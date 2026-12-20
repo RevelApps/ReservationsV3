@@ -19,7 +19,7 @@ import {
   uploaded,
 } from './imports-setup';
 
-// DR-192 — a Zenchef guest export imported completely, against a real
+// DR-194 — a Zenchef guest export imported completely, against a real
 // database, with the AI off: the deterministic header pass maps all 32
 // columns (none on "do not import", none to a reservation field), the dry run
 // counts every value it cannot read per field and code, the commit stores the
@@ -214,7 +214,7 @@ async function dryRun(r: Restaurant, body: object = {}) {
 const sorted = <T extends { field: string; code: string }>(list: readonly T[]) =>
   [...list].sort((a, b) => `${a.field}${a.code}`.localeCompare(`${b.field}${b.code}`));
 
-describe('a Zenchef guest export, completely (DR-192)', () => {
+describe('a Zenchef guest export, completely (DR-194)', () => {
   it('with the AI off every column has a guest field; nothing is invalid; every unreadable value is counted', async () => {
     const r = await restaurant(app, 'zenchef-complete');
     const { entries, job } = await dryRun(r);

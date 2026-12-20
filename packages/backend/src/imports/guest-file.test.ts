@@ -139,7 +139,7 @@ describe('the Zenchef guest export', () => {
     if (!validated.ok) throw new Error(validated.rejection);
     const kept = keepGuestFile(validated);
     expect(kept.choices.filter((c) => c.targetField?.startsWith('reservation.'))).toEqual([]);
-    // DR-192: the review opt-ins, their dates, the creation date and the no-show flag have guest fields now.
+    // DR-194: the review opt-ins, their dates, the creation date and the no-show flag have guest fields now.
     expect(fields(kept.choices)).toMatchObject({
       'Registration date optin review mail': 'guest.reviewEmailConsentAt',
       'Registration date optin review SMS': 'guest.reviewSmsConsentAt',

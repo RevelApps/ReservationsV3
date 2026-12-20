@@ -138,11 +138,11 @@ export type FieldKind =
   | 'party'
   | 'minutes'
   | 'boolean'
-  // DR-192: a whole number 0 or more (Zenchef "Bookings number").
+  // DR-194: a whole number 0 or more (Zenchef "Bookings number").
   | 'count'
-  // DR-192: a yes/no or a count (Zenchef "Has no show"): more than 0 is yes.
+  // DR-194: a yes/no or a count (Zenchef "Has no show"): more than 0 is yes.
   | 'flag'
-  // DR-192: allergy tags, read onto the 14 EU allergens; other words are kept as text.
+  // DR-194: allergy tags, read onto the 14 EU allergens; other words are kept as text.
   | 'allergens'
   | 'status'
   | 'language'
@@ -201,7 +201,7 @@ export const TARGET_FIELDS = {
   'guest.phoneAlt': { entity: 'guest', kind: 'phone', fits: ['phone', 'integer', 'text'] },
   /** The source's last change of the guest (Zenchef "Updated at"): the last activity of a new profile. */
   'guest.lastActivityAt': { entity: 'guest', kind: 'datetime', fits: ['datetime', 'date', 'text'] },
-  // DR-192 (the complete Zenchef guest export).
+  // DR-194 (the complete Zenchef guest export).
   /** Consent to review requests by e-mail (Zenchef "Mail optin review"), never marketing consent. */
   'guest.reviewEmailConsent': { entity: 'guest', kind: 'boolean', fits: ['boolean', 'integer', 'text'] },
   'guest.reviewEmailConsentAt': { entity: 'guest', kind: 'datetime', fits: ['datetime', 'date', 'text'] },
@@ -280,7 +280,7 @@ export const GUEST_RATINGS = ['excellent', 'very_good', 'good', 'issue', 'none']
 export const GUEST_RATING_TAGS: Record<(typeof GUEST_RATINGS)[number], string | null> = {
   excellent: 'Excellent',
   very_good: 'Very good',
-  // DR-192: Zenchef's "Good customer".
+  // DR-194: Zenchef's "Good customer".
   good: 'Good',
   issue: 'Issue',
   none: null,

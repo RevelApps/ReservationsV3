@@ -83,7 +83,7 @@ export function columnType(types: InferredType[]): InferredType {
 
 export function discoverSchema(document: SourceDocument): SourceSchema {
   const total = document.rows.length;
-  // DR-192: a Zenchef export's empty marker is an empty cell (no sample, no type).
+  // DR-194: a Zenchef export's empty marker is an empty cell (no sample, no type).
   const readCell = cellReader(document.header);
   const columns: SourceColumn[] = document.header.map((name, index) => {
     const trimmed = document.rows.map((row) => readCell(row[index]));

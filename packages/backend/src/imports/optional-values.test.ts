@@ -44,7 +44,7 @@ describe('Zenchef guest ratings and salutations', () => {
     expect(normaliseField('guest.status', raw, context)).toEqual({ ok: true, value });
   });
 
-  // DR-192 (product owner, 2026-12-20): "Good customer" is the new rating good, never a higher one.
+  // DR-194 (product owner, 2026-12-20): "Good customer" is the new rating good, never a higher one.
   it('"Good customer" is the rating good', () => {
     expect(normaliseField('guest.status', 'Good customer', context)).toEqual({ ok: true, value: 'good' });
   });

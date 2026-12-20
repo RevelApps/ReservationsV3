@@ -176,10 +176,10 @@ export function normaliseValue(kind: FieldKind, raw: string, context: NormaliseC
       return ok(countryCode(value));
     case 'birthday':
       return ok(birthdayOf(value));
-    // DR-192: a count as the source gives it (Zenchef "Bookings number"), never interpreted.
+    // DR-194: a count as the source gives it (Zenchef "Bookings number"), never interpreted.
     case 'count':
       return ok(integerIn(value, 0, COUNT_MAX));
-    // DR-192: a yes/no, or a number of no-shows (more than 0 is yes).
+    // DR-194: a yes/no, or a number of no-shows (more than 0 is yes).
     case 'flag': {
       const word = value.toLowerCase();
       if (TRUE_WORDS.has(word) && word !== '1') return ok('true');
@@ -194,11 +194,11 @@ export function normaliseValue(kind: FieldKind, raw: string, context: NormaliseC
   }
 }
 
-/** DR-192: the largest count an import reads (a booking count above it is unreadable). */
+/** DR-194: the largest count an import reads (a booking count above it is unreadable). */
 export const COUNT_MAX = 100_000;
 
 /**
- * DR-192: the words sources use for the 14 EU allergens (EU 1169/2011 Annex II),
+ * DR-194: the words sources use for the 14 EU allergens (EU 1169/2011 Annex II),
  * compared as `valueKey` (lower case, letters and digits only), in English, Dutch,
  * French and German. Lactose is milk: the Annex names it under milk. A word that is
  * not here (vegetarian, shellfish, which is two allergens) is kept as text, never guessed.
@@ -296,7 +296,7 @@ export const ALLERGEN_WORDS: Readonly<Record<string, Allergen>> = {
   weichtiere: 'molluscs',
 };
 
-/** DR-192: allergy tags as EU allergen keys (each once, in the Annex's order of first mention) and the rest as text. */
+/** DR-194: allergy tags as EU allergen keys (each once, in the Annex's order of first mention) and the rest as text. */
 export function allergensOf(value: string): { allergens: Allergen[]; other: string[] } {
   const allergens: Allergen[] = [];
   const other: string[] = [];
@@ -414,13 +414,13 @@ export const KNOWN_VALUES: Record<
     fam: 'family',
     familie: 'family',
     family: 'family',
-    // DR-192 (product owner, 2026-12-20): Mx is neutral: no salutation, never mr or mrs.
+    // DR-194 (product owner, 2026-12-20): Mx is neutral: no salutation, never mr or mrs.
     mx: 'none',
   },
   'guest.status': {
     excellent: 'excellent',
     uitstekend: 'excellent',
-    // DR-192: Zenchef's exact export labels (product owner, 2026-12-20).
+    // DR-194: Zenchef's exact export labels (product owner, 2026-12-20).
     excellentcustomer: 'excellent',
     goodcustomer: 'good',
     good: 'good',
