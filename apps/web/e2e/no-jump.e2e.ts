@@ -136,6 +136,12 @@ for (const language of LANGUAGES) {
           await walk(page, `${language} ${width} reservations month`, 13, out);
           await page.locator('.periodselect select').selectOption('week');
           await walk(page, `${language} ${width} reservations week`, 6, out);
+          // the chips in Meer opties carry the day's counts: stepping days with the menu open moves no chip
+          await page.goto(`${base}/reservations?date=2026-12-18`);
+          await page.locator(NAV).filter({ visible: true }).first().waitFor();
+          await page.locator('.dayhead-bar .filterwrap > button[aria-expanded]').click();
+          await expect(page.locator('.filtermenu')).toBeVisible();
+          await walk(page, `${language} ${width} reservations more options`, 8, out);
         }
       }
     } finally {
