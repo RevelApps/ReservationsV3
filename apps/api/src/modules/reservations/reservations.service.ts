@@ -1672,11 +1672,7 @@ export class ReservationsService extends ScopedRepository {
    * proposal the guest's page showed: when staff replaced it meanwhile, the
    * guest is not confirmed at a time they never saw (409 NO_PROPOSAL).
    */
-  acceptProposal(
-    scope: TenantContext,
-    id: string,
-    seen: { date: string; time: string },
-  ): Promise<CreatedReservation> {
+  acceptProposal(scope: TenantContext, id: string, seen: { date: string; time: string }): Promise<CreatedReservation> {
     return this.reactivate(scope, id, GUEST_ACTOR, 'confirm', {}, { acceptProposal: seen });
   }
 

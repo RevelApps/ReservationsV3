@@ -70,9 +70,10 @@ export const TEMPLATE_PLACEHOLDERS: Record<NotificationTemplateKey, readonly Not
  * accepted only on the manage page and the e-mail has no button for it (decision
  * of the product owner), so its text always carries `{link}`.
  */
-export const REQUIRED_BODY_PLACEHOLDERS: Partial<Record<NotificationTemplateKey, readonly NotificationPlaceholder[]>> = {
-  time_proposal: ['link'],
-};
+export const REQUIRED_BODY_PLACEHOLDERS: Partial<Record<NotificationTemplateKey, readonly NotificationPlaceholder[]>> =
+  {
+    time_proposal: ['link'],
+  };
 
 /** The placeholders a body must keep and does not (empty = valid). */
 export function missingPlaceholders(key: NotificationTemplateKey, body: string): string[] {

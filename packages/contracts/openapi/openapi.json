@@ -18817,7 +18817,21 @@
       },
       "AcceptProposalRequest": {
         "type": "object",
-        "properties": {},
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          },
+          "time": {
+            "type": "string",
+            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+          }
+        },
+        "required": [
+          "date",
+          "time"
+        ],
         "additionalProperties": false
       },
       "WaitlistEntry": {
@@ -68536,7 +68550,7 @@
             }
           },
           "409": {
-            "description": "STALE_VERSION, INVALID_TRANSITION (not a request), CAPACITY_CHANGED, IDEMPOTENCY_MISMATCH",
+            "description": "STALE_VERSION, INVALID_TRANSITION (not a request), ASSIGNMENT_LOCKED (unlock the table first), CAPACITY_CHANGED, IDEMPOTENCY_MISMATCH",
             "headers": {
               "X-Request-Id": {
                 "$ref": "#/components/headers/RequestId"
@@ -69475,7 +69489,7 @@
         "tags": [
           "public"
         ],
-        "summary": "The guest accepts the proposed time: the request moves to it and is confirmed in one step, checked by the engine again (nothing was held). The guest gets the \"request confirmed\" message. Accepting twice answers the confirmed reservation.",
+        "summary": "The guest accepts the proposed time: the request moves to it and is confirmed in one step, checked by the engine again (nothing was held). The body names the proposal the page showed; another one standing now is refused (NO_PROPOSAL). The guest gets the \"request confirmed\" message. Accepting twice answers the confirmed reservation.",
         "parameters": [
           {
             "$ref": "#/components/parameters/ManageToken"
@@ -69541,7 +69555,7 @@
             }
           },
           "409": {
-            "description": "NO_PROPOSAL (none, or it has passed), CAPACITY_CHANGED, IDEMPOTENCY_MISMATCH",
+            "description": "NO_PROPOSAL (none, passed, or not the one shown), ASSIGNMENT_LOCKED (staff locked the table), STALE_VERSION (changed meanwhile), CAPACITY_CHANGED, IDEMPOTENCY_MISMATCH",
             "headers": {
               "X-Request-Id": {
                 "$ref": "#/components/headers/RequestId"
@@ -76085,7 +76099,7 @@
             }
           },
           "422": {
-            "description": "VALIDATION_FAILED (unknown_placeholder: a placeholder the message does not offer)",
+            "description": "VALIDATION_FAILED (unknown_placeholder: a placeholder the message does not offer; missing_placeholder: the time proposal without {link})",
             "headers": {
               "X-Request-Id": {
                 "$ref": "#/components/headers/RequestId"
@@ -76221,7 +76235,7 @@
             }
           },
           "422": {
-            "description": "VALIDATION_FAILED (unknown_placeholder: a placeholder the message does not offer)",
+            "description": "VALIDATION_FAILED (unknown_placeholder: a placeholder the message does not offer; missing_placeholder: the time proposal without {link})",
             "headers": {
               "X-Request-Id": {
                 "$ref": "#/components/headers/RequestId"
@@ -76456,7 +76470,7 @@
             }
           },
           "422": {
-            "description": "VALIDATION_FAILED (unknown_placeholder: a placeholder the message does not offer)",
+            "description": "VALIDATION_FAILED (unknown_placeholder: a placeholder the message does not offer; missing_placeholder: the time proposal without {link})",
             "headers": {
               "X-Request-Id": {
                 "$ref": "#/components/headers/RequestId"
@@ -76595,7 +76609,7 @@
             }
           },
           "422": {
-            "description": "VALIDATION_FAILED (unknown_placeholder: a placeholder the message does not offer)",
+            "description": "VALIDATION_FAILED (unknown_placeholder: a placeholder the message does not offer; missing_placeholder: the time proposal without {link})",
             "headers": {
               "X-Request-Id": {
                 "$ref": "#/components/headers/RequestId"

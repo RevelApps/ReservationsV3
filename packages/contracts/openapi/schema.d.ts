@@ -1632,7 +1632,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** The guest accepts the proposed time: the request moves to it and is confirmed in one step, checked by the engine again (nothing was held). The guest gets the "request confirmed" message. Accepting twice answers the confirmed reservation. */
+        /** The guest accepts the proposed time: the request moves to it and is confirmed in one step, checked by the engine again (nothing was held). The body names the proposal the page showed; another one standing now is refused (NO_PROPOSAL). The guest gets the "request confirmed" message. Accepting twice answers the confirmed reservation. */
         post: operations["acceptProposedTime"];
         delete?: never;
         options?: never;
@@ -8635,7 +8635,11 @@ export interface components {
             occurrence?: ("first" | "second") | null;
             partySize: number;
         };
-        AcceptProposalRequest: Record<string, never>;
+        AcceptProposalRequest: {
+            /** Format: date */
+            date: string;
+            time: string;
+        };
         WaitlistEntry: {
             /** Format: uuid */
             id: string;
@@ -23172,7 +23176,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description STALE_VERSION, INVALID_TRANSITION (not a request), CAPACITY_CHANGED, IDEMPOTENCY_MISMATCH */
+            /** @description STALE_VERSION, INVALID_TRANSITION (not a request), ASSIGNMENT_LOCKED (unlock the table first), CAPACITY_CHANGED, IDEMPOTENCY_MISMATCH */
             409: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
@@ -23823,7 +23827,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description NO_PROPOSAL (none, or it has passed), CAPACITY_CHANGED, IDEMPOTENCY_MISMATCH */
+            /** @description NO_PROPOSAL (none, passed, or not the one shown), ASSIGNMENT_LOCKED (staff locked the table), STALE_VERSION (changed meanwhile), CAPACITY_CHANGED, IDEMPOTENCY_MISMATCH */
             409: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
@@ -28006,7 +28010,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description VALIDATION_FAILED (unknown_placeholder: a placeholder the message does not offer) */
+            /** @description VALIDATION_FAILED (unknown_placeholder: a placeholder the message does not offer; missing_placeholder: the time proposal without {link}) */
             422: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
@@ -28096,7 +28100,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description VALIDATION_FAILED (unknown_placeholder: a placeholder the message does not offer) */
+            /** @description VALIDATION_FAILED (unknown_placeholder: a placeholder the message does not offer; missing_placeholder: the time proposal without {link}) */
             422: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
@@ -28245,7 +28249,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description VALIDATION_FAILED (unknown_placeholder: a placeholder the message does not offer) */
+            /** @description VALIDATION_FAILED (unknown_placeholder: a placeholder the message does not offer; missing_placeholder: the time proposal without {link}) */
             422: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
@@ -28336,7 +28340,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description VALIDATION_FAILED (unknown_placeholder: a placeholder the message does not offer) */
+            /** @description VALIDATION_FAILED (unknown_placeholder: a placeholder the message does not offer; missing_placeholder: the time proposal without {link}) */
             422: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];

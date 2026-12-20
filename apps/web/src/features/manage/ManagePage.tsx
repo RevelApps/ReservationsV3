@@ -149,7 +149,11 @@ function ManageDetails({
       setAccepting(true);
       setAcceptFailed(false);
       try {
-        const next = await publicApi.manageAcceptProposal(token, { date: shown.date, time: shown.time }, acceptKey.current());
+        const next = await publicApi.manageAcceptProposal(
+          token,
+          { date: shown.date, time: shown.time },
+          acceptKey.current(),
+        );
         acceptKey.renew();
         onChanged(next);
       } catch (error) {
