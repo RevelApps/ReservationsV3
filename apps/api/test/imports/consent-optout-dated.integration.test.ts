@@ -237,4 +237,89 @@ describe('a dated import yes against an opt-out on another profile', () => {
       ['Sem Nieuw', '2026-06-01T08:00:50.000Z'],
     ]);
   });
+
+  // Codex review of 1612437b: every review yes is in the preview's causes, and the commit checks again.
+  describe('review consent in the preview and at the commit (Codex review of 1612437b)', () => {
+    const REVIEW_MAPPINGS: [string, string][] = [
+      ['Naam', 'guest.name'],
+      ['E-mail', 'guest.email'],
+      ['Review mail', 'guest.reviewEmailConsent'],
+      ['Datum review mail', 'guest.reviewEmailConsentAt'],
+      ['Nieuwsbrief', 'guest.marketingConsent'],
+      ['Datum nieuwsbrief', 'guest.marketingConsentAt'],
+    ];
+    const HEAD = 'Naam;E-mail;Review mail;Datum review mail;Nieuwsbrief;Datum nieuwsbrief';
+    const causesOf = async (jobId: string) =>
+      (
+        await owner.query<{ causes: string[] }>(
+          'SELECT causes FROM import_record WHERE import_job_id = $1 ORDER BY row_number',
+          [jobId],
+        )
+      ).rows.map((row) => row.causes);
+    const recordedOf = async (r: Restaurant, jobId: string) =>
+      (
+        await owner.query<{ name: string; kind: string }>(
+          `SELECT g.name, c.kind FROM consent_event c JOIN guest g ON g.id = c.guest_id
+            WHERE c.organisation_id = $1 AND c.granted AND c.import_job_id = $2 ORDER BY g.name, c.kind`,
+          [r.scope.organisationId, jobId],
+        )
+      ).rows;
+    const optOut = async (organisationId: string, email: string, kind: string, at: string) => {
+      const { rows } = await owner.query<{ id: string }>(
+        `INSERT INTO guest (organisation_id, name, email, archived_at) VALUES ($1, 'Oud', $2, now()) RETURNING id`,
+        [organisationId, email],
+      );
+      await owner.query(
+        `INSERT INTO consent_event (organisation_id, guest_id, kind, granted, source, occurred_at)
+         VALUES ($1, $2, $3, false, 'guest', $4)`,
+        [organisationId, rows[0]!.id, kind, at],
+      );
+    };
+
+    it('a review yes for a guest that existed is in the preview (consent_not_recorded), without any opt-out', async () => {
+      const r = await restaurant(app, 'codex-r-existing');
+      await owner.query(`INSERT INTO guest (organisation_id, name, email) VALUES ($1, 'Eva Er', 'eva@example.test')`, [
+        r.scope.organisationId,
+      ]);
+      const { job } = await dryRun(
+        r,
+        [HEAD, 'Eva Er;eva@example.test;ja;2026-01-15 10:00;;'].join('\n'),
+        REVIEW_MAPPINGS,
+      );
+      expect((await causesOf(job.id))[0]).toContain('consent_not_recorded');
+    });
+
+    it('a review yes at the very second of the no is refused; the same address in another organisation does not count', async () => {
+      const r = await restaurant(app, 'codex-r-tie');
+      const other = await restaurant(app, 'codex-r-tie-other');
+      // 10:00:20 in Amsterdam (summer time, UTC+2).
+      await optOut(r.scope.organisationId, 'gelijk@example.test', 'review_email', '2026-06-01T08:00:20Z');
+      await optOut(other.scope.organisationId, 'elders@example.test', 'review_email', '2026-06-01T08:00:20Z');
+      const file = [
+        HEAD,
+        'Gijs Gelijk;gelijk@example.test;ja;2026-06-01 10:00:20;;',
+        'Elke Elders;elders@example.test;ja;2026-01-15 10:00;;',
+      ].join('\n');
+      const { job } = await dryRun(r, file, REVIEW_MAPPINGS);
+      expect((await causesOf(job.id)).map((causes) => causes.includes('consent_opted_out'))).toEqual([true, false]);
+      await requestCommit(r, job);
+      expect(await commits.runCommit(r.scope, job.id)).toBe('committed');
+      expect(await recordedOf(r, job.id)).toEqual([{ name: 'Elke Elders', kind: 'review_email' }]);
+    });
+
+    it('an opt-out recorded between the dry run and the commit: the commit checks again and records nothing', async () => {
+      const r = await restaurant(app, 'codex-r-between');
+      const { job } = await dryRun(
+        r,
+        [HEAD, 'Tom Tussen;tussen@example.test;ja;2026-01-15 10:00;ja;2026-01-15 10:00'].join('\n'),
+        REVIEW_MAPPINGS,
+      );
+      expect((await causesOf(job.id))[0]).not.toContain('consent_opted_out');
+      await optOut(r.scope.organisationId, 'tussen@example.test', 'review_email', '2026-12-19T10:00:00Z');
+      await optOut(r.scope.organisationId, 'tussen@example.test', 'marketing', '2026-12-19T10:00:00Z');
+      await requestCommit(r, job);
+      expect(await commits.runCommit(r.scope, job.id)).toBe('committed');
+      expect(await recordedOf(r, job.id)).toEqual([]);
+    });
+  });
 });

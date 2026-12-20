@@ -232,23 +232,20 @@ export function consentCauses(guestAction: GuestAction, values: RowValues, facts
       optedOut: facts.phoneOptedOut,
       unreadable: values.smsConsentAtUnreadable,
     },
-    // DR-194 (h), the lead 2026-12-20: a review yes is checked against opt-outs the same way.
-    ...(facts.reviewEmailOptedOut || facts.reviewSmsOptedOut
-      ? [
-          {
-            yes: values.reviewEmailConsent === true && facts.reviewEmailOptedOut === true,
-            own: facts.ownEmail,
-            optedOut: true,
-            unreadable: false,
-          },
-          {
-            yes: values.reviewSmsConsent === true && facts.reviewSmsOptedOut === true,
-            own: facts.ownPhone,
-            optedOut: true,
-            unreadable: false,
-          },
-        ]
-      : []),
+    // DR-194 (h): every review yes, under the same rules as marketing (Codex review of 1612437b): a profile that
+    // existed records none, a row without its own contact records none, and its own opt-out flag decides.
+    {
+      yes: values.reviewEmailConsent === true,
+      own: facts.ownEmail,
+      optedOut: facts.reviewEmailOptedOut === true,
+      unreadable: false,
+    },
+    {
+      yes: values.reviewSmsConsent === true,
+      own: facts.ownPhone,
+      optedOut: facts.reviewSmsOptedOut === true,
+      unreadable: false,
+    },
   ].filter((consent) => consent.yes);
   if (given.length === 0) return [];
   if (EXISTED.includes(guestAction)) return ['consent_not_recorded'];

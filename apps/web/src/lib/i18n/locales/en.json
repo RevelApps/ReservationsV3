@@ -2659,7 +2659,7 @@
           "service_time_conflict": "The time falls outside every service. Check it before importing.",
           "dietary_skipped": "These rows contain allergy or dietary data. Without permission it is not imported.",
           "consent_date_unreadable": "The consent date in these rows could not be read. The rows are imported; the consent of a new guest is dated by the moment of the import.",
-          "consent_other_contact": "These rows give consent but not the contact the guest gets from the file: the email for the newsletter, the phone number for marketing SMS (another row of the same guest supplies it, or none). The consent is not recorded: the address or number may be someone else’s. Ask the guest for consent yourself.",
+          "consent_other_contact": "These rows give consent but not the contact the guest gets from the file: the email for the newsletter or review requests, the phone number for marketing or review SMS (another row of the same guest supplies it, or none). The consent is not recorded: the address or number may be someone else’s. Ask the guest for consent yourself.",
           "consent_not_recorded": "These rows give consent for a guest who already existed. It is not recorded: only guests the import creates get consent from a file, so an earlier opt-out is never overridden. Ask the guest for consent yourself.",
           "consent_opted_out": "These rows give consent for an email address or phone number that opted out on another guest profile, without a date after that opt-out (no date, one that could not be read or lies in the future, or an earlier one). It is not recorded: it would override that opt-out. Ask the guest for consent yourself."
         },
