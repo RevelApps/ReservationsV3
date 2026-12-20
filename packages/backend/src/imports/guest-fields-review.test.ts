@@ -178,3 +178,29 @@ describe('DR-189 review: never past 50 tags (guest_tags_check)', () => {
     expect(rows[0]!.issues).toEqual([{ field: 'guest.tags', code: 'not_filled' }]);
   });
 });
+
+// Codex review of ea0d5ecf (salutation branch), points 1 and 2 — the professional contact by source identity,
+// and never claimed by a row that cannot be imported. Invented data.
+describe('professional contacts per source customer (Codex review of ea0d5ecf)', () => {
+  it('a shared office email under two source customer ids with one phone goes to neither guest', () => {
+    const columns = columnsOf([
+      ['Guest ID', 'guest.externalId'],
+      ['Name', 'guest.name'],
+      ['Phone', 'guest.phone'],
+      ['Professional email', 'guest.emailAlt'],
+    ]);
+    const rows = parseRows(
+      csv([
+        ['Guest ID', 'Name', 'Phone', 'Professional email'],
+        ['K-1', 'Fien Fop', '0612340021', 'kantoor@example.test'],
+        ['K-2', 'Gert Gal', '0612340021', 'kantoor@example.test'],
+      ]),
+      columns,
+      [],
+      'NL',
+    );
+    useAlternatives(rows, NOBODY);
+    expect(rows.map((row) => row.values.email)).toEqual([null, null]);
+    for (const row of rows) expect(row.issues).toContainEqual({ field: 'guest.emailAlt', code: 'shared_value' });
+  });
+});

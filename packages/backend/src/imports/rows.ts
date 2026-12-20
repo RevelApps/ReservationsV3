@@ -625,9 +625,11 @@ export function useAlternatives(
   threshold = 3,
 ): void {
   const groups = groupRows(rows, threshold);
+  // Codex review of ea0d5ecf, point 1: by source identity first. Rows the grouping joins (the same phone, no
+  // own email) may still be two source customers, and then they are two holders of a shared value.
   const guestOf = rows.map((row, i) => {
     const customer = row.values.guestExternalId ?? row.values.guestRef;
-    return groups[i] ?? (customer ? `c:${customer}` : `r${i}`);
+    return customer ? `c:${customer}` : (groups[i] ?? `r${i}`);
   });
   for (const [key, field] of [
     ['email', 'guest.emailAlt'],
