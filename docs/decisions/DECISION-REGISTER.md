@@ -566,7 +566,38 @@ accepted by the lead, 2026-12-20).**
 4. *An allergy text over the limit* without the dietary permission is not
    looked at (no `too_long`) and the row is counted as `dietary_skipped`.
 
-(j) **Lead decisions D1 and D2, 2026-12-20.**
+(j) **Codex review round 2 of import-complete: consent that must not outlive
+the person's decision (the lead, 2026-12-20).**
+1. *An opt-out binds the address and the number, also on the campaign side.*
+   The audience (count, snapshot) and the check at send read, per email key,
+   the latest marketing no over every profile of the organisation, archived
+   and merged included; per E.164 number the same for `marketing_sms` and
+   `sms`. Such a no wins over the profile's own yes when it is not older than
+   that yes, and ends soft opt-in (`unsubscribed`). A yes on another profile
+   grants nothing. Only a no of the guest or staff counts (an opt-out, an
+   unsubscribe, `contact_changed`).
+2. *A changed contact withdraws its consent.* When staff change a guest's
+   email address or phone number, the marketing consent in force for the old
+   contact is withdrawn in the same transaction, whatever its source: a new
+   event with source `contact_changed` (migration `20270108100000`), kind
+   `marketing` for the email, `marketing_sms` for the phone. Filling an empty
+   contact or another spelling of the same address is no change. A merge only
+   fills empty contacts, so it withdraws nothing; the edit carries no
+   consent, so the exception "consent given again in the same action" does
+   not arise yet.
+3. *A rolled-back import neutralises its own grant* (the lead, 2026-12-20).
+   The rollback writes its `import_rollback` withdrawal also when it archives
+   the profile. In every organisation-wide decision (the import's opt-out
+   check `consentOptOuts`, the sender's `smsOptedOut`, the campaign check of
+   point 1), neither the import's yes nor its own withdrawal counts, archived
+   profiles included: an earlier opt-out of the number or address is in force
+   again, and importing the same file again gives the same consent as the
+   first import. An opt-out of the guest after the rollback wins.
+4. *A decision keeps the parse's notices.* Deciding a guest group recomputes
+   `not_filled`, but the parse's `not_filled` on a second email or phone (the
+   guest has another value) stays.
+
+(k) **Lead decisions D1 and D2, 2026-12-20.**
 - *D1, a bookings column of another location can only be ignored.* The
   analysis marks every "Bookings number <location>" column that is not the
   import's own (another location's, or a name another location of the
