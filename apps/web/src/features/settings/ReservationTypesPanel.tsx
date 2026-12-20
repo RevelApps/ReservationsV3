@@ -416,6 +416,8 @@ function TypeEditor({
   const newest = useRef(draft);
   // A new type is created once: two commits in one tick (leaving the name and a click) both see `isPending` false.
   const creating = useRef(false);
+  // The body the queued saves of an existing type leave on the server, while any is on its way.
+  const queued = useRef<string | null>(null);
   const create = useMutation({
     mutationFn: async (d: Draft) => {
       let saved = await api.createReservationType(scope, bodyOf(d));
@@ -458,12 +460,18 @@ function TypeEditor({
       }
       return;
     }
+    // Compared with what the server holds once the queued saves are done, not with the last answer: a change set
+    // back while its save is on its way is a change too.
     const stored = auto.latest.current ?? type;
-    const storedDraft = { ...stored, durationMinutes: stored.durationMinutes ?? null };
-    if (JSON.stringify(bodyOf(next)) === JSON.stringify(bodyOf(storedDraft))) return;
-    void auto.save((current) =>
-      api.updateReservationType(scope, current.id, { ...bodyOf(next), version: current.version }),
-    );
+    const body = JSON.stringify(bodyOf(next));
+    if (body === (queued.current ?? JSON.stringify(bodyOf({ ...stored, durationMinutes: stored.durationMinutes ?? null })))) return;
+    queued.current = body;
+    void auto
+      .save((current) => api.updateReservationType(scope, current.id, { ...bodyOf(next), version: current.version }))
+      .then((saved) => {
+        // The last queued save is done (or one was refused): compare with the stored copy again.
+        if (saved === null || queued.current === body) queued.current = null;
+      });
   };
   const change = (patch: Partial<Draft>, now = true) => {
     const next = { ...draft, ...patch };
