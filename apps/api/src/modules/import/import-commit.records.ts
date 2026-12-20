@@ -1,5 +1,5 @@
 import type { ImportProgress, ImportReconciliation, ImportRollback } from '@guestit/contracts';
-import { heldDependencies } from '@guestit/backend';
+import { heldDependencies, type JobLocation, mappedOtherLocationColumns } from '@guestit/backend';
 import type { Transaction } from 'kysely';
 import type { DB } from '../../database/db.generated';
 
@@ -39,6 +39,7 @@ export interface CommitColumns {
 export async function commitParts(
   trx: Transaction<DB>,
   row: CommitColumns,
+  location: JobLocation | null,
 ): Promise<{
   commit: ImportProgress | null;
   reconciliation: ImportReconciliation | null;
@@ -46,13 +47,50 @@ export async function commitParts(
 }> {
   if (row.commit_run === null || !row.commit_started_at) return { commit: null, reconciliation: null, rollback: null };
   return {
-    commit: await progressOf(trx, row),
+    commit: await progressOf(trx, row, location),
     reconciliation: (row.reconciliation_json as ImportReconciliation | null) ?? null,
     rollback: await rollbackOf(trx, row),
   };
 }
 
-export async function progressOf(trx: Transaction<DB>, row: CommitColumns): Promise<ImportProgress> {
+/**
+ * DR-194 (D1): why the stored rows of a commit may not be carried out, or
+ * null — the one check of the commit worker, the resume and `resumable`
+ * (Codex review of 1e57fef0: they must never disagree). Stale: a file the dry
+ * run read was remapped since, or the dry run predates the record. Other
+ * location: the mappings it read give a bookings column of another location
+ * a field, by the location's names now. Read in the caller's transaction.
+ */
+export async function commitBlocker(
+  trx: Transaction<DB>,
+  jobId: string,
+  location: JobLocation,
+): Promise<'dry_run_stale' | 'other_location_column' | null> {
+  const dependencies = await heldDependencies(trx, jobId);
+  if (!dependencies) return 'dry_run_stale';
+  if ((await mappedOtherLocationColumns(trx, dependencies, location)).length > 0) return 'other_location_column';
+  return null;
+}
+
+/**
+ * Whether an interrupted commit can be resumed: exactly what the resume
+ * checks after its status. Without the location (a caller that never sees
+ * an interrupted job), false.
+ */
+export async function canResume(
+  trx: Transaction<DB>,
+  row: { id: string; status: string },
+  location: JobLocation | null,
+): Promise<boolean> {
+  if (row.status !== 'interrupted' || !location) return false;
+  return (await commitBlocker(trx, row.id, location)) === null;
+}
+
+export async function progressOf(
+  trx: Transaction<DB>,
+  row: CommitColumns,
+  location: JobLocation | null,
+): Promise<ImportProgress> {
   const results = await trx
     .selectFrom('import_record')
     .select(['result', (eb) => eb.fn.countAll<string>().as('n')])
@@ -76,15 +114,9 @@ export async function progressOf(trx: Transaction<DB>, row: CommitColumns): Prom
     startedAt: row.commit_started_at!.toISOString(),
     finishedAt: row.commit_finished_at?.toISOString() ?? null,
     stopReason: stopped ? row.stop_reason : null,
-    resumable:
-      row.status === 'interrupted' &&
-      !UNRESUMABLE.has(row.stop_reason ?? '') &&
-      (await heldDependencies(trx, row.id)) !== null,
+    resumable: await canResume(trx, row, location),
   };
 }
-
-/** DR-194 (D1): the stops a resume cannot get past; only a rollback ends them. */
-const UNRESUMABLE = new Set(['dry_run_stale', 'other_location_column']);
 
 /** What the import wrote, per entity and action, counted from its provenance (rolled back or not). */
 export async function provenanceCounts(

@@ -357,6 +357,14 @@ describe('data import (block B23; AIMIG-001..004)', () => {
     expect(await screen.findByText(/De import is intussen gewijzigd/)).toBeVisible();
   });
 
+  it('a save while a file of the upload is being imported says so', async () => {
+    setup({ [`POST ${BASE}/imports/${JOB}/map`]: () => error(409, 'IMPORT_BATCH_COMMITTING') });
+    await open();
+    const detail = await openJob();
+    fireEvent.click(within(detail).getByRole('button', { name: 'Koppeling opslaan' }));
+    expect(await screen.findByText(/Een bestand van deze upload wordt geïmporteerd/)).toBeVisible();
+  });
+
   it('a file that cannot be read shows why; the same file again is pointed out', async () => {
     setup({
       [`GET ${BASE}/imports/${JOB}`]: () =>

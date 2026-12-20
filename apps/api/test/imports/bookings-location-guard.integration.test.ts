@@ -224,6 +224,8 @@ describe('a bookings column of another location never reaches a guest, whatever 
     expect(await commits.runCommit(r.scope, job.id, { batchSize: 1, stopAfterBatches: 1 })).toBe('interrupted');
     await legacyNote(job);
     const interrupted = await getJob(r, job.id);
+    // The screen offers no resume the API would refuse (Codex review of 1e57fef0).
+    expect(interrupted.commit?.resumable).toBe(false);
     const res = await sendResume(r, interrupted);
     expect([res.status, codeOf(res)]).toEqual([422, 'IMPORT_OTHER_LOCATION_COLUMN']);
     // A resume queued before the deploy: the worker stops it as well.
@@ -352,8 +354,26 @@ describe('a bookings column of another location never reaches a guest, whatever 
     try {
       await remap.query('BEGIN');
       await remap.query('SELECT id FROM import_job WHERE id = $1 FOR UPDATE', [guests.id]);
-      const running = commits.runCommit(r.scope, bookings.id);
-      await new Promise((resolve) => setTimeout(resolve, 1500));
+      const { rows } = await remap.query('SELECT pg_current_xact_id()::text AS xid');
+      let finished = false;
+      const running = commits.runCommit(r.scope, bookings.id).finally(() => {
+        finished = true;
+      });
+      // Synchronised on the lock, not on time: the worker is seen waiting for the remap's transaction.
+      const waiting = async () =>
+        (
+          await owner.query(
+            `SELECT count(*)::int AS n FROM pg_locks WHERE locktype = 'transactionid' AND NOT granted
+                AND transactionid::text = $1`,
+            [rows[0].xid],
+          )
+        ).rows[0].n > 0;
+      const deadline = Date.now() + 20_000;
+      while (!finished && !(await waiting()) && Date.now() < deadline) {
+        await new Promise((resolve) => setTimeout(resolve, 25));
+      }
+      expect(finished, 'the worker did not wait for the remap').toBe(false);
+      expect(await waiting()).toBe(true);
       await remap.query('UPDATE import_job SET mapping_version = mapping_version + 1 WHERE id = $1', [guests.id]);
       await remap.query('COMMIT');
       expect(await running).toBe('interrupted');

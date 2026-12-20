@@ -38,8 +38,6 @@ import {
   DIETARY_LABEL,
   jobLocationOf,
   type JobLocation,
-  mappedOtherLocationColumns,
-  heldDependencies,
   lockDependencies,
 } from '@guestit/backend';
 import { sql, type Transaction } from 'kysely';
@@ -57,7 +55,13 @@ import { ReservationsService } from '../reservations/reservations.service';
 import { PermissionChecker } from '../tenancy/access';
 import { ScopedRepository } from '../tenancy/scoped-repository';
 import type { RequestContext } from '../tenancy/request-context';
-import { COMMIT_STATES, commitParts, type CommitColumns, provenanceCounts } from './import-commit.records';
+import {
+  COMMIT_STATES,
+  commitBlocker,
+  commitParts,
+  type CommitColumns,
+  provenanceCounts,
+} from './import-commit.records';
 import { ImportService, otherLocationRefused } from './import.service';
 
 /** Rows per transaction: an interrupted commit or rollback loses at most one batch, which is redone. */
@@ -416,7 +420,7 @@ export class ImportCommitService extends ScopedRepository {
     // commit queued or resumed since — is not carried out: the commit stops before the next row, interrupted.
     // A file of the batch remapped since the dry run, or a dry run from before its dependencies were recorded:
     // the stored rows may hold what the mapping no longer gives (dry_run_stale).
-    const unsound = await this.unsound(trx, id, location);
+    const unsound = await commitBlocker(trx, id, location);
     if (unsound) {
       const now = this.clock.now();
       await trx
@@ -480,27 +484,8 @@ export class ImportCommitService extends ScopedRepository {
     return 'more';
   }
 
-  /**
-   * DR-194 (D1, the dry run's dependencies and the central filter): why the
-   * stored rows may not be carried out, or null. Stale: a file the dry run
-   * read was remapped since, or the dry run predates the record (a new dry
-   * run is needed). Other location: the mappings it read give a bookings
-   * column of another location a field. Only the files it read count, so a
-   * cancelled file of the batch blocks nothing.
-   */
-  private async unsound(
-    trx: Transaction<DB>,
-    id: string,
-    location: JobLocation,
-  ): Promise<'dry_run_stale' | 'other_location_column' | null> {
-    const dependencies = await heldDependencies(trx, id);
-    if (!dependencies) return 'dry_run_stale';
-    if ((await mappedOtherLocationColumns(trx, dependencies, location)).length > 0) return 'other_location_column';
-    return null;
-  }
-
   private async refuseUnsound(trx: Transaction<DB>, id: string, location: JobLocation): Promise<void> {
-    const unsound = await this.unsound(trx, id, location);
+    const unsound = await commitBlocker(trx, id, location);
     if (unsound === 'dry_run_stale') {
       throw ApiError.conflict('IMPORT_DRY_RUN_STALE', 'A file of this import changed since the dry run: run it again.');
     }
@@ -1104,6 +1089,11 @@ export class ImportCommitService extends ScopedRepository {
 
   /** The import report (IMPORT-PIPELINE § Import report); rows that did not simply go through. */
   async report(scope: TenantContext, id: string): Promise<ImportReport> {
+    // The location, read before the transaction: `resumable` checks it as the resume does.
+    const location = await jobLocationOf(this.db, {
+      organisationId: scope.organisationId,
+      locationId: locationOf(scope),
+    });
     return this.inScope(scope, async (trx) => {
       const job = await this.jobForReport(trx, scope, id);
       const run = job.commit_run ?? job.dry_run;
@@ -1131,7 +1121,7 @@ export class ImportCommitService extends ScopedRepository {
         .limit(REPORT_ROWS)
         .execute();
       const total = await notThrough.select((eb) => eb.fn.countAll<string>().as('n')).executeTakeFirstOrThrow();
-      const parts = await commitParts(trx, job);
+      const parts = await commitParts(trx, job, location);
       const mapping = await trx
         .selectFrom('import_mapping')
         .select(['source_column', 'target_field'])

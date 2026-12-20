@@ -2519,6 +2519,7 @@
         "IMPORT_FILE_MISSING": "Le fichier téléversé n’est plus disponible. Téléversez-le à nouveau.",
         "IMPORT_BUSY": "Le fichier est encore en cours d’analyse.",
         "IMPORT_FAILED": "Ce fichier n’a pas pu être lu. Téléversez un fichier corrigé.",
+        "IMPORT_BATCH_COMMITTING": "Un fichier de ce téléversement est en cours d’import. Modifiez la correspondance une fois terminé.",
         "IMPORT_DOC": "Les anciens fichiers Word (.doc) ne peuvent pas être lus. Enregistrez le fichier en .docx ou PDF et importez-le à nouveau.",
         "IMPORT_ZIP": "Le fichier ZIP ne peut pas être ouvert en toute sécurité.",
         "IMPORT_ZIP_EMPTY": "Le fichier ZIP ne contient aucun fichier à importer.",

@@ -75,6 +75,7 @@ const MAP_ERRORS = [
   'IMPORT_FILE_MISSING',
   'IMPORT_BUSY',
   'IMPORT_FAILED',
+  'IMPORT_BATCH_COMMITTING',
 ] as const;
 
 const GUEST_FIELDS = TARGET_FIELD_KEYS.filter((field) => field.startsWith('guest.'));

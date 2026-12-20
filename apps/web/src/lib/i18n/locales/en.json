@@ -2519,6 +2519,7 @@
         "IMPORT_FILE_MISSING": "The uploaded file is no longer available. Upload it again.",
         "IMPORT_BUSY": "The file is still being analysed.",
         "IMPORT_FAILED": "This file could not be read. Upload a corrected file.",
+        "IMPORT_BATCH_COMMITTING": "A file of this upload is being imported. Change the mapping once it is done.",
         "IMPORT_DOC": "Old Word files (.doc) cannot be read. Save the file as .docx or PDF and upload it again.",
         "IMPORT_ZIP": "The ZIP file cannot be opened safely.",
         "IMPORT_ZIP_EMPTY": "The ZIP file holds no file to import.",

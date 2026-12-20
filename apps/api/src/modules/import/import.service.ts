@@ -406,9 +406,14 @@ export class ImportService extends ScopedRepository {
   }
 
   async get(scope: TenantContext, id: string): Promise<ImportJob> {
+    // DR-194 (D1): the location, read before the transaction — `resumable` checks it as the resume does.
+    const location = await jobLocationOf(this.db, {
+      organisationId: scope.organisationId,
+      locationId: locationOf(scope),
+    });
     return this.inScope(scope, async (trx) => {
       const row = await this.row(trx, scope, id);
-      return this.detail(trx, row);
+      return this.detail(trx, row, location);
     });
   }
 
@@ -1218,7 +1223,8 @@ export class ImportService extends ScopedRepository {
     return map;
   }
 
-  private async detail(trx: Transaction<DB>, row: JobRow): Promise<ImportJob> {
+  /** `location`: only `get` passes it; the steps before the commit never return an interrupted job. */
+  private async detail(trx: Transaction<DB>, row: JobRow, location: JobLocation | null = null): Promise<ImportJob> {
     const batches = await this.batchJobs(trx, row.batch_id ? [row.batch_id] : []);
     const summary = summaryOf(row, await this.sameFileAs(trx, row), batches);
     const schema = row.schema_json ? SourceSchema.parse(row.schema_json) : null;
@@ -1262,7 +1268,7 @@ export class ImportService extends ScopedRepository {
           summary.source?.categories ?? [],
         )
       : null;
-    return { ...summary, categories, schema, mapping, preview, ...(await commitParts(trx, row)) };
+    return { ...summary, categories, schema, mapping, preview, ...(await commitParts(trx, row, location)) };
   }
 
   private storeOrOff(): ObjectStore {

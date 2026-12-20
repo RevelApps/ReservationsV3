@@ -2519,6 +2519,7 @@
         "IMPORT_FILE_MISSING": "Die hochgeladene Datei ist nicht mehr verfügbar. Laden Sie sie erneut hoch.",
         "IMPORT_BUSY": "Die Datei wird noch analysiert.",
         "IMPORT_FAILED": "Diese Datei konnte nicht gelesen werden. Laden Sie eine korrigierte Datei hoch.",
+        "IMPORT_BATCH_COMMITTING": "Eine Datei dieses Uploads wird gerade importiert. Ändern Sie die Zuordnung, wenn das abgeschlossen ist.",
         "IMPORT_DOC": "Alte Word-Dateien (.doc) können nicht gelesen werden. Speichern Sie die Datei als .docx oder PDF und laden Sie sie erneut hoch.",
         "IMPORT_ZIP": "Die ZIP-Datei kann nicht sicher geöffnet werden.",
         "IMPORT_ZIP_EMPTY": "Die ZIP-Datei enthält keine Datei zum Importieren.",

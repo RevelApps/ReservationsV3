@@ -2519,6 +2519,7 @@
         "IMPORT_FILE_MISSING": "Het geüploade bestand is niet meer beschikbaar. Upload het opnieuw.",
         "IMPORT_BUSY": "Het bestand wordt nog geanalyseerd.",
         "IMPORT_FAILED": "Dit bestand kon niet gelezen worden. Upload een verbeterd bestand.",
+        "IMPORT_BATCH_COMMITTING": "Een bestand van deze upload wordt geïmporteerd. Wijzig de koppeling als dat klaar is.",
         "IMPORT_DOC": "Oude Word-bestanden (.doc) kunnen niet gelezen worden. Sla het bestand op als .docx of PDF en upload het opnieuw.",
         "IMPORT_ZIP": "Het ZIP-bestand kan niet veilig geopend worden.",
         "IMPORT_ZIP_EMPTY": "Het ZIP-bestand bevat geen bestand om te importeren.",
