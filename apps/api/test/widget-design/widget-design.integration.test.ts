@@ -208,6 +208,44 @@ describe('the widget design (FEAT-021)', () => {
     expect(theirs.everPublished).toBe(false);
   });
 
+  it('reads a stored design with fields of a later release, at any depth, back intact (ZC tolerant read)', async () => {
+    const before = await load();
+    const shown = await page();
+    // The published design has the Lunch package of the test above; give both
+    // stored rows fields this release does not know, at several depths.
+    expect(Object.keys(before.published.packages.items).length).toBeGreaterThan(0);
+    const later = (design: WidgetDesign) => ({
+      ...design,
+      later: { anything: 1 },
+      logo: { ...design.logo, shadow: true },
+      packages: {
+        ...design.packages,
+        items: Object.fromEntries(
+          Object.entries(design.packages.items).map(([id, item]) => [id, { ...item, priceBasis: 'per_person' }]),
+        ),
+      },
+      texts: { ...design.texts, nl: { ...design.texts.nl, title: 'Reserveer', subtitle: 'Welkom' } },
+      email: { ...design.email, promotion: { ...design.email.promotion, colour: '#000000' } },
+    });
+    const expected = (design: WidgetDesign) => ({
+      ...design,
+      texts: { ...design.texts, nl: { ...design.texts.nl, title: 'Reserveer' } },
+    });
+    for (const status of ['draft', 'published'] as const) {
+      const updated = await owner.query(
+        'UPDATE widget_design SET design = $1::jsonb WHERE location_id = $2 AND status = $3',
+        [JSON.stringify(later(before[status])), r.scope.locationId, status],
+      );
+      expect(updated.rowCount).toBe(1);
+    }
+    const after = await load();
+    // Not the starting design: every known value is kept, only the unknown fields are left out.
+    expect(after.draft).toEqual(expected(before.draft));
+    expect(after.published).toEqual(expected(before.published));
+    expect(after.published.layout).not.toBe('compact');
+    expect((await page()).design).toEqual(expected(shown.design));
+  });
+
   it('needs an Idempotency-Key on every change', async () => {
     const { draft, version } = await load();
     expect((await r.admin.send('put', r.path('/widget-design/draft'), { version, design: draft })).status).toBe(400);

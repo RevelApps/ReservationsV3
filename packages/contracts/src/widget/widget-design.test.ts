@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { buttonTextColour, contrastRatio, defaultWidgetDesign, WidgetDesign } from './widget-design.ts';
+import {
+  buttonTextColour,
+  contrastRatio,
+  defaultWidgetDesign,
+  parseStoredWidgetDesign,
+  SaveWidgetDraftRequest,
+  WidgetDesign,
+} from './widget-design.ts';
 
 // FEAT-021: the design document, its starting value and the automatic button text (AC-5).
 
@@ -44,6 +51,139 @@ describe('the widget design', () => {
     });
     const unknown = withItem({ description: {}, priceCents: 6500, priceBasis: 'per_table' });
     expect(WidgetDesign.safeParse(unknown).success).toBe(false);
+  });
+
+  describe('reading a stored design (ZC tolerant read)', () => {
+    // A design with a value other than the default nearly everywhere, so that
+    // "kept" cannot pass by falling back to the starting design.
+    const PACKAGE = '0190a000-0000-7000-8000-0000000000a1';
+    const PHOTO = '0190a000-0000-7000-8000-0000000000b2';
+    const stored = (): WidgetDesign =>
+      WidgetDesign.parse({
+        ...defaultWidgetDesign({ accent: '#1F5F4A', headings: 'serif', corners: 16 }),
+        layout: 'cards',
+        logo: { height: 64, background: '#112233', bar: true, centred: true, image: PHOTO },
+        top: { variant: 'photo', photo: PHOTO, height: 240, zoom: 150, x: 20, y: 80 },
+        packages: {
+          columns: 2,
+          photo: 'left',
+          items: {
+            [PACKAGE]: { description: { nl: 'Drie gangen', en: 'Three courses' }, priceCents: 3950, photo: PHOTO },
+          },
+        },
+        palette: {
+          button: '#1E3A5F',
+          accent: '#A8761F',
+          page: '#FAF7F2',
+          card: null,
+          text: '#222222',
+          heading: null,
+          bar: '#000000',
+        },
+        buttonText: 'auto',
+        font: 'modern_serif',
+        texts: { nl: { title: 'Reserveer', button: 'Boek' }, en: { title: 'Book a table' } },
+        placement: 'embedded',
+        floatingCorner: 'left',
+        identity: { name: 'Het Restaurant', sub: 'Aan het water' },
+        email: {
+          logo: { height: 48, background: null, bar: true, centred: false, image: PHOTO },
+          heading: { nl: 'Tot snel!' },
+          intro: { en: 'See you soon.' },
+          promotion: {
+            enabled: true,
+            photo: PHOTO,
+            title: { nl: 'Proeverij' },
+            text: { nl: 'Vijf gangen.' },
+            button: { nl: 'Bekijk' },
+            url: 'https://restaurant.example/proeverij',
+          },
+        },
+      });
+    /** The stored JSON with `extra` merged in at `path` (a later release's field). */
+    const withExtra = (path: string[], extra: Record<string, unknown>) => {
+      const json = JSON.parse(JSON.stringify(stored())) as Record<string, unknown>;
+      let at = json;
+      for (const key of path) at = at[key] as Record<string, unknown>;
+      Object.assign(at, extra);
+      return json;
+    };
+
+    it('keeps every known value when there is an unknown top-level field', () => {
+      const value = withExtra([], { later: { anything: 1 } });
+      // The strict schema (requests; the reader before this change) refuses it.
+      expect(WidgetDesign.safeParse(value).success).toBe(false);
+      expect(parseStoredWidgetDesign(value)).toEqual(stored());
+    });
+
+    it('keeps every known value when a package has an unknown field', () => {
+      const value = withExtra(['packages', 'items', PACKAGE], { priceBasis: 'per_person' });
+      expect(WidgetDesign.safeParse(value).success).toBe(false);
+      expect(parseStoredWidgetDesign(value)).toEqual(stored());
+    });
+
+    it('keeps every known value when a language text has an unknown field', () => {
+      const value = withExtra(['texts', 'nl'], { subtitle: 'Welkom' });
+      expect(WidgetDesign.safeParse(value).success).toBe(false);
+      expect(parseStoredWidgetDesign(value)).toEqual(stored());
+    });
+
+    it('drops unknown fields at every level at once, and leaves the stored value as it was', () => {
+      const value = withExtra([], { later: true });
+      const at = (path: string[], extra: Record<string, unknown>) => {
+        let target = value;
+        for (const key of path) target = target[key] as Record<string, unknown>;
+        Object.assign(target, extra);
+      };
+      at(['logo'], { shadow: true });
+      at(['top'], { blur: 2 });
+      at(['packages'], { order: [] });
+      at(['packages', 'items', PACKAGE], { priceBasis: 'per_person' });
+      at(['palette'], { border: '#FFFFFF' });
+      at(['texts', 'en'], { subtitle: 'Hello' });
+      at(['identity'], { tagline: 'x' });
+      at(['email'], { footer: {} });
+      at(['email', 'logo'], { shadow: true });
+      at(['email', 'promotion'], { colour: '#000000' });
+      // A language of a later release is a key the per-language records do not know either.
+      at(['texts'], { xx: { title: 'Hallo' } });
+      at(['email', 'heading'], { xx: 'Hallo' });
+      const before = JSON.stringify(value);
+      expect(parseStoredWidgetDesign(value)).toEqual(stored());
+      expect(JSON.stringify(value)).toBe(before);
+      // A design of the release before a field was added still reads, with its defaults.
+      expect(parseStoredWidgetDesign(JSON.parse(JSON.stringify(stored())))).toEqual(stored());
+    });
+
+    it('still refuses an invalid known value, alone or next to an unknown field', () => {
+      const design = stored();
+      expect(parseStoredWidgetDesign({ ...design, corners: 99 })).toBeNull();
+      expect(parseStoredWidgetDesign({ ...design, corners: 99, later: 1 })).toBeNull();
+      expect(parseStoredWidgetDesign({ ...design, layout: 'grid' })).toBeNull();
+      const badPackage = withExtra(['packages', 'items', PACKAGE], { priceCents: -1, priceBasis: 'per_person' });
+      expect(parseStoredWidgetDesign(badPackage)).toBeNull();
+      const badText = withExtra(['texts', 'nl'], { title: 'x'.repeat(81), subtitle: 'x' });
+      expect(parseStoredWidgetDesign(badText)).toBeNull();
+      expect(parseStoredWidgetDesign(withExtra(['email', 'promotion'], { url: 'http://x.example' }))).toBeNull();
+      expect(
+        parseStoredWidgetDesign(withExtra(['packages', 'items'], { 'not-an-id': { description: {}, priceCents: 1 } })),
+      ).toBeNull();
+      expect(parseStoredWidgetDesign({ ...design, palette: 'red' })).toBeNull();
+      expect(parseStoredWidgetDesign(null)).toBeNull();
+      expect(parseStoredWidgetDesign('design')).toBeNull();
+      expect(parseStoredWidgetDesign([])).toBeNull();
+    });
+
+    it('requests stay strict at every level', () => {
+      for (const value of [
+        withExtra([], { later: 1 }),
+        withExtra(['packages', 'items', PACKAGE], { priceBasis: 'per_person' }),
+        withExtra(['texts', 'nl'], { subtitle: 'x' }),
+        withExtra(['email', 'promotion'], { colour: '#000000' }),
+      ]) {
+        expect(SaveWidgetDraftRequest.safeParse({ version: 1, design: value }).success).toBe(false);
+      }
+    });
   });
 
   it('automatic button text reaches at least 4.5:1 on every grey and a spread of colours (AC-5)', () => {
