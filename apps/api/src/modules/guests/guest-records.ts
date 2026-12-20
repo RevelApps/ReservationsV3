@@ -198,7 +198,8 @@ export async function toGuest(
     lastActivityAt: iso(row.last_activity_at),
     customerSince: row.customer_since ? iso(row.customer_since) : null,
     reviewConsent: await reviewConsentOf(trx, row.organisation_id, family),
-    allergies: await allergiesOf(trx, row.organisation_id, family),
+    // DR-194 (Codex review, point 3): an anonymised profile never shows allergies (its family's neither).
+    allergies: row.anonymised_at ? [] : await allergiesOf(trx, row.organisation_id, family),
     version: row.version,
     createdAt: iso(row.created_at),
     updatedAt: iso(row.updated_at),

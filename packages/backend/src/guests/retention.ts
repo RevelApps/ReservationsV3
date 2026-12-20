@@ -153,12 +153,17 @@ export async function eraseGuestTraces(
   now: Date,
 ): Promise<void> {
   if (ids.length === 0) return;
-  // DR-194: allergies are health data: erased, never kept anonymised.
-  await trx
-    .deleteFrom('guest_allergy')
-    .where('organisation_id', '=', organisationId)
-    .where('guest_id', 'in', ids)
-    .execute();
+  // DR-194: allergies are health data: erased, never kept anonymised — those of the whole merge family too
+  // (Codex review, point 3), as the guest detail reads the family's allergies.
+  await sql`
+    WITH RECURSIVE family(id) AS (
+      SELECT g.id FROM guest g WHERE g.organisation_id = ${organisationId} AND g.id = ANY (${ids}::uuid[])
+      UNION
+      SELECT g.id FROM guest g JOIN family f ON g.merged_into_id = f.id WHERE g.organisation_id = ${organisationId}
+    )
+    DELETE FROM guest_allergy WHERE organisation_id = ${organisationId} AND guest_id IN (SELECT id FROM family)`.execute(
+    trx,
+  );
   await trx
     .updateTable('guest_location_data')
     .set((eb) => ({
