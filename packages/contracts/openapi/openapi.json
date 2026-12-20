@@ -17153,7 +17153,6 @@
                           ]
                         },
                         "priceBasis": {
-                          "default": null,
                           "anyOf": [
                             {
                               "type": "string",
@@ -17184,7 +17183,6 @@
                       "required": [
                         "description",
                         "priceCents",
-                        "priceBasis",
                         "photo"
                       ],
                       "additionalProperties": false
@@ -33921,7 +33919,6 @@
                       ]
                     },
                     "priceBasis": {
-                      "default": null,
                       "anyOf": [
                         {
                           "type": "string",
@@ -33952,7 +33949,6 @@
                   "required": [
                     "description",
                     "priceCents",
-                    "priceBasis",
                     "photo"
                   ],
                   "additionalProperties": false
@@ -34564,7 +34560,6 @@
                           ]
                         },
                         "priceBasis": {
-                          "default": null,
                           "anyOf": [
                             {
                               "type": "string",
@@ -34595,7 +34590,6 @@
                       "required": [
                         "description",
                         "priceCents",
-                        "priceBasis",
                         "photo"
                       ],
                       "additionalProperties": false
@@ -35204,7 +35198,6 @@
                           ]
                         },
                         "priceBasis": {
-                          "default": null,
                           "anyOf": [
                             {
                               "type": "string",
@@ -35235,7 +35228,6 @@
                       "required": [
                         "description",
                         "priceCents",
-                        "priceBasis",
                         "photo"
                       ],
                       "additionalProperties": false
@@ -35906,7 +35898,6 @@
                           ]
                         },
                         "priceBasis": {
-                          "default": null,
                           "anyOf": [
                             {
                               "type": "string",
@@ -35937,7 +35928,6 @@
                       "required": [
                         "description",
                         "priceCents",
-                        "priceBasis",
                         "photo"
                       ],
                       "additionalProperties": false
