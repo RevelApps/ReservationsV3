@@ -117,7 +117,7 @@ describe('the widget design', () => {
     });
 
     it('keeps every known value when a package has an unknown field', () => {
-      const value = withExtra(['packages', 'items', PACKAGE], { priceBasis: 'per_person' });
+      const value = withExtra(['packages', 'items', PACKAGE], { deposit: 1000 });
       expect(WidgetDesign.safeParse(value).success).toBe(false);
       expect(parseStoredWidgetDesign(value)).toEqual(stored());
     });
@@ -138,7 +138,7 @@ describe('the widget design', () => {
       at(['logo'], { shadow: true });
       at(['top'], { blur: 2 });
       at(['packages'], { order: [] });
-      at(['packages', 'items', PACKAGE], { priceBasis: 'per_person' });
+      at(['packages', 'items', PACKAGE], { deposit: 1000 });
       at(['palette'], { border: '#FFFFFF' });
       at(['texts', 'en'], { subtitle: 'Hello' });
       at(['identity'], { tagline: 'x' });
@@ -160,7 +160,7 @@ describe('the widget design', () => {
       expect(parseStoredWidgetDesign({ ...design, corners: 99 })).toBeNull();
       expect(parseStoredWidgetDesign({ ...design, corners: 99, later: 1 })).toBeNull();
       expect(parseStoredWidgetDesign({ ...design, layout: 'grid' })).toBeNull();
-      const badPackage = withExtra(['packages', 'items', PACKAGE], { priceCents: -1, priceBasis: 'per_person' });
+      const badPackage = withExtra(['packages', 'items', PACKAGE], { priceCents: -1, deposit: 1000 });
       expect(parseStoredWidgetDesign(badPackage)).toBeNull();
       const badText = withExtra(['texts', 'nl'], { title: 'x'.repeat(81), subtitle: 'x' });
       expect(parseStoredWidgetDesign(badText)).toBeNull();
@@ -177,7 +177,7 @@ describe('the widget design', () => {
     it('requests stay strict at every level', () => {
       for (const value of [
         withExtra([], { later: 1 }),
-        withExtra(['packages', 'items', PACKAGE], { priceBasis: 'per_person' }),
+        withExtra(['packages', 'items', PACKAGE], { deposit: 1000 }),
         withExtra(['texts', 'nl'], { subtitle: 'x' }),
         withExtra(['email', 'promotion'], { colour: '#000000' }),
       ]) {

@@ -221,7 +221,7 @@ describe('the widget design (FEAT-021)', () => {
       packages: {
         ...design.packages,
         items: Object.fromEntries(
-          Object.entries(design.packages.items).map(([id, item]) => [id, { ...item, priceBasis: 'per_person' }]),
+          Object.entries(design.packages.items).map(([id, item]) => [id, { ...item, deposit: 1000 }]),
         ),
       },
       texts: { ...design.texts, nl: { ...design.texts.nl, title: 'Reserveer', subtitle: 'Welkom' } },
