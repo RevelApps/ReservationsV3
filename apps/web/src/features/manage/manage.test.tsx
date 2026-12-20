@@ -109,6 +109,30 @@ describe('the manage page', () => {
   });
 });
 
+describe('a time proposed by the restaurant on the manage page (ZC item 6)', () => {
+  const ACCEPT = `POST /manage/${TOKEN}/proposal/accept`;
+  const proposed = () =>
+    manageView({ proposal: { date: '2026-11-26', time: '20:00' } }, { bookingStatus: 'request' });
+
+  // The zone with room filled up before the guest accepted (409), or none has room (422): the request stays
+  // open and the page says so in the guest's language, with the restaurant's phone.
+  it.each([
+    ['409 CAPACITY_CHANGED', () => error(409, 'CAPACITY_CHANGED', [{ field: 'zoneId', code: 'zone-cap' }])],
+    ['422 no-zone', () => error(422, 'VALIDATION_FAILED', [{ field: 'zoneId', code: 'no-zone' }])],
+  ])('no zone has room any more (%s): a clear message, no confirmation', async (_name, answer) => {
+    const calls = fakeApi({ [VIEW]: () => ok(proposed()), [ACCEPT]: answer });
+    renderPublic(`/manage/${TOKEN}`);
+    fireEvent.click(await screen.findByRole('button', { name: 'Ja, dit tijdstip bevestigen' }));
+    expect(
+      await screen.findByText(
+        'Dit voorstel kan niet meer bevestigd worden. Neem contact op met het restaurant: 030 123 4567.',
+      ),
+    ).toBeVisible();
+    expect(calls.count(ACCEPT)).toBe(1);
+    expect(screen.queryByText('Bevestigd')).toBeNull();
+  });
+});
+
 describe('the reservation type on the manage page (block B29; decision B13)', () => {
   it('names the type when the reservation has one, and shows no row otherwise', async () => {
     fakeApi({ [VIEW]: () => ok(manageView({}, { reservationType: 'High Wine' })) });

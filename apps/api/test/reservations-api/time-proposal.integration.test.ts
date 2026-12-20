@@ -13,7 +13,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { idempotency } from '../support/authz';
 import { FakeClock, startTestApp, TestCaptcha } from '../support/test-app';
 import { startTestDatabase, type TestDatabase } from '../support/test-database';
-import { restaurant, type Restaurant } from '../capacity/capacity-setup';
+import { booking, restaurant, type Restaurant } from '../capacity/capacity-setup';
 
 // ZC item 6 (Zenchef: propose a new time on a request): staff propose another
 // time for a request, the guest gets the time_proposal message and accepts it
@@ -405,6 +405,7 @@ describe('a time proposed for a request (ZC item 6)', () => {
 // the proposed time; otherwise it takes a zone where the party fits, by the free-zone search's rule.
 describe('a time proposed for a large request in a zone too small for it (ZC item 6)', () => {
   let z: Restaurant;
+  let zaalId = '';
   const zoneSlug = 'pub-proposal-zone';
   const askLarge = async (email: string, date: string) => {
     const res = await client().post(`/public/book/${zoneSlug}/reservations`, {
@@ -456,7 +457,7 @@ describe('a time proposed for a large request in a zone too small for it (ZC ite
       { headers: idempotency() },
     );
     expect(zaal.status, JSON.stringify(zaal.body)).toBe(201);
-    const zaalId = Zone.parse(zaal.body).id;
+    zaalId = Zone.parse(zaal.body).id;
     await table(zaalId, 'Z1', 16);
 
     const asked = await askLarge('groot-andere-zone@test.nl', '2026-10-02');
@@ -485,5 +486,50 @@ describe('a time proposed for a large request in a zone too small for it (ZC ite
       zoneId: zaalId,
       proposal: null,
     });
+  });
+
+  // Alex RS: the zone moves at acceptance, so the acceptance looks for a zone again under the capacity lock.
+  it('the fitting zone fills up before the guest accepts: 409 CAPACITY_CHANGED and the request stays open as it was', async () => {
+    const asked = await askLarge('groot-vol@test.nl', '2026-10-03');
+    const token = tokenOf(asked.manageUrl);
+    const proposed = await proposeIn(asked.id, {
+      date: '2026-10-03',
+      time: '20:00',
+      version: (await get(asked.id)).version,
+    });
+    expect(proposed.status, JSON.stringify(proposed.body)).toBe(200);
+    const before = await get(asked.id);
+    expect(before).toMatchObject({
+      bookingStatus: 'request',
+      time: '19:00',
+      zoneId: z.kamer.id,
+      proposal: { date: '2026-10-03', time: '20:00' },
+    });
+
+    // A party of 4 in Zaal at 20:00: its 16 seats no longer carry 14 more; no other zone has a table for 14.
+    await z.reservations.create(
+      z.scope,
+      booking({ date: '2026-10-03', time: '20:00', partySize: 4, zoneId: zaalId }),
+      { actorType: 'staff', actorId: z.adminId },
+    );
+
+    const shown = (await view(token)).proposal!;
+    expect(shown).toEqual({ date: '2026-10-03', time: '20:00' });
+    const res = await accept(token, shown);
+    expect(res.status, JSON.stringify(res.body)).toBe(409);
+    expect(err(res).code).toBe('CAPACITY_CHANGED');
+    expect(err(res).details).toEqual([{ field: 'zoneId', code: 'zone-cap' }]);
+
+    // Nothing of the acceptance stays: still a request at its own time and zone, the proposal still stands for
+    // staff to replace, the version unchanged, and no confirmation queued or audited.
+    const after = await get(asked.id);
+    expect(after).toEqual(before);
+    expect((await view(token)).proposal).toEqual({ date: '2026-10-03', time: '20:00' });
+    expect(await mails(asked.id, 'request_confirmed')).toBe(0);
+    const { rows } = await owner.query(
+      "SELECT count(*)::int AS n FROM audit_event WHERE entity_id = $1 AND action = 'reservation.confirm'",
+      [asked.id],
+    );
+    expect(rows[0].n).toBe(0);
   });
 });
