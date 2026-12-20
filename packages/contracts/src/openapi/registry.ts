@@ -2667,8 +2667,8 @@ function registerPublicBooking(registry: OpenAPIRegistry): void {
       ...token,
       400: err('Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED)'),
       409: err(
-        'NO_PROPOSAL (none, passed, not the one shown, or no longer possible), STALE_VERSION (changed ' +
-          'meanwhile), CAPACITY_CHANGED, IDEMPOTENCY_MISMATCH',
+        'NO_PROPOSAL (the proposal can no longer be accepted: none, passed, not the one shown, changed ' +
+          'meanwhile or no room; the reason stays internal), IDEMPOTENCY_MISMATCH',
       ),
     },
   });

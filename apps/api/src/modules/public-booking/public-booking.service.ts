@@ -428,8 +428,12 @@ export class PublicBookingService extends ScopedRepository implements OnModuleIn
     try {
       await this.reservations.acceptProposal(scope, scope.reservationId, seen);
     } catch (error) {
-      // Codex (ZC item 6): staff's table lock (block B18) is staff business; the guest gets a generic conflict.
-      if (error instanceof ApiError && error.code === 'ASSIGNMENT_LOCKED') {
+      // Codex (ZC item 6): why the proposal no longer stands (staff's table lock, the engine's zone and capacity
+      // reasons, a change meanwhile) is staff business; the guest gets the one generic conflict.
+      if (
+        error instanceof ApiError &&
+        (error.status === HttpStatus.CONFLICT || error.status === HttpStatus.UNPROCESSABLE_ENTITY)
+      ) {
         throw ApiError.conflict(
           'NO_PROPOSAL',
           'This proposal can no longer be accepted; please contact the restaurant.',

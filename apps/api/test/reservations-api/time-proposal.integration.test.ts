@@ -288,7 +288,7 @@ describe('a time proposed for a request (ZC item 6)', () => {
     expect(await staffGet(two.asked.id)).toMatchObject({ bookingStatus: 'request', time: '19:00' });
   });
 
-  it('an edit that lands while the acceptance waits for the row is never overwritten (409 STALE_VERSION)', async () => {
+  it('an edit that lands while the acceptance waits for the row is never overwritten (generic 409 NO_PROPOSAL)', async () => {
     const asked = await ask('gelijktijdig@test.nl', '2026-09-29');
     const token = tokenOf(asked.manageUrl);
     const proposed = await propose(asked.id, {
@@ -324,8 +324,9 @@ describe('a time proposed for a request (ZC item 6)', () => {
       await holder.query('UPDATE reservation SET party_size = 3, version = version + 1 WHERE id = $1', [asked.id]);
       await holder.query('COMMIT');
       const res = await pending;
+      // The guest gets the one generic conflict (Codex, ZC item 6).
       expect(res.status, JSON.stringify(res.body)).toBe(409);
-      expect(err(res).code).toBe('STALE_VERSION');
+      expect(err(res).code).toBe('NO_PROPOSAL');
     } finally {
       await holder.end();
     }
@@ -353,7 +354,7 @@ describe('a time proposed for a request (ZC item 6)', () => {
   });
 
   // Last: it gives the location a reservation type.
-  it('the reservation type’s arrival window holds when proposing and again when accepting (422 type-time)', async () => {
+  it('the reservation type’s arrival window holds when proposing (422 type-time) and again when accepting (generic 409)', async () => {
     const days = (until: string) => [1, 2, 3, 4, 5, 6, 7].map((weekday) => ({ weekday, from: null, until }));
     const created = await r.admin.send(
       'post',
@@ -396,8 +397,10 @@ describe('a time proposed for a request (ZC item 6)', () => {
     );
     expect(narrowed.status, JSON.stringify(narrowed.body)).toBe(200);
     const accepted = await accept(token, { date: '2026-09-30', time: '19:30' });
-    expect(accepted.status, JSON.stringify(accepted.body)).toBe(422);
-    expect(err(accepted).details).toEqual([{ field: 'time', code: 'type-time' }]);
+    // The guest gets the one generic conflict; staff see the reason when they propose again.
+    expect(accepted.status, JSON.stringify(accepted.body)).toBe(409);
+    expect(err(accepted).code).toBe('NO_PROPOSAL');
+    expect(err(accepted).details ?? []).toEqual([]);
     expect(await staffGet(asked.id)).toMatchObject({ bookingStatus: 'request', time: '19:00' });
   });
 });
@@ -491,7 +494,7 @@ describe('a time proposed for a large request in a zone too small for it (ZC ite
   });
 
   // Alex RS: the zone moves at acceptance, so the acceptance looks for a zone again under the capacity lock.
-  it('the fitting zone fills up before the guest accepts: 409 CAPACITY_CHANGED and the request stays open as it was', async () => {
+  it('the fitting zone fills up before the guest accepts: a generic 409 NO_PROPOSAL and the request stays open as it was', async () => {
     const asked = await askLarge('groot-vol@test.nl', '2026-10-03');
     const token = tokenOf(asked.manageUrl);
     const proposed = await proposeIn(asked.id, {
@@ -517,9 +520,11 @@ describe('a time proposed for a large request in a zone too small for it (ZC ite
     const shown = (await view(token)).proposal!;
     expect(shown).toEqual({ date: '2026-10-03', time: '20:00' });
     const res = await accept(token, shown);
+    // Codex (ZC item 6): the guest gets the one generic conflict, never the engine's zone diagnostics.
     expect(res.status, JSON.stringify(res.body)).toBe(409);
-    expect(err(res).code).toBe('CAPACITY_CHANGED');
-    expect(err(res).details).toEqual([{ field: 'zoneId', code: 'zone-cap' }]);
+    expect(err(res).code).toBe('NO_PROPOSAL');
+    expect(err(res).details ?? []).toEqual([]);
+    expect(JSON.stringify(res.body)).not.toMatch(/zone|capacity/i);
 
     // Nothing of the acceptance stays: still a request at its own time and zone, the proposal still stands for
     // staff to replace, the version unchanged, and no confirmation queued or audited.
