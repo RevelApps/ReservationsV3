@@ -19,11 +19,60 @@ const isLocale = (value: string | null): value is Locale =>
   value !== null && (SUPPORTED_LOCALES as readonly string[]).includes(value);
 
 /**
+ * DR-194 (j), Codex round 2, point 1 (the lead, 2026-12-20): an opt-out binds
+ * the address or the number, not only the profile that gave it. Per e-mail
+ * key (marketing) and per E.164 number (`marketing_sms` and `sms`), the latest
+ * no over every profile of the organisation, archived and merged included.
+ * Only a no of the guest or staff counts (an opt-out, an unsubscribe,
+ * `contact_changed`); a rolled-back import's withdrawal (`import_rollback`)
+ * does not (the lead, 2026-12-20: a rolled-back import neutralises its own
+ * grant; ROLLED_BACK in imports/consent.ts). It still binds its own profile
+ * through that profile's latest event.
+ */
+export function addressNoes(organisationId: string) {
+  return sql<{ key: string; no_at: Date }>`(SELECT g2.email_key AS key, max(c.occurred_at) AS no_at
+    FROM consent_event c
+    JOIN guest g2 ON g2.id = c.guest_id AND g2.organisation_id = c.organisation_id
+    WHERE c.organisation_id = ${organisationId} AND c.kind = 'marketing' AND NOT c.granted
+      AND c.source <> 'import_rollback' AND g2.email_key IS NOT NULL
+    GROUP BY g2.email_key)`.as('address_no');
+}
+
+/** As addressNoes, per number: the latest no of `marketing_sms` (the SMS opt-out link) or `sms` (STOP). */
+export function numberNoes(organisationId: string) {
+  return sql<{ key: string; no_at: Date }>`(SELECT g2.phone AS key, max(c.occurred_at) AS no_at
+    FROM consent_event c
+    JOIN guest g2 ON g2.id = c.guest_id AND g2.organisation_id = c.organisation_id
+    WHERE c.organisation_id = ${organisationId} AND c.kind IN ('marketing_sms', 'sms') AND NOT c.granted
+      AND c.source <> 'import_rollback' AND g2.phone IS NOT NULL
+    GROUP BY g2.phone)`.as('number_no');
+}
+
+/**
+ * Has the guest's address opted out (addressNoes, joined as `address_no` on
+ * `g.email_key`)? Yes when that no is not older than the guest's own latest
+ * marketing event: a yes the guest gave on this profile after the no counts
+ * again; a yes on another profile never grants anything here. Without an own
+ * event, any no of the address ends soft opt-in.
+ */
+export const addressOptedOut = sql<boolean>`(address_no.no_at IS NOT NULL AND address_no.no_at >= COALESCE(
+  (SELECT max(c.occurred_at) FROM consent_event c
+    WHERE c.organisation_id = g.organisation_id AND c.guest_id = g.id AND c.kind = 'marketing'),
+  '-infinity'::timestamptz))`;
+
+/** As addressOptedOut, for the number (`number_no` on `g.phone`), against the own latest SMS consent event. */
+export const numberOptedOut = sql<boolean>`(number_no.no_at IS NOT NULL AND number_no.no_at >= COALESCE(
+  (SELECT max(c.occurred_at) FROM consent_event c
+    WHERE c.organisation_id = g.organisation_id AND c.guest_id = g.id AND c.kind IN ('marketing_sms', 'sms')),
+  '-infinity'::timestamptz))`;
+
+/**
  * Every guest known at the location (a guest_location_data row), with what
  * the filter and the consent decision need: visits, the last finished visit
  * here, language, the guest's and the location's tags, the address, merged,
- * anonymised, blocked, and the latest marketing consent event of the
- * organisation. Archived profiles (an import rollback) are not guests.
+ * anonymised, blocked, the latest marketing consent event of the
+ * organisation, and whether the guest's address or number has opted out on
+ * any profile (DR-194 (j)). Archived profiles (an import rollback) are not guests.
  */
 export async function locationGuests(
   trx: Transaction<DB>,
@@ -35,6 +84,8 @@ export async function locationGuests(
     .innerJoin('guest as g', (join) =>
       join.onRef('g.id', '=', 'd.guest_id').onRef('g.organisation_id', '=', 'd.organisation_id'),
     )
+    .leftJoin(addressNoes(organisationId), (join) => join.onRef('address_no.key', '=', 'g.email_key'))
+    .leftJoin(numberNoes(organisationId), (join) => join.onRef('number_no.key', '=', 'g.phone'))
     .select([
       'g.id',
       'g.email',
@@ -71,6 +122,8 @@ export async function locationGuests(
         FROM consent_event c
         WHERE c.organisation_id = g.organisation_id AND c.guest_id = g.id AND c.kind = 'marketing_sms'
         ORDER BY c.occurred_at DESC, c.id DESC LIMIT 1)`.as('sms_marketing_consent_id'),
+      addressOptedOut.as('address_opted_out'),
+      numberOptedOut.as('number_opted_out'),
     ])
     .where('d.organisation_id', '=', organisationId)
     .where('d.location_id', '=', locationId)
@@ -93,6 +146,8 @@ export async function locationGuests(
     consent: row.consent,
     smsConsent: row.sms_consent,
     smsMarketingConsent: row.sms_marketing_consent_id ? { id: row.sms_marketing_consent_id } : null,
+    addressOptedOut: row.address_opted_out === true,
+    numberOptedOut: row.number_opted_out === true,
   }));
 }
 

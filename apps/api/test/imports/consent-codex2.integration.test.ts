@@ -1,12 +1,18 @@
 import type { INestApplication } from '@nestjs/common';
 import {
+  classifyRecipient,
   consentOptOuts,
+  countAudience,
   createDatabase,
   type Database,
+  locationGuests,
   memoryObjectStore,
+  type NotificationPlanner,
+  sendCampaignBatch,
   smsOptedOut,
   withTenantContext,
 } from '@guestit/backend';
+import type { Logger } from '@guestit/observability/node';
 import { Client } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ImportCommitService } from '../../src/modules/import/import-commit.service';
@@ -211,5 +217,128 @@ describe('finding 3: a re-import after a rollback', () => {
     } finally {
       clock.advance(-7_200_000);
     }
+  });
+});
+
+const quiet = { info: () => undefined, warn: () => undefined, error: () => undefined } as unknown as Logger;
+
+/** The profile of an import, with its location row (a guest of the location, as a booking would leave it). */
+async function profileOf(r: Restaurant, name: string): Promise<string> {
+  const { rows } = await owner.query<{ id: string }>(
+    `SELECT id FROM guest WHERE organisation_id = $1 AND name = $2 AND archived_at IS NULL`,
+    [r.scope.organisationId, name],
+  );
+  const id = rows[0]!.id;
+  await owner.query(
+    `INSERT INTO guest_location_data (organisation_id, location_id, guest_id, visits, tags)
+     SELECT $1, $2, $3, 1, '{}'
+     WHERE NOT EXISTS (SELECT 1 FROM guest_location_data WHERE location_id = $2 AND guest_id = $3)`,
+    [r.scope.organisationId, r.scope.locationId, id],
+  );
+  return id;
+}
+
+/** A finished visit of the guest at the location on a local business date. */
+async function visit(r: Restaurant, guestId: string, date: string) {
+  await owner.query(
+    `INSERT INTO reservation (organisation_id, location_id, start_at, business_date, time_zone, duration_min,
+                              party_size, zone_id, booking_status, visit_status, channel, source, guest_id,
+                              seated_at, left_at, arrived_at, guest_name)
+     VALUES ($1, $2, ($3::date + time '19:00') AT TIME ZONE 'Europe/Amsterdam', $3::date, 'Europe/Amsterdam', 90,
+             2, $4, 'confirmed', 'done', 'counter', 'phone', $5,
+             ($3::date + time '19:00') AT TIME ZONE 'Europe/Amsterdam',
+             ($3::date + time '20:30') AT TIME ZONE 'Europe/Amsterdam',
+             ($3::date + time '19:00') AT TIME ZONE 'Europe/Amsterdam', 'Gast')`,
+    [r.scope.organisationId, r.scope.locationId, date, r.kamer.id, guestId],
+  );
+}
+
+/** The consent decision of the audience reader for one guest of the location. */
+async function decide(r: Restaurant, guestId: string, channel: 'email' | 'sms', softOptIn = false) {
+  return withTenantContext(worker, r.scope, async (trx) => {
+    const guest = (await locationGuests(trx, r.scope.organisationId, r.scope.locationId)).find(
+      (g) => g.id === guestId,
+    )!;
+    return classifyRecipient(guest, softOptIn, clock.now(), channel);
+  });
+}
+
+describe('finding 1: an e-mail opt-out on another profile, on the campaign side', () => {
+  it('a new profile with an opted-out address is unsubscribed in the count, the snapshot and the batch (soft opt-in on)', async () => {
+    const r = await restaurant(app, 'codex2-1-campaign');
+    const org = r.scope.organisationId;
+    await owner.query(`INSERT INTO marketing_settings (organisation_id, soft_opt_in) VALUES ($1, true)`, [org]);
+    // Profile A opted out of marketing e-mail in June, and was archived later.
+    await seeded(
+      r,
+      { name: 'Piet Oud', email: 'piet@example.test', archived: true },
+      {
+        kind: 'marketing',
+        granted: false,
+        source: 'unsubscribe',
+        at: '2026-06-01T10:00:00Z',
+      },
+    );
+    // The import creates B with the address and an undated yes: suppressed (consent_opted_out).
+    const job = await imported(r, ['Naam;E-mail;Nieuwsbrief', 'Piet Nieuw;piet@example.test;ja'].join('\n'), [
+      ['Naam', 'guest.name'],
+      ['E-mail', 'guest.email'],
+      ['Nieuwsbrief', 'guest.marketingConsent'],
+    ]);
+    const b = await profileOf(r, 'Piet Nieuw');
+    expect((await owner.query(`SELECT 1 FROM consent_event WHERE guest_id = $1`, [b])).rowCount).toBe(0);
+    const causes = await owner.query<{ causes: string[] }>(
+      `SELECT causes FROM import_record WHERE import_job_id = $1`,
+      [job.id],
+    );
+    expect(causes.rows[0]!.causes).toContain('consent_opted_out');
+    // B came within the last 24 months: soft opt-in would apply to a profile without any event.
+    await visit(r, b, '2026-11-01');
+
+    // The audience count.
+    const counts = await withTenantContext(worker, r.scope, async (trx) =>
+      countAudience(await locationGuests(trx, org, r.scope.locationId), {}, true, clock.now()),
+    );
+    expect(counts).toMatchObject({ matched: 1, reachable: 0, softOptIn: 0, leftOut: { unsubscribed: 1 } });
+
+    // The campaign: the snapshot of a scheduled one, and the check at send of one whose snapshot was taken before.
+    const planned: string[] = [];
+    const planner = {
+      marketing: async (_trx: unknown, _tenant: unknown, input: { marketingRecipientId: string }) => {
+        planned.push(input.marketingRecipientId);
+      },
+    } as unknown as NotificationPlanner;
+    const campaign = async (status: 'scheduled' | 'sending') =>
+      (
+        await owner.query<{ id: string }>(
+          `INSERT INTO marketing_campaign (organisation_id, location_id, name, status, default_language, scheduled_at,
+                                           next_batch_at, started_at)
+           VALUES ($1, $2, 'Winter', $3, 'nl', $4, $4, $5) RETURNING id`,
+          [
+            org,
+            r.scope.locationId,
+            status,
+            '2026-12-20T09:00:00Z',
+            status === 'sending' ? '2026-12-20T09:00:00Z' : null,
+          ],
+        )
+      ).rows[0]!.id;
+    const scheduled = await campaign('scheduled');
+    await sendCampaignBatch(worker, planner, r.scope, scheduled, clock.now(), quiet);
+    const sending = await campaign('sending');
+    await owner.query(
+      `INSERT INTO marketing_recipient (organisation_id, location_id, campaign_id, guest_id, language, basis, status)
+       VALUES ($1, $2, $3, $4, 'nl', 'soft_opt_in', 'pending')`,
+      [org, r.scope.locationId, sending, b],
+    );
+    await sendCampaignBatch(worker, planner, r.scope, sending, clock.now(), quiet);
+    const recipients = await owner.query<{ campaign_id: string; status: string; skip_reason: string | null }>(
+      `SELECT campaign_id, status, skip_reason FROM marketing_recipient WHERE guest_id = $1 ORDER BY campaign_id`,
+      [b],
+    );
+    expect(recipients.rows).toEqual(
+      [scheduled, sending].sort().map((id) => ({ campaign_id: id, status: 'skipped', skip_reason: 'unsubscribed' })),
+    );
+    expect(planned).toEqual([]);
   });
 });

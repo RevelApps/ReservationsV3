@@ -7,7 +7,11 @@ import { withTenantContext } from '../database/tenant-context.ts';
 import type { JobQueue } from '../jobs/queue.ts';
 import type { NotificationPlanner } from '../notifications/intents.ts';
 import {
+  addressNoes,
+  addressOptedOut,
   locationGuests,
+  numberNoes,
+  numberOptedOut,
   locationSmsBudget,
   lockSmsBudget,
   marketingSentSince,
@@ -202,6 +206,8 @@ async function batch(
     .innerJoin('guest as g', (join) =>
       join.onRef('g.id', '=', 'r.guest_id').onRef('g.organisation_id', '=', 'r.organisation_id'),
     )
+    .leftJoin(addressNoes(tenant.organisationId), (join) => join.onRef('address_no.key', '=', 'g.email_key'))
+    .leftJoin(numberNoes(tenant.organisationId), (join) => join.onRef('number_no.key', '=', 'g.phone'))
     .select([
       'r.id',
       'r.guest_id',
@@ -233,6 +239,9 @@ async function batch(
       sql<boolean | null>`(SELECT c.granted FROM consent_event c
         WHERE c.organisation_id = g.organisation_id AND c.guest_id = g.id AND c.kind = 'marketing_sms'
         ORDER BY c.occurred_at DESC, c.id DESC LIMIT 1)`.as('sms_marketing'),
+      // DR-194 (j): an opt-out of the address or number on any profile of the organisation (classifyRecipient).
+      addressOptedOut.as('address_opted_out'),
+      numberOptedOut.as('number_opted_out'),
     ])
     .where('r.location_id', '=', tenant.locationId)
     .where('r.campaign_id', '=', campaignId)
@@ -259,7 +268,7 @@ async function batch(
             // is no consent any more. The audience reads live profiles only; this covers a snapshot taken before.
             recipient.archived_at !== null
             ? 'no_consent'
-            : recipient.granted === false
+            : recipient.granted === false || (isSms ? recipient.number_opted_out : recipient.address_opted_out)
               ? 'unsubscribed'
               : recipient.basis === 'consent' && !marketingYes && !(isSms && recipient.sms_marketing === true)
                 ? 'no_consent'

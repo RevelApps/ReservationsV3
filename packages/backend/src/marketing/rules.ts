@@ -52,6 +52,13 @@ export interface GuestFacts {
    * import writes one: a source's marketing-SMS opt-in); null = none or a no.
    */
   smsMarketingConsent?: { id: string } | null;
+  /**
+   * DR-194 (j): the guest's e-mail address opted out of marketing on any profile of the organisation (archived
+   * and merged too), not before the guest's own latest marketing event (audience.ts, addressOptedOut).
+   */
+  addressOptedOut?: boolean;
+  /** DR-194 (j): the same for the guest's number and marketing SMS (`marketing_sms`, `sms`; numberOptedOut). */
+  numberOptedOut?: boolean;
 }
 
 /** Does the guest match the audience's filter (consent aside)? */
@@ -85,6 +92,9 @@ export type ConsentDecision =
  * a marketing yes recorded by an import does not count (marketingYesCounts),
  * and a marketing-SMS yes (DR-189, an imported opt-in) sends as well; without
  * any event only soft opt-in (on, e-mail only, a visit within 24 months) sends.
+ * An opt-out of the guest's address (e-mail) or number (SMS) on any profile of
+ * the organisation, not older than the guest's own latest event, is an
+ * unsubscribe too (DR-194 (j)).
  */
 export function classifyRecipient(
   guest: GuestFacts,
@@ -97,6 +107,10 @@ export function classifyRecipient(
   if (guest.blocked) return { send: false, reason: 'blocked' };
   if (channel === 'email' ? !guest.email : !isMobileNumber(guest.phone)) return { send: false, reason: 'no_address' };
   if (channel === 'sms' && guest.smsConsent?.granted === false) return { send: false, reason: 'unsubscribed' };
+  // DR-194 (j): an opt-out of the address or number on any profile wins over this profile's older yes and ends
+  // soft opt-in.
+  if (channel === 'email' ? guest.addressOptedOut : guest.numberOptedOut)
+    return { send: false, reason: 'unsubscribed' };
   if (guest.consent?.granted && marketingYesCounts(guest.consent.source, channel)) {
     return { send: true, basis: 'consent', consentEventId: guest.consent.id };
   }

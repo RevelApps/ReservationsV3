@@ -151,6 +151,24 @@ describe('consent decision', () => {
     });
   });
 
+  it('DR-194 (j): an opt-out of the address or number on another profile is an unsubscribe, also of soft opt-in', () => {
+    expect(classifyRecipient(guest({ addressOptedOut: true }), false, NOW)).toEqual({
+      send: false,
+      reason: 'unsubscribed',
+    });
+    expect(classifyRecipient(guest({ consent: null, addressOptedOut: true }), true, NOW)).toEqual({
+      send: false,
+      reason: 'unsubscribed',
+    });
+    // The address's opt-out is no SMS opt-out, and the number's no e-mail one.
+    expect(classifyRecipient(guest({ addressOptedOut: true }), false, NOW, 'sms')).toMatchObject({ send: true });
+    expect(classifyRecipient(guest({ numberOptedOut: true }), false, NOW, 'sms')).toEqual({
+      send: false,
+      reason: 'unsubscribed',
+    });
+    expect(classifyRecipient(guest({ numberOptedOut: true }), false, NOW)).toMatchObject({ send: true });
+  });
+
   it('merged, anonymised, blocked or without an address: never, even with a "yes"', () => {
     expect(classifyRecipient(guest({ mergedIntoId: 'g-2' }), true, NOW)).toEqual({ send: false, reason: 'merged' });
     expect(classifyRecipient(guest({ anonymisedAt: ago(1) }), true, NOW)).toEqual({
