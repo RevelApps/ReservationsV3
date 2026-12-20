@@ -115,9 +115,12 @@ export const WidgetDesign = z.strictObject({
   /**
    * ZC item 10: a free welcome text at the top of the booking page, per
    * language; plain text (line breaks kept, no HTML). Empty or missing in the
-   * guest's language shows nothing.
+   * guest's language shows nothing. Optional and without a default: a design
+   * without welcome text is stored without the key (see storableWidgetDesign),
+   * so the release before item 10, whose strict schema refuses unknown keys,
+   * still reads it.
    */
-  welcome: z.partialRecord(Locale, z.string().trim().max(WIDGET_WELCOME_MAX)).default({}),
+  welcome: z.partialRecord(Locale, z.string().trim().max(WIDGET_WELCOME_MAX)).optional(),
   placement: WidgetPlacement,
   /** FEAT-024 (DR-161 ao): the floating button's corner (prototype `zweef.kant`). */
   floatingCorner: z.enum(['right', 'left']).default('right'),
@@ -167,6 +170,32 @@ export const WidgetDesign = z.strictObject({
 });
 export type WidgetDesign = z.infer<typeof WidgetDesign>;
 export type WidgetEmailDesign = WidgetDesign['email'];
+
+/**
+ * ZC item 10 (Codex finding 1): the design as it is stored — welcome entries
+ * that are empty are left out, and the welcome key itself when no text is
+ * left, so a design without welcome text stays readable by the previous
+ * release during a rolling deploy or a rollback.
+ */
+export function storableWidgetDesign(design: WidgetDesign): WidgetDesign {
+  const { welcome, ...rest } = design;
+  const kept = Object.fromEntries(
+    Object.entries(welcome ?? {}).filter(([, value]) => typeof value === 'string' && value.trim() !== ''),
+  ) as NonNullable<WidgetDesign['welcome']>;
+  return Object.keys(kept).length > 0 ? { ...rest, welcome: kept } : rest;
+}
+
+/**
+ * The reader for stored designs: the same rules as WidgetDesign, but a
+ * top-level field this release does not know is dropped instead of making the
+ * whole design unreadable (which would fall back to the starting design).
+ * Requests stay strict (SaveWidgetDraftRequest).
+ */
+const StoredWidgetDesign = z.object(WidgetDesign.shape);
+export function parseStoredWidgetDesign(value: unknown): WidgetDesign | null {
+  const parsed = StoredWidgetDesign.safeParse(value);
+  return parsed.success ? storableWidgetDesign(parsed.data) : null;
+}
 
 /**
  * The promotion card as a guest in `locale` sees it, or null: it shows only
@@ -238,7 +267,6 @@ export function defaultWidgetDesign(look: {
     corners: Math.min(24, Math.max(0, Math.round(look.corners))),
     font: look.headings === 'serif' ? 'classic_serif' : 'sans',
     texts: {},
-    welcome: {},
     placement: 'floating',
     floatingCorner: 'right',
     identity: { name: null, sub: null },

@@ -4,7 +4,8 @@ import {
   emailPromotion,
   type NotificationLocale,
   type NotificationTemplateKey,
-  WidgetDesign,
+  parseStoredWidgetDesign,
+  type WidgetDesign,
   type WidgetFont,
 } from '@guestit/contracts';
 import { sql, type Transaction } from 'kysely';
@@ -119,9 +120,9 @@ export async function publishedEmailDesign(
     .select(['l.public_slug', 'w.design'])
     .where('l.id', '=', locationId)
     .executeTakeFirstOrThrow();
-  const parsed = row.design ? WidgetDesign.safeParse(row.design) : null;
-  if (!parsed?.success) return { design: null, slug: row.public_slug };
-  const design = parsed.data;
+  // ZC item 10 (Codex finding 1): the tolerant reader, as the api's.
+  const design = row.design ? parseStoredWidgetDesign(row.design) : null;
+  if (!design) return { design: null, slug: row.public_slug };
   const ids = designAssetIds(design);
   const clean = new Set(
     ids.length === 0

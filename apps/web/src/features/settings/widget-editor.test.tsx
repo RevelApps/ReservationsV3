@@ -308,6 +308,43 @@ describe('the widget editor (FEAT-021)', () => {
     );
   });
 
+  it('a welcome text keeps its language apart, and a cleared one is not saved at all (ZC item 10, Codex 3)', async () => {
+    const api = setup();
+    renderApp(`/l/${LOC_A}/settings/wed`);
+    await screen.findByText('Standaardontwerp · nog nooit gepubliceerd');
+    fireEvent.click(screen.getByRole('tab', { name: 'Teksten' }));
+    const field = () => screen.getByLabelText<HTMLTextAreaElement>('Welkomsttekst bovenaan de reserveerpagina');
+    const languages = () => within(field().closest<HTMLElement>('.card')!).getByRole('group', { name: 'Taal' });
+    const lastSaved = () =>
+      api.calls.filter((c) => c.key === `PUT ${BASE}/widget-design/draft`).at(-1)?.body as
+        | { design: WidgetDesign }
+        | undefined;
+    fireEvent.change(await screen.findByLabelText('Welkomsttekst bovenaan de reserveerpagina'), {
+      target: { value: 'Welkom!' },
+    });
+    fireEvent.click(within(languages()).getByRole('button', { name: 'English' }));
+    expect(field()).toHaveValue('');
+    fireEvent.change(field(), { target: { value: 'Welcome!' } });
+    await waitFor(() => expect(lastSaved()?.design.welcome).toEqual({ nl: 'Welkom!', en: 'Welcome!' }), {
+      timeout: 2000,
+    });
+    fireEvent.click(within(languages()).getByRole('button', { name: 'Nederlands' }));
+    expect(field()).toHaveValue('Welkom!');
+
+    // Clearing one language drops it; clearing the last drops the welcome text from the design.
+    fireEvent.change(field(), { target: { value: '' } });
+    await waitFor(() => expect(lastSaved()?.design.welcome).toEqual({ en: 'Welcome!' }), { timeout: 2000 });
+    fireEvent.click(within(languages()).getByRole('button', { name: 'English' }));
+    fireEvent.change(field(), { target: { value: '' } });
+    await waitFor(
+      () => {
+        expect(lastSaved()?.design.welcome).toBeUndefined();
+        expect(JSON.stringify(lastSaved()?.design)).not.toContain('welcome');
+      },
+      { timeout: 2000 },
+    );
+  });
+
   it('a save refused as stale says so and offers to reload', async () => {
     setup({ [`PUT ${BASE}/widget-design/draft`]: () => error(409, 'STALE_VERSION') });
     renderApp(`/l/${LOC_A}/settings/wed`);

@@ -202,6 +202,49 @@ describe('the widget design (FEAT-021)', () => {
     expect(theirs.everPublished).toBe(false);
   });
 
+  it('stores no welcome key unless there is text, so the previous release still reads it (ZC item 10, Codex 1)', async () => {
+    const stored = async (status: 'draft' | 'published') => {
+      const { rows } = await owner.query<{ design: Record<string, unknown> }>(
+        'SELECT design FROM widget_design WHERE location_id = $1 AND status = $2',
+        [other.scope.locationId, status],
+      );
+      return rows[0]!.design;
+    };
+    const saveOther = (version: number, design: WidgetDesign) =>
+      other.admin.send('put', other.path('/widget-design/draft'), { version, design }, { headers: idempotency() });
+    // Publish a design that was never saved: neither row gets a welcome key.
+    const first = await load(other);
+    const published = state(
+      await other.admin.send(
+        'post',
+        other.path('/widget-design/publish'),
+        { version: first.version },
+        { headers: idempotency() },
+      ),
+    );
+    expect('welcome' in (await stored('published'))).toBe(false);
+    expect('welcome' in (await stored('draft'))).toBe(false);
+
+    // Written, the text is kept; an empty language is left out.
+    const written = state(await saveOther(published.version, { ...published.draft, welcome: { nl: 'Welkom', en: ' ' } }));
+    expect(written.draft.welcome).toEqual({ nl: 'Welkom' });
+    expect((await stored('draft')).welcome).toEqual({ nl: 'Welkom' });
+
+    // Cleared again, the key is gone and the draft equals the published design.
+    const cleared = state(await saveOther(written.version, { ...written.draft, welcome: { nl: '' } }));
+    expect('welcome' in cleared.draft).toBe(false);
+    expect('welcome' in (await stored('draft'))).toBe(false);
+    expect(cleared.changed).toBe(false);
+
+    // A stored design with a top-level field this release does not know still reads (no fall back to the start).
+    await owner.query(
+      `UPDATE widget_design SET design = design || '{"later": true, "layout": "banner"}'::jsonb
+        WHERE location_id = $1 AND status = 'draft'`,
+      [other.scope.locationId],
+    );
+    expect((await load(other)).draft.layout).toBe('banner');
+  });
+
   it('needs an Idempotency-Key on every change', async () => {
     const { draft, version } = await load();
     expect((await r.admin.send('put', r.path('/widget-design/draft'), { version, design: draft })).status).toBe(400);
