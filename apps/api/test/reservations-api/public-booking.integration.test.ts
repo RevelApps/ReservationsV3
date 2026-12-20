@@ -580,91 +580,97 @@ describe('an expired hold (acceptance 5)', () => {
 // whose page still showed the free cancellation is asked again instead of being marked late. Last in the
 // file: the clock moves to 2 October.
 // Several staff and guest calls per test: 30 s, not the default 5 s, on a loaded machine.
-describe('late cancellation: decided under the lock, and only when confirmed as late (ZC item 1)', { timeout: 30_000 }, () => {
-  const cancel = (token: string, body: object) => publicClient().post(`/manage/${token}/cancel`, body);
-  const made = async (email: string, phone: string) =>
-    PublicReservationResult.parse(
-      (await reserve(publicClient(), { date: '2026-10-02', time: '20:00', partySize: 2, email, phone })).body,
-    ).reservation;
-  const counter = async (guestId: string) => {
-    const row = await owner.query<{ n: number }>(
-      'SELECT late_cancellations AS n FROM guest_location_data WHERE guest_id = $1 AND location_id = $2',
-      [guestId, r.scope.locationId],
-    );
-    return row.rows[0]?.n ?? 0;
-  };
-  // One hour before the 20:00 arrival (18:00 UTC): the 24-hour deadline has passed. Each test sets it
-  // itself, so it does not depend on the order or on running alone (ZC item 1, Codex). The clock moves
-  // at most 6 days at a time with a staff call in between: the staff session expires after 7 idle days.
-  const pastDeadline = async () => {
-    const target = new Date('2026-10-02T17:00:00.000Z').getTime();
-    while (clock.now().getTime() < target) {
-      clock.advance(Math.min(target - clock.now().getTime(), 6 * 86_400_000));
-      expect((await r.admin.send('get', r.path('/settings'))).status).toBe(200);
-    }
-  };
-  let moved: Awaited<ReturnType<typeof made>>;
-  let unconfirmed: Awaited<ReturnType<typeof made>>;
-  beforeAll(async () => {
-    // Booked while the deadline is still ahead.
-    moved = await made('verzet@test.nl', '+31 6 2000 0003');
-    unconfirmed = await made('niet-bevestigd@test.nl', '+31 6 2000 0004');
-  });
+describe(
+  'late cancellation: decided under the lock, and only when confirmed as late (ZC item 1)',
+  { timeout: 30_000 },
+  () => {
+    const cancel = (token: string, body: object) => publicClient().post(`/manage/${token}/cancel`, body);
+    const made = async (email: string, phone: string) =>
+      PublicReservationResult.parse(
+        (await reserve(publicClient(), { date: '2026-10-02', time: '20:00', partySize: 2, email, phone })).body,
+      ).reservation;
+    const counter = async (guestId: string) => {
+      const row = await owner.query<{ n: number }>(
+        'SELECT late_cancellations AS n FROM guest_location_data WHERE guest_id = $1 AND location_id = $2',
+        [guestId, r.scope.locationId],
+      );
+      return row.rows[0]?.n ?? 0;
+    };
+    // One hour before the 20:00 arrival (18:00 UTC): the 24-hour deadline has passed. Each test sets it
+    // itself, so it does not depend on the order or on running alone (ZC item 1, Codex). The clock moves
+    // at most 6 days at a time with a staff call in between: the staff session expires after 7 idle days.
+    const pastDeadline = async () => {
+      const target = new Date('2026-10-02T17:00:00.000Z').getTime();
+      while (clock.now().getTime() < target) {
+        clock.advance(Math.min(target - clock.now().getTime(), 6 * 86_400_000));
+        expect((await r.admin.send('get', r.path('/settings'))).status).toBe(200);
+      }
+    };
+    let moved: Awaited<ReturnType<typeof made>>;
+    let unconfirmed: Awaited<ReturnType<typeof made>>;
+    beforeAll(async () => {
+      // Booked while the deadline is still ahead.
+      moved = await made('verzet@test.nl', '+31 6 2000 0003');
+      unconfirmed = await made('niet-bevestigd@test.nl', '+31 6 2000 0004');
+    });
 
-  it('a reschedule between the check and the cancellation counts: no late mark for a booking moved out of the deadline', async () => {
-    const booked = moved;
-    const guestId = (await staffGet(booked.id)).guestId!;
-    expect(guestId).not.toBeNull();
-    await pastDeadline();
-    await allowLate(true);
-    try {
-      expect(ManageView.parse((await publicClient().get(`/manage/${tokenOf(booked.manageUrl)}`)).body)).toMatchObject({
-        lateCancel: true,
-      });
-      // Staff move the booking two days later right after the guest's request was checked: the
-      // deadline is then two days away, so the cancellation is free.
-      const original = r.reservations.cancel.bind(r.reservations);
-      const spy = vi.spyOn(r.reservations, 'cancel').mockImplementationOnce(async (...args) => {
-        await owner.query(
-          `UPDATE reservation SET start_at = start_at + interval '2 days', business_date = business_date + 2
-            WHERE id = $1`,
-          [booked.id],
-        );
-        return original(...args);
-      });
+    it('a reschedule between the check and the cancellation counts: no late mark for a booking moved out of the deadline', async () => {
+      const booked = moved;
+      const guestId = (await staffGet(booked.id)).guestId!;
+      expect(guestId).not.toBeNull();
+      await pastDeadline();
+      await allowLate(true);
       try {
+        expect(ManageView.parse((await publicClient().get(`/manage/${tokenOf(booked.manageUrl)}`)).body)).toMatchObject(
+          {
+            lateCancel: true,
+          },
+        );
+        // Staff move the booking two days later right after the guest's request was checked: the
+        // deadline is then two days away, so the cancellation is free.
+        const original = r.reservations.cancel.bind(r.reservations);
+        const spy = vi.spyOn(r.reservations, 'cancel').mockImplementationOnce(async (...args) => {
+          await owner.query(
+            `UPDATE reservation SET start_at = start_at + interval '2 days', business_date = business_date + 2
+            WHERE id = $1`,
+            [booked.id],
+          );
+          return original(...args);
+        });
+        try {
+          const res = await cancel(tokenOf(booked.manageUrl), { acceptLate: true });
+          expect(res.status, JSON.stringify(res.body)).toBe(200);
+        } finally {
+          spy.mockRestore();
+        }
+        expect(await staffGet(booked.id)).toMatchObject({ bookingStatus: 'cancelled', cancelledLate: false });
+        expect(await counter(guestId)).toBe(0);
+      } finally {
+        await allowLate(false);
+      }
+    });
+
+    it('a late cancellation without the guest confirming it as late is refused and changes nothing', async () => {
+      const booked = unconfirmed;
+      const guestId = (await staffGet(booked.id)).guestId!;
+      expect(guestId).not.toBeNull();
+      await pastDeadline();
+      await allowLate(true);
+      try {
+        // The page was opened before the deadline and shows the free cancellation; the deadline has passed since.
+        const refused = await cancel(tokenOf(booked.manageUrl), {});
+        expect(refused.status, JSON.stringify(refused.body)).toBe(409);
+        expect(err(refused).code).toBe('LATE_CANCEL_NOT_CONFIRMED');
+        expect(await staffGet(booked.id)).toMatchObject({ bookingStatus: 'confirmed', cancelledLate: false });
+        expect(await counter(guestId)).toBe(0);
+        // The fresh page shows the warning; confirmed as late, it is cancelled and marked late.
         const res = await cancel(tokenOf(booked.manageUrl), { acceptLate: true });
         expect(res.status, JSON.stringify(res.body)).toBe(200);
+        expect(await staffGet(booked.id)).toMatchObject({ bookingStatus: 'cancelled', cancelledLate: true });
+        expect(await counter(guestId)).toBe(1);
       } finally {
-        spy.mockRestore();
+        await allowLate(false);
       }
-      expect(await staffGet(booked.id)).toMatchObject({ bookingStatus: 'cancelled', cancelledLate: false });
-      expect(await counter(guestId)).toBe(0);
-    } finally {
-      await allowLate(false);
-    }
-  });
-
-  it('a late cancellation without the guest confirming it as late is refused and changes nothing', async () => {
-    const booked = unconfirmed;
-    const guestId = (await staffGet(booked.id)).guestId!;
-    expect(guestId).not.toBeNull();
-    await pastDeadline();
-    await allowLate(true);
-    try {
-      // The page was opened before the deadline and shows the free cancellation; the deadline has passed since.
-      const refused = await cancel(tokenOf(booked.manageUrl), {});
-      expect(refused.status, JSON.stringify(refused.body)).toBe(409);
-      expect(err(refused).code).toBe('LATE_CANCEL_NOT_CONFIRMED');
-      expect(await staffGet(booked.id)).toMatchObject({ bookingStatus: 'confirmed', cancelledLate: false });
-      expect(await counter(guestId)).toBe(0);
-      // The fresh page shows the warning; confirmed as late, it is cancelled and marked late.
-      const res = await cancel(tokenOf(booked.manageUrl), { acceptLate: true });
-      expect(res.status, JSON.stringify(res.body)).toBe(200);
-      expect(await staffGet(booked.id)).toMatchObject({ bookingStatus: 'cancelled', cancelledLate: true });
-      expect(await counter(guestId)).toBe(1);
-    } finally {
-      await allowLate(false);
-    }
-  });
-});
+    });
+  },
+);
