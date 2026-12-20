@@ -150,6 +150,12 @@ export interface RowValues {
   reviewSmsConsentAt?: string | null;
   /** DR-194: allergies (health data): EU allergen keys and free text (notes and tags outside the 14). */
   allergens?: Allergen[];
+  /**
+   * DR-194 (Codex review, point 2): the row had allergy or dietary values that
+   * were left out when the file was read, as the dry run has no dietary
+   * permission. Only this flag is kept, never the values.
+   */
+  dietarySkipped?: boolean;
   allergyText?: string | null;
   externalId: string | null;
   guestRef: string | null;
@@ -500,6 +506,14 @@ export function parseRows(
       const text = [allergyNotes, allergyOther.join(', ')].filter(Boolean).join('\n');
       if (text.length <= ALLERGY_TEXT_MAX) values.allergyText = text;
       else issues.push({ field: 'guest.allergyText', code: 'too_long' });
+    }
+    // DR-194 (Codex review, point 2): without the dietary permission, allergy and dietary values are health data the
+    // import may not keep: they are left out here, so they are stored nowhere (not in the normalised row either).
+    if (!dietaryImported && (values.dietary || values.allergens?.length || values.allergyText)) {
+      values.dietary = null;
+      values.allergens = [];
+      values.allergyText = null;
+      values.dietarySkipped = true;
     }
     // DR-189 (part 2): the address columns form the invoice details, whole or not at all.
     if (Object.keys(address).length > 0) {

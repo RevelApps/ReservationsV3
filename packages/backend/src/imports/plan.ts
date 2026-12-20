@@ -237,7 +237,9 @@ export function planRow(input: PlanInput, options: PlanOptions): RowPlan {
       }
     }
     // DR-194: allergies too wait for the dry run's dietary permission (health data); without it they are skipped.
-    if ((values.dietary || hasAllergy(values)) && !options.dietary) causes.push('dietary_skipped');
+    if ((values.dietary || hasAllergy(values) || values.dietarySkipped) && !options.dietary) {
+      causes.push('dietary_skipped');
+    }
     causes.push(...consentCauses(guestAction, values, facts));
   }
 
