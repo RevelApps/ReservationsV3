@@ -149,11 +149,12 @@ export function DetailsForm({
     if (!v.name.trim()) found.name = t('pub.details.required');
     if (!v.email.trim()) found.email = t('pub.details.required');
     else if (!EMAIL.test(v.email.trim())) found.email = t('pub.details.invalidEmail');
+    // ZC item 11: only a field the form shows is checked; one the (reloaded) settings hide is neither checked nor sent.
     const phone = v.phone.trim();
     if (askPhone && !phone) found.phone = t('pub.details.required');
-    else if (phone && (phone.length < 6 || phone.length > 32)) found.phone = t('pub.details.invalidPhone');
-    if (occasionRequired && !v.occasion.trim()) found.occasion = t('pub.details.required');
-    if (noteRequired && !v.note.trim()) found.note = t('pub.details.required');
+    else if (askPhone && (phone.length < 6 || phone.length > 32)) found.phone = t('pub.details.invalidPhone');
+    if (askOccasion && occasionRequired && !v.occasion.trim()) found.occasion = t('pub.details.required');
+    if (askNote && noteRequired && !v.note.trim()) found.note = t('pub.details.required');
     return found;
   };
 

@@ -634,6 +634,45 @@ describe('the booking page', () => {
     expect(last.guest).not.toHaveProperty('phone');
   });
 
+  // ZC item 11, round 3 (Codex finding 1): a field the reloaded settings hide is not checked any more, so a phone
+  // number the guest left half-typed can never block the booking once the phone is no longer asked.
+  it('ZC11R3: a field the reloaded settings hide is no longer checked', async () => {
+    let phase = 0;
+    let release: () => void = () => undefined;
+    const settings = (askPhone: boolean, note: boolean) =>
+      ok(publicLocation({ widget: { ...publicLocation().widget, askPhone, askNote: note, requireNote: note } }));
+    const calls = api({
+      [`GET ${BOOK}`]: () =>
+        phase === 0
+          ? settings(true, false)
+          : new Promise((resolve) => {
+              release = () => resolve(settings(false, true));
+            }),
+      [RESERVE]: () => {
+        if (phase === 0) {
+          phase = 1;
+          return error(422, 'VALIDATION_FAILED', [{ field: 'note', code: 'required' }]);
+        }
+        return { status: 201, body: booked('19:00', 2) };
+      },
+    });
+    renderPublic(`/book/${SLUG}`);
+    await toDetails();
+    fillGuest();
+    fireEvent.change(screen.getByLabelText('Mobiel nummer'), { target: { value: '+31 6 1234 5678' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Reserveren' }));
+    const note = await screen.findByLabelText('Opmerking voor het restaurant');
+    await waitFor(() => expect(calls.count(`GET ${BOOK}`)).toBe(2));
+    // While the settings reload, the guest starts changing the phone number.
+    fireEvent.change(screen.getByLabelText('Mobiel nummer'), { target: { value: '06' } });
+    release();
+    await waitFor(() => expect(screen.queryByLabelText('Mobiel nummer')).toBeNull());
+    fireEvent.change(note, { target: { value: 'Bij het raam' } });
+    fireEvent.click(await cta('Reserveren'));
+    expect(await screen.findByRole('heading', { name: 'Je tafel staat klaar.', level: 1 })).toBeVisible();
+    expect(calls.calls.filter((c) => c.key === RESERVE)[1]!.body).not.toHaveProperty('guest.phone');
+  });
+
   it('FEAT-021 item 7: after the first attempt each field is checked again as the guest types', async () => {
     api();
     renderPublic(`/book/${SLUG}`);
