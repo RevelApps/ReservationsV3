@@ -187,6 +187,37 @@ describe('putting a guest on the list (acc §19)', () => {
   });
 });
 
+describe('the waitlist maximum (ZC item 7)', () => {
+  it('an offered entry still counts; editing an entry at the limit is allowed; lowering the limit removes nobody', async () => {
+    const day = nextDay();
+    await settings({ maxParties: 2 });
+    try {
+      const first = await add({ name: 'Eerste' });
+      const offered = await send('post', `/waitlist/${first.id}/offer`, { version: 1 });
+      expect(offered.status, JSON.stringify(offered.body)).toBe(200);
+      expect(WaitlistEntry.parse(offered.body).status).toBe('offered');
+      const second = await add({ name: 'Tweede' });
+      const full = await send('post', '/waitlist', { name: 'Derde', partySize: 2 });
+      expect(full.status, JSON.stringify(full.body)).toBe(409);
+      expect(errorOf(full).code).toBe('WAITLIST_FULL');
+      // Editing never counts.
+      const edited = await send('patch', `/waitlist/${second.id}`, { version: 1, patch: { partySize: 4 } });
+      expect(edited.status, JSON.stringify(edited.body)).toBe(200);
+      // A lower limit removes nobody; it only refuses the next add.
+      await settings({ maxParties: 1 });
+      const list = WaitlistList.parse((await send('get', `/waitlist?businessDate=${day}`)).body);
+      expect(list.items.map((entry) => entry.id).sort()).toEqual([first.id, second.id].sort());
+      const still = await send('post', '/waitlist', { name: 'Derde', partySize: 2 });
+      expect(errorOf(still).code).toBe('WAITLIST_FULL');
+      // No limit: the add goes through.
+      await settings({ maxParties: null });
+      expect(await add({ name: 'Derde' })).toMatchObject({ businessDate: day, status: 'waiting' });
+    } finally {
+      await settings({});
+    }
+  });
+});
+
 describe('offering a table (acc §20)', () => {
   it('needs a phone; the server offers the smallest free table now, with the answer deadline', async () => {
     nextDay();
