@@ -108,8 +108,8 @@ async function withCauses(): Promise<string> {
     [r.scope.organisationId],
   );
   await owner.query(
-    `INSERT INTO consent_event (organisation_id, guest_id, kind, granted, source, occurred_at)
-     VALUES ($1, $2, 'marketing', false, 'unsubscribe', '2026-06-01T10:00:00Z')`,
+    `INSERT INTO consent_event (organisation_id, guest_id, kind, granted, source, occurred_at, email_key, phone_key)
+     VALUES ($1, $2, 'marketing', false, 'unsubscribe', '2026-06-01T10:00:00Z', (SELECT consent_email_key(email_key) FROM guest WHERE id = $2), (SELECT consent_phone_key(phone) FROM guest WHERE id = $2))`,
     [r.scope.organisationId, rows[0]!.id],
   );
   const file = [
@@ -143,16 +143,16 @@ describe('DR-187 migrations: the rollback withdrawal and the consent causes', ()
     for (const cause of CAUSES) expect(causes).toContain(cause);
     await expect(
       owner.query(
-        `INSERT INTO consent_event (organisation_id, guest_id, kind, granted, source, occurred_at)
-         VALUES ($1, $2, 'marketing', false, 'rollback', now())`,
+        `INSERT INTO consent_event (organisation_id, guest_id, kind, granted, source, occurred_at, email_key, phone_key)
+         VALUES ($1, $2, 'marketing', false, 'rollback', now(), (SELECT consent_email_key(email_key) FROM guest WHERE id = $2), (SELECT consent_phone_key(phone) FROM guest WHERE id = $2))`,
         [r.scope.organisationId, anna],
       ),
     ).rejects.toThrow(/consent_event_source_check/);
     // Only an import's event or its rollback's withdrawal names an import job.
     await expect(
       owner.query(
-        `INSERT INTO consent_event (organisation_id, guest_id, kind, granted, source, occurred_at, import_job_id)
-         VALUES ($1, $2, 'marketing', true, 'staff', now(), $3)`,
+        `INSERT INTO consent_event (organisation_id, guest_id, kind, granted, source, occurred_at, import_job_id, email_key, phone_key)
+         VALUES ($1, $2, 'marketing', true, 'staff', now(), $3, (SELECT consent_email_key(email_key) FROM guest WHERE id = $2), (SELECT consent_phone_key(phone) FROM guest WHERE id = $2))`,
         [r.scope.organisationId, anna, r.scope.organisationId],
       ),
     ).rejects.toThrow(/consent_event_import_job_check/);
@@ -161,9 +161,9 @@ describe('DR-187 migrations: the rollback withdrawal and the consent causes', ()
   it('step down with data in place, then apply again', async () => {
     const jobId = await withCauses();
     await owner.query(
-      `INSERT INTO consent_event (organisation_id, guest_id, kind, granted, source, occurred_at, import_job_id)
-       VALUES ($1, $2, 'marketing', true, 'import', '2026-01-01T10:00:00Z', $3),
-              ($1, $2, 'marketing', false, 'import_rollback', '2026-02-01T10:00:00Z', $3)`,
+      `INSERT INTO consent_event (organisation_id, guest_id, kind, granted, source, occurred_at, import_job_id, email_key, phone_key)
+       VALUES ($1, $2, 'marketing', true, 'import', '2026-01-01T10:00:00Z', $3, (SELECT consent_email_key(email_key) FROM guest WHERE id = $2), (SELECT consent_phone_key(phone) FROM guest WHERE id = $2)),
+              ($1, $2, 'marketing', false, 'import_rollback', '2026-02-01T10:00:00Z', $3, (SELECT consent_email_key(email_key) FROM guest WHERE id = $2), (SELECT consent_phone_key(phone) FROM guest WHERE id = $2))`,
       [r.scope.organisationId, anna, jobId],
     );
     expect(await storedCauses(jobId)).toEqual([

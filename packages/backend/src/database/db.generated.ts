@@ -1299,6 +1299,10 @@ export interface MarketingSettings {
 }
 
 export interface MarketingUnsubscribeToken {
+  /**
+   * DR-194 (j): the key (consent_email_key or consent_phone_key) of the address or number the message went to; NULL for a token minted before 20270108100000.
+   */
+  contact_key: string | null;
   created_at: Generated<Timestamp>;
   location_id: string;
   organisation_id: string;

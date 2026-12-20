@@ -95,8 +95,8 @@ async function seeded(
   );
   if (event) {
     await owner.query(
-      `INSERT INTO consent_event (organisation_id, guest_id, kind, granted, source, occurred_at)
-       VALUES ($1, $2, $3, $4, $5, $6)`,
+      `INSERT INTO consent_event (organisation_id, guest_id, kind, granted, source, occurred_at, email_key, phone_key)
+       VALUES ($1, $2, $3, $4, $5, $6, (SELECT consent_email_key(email_key) FROM guest WHERE id = $2), (SELECT consent_phone_key(phone) FROM guest WHERE id = $2))`,
       [r.scope.organisationId, rows[0]!.id, event.kind, event.granted, event.source, event.at],
     );
   }
@@ -208,8 +208,8 @@ describe('finding 3: a re-import after a rollback', () => {
       await rolledBack(r, first.id);
       // The guest unsubscribes through the link of an earlier e-mail (the archived profile): after the rollback.
       await owner.query(
-        `INSERT INTO consent_event (organisation_id, guest_id, kind, granted, source, occurred_at)
-         SELECT organisation_id, id, 'marketing', false, 'unsubscribe', $2 FROM guest
+        `INSERT INTO consent_event (organisation_id, guest_id, kind, granted, source, occurred_at, email_key, phone_key)
+         SELECT organisation_id, id, 'marketing', false, 'unsubscribe', $2, consent_email_key(email_key), consent_phone_key(phone) FROM guest
           WHERE organisation_id = $1 AND name = 'Mila Nieuw'`,
         [r.scope.organisationId, clock.now()],
       );

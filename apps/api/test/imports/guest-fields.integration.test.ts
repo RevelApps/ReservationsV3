@@ -107,8 +107,8 @@ async function withAnna(): Promise<{ r: Restaurant; anna: string }> {
   );
   const anna = rows[0]!.id;
   await owner.query(
-    `INSERT INTO consent_event (organisation_id, guest_id, kind, granted, source, occurred_at)
-     VALUES ($1, $2, 'sms', false, 'guest', '2025-05-01T10:00:00Z')`,
+    `INSERT INTO consent_event (organisation_id, guest_id, kind, granted, source, occurred_at, email_key, phone_key)
+     VALUES ($1, $2, 'sms', false, 'guest', '2025-05-01T10:00:00Z', (SELECT consent_email_key(email_key) FROM guest WHERE id = $2), (SELECT consent_phone_key(phone) FROM guest WHERE id = $2))`,
     [r.scope.organisationId, anna],
   );
   await owner.query(

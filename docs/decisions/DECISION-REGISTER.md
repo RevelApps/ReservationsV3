@@ -666,6 +666,20 @@ the person's decision (the lead, 2026-12-20).**
    A stays in force for A after the guest says yes to service SMS on number B.
    A no of the profile counts whatever contact it was given for. The weighing
    of item 8 counts only the profile's own yes for the current contact.
+14. *Every writer records the contact it acted on* (Codex review of
+   `9ce42f96`, points 2 and 3; the lead, 2026-12-20). The trigger fills no key;
+   it refuses a yes without the key of its channel (`marketing`: an address or
+   a number; `marketing_sms`, `sms`, `review_sms`: a number; `review_email`: an
+   address), so no writer can forget it. A booking records the keys of what the
+   booking itself carried (no phone given: no `phone_key`, so no SMS yes); an
+   unsubscribe records the key of the address or number the message was
+   delivered to (kept on the recipient row), also after the profile's contact
+   changed, and is recorded even when the profile's latest event is a
+   withdrawal that binds only the profile (`contact_changed`); staff and
+   imports record the profile's contact at that moment (staff get
+   `no_contact` for a yes the profile has no contact for; an import records
+   no yes then); a STOP the number it came from; `contact_changed` the old
+   contact. A no without a key still binds its own profile.
 15. *`eventFact` is a tagged SQL expression* (Codex review of `9ce42f96`,
    point 5): no `sql.raw`, as `sql-static.test.ts` requires.
 16. *Only anonymisation clears a key, and only a yes's* (Codex review of

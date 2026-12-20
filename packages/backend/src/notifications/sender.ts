@@ -568,6 +568,8 @@ export class NotificationSender {
         location_id: tenant.locationId,
         recipient_id: r.id,
         created_at: now,
+        // DR-194 (j), Codex review of 9ce42f96, point 3: the address this message goes to; its unsubscribe binds it.
+        contact_key: sql<string>`consent_email_key(${to})`,
       })
       .execute();
     const settings = await marketingSettings(trx, tenant.organisationId);
@@ -666,6 +668,8 @@ export class NotificationSender {
         location_id: tenant.locationId,
         recipient_id: r.id,
         created_at: now,
+        // DR-194 (j), Codex review of 9ce42f96, point 3: the number this message goes to; its opt-out binds it.
+        contact_key: sql<string>`consent_phone_key(${to})`,
       })
       .execute();
     const rendered = renderCampaignSms({

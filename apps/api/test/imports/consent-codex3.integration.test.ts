@@ -18,6 +18,8 @@ import { sql } from 'kysely';
 import { Client } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { restaurant, type Restaurant } from '../capacity/capacity-setup';
+import { GuestLinker } from '../../src/modules/guests/guest-linker';
+import { MarketingPublicService } from '../../src/modules/marketing/marketing-public.service';
 import { content } from '../marketing/marketing-setup';
 import { idempotency } from '../support/authz';
 import { FakeClock, startTestApp } from '../support/test-app';
@@ -78,10 +80,12 @@ async function guest(
   return id;
 }
 
+/** A consent event for the profile's contact at that moment (every writer records its contact; A). */
 async function consent(r: Restaurant, guestId: string, event: Event) {
   await owner.query(
-    `INSERT INTO consent_event (organisation_id, guest_id, kind, granted, source, occurred_at)
-     VALUES ($1, $2, $3, $4, $5, $6)`,
+    `INSERT INTO consent_event (organisation_id, guest_id, kind, granted, source, occurred_at, email_key, phone_key)
+     SELECT $1, g.id, $3, $4, $5, $6, consent_email_key(g.email_key), consent_phone_key(g.phone)
+       FROM guest g WHERE g.id = $2`,
     [r.scope.organisationId, guestId, event.kind, event.granted, event.source, event.at],
   );
 }
@@ -178,10 +182,12 @@ describe('point 1: an opt-out stays with the contact it was given for', () => {
 });
 
 const mails: string[] = [];
+const mailTexts: string[] = [];
 const mail: MailTransport = {
   provider: 'test',
   send: (message) => {
     mails.push(message.to);
+    mailTexts.push(message.text);
     return Promise.resolve();
   },
 };
@@ -464,6 +470,84 @@ describe('round 5, B: a yes for another number never lifts a STOP', () => {
     await owner.query(`UPDATE guest SET phone = '+31612345003' WHERE id = $1`, [wim]);
     await consent(r, wim, yes('marketing_sms', '2026-05-01T10:00:00Z'));
     expect(await decide(r, wim, 'sms')).toEqual({ send: false, reason: 'unsubscribed' });
+  });
+});
+
+// The Codex review of 9ce42f96, points 2 and 3 (the lead, 2026-12-20, A): the trigger fills no key; every writer
+// records the contact it acted on, and a yes without the key of its channel is refused.
+describe('round 5, A: every writer records the contact it acted on', () => {
+  const book = (r: Restaurant, contact: { email?: string; phone?: string }) =>
+    withTenantContext(worker, r.scope, (trx) =>
+      app
+        .get(GuestLinker)
+        .link(
+          trx,
+          r.scope.organisationId,
+          { name: 'Gast', ...contact, marketingConsent: true },
+          { language: 'nl', actor: { actorType: 'guest', actorId: null }, now: clock.now(), consentSource: 'booking' },
+        ),
+    );
+
+  it('a booking without a phone number gives no SMS yes for the number on the profile', async () => {
+    const r = await restaurant(app, 'codex5-a-nophone');
+    const ria = await guest(r, { name: 'Ria', email: 'ria@example.test', phone: '+31612345002' });
+    expect((await book(r, { email: 'ria@example.test' })).guestId).toBe(ria);
+    expect(await decide(r, ria, 'email')).toMatchObject({ send: true });
+    expect(await decide(r, ria, 'sms')).toEqual({ send: false, reason: 'no_consent' });
+  });
+
+  it("a booking with another phone number gives no SMS yes for the profile's number", async () => {
+    const r = await restaurant(app, 'codex5-a-otherphone');
+    const rik = await guest(r, { name: 'Rik', email: 'rik@example.test', phone: '+31612345002' });
+    expect((await book(r, { email: 'rik@example.test', phone: '+31612345003' })).guestId).toBe(rik);
+    const { rows } = await owner.query<{ phone_key: string | null; booked: string }>(
+      `SELECT phone_key, consent_phone_key('+31612345003') AS booked FROM consent_event WHERE guest_id = $1`,
+      [rik],
+    );
+    expect(rows[0]!.phone_key).toBe(rows[0]!.booked);
+    expect(await decide(r, rik, 'sms')).toEqual({ send: false, reason: 'no_consent' });
+  });
+
+  it('an unsubscribe after an address change binds the address the campaign went to', async () => {
+    const r = await restaurant(app, 'codex5-a-unsubscribe');
+    const org = r.scope.organisationId;
+    const lea = await guest(r, { name: 'Lea', email: 'lea@example.test' }, yes('marketing'));
+    const note = await queued(r, lea, 'email');
+    expect((await delivered(r, note)).outcome).toBe('sent');
+    const token = /unsubscribe\/([A-Za-z0-9_-]{22})/.exec(mailTexts.at(-1)!)![1]!;
+    // Staff replace the address; the consent for the old one is withdrawn on this profile (contact_changed).
+    await put(r, lea, { email: 'lea.nieuw@example.test', phone: null });
+    // Another profile with the old address and a yes of its own.
+    const oud = await guest(r, { name: 'Lea Oud', email: 'lea@example.test' }, yes('marketing'));
+    const { rows } = await owner.query<{ recipient_id: string }>(
+      `SELECT recipient_id FROM marketing_unsubscribe_token WHERE organisation_id = $1`,
+      [org],
+    );
+    await app
+      .get(MarketingPublicService)
+      .unsubscribe({ organisationId: org, locationId: r.scope.locationId, recipientId: rows[0]!.recipient_id }, token);
+    expect(await decide(r, oud, 'email')).toEqual({ send: false, reason: 'unsubscribed' });
+  });
+
+  it('the database refuses a yes without the key of its contact', async () => {
+    const r = await restaurant(app, 'codex5-a-refuse');
+    const vos = await guest(r, { name: 'Vos', email: 'vos@example.test', phone: '+31612345001' });
+    for (const kind of ['marketing', 'marketing_sms', 'sms']) {
+      await expect(
+        owner.query(
+          `INSERT INTO consent_event (organisation_id, guest_id, kind, granted, source, occurred_at)
+           VALUES ($1, $2, $3, true, 'staff', now())`,
+          [r.scope.organisationId, vos, kind],
+        ),
+      ).rejects.toThrow(/without the key of its contact/);
+    }
+    // A no without a key still binds its own profile.
+    await owner.query(
+      `INSERT INTO consent_event (organisation_id, guest_id, kind, granted, source, occurred_at)
+       VALUES ($1, $2, 'marketing', false, 'staff', now())`,
+      [r.scope.organisationId, vos],
+    );
+    expect(await decide(r, vos, 'email')).toEqual({ send: false, reason: 'unsubscribed' });
   });
 });
 

@@ -907,9 +907,11 @@ decision was given for, which the organisation-wide opt-out checks read. A key
 is the sha256 (hex) of the contact as the database normalises it, in one place:
 `consent_email_key()` (lower and trimmed, as `guest.email_key`) and
 `consent_phone_key()` (the E.164 number as stored); no plain contact is kept.
-A trigger fills them from the profile when the writer sets neither; events from
-before the migration carry the profile's contact at that time (the best
-approximation). Anonymising a guest clears the keys of its yes events and keeps
+Every writer records the contact it acted on (a booking: what it carried; an
+unsubscribe: the address or number the message went to; staff and imports: the
+profile's contact at that moment; `contact_changed`: the old contact); a
+trigger refuses a yes without the key of its channel. Events from before the
+migration carry the profile's contact at that time (the best approximation). Anonymising a guest clears the keys of its yes events and keeps
 those of its no events (the suppression of an opt-out), through the SECURITY
 DEFINER function `app_clear_consent_grant_keys` only: the application may not
 update `consent_event`. The down step drops both columns and functions.
@@ -1482,7 +1484,9 @@ well. Nothing is deleted: audiences are archived, campaigns cancelled.
   frequency_cap | cancelled`), `clicked_at`, `unsubscribed_at`. Unique per campaign and guest.
   Its e-mail is a `notification` row; the address is never stored here.
 - `marketing_unsubscribe_token`: the link of one message — `token_hash` (SHA-256 of a
-  128-bit token, unique; the token itself is never stored), `recipient_id`, `used_at`.
+  128-bit token, unique; the token itself is never stored), `recipient_id`, `used_at`;
+  `contact_key` (DR-194 (j), migration `20270108100000`): the key of the address or number the
+  message went to, which its unsubscribe binds.
 - `consent_event.source` gains `unsubscribe`.
 - FEAT-026 P3 (DR-177; migration `20270101070000_marketing_automations`): `marketing_automation` — one row per
   location and kind (`win_back`, `thank_you`): `status` (`off`, `awaiting_approval`, `on`), `channel`

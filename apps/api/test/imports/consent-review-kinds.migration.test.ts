@@ -38,15 +38,15 @@ describe('the down step of the review consent kinds', () => {
   it('refuses while review consent events exist; keeps them; then steps down and up again', async () => {
     const { rows } = await owner.query<{ id: string }>(
       `WITH o AS (INSERT INTO organisation (name, slug, country, onboarding_channel) VALUES ('Testzaak', 'codex-6-migration', 'NL', 'admin') RETURNING id)
-       INSERT INTO guest (organisation_id, name) SELECT id, 'Gast Test' FROM o RETURNING organisation_id AS id`,
+       INSERT INTO guest (organisation_id, name, email) SELECT id, 'Gast Test', 'gast@example.test' FROM o RETURNING organisation_id AS id`,
     );
     const org = rows[0]!.id;
     const guest = (await owner.query<{ id: string }>('SELECT id FROM guest WHERE organisation_id = $1', [org])).rows[0]!
       .id;
     await owner.query(
-      `INSERT INTO consent_event (organisation_id, guest_id, kind, granted, source, occurred_at)
-       VALUES ($1, $2, 'review_email', true, 'import', '2026-01-01T10:00:00Z'),
-              ($1, $2, 'review_email', false, 'staff', '2026-06-01T10:00:00Z')`,
+      `INSERT INTO consent_event (organisation_id, guest_id, kind, granted, source, occurred_at, email_key, phone_key)
+       VALUES ($1, $2, 'review_email', true, 'import', '2026-01-01T10:00:00Z', (SELECT consent_email_key(email_key) FROM guest WHERE id = $2), (SELECT consent_phone_key(phone) FROM guest WHERE id = $2)),
+              ($1, $2, 'review_email', false, 'staff', '2026-06-01T10:00:00Z', (SELECT consent_email_key(email_key) FROM guest WHERE id = $2), (SELECT consent_phone_key(phone) FROM guest WHERE id = $2))`,
       [org, guest],
     );
     await withServerLock(async () => {

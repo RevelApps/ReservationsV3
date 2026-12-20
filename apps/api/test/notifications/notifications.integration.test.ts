@@ -670,8 +670,8 @@ describe('review request and review consent (DR-194)', () => {
       [false, '2026-01-01T10:00:00Z'],
     ] as const) {
       await owner.query(
-        `INSERT INTO consent_event (organisation_id, guest_id, kind, granted, source, occurred_at)
-         VALUES ($1, $2, 'review_email', $3, 'import', $4)`,
+        `INSERT INTO consent_event (organisation_id, guest_id, kind, granted, source, occurred_at, email_key, phone_key)
+         VALUES ($1, $2, 'review_email', $3, 'import', $4, (SELECT consent_email_key(email_key) FROM guest WHERE id = $2), (SELECT consent_phone_key(phone) FROM guest WHERE id = $2))`,
         [r.scope.organisationId, await guestOf(first.id), granted, at],
       );
     }
@@ -716,8 +716,8 @@ describe('review withdrawal across a merge (Codex review of e960dd01, point 5; D
       )
     ).rows[0]!.id;
     await owner.query(
-      `INSERT INTO consent_event (organisation_id, guest_id, kind, granted, source, occurred_at)
-       VALUES ($1, $2, 'review_email', false, 'staff', '2026-01-01T10:00:00Z')`,
+      `INSERT INTO consent_event (organisation_id, guest_id, kind, granted, source, occurred_at, email_key, phone_key)
+       VALUES ($1, $2, 'review_email', false, 'staff', '2026-01-01T10:00:00Z', (SELECT consent_email_key(email_key) FROM guest WHERE id = $2), (SELECT consent_phone_key(phone) FROM guest WHERE id = $2))`,
       [r.scope.organisationId, merged],
     );
     const visit = async (visitStatus: string) => {

@@ -20,7 +20,7 @@ import {
   normaliseInvoiceDetails,
   type GuestInvoiceDetailsRequest,
 } from '@guestit/contracts';
-import { anonymiseGuest, GUEST_TAG_LIMIT } from '@guestit/backend';
+import { anonymiseGuest, consentKindHasContact, GUEST_TAG_LIMIT, profileConsentKeys } from '@guestit/backend';
 import { sql, type Transaction } from 'kysely';
 import { ApiError } from '../../common/api-error';
 import { Clock } from '../../common/clock';
@@ -462,6 +462,15 @@ export class GuestService extends ScopedRepository {
       .limit(1)
       .executeTakeFirst();
     if (existing) return false;
+    // DR-194 (j), Codex review of 9ce42f96, point 2: the yes is for the profile's contact as the import left it;
+    // a profile without the contact of this kind gets no yes (the database refuses one).
+    const profile = await trx
+      .selectFrom('guest')
+      .select(['email', 'phone'])
+      .where('organisation_id', '=', organisationId)
+      .where('id', '=', guestId)
+      .executeTakeFirst();
+    if (!profile || !consentKindHasContact(kind, profile)) return false;
     const now = this.clock.now();
     await trx
       .insertInto('consent_event')
@@ -474,6 +483,7 @@ export class GuestService extends ScopedRepository {
         import_job_id: importJobId,
         recorded_by: actor.actorType === 'staff' ? actor.actorId : null,
         occurred_at: occurredAt,
+        ...profileConsentKeys(organisationId, guestId),
       })
       .execute();
     await this.audit.tenant(
@@ -521,7 +531,7 @@ export class GuestService extends ScopedRepository {
     for (const kind of IMPORTED_CONSENT_KINDS) {
       const latest = await trx
         .selectFrom('consent_event')
-        .select(['granted', 'source', 'import_job_id'])
+        .select(['granted', 'source', 'import_job_id', 'email_key', 'phone_key'])
         .where('organisation_id', '=', organisationId)
         .where('guest_id', '=', guestId)
         .where('kind', '=', kind)
@@ -541,6 +551,9 @@ export class GuestService extends ScopedRepository {
           import_job_id: importJobId,
           recorded_by: actor.actorType === 'staff' ? actor.actorId : null,
           occurred_at: now,
+          // The contact of the import's own yes (Codex review of 9ce42f96, point 2).
+          email_key: latest.email_key,
+          phone_key: latest.phone_key,
         })
         .execute();
       await this.audit.tenant(
@@ -884,6 +897,11 @@ export class GuestService extends ScopedRepository {
       const row = await findGuest(trx, scope.organisationId, id, { forUpdate: true });
       if (!row) throw ApiError.notFound();
       requireLive(row);
+      // DR-194 (j), Codex review of 9ce42f96, point 2: a yes is for the profile's contact at this moment; without
+      // the contact of its kind there is nothing to say yes for.
+      if (body.granted && !consentKindHasContact(body.kind, row)) {
+        throw ApiError.validation([{ field: 'kind', code: 'no_contact' }]);
+      }
       const now = this.clock.now();
       const source = body.source ?? 'staff';
       await trx
@@ -896,6 +914,7 @@ export class GuestService extends ScopedRepository {
           source,
           recorded_by: ctx.userId,
           occurred_at: now,
+          ...profileConsentKeys(scope.organisationId, id),
         })
         .execute();
       await this.audit.tenant(

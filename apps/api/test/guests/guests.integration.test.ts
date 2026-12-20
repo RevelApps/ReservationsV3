@@ -893,8 +893,8 @@ describe('retention job (acceptance 6; decision B9; DR-09, DR-52)', () => {
       [old, own.organisationId, own.locationId],
     );
     await owner.query(
-      `INSERT INTO consent_event (organisation_id, guest_id, kind, granted, source, occurred_at)
-       VALUES ($1, $2, 'marketing', true, 'booking', '2021-10-01T00:00:00Z')`,
+      `INSERT INTO consent_event (organisation_id, guest_id, kind, granted, source, occurred_at, email_key, phone_key)
+       VALUES ($1, $2, 'marketing', true, 'booking', '2021-10-01T00:00:00Z', (SELECT consent_email_key(email_key) FROM guest WHERE id = $2), (SELECT consent_phone_key(phone) FROM guest WHERE id = $2))`,
       [own.organisationId, old],
     );
     // Block B15: a reservation carries the contact the guest gave and a note.

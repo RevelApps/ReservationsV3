@@ -410,8 +410,8 @@ describe('opting out by SMS (acceptance 3; DR-100 b)', () => {
       [first.id],
     );
     await owner.query(
-      `INSERT INTO consent_event (organisation_id, guest_id, kind, granted, source, occurred_at)
-       VALUES ($1, $2, 'marketing_sms', false, 'unsubscribe', $3)`,
+      `INSERT INTO consent_event (organisation_id, guest_id, kind, granted, source, occurred_at, email_key, phone_key)
+       VALUES ($1, $2, 'marketing_sms', false, 'unsubscribe', $3, (SELECT consent_email_key(email_key) FROM guest WHERE id = $2), (SELECT consent_phone_key(phone) FROM guest WHERE id = $2))`,
       [rows[0]!.organisation_id, rows[0]!.guest_id, clock.now()],
     );
     clock.advance(1000);

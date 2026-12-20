@@ -1,7 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { Locale, MarketingChannel, PublicUnsubscribe } from '@guestit/contracts';
-import { campaignTarget, maskEmail, maskPhone, parseCta, sha256 } from '@guestit/backend';
-import type { Transaction } from 'kysely';
+import { campaignTarget, maskEmail, maskPhone, parseCta, profileConsentKeys, sha256 } from '@guestit/backend';
+import type { RawBuilder, Transaction } from 'kysely';
 import { ApiError } from '../../common/api-error';
 import { Clock } from '../../common/clock';
 import { DATABASE } from '../../database/database.module';
@@ -78,7 +78,23 @@ export class MarketingPublicService extends ScopedRepository {
       const now = this.clock.now();
       // A test went to a staff member: nothing to withdraw, the page still answers.
       const guestId = recipient.guest_id ? await liveGuest(trx, scope.organisationId, recipient.guest_id) : null;
-      if (guestId && (await latest(trx, scope.organisationId, guestId, kind)) !== false) {
+      // DR-194 (j), Codex review of 9ce42f96, point 3: the opt-out is for the address or number the message went
+      // to (kept on its token), also after the profile's contact changed; a token from before has none, then the
+      // profile's current contact. Recorded unless the guest's own latest event for it on the profile is a no already.
+      const minted = await trx
+        .selectFrom('marketing_unsubscribe_token')
+        .select('contact_key')
+        .where('organisation_id', '=', scope.organisationId)
+        .where('token_hash', '=', sha256(token))
+        .executeTakeFirst();
+      const contactKey =
+        minted?.contact_key ??
+        (guestId
+          ? channel === 'sms'
+            ? profileConsentKeys(scope.organisationId, guestId).phone_key
+            : profileConsentKeys(scope.organisationId, guestId).email_key
+          : null);
+      if (guestId && (await latest(trx, scope.organisationId, guestId, kind, channel, contactKey)) !== false) {
         await trx
           .insertInto('consent_event')
           .values({
@@ -89,6 +105,8 @@ export class MarketingPublicService extends ScopedRepository {
             source: 'unsubscribe',
             recorded_by: null,
             occurred_at: now,
+            email_key: channel === 'sms' ? null : contactKey,
+            phone_key: channel === 'sms' ? contactKey : null,
           })
           .execute();
         await this.audit.tenant(
@@ -239,21 +257,28 @@ async function maskedAddress(
   return guest?.email ? maskEmail(guest.email) : null;
 }
 
+/** The profile's latest event of this kind; with a contact, only the events for that contact (unsubscribe). */
 async function latest(
   trx: Transaction<DB>,
   organisationId: string,
   guestId: string,
   kind: ConsentKindRow,
+  channel?: MarketingChannel,
+  contactKey?: string | RawBuilder<string> | null,
 ): Promise<boolean | null> {
-  const row = await trx
+  let query = trx
     .selectFrom('consent_event')
     .select('granted')
     .where('organisation_id', '=', organisationId)
     .where('guest_id', '=', guestId)
-    .where('kind', '=', kind)
-    .orderBy('occurred_at', 'desc')
-    .orderBy('created_at', 'desc')
-    .limit(1)
-    .executeTakeFirst();
+    .where('kind', '=', kind);
+  // A withdrawal that binds only this profile (contact_changed, an import's rollback) does not stand in for the
+  // guest's own opt-out of the contact (Codex review of 9ce42f96, point 3).
+  if (contactKey) {
+    query = query
+      .where(channel === 'sms' ? 'phone_key' : 'email_key', '=', contactKey)
+      .where('source', 'not in', ['contact_changed', 'import_rollback']);
+  }
+  const row = await query.orderBy('occurred_at', 'desc').orderBy('created_at', 'desc').limit(1).executeTakeFirst();
   return row ? row.granted : null;
 }

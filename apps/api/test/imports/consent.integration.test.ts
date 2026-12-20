@@ -128,9 +128,9 @@ async function withAnna(): Promise<{ r: Restaurant; anna: string }> {
   );
   const anna = rows[0]!.id;
   await owner.query(
-    `INSERT INTO consent_event (organisation_id, guest_id, kind, granted, source, occurred_at)
-     VALUES ($1, $2, 'marketing', true, 'staff', '2025-01-01T10:00:00Z'),
-            ($1, $2, 'marketing', false, 'guest', '2025-05-01T10:00:00Z')`,
+    `INSERT INTO consent_event (organisation_id, guest_id, kind, granted, source, occurred_at, email_key, phone_key)
+     VALUES ($1, $2, 'marketing', true, 'staff', '2025-01-01T10:00:00Z', (SELECT consent_email_key(email_key) FROM guest WHERE id = $2), (SELECT consent_phone_key(phone) FROM guest WHERE id = $2)),
+            ($1, $2, 'marketing', false, 'guest', '2025-05-01T10:00:00Z', (SELECT consent_email_key(email_key) FROM guest WHERE id = $2), (SELECT consent_phone_key(phone) FROM guest WHERE id = $2))`,
     [r.scope.organisationId, anna],
   );
   return { r, anna };
@@ -333,8 +333,8 @@ describe('the import records marketing consent (DR-187)', () => {
     await owner.query(`UPDATE guest SET version = version + 1 WHERE id = ANY ($1)`, [[bram, hanna]]);
     // Hanna then opted in herself, after the import.
     await owner.query(
-      `INSERT INTO consent_event (organisation_id, guest_id, kind, granted, source, occurred_at)
-       VALUES ($1, $2, 'marketing', true, 'guest', '2026-09-24T10:30:00Z')`,
+      `INSERT INTO consent_event (organisation_id, guest_id, kind, granted, source, occurred_at, email_key, phone_key)
+       VALUES ($1, $2, 'marketing', true, 'guest', '2026-09-24T10:30:00Z', (SELECT consent_email_key(email_key) FROM guest WHERE id = $2), (SELECT consent_phone_key(phone) FROM guest WHERE id = $2))`,
       [r.scope.organisationId, hanna],
     );
 
@@ -460,8 +460,8 @@ describe('the import records marketing consent (DR-187)', () => {
     );
     const kees = rows[0]!.id;
     await owner.query(
-      `INSERT INTO consent_event (organisation_id, guest_id, kind, granted, source, occurred_at)
-       VALUES ($1, $2, 'marketing_sms', false, 'unsubscribe', '2025-06-01T10:00:00Z')`,
+      `INSERT INTO consent_event (organisation_id, guest_id, kind, granted, source, occurred_at, email_key, phone_key)
+       VALUES ($1, $2, 'marketing_sms', false, 'unsubscribe', '2025-06-01T10:00:00Z', (SELECT consent_email_key(email_key) FROM guest WHERE id = $2), (SELECT consent_phone_key(phone) FROM guest WHERE id = $2))`,
       [r.scope.organisationId, kees],
     );
     const record = (id: string) =>
@@ -656,10 +656,10 @@ describe('the import records marketing consent (DR-187)', () => {
     );
     const ugo = rows[0]!.id;
     await owner.query(
-      `INSERT INTO consent_event (organisation_id, guest_id, kind, granted, source, occurred_at)
-       VALUES ($1, $2, 'marketing', true, 'staff', '2026-03-01T10:00:00Z'),
-              ($1, $2, 'marketing', false, 'unsubscribe', '2026-04-01T10:00:00Z'),
-              ($1, $2, 'marketing_sms', false, 'unsubscribe', '2026-05-01T10:00:00Z')`,
+      `INSERT INTO consent_event (organisation_id, guest_id, kind, granted, source, occurred_at, email_key, phone_key)
+       VALUES ($1, $2, 'marketing', true, 'staff', '2026-03-01T10:00:00Z', (SELECT consent_email_key(email_key) FROM guest WHERE id = $2), (SELECT consent_phone_key(phone) FROM guest WHERE id = $2)),
+              ($1, $2, 'marketing', false, 'unsubscribe', '2026-04-01T10:00:00Z', (SELECT consent_email_key(email_key) FROM guest WHERE id = $2), (SELECT consent_phone_key(phone) FROM guest WHERE id = $2)),
+              ($1, $2, 'marketing_sms', false, 'unsubscribe', '2026-05-01T10:00:00Z', (SELECT consent_email_key(email_key) FROM guest WHERE id = $2), (SELECT consent_phone_key(phone) FROM guest WHERE id = $2))`,
       [org, ugo],
     );
     const res = await r.admin.send(
@@ -694,8 +694,8 @@ describe('the import records marketing consent (DR-187)', () => {
       shared.push(rows[0]!.id);
     }
     await owner.query(
-      `INSERT INTO consent_event (organisation_id, guest_id, kind, granted, source, occurred_at)
-       VALUES ($1, $2, 'marketing_sms', false, 'unsubscribe', '2026-06-01T10:00:00Z')`,
+      `INSERT INTO consent_event (organisation_id, guest_id, kind, granted, source, occurred_at, email_key, phone_key)
+       VALUES ($1, $2, 'marketing_sms', false, 'unsubscribe', '2026-06-01T10:00:00Z', (SELECT consent_email_key(email_key) FROM guest WHERE id = $2), (SELECT consent_phone_key(phone) FROM guest WHERE id = $2))`,
       [org, shared[0]],
     );
     // Wout's profile came from an earlier import that was rolled back (archived); he had unsubscribed first.
@@ -705,8 +705,8 @@ describe('the import records marketing consent (DR-187)', () => {
       [org],
     );
     await owner.query(
-      `INSERT INTO consent_event (organisation_id, guest_id, kind, granted, source, occurred_at)
-       VALUES ($1, $2, 'marketing', false, 'unsubscribe', '2026-06-15T10:00:00Z')`,
+      `INSERT INTO consent_event (organisation_id, guest_id, kind, granted, source, occurred_at, email_key, phone_key)
+       VALUES ($1, $2, 'marketing', false, 'unsubscribe', '2026-06-15T10:00:00Z', (SELECT consent_email_key(email_key) FROM guest WHERE id = $2), (SELECT consent_phone_key(phone) FROM guest WHERE id = $2))`,
       [org, wout[0]!.id],
     );
     const file = [
@@ -786,8 +786,8 @@ describe('campaigns after an import (review 2026-12-19)', () => {
       [r.scope.organisationId],
     );
     await owner.query(
-      `INSERT INTO consent_event (organisation_id, guest_id, kind, granted, source, occurred_at)
-       VALUES ($1, $2, 'marketing', true, 'staff', '2026-09-01T10:00:00Z')`,
+      `INSERT INTO consent_event (organisation_id, guest_id, kind, granted, source, occurred_at, email_key, phone_key)
+       VALUES ($1, $2, 'marketing', true, 'staff', '2026-09-01T10:00:00Z', (SELECT consent_email_key(email_key) FROM guest WHERE id = $2), (SELECT consent_phone_key(phone) FROM guest WHERE id = $2))`,
       [r.scope.organisationId, rows[0]!.id],
     );
     const event = await consentIds(r);

@@ -87,8 +87,8 @@ describe('a dated import yes against an opt-out on another profile', () => {
         [r.scope.organisationId, name, email, phone, archived ? '2026-07-01T10:00:00Z' : null, target],
       );
       await owner.query(
-        `INSERT INTO consent_event (organisation_id, guest_id, kind, granted, source, occurred_at)
-         VALUES ($1, $2, $3, false, 'unsubscribe', '2026-06-01T10:00:00Z')`,
+        `INSERT INTO consent_event (organisation_id, guest_id, kind, granted, source, occurred_at, email_key, phone_key)
+         VALUES ($1, $2, $3, false, 'unsubscribe', '2026-06-01T10:00:00Z', (SELECT consent_email_key(email_key) FROM guest WHERE id = $2), (SELECT consent_phone_key(phone) FROM guest WHERE id = $2))`,
         [r.scope.organisationId, rows[0]!.id, kind],
       );
     };
@@ -149,8 +149,8 @@ describe('a dated import yes against an opt-out on another profile', () => {
         [r.scope.organisationId, name, email, phone, merged ? null : '2026-07-01T10:00:00Z', target],
       );
       await owner.query(
-        `INSERT INTO consent_event (organisation_id, guest_id, kind, granted, source, occurred_at)
-         VALUES ($1, $2, $3, false, 'guest', '2026-06-01T10:00:00Z')`,
+        `INSERT INTO consent_event (organisation_id, guest_id, kind, granted, source, occurred_at, email_key, phone_key)
+         VALUES ($1, $2, $3, false, 'guest', '2026-06-01T10:00:00Z', (SELECT consent_email_key(email_key) FROM guest WHERE id = $2), (SELECT consent_phone_key(phone) FROM guest WHERE id = $2))`,
         [r.scope.organisationId, rows[0]!.id, kind],
       );
     };
@@ -205,8 +205,8 @@ describe('a dated import yes against an opt-out on another profile', () => {
       );
       // 10:00:20 in Amsterdam (summer time, UTC+2).
       await owner.query(
-        `INSERT INTO consent_event (organisation_id, guest_id, kind, granted, source, occurred_at)
-         VALUES ($1, $2, 'marketing', false, 'guest', '2026-06-01T08:00:20Z')`,
+        `INSERT INTO consent_event (organisation_id, guest_id, kind, granted, source, occurred_at, email_key, phone_key)
+         VALUES ($1, $2, 'marketing', false, 'guest', '2026-06-01T08:00:20Z', (SELECT consent_email_key(email_key) FROM guest WHERE id = $2), (SELECT consent_phone_key(phone) FROM guest WHERE id = $2))`,
         [r.scope.organisationId, rows[0]!.id],
       );
     }

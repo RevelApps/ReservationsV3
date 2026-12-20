@@ -10,11 +10,17 @@
 -- contact the profile has later. consent_event records that contact itself,
 -- as a key: email_key and phone_key. The organisation-wide opt-out checks
 -- read these keys, so an opt-out stays with the old address after a change
--- and the new address does not inherit it. A trigger fills both from the
--- profile when the writer sets neither (every writer but `contact_changed`,
--- which records the contact the withdrawn consent was given for: the old
--- one). Existing events are backfilled from the profile's current contact:
--- the best approximation, since earlier contacts were not kept.
+-- and the new address does not inherit it. Existing events are backfilled
+-- from the profile's current contact: the best approximation, since earlier
+-- contacts were not kept.
+--
+-- The Codex review of 9ce42f96, points 2 and 3 (the lead, 2026-12-20): the
+-- database fills no key itself. Every writer records the contact it acted on
+-- (a booking: what the booking carried; an unsubscribe: the address or number
+-- the message went to, kept on its token; staff and imports: the profile's
+-- contact at that moment; contact_changed: the old contact). A trigger
+-- refuses a yes without the key of its channel, so no writer can forget it;
+-- a no without a key still binds its own profile.
 --
 -- The Codex review of 221fb1e3, point 3 (the lead, 2026-12-20): no plain
 -- address or number in the consent history. A key is the sha256 (hex) of the
@@ -54,6 +60,10 @@ COMMENT ON COLUMN consent_event.phone_key IS
 UPDATE consent_event c SET email_key = consent_email_key(g.email_key), phone_key = consent_phone_key(g.phone)
   FROM guest g
   WHERE g.id = c.guest_id AND g.organisation_id = c.organisation_id;
+-- The key of the address or number a campaign message went to: its unsubscribe binds that contact.
+ALTER TABLE marketing_unsubscribe_token ADD COLUMN contact_key text;
+COMMENT ON COLUMN marketing_unsubscribe_token.contact_key IS
+  'DR-194 (j): the key (consent_email_key or consent_phone_key) of the address or number the message went to; NULL for a token minted before 20270108100000.';
 CREATE INDEX consent_event_email_key_idx ON consent_event (organisation_id, email_key) WHERE email_key IS NOT NULL;
 CREATE INDEX consent_event_phone_key_idx ON consent_event (organisation_id, phone_key) WHERE phone_key IS NOT NULL;
 -- Anonymisation clears the keys of a yes (eraseGuestTraces), through this function only: the application role
@@ -82,14 +92,16 @@ COMMENT ON FUNCTION app_clear_consent_grant_keys(uuid[]) IS
 REVOKE ALL ON FUNCTION app_clear_consent_grant_keys(uuid[]) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION app_clear_consent_grant_keys(uuid[]) TO guestit_app;
 
--- The profile's contact when the event is written, unless the writer recorded one (SECURITY INVOKER: the
--- writer's tenant context and row-level security apply).
+-- A yes names its contact: `marketing` an address or a number, `review_email` an address, the SMS kinds a number.
 CREATE FUNCTION consent_event_contact_keys() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
-  IF NEW.email_key IS NULL AND NEW.phone_key IS NULL THEN
-    SELECT consent_email_key(g.email_key), consent_phone_key(g.phone) INTO NEW.email_key, NEW.phone_key
-      FROM guest g
-      WHERE g.id = NEW.guest_id AND g.organisation_id = NEW.organisation_id;
+  IF NEW.granted AND (CASE NEW.kind
+      WHEN 'marketing' THEN NEW.email_key IS NULL AND NEW.phone_key IS NULL
+      WHEN 'review_email' THEN NEW.email_key IS NULL
+      ELSE NEW.phone_key IS NULL
+    END) THEN
+    RAISE EXCEPTION 'consent_event: a yes (%) without the key of its contact', NEW.kind
+      USING ERRCODE = 'check_violation';
   END IF;
   RETURN NEW;
 END
@@ -103,6 +115,7 @@ CREATE TRIGGER consent_event_contact_keys BEFORE INSERT ON consent_event
 DROP TRIGGER consent_event_contact_keys ON consent_event;
 DROP FUNCTION consent_event_contact_keys();
 DROP INDEX consent_event_phone_key_idx;
+ALTER TABLE marketing_unsubscribe_token DROP COLUMN contact_key;
 DROP INDEX consent_event_email_key_idx;
 DROP FUNCTION app_clear_consent_grant_keys(uuid[]);
 ALTER TABLE consent_event DROP COLUMN phone_key, DROP COLUMN email_key;

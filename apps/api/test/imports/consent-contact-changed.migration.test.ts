@@ -93,8 +93,8 @@ describe('DR-194 (j) migration: the source contact_changed', () => {
     expect(await sourceCheck()).toContain('contact_changed');
     await expect(
       owner.query(
-        `INSERT INTO consent_event (organisation_id, guest_id, kind, granted, source, occurred_at)
-         VALUES ($1, $2, 'marketing', false, 'changed', now())`,
+        `INSERT INTO consent_event (organisation_id, guest_id, kind, granted, source, occurred_at, email_key, phone_key)
+         VALUES ($1, $2, 'marketing', false, 'changed', now(), (SELECT consent_email_key(email_key) FROM guest WHERE id = $2), (SELECT consent_phone_key(phone) FROM guest WHERE id = $2))`,
         [r.scope.organisationId, guest],
       ),
     ).rejects.toThrow(/consent_event_source_check/);
@@ -102,12 +102,12 @@ describe('DR-194 (j) migration: the source contact_changed', () => {
 
   it('steps down with data in place, then applies again', async () => {
     await owner.query(
-      `INSERT INTO consent_event (organisation_id, guest_id, kind, granted, source, occurred_at)
-       VALUES ($1, $2, 'marketing', true, 'staff', '2026-12-01T10:00:00Z'),
-              ($1, $2, 'marketing', false, 'contact_changed', '2026-12-02T10:00:00Z')`,
+      `INSERT INTO consent_event (organisation_id, guest_id, kind, granted, source, occurred_at, email_key, phone_key)
+       VALUES ($1, $2, 'marketing', true, 'staff', '2026-12-01T10:00:00Z', (SELECT consent_email_key(email_key) FROM guest WHERE id = $2), (SELECT consent_phone_key(phone) FROM guest WHERE id = $2)),
+              ($1, $2, 'marketing', false, 'contact_changed', '2026-12-02T10:00:00Z', (SELECT consent_email_key(email_key) FROM guest WHERE id = $2), (SELECT consent_phone_key(phone) FROM guest WHERE id = $2))`,
       [r.scope.organisationId, guest],
     );
-    // The trigger keyed both events by the profile's contact.
+    // Both events are keyed by the profile's contact, as the writer recorded it.
     expect(await keys()).toEqual([
       { email_key: await emailKey('lot@example.test'), phone_key: null },
       { email_key: await emailKey('lot@example.test'), phone_key: null },
