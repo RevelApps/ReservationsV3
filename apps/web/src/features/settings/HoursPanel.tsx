@@ -443,7 +443,8 @@ function ClosedTimesField({
 }: {
   value: string[];
   disabled?: boolean;
-  onCommit: (times: string[]) => void;
+  /** Resolves false when the save was refused: the field then shows the stored times again. */
+  onCommit: (times: string[]) => Promise<boolean>;
 }) {
   const { t } = useTranslation();
   const toast = useToast();
@@ -461,7 +462,7 @@ function ClosedTimesField({
       <input
         id={id}
         type="text"
-        inputMode="numeric"
+        // No numeric keyboard (ZC item 14, Codex): phones often leave out the colon and comma of "19:00, 19:15".
         placeholder="19:00, 19:15"
         value={text}
         disabled={disabled}
@@ -482,7 +483,11 @@ function ClosedTimesField({
             setText(shown);
             return;
           }
-          onCommit(next);
+          // ZC item 14 (Codex): a refused save must not look saved; show the stored times again.
+          const stored = shown;
+          void onCommit(next).then((saved) => {
+            if (!saved) setText(stored);
+          });
         }}
       />
       <p className="hint" id={`${id}-hint`}>
@@ -504,22 +509,26 @@ function ServiceEditor({ service, readOnly, onClose }: { service: Service; readO
   const [name, setName] = useState(service.name);
   const s = auto.latest.current ?? service;
   const day = t(`settings.days.long.${s.weekday}`);
-  const send = (change: Partial<UpdateServiceRequest>) =>
-    void auto.save((current) => api.updateService(scope, current.id, { ...serviceBody(current), ...change }));
+  const save = (change: Partial<UpdateServiceRequest>) =>
+    auto.save((current) => api.updateService(scope, current.id, { ...serviceBody(current), ...change }));
+  const send = (change: Partial<UpdateServiceRequest>) => void save(change);
   const policy = (channel: 'online' | 'counter'): ChannelPolicy => s.channels[channel];
   const setPolicy = (channel: 'online' | 'counter', next: ChannelPolicy) =>
     send({ channels: { ...s.channels, [channel]: next } });
   const copy = useMutation({
-    mutationFn: (weekday: number) =>
-      api.createService(scope, {
+    mutationFn: async (weekday: number) => {
+      // ZC item 14 (Codex): a change still being saved (a field left by clicking Copy) is copied too.
+      const from = (await auto.settled()) ?? s;
+      return api.createService(scope, {
         weekday,
-        name: s.name,
-        startTime: s.startTime,
-        endTime: s.endTime,
-        channels: s.channels,
-        capacity: s.capacity,
-        ...(s.onlineClosedTimes?.length ? { onlineClosedTimes: s.onlineClosedTimes } : {}),
-      }),
+        name: from.name,
+        startTime: from.startTime,
+        endTime: from.endTime,
+        channels: from.channels,
+        capacity: from.capacity,
+        ...(from.onlineClosedTimes?.length ? { onlineClosedTimes: from.onlineClosedTimes } : {}),
+      });
+    },
     onSuccess: async (_created, weekday) => {
       await auto.refresh();
       toast.show(t('settings.hours2.copied', { name: s.name, day: t(`settings.days.long.${weekday}`).toLowerCase() }));
@@ -705,7 +714,7 @@ function ServiceEditor({ service, readOnly, onClose }: { service: Service; readO
             <ClosedTimesField
               value={s.onlineClosedTimes ?? []}
               disabled={readOnly}
-              onCommit={(onlineClosedTimes) => send({ onlineClosedTimes })}
+              onCommit={async (onlineClosedTimes) => (await save({ onlineClosedTimes })) !== null}
             />
           ) : null}
         </div>

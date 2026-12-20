@@ -613,6 +613,65 @@ describe('opening hours, closing days and bookability (FEAT-024 P8)', () => {
     expect(api.count(`PUT ${BASE}/services/${sid(2)}`)).toBe(0);
   });
 
+  it('copies the arrival times closed online that are still being saved (ZC item 14, Codex)', async () => {
+    let release = () => {};
+    const api = setup({
+      [`GET ${BASE}/services`]: () => ok({ items: week }),
+      // The save of the closed time answers only after Copy was clicked.
+      [`PUT ${BASE}/services/${sid(1)}`]: (body) =>
+        new Promise((resolve) => {
+          release = () => resolve(ok({ ...week[0], ...(body as object), version: 2 }));
+        }),
+      [`POST ${BASE}/services`]: (body) => ok({ ...week[0], ...(body as object), id: sid(9) }),
+    });
+    renderApp(`/l/${LOC_A}/settings/hours`);
+    fireEvent.click(await screen.findByRole('button', { name: 'Diner · 17:00–22:00' }));
+    const dialog = await screen.findByRole('dialog');
+    const closed = within(dialog).getByLabelText('Online gesloten aankomsttijden');
+    fireEvent.change(closed, { target: { value: '19:00' } });
+    fireEvent.blur(closed);
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Kopiëren naar Donderdag' }));
+    await waitFor(() => expect(api.count(`PUT ${BASE}/services/${sid(1)}`)).toBe(1));
+    release();
+    await waitFor(() => expect(api.count(`POST ${BASE}/services`)).toBe(1));
+    expect(api.calls.find((c) => c.key === `POST ${BASE}/services`)!.body).toMatchObject({
+      weekday: 4,
+      name: 'Diner',
+      onlineClosedTimes: ['19:00'],
+    });
+  });
+
+  it('the closed online times use a text keyboard, with the colon and comma (ZC item 14, Codex)', async () => {
+    setup({ [`GET ${BASE}/services`]: () => ok({ items: week }) });
+    renderApp(`/l/${LOC_A}/settings/hours`);
+    fireEvent.click(await screen.findByRole('button', { name: 'Diner · 17:00–22:00' }));
+    const dialog = await screen.findByRole('dialog');
+    // "19:00, 19:15" needs a colon and a comma, which numeric phone keyboards often leave out.
+    expect(within(dialog).getByLabelText('Online gesloten aankomsttijden')).not.toHaveAttribute('inputmode', 'numeric');
+  });
+
+  it('a refused closed time goes back to the saved times instead of looking saved (ZC item 14, Codex)', async () => {
+    const diner = svc(1, 2, 'Diner', '17:00', '22:00', { onlineClosedTimes: ['18:00'] });
+    const api = setup({
+      [`GET ${BASE}/services`]: () => ok({ items: [diner, ...week.slice(1)] }),
+      [`PUT ${BASE}/services/${sid(1)}`]: () => error(422, 'VALIDATION_FAILED'),
+    });
+    renderApp(`/l/${LOC_A}/settings/hours`);
+    fireEvent.click(await screen.findByRole('button', { name: 'Diner · 17:00–22:00' }));
+    const dialog = await screen.findByRole('dialog');
+    const closed = within(dialog).getByLabelText('Online gesloten aankomsttijden');
+    expect(closed).toHaveValue('18:00');
+    fireEvent.change(closed, { target: { value: '18:00, 19:00' } });
+    fireEvent.blur(closed);
+    await waitFor(() => expect(api.count(`PUT ${BASE}/services/${sid(1)}`)).toBe(1));
+    expect(api.calls.find((c) => c.key === `PUT ${BASE}/services/${sid(1)}`)!.body).toMatchObject({
+      onlineClosedTimes: ['18:00', '19:00'],
+    });
+    // The refusal is shown, and the field shows what is stored, not the refused times.
+    expect(await within(dialog).findByRole('alert')).toBeInTheDocument();
+    await waitFor(() => expect(closed).toHaveValue('18:00'));
+  });
+
   it('a closing day can close part of the day, with a notice for guests and a preview', async () => {
     let current = exc(1);
     const api = setup({
