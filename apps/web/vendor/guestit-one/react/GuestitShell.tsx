@@ -99,6 +99,8 @@ export interface GuestitShellProps {
   /** called after a menu choice, e.g. to put the focus in the work area */
   onNavigate?: () => void
   mainRef?: RefObject<HTMLElement | null>
+  /** id of the work area, the skip link's target (default g1s-main); an app keeps its own, e.g. main */
+  mainId?: string
   /** above the page inside the work area (a trial banner) */
   banner?: ReactNode
   children: ReactNode
@@ -175,6 +177,15 @@ function usePopover() {
     }
   }, [open])
   return { open, setOpen, trigger, panel, close: () => setOpen(false) }
+}
+
+/** A menu button opens with Down or Up as well (WAI-ARIA menu button); the popover then focuses its first item. */
+function openKeys(pop: { open: boolean; setOpen: (open: boolean) => void }) {
+  return (event: ReactKeyboardEvent<HTMLButtonElement>) => {
+    if (pop.open || (event.key !== 'ArrowDown' && event.key !== 'ArrowUp')) return
+    event.preventDefault()
+    pop.setOpen(true)
+  }
 }
 
 /** Up and down move between the items of a menu, Home and End to the ends. */
@@ -267,7 +278,7 @@ export function GuestitShell(props: GuestitShellProps) {
 
   return (
     <div className="g1s" data-layout={layout} data-panel={layout === 'phone' ? 'none' : panelMode}>
-      <a className="g1s-skip" href="#g1s-main">
+      <a className="g1s-skip" href={`#${props.mainId ?? 'g1s-main'}`}>
         {tx.skip}
       </a>
       <header className="g1s-top" data-guestit-style="bediening">
@@ -350,7 +361,7 @@ export function GuestitShell(props: GuestitShellProps) {
             />
           </Drawer>
         ) : null}
-        <main ref={main as RefObject<HTMLElement>} className="g1s-main" id="g1s-main" tabIndex={-1}>
+        <main ref={main as RefObject<HTMLElement>} className="g1s-main" id={props.mainId ?? 'g1s-main'} tabIndex={-1}>
           {props.banner}
           {props.children}
         </main>
@@ -515,36 +526,61 @@ function ExpandedGroup({ item, open, onToggle, ...p }: PanelProps & { item: Shel
 
 /** The destinations of a group, with their section headings; used in the tree and in the compact popover. */
 function SubList({ item, ...p }: PanelProps & { item: ShellResolvedItem }) {
-  const Link = p.link
+  // Consecutive destinations with the same section form one named group (screen readers announce "Hoofdkantoor, group").
+  const segments: { section?: string; children: ShellResolvedItem[] }[] = []
+  for (const child of item.children!) {
+    const last = segments[segments.length - 1]
+    if (last && last.section === child.section) last.children.push(child)
+    else segments.push({ section: child.section, children: [child] })
+  }
   return (
     <ul className="g1s-list" role="list">
-      {item.children!.map((child, index) => {
-        const pinned = p.favourites.includes(child.id)
-        const pinnable = (child.favorite ?? true) && !!child.to
-        return (
-          <li key={child.id} className="g1s-li">
-            {child.section && child.section !== item.children![index - 1]?.section ? <p className="g1s-section">{child.section}</p> : null}
-            <div className="g1s-sub-row">
-              <Link href={child.to!} className="g1s-row g1s-child" aria-current={p.trail.item === child.id ? 'page' : undefined} onClick={p.onChosen}>
-                <span className="g1s-label">{child.label}</span>
-                <Count item={child} />
-              </Link>
-              {p.editing && pinnable && p.mode === 'expanded' ? (
-                <button
-                  type="button"
-                  className="g1s-icon-button g1s-pin"
-                  aria-pressed={pinned}
-                  aria-label={fill(pinned ? p.tx.removeFavourite : p.tx.addFavourite, child.label)}
-                  onClick={() => p.toggleFavourite(child.id)}
-                >
-                  <Glyph name="star" filled={pinned} />
-                </button>
-              ) : null}
+      {segments.map((segment, index) =>
+        segment.section ? (
+          <li key={`section-${index}`} className="g1s-li">
+            <div role="group" aria-label={segment.section}>
+              <p className="g1s-section" aria-hidden="true">
+                {segment.section}
+              </p>
+              <ul className="g1s-list" role="list">
+                {segment.children.map((child) => (
+                  <SubRow key={child.id} child={child} {...p} />
+                ))}
+              </ul>
             </div>
           </li>
-        )
-      })}
+        ) : (
+          segment.children.map((child) => <SubRow key={child.id} child={child} {...p} />)
+        ),
+      )}
     </ul>
+  )
+}
+
+function SubRow({ child, ...p }: PanelProps & { child: ShellResolvedItem }) {
+  const Link = p.link
+  const pinned = p.favourites.includes(child.id)
+  const pinnable = (child.favorite ?? true) && !!child.to
+  return (
+    <li className="g1s-li">
+      <div className="g1s-sub-row">
+        <Link href={child.to!} className="g1s-row g1s-child" aria-current={p.trail.item === child.id ? 'page' : undefined} onClick={p.onChosen}>
+          <span className="g1s-label">{child.label}</span>
+          <Count item={child} />
+        </Link>
+        {p.editing && pinnable && p.mode === 'expanded' ? (
+          <button
+            type="button"
+            className="g1s-icon-button g1s-pin"
+            aria-pressed={pinned}
+            aria-label={fill(pinned ? p.tx.removeFavourite : p.tx.addFavourite, child.label)}
+            onClick={() => p.toggleFavourite(child.id)}
+          >
+            <Glyph name="star" filled={pinned} />
+          </button>
+        ) : null}
+      </div>
+    </li>
   )
 }
 
@@ -633,7 +669,7 @@ function AppSwitch({ app, apps, tx }: { app: ShellApp; apps: ShellApp[]; tx: She
     return <span className="g1s-chooser g1s-app-name">{app.name}</span>
   return (
     <>
-      <button ref={pop.trigger} type="button" className="g1s-chooser" aria-haspopup="menu" aria-expanded={pop.open} aria-label={`${app.name}, ${tx.apps}`} onClick={() => pop.setOpen(!pop.open)}>
+      <button ref={pop.trigger} type="button" className="g1s-chooser" aria-haspopup="menu" aria-expanded={pop.open} aria-label={`${app.name}, ${tx.apps}`} onClick={() => pop.setOpen(!pop.open)} onKeyDown={openKeys(pop)}>
         <span className="g1s-app-name">{app.name}</span>
         <Glyph name="chevron" />
       </button>
@@ -674,6 +710,7 @@ function ContextSwitch({ context, tx }: { context: NonNullable<GuestitShellProps
         aria-label={`${context.current.name}, ${tx.context}`}
         disabled={single}
         onClick={() => pop.setOpen(!pop.open)}
+        onKeyDown={openKeys(pop)}
       >
         <Glyph name="location" />
         <span className="g1s-context-name">{context.current.name}</span>

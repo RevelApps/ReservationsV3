@@ -13,6 +13,8 @@
   --g1s-line: color-mix(in srgb, var(--g1-text) 11%, transparent);
   --g1s-ease: cubic-bezier(0.2, 0, 0, 1);
   display: grid;
+  /* one column that never grows to its content: a wide strip in the work area scrolls inside it */
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: var(--g1s-top) minmax(0, 1fr);
   height: 100vh;
   height: 100dvh;

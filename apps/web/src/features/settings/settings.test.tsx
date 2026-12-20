@@ -2,6 +2,7 @@ import { defaultWidgetDesign, type LocationSettings, type Offer, type Phase } fr
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { error, fakeApi, type Handler, LOC_A, location, me, ok, ORG, renderApp } from '../../test/harness';
+import { openMenuGroup } from '../../test/menu';
 import { ALL_PERMISSIONS, DATE, floor, FLOOR_STAFF, reservation, ZONE_SERRE } from '../../test/reservation-fixtures';
 
 // Block B22a component tests: the settings screens (SET-001 … SET-004,
@@ -147,17 +148,24 @@ describe('the settings menu', () => {
   it('opens from the gear, shows the grouped screens and the rail leads back to the reservations', async () => {
     setup();
     const { router } = renderApp(`/l/${LOC_A}/reservations?date=${DATE}`);
-    fireEvent.click(await screen.findByRole('button', { name: 'Beheer' }));
+    // OS-002: Beheer opens its group; the first destination is the general settings.
+    const admin = (await openMenuGroup('Beheer'))!;
+    fireEvent.click(
+      within(admin)
+        .getAllByRole('link')
+        .find((a) => a.getAttribute('href')?.endsWith('/settings/general'))!,
+    );
     await waitFor(() => expect(router.state.location.pathname).toBe(`/l/${LOC_A}/settings/general`));
-    const restaurant = await screen.findByRole('group', { name: 'Restaurant' });
+    // The settings sections are named groups inside Beheer (OS-002).
+    const settings = (await openMenuGroup('Beheer'))!;
+    const restaurant = within(settings).getByRole('group', { name: 'Restaurant' });
     expect(within(restaurant).getByRole('link', { name: 'Boekbaarheid' })).toBeInTheDocument();
-    expect(screen.getByRole('group', { name: 'Gast & reservering' })).toBeInTheDocument();
+    expect(within(settings).getByRole('group', { name: 'Gast & reservering' })).toBeInTheDocument();
+    fireEvent.keyDown(document, { key: 'Escape' });
     // A location membership does not change HQ's defaults (register DR-72 b).
     expect(screen.queryByRole('link', { name: 'Hoofdkantoor' })).not.toBeInTheDocument();
     // FEAT-024 P1: as in the prototype, the rail (not a back link) leads back.
-    fireEvent.click(
-      within(screen.getByRole('navigation', { name: 'Hoofdmenu' })).getByRole('link', { name: 'Boekingen' }),
-    );
+    fireEvent.click(within((await openMenuGroup('Planning'))!).getByRole('link', { name: 'Boekingen' }));
     await waitFor(() => expect(router.state.location.pathname).toBe(`/l/${LOC_A}/reservations`));
   });
 

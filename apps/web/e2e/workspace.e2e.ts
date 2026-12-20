@@ -211,7 +211,10 @@ test('New guest creates a guest profile; the profile autosaves and Delete anonym
   const page = await open(browser, { width: 1280, height: 900 });
   await page.goto(`/l/${UTRECHT}/guests`);
   await expect(page.getByRole('heading', { name: 'Gasten', level: 1 })).toBeVisible();
-  await expect(page.getByRole('navigation', { name: 'Hoofdmenu' }).getByRole('link', { name: 'Gasten' })).toBeVisible();
+  // OS-002: the guest list is "Gastenbestand" in the menu group Gasten.
+  await page.getByRole('navigation', { name: 'Hoofdmenu' }).getByRole('button', { name: 'Gasten' }).click();
+  await expect(page.getByRole('group', { name: 'Gasten' }).getByRole('link', { name: 'Gastenbestand' })).toBeVisible();
+  await page.keyboard.press('Escape');
   await page.getByRole('button', { name: 'Gast', exact: true }).click();
   const form = page.getByRole('form', { name: /Nieuwe gast/ }).or(page.locator('form.edcard'));
   await form.getByRole('button', { name: 'Gast aanmaken' }).click();

@@ -279,6 +279,7 @@ export function StaffLayout() {
         layout={layoutChoice}
         phoneTabs={PHONE_TABS}
         mainRef={main}
+        mainId="main"
         banner={
           <>
             {/* The trial itself is a badge in the top bar; grace and read-only keep the banner with the data download (B28b). */}
