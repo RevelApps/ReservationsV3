@@ -1419,18 +1419,22 @@ export function ReservationEditor({ reservation, defaults, floor, onClose, onCre
         <h3>{t('res.guestTab.contact')}</h3>
         <p className="sub">{t('res.editor.section.guestSub')}</p>
         {reminder.data && r ? (
-          <p className="t-sm ink2" data-reminder={reminder.data.planned ? 'yes' : 'no'}>
+          <p className="t-sm ink2" data-reminder={reminder.data.planned || reminder.data.sms ? 'yes' : 'no'}>
             {reminder.data.planned
               ? t(reminder.data.sms ? 'res.reminder.plannedSms' : 'res.reminder.planned', {
                   // ZC item 4: the stored moment's lead, not an assumed 24 hours.
                   count: reminderLeadHours(r.startAt, reminder.data.dueAt ?? r.startAt),
                 })
-              : !reminder.data.enabled
-                ? t('res.reminder.off')
-                : reminder.data.minDays === 0
-                  ? // ZC item 4: "always": only the hours window counts, so it was booked inside it.
-                    t('res.reminder.noneWindow')
-                  : t('res.reminder.none', { count: reminder.data.daysAhead, min: reminder.data.minDays })}
+              : reminder.data.sms
+                ? // ZC item 4 (Codex): only a phone number, so the reminder goes by text message only.
+                  t('res.reminder.plannedSmsOnly')
+                : !reminder.data.enabled
+                  ? t('res.reminder.off')
+                  : reminder.data.daysAhead < reminder.data.minDays
+                    ? t('res.reminder.none', { count: reminder.data.daysAhead, min: reminder.data.minDays })
+                    : // ZC item 4 (Codex): the API gives no skip reason (no address, the hours window,
+                      // a cancellation), so the line names none rather than a wrong one.
+                      t('res.reminder.noneNeutral')}
           </p>
         ) : null}
         <div className="fgrid2">

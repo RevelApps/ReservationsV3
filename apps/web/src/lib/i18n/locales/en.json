@@ -818,9 +818,10 @@
     "reminder": {
       "planned": "Reminder: {count, plural, one {# hour} other {# hours}} ahead by e-mail.",
       "plannedSms": "Reminder: {count, plural, one {# hour} other {# hours}} ahead by e-mail and text message.",
+      "plannedSmsOnly": "Reminder: by text message only.",
       "off": "No reminder: reminders are off for this location.",
       "none": "{count, plural, one {No reminder: booked # day ahead, the threshold is {min}.} other {No reminder: booked # days ahead, the threshold is {min}.}}",
-      "noneWindow": "No reminder: booked after the reminder would have gone."
+      "noneNeutral": "No reminder planned for this reservation."
     }
   },
   "wait": {

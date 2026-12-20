@@ -818,9 +818,10 @@
     "reminder": {
       "planned": "Erinnerung: {count, plural, one {# Stunde} other {# Stunden}} vorher per E-Mail.",
       "plannedSms": "Erinnerung: {count, plural, one {# Stunde} other {# Stunden}} vorher per E-Mail und SMS.",
+      "plannedSmsOnly": "Erinnerung: nur per SMS.",
       "off": "Keine Erinnerung: Erinnerungen sind für diesen Standort aus.",
       "none": "{count, plural, one {Keine Erinnerung: # Tag im Voraus gebucht, die Schwelle ist {min}.} other {Keine Erinnerung: # Tage im Voraus gebucht, die Schwelle ist {min}.}}",
-      "noneWindow": "Keine Erinnerung: gebucht, nachdem die Erinnerung hätte gehen müssen."
+      "noneNeutral": "Keine Erinnerung für diese Reservierung geplant."
     }
   },
   "wait": {

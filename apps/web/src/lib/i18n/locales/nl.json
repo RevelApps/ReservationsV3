@@ -818,9 +818,10 @@
     "reminder": {
       "planned": "Herinnering: {count, plural, one {# uur} other {# uur}} vooraf per e-mail.",
       "plannedSms": "Herinnering: {count, plural, one {# uur} other {# uur}} vooraf per e-mail en sms.",
+      "plannedSmsOnly": "Herinnering: alleen per sms.",
       "off": "Geen herinnering: herinneringen staan uit voor deze locatie.",
       "none": "{count, plural, one {Geen herinnering: # dag vooruit geboekt, de drempel is {min}.} other {Geen herinnering: # dagen vooruit geboekt, de drempel is {min}.}}",
-      "noneWindow": "Geen herinnering: geboekt toen de herinnering al had moeten gaan."
+      "noneNeutral": "Geen herinnering gepland voor deze reservering."
     }
   },
   "wait": {

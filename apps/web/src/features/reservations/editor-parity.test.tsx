@@ -243,6 +243,35 @@ describe('the reservation editor as in the prototype', () => {
     expect(await screen.findByText('Geen herinnering: 1 dag vooruit geboekt, de drempel is 2.')).toBeInTheDocument();
   });
 
+  it('a missing reminder never gets a wrong reason: an SMS-only reminder shows, otherwise neutral words (ZC item 4, Codex)', async () => {
+    const r = reservation(1);
+    let state = { planned: false, sms: false, daysAhead: 7, minDays: 0 };
+    setup([r], {
+      [`GET ${BASE}/reservations/${r.id}/reminder`]: () => ok({ ...state, enabled: true, dueAt: null }),
+    });
+    const open = async () => {
+      const view = renderApp(page(`&r=${r.id}`));
+      fireEvent.click(await screen.findByRole('tab', { name: 'Gast' }));
+      return view;
+    };
+    // "Always" and booked a week ahead, but no e-mail reminder (e.g. no e-mail address): not "booked too late".
+    let view = await open();
+    expect(await screen.findByText('Geen herinnering gepland voor deze reservering.')).toBeInTheDocument();
+    expect(screen.queryByText(/geboekt toen/)).toBeNull();
+    view.unmount();
+    // Past the threshold, yet none: the days and the threshold are not the reason.
+    state = { planned: false, sms: false, daysAhead: 7, minDays: 2 };
+    view = await open();
+    expect(await screen.findByText('Geen herinnering gepland voor deze reservering.')).toBeInTheDocument();
+    expect(screen.queryByText(/drempel/)).toBeNull();
+    view.unmount();
+    // Only a phone number: the reminder goes by text message only, never "no reminder".
+    state = { planned: false, sms: true, daysAhead: 7, minDays: 0 };
+    await open();
+    expect(await screen.findByText('Herinnering: alleen per sms.')).toBeInTheDocument();
+    expect(screen.queryByText(/Geen herinnering/)).toBeNull();
+  });
+
   it('agreements: one quiet line, then the form; a discount is recorded, used and listed', async () => {
     const r = reservation(1, { partySize: 4 });
     const AG = '0192f0a0-0000-7000-8000-00000000a001';

@@ -818,9 +818,10 @@
     "reminder": {
       "planned": "Rappel : {count, plural, one {# heure} other {# heures}} avant par e-mail.",
       "plannedSms": "Rappel : {count, plural, one {# heure} other {# heures}} avant par e-mail et SMS.",
+      "plannedSmsOnly": "Rappel : uniquement par SMS.",
       "off": "Pas de rappel : les rappels sont désactivés pour ce site.",
       "none": "{count, plural, one {Pas de rappel : réservé # jour à l’avance, le seuil est {min}.} other {Pas de rappel : réservé # jours à l’avance, le seuil est {min}.}}",
-      "noneWindow": "Pas de rappel : réservé après le moment où le rappel aurait dû partir."
+      "noneNeutral": "Aucun rappel prévu pour cette réservation."
     }
   },
   "wait": {
