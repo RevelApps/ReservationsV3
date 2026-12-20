@@ -688,6 +688,14 @@ the person's decision (the lead, 2026-12-20).**
    `app_clear_consent_grant_keys`, which clears the keys of the yes events of
    the given profiles in the caller's organisation and nothing else. A no's
    keys cannot be changed.
+17. *A no never fails; a STOP binds its number* (the lead, 2026-12-21). The
+   trigger of item 14 refuses only a yes without a key: a no without one is
+   recorded and binds only its own profile, so no withdrawal can fail. The SMS
+   opt-out reply checks whether the number it came from is opted out already
+   by that number's own latest event, not by the profile's latest SMS event:
+   a profile's no for its old number does not stand in for a STOP from its new
+   one, which is recorded with the new number's key and binds every profile
+   with that number.
 
 (k) **Lead decisions D1 and D2, 2026-12-20.**
 - *D1, a bookings column of another location can only be ignored.* The

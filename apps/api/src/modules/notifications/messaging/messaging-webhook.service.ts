@@ -285,6 +285,9 @@ export class MessagingWebhookService extends ScopedRepository {
             .where('organisation_id', '=', organisationId)
             .where('guest_id', 'in', guestIds)
             .where('kind', '=', 'sms')
+            // DR-194 (j), the lead 2026-12-21: the STOP binds the number it came from; a profile's no for another
+            // number does not stand in for it.
+            .where('phone_key', '=', sql<string>`consent_phone_key(${event.from})`)
             .orderBy('occurred_at', 'desc')
             .orderBy('id', 'desc')
             .execute();
