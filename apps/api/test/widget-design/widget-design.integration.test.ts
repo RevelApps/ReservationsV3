@@ -270,6 +270,59 @@ describe('the widget design (FEAT-021)', () => {
     });
   });
 
+  it('a row stored with a null price basis by an earlier build restores without a false change (ZC item 9, Codex 2)', async () => {
+    // Its own location, with a real active type the page offers, so it depends on no other test.
+    const own = await restaurant(app, 'wd-lp');
+    const send = (method: 'get' | 'put' | 'post', path: string, body?: object) =>
+      method === 'get'
+        ? own.admin.send('get', own.path(path))
+        : own.admin.send(method, own.path(path), body ?? {}, { headers: idempotency() });
+    const created = await send('post', '/reservation-types', { name: 'Diner', colour: '#a8761f', active: true });
+    expect(created.status, JSON.stringify(created.body)).toBe(201);
+    const dinner = ReservationType.parse(created.body);
+    const { locationId: _l, inherited, ...local } = LocationSettings.parse((await send('get', '/settings')).body);
+    const overrides = Object.fromEntries(
+      Object.entries(inherited).map(([key, v]) => [key, v.source === 'location' ? v.value : null]),
+    );
+    const asked = await send('put', '/settings', { ...local, overrides, widgetAskReservationType: true });
+    expect(asked.status, JSON.stringify(asked.body)).toBe(200);
+    const item = { description: { nl: 'Drie gangen' }, priceCents: 3950, photo: null };
+    const start = state(await send('get', '/widget-design'));
+    const saved = state(
+      await send('put', '/widget-design/draft', {
+        version: start.version,
+        design: { ...start.draft, packages: { columns: 2, photo: 'none', items: { [dinner.id]: item } } },
+      }),
+    );
+    const published = state(await send('post', '/widget-design/publish', { version: saved.version }));
+    // Both rows as an earlier build stored them: with a null price basis.
+    for (const status of ['draft', 'published'] as const) {
+      const updated = await owner.query(
+        `UPDATE widget_design SET design = jsonb_set(design, ARRAY['packages', 'items', $1::text, 'priceBasis'], 'null'::jsonb)
+          WHERE location_id = $2 AND status = $3`,
+        [dinner.id, own.scope.locationId, status],
+      );
+      expect(updated.rowCount).toBe(1);
+    }
+    expect(state(await send('get', '/widget-design')).changed).toBe(false);
+    // Guests still see the package, with the amount alone.
+    const shown = (await page('pub-wd-lp')).design.packages.items[dinner.id];
+    expect(shown).toMatchObject(item);
+    expect(shown?.priceBasis ?? null).toBeNull();
+
+    // A change, then Restore: the draft is stored without the null basis, and is not a change.
+    const changed = state(
+      await send('put', '/widget-design/draft', {
+        version: published.version,
+        design: { ...published.draft, layout: 'banner' },
+      }),
+    );
+    expect(changed.changed).toBe(true);
+    const restored = state(await send('post', '/widget-design/restore', { version: changed.version }));
+    expect(restored.changed).toBe(false);
+    expect(state(await send('get', '/widget-design')).changed).toBe(false);
+  });
+
   it('reads a stored design with fields of a later release, at any depth, back intact (ZC tolerant read)', async () => {
     // Its own location and data, so it depends on no other test.
     const own = await restaurant(app, 'wd-tr');
