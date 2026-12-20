@@ -108,6 +108,13 @@ export async function locationGuests(
         FROM consent_event c
         WHERE c.organisation_id = g.organisation_id AND c.guest_id = g.id AND c.kind = 'marketing'
         ORDER BY c.occurred_at DESC, c.id DESC LIMIT 1)`.as('consent'),
+      // DR-194 (j), Codex review of 0fb2c210, point 3: for SMS, an e-mail change's withdrawal does not count.
+      sql<{ id: string; granted: boolean; source: string } | null>`(SELECT jsonb_build_object('id', c.id,
+          'granted', c.granted, 'source', c.source)
+        FROM consent_event c
+        WHERE c.organisation_id = g.organisation_id AND c.guest_id = g.id AND c.kind = 'marketing'
+          AND c.source <> 'contact_changed'
+        ORDER BY c.occurred_at DESC, c.id DESC LIMIT 1)`.as('consent_for_sms'),
       // P2: the guest's marketing-SMS consent. DR-176 (2026-12-12): the SMS opt-out link writes no to
       // `marketing_sms` (marketing only); a STOP reply writes no to `sms` (every SMS). Either no withholds.
       sql<{ granted: boolean } | null>`COALESCE(
@@ -146,6 +153,7 @@ export async function locationGuests(
     anonymisedAt: row.anonymised_at ? new Date(row.anonymised_at) : null,
     blocked: row.blocked,
     consent: row.consent,
+    consentForSms: row.consent_for_sms,
     smsConsent: row.sms_consent,
     smsMarketingConsent: row.sms_marketing_consent_id ? { id: row.sms_marketing_consent_id } : null,
     addressOptedOut: row.address_opted_out === true,

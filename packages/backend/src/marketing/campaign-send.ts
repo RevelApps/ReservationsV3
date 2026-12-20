@@ -201,6 +201,9 @@ async function batch(
     tenant.organisationId,
     frequencyWindowStart(now, settings.frequencyDays),
   );
+  const isSms = campaign.channel === 'sms';
+  // DR-194 (j), Codex review of 0fb2c210, point 3: an e-mail change's withdrawal is no SMS opt-out.
+  const marketingEvent = isSms ? sql`AND c.source <> 'contact_changed'` : sql``;
   const pending = await trx
     .selectFrom('marketing_recipient as r')
     .innerJoin('guest as g', (join) =>
@@ -221,11 +224,11 @@ async function batch(
       'g.anonymised_at',
       'g.archived_at',
       sql<boolean | null>`(SELECT c.granted FROM consent_event c
-        WHERE c.organisation_id = g.organisation_id AND c.guest_id = g.id AND c.kind = 'marketing'
+        WHERE c.organisation_id = g.organisation_id AND c.guest_id = g.id AND c.kind = 'marketing' ${marketingEvent}
         ORDER BY c.occurred_at DESC, c.id DESC LIMIT 1)`.as('granted'),
       // DR-187/DR-189 (review 2026-12-19): who recorded that event; an imported yes is no consent for SMS.
       sql<string | null>`(SELECT c.source FROM consent_event c
-        WHERE c.organisation_id = g.organisation_id AND c.guest_id = g.id AND c.kind = 'marketing'
+        WHERE c.organisation_id = g.organisation_id AND c.guest_id = g.id AND c.kind = 'marketing' ${marketingEvent}
         ORDER BY c.occurred_at DESC, c.id DESC LIMIT 1)`.as('granted_source'),
       // DR-176 (2026-12-12): the opt-out link's `marketing_sms` no, or a STOP reply's `sms` no, withholds.
       sql<boolean | null>`COALESCE(
@@ -249,7 +252,6 @@ async function batch(
     .orderBy('r.id')
     .limit(settings.ratePerMinute)
     .execute();
-  const isSms = campaign.channel === 'sms';
   // P2 (DR-176): one budget lock per location; the month's marketing segments so far, queued or sent.
   const budget = isSms ? await smsBudgetState(trx, tenant, now, smsPriceFor(settings, sms.priceMillis)) : null;
   let queued = 0;
@@ -268,8 +270,7 @@ async function batch(
             // is no consent any more. The audience reads live profiles only; this covers a snapshot taken before.
             recipient.archived_at !== null
             ? 'no_consent'
-            : (recipient.granted === false && !(isSms && recipient.granted_source === 'contact_changed')) ||
-                (isSms ? recipient.number_opted_out : recipient.address_opted_out)
+            : recipient.granted === false || (isSms ? recipient.number_opted_out : recipient.address_opted_out)
               ? 'unsubscribed'
               : recipient.basis === 'consent' && !marketingYes && !(isSms && recipient.sms_marketing === true)
                 ? 'no_consent'

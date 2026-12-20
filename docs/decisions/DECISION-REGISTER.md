@@ -614,6 +614,11 @@ the person's decision (the lead, 2026-12-20).**
    checks the organisation-wide opt-out of the address (e-mail) or number
    (SMS) once more, as the audience and the batch do: an opt-out on another
    profile between queueing and sending stops the message (`opted_out`).
+7. *A changed address withdraws no SMS consent* (Codex review of
+   `0fb2c210`, point 3). For SMS the audience, the batch and the delivery
+   worker read the profile's latest marketing event other than a
+   `contact_changed` withdrawal: an e-mail change withdraws `marketing`
+   (e-mail) only; a phone change withdraws `marketing_sms` (point 2).
 
 (k) **Lead decisions D1 and D2, 2026-12-20.**
 - *D1, a bookings column of another location can only be ignored.* The

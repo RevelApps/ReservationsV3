@@ -506,6 +506,8 @@ export class NotificationSender {
         'u.mobile_phone as user_phone',
         sql<boolean | null>`(SELECT ce.granted FROM consent_event ce
           WHERE ce.organisation_id = r.organisation_id AND ce.guest_id = r.guest_id AND ce.kind = 'marketing'
+            -- DR-194 (j), Codex review of 0fb2c210, point 3: an e-mail change's withdrawal is no SMS opt-out.
+            AND (c.channel <> 'sms' OR ce.source <> 'contact_changed')
           ORDER BY ce.occurred_at DESC, ce.id DESC LIMIT 1)`.as('granted'),
         addressOptedOut.as('address_opted_out'),
         numberOptedOut.as('number_opted_out'),

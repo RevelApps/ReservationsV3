@@ -273,3 +273,29 @@ describe('point 2: the last check before a campaign e-mail leaves reads the addr
     expect(mails).toContain('dirk@example.test');
   });
 });
+
+describe('point 3: a changed e-mail address withdraws no SMS consent', () => {
+  it('an explicit SMS yes still sends after the address changed, at the audience and at delivery', async () => {
+    const r = await restaurant(app, 'codex3-3-sms');
+    const eva = await guest(
+      r,
+      { name: 'Eva', email: 'eva@example.test', phone: '+31612345002' },
+      yes('marketing'),
+      yes('marketing_sms'),
+    );
+    await put(r, eva, { email: 'eva.nieuw@example.test', phone: '+31612345002' });
+    expect(await decide(r, eva, 'email')).toEqual({ send: false, reason: 'unsubscribed' });
+    expect(await decide(r, eva, 'sms')).toMatchObject({ send: true });
+    expect(await delivered(r, await queued(r, eva, 'sms'))).toEqual({ outcome: 'sent', skipReason: null });
+    expect(sms.to('+31612345002')).toHaveLength(1);
+  });
+
+  it('a general marketing yes keeps counting for SMS after the address changed', async () => {
+    const r = await restaurant(app, 'codex3-3-general');
+    const fien = await guest(r, { name: 'Fien', email: 'fien@example.test', phone: '+31612345003' }, yes('marketing'));
+    expect(await decide(r, fien, 'sms')).toMatchObject({ send: true });
+    await put(r, fien, { email: 'fien.nieuw@example.test', phone: '+31612345003' });
+    expect(await decide(r, fien, 'email')).toEqual({ send: false, reason: 'unsubscribed' });
+    expect(await decide(r, fien, 'sms')).toMatchObject({ send: true });
+  });
+});

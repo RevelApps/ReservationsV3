@@ -172,6 +172,7 @@ describe('consent decision', () => {
   it('DR-194 (j): a marketing no written because the address changed is no SMS opt-out', () => {
     const changed = guest({
       consent: { id: 'c-2', granted: false, source: 'contact_changed' },
+      consentForSms: null,
       smsMarketingConsent: { id: 's-3' },
     });
     expect(classifyRecipient(changed, false, NOW)).toEqual({ send: false, reason: 'unsubscribed' });
@@ -179,6 +180,17 @@ describe('consent decision', () => {
       send: true,
       basis: 'consent',
       consentEventId: 's-3',
+    });
+    // Codex review of 0fb2c210, point 3: the marketing yes before the change keeps counting for SMS.
+    const general = guest({
+      consent: { id: 'c-2', granted: false, source: 'contact_changed' },
+      consentForSms: { id: 'c-1', granted: true, source: 'booking' },
+    });
+    expect(classifyRecipient(general, false, NOW)).toEqual({ send: false, reason: 'unsubscribed' });
+    expect(classifyRecipient(general, false, NOW, 'sms')).toEqual({
+      send: true,
+      basis: 'consent',
+      consentEventId: 'c-1',
     });
   });
 

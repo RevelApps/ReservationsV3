@@ -43,6 +43,11 @@ export interface GuestFacts {
   /** The latest marketing consent event; null = never asked or answered. */
   consent: { id: string; granted: boolean; source: string } | null;
   /**
+   * DR-194 (j), Codex review of 0fb2c210, point 3: the latest marketing consent event other than a
+   * `contact_changed` withdrawal, which SMS reads (an e-mail change withdraws e-mail only); absent = `consent`.
+   */
+  consentForSms?: { id: string; granted: boolean; source: string } | null;
+  /**
    * P2: the marketing-SMS consent: no when the latest `marketing_sms` event (the SMS opt-out link, DR-176
    * 2026-12-12) or the latest `sms` event (a STOP reply) is a no; else the latest `sms` event; null = none.
    */
@@ -111,13 +116,12 @@ export function classifyRecipient(
   // soft opt-in.
   if (channel === 'email' ? guest.addressOptedOut : guest.numberOptedOut)
     return { send: false, reason: 'unsubscribed' };
-  if (guest.consent?.granted && marketingYesCounts(guest.consent.source, channel)) {
-    return { send: true, basis: 'consent', consentEventId: guest.consent.id };
+  // DR-194 (j): a marketing no written because the email address changed is no SMS opt-out (consentForSms).
+  const consent = channel === 'sms' && guest.consentForSms !== undefined ? guest.consentForSms : guest.consent;
+  if (consent?.granted && marketingYesCounts(consent.source, channel)) {
+    return { send: true, basis: 'consent', consentEventId: consent.id };
   }
-  // DR-194 (j): a marketing no written because the email address changed is no SMS opt-out (the number is the same).
-  if (guest.consent && !guest.consent.granted && !(channel === 'sms' && guest.consent.source === 'contact_changed')) {
-    return { send: false, reason: 'unsubscribed' };
-  }
+  if (consent && !consent.granted) return { send: false, reason: 'unsubscribed' };
   // DR-189: for SMS, a marketing-SMS yes is consent too (after every no above, which still wins).
   if (channel === 'sms' && guest.smsMarketingConsent) {
     return { send: true, basis: 'consent', consentEventId: guest.smsMarketingConsent.id };
