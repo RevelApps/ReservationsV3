@@ -293,8 +293,13 @@ describe('the import records marketing consent (DR-187)', () => {
     expect((await sendRollback(r, done, 'Wrong file')).status).toBe(202);
     expect(await commits.runRollback(r.scope, job.id)).toBe('rolled_back');
 
-    // The events stay (they are never changed); the profiles are archived.
-    expect(await events(r)).toEqual([...ANNA, ...IMPORTED]);
+    // The events stay (they are never changed); each import yes is followed by the rollback's withdrawal, also on an
+    // archived profile (DR-194 (j), Codex round 2, point 3); the profiles are archived.
+    const kept = await events(r);
+    expect(kept.filter((e) => e.source !== 'import_rollback')).toEqual([...ANNA, ...IMPORTED]);
+    expect(kept.filter((e) => e.source === 'import_rollback').map((e) => [e.email, e.granted])).toEqual(
+      IMPORTED.map((e) => [e.email, false]),
+    );
     const { rows } = await owner.query<{ n: number }>(
       `SELECT count(*)::int AS n FROM guest WHERE organisation_id = $1 AND archived_at IS NOT NULL`,
       [r.scope.organisationId],
@@ -360,22 +365,23 @@ describe('the import records marketing consent (DR-187)', () => {
       { granted: true, source: 'import' },
       { granted: true, source: 'guest' },
     ]);
-    // Archived profiles (Fenna, Gijs) keep their events unchanged, as before.
+    // Archived profiles (Fenna, Gijs) get the withdrawal too (DR-194 (j), Codex round 2, point 3).
     expect((await events(r)).filter((e) => e.source === 'import_rollback').map((e) => e.email)).toEqual([
       'bram@example.test',
+      'fenna@example.test',
+      'gijs@example.test',
     ]);
-    // The withdrawal is audited with the job.
+    // Each withdrawal is audited with the job.
     const { rows: audits } = await owner.query<{ entity_id: string; after: object }>(
       `SELECT entity_id, after_json AS after FROM audit_event
        WHERE organisation_id = $1 AND action = 'guest.consent_withdrawn'`,
       [r.scope.organisationId],
     );
-    expect(audits).toEqual([
-      {
-        entity_id: bram,
-        after: { kind: 'marketing', granted: false, source: 'import_rollback', importJobId: job.id },
-      },
-    ]);
+    expect(audits).toHaveLength(3);
+    expect(audits).toContainEqual({
+      entity_id: bram,
+      after: { kind: 'marketing', granted: false, source: 'import_rollback', importJobId: job.id },
+    });
     // The consent in force, as the guest profile shows it.
     const { rows: state } = await owner.query<{ id: string; granted: boolean }>(
       `SELECT DISTINCT ON (guest_id) guest_id AS id, granted FROM consent_event

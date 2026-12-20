@@ -112,6 +112,17 @@ export function consentContactsOf(
 }
 
 /**
+ * DR-194 (j), the lead 2026-12-20: a rolled-back import neutralises its own
+ * grant. Its yes and its own `import_rollback` withdrawal are no decision of
+ * the guest, so neither counts in an organisation-wide decision (archived
+ * profiles included); a re-import of the same file then gives the same
+ * consent as the first. `c` is the consent_event being read.
+ */
+export const ROLLED_BACK = sql<boolean>`(c.source = 'import_rollback' OR (c.source = 'import' AND EXISTS (SELECT 1 FROM consent_event w
+          WHERE w.organisation_id = c.organisation_id AND w.guest_id = c.guest_id AND w.kind = c.kind
+            AND w.source = 'import_rollback' AND w.import_job_id = c.import_job_id)))`;
+
+/**
  * DR-187/DR-189, DR-194 (Codex review, point 1): the contacts that have opted
  * out in the organisation, on any profile (phone numbers are not unique, and
  * an archived or merged profile's opt-out still binds its address), with the
@@ -120,7 +131,8 @@ export function consentContactsOf(
  * `marketing_sms` or the latest `sms` event of the profiles with that number
  * is a no, as the sender reads it (smsOptedOut). For review requests
  * (DR-194 (h)): the latest `review_email` event of an address, the latest
- * `review_sms` event of a number. The transaction carries the tenant context.
+ * `review_sms` event of a number. A rolled-back import's yes and withdrawal
+ * do not count (ROLLED_BACK). The transaction carries the tenant context.
  */
 export async function consentOptOuts(
   trx: Transaction<DB>,
@@ -136,7 +148,7 @@ export async function consentOptOuts(
       FROM consent_event c
       JOIN guest g ON g.id = c.guest_id AND g.organisation_id = c.organisation_id
       WHERE c.organisation_id = ${organisationId} AND c.kind = ANY (${OPT_OUT_KINDS[kinds].email}::text[])
-        AND g.email_key = ANY (${contacts.emails}::text[])
+        AND g.email_key = ANY (${contacts.emails}::text[]) AND NOT ${ROLLED_BACK}
       ORDER BY g.email_key, c.occurred_at DESC, c.id DESC`.execute(trx);
     for (const row of rows) if (!row.granted) emails.set(row.contact, new Date(row.occurred_at));
   }
@@ -146,7 +158,7 @@ export async function consentOptOuts(
       FROM consent_event c
       JOIN guest g ON g.id = c.guest_id AND g.organisation_id = c.organisation_id
       WHERE c.organisation_id = ${organisationId} AND c.kind = ANY (${OPT_OUT_KINDS[kinds].phone}::text[])
-        AND g.phone = ANY (${contacts.phones}::text[])
+        AND g.phone = ANY (${contacts.phones}::text[]) AND NOT ${ROLLED_BACK}
       ORDER BY g.phone, c.kind, c.occurred_at DESC, c.id DESC`.execute(trx);
     for (const row of rows) {
       if (row.granted) continue;

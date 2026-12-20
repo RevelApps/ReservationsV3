@@ -957,10 +957,10 @@ export class ImportCommitService extends ScopedRepository {
         job.id,
         actor,
       );
-      // DR-187: a profile that stays live keeps no consent of this import (review 2026-12-19).
-      if (result === 'skipped') {
-        await this.guests.withdrawImportedConsent(trx, scope.organisationId, item.entity_id, actor, job.id);
-      }
+      // DR-187: a profile that stays live keeps no consent of this import (review 2026-12-19). DR-194 (j), Codex
+      // round 2, point 3: an archived one neither. Its yes would otherwise stay the latest event of its email or
+      // number, and the opt-out checks of the organisation (smsOptedOut, consentOptOuts) read archived profiles too.
+      await this.guests.withdrawImportedConsent(trx, scope.organisationId, item.entity_id, actor, job.id);
       return { result, code: result === 'skipped' ? 'guest_changed' : null };
     }
     if (item.action === 'updated') {
