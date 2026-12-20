@@ -1689,6 +1689,8 @@ export class ReservationsService extends ScopedRepository {
           zone_id: checked.zoneId,
           cancelled_at: null,
           cancelled_late: false,
+          // ZC item 3: a staff restore is a new agreement; free cancellation follows the normal rule again.
+          ...(command === 'restore' ? { guest_cancel_until: null } : {}),
           no_show_at: null,
           no_show_fee: null,
           no_show_fee_currency: null,

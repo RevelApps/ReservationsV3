@@ -594,4 +594,48 @@ describe('a late guest move with late cancellation (ZC items 1 and 3)', () => {
       await putSettings({ changeHours: null, lateCancelOnline: false });
     }
   });
+
+  it('a staff restore is a new agreement: the kept deadline goes, and the normal rule applies again', async () => {
+    const booked = await book({
+      date: '2026-10-15',
+      time: '20:00',
+      partySize: 2,
+      email: 'hersteld-laat@test.nl',
+      phone: '+31 6 3000 0004',
+    });
+    const token = tokenOf(booked.manageUrl);
+    await putSettings({ changeHours: 1, lateCancelOnline: true });
+    try {
+      // 20:00 CEST = 18:00 UTC; 12 hours before, the guest moves it four days on: the passed deadline is kept.
+      clock.advance(new Date('2026-10-15T06:00:00.000Z').getTime() - clock.now().getTime());
+      const moved = await change(token, { date: '2026-10-19', time: '20:00', partySize: 2 });
+      expect(moved.status, JSON.stringify(moved.body)).toBe(200);
+      expect(ManageView.parse(moved.body)).toMatchObject({ cancelUntil: '2026-10-14T18:00:00.000Z', lateCancel: true });
+      const lateCancel = await cancel(token, { acceptLate: true });
+      expect(lateCancel.status, JSON.stringify(lateCancel.body)).toBe(200);
+      expect(await staffGet(booked.id)).toMatchObject({ bookingStatus: 'cancelled', cancelledLate: true });
+
+      // Staff restore the booking: a new agreement with the guest.
+      await r.reservations.restore(r.scope, booked.id, { actorType: 'staff', actorId: r.adminId });
+      expect(await staffGet(booked.id)).toMatchObject({ bookingStatus: 'confirmed', cancelledLate: false });
+      const kept = await owner.query<{ guest_cancel_until: Date | null }>(
+        'SELECT guest_cancel_until FROM reservation WHERE id = $1',
+        [booked.id],
+      );
+      expect(kept.rows[0]!.guest_cancel_until).toBeNull();
+      // 24 hours before 19 October, 18:00 UTC: free again.
+      expect(await view(token)).toMatchObject({
+        cancelUntil: '2026-10-18T18:00:00.000Z',
+        canCancel: true,
+        lateCancel: false,
+      });
+      const counted = await lateCount(booked.id);
+      const res = await cancel(token);
+      expect(res.status, JSON.stringify(res.body)).toBe(200);
+      expect(await staffGet(booked.id)).toMatchObject({ bookingStatus: 'cancelled', cancelledLate: false });
+      expect(await lateCount(booked.id)).toBe(counted);
+    } finally {
+      await putSettings({ changeHours: null, lateCancelOnline: false });
+    }
+  });
 });
