@@ -744,3 +744,40 @@ describe('the auto-checkout job (block B09 base; DR-54)', () => {
     expect(lines.join('')).toContain('"checkedOut":2');
   });
 });
+
+describe('arrival times closed online every week (ZC item 14, Codex: persistence round-trip)', () => {
+  it('stores them sorted and unique, keeps them when a PUT leaves them out, clears them with [], refuses a bad time', async () => {
+    const own = (
+      await services(app).locations.create(
+        { organisationId: org.organisationId },
+        {
+          ...onboardingCommand('services-zc14').firstLocation,
+          slug: 'zc14',
+          publicSlug: 'services-a-zc14',
+          timezone: 'Europe/Amsterdam',
+        },
+        { actorType: 'system', actorId: null },
+      )
+    ).id;
+    const created = await createService(
+      { weekday: 3, name: 'Diner', startTime: '17:00', endTime: '22:00', onlineClosedTimes: ['19:15', '19:00', '19:15'] },
+      own,
+    );
+    expect(created.onlineClosedTimes).toEqual(['19:00', '19:15']);
+    // A PUT without the field leaves the stored times as they are.
+    const { onlineClosedTimes: _times, ...withoutTimes } = created;
+    const renamed = await updateService(withoutTimes as Service, { name: 'Diner laat' });
+    expect(renamed.status, JSON.stringify(renamed.body)).toBe(200);
+    const kept = Service.parse(renamed.body);
+    expect(kept.onlineClosedTimes).toEqual(['19:00', '19:15']);
+    const read = ServiceList.parse((await admin.send('get', `${at(own)}/services`)).body);
+    expect(read.items.find((s) => s.id === created.id)?.onlineClosedTimes).toEqual(['19:00', '19:15']);
+    // One element holding two times is refused, not stored.
+    const bad = await updateService(kept, { onlineClosedTimes: ['19:00,19:15'] });
+    expect(bad.status).toBe(422);
+    // An empty list clears them.
+    const cleared = await updateService(kept, { onlineClosedTimes: [] });
+    expect(cleared.status, JSON.stringify(cleared.body)).toBe(200);
+    expect(Service.parse(cleared.body).onlineClosedTimes).toEqual([]);
+  });
+});
