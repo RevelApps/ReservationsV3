@@ -230,6 +230,7 @@ describe('the widget design (FEAT-021)', () => {
       await saveOther(published.version, { ...published.draft, welcome: { nl: 'Welkom', en: ' ' } }),
     );
     expect(written.draft.welcome).toEqual({ nl: 'Welkom' });
+    expect(written.changed).toBe(true);
     expect((await stored('draft')).welcome).toEqual({ nl: 'Welkom' });
 
     // Cleared again, the key is gone and the draft equals the published design.
