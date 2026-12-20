@@ -678,6 +678,8 @@ test.describe('touch scrolling', () => {
     const api = await scenario(page, 'ready', ['settings.modify']);
     await page.route(`**/api${API}/zones`, (route) => route.fulfill({ json: { items: zones } }));
     await page.route(`**/api${API}/tables`, (route) => route.fulfill({ json: { items: tables } }));
+    // The screen reads the table combinations too (FEAT-024); without them it shows "not found".
+    await page.route(`**/api${API}/table-combinations`, (route) => route.fulfill({ json: { items: [] } }));
     return api;
   };
 
@@ -759,6 +761,40 @@ test.describe('touch scrolling', () => {
     await page.keyboard.press('Enter');
     await expect(page.locator('.mx-row')).toHaveCount(lanes);
     api.check();
+  });
+
+  // The docked editor of Settings → Tables & zones on a laptop: a scroll over the panel reaches the page,
+  // a select keeps its chevron inside the control, and the min/max steppers fill their fields.
+  test('the docked editor scrolls the page and its controls fill their fields', async ({ page }) => {
+    await page.setViewportSize({ width: 1460, height: 706 });
+    await zonesScenario(page);
+    await page.goto(`${BASE}/settings/zones?tab=tables`);
+    await page.getByRole('row').filter({ hasText: 'S1' }).first().click();
+    const panel = page.locator('.slideover.docked');
+    await expect(panel.getByRole('group', { name: 'Minimaal' })).toBeVisible();
+    // The panel slides in; measure once it stands still.
+    await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)));
+
+    for (const name of ['Minimaal', 'Maximaal']) {
+      // The box already filled the field; its − value + sat on the left with empty room after the +.
+      const stepper = panel.getByRole('group', { name });
+      const field = stepper.locator('xpath=..');
+      const more = stepper.getByRole('button').last();
+      const [s, f, m] = [(await stepper.boundingBox())!, (await field.boundingBox())!, (await more.boundingBox())!];
+      expect(Math.abs(s.width - f.width)).toBeLessThanOrEqual(1);
+      expect(s.x + s.width - (m.x + m.width)).toBeLessThanOrEqual(2);
+    }
+    const selects = await panel.locator('.edsec .field select, select.selin').all();
+    expect(selects.length).toBeGreaterThan(0);
+    for (const select of selects) {
+      await expect(select).toHaveCSS('appearance', 'none');
+      expect(parseFloat(await select.evaluate((el) => getComputedStyle(el).paddingRight))).toBeGreaterThanOrEqual(30);
+    }
+
+    // The docked panel lets the scroll through to the page. Headless Chromium chains a wheel past "contain"
+    // anyway, so the rule itself is checked; desktop Chrome kept the page still (0 px) without it.
+    await expect(panel.locator('.pbody')).toHaveCSS('overscroll-behavior-y', 'auto');
+    expect(await page.locator('.work-main').evaluate((el) => el.scrollHeight - el.clientHeight)).toBeGreaterThan(20);
   });
 
   test('a side panel keeps its swipes to itself', async ({ page }) => {
