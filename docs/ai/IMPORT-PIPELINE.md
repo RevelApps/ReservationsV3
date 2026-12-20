@@ -283,8 +283,9 @@ ReservationRow  { externalId, guestRef, date, time, partySize, status,
 - **Zenchef guest export (register DR-194).** A deterministic header pass
   (`dictionary.ts`) gives each of the 32 columns its guest field by exact
   name ("Bookings number <location>" only under the exact name of the job's
-  location; another location's column is not imported and never a note
-  line), with the AI off as well
+  location, case and spacing aside; another location's column is not
+  imported and never a note line, also when the AI or a template learned at
+  another location proposes it), with the AI off as well
   and over an AI answer; the file is recognised as Zenchef from its columns
   (`recognisedSource`), and then `'-` is an empty cell in every column. New
   fields: `guest.reviewEmailConsent`/`At`, `guest.reviewSmsConsent`/`At`

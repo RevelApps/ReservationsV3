@@ -419,7 +419,8 @@ the file).
 
 (a) **Header pass.** A deterministic pass (`dictionary.ts`) knows the 32
 column names exactly and "Bookings number <location>" only under the exact
-name of the job's location (compared as a value key). A column with another
+name of the job's location (case and spacing aside; an accent or a sign
+counts). A column with another
 location's name is not imported, also when it is the only one, and never
 becomes a guest note line (see (h)). It runs with the AI off too, and
 over an AI answer: a known column takes its field, an AI choice of that field
@@ -513,8 +514,12 @@ the lead, 2026-12-20).**
    whole family; the guest detail of an anonymised profile shows no
    allergies.
 4. *"Bookings number <location>"* counts only under the exact name of the
-   job's location; other locations' columns are not imported (no field, the
-   reason on the column) and never land in the organisation-wide notes.
+   job's location (case and spacing aside); other locations' columns are not
+   imported (no field, the reason on the column) and never land in the
+   organisation-wide notes. This holds for every proposal: the header pass,
+   the AI, and a template the organisation learned at another location
+   (templates are shared by the organisation's locations). A person who maps
+   such a column by hand decides that themselves.
 5. *Review withdrawal after a merge* stops a review request: the sender reads
    `review_email` across the merge family.
 6. *The down of `20270107100000_consent_review_kinds`* never erases consent
