@@ -428,10 +428,17 @@ function TypeEditor({
         const body = JSON.stringify(bodyOf(latest));
         const valid = latest.name.trim() !== '' && !latest.availability.days.some(badWindow);
         if (valid && body !== state.sent) {
-          const saved = await api.updateReservationType(scope, state.saved.id, {
-            ...bodyOf(latest),
-            version: state.saved.version,
-          });
+          let saved: ReservationType;
+          try {
+            saved = await api.updateReservationType(scope, state.saved.id, {
+              ...bodyOf(latest),
+              version: state.saved.version,
+            });
+          } catch (error) {
+            // A change made while the refused save was on its way gets its own save.
+            if (newest.current !== latest) continue;
+            throw error;
+          }
           state = created.current = { saved, sent: body };
           continue;
         }
