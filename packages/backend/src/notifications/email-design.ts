@@ -120,7 +120,7 @@ export async function publishedEmailDesign(
     .select(['l.public_slug', 'w.design'])
     .where('l.id', '=', locationId)
     .executeTakeFirstOrThrow();
-  // ZC item 10 (Codex finding 1): the tolerant reader, as the api's.
+  // ZC tolerant read: the api's reader, so a field of a later release does not drop the design.
   const design = row.design ? parseStoredWidgetDesign(row.design) : null;
   if (!design) return { design: null, slug: row.public_slug };
   const ids = designAssetIds(design);

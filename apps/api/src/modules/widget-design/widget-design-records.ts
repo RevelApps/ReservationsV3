@@ -15,8 +15,8 @@ export async function startingDesign(
 
 /**
  * A stored design, or null when it no longer reads as one (it then falls back
- * to the starting design). A top-level field of a later release is dropped
- * rather than losing the design (ZC item 10, Codex finding 1).
+ * to the starting design). A field of a later release, at any depth, is
+ * dropped rather than losing the design (ZC tolerant read).
  */
 export function parseDesign(value: unknown): WidgetDesign | null {
   return parseStoredWidgetDesign(value);

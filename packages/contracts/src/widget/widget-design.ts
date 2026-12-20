@@ -186,15 +186,41 @@ export function storableWidgetDesign(design: WidgetDesign): WidgetDesign {
 }
 
 /**
- * The reader for stored designs: the same rules as WidgetDesign, but a
- * top-level field this release does not know is dropped instead of making the
- * whole design unreadable (which would fall back to the starting design).
+ * The reader for stored designs (ZC tolerant read). The rules are those of
+ * WidgetDesign, but a field this release does not know — at any depth: the
+ * design itself, a language's texts, a package, the e-mail and so on — is
+ * dropped instead of making the whole design unreadable (it would otherwise
+ * fall back to the starting design, and e-mails would go out without it).
+ * Every known value is kept; an invalid known value still refuses the design
+ * (null), exactly as the strict schema does. The stored value is not changed.
  * Requests stay strict (SaveWidgetDraftRequest).
+ *
+ * How: the strict schema reports each unknown field as an `unrecognized_keys`
+ * issue with its path; those fields are left out of a copy and the copy is
+ * parsed again. Any other issue refuses the design.
  */
-const StoredWidgetDesign = z.object(WidgetDesign.shape);
 export function parseStoredWidgetDesign(value: unknown): WidgetDesign | null {
-  const parsed = StoredWidgetDesign.safeParse(value);
-  return parsed.success ? storableWidgetDesign(parsed.data) : null;
+  let candidate = value;
+  let copied = false;
+  // One pass finds the unknown fields at every depth; a few more only guard odd input.
+  for (let pass = 0; pass < 5; pass += 1) {
+    const parsed = WidgetDesign.safeParse(candidate);
+    if (parsed.success) return parsed.data;
+    const issues = parsed.error.issues;
+    if (issues.some((issue) => issue.code !== 'unrecognized_keys')) return null;
+    if (!copied) {
+      candidate = structuredClone(candidate);
+      copied = true;
+    }
+    for (const issue of issues) {
+      if (issue.code !== 'unrecognized_keys') continue;
+      let target: unknown = candidate;
+      for (const key of issue.path) target = (target as Record<PropertyKey, unknown> | undefined)?.[key];
+      if (target === null || typeof target !== 'object' || Array.isArray(target)) return null;
+      for (const key of issue.keys) delete (target as Record<string, unknown>)[key];
+    }
+  }
+  return null;
 }
 
 /**
