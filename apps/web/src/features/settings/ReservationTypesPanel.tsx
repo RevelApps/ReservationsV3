@@ -403,19 +403,31 @@ function TypeEditor({
   );
   // The newest draft, so changes made while the new type is being created are not lost.
   const newest = useRef(draft);
+  // A new type is created once: two commits in one tick (leaving the name and a click) both see `isPending` false.
+  const creating = useRef(false);
   const create = useMutation({
     mutationFn: async (d: Draft) => {
-      const saved = await api.createReservationType(scope, bodyOf(d));
-      const latest = newest.current;
-      const valid = latest.name.trim() !== '' && !latest.availability.days.some(badWindow);
-      return valid && JSON.stringify(bodyOf(latest)) !== JSON.stringify(bodyOf(d))
-        ? api.updateReservationType(scope, saved.id, { ...bodyOf(latest), version: saved.version })
-        : saved;
+      let saved = await api.createReservationType(scope, bodyOf(d));
+      let sent = JSON.stringify(bodyOf(d));
+      // Every change made meanwhile is saved — also during these saves and the list refresh — before the editor
+      // reopens on the stored type, which would otherwise drop them.
+      for (;;) {
+        const latest = newest.current;
+        const body = JSON.stringify(bodyOf(latest));
+        const valid = latest.name.trim() !== '' && !latest.availability.days.some(badWindow);
+        if (valid && body !== sent) {
+          saved = await api.updateReservationType(scope, saved.id, { ...bodyOf(latest), version: saved.version });
+          sent = body;
+          continue;
+        }
+        // The list holds the new type before the editor reopens on it.
+        await auto.refresh();
+        if (newest.current === latest) return saved;
+      }
     },
-    // The list holds the new type before the editor reopens on it.
-    onSuccess: async (saved) => {
-      await auto.refresh();
-      onCreated(saved.id);
+    onSuccess: (saved) => onCreated(saved.id),
+    onSettled: () => {
+      creating.current = false;
     },
   });
   const remove = useSettingsMutation((id: string) => api.deleteReservationType(scope, id));
@@ -428,7 +440,11 @@ function TypeEditor({
     if (readOnly || next.name.trim() === '' || next.availability.days.some(badWindow)) return;
     if (others.some((x) => x.name.trim().toLowerCase() === next.name.trim().toLowerCase())) return;
     if (!type) {
-      if (!create.isPending) create.mutate(next);
+      // While it is being created, the create saves `newest` itself.
+      if (!creating.current) {
+        creating.current = true;
+        create.mutate(next);
+      }
       return;
     }
     const stored = auto.latest.current ?? type;
