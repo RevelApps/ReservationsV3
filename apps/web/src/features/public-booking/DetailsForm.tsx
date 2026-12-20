@@ -5,7 +5,7 @@ import {
   type PublicHold,
   type PublicLocation,
 } from '@guestit/contracts';
-import { type FormEvent, useState } from 'react';
+import { type FormEvent, useRef, useState } from 'react';
 import { translated } from '@guestit/contracts';
 import { useTranslation } from 'react-i18next';
 import { ApiError, NetworkError } from '../../lib/api/client';
@@ -54,6 +54,8 @@ type Field = 'name' | 'email' | 'phone' | 'occasion' | 'note';
 type Optional = 'phone' | 'occasion' | 'note';
 const isOptional = (field: Field | undefined): field is Optional =>
   field === 'phone' || field === 'occasion' || field === 'note';
+/** ZC item 11: a settings reload gives up after this long; it never holds the confirm button. */
+const RELOAD_TIMEOUT_MS = 8_000;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const FIELD_OF: Record<string, Field> = {
   'guest.name': 'name',
@@ -101,6 +103,10 @@ export function DetailsForm({
   // ZC item 11: the fields a 422 named as required. The restaurant may have changed its settings while the guest
   // was on the form; these are then shown and required even before (or without) the reloaded settings.
   const [serverRequired, setServerRequired] = useState<ReadonlySet<Optional>>(new Set());
+  // ZC item 11: the fields the latest 422 named as required, and whether a settings reload is under way. The reload
+  // is separate from `busy`: the guest can fill in the field and confirm again while it runs.
+  const lastRequired = useRef<readonly Optional[]>([]);
+  const reloading = useRef(false);
   // ZC item 11: the restaurant may require an asked occasion or note; the server checks the same rule.
   const askPhone = widget.askPhone || serverRequired.has('phone');
   const askOccasion = widget.askOccasion || serverRequired.has('occasion');
@@ -171,13 +177,36 @@ export function DetailsForm({
         await submit(details(), key.current(), captchaToken);
       } catch (error) {
         if (!(error instanceof NetworkError)) key.renew();
-        await handle(error);
+        handle(error);
       } finally {
         setBusy(false);
       }
     });
 
-  const handle = async (error: unknown) => {
+  /**
+   * ZC item 11: reloads the settings without blocking the form, at most one at a time and for at most
+   * RELOAD_TIMEOUT_MS. Once they arrive, the fields only the fallback required follow them again: only those the
+   * latest 422 named stay required. A failed or timed-out reload keeps the fallback.
+   */
+  const reloadSettings = () => {
+    if (!onSettingsStale || reloading.current) return;
+    reloading.current = true;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const timeout = new Promise<'timeout'>((resolve) => {
+      timer = setTimeout(() => resolve('timeout'), RELOAD_TIMEOUT_MS);
+    });
+    void Promise.race([onSettingsStale().then(() => 'loaded' as const), timeout])
+      .then((outcome) => {
+        if (outcome === 'loaded') setServerRequired(new Set(lastRequired.current));
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        clearTimeout(timer);
+        reloading.current = false;
+      });
+  };
+
+  const handle = (error: unknown) => {
     if (error instanceof NetworkError) return setFormError(t('pub.details.errors.NETWORK'));
     if (!(error instanceof ApiError)) return setFormError(t('pub.details.errors.failed'));
     if (error.code === 'CAPTCHA_REQUIRED') return requestCaptcha((token) => book(token));
@@ -214,11 +243,14 @@ export function DetailsForm({
           (field === 'occasion' && !occasionRequired) ||
           (field === 'note' && !noteRequired),
       );
-      if (required.length) setServerRequired((prev) => new Set([...prev, ...required]));
+      if (required.length) {
+        lastRequired.current = required;
+        setServerRequired((prev) => new Set([...prev, ...required]));
+      }
       // An offer the server refuses (switched off or no longer valid) is cleared; the settings show what is left.
       const offerRefused = error.details.some((detail) => detail.field === 'offerId');
       if (offerRefused) setOfferId('');
-      if ((stale || offerRefused) && onSettingsStale) await onSettingsStale().catch(() => undefined);
+      if (stale || offerRefused) reloadSettings();
       if (Object.keys(byField).length) {
         setErrors(byField);
         return setFormError(t('pub.details.fixFields'));
