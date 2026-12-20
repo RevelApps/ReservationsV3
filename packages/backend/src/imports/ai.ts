@@ -1,5 +1,6 @@
 import type { AiMappingRequest, TargetField } from '@guestit/contracts';
 import { anthropicConfigFromEnv, anthropicImportAi } from './anthropic.ts';
+import { dictionaryChoices, RESERVATION_CORE_WORDS } from './dictionary.ts';
 import { KNOWN_VALUES, valueKey } from './normalise.ts';
 
 /**
@@ -155,6 +156,16 @@ const SYNONYMS: Record<TargetField, readonly string[]> = {
   'guest.emailAlt': ['professionalemail', 'workemail', 'zakelijkemail', 'emailzakelijk'],
   'guest.phoneAlt': ['professionalphone', 'workphone', 'zakelijktelefoon', 'telefoonzakelijk'],
   'guest.lastActivityAt': ['updatedat', 'lastupdated', 'laatstgewijzigd', 'lastactivity', 'lastactivityat'],
+  // DR-194 (the deterministic header pass, `dictionary.ts`, knows the exact Zenchef names first).
+  'guest.reviewEmailConsent': ['reviewoptin', 'mailoptinreview', 'reviewconsent', 'reviewtoestemming'],
+  'guest.reviewEmailConsentAt': ['registrationdateoptinreviewmail', 'reviewoptindatum'],
+  'guest.reviewSmsConsent': ['smsoptinreview', 'smsreviewoptin'],
+  'guest.reviewSmsConsentAt': ['registrationdateoptinreviewsms'],
+  'guest.customerSince': ['customersince', 'klantsinds', 'gastsinds', 'clientdepuis'],
+  'guest.importedBookings': ['bookingsnumber', 'numberofbookings', 'aantalreserveringen', 'bookingcount'],
+  'guest.importedNoShow': ['hasnoshow', 'noshowcount', 'numberofnoshows'],
+  'guest.allergens': ['allergiestags', 'allergytags', 'allergenen', 'allergens'],
+  'guest.allergyText': ['allergiesnotes', 'allergynotes', 'allergienotities'],
   // DR-189 (part 2).
   'guest.country': ['country', 'countrycode', 'landcode', 'pays'],
   'guest.birthday': ['birthdate', 'birthday', 'dateofbirth', 'geboortedatum', 'verjaardag', 'anniversaire'],
@@ -174,20 +185,9 @@ const SYNONYMS: Record<TargetField, readonly string[]> = {
     'id',
   ],
   'reservation.guestRef': ['gastreferentie', 'guestref', 'guestreference'],
-  'reservation.date': ['datum', 'date', 'reserveringsdatum', 'bookingdate', 'reservationdate', 'dag', 'day'],
-  'reservation.time': ['tijd', 'time', 'aanvang', 'starttijd', 'starttime', 'arrival', 'aankomst', 'aankomsttijd'],
-  'reservation.partySize': [
-    'personen',
-    'aantalpersonen',
-    'pax',
-    'covers',
-    'partysize',
-    'gasten',
-    'guests',
-    'persons',
-    'aantal',
-    'people',
-  ],
+  'reservation.date': RESERVATION_CORE_WORDS.date,
+  'reservation.time': RESERVATION_CORE_WORDS.time,
+  'reservation.partySize': RESERVATION_CORE_WORDS.partySize,
   'reservation.status': ['status', 'state', 'reserveringsstatus', 'bookingstatus'],
   'reservation.source': ['bron', 'source', 'kanaal', 'channel', 'herkomst'],
   'reservation.areaOrTable': ['tafel', 'table', 'area', 'ruimte', 'zone', 'tafelnummer', 'tablenumber', 'section'],
@@ -217,7 +217,7 @@ const SYNONYMS: Record<TargetField, readonly string[]> = {
  * would turn a guest file into a reservation file whose every row lacks a
  * date, a time and a party size.
  */
-const NEVER_MAPPED = new Set(['hasnoshow', 'hasnoshows', 'noshowcount', 'noshows', 'numberofnoshows']);
+const NEVER_MAPPED = new Set(['hasnoshows', 'noshows']);
 
 /**
  * DR-189 (part 2): fields whose words match only a whole column name. Short
@@ -270,10 +270,17 @@ export function simulatedImportAi(): ImportAiProvider {
       const valueMappings: { sourceColumn: string; sourceValue: string; targetValue: string; confidence: number }[] =
         [];
       const fields = Object.entries(SYNONYMS) as [TargetField, readonly string[]][];
-      for (const column of request.columns) {
+      // DR-194: the known column names first (the same pass that runs without the AI); their fields are taken.
+      const known = dictionaryChoices(
+        request.columns.map((column) => column.name),
+        { locationName: null },
+      );
+      for (const choice of known) if (choice.targetField) taken.add(choice.targetField);
+      for (const [index, column] of request.columns.entries()) {
         const name = key(column.name);
-        let best: { field: TargetField; confidence: number } | null = null;
-        for (const [field, words] of NEVER_MAPPED.has(name) ? [] : fields) {
+        const fixed = known[index]!.targetField;
+        let best: { field: TargetField; confidence: number } | null = fixed ? { field: fixed, confidence: 0.95 } : null;
+        for (const [field, words] of fixed || NEVER_MAPPED.has(name) ? [] : fields) {
           if (taken.has(field)) continue;
           if (words.includes(name)) {
             best = { field, confidence: 0.95 };

@@ -124,6 +124,8 @@ export interface ImportedGuestFields {
   birthday?: Birthday | null;
   /** DR-189 (part 2): from the file's address columns; only on a profile without invoice details. */
   invoiceDetails?: InvoiceDetails | null;
+  /** DR-194: customer since, from the file; a new profile only. */
+  customerSince?: Date | null;
 }
 
 /** DR-189: the request field and the column of each FEAT-023 name part. */
@@ -397,6 +399,7 @@ export class GuestService extends ScopedRepository {
           ...columns,
           name: fields.name,
           last_activity_at: fields.lastActivityAt ?? now,
+          customer_since: fields.customerSince ?? null,
           invoice_details: fields.invoiceDetails ? JSON.stringify(fields.invoiceDetails) : null,
         })
         .returning(['id', 'version'])
@@ -999,5 +1002,5 @@ function dateOnly(value: Date): string {
 }
 
 /** DR-187: the consent kinds an import records (recordImportedConsent) and a rollback withdraws. */
-const IMPORTED_CONSENT_KINDS = ['marketing', 'marketing_sms'] as const;
+const IMPORTED_CONSENT_KINDS = ['marketing', 'marketing_sms', 'review_email', 'review_sms'] as const;
 type ImportedConsentKind = (typeof IMPORTED_CONSENT_KINDS)[number];

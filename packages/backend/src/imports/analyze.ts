@@ -9,7 +9,7 @@ import type {
   TargetField,
   ValueMapping,
 } from '@guestit/contracts';
-import { ImportNote, TARGET_FIELD_KEYS } from '@guestit/contracts';
+import { ImportNote, MULTI_COLUMN_FIELDS, TARGET_FIELD_KEYS } from '@guestit/contracts';
 import { z } from 'zod';
 import { currentCorrelationId, type Logger } from '@guestit/observability/node';
 import type { Transaction } from 'kysely';
@@ -19,6 +19,7 @@ import { withTenantContext } from '../database/tenant-context.ts';
 import type { ObjectStore } from '../files/object-store.ts';
 import type { AiUsage, ImportAiProvider } from './ai.ts';
 import { estimateCostMicros } from './anthropic.ts';
+import { dictionaryChoices, recognisedSource } from './dictionary.ts';
 import { ImportFileError, NeedsExtractionError } from './errors.ts';
 import { importAiSwitchOn } from './ai-switch.ts';
 import { type ColumnChoice, evaluateMapping, validateProposal } from './mapping.ts';
@@ -69,8 +70,10 @@ export async function analyzeImport(
       .selectFrom('import_job as j')
       .innerJoin('import_source as s', 's.import_job_id', 'j.id')
       .innerJoin('organisation as o', 'o.id', 'j.organisation_id')
+      .innerJoin('location as l', 'l.id', 'j.location_id')
       .select([
         'j.id',
+        'l.name as location_name',
         'j.location_id',
         'j.status',
         'j.version',
@@ -199,6 +202,13 @@ export async function analyzeImport(
         logger.warn('import AI answer rejected; the mapping is manual', { ...fields, rejection });
       }
     }
+  }
+
+  // DR-194: the deterministic header pass, also without the AI. Known column names get their field;
+  // an AI choice for another column with that field is dropped (one column per field).
+  if (!extracted && matched?.match !== 'exact') {
+    proposal = withDictionary(proposal, dictionaryChoices(document.header, { locationName: job.location_name }));
+    source ??= recognisedSource(document.header);
   }
 
   const options = { country: job.country, version: job.mapping_version + 1 };
@@ -484,4 +494,34 @@ export async function auditImport(
       correlation_id: currentCorrelationId() ?? null,
     })
     .execute();
+}
+
+/**
+ * DR-194: the AI layer's proposal (or none) with the deterministic header pass
+ * laid over it: a column the pass knows takes its field; another column the
+ * AI gave that field loses it (except a note-line field, which takes several);
+ * the AI's value mappings stay only for columns whose field did not change.
+ */
+export function withDictionary(
+  proposal: { choices: ColumnChoice[]; valueMappings: ValueMapping[] } | null,
+  known: readonly ColumnChoice[],
+): { choices: ColumnChoice[]; valueMappings: ValueMapping[] } | null {
+  const fixed = new Set(known.flatMap((choice) => (choice.targetField ? [choice.targetField] : [])));
+  if (fixed.size === 0) return proposal;
+  const fromAi = new Map(proposal?.choices.map((choice) => [choice.sourceColumn, choice]) ?? []);
+  const choices = known.map((choice): ColumnChoice => {
+    if (choice.targetField) return choice;
+    const ai = fromAi.get(choice.sourceColumn);
+    if (!ai?.targetField || (fixed.has(ai.targetField) && !MULTI_COLUMN_FIELDS.includes(ai.targetField))) {
+      return { sourceColumn: choice.sourceColumn, targetField: null, confidence: null, rationale: null };
+    }
+    return ai;
+  });
+  const fieldOf = new Map(choices.map((choice) => [choice.sourceColumn, choice.targetField]));
+  const valueMappings = (proposal?.valueMappings ?? []).filter(
+    (mapping) =>
+      fieldOf.get(mapping.sourceColumn) !== null &&
+      fieldOf.get(mapping.sourceColumn) === fromAi.get(mapping.sourceColumn)?.targetField,
+  );
+  return { choices, valueMappings };
 }

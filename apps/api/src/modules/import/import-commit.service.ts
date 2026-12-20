@@ -457,6 +457,18 @@ export class ImportCommitService extends ScopedRepository {
         });
       }
     }
+    // DR-194: consent to review requests, under the same rules (a new profile, the row's own contact, yes only).
+    if (plan.guest.action === 'new' && guest.guestId && values.reviewEmailConsent === true) {
+      const email = await this.profileEmail(trx, scope, guest.guestId);
+      if (sameContact(values.email, email)) {
+        await this.recordFileConsent(trx, scope, context, guest.guestId, 'review_email', values.reviewEmailConsentAt ?? null, NO_CONTACTS);
+      }
+    }
+    if (plan.guest.action === 'new' && guest.guestId && values.reviewSmsConsent === true) {
+      if (await this.ownPhone(trx, scope, guest.guestId, values.phone)) {
+        await this.recordFileConsent(trx, scope, context, guest.guestId, 'review_sms', values.reviewSmsConsentAt ?? null, NO_CONTACTS);
+      }
+    }
     const reservation = plan.reservation;
     if (reservation.action === 'duplicate') return { result: 'duplicate', code: 'in_file', ...ids(guest, null) };
     if (reservation.action === 'error') return { result: 'error', code: 'invalid', ...ids(guest, null) };
@@ -535,13 +547,18 @@ export class ImportCommitService extends ScopedRepository {
         const lastActivityAt = values.lastActivityAt
           ? await this.fileMoment(trx, context, values.lastActivityAt)
           : undefined;
+        // DR-194: customer since, when the file's date is in the past (an unreadable one was a notice).
+        const customerSince = values.customerSince
+          ? consentInstant(values.customerSince, await this.zone(trx, context), this.clock.now())
+          : null;
         const created = await this.guests.createImported(
           trx,
           organisationId,
-          { ...fields, notes, lastActivityAt },
+          { ...fields, notes, lastActivityAt, customerSince },
           actor,
           job.id,
         );
+        await this.importedHistory(trx, scope, context, created.id, values, plan);
         await this.provenance(trx, scope, job, record, {
           entityType: 'guest',
           entityId: created.id,
@@ -900,6 +917,26 @@ export class ImportCommitService extends ScopedRepository {
       .executeTakeFirst();
     const status = failed ? 'rollback_incomplete' : 'rolled_back';
     const now = this.clock.now();
+    // DR-194: what the import brought besides profiles goes with it: allergies and the source's history.
+    await trx
+      .deleteFrom('guest_allergy')
+      .where('organisation_id', '=', scope.organisationId)
+      .where('import_job_id', '=', job.id)
+      .where('confirmed_at', 'is', null)
+      .execute();
+    await trx
+      .updateTable('guest_location_data')
+      .set((eb) => ({
+        imported_bookings: null,
+        imported_no_show: null,
+        imported_source: null,
+        imported_job_id: null,
+        version: eb('version', '+', 1),
+        updated_at: now,
+      }))
+      .where('organisation_id', '=', scope.organisationId)
+      .where('imported_job_id', '=', job.id)
+      .execute();
     await trx
       .updateTable('import_job')
       .set({
@@ -1181,7 +1218,7 @@ export class ImportCommitService extends ScopedRepository {
     scope: TenantContext,
     context: CommitContext,
     guestId: string,
-    kind: 'marketing' | 'marketing_sms',
+    kind: 'marketing' | 'marketing_sms' | 'review_email' | 'review_sms',
     value: string | null,
     contacts: ConsentContacts,
   ): Promise<void> {
@@ -1248,6 +1285,58 @@ export class ImportCommitService extends ScopedRepository {
     if (!row?.phone) return null;
     const read = normalisePhone(phone, row.country);
     return read.ok && read.e164 === row.phone ? row.phone : null;
+  }
+
+  /**
+   * DR-194: what a new profile gets besides its fields: the source's own
+   * booking count and no-show flag at the import's location (kept apart from
+   * our counts, as given) and, only with the dry run's dietary permission, the
+   * allergies, unconfirmed. Both name the import, whose rollback removes them.
+   */
+  private async importedHistory(
+    trx: Transaction<DB>,
+    scope: TenantContext,
+    context: CommitContext,
+    guestId: string,
+    values: RowValues,
+    plan: RowPlan['plan']['guest'],
+  ): Promise<void> {
+    const { job } = context;
+    const bookings = values.importedBookings ?? null;
+    const noShow = values.importedNoShow ?? null;
+    if (bookings !== null || noShow !== null) {
+      const platform = await trx
+        .selectFrom('import_job')
+        .select('source_platform')
+        .where('id', '=', job.id)
+        .executeTakeFirst();
+      const imported = {
+        imported_bookings: bookings,
+        imported_no_show: noShow,
+        imported_source: platform?.source_platform ?? null,
+        imported_job_id: job.id,
+      };
+      await trx
+        .insertInto('guest_location_data')
+        .values({ guest_id: guestId, organisation_id: scope.organisationId, location_id: locationOf(scope), ...imported })
+        .onConflict((oc) => oc.columns(['guest_id', 'location_id']).doUpdateSet(imported))
+        .execute();
+    }
+    const allergens = values.allergens ?? [];
+    if (plan.allergy && (allergens.length > 0 || values.allergyText)) {
+      await trx
+        .insertInto('guest_allergy')
+        .values({
+          guest_id: guestId,
+          organisation_id: scope.organisationId,
+          allergens,
+          text: values.allergyText ?? null,
+          source: 'import',
+          import_job_id: job.id,
+        })
+        .onConflict((oc) => oc.column('guest_id').doNothing())
+        .execute();
+    }
   }
 
   /** A reservation with this number already imported into the location and not rolled back. */
@@ -1420,6 +1509,9 @@ type ProvenanceRow = {
   merge_id: string | null;
   import_record_id: string;
 };
+
+/** DR-194: review consent checks no opt-out of other profiles (a withdrawal is respected when sending). */
+const NO_CONTACTS = { emails: [], phones: [] };
 
 function ids(guest: { guestId: string | null }, reservationId: string | null) {
   return { guestId: guest.guestId, reservationId };

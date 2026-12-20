@@ -1,4 +1,5 @@
 import {
+  type Allergen,
   blockingIssues,
   type GUEST_RATINGS,
   GUEST_RATING_TAGS,
@@ -62,7 +63,30 @@ export const isComputedTag = (tag: string) => COMPUTED_TAG_KEYS.has(tagKey(tag))
  * notice ignored_value instead of stopping the row. A date that can only be
  * read month first (12/31/1980) is unreadable: never read silently wrong.
  */
-const LEFT_OUT_WHEN_UNREADABLE = new Set<TargetField>(['guest.country', 'guest.birthday', 'guest.lastActivityAt']);
+const LEFT_OUT_WHEN_UNREADABLE = new Set<TargetField>([
+  'guest.country',
+  'guest.birthday',
+  'guest.lastActivityAt',
+  // DR-194: the rest of a Zenchef guest export; a value that cannot be read is a notice, never an invalid row.
+  'guest.customerSince',
+  'guest.importedBookings',
+  'guest.importedNoShow',
+  'guest.reviewEmailConsent',
+  'guest.reviewEmailConsentAt',
+  'guest.reviewSmsConsent',
+  'guest.reviewSmsConsentAt',
+]);
+
+/**
+ * DR-194: value-mapped guest fields whose unknown value is left out with the
+ * notice ignored_value (the row is imported without it); a reservation status
+ * without a mapping still stops the row. The value is still listed as unmapped,
+ * so a person can map it.
+ */
+const LEFT_OUT_WHEN_UNMAPPED = new Set<TargetField>(['guest.status', 'guest.salutation']);
+
+/** DR-194: the longest allergy text an import stores (the database checks it); longer is left out, never cut. */
+export const ALLERGY_TEXT_MAX = 2000;
 
 /** The label of the dietary line an import adds to a new profile's notes (block B25). */
 export const DIETARY_LABEL = 'Dieet/allergie:';
@@ -109,6 +133,19 @@ export interface RowValues {
   birthday?: string | null;
   /** DR-189 (part 2): name and address from the address columns, a whole record or none. */
   invoiceDetails?: InvoiceDetails | null;
+  /** DR-194: customer since (`YYYY-MM-DD HH:MM` local, or an ISO instant). Absent in records stored before. */
+  customerSince?: string | null;
+  /** DR-194: the source's own booking count at this location and its no-show flag, as given. */
+  importedBookings?: number | null;
+  importedNoShow?: boolean | null;
+  /** DR-194: consent to review requests by e-mail and by SMS, with their dates, as the marketing consent. */
+  reviewEmailConsent?: boolean | null;
+  reviewEmailConsentAt?: string | null;
+  reviewSmsConsent?: boolean | null;
+  reviewSmsConsentAt?: string | null;
+  /** DR-194: allergies (health data): EU allergen keys and free text (notes and tags outside the 14). */
+  allergens?: Allergen[];
+  allergyText?: string | null;
   externalId: string | null;
   guestRef: string | null;
   date: string | null;
@@ -174,6 +211,15 @@ const EMPTY: RowValues = {
   country: null,
   birthday: null,
   invoiceDetails: null,
+  customerSince: null,
+  importedBookings: null,
+  importedNoShow: null,
+  reviewEmailConsent: null,
+  reviewEmailConsentAt: null,
+  reviewSmsConsent: null,
+  reviewSmsConsentAt: null,
+  allergens: [],
+  allergyText: null,
   externalId: null,
   guestRef: null,
   date: null,
@@ -215,7 +261,9 @@ export function parseRows(
   const mappedFields = new Set(columns.map((c) => c.targetField));
   const countryColumn = columns.find((c) => c.targetField === 'guest.country');
   return document.rows.map((cells, i) => {
-    const values: RowValues = { ...EMPTY, tags: [], reservationTags: [] };
+    const values: RowValues = { ...EMPTY, tags: [], reservationTags: [], allergens: [] };
+    const allergyOther: string[] = [];
+    let allergyNotes: string | null = null;
     const issues: RowIssue[] = [];
     const unmapped: ParsedRow['unmapped'] = [];
     let statusFrom: string | null = null;
@@ -247,7 +295,7 @@ export function parseRows(
         continue;
       }
       if ('unmapped' in result) {
-        issues.push({ field, code: 'unmapped_value' });
+        issues.push({ field, code: LEFT_OUT_WHEN_UNMAPPED.has(field) ? 'ignored_value' : 'unmapped_value' });
         unmapped.push({ field: field as ValueMappedField, value: raw });
         continue;
       }
@@ -325,6 +373,36 @@ export function parseRows(
           break;
         case 'guest.country':
           values.country = value;
+          break;
+        case 'guest.customerSince':
+          values.customerSince = value;
+          break;
+        case 'guest.importedBookings':
+          values.importedBookings = Number(value);
+          break;
+        case 'guest.importedNoShow':
+          values.importedNoShow = value === 'true';
+          break;
+        case 'guest.reviewEmailConsent':
+          values.reviewEmailConsent = value === 'true';
+          break;
+        case 'guest.reviewEmailConsentAt':
+          values.reviewEmailConsentAt = value;
+          break;
+        case 'guest.reviewSmsConsent':
+          values.reviewSmsConsent = value === 'true';
+          break;
+        case 'guest.reviewSmsConsentAt':
+          values.reviewSmsConsentAt = value;
+          break;
+        case 'guest.allergens': {
+          const read = JSON.parse(value) as { allergens: Allergen[]; other: string[] };
+          for (const key of read.allergens) if (!values.allergens!.includes(key)) values.allergens!.push(key);
+          allergyOther.push(...read.other);
+          break;
+        }
+        case 'guest.allergyText':
+          allergyNotes = value;
           break;
         case 'guest.birthday':
           values.birthday = value;
@@ -406,6 +484,12 @@ export function parseRows(
       // DR-189 (review 2026-12-19, A4): the rating tag never takes the guest past the limit either.
       if (values.tags.length < GUEST_TAG_LIMIT) values.tags = [...values.tags, ratingTag];
       else issues.push({ field: 'guest.status', code: 'tag_limit' });
+    }
+    // DR-194: the allergy text is the notes, then the tags outside the 14 allergens; over the limit left out.
+    if (allergyNotes || allergyOther.length > 0) {
+      const text = [allergyNotes, allergyOther.join(', ')].filter(Boolean).join('\n');
+      if (text.length <= ALLERGY_TEXT_MAX) values.allergyText = text;
+      else issues.push({ field: 'guest.allergyText', code: 'too_long' });
     }
     // DR-189 (part 2): the address columns form the invoice details, whole or not at all.
     if (Object.keys(address).length > 0) {

@@ -1,4 +1,5 @@
 import {
+  type Allergen,
   GUEST_LANGUAGES,
   GUEST_RATINGS,
   GUEST_SALUTATION_TARGETS,
@@ -175,7 +176,138 @@ export function normaliseValue(kind: FieldKind, raw: string, context: NormaliseC
       return ok(countryCode(value));
     case 'birthday':
       return ok(birthdayOf(value));
+    // DR-194: a count as the source gives it (Zenchef "Bookings number"), never interpreted.
+    case 'count':
+      return ok(integerIn(value, 0, COUNT_MAX));
+    // DR-194: a yes/no, or a number of no-shows (more than 0 is yes).
+    case 'flag': {
+      const word = value.toLowerCase();
+      if (TRUE_WORDS.has(word) && word !== '1') return ok('true');
+      if (FALSE_WORDS.has(word) && word !== '0') return ok('false');
+      const count = integerIn(value, 0, COUNT_MAX);
+      return ok(count === null ? null : String(Number(count) > 0));
+    }
+    case 'allergens': {
+      const read = allergensOf(value);
+      return ok(read.allergens.length + read.other.length > 0 ? JSON.stringify(read) : null);
+    }
   }
+}
+
+/** DR-194: the largest count an import reads (a booking count above it is unreadable). */
+export const COUNT_MAX = 100_000;
+
+/**
+ * DR-194: the words sources use for the 14 EU allergens (EU 1169/2011 Annex II),
+ * compared as `valueKey` (lower case, letters and digits only), in English, Dutch,
+ * French and German. Lactose is milk: the Annex names it under milk. A word that is
+ * not here (vegetarian, shellfish, which is two allergens) is kept as text, never guessed.
+ */
+export const ALLERGEN_WORDS: Readonly<Record<string, Allergen>> = {
+  gluten: 'gluten',
+  glutenfree: 'gluten',
+  glutenvrij: 'gluten',
+  wheat: 'gluten',
+  tarwe: 'gluten',
+  ble: 'gluten',
+  weizen: 'gluten',
+  coeliac: 'gluten',
+  celiac: 'gluten',
+  coeliakie: 'gluten',
+  crustaceans: 'crustaceans',
+  crustacean: 'crustaceans',
+  schaaldieren: 'crustaceans',
+  schaaldier: 'crustaceans',
+  crustaces: 'crustaceans',
+  krebstiere: 'crustaceans',
+  egg: 'eggs',
+  eggs: 'eggs',
+  ei: 'eggs',
+  eieren: 'eggs',
+  oeuf: 'eggs',
+  oeufs: 'eggs',
+  eier: 'eggs',
+  fish: 'fish',
+  vis: 'fish',
+  poisson: 'fish',
+  fisch: 'fish',
+  peanut: 'peanuts',
+  peanuts: 'peanuts',
+  pinda: 'peanuts',
+  pindas: 'peanuts',
+  pindanoten: 'peanuts',
+  arachide: 'peanuts',
+  arachides: 'peanuts',
+  erdnuss: 'peanuts',
+  erdnusse: 'peanuts',
+  soy: 'soybeans',
+  soya: 'soybeans',
+  soja: 'soybeans',
+  soybean: 'soybeans',
+  soybeans: 'soybeans',
+  sojabonen: 'soybeans',
+  milk: 'milk',
+  melk: 'milk',
+  lait: 'milk',
+  milch: 'milk',
+  lactose: 'milk',
+  lactosevrij: 'milk',
+  laktose: 'milk',
+  dairy: 'milk',
+  zuivel: 'milk',
+  nuts: 'nuts',
+  nut: 'nuts',
+  treenuts: 'nuts',
+  noten: 'nuts',
+  notenallergie: 'nuts',
+  noix: 'nuts',
+  fruitsacoque: 'nuts',
+  nusse: 'nuts',
+  schalenfruchte: 'nuts',
+  celery: 'celery',
+  selderij: 'celery',
+  selderie: 'celery',
+  celeri: 'celery',
+  sellerie: 'celery',
+  mustard: 'mustard',
+  mosterd: 'mustard',
+  moutarde: 'mustard',
+  senf: 'mustard',
+  sesame: 'sesame',
+  sesam: 'sesame',
+  sesamzaad: 'sesame',
+  sulphites: 'sulphites',
+  sulfites: 'sulphites',
+  sulphite: 'sulphites',
+  sulfite: 'sulphites',
+  sulfiet: 'sulphites',
+  sulfieten: 'sulphites',
+  sulfiete: 'sulphites',
+  sulfit: 'sulphites',
+  lupin: 'lupin',
+  lupine: 'lupin',
+  lupinen: 'lupin',
+  molluscs: 'molluscs',
+  mollusks: 'molluscs',
+  mollusc: 'molluscs',
+  mollusk: 'molluscs',
+  weekdieren: 'molluscs',
+  mollusques: 'molluscs',
+  weichtiere: 'molluscs',
+};
+
+/** DR-194: allergy tags as EU allergen keys (each once, in the Annex's order of first mention) and the rest as text. */
+export function allergensOf(value: string): { allergens: Allergen[]; other: string[] } {
+  const allergens: Allergen[] = [];
+  const other: string[] = [];
+  for (const item of value.split(/[,;|/]/).map((part) => part.trim().replace(/\s+/g, ' '))) {
+    if (!item) continue;
+    const key = ALLERGEN_WORDS[valueKey(item)];
+    if (key) {
+      if (!allergens.includes(key)) allergens.push(key);
+    } else if (!other.includes(item)) other.push(item);
+  }
+  return { allergens, other };
 }
 
 // ── DR-189 (part 2): country and birthday ─────────────────────────────────────
@@ -282,10 +414,18 @@ export const KNOWN_VALUES: Record<
     fam: 'family',
     familie: 'family',
     family: 'family',
+    // DR-194 (product owner, 2026-12-20): Mx is neutral: no salutation, never mr or mrs.
+    mx: 'none',
   },
   'guest.status': {
     excellent: 'excellent',
     uitstekend: 'excellent',
+    // DR-194: Zenchef's exact export labels (product owner, 2026-12-20).
+    excellentcustomer: 'excellent',
+    verygoodcustomer: 'very_good',
+    goodcustomer: 'good',
+    good: 'good',
+    goed: 'good',
     verygood: 'very_good',
     zeergoed: 'very_good',
     issue: 'issue',

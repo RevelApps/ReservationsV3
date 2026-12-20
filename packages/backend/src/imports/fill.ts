@@ -100,6 +100,23 @@ const KEYS: Key[] = [
   'invoice',
 ];
 
+/**
+ * DR-194: values only a new profile gets, from the first row of its group:
+ * customer since, the source's booking count and no-show flag, and the
+ * allergies (only with the dietary permission). A profile that existed gets
+ * none of them, and a later row of a new guest none that differ: not_filled.
+ */
+const FIRST_ONLY: readonly (readonly [TargetField, (v: RowValues) => string | null, boolean])[] = [
+  ['guest.customerSince', (v) => v.customerSince ?? null, false],
+  ['guest.importedBookings', (v) => (v.importedBookings == null ? null : String(v.importedBookings)), false],
+  ['guest.importedNoShow', (v) => (v.importedNoShow == null ? null : String(v.importedNoShow)), false],
+  [
+    'guest.allergens',
+    (v) => (v.allergens?.length || v.allergyText ? JSON.stringify([v.allergens ?? [], v.allergyText ?? null]) : null),
+    true,
+  ],
+];
+
 /** The comparison form: case, surrounding and repeated spaces ignored. */
 const norm = (value: string) => value.trim().replace(/\s+/g, ' ').toLowerCase();
 /** Whether the profile already holds the value (notes: anywhere in them). */
@@ -242,6 +259,13 @@ export function markNotFilled(
   options: FillOptions,
 ): void {
   const state = new Map<string, { profile: FillProfile; fills: boolean } | 'pending'>();
+  // DR-194: per new group, the first row's first-only values; a group of a profile that existed has none.
+  const firsts = new Map<string, Map<TargetField, string | null>>();
+  const firstOnly = (row: FillRow) =>
+    FIRST_ONLY.filter(([, , dietary]) => !dietary || options.dietary).map(
+      ([field, get]) =>
+        [field === 'guest.allergens' && !row.values.allergens?.length ? 'guest.allergyText' : field, field, get(row.values)] as const,
+    );
   const dietaryOf = (row: FillRow) =>
     options.dietary && row.values.dietary ? `${DIETARY_LABEL} ${row.values.dietary}` : null;
   const activityOf = (row: FillRow) =>
@@ -265,6 +289,7 @@ export function markNotFilled(
           tags: [...row.values.tags],
         } as FillProfile;
         for (const key of KEYS) created[key] = valueOf(row, key);
+        firsts.set(group, new Map(firstOnly(row).map(([, field, value]) => [field, value])));
         created.notes = [created.notes, dietaryOf(row)].filter(Boolean).join('\n') || null;
         state.set(group, { profile: created, fills: true });
         return;
@@ -303,6 +328,10 @@ export function markNotFilled(
     // The last activity is a new profile's first row's (or the import moment); a profile keeps its own.
     const activity = activityOf(row);
     if (activity !== null && activity !== profile.lastActivity) left.add('guest.lastActivityAt');
+    const first = firsts.get(group);
+    for (const [named, field, value] of firstOnly(row)) {
+      if (value !== null && (!first || first.get(field) !== value)) left.add(named);
+    }
     for (const field of left) notices.push({ field, code: 'not_filled' });
     row.issues.push(...notices);
   });

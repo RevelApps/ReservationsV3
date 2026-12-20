@@ -128,7 +128,10 @@ function DryRunOptions({ job }: { job: ImportJob }) {
   const [dietary, setDietary] = useState(previous?.dietary.included ?? false);
   const [basis, setBasis] = useState<LawfulBasis>(previous?.dietary.lawfulBasis ?? 'consent');
   const [note, setNote] = useState(previous?.dietary.note ?? '');
-  const hasDietary = (job.mapping?.entries ?? []).some((entry) => entry.targetField === 'guest.dietary');
+  // DR-194: allergy columns need the same permission as the dietary column.
+  const hasDietary = (job.mapping?.entries ?? []).some((entry) =>
+    ['guest.dietary', 'guest.allergens', 'guest.allergyText'].includes(entry.targetField ?? ''),
+  );
   const mayDietary = can('import.dietary');
   const noteMissing = dietary && basis === 'other' && note.trim() === '';
   const run = useMutation({

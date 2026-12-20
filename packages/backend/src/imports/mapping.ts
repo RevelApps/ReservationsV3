@@ -3,6 +3,7 @@ import {
   AiSourceRecognition,
   type ImportAiRejection,
   IMPORT_LIMITS,
+  MULTI_COLUMN_FIELDS,
   IMPORT_THRESHOLDS,
   type ImportMapping,
   type MappingEntry,
@@ -71,7 +72,9 @@ export function validateProposal(
     const column = byName.get(mapping.sourceColumn);
     if (column === undefined) return { ok: false, rejection: 'unknown_column' };
     if (!ALLOWED.has(mapping.targetField)) return { ok: false, rejection: 'unknown_field' };
-    if (targets.has(mapping.targetField)) return { ok: false, rejection: 'duplicate_target' };
+    // DR-189 (part 2): a note-line field takes several columns.
+    if (targets.has(mapping.targetField) && !MULTI_COLUMN_FIELDS.includes(mapping.targetField as TargetField))
+      return { ok: false, rejection: 'duplicate_target' };
     if (choices.has(column)) return { ok: false, rejection: 'invalid_answer' };
     targets.add(mapping.targetField);
     choices.set(column, {

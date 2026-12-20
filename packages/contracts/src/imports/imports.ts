@@ -138,6 +138,12 @@ export type FieldKind =
   | 'party'
   | 'minutes'
   | 'boolean'
+  // DR-194: a whole number 0 or more (Zenchef "Bookings number").
+  | 'count'
+  // DR-194: a yes/no or a count (Zenchef "Has no show"): more than 0 is yes.
+  | 'flag'
+  // DR-194: allergy tags, read onto the 14 EU allergens; other words are kept as text.
+  | 'allergens'
   | 'status'
   | 'language'
   | 'salutation'
@@ -195,6 +201,23 @@ export const TARGET_FIELDS = {
   'guest.phoneAlt': { entity: 'guest', kind: 'phone', fits: ['phone', 'integer', 'text'] },
   /** The source's last change of the guest (Zenchef "Updated at"): the last activity of a new profile. */
   'guest.lastActivityAt': { entity: 'guest', kind: 'datetime', fits: ['datetime', 'date', 'text'] },
+  // DR-194 (the complete Zenchef guest export).
+  /** Consent to review requests by e-mail (Zenchef "Mail optin review"), never marketing consent. */
+  'guest.reviewEmailConsent': { entity: 'guest', kind: 'boolean', fits: ['boolean', 'integer', 'text'] },
+  'guest.reviewEmailConsentAt': { entity: 'guest', kind: 'datetime', fits: ['datetime', 'date', 'text'] },
+  /** Consent to review requests by SMS (Zenchef "SMS optin review"); stored, not used to send yet. */
+  'guest.reviewSmsConsent': { entity: 'guest', kind: 'boolean', fits: ['boolean', 'integer', 'text'] },
+  'guest.reviewSmsConsentAt': { entity: 'guest', kind: 'datetime', fits: ['datetime', 'date', 'text'] },
+  /** Customer since (Zenchef "Created at" of a guest file); a new profile only. */
+  'guest.customerSince': { entity: 'guest', kind: 'datetime', fits: ['datetime', 'date', 'text'] },
+  /** The source's own count of bookings at this location ("Bookings number <location>"), kept as given. */
+  'guest.importedBookings': { entity: 'guest', kind: 'count', fits: ['integer', 'text'] },
+  /** Whether the guest ever did not turn up, in the source ("Has no show"); never one of our no-shows. */
+  'guest.importedNoShow': { entity: 'guest', kind: 'flag', fits: ['boolean', 'integer', 'text'] },
+  /** Allergy tags ("Allergies tags"): health data, only with the dry run's dietary permission. */
+  'guest.allergens': { entity: 'guest', kind: 'allergens', fits: ['text'] },
+  /** Allergy notes ("Allergies notes"): as above, free text. */
+  'guest.allergyText': { entity: 'guest', kind: 'text', fits: TEXTISH },
   // DR-189 (part 2): new profile fields and what the import makes of the rest of a Zenchef export.
   /** A country code or name (NL, Netherlands, Nederland…); also the country of a phone without a country code. */
   'guest.country': { entity: 'guest', kind: 'country', fits: ['text'] },
@@ -253,10 +276,12 @@ export const GUEST_SALUTATIONS = Salutation.options;
 /** DR-189: the salutation values a source may map to; `none` imports no salutation. */
 export const GUEST_SALUTATION_TARGETS = [...GUEST_SALUTATIONS, 'none'] as const;
 /** DR-189: a source's guest rating; each but `none` becomes a staff-only guest tag (`GUEST_RATING_TAGS`). */
-export const GUEST_RATINGS = ['excellent', 'very_good', 'issue', 'none'] as const;
+export const GUEST_RATINGS = ['excellent', 'very_good', 'good', 'issue', 'none'] as const;
 export const GUEST_RATING_TAGS: Record<(typeof GUEST_RATINGS)[number], string | null> = {
   excellent: 'Excellent',
   very_good: 'Very good',
+  // DR-194: Zenchef's "Good customer".
+  good: 'Good',
   issue: 'Issue',
   none: null,
 };

@@ -326,7 +326,8 @@ describe('DR-189: filling country, birthday and invoice details', () => {
 });
 
 describe('DR-189: "Has no show" does not make a guest file a reservation file', () => {
-  it('leaves the column unmapped and maps the part 2 columns', async () => {
+  // DR-194: "Has no show" now has a guest field of its own (the source's flag), never reservation.noShow.
+  it('maps the column to the guest flag and maps the part 2 columns', async () => {
     const header = [
       'First name',
       'Last name',
@@ -357,7 +358,7 @@ describe('DR-189: "Has no show" does not make a guest file a reservation file', 
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     const targets = Object.fromEntries(result.choices.map((c) => [c.sourceColumn, c.targetField]));
-    expect(targets['Has no show'] ?? null).toBeNull();
+    expect(targets['Has no show']).toBe('guest.importedNoShow');
     // Short generic words match whole names only: city is not capacity.
     expect(targets.Capacity ?? null).toBeNull();
     expect(Object.values(targets).filter((t) => t?.startsWith('reservation.'))).toEqual([]);
