@@ -234,7 +234,7 @@ describe('a time proposed for a request (ZC item 6)', () => {
     expect(await staffGet(asked.id)).toMatchObject({ bookingStatus: 'confirmed', time: '20:30', proposal: null });
   });
 
-  it('a locked table fixes the stay: no proposal for it, and a table locked after the proposal blocks the acceptance (409 ASSIGNMENT_LOCKED)', async () => {
+  it('a locked table fixes the stay: no proposal for it (409 ASSIGNMENT_LOCKED), and a table locked after the proposal blocks the acceptance with a generic 409 NO_PROPOSAL', async () => {
     const seated = async (email: string, date: string) => {
       const asked = await ask(email, date);
       const before = await staffGet(asked.id);
@@ -282,7 +282,9 @@ describe('a time proposed for a request (ZC item 6)', () => {
     expect((await view(two.token)).proposal).toBeNull();
     const blocked = await accept(two.token, { date: '2026-09-28', time: '20:00' });
     expect(blocked.status, JSON.stringify(blocked.body)).toBe(409);
-    expect(err(blocked).code).toBe('ASSIGNMENT_LOCKED');
+    // Codex (ZC item 6): the guest gets a generic conflict, never staff's table lock or how to undo it.
+    expect(err(blocked).code).toBe('NO_PROPOSAL');
+    expect(JSON.stringify(blocked.body)).not.toMatch(/lock|unlock|ASSIGNMENT/i);
     expect(await staffGet(two.asked.id)).toMatchObject({ bookingStatus: 'request', time: '19:00' });
   });
 
@@ -532,6 +534,7 @@ describe('a time proposed for a large request in a zone too small for it (ZC ite
     expect(rows[0].n).toBe(0);
   });
 });
+
 // Codex (ZC item 6): a zone picked instead of the request's own one must have a table the party may sit at. A
 // stored table requirement (block B19), such as a wheelchair-accessible table, is never dropped by the move.
 describe('a time proposed for a large request that needs an accessible table (ZC item 6, Codex)', () => {

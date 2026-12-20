@@ -165,6 +165,12 @@ function ManageDetails({
         setAccepting(false);
       }
     });
+  // The note stays when the fresh state no longer shows the proposal (Codex: e.g. staff locked the table).
+  const acceptNote = acceptFailed ? (
+    <p className="pub-note pub-warn" role="alert">
+      {t('pub.manage.proposal.failed')} {contact}
+    </p>
+  ) : null;
   const proposal = data.proposal ? (
     <div className="pub-confirm" role="group" aria-label={t('pub.manage.proposal.title')}>
       <p>
@@ -172,16 +178,14 @@ function ManageDetails({
           when: `${formatBusinessDate(data.proposal.date, locale)} · ${data.proposal.time}`,
         })}
       </p>
-      {acceptFailed ? (
-        <p className="pub-note pub-warn" role="alert">
-          {t('pub.manage.proposal.failed')} {contact}
-        </p>
-      ) : null}
+      {acceptNote}
       <button type="button" className="pub-cta" disabled={accepting} onClick={accept}>
         {accepting ? t('pub.details.busy') : t('pub.manage.proposal.accept')}
       </button>
     </div>
-  ) : null;
+  ) : (
+    acceptNote
+  );
 
   let action;
   if (reservation.bookingStatus === 'cancelled') {
