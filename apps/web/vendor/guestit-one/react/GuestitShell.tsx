@@ -8,6 +8,7 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
   type ReactNode,
   type RefObject,
+  useCallback,
   useEffect,
   useId,
   useLayoutEffect,
@@ -270,10 +271,16 @@ export function GuestitShell(props: GuestitShellProps) {
   // A layout change closes the menu over the page.
   useEffect(() => setDrawer(false), [layout])
 
+  // 1.4.11: where the focus goes once the drawer is gone; set on closing, used after the rest is no longer inert.
+  const focusAfterDrawer = useRef<HTMLElement | null>(null)
+  const drawerClosed = useCallback(() => {
+    focusAfterDrawer.current?.focus()
+    focusAfterDrawer.current = null
+  }, [])
   const chosen = () => {
     if (drawer) {
+      focusAfterDrawer.current = main.current
       setDrawer(false)
-      main.current?.focus()
     }
     props.onNavigate?.()
   }
@@ -361,7 +368,7 @@ export function GuestitShell(props: GuestitShellProps) {
           </nav>
         ) : null}
         {drawer ? (
-          <Drawer id={`${panelId}-drawer`} tx={tx} onClose={() => { setDrawer(false); toggle.current?.focus() }}>
+          <Drawer id={`${panelId}-drawer`} tx={tx} onClosed={drawerClosed} onClose={() => { focusAfterDrawer.current = toggle.current; setDrawer(false) }}>
             <PanelContent
               mode="expanded"
               items={items}
@@ -699,11 +706,13 @@ function CompactGroup({ item, ...p }: PanelProps & { item: ShellResolvedItem }) 
 
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
 
-function Drawer({ id, tx, onClose, children }: { id: string; tx: ShellTexts; onClose: () => void; children: ReactNode }) {
+function Drawer({ id, tx, onClose, onClosed, children }: { id: string; tx: ShellTexts; onClose: () => void; onClosed?: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null)
   const close = useRef(onClose)
+  const closed = useRef(onClosed)
   useEffect(() => {
     close.current = onClose
+    closed.current = onClosed
   })
   useEffect(() => {
     const drawer = ref.current
@@ -737,6 +746,8 @@ function Drawer({ id, tx, onClose, children }: { id: string; tx: ShellTexts; onC
     return () => {
       document.removeEventListener('keydown', key)
       for (const el of outside) el.removeAttribute('inert')
+      // 1.4.11: only now can the menu button or the work area take the focus (an inert element refuses it)
+      closed.current?.()
     }
   }, [])
   return (
