@@ -573,7 +573,11 @@ accepted by the lead, 2026-12-20).**
   organisation shares) as `otherLocation` on the source column. The mapping
   screen offers it only "Do not import", with a short note, and the API
   refuses any field for it, also a note field chosen by hand, with 422
-  `IMPORT_OTHER_LOCATION_COLUMN`.
+  `IMPORT_OTHER_LOCATION_COLUMN`. The server does not trust the stored flag
+  alone (Codex review of `3cc150ad`): it computes the columns again from
+  their names and the job's location at the mapping, at the request of the
+  dry run and at the commit (each 422 for such a mapping, also one saved
+  before D1), and the dry run itself leaves such a column out.
 - *D2, a review yes with an unreadable date* is dated by the import with the
   cause `consent_date_unreadable`, as a marketing yes is. The unreadable date
   keeps its notice `ignored_value`, so it is also counted without a yes.
