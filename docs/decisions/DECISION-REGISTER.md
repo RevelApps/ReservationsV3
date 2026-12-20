@@ -288,6 +288,86 @@ production, rollback refused once passwordless registrations exist. Applied on
 `feature/B05-passwordless-review`; merge still needs written approval (B05 is
 high-risk).
 
+## DR-187 and DR-189 — consent from an import file: the row's own contact (2026-12-19)
+
+**Approved by the lead, 2026-12-19.** This section adds to register rows DR-187
+(the import records marketing consent) and DR-189 part (3) (the SMS opt-in).
+Those rows are on `docs/FEAT-032-zenchef-migration` and not yet in the table
+above. It is a separate section so that the consent branch and the DR-189
+profile-fields branch never edit the same lines.
+
+(a) **Rule.** An import records a consent yes only for the contact the row
+itself supplies, and only when the new profile ends up with that contact:
+the e-mail address for marketing (`guest.marketingConsent`), the phone number
+for marketing SMS (`guest.smsConsent`, kind `marketing_sms`). A yes in a row
+that does not supply that contact is not recorded; the address or number may
+belong to someone else. The dry run compares the contact as written with the
+first one of the guest's rows in the file. The commit compares it with the
+stored contact of the profile; a phone number is read in the organisation's
+country. A professional e-mail or phone (DR-189) counts as the row's own
+contact only when it becomes the contact stored on the profile; a row that
+also gives its own private address or number gives its yes to that one only
+(lead, 2026-12-19).
+
+(b) **Notices.** These rows are imported with an exception cause (imported,
+with a notice), never as a row issue:
+- `consent_other_contact`: the row does not supply its own contact.
+- `consent_date_unreadable`: the consent is dated by the import.
+- `consent_not_recorded`: a yes for a profile that existed; an import never
+  overrides an opt-out.
+- `consent_opted_out`: an undated yes for an e-mail address or phone number
+  that opted out on another profile; it is not recorded (see (e)).
+
+Each cause appears once per row. Only the consent branch changes
+`import_record_causes_check`; the DR-189 profile fields change only
+`import_record_issues_check`.
+
+(c) **Rollback.** A rollback that cannot archive the profile withdraws the
+import's yes for both kinds (source `import_rollback`), while the import's
+event is still the latest. It recognises that event by its job, not by the
+source alone (review 2026-12-19). Staff can record consent with the source
+`import` through the consent route, so each import event names its job
+(`consent_event.import_job_id`, migration
+`20270104050000_consent_event_import_job`; the withdrawal names it too). An
+event without that job is never withdrawn. No import has run in production before migration 20270104050000 (the first customer imports after go-live on the new server), so existing import consent events without a job id need no backfill. An archived profile gets no marketing, also from a
+campaign that was already scheduled or sending when the import was rolled
+back (review 2026-12-19). The sending batch leaves it out (`no_consent`), and a
+message that was already queued is not sent (`stale`).
+
+(d) **SMS campaigns.** An SMS campaign counts a `marketing_sms` yes as consent
+after every no. This supplements DR-176 (a), as approved by the product owner
+on 2026-12-18. Each channel needs its own consent (review 2026-12-19): a
+`marketing` yes that an import recorded (source `import`) is the file's
+newsletter consent and counts for e-mail only. An imported guest gets an SMS
+only with its own `marketing_sms` yes. The audience count and the sending batch
+both apply this rule. A `marketing` yes from any other source still counts for
+SMS, as DR-176 (a) says; whether that should change is a question for the
+product owner.
+
+(e) **Undated grants** (review 2026-12-19). A yes without a usable date in the
+file (none, unreadable, or in the future) is dated by the moment of the
+import. Phone numbers are not unique, and an e-mail address can sit on an
+archived or merged profile. Such a yes would therefore become the latest event
+of a contact that opted out on another profile, and the sender reads a number's
+latest event across all its profiles. So an undated yes is never recorded when
+its contact has opted out on any profile in the organisation:
+- the e-mail address: the latest `marketing` event of its profiles is a no;
+- the phone number: the latest `marketing_sms` or the latest `sms` event of its
+  profiles is a no.
+
+The row is imported with the cause `consent_opted_out` (migration
+`20270104040000_import_consent_opted_out_cause`). The dry run gives the notice
+and the commit enforces the rule. A yes with a date in the past is recorded
+with that date; if the opt-out is later, the opt-out stays the latest event.
+
+(f) **Consent history** (review 2026-12-19). The data export names every
+source the database accepts, including `unsubscribe` (the opt-out link of a
+campaign e-mail or SMS) and `import_rollback` (`ConsentHistorySource`). Staff
+still record only `ConsentSource`.
+
+Applied on `fix/import-marketing-consent-main`. The points left for after
+go-live are listed in `DEVELOPMENT-STATUS.md` ("Known points after go-live").
+
 ## 3. Changes to the approved v1.0 requirements
 
 Every change below comes from a decision of 2026-11-11. The v1.0 text is kept

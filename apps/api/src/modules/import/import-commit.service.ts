@@ -21,6 +21,12 @@ import {
 } from '@guestit/contracts';
 import {
   JobQueue,
+  type ConsentContacts,
+  consentInstant,
+  consentOptOuts,
+  emailKey,
+  sameContact,
+  normalisePhone,
   learnTemplate,
   retireLearnedFrom,
   type RowPlan,
@@ -426,6 +432,29 @@ export class ImportCommitService extends ScopedRepository {
     const plan = (record.plan_json as unknown as RowPlan['plan']) ?? null;
     if (!plan) return { result: 'error', code: 'no_plan', guestId: null, reservationId: null };
     const guest = await this.commitGuest(trx, scope, context, record, values, plan.guest);
+    // DR-187: only a profile this import created gets the file's consent (never a profile that existed),
+    // and only from a row that supplies the profile's own email (review 2026-12-19; sameContact).
+    if (plan.guest.action === 'new' && guest.guestId && values.marketingConsent === true) {
+      const email = await this.profileEmail(trx, scope, guest.guestId);
+      if (sameContact(values.email, email)) {
+        await this.recordFileConsent(trx, scope, context, guest.guestId, 'marketing', values.marketingConsentAt, {
+          emails: [emailKey(email!)],
+          phones: [],
+        });
+      }
+    }
+    // DR-189 (the DR-187 rules): a source's SMS opt-in is for marketing SMS (Zenchef "SMS optin market"), kind
+    // marketing_sms; kind sms (every SMS) is for STOP replies and staff only. Only from a row that supplies the
+    // profile's own phone (ownPhone).
+    if (plan.guest.action === 'new' && guest.guestId && values.smsConsent === true) {
+      const phone = await this.ownPhone(trx, scope, guest.guestId, values.phone);
+      if (phone) {
+        await this.recordFileConsent(trx, scope, context, guest.guestId, 'marketing_sms', values.smsConsentAt ?? null, {
+          emails: [],
+          phones: [phone],
+        });
+      }
+    }
     const reservation = plan.reservation;
     if (reservation.action === 'duplicate') return { result: 'duplicate', code: 'in_file', ...ids(guest, null) };
     if (reservation.action === 'error') return { result: 'error', code: 'invalid', ...ids(guest, null) };
@@ -802,6 +831,10 @@ export class ImportCommitService extends ScopedRepository {
         job.id,
         actor,
       );
+      // DR-187: a profile that stays live keeps no consent of this import (review 2026-12-19).
+      if (result === 'skipped') {
+        await this.guests.withdrawImportedConsent(trx, scope.organisationId, item.entity_id, actor, job.id);
+      }
       return { result, code: result === 'skipped' ? 'guest_changed' : null };
     }
     if (item.action === 'updated') {
@@ -1095,6 +1128,87 @@ export class ImportCommitService extends ScopedRepository {
     return earlier?.guest_id ?? null;
   }
 
+  /**
+   * DR-187: records the file's yes, dated by the file when that date is in the
+   * past (consentInstant), otherwise by the moment of the import. Such an
+   * undated yes never overrides an opt-out of the same email or number on any
+   * profile (review 2026-12-19; consentOptOuts): it is then not recorded, and
+   * the dry run gave the row the cause `consent_opted_out`.
+   */
+  private async recordFileConsent(
+    trx: Transaction<DB>,
+    scope: TenantContext,
+    context: CommitContext,
+    guestId: string,
+    kind: 'marketing' | 'marketing_sms',
+    value: string | null,
+    contacts: ConsentContacts,
+  ): Promise<void> {
+    const now = this.clock.now();
+    const at = value ? consentInstant(value, await this.zone(trx, context), now) : null;
+    if (!at) {
+      const optOuts = await consentOptOuts(trx, scope.organisationId, contacts);
+      if (optOuts.emails.size > 0 || optOuts.phones.size > 0) return;
+    }
+    await this.guests.recordImportedConsent(
+      trx,
+      scope.organisationId,
+      guestId,
+      kind,
+      at ?? now,
+      context.actor,
+      context.job.id,
+    );
+  }
+
+  /** The location's time zone, read once per batch (DR-187: a consent date without an offset is local). */
+  private async zone(trx: Transaction<DB>, context: CommitContext): Promise<string> {
+    context.zone ??= (
+      await trx
+        .selectFrom('location')
+        .select('timezone')
+        .where('id', '=', locationOf(context.ctx.scope))
+        .executeTakeFirstOrThrow()
+    ).timezone;
+    return context.zone;
+  }
+
+  /** DR-187: the email of the profile a row's consent would reach, as stored after the row's own fill. */
+  private async profileEmail(trx: Transaction<DB>, scope: TenantContext, guestId: string): Promise<string | null> {
+    const row = await trx
+      .selectFrom('guest')
+      .select('email')
+      .where('organisation_id', '=', scope.organisationId)
+      .where('id', '=', guestId)
+      .executeTakeFirst();
+    return row?.email ?? null;
+  }
+
+  /**
+   * DR-189: the profile's phone when it is the row's phone, else null. The
+   * profile stores the number in E.164, read in the organisation's country
+   * (DR-52); a number the row gives that cannot be read that way is not the
+   * profile's.
+   */
+  private async ownPhone(
+    trx: Transaction<DB>,
+    scope: TenantContext,
+    guestId: string,
+    phone: string | null,
+  ): Promise<string | null> {
+    if (!phone) return null;
+    const row = await trx
+      .selectFrom('guest')
+      .innerJoin('organisation', 'organisation.id', 'guest.organisation_id')
+      .select(['guest.phone', 'organisation.country'])
+      .where('guest.organisation_id', '=', scope.organisationId)
+      .where('guest.id', '=', guestId)
+      .executeTakeFirst();
+    if (!row?.phone) return null;
+    const read = normalisePhone(phone, row.country);
+    return read.ok && read.e164 === row.phone ? row.phone : null;
+  }
+
   /** A reservation with this number already imported into the location and not rolled back. */
   private async importedBefore(trx: Transaction<DB>, scope: TenantContext, externalId: string): Promise<boolean> {
     const found = await trx
@@ -1240,6 +1354,8 @@ interface CommitContext {
   actor: AuditActor;
   ctx: RequestContext;
   occupancy: OccupancyChoice;
+  /** The location's time zone, read once per batch when a consent date needs it (DR-187). */
+  zone?: string;
 }
 
 interface CommitRecord {

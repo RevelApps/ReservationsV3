@@ -1,0 +1,192 @@
+/**
+ * DR-187 (review 2026-12-19): whose consent a row gives. Rows of one guest are
+ * grouped inside the file (a shared phone joins a row without an email), so a
+ * yes in one row could otherwise reach a profile whose address another row
+ * gave. A row's consent counts only for a contact it supplies itself, and only
+ * when that is the contact the profile ends up with: the email for marketing,
+ * the phone for marketing SMS (DR-189).
+ * The dry run (a notice) and the commit (the rule) use these same functions.
+ */
+import type { ExceptionCause, GuestAction } from '@guestit/contracts';
+import { sql, type Transaction } from 'kysely';
+import type { DB } from '../database/db.generated.ts';
+import { emailKey, normalisePhone } from '../guests/identity-keys.ts';
+import { boundaryInstant } from '../time/time.ts';
+import type { RecordFacts } from './plan.ts';
+import type { ParsedRow, RowValues } from './rows.ts';
+
+/**
+ * DR-187: when the file says the consent was given. The file's date when it
+ * lies in the past, read in the location's time zone when it has no offset;
+ * null when there is none, it cannot be read or it lies in the future (the
+ * consent is then dated by the moment of the import: an undated grant).
+ */
+export function consentInstant(value: string | null | undefined, zone: string, now: Date): Date | null {
+  if (!value) return null;
+  let at: Date;
+  try {
+    at = /(Z|[+-]\d{2}:\d{2})$/.test(value)
+      ? new Date(value)
+      : boundaryInstant(value.slice(0, 10), value.slice(11, 16), zone);
+  } catch {
+    return null;
+  }
+  return Number.isNaN(at.getTime()) || at > now ? null : at;
+}
+
+/** The contacts to look up for opt-outs (consentOptOuts): email keys and E.164 numbers. */
+export interface ConsentContacts {
+  emails: string[];
+  phones: string[];
+}
+
+/**
+ * DR-187/DR-189 (review 2026-12-19): the contacts of rows whose yes is undated
+ * (consentInstant null): their emails (marketing) and phones read in the
+ * organisation's country (marketing SMS). Only these need the opt-out check.
+ */
+export function undatedContacts(rows: readonly ParsedRow[], zone: string, now: Date, country: string): ConsentContacts {
+  const emails = new Set<string>();
+  const phones = new Set<string>();
+  for (const row of rows) {
+    const contacts = undatedContactsOf(row.values, zone, now, country);
+    if (contacts.email) emails.add(contacts.email);
+    if (contacts.phone) phones.add(contacts.phone);
+  }
+  return { emails: [...emails], phones: [...phones] };
+}
+
+/** One row's contacts with an undated yes: its email key (marketing) and its E.164 number (marketing SMS). */
+export function undatedContactsOf(
+  values: RowValues,
+  zone: string,
+  now: Date,
+  country: string,
+): { email: string | null; phone: string | null } {
+  let email: string | null = null;
+  let phone: string | null = null;
+  if (values.marketingConsent === true && !consentInstant(values.marketingConsentAt, zone, now) && values.email) {
+    email = emailKey(values.email) || null;
+  }
+  if (values.smsConsent === true && !consentInstant(values.smsConsentAt, zone, now) && values.phone) {
+    const read = normalisePhone(values.phone, country);
+    if (read.ok) phone = read.e164;
+  }
+  return { email, phone };
+}
+
+/**
+ * DR-187/DR-189 (review 2026-12-19): the contacts that have opted out in the
+ * organisation, on any profile (phone numbers are not unique, and an archived
+ * or merged profile's opt-out still binds its address). An email has opted out
+ * when the latest `marketing` event of the profiles with that address is a no;
+ * a number when the latest `marketing_sms` or the latest `sms` event of the
+ * profiles with that number is a no, as the sender reads it (smsOptedOut). An
+ * undated import grant never overrides one: it is not recorded
+ * (`consent_opted_out`). The transaction carries the tenant context.
+ */
+export async function consentOptOuts(
+  trx: Transaction<DB>,
+  organisationId: string,
+  contacts: ConsentContacts,
+): Promise<{ emails: Set<string>; phones: Set<string> }> {
+  const emails = new Set<string>();
+  const phones = new Set<string>();
+  if (contacts.emails.length > 0) {
+    const { rows } = await sql<{ contact: string; granted: boolean }>`
+      SELECT DISTINCT ON (g.email_key) g.email_key AS contact, c.granted
+      FROM consent_event c
+      JOIN guest g ON g.id = c.guest_id AND g.organisation_id = c.organisation_id
+      WHERE c.organisation_id = ${organisationId} AND c.kind = 'marketing'
+        AND g.email_key = ANY (${contacts.emails}::text[])
+      ORDER BY g.email_key, c.occurred_at DESC, c.id DESC`.execute(trx);
+    for (const row of rows) if (!row.granted) emails.add(row.contact);
+  }
+  if (contacts.phones.length > 0) {
+    const { rows } = await sql<{ contact: string; granted: boolean }>`
+      SELECT DISTINCT ON (g.phone, c.kind) g.phone AS contact, c.granted
+      FROM consent_event c
+      JOIN guest g ON g.id = c.guest_id AND g.organisation_id = c.organisation_id
+      WHERE c.organisation_id = ${organisationId} AND c.kind IN ('marketing_sms', 'sms')
+        AND g.phone = ANY (${contacts.phones}::text[])
+      ORDER BY g.phone, c.kind, c.occurred_at DESC, c.id DESC`.execute(trx);
+    for (const row of rows) if (!row.granted) phones.add(row.contact);
+  }
+  return { emails, phones };
+}
+
+/** True when the row supplies the profile's contact itself (compared trimmed, case-insensitive). */
+export function sameContact(row: string | null | undefined, profile: string | null | undefined): boolean {
+  if (!row || !profile) return false;
+  return row.trim().toLowerCase() === profile.trim().toLowerCase();
+}
+
+/**
+ * The email each group's new profile ends up with: the first email among the
+ * group's importable rows in file order. The first row creates the profile and
+ * a later row only fills what is still empty (fillImported).
+ */
+export function groupEmails(rows: readonly ParsedRow[], groups: readonly (string | null)[]): Map<string, string> {
+  const emails = new Map<string, string>();
+  rows.forEach((row, i) => {
+    const group = groups[i];
+    if (!group || row.issues.length > 0 || !row.values.email || emails.has(group)) return;
+    emails.set(group, row.values.email);
+  });
+  return emails;
+}
+
+/**
+ * DR-189: the phone each group's new profile ends up with, as groupEmails: the
+ * first phone among the group's importable rows in file order, as written.
+ */
+export function groupPhones(rows: readonly ParsedRow[], groups: readonly (string | null)[]): Map<string, string> {
+  const phones = new Map<string, string>();
+  rows.forEach((row, i) => {
+    const group = groups[i];
+    if (!group || row.issues.length > 0 || !row.values.phone || phones.has(group)) return;
+    phones.set(group, row.values.phone);
+  });
+  return phones;
+}
+
+/** A profile that existed before the import: it never gets the file's consent (DR-187). */
+const EXISTED: readonly GuestAction[] = ['existing', 'update', 'merge'];
+
+/**
+ * DR-187: the exception causes (imported, with a notice) of a row's consent
+ * yes, marketing (own email) and marketing SMS (own phone, DR-189). A profile
+ * that existed records none (`consent_not_recorded`); a new profile records
+ * none from a row without its own contact (`consent_other_contact`), and dates
+ * it by the import when the file's date could not be read
+ * (`consent_date_unreadable`). An undated yes for a contact that has opted out
+ * on another profile is not recorded either (`consent_opted_out`, review
+ * 2026-12-19). Each cause once per row. A row waiting for a decision gets its
+ * causes when the decision plans it again.
+ */
+export function consentCauses(guestAction: GuestAction, values: RowValues, facts: RecordFacts): ExceptionCause[] {
+  const given = [
+    {
+      yes: values.marketingConsent === true,
+      own: facts.ownEmail,
+      optedOut: facts.emailOptedOut,
+      unreadable: values.marketingConsentAtUnreadable,
+    },
+    {
+      yes: values.smsConsent === true,
+      own: facts.ownPhone,
+      optedOut: facts.phoneOptedOut,
+      unreadable: values.smsConsentAtUnreadable,
+    },
+  ].filter((consent) => consent.yes);
+  if (given.length === 0) return [];
+  if (EXISTED.includes(guestAction)) return ['consent_not_recorded'];
+  if (guestAction !== 'new') return [];
+  const causes = new Set<ExceptionCause>();
+  for (const consent of given) {
+    if (consent.own === false) causes.add('consent_other_contact');
+    else if (consent.optedOut) causes.add('consent_opted_out');
+    else if (consent.unreadable) causes.add('consent_date_unreadable');
+  }
+  return [...causes];
+}

@@ -208,6 +208,10 @@ export interface ConsentEvent {
   guest_id: string;
   id: Generated<string>;
   /**
+   * DR-187: the import job that wrote this event (source import or import_rollback); null for every other event.
+   */
+  import_job_id: string | null;
+  /**
    * marketing = marketing e-mail; sms = every SMS (STOP reply, staff); marketing_sms = marketing SMS only (the SMS opt-out link, DR-176).
    */
   kind: string;

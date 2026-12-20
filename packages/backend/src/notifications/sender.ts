@@ -443,7 +443,8 @@ export class NotificationSender {
   /**
    * FEAT-026 (DR-165, DR-175): one campaign e-mail. A guest's latest marketing
    * consent is checked once more (an unsubscribe since the batch wins:
-   * `opted_out`); a cancelled campaign sends nothing but its tests. The link
+   * `opted_out`); a cancelled campaign sends nothing but its tests, and a
+   * merged, anonymised or archived profile (DR-187) nothing (`stale`). The link
    * token is minted here, in the send transaction, so a failed send leaves
    * none. From: the organisation's own address only once verified, otherwise
    * MARKETING_FROM_ADDRESS with "<restaurant> via Guestit"; with the RFC 8058
@@ -494,6 +495,7 @@ export class NotificationSender {
         'g.name',
         'g.merged_into_id',
         'g.anonymised_at',
+        'g.archived_at',
         'u.email as user_email',
         'u.mobile_phone as user_phone',
         sql<boolean | null>`(SELECT ce.granted FROM consent_event ce
@@ -504,7 +506,15 @@ export class NotificationSender {
       .where('r.id', '=', recipientId)
       .executeTakeFirst();
     const test = r?.test_user_id != null;
-    if (!r || (!test && (r.campaign_status === 'cancelled' || r.merged_into_id !== null || r.anonymised_at !== null))) {
+    // DR-187 (review 2026-12-19): an archived profile (the rollback of the import that created it) is stale too.
+    if (
+      !r ||
+      (!test &&
+        (r.campaign_status === 'cancelled' ||
+          r.merged_into_id !== null ||
+          r.anonymised_at !== null ||
+          r.archived_at !== null))
+    ) {
       await this.mark(trx, tenant.locationId, id, { status: 'skipped', skip_reason: 'stale' });
       return 'skipped';
     }

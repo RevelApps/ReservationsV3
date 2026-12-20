@@ -9,6 +9,7 @@ import type {
 import type { MatchSignal } from '../guests/matching.ts';
 import type { Occurrence } from '../time/time.ts';
 import type { RowValues } from './rows.ts';
+import { consentCauses } from './consent.ts';
 
 /**
  * The plan of one import row (block B24; AI-MIGRATION-ARCHITECTURE § 6–8):
@@ -56,6 +57,23 @@ export interface Reading {
 
 export interface RecordFacts {
   group: GroupFacts | null;
+  /**
+   * DR-187 (review 2026-12-19): whether the row supplies the email its group's
+   * new profile ends up with (sameContact, groupEmails). A row whose consent
+   * yes comes without that email gives no consent. Absent in facts of dry runs
+   * made before; the commit checks the rule itself.
+   */
+  ownEmail?: boolean;
+  /** DR-189: as ownEmail, the phone its group's new profile ends up with (groupPhones), for marketing SMS. */
+  ownPhone?: boolean;
+  /**
+   * Review 2026-12-19: the row's yes is undated (consentInstant) and its email
+   * has opted out of marketing on another profile (consentOptOuts): the yes is
+   * not recorded. Absent in facts of dry runs made before; the commit checks it.
+   */
+  emailOptedOut?: boolean;
+  /** As emailOptedOut, for the marketing-SMS yes and the row's phone. */
+  phoneOptedOut?: boolean;
   /** Empty: no reservation, or a row that is invalid. */
   readings: Reading[];
   /** The source named a table or area. */
@@ -187,6 +205,7 @@ export function planRow(input: PlanInput, options: PlanOptions): RowPlan {
       }
     }
     if (values.dietary && !options.dietary) causes.push('dietary_skipped');
+    causes.push(...consentCauses(guestAction, values, facts));
   }
 
   if (input.hasReservation) {

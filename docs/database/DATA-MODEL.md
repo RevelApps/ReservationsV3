@@ -858,7 +858,17 @@ so the merge can be undone. The application may not delete guests.
 `ConsentEvent`: `id`, `organisation_id`, `guest_id`, `kind` (`marketing|sms`),
 `granted`, `source` (`staff|booking|import|guest`), `recorded_by`,
 `occurred_at` — consent and opt-out are recorded, never overwritten (the
-application may neither update nor delete them).
+application may neither update nor delete them). An import (DR-187) records
+only a yes, for a profile it created, with source `import`; the import job
+is named in the event's audit record and, since migration
+`20270104050000_consent_event_import_job` (review 2026-12-19), in the nullable
+column `import_job_id` (set only on events with source `import` or
+`import_rollback`; the down step drops the column, the audit records keep the
+job). The rollback withdraws only the event of its own job. Migration
+`20270104000000_consent_import_rollback`: `source` gains `import_rollback`, the
+withdrawal the rollback of an import writes when the profile it created stays
+live and the import's yes is still its latest event of that kind (the down
+step relabels these rows `import`, deleting nothing).
 `GuestMerge` (block B08): `id`, `organisation_id`, `target_guest_id`,
 `source_guest_id`, `merged_by`, `merged_at`, `target_version_after`,
 `undone_at`, `undone_by`; the before- and after-state of both profiles is the
@@ -945,6 +955,17 @@ values), `score`, `level`, `decision` (`auto_merged|merged_by_user|rejected|
 pending`), `resolution` (`link|new|skip|merge`), `decided_by`, `decided_at`.
 Both are tenant-scoped with row-level security and the application role cannot
 delete them; a new dry run adds rows with the next `run`, earlier runs stay.
+DR-187 (review 2026-12-19): `causes` gains `consent_date_unreadable` (migration
+`20270104010000_import_consent_date_cause`), a notice that the consent date of
+a new profile's row could not be read and the import moment dates the consent,
+and `consent_other_contact` (migration
+`20270104020000_import_consent_contact_cause`), a yes from a row without the
+new profile's own email, which is not recorded, and `consent_not_recorded`
+(migration `20270104030000_import_consent_not_recorded_cause`), a yes for a
+profile that existed, which is never recorded, and `consent_opted_out`
+(migration `20270104040000_import_consent_opted_out_cause`, review
+2026-12-19), an undated yes for an email or phone number that opted out on
+another profile, which is never recorded either.
 Permission `import.dietary` is granted to `organisation_admin` only.
 
 *Built in block B25 (migration `20261211090000_import_commit`; register
@@ -1417,7 +1438,11 @@ well. Nothing is deleted: audiences are archived, campaigns cancelled.
   `20270101090000_marketing_sms_consent`): the withdrawal of marketing SMS only, written by the SMS opt-out
   link. A marketing SMS is withheld when the latest `marketing_sms` or the latest `sms` event is a no; a
   booking SMS checks `sms` only (a STOP reply writes `sms`). The down migration turns these rows into `sms`
-  withdrawals, the broader meaning they had before, and deletes nothing. `notification` gains `marketing_recipient_id`
+  withdrawals, the broader meaning they had before, and deletes nothing. Register DR-189: an import writes
+  a `marketing_sms` yes (source `import`) for a source's marketing-SMS opt-in of a profile it created, from
+  a row that gives the profile its own phone; an SMS campaign counts that yes as consent, after every no
+  (marketing, `marketing_sms`, `sms`), and never for e-mail; the `marketing` yes an import writes counts for
+  e-mail only, never for an SMS campaign (review 2026-12-19). `notification` gains `marketing_recipient_id`
   (one subject per notification, as before), `stream` (`transactional | marketing`) and the
   template `marketing_campaign`. `public_request.kind` gains `unsubscribe_view`,
   `unsubscribe`, `campaign_click` and `campaign_image`.

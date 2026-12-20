@@ -39,7 +39,8 @@ External formats are translated into one canonical schema; new vendors get an
 
 ```
 GuestRow        { externalId, name, firstName, lastName, email, phone,
-                  language, tags[], notes, marketingConsent, dietary?, blocked }
+                  language, tags[], notes, marketingConsent, marketingConsentAt?,
+                  smsConsent?, smsConsentAt?, dietary?, blocked }
 ReservationRow  { externalId, guestRef, date, time, partySize, status,
                   source, areaOrTable, durationMin?, note, tags[],
                   cancelledAt?, noShow?, createdAt? }
@@ -49,6 +50,68 @@ ReservationRow  { externalId, guestRef, date, time, partySize, status,
   when the customer has a legal basis; **off** by default, with explicit
   authorisation per import job and a lawful basis (`../security/SECURITY-PLAN.md`,
   privacy; decision B12).
+- `marketingConsent` (DR-187) becomes a `ConsentEvent` (kind `marketing`,
+  source `import`, the job id in its `import_job_id` column and its
+  `guest.consent_granted` audit record),
+  dated by `marketingConsentAt` when that is in the past, otherwise by the
+  moment of the import. A date that cannot be read is no row error: the row
+  is imported, the consent dated by the import, and a new profile's row with
+  a yes gets the exception cause `consent_date_unreadable` (imported, with a
+  notice; migration `20270104010000_import_consent_date_cause`). A yes counts
+  only from a row that itself gives the email the new profile ends up with
+  (rows of one guest are grouped, a shared phone joins a row without email):
+  another row's yes is not recorded and gets the exception cause
+  `consent_other_contact` (migration
+  `20270104020000_import_consent_contact_cause`); the commit checks the
+  profile's stored email itself. A professional email or phone (DR-189)
+  counts only when it becomes the profile's stored contact; a row with its
+  own private one gives its yes to that one only. Only a **yes**, and only for a profile **the import
+  created** while it has no marketing event yet: a profile that already
+  existed gets none, even without any event, so an import or a merge never
+  overrides an earlier opt-out; its row gets the exception cause
+  `consent_not_recorded` (migration
+  `20270104030000_import_consent_not_recorded_cause`). A yes that is dated by
+  the moment of the import (no date, unreadable, or in the future) is never
+  recorded when its email address has opted out on any profile of the
+  organisation (the latest `marketing` event of the profiles with that
+  address is a no; an archived or merged profile counts too): it would
+  override that opt-out. Its row gets the exception cause
+  `consent_opted_out` (review 2026-12-19; migration
+  `20270104040000_import_consent_opted_out_cause`); the dry run gives the
+  notice, the commit checks the rule itself. A rollback leaves the event (events are never
+  changed) and archives the profile, which no campaign selects; a campaign
+  already under way skips it too (review 2026-12-19): the sending batch
+  leaves an archived profile out (`no_consent`) and a queued message to it
+  is not sent (`stale`). When the
+  profile cannot be archived (changed meanwhile, or another reservation points
+  at it), the rollback withdraws the import's consent with a new event
+  (granted no, source `import_rollback`, the job id in its `import_job_id`
+  column and its `guest.consent_withdrawn` audit record), per kind and only
+  while the import's own event (the one naming this job; review 2026-12-19,
+  migration `20270104050000_consent_event_import_job`) is still the latest:
+  a later opt-in or opt-out of the guest or staff stays in force, also one
+  that staff recorded with the source `import`. The data export lists these events with their
+  source, as it lists an opt-out through a campaign link (`unsubscribe`;
+  review 2026-12-19).
+- `smsConsent` and `smsConsentAt` (DR-189; Zenchef "SMS optin market") follow
+  the same rules, with the **phone** as the row's own contact: a yes becomes
+  one `ConsentEvent` of kind `marketing_sms` (marketing SMS; `sms` stays the
+  kind of a STOP reply and of staff, covering every SMS), source `import`,
+  only from a row that itself gives the phone the new profile ends up with
+  (the dry run compares the number as written with the group's first number;
+  the commit compares it, read in the organisation's country, with the
+  profile's stored number), dated as above, never on a profile that existed
+  and never a second event of that kind (an event of another kind does not
+  count). An undated yes is never recorded for a number that has opted out
+  on any profile (phone numbers are not unique: the latest `marketing_sms` or
+  `sms` event of the profiles with that number is a no, as the sender reads
+  it), with the cause `consent_opted_out`. The causes are the same four, once
+  per row whichever consent gives them. A rollback withdraws it as the marketing consent. An SMS campaign
+  counts a `marketing_sms` yes as consent, after every no (a marketing no,
+  the SMS opt-out link, STOP); it is no consent for e-mail. Each channel
+  needs its own consent (review 2026-12-19): the imported `marketing` yes
+  (the newsletter) is consent for e-mail only, never for an SMS campaign,
+  both in the audience count and in the sending batch.
 - Status values are converted through a mapping table into Guestit statuses
   (`confirmed|request|cancelled|no_show`); unknown values produce a row error,
   never a guess.
