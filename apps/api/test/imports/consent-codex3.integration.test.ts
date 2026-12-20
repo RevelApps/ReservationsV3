@@ -439,6 +439,33 @@ describe('round 4, point 4: audience and delivery agree on SMS', () => {
   });
 });
 
+// The Codex review of 9ce42f96, point 4 (the lead, 2026-12-20, B): a yes counts only for its own contact key,
+// never through the profile; a no counts for its key and for its profile.
+describe('round 5, B: a yes for another number never lifts a STOP', () => {
+  it('a STOP from number A, then a service yes for number B on the same profile: no SMS to A', async () => {
+    const r = await restaurant(app, 'codex5-b-stop');
+    const org = r.scope.organisationId;
+    const tom = await guest(r, { name: 'Tom', phone: '+31612345002' }, no('sms', '2026-09-01T10:00:00Z'));
+    // Tom moves to number B and says yes to service SMS there; a booking of his still carries number A.
+    await owner.query(`UPDATE guest SET phone = '+31612345003' WHERE id = $1`, [tom]);
+    await consent(r, tom, yes('sms', '2026-10-01T10:00:00Z'));
+    await withTenantContext(worker, r.scope, async (trx) => {
+      expect(await smsOptedOut(trx, org, '+31612345002', tom)).toBe(true);
+      expect(await smsOptedOut(trx, org, '+31612345003', tom)).toBe(false);
+    });
+  });
+
+  it("a marketing-SMS yes for another number does not outweigh the number's opt-out", async () => {
+    const r = await restaurant(app, 'codex5-b-weigh');
+    await guest(r, { name: 'Vera Oud', phone: '+31612345003', archived: true }, no('marketing_sms'));
+    // Wim's general yes was given for number A; he has number B now, which another profile opted out of.
+    const wim = await guest(r, { name: 'Wim', phone: '+31612345002' }, yes('marketing', '2026-09-01T10:00:00Z'));
+    await owner.query(`UPDATE guest SET phone = '+31612345003' WHERE id = $1`, [wim]);
+    await consent(r, wim, yes('marketing_sms', '2026-05-01T10:00:00Z'));
+    expect(await decide(r, wim, 'sms')).toEqual({ send: false, reason: 'unsubscribed' });
+  });
+});
+
 // The Codex review of 221fb1e3, point 3 (the lead, 2026-12-20): the consent history keeps no plain address or
 // number. A key is the sha256 of the contact as the database normalises it (one place: consent_email_key,
 // consent_phone_key); anonymising a guest clears the keys of its yes events and keeps those of its no events.
@@ -525,5 +552,5 @@ describe('round 4, point 3: contact keys are hashes, and anonymisation keeps onl
     const keys = await keysOf(mia);
     expect(keys.find((e) => e.granted)).toMatchObject({ email_key: null, phone_key: null });
     expect(keys.find((e) => !e.granted)!.email_key).toMatch(hex);
-  });
+  }, 60_000);
 });

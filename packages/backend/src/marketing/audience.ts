@@ -62,14 +62,16 @@ export const onNumberKey = sql<boolean>`number_no.key = consent_phone_key(g.phon
 /**
  * Has the guest's address opted out (addressNoes, joined as `address_no` on
  * `g.email_key`)? Yes when that no is not older than the guest's own latest
- * marketing yes: a yes the guest gave on this profile after the no counts
- * again; a yes on another profile never grants anything here. Without an own
+ * marketing yes for this address (a yes counts only for its own contact; Codex
+ * review of 9ce42f96, point 4): a yes the guest gave on this profile after the no
+ * counts again; a yes on another profile never grants anything here. Without an own
  * yes, any no of the address ends soft opt-in (the guest's own no decides
  * through its latest event anyway).
  */
 export const addressOptedOut = sql<boolean>`(address_no.no_at IS NOT NULL AND address_no.no_at >= COALESCE(
   (SELECT max(c.occurred_at) FROM consent_event c
-    WHERE c.organisation_id = g.organisation_id AND c.guest_id = g.id AND c.kind = 'marketing' AND c.granted),
+    WHERE c.organisation_id = g.organisation_id AND c.guest_id = g.id AND c.kind = 'marketing' AND c.granted
+      AND c.email_key = consent_email_key(g.email_key)),
   '-infinity'::timestamptz))`;
 
 /**
@@ -80,6 +82,7 @@ export const addressOptedOut = sql<boolean>`(address_no.no_at IS NOT NULL AND ad
 export const numberOptedOut = sql<boolean>`(number_no.no_at IS NOT NULL AND number_no.no_at >= COALESCE(
   (SELECT max(c.occurred_at) FROM consent_event c
     WHERE c.organisation_id = g.organisation_id AND c.guest_id = g.id AND c.granted
+      AND c.phone_key = consent_phone_key(g.phone)
       AND (c.kind = 'marketing_sms' OR (c.kind = 'marketing' AND c.source <> 'import'))),
   '-infinity'::timestamptz))`;
 
@@ -129,9 +132,11 @@ export const consentFacts = [
   addressOptedOut.as('address_opted_out'),
   numberOptedOut.as('number_opted_out'),
   // Codex review of 221fb1e3, point 4: a STOP of the number on any profile, as smsOptedOut reads it at send.
+  // Codex review of 9ce42f96, point 4 (B): a yes only for its own number; a no of this profile always.
   sql<boolean>`COALESCE((SELECT NOT c.granted FROM consent_event c
     WHERE c.organisation_id = g.organisation_id AND c.kind = 'sms'
-      AND (c.guest_id = g.id OR (c.phone_key = consent_phone_key(g.phone) AND c.source <> 'contact_changed'))
+      AND ((c.guest_id = g.id AND NOT c.granted)
+        OR (c.phone_key = consent_phone_key(g.phone) AND c.source <> 'contact_changed'))
       AND NOT ${ROLLED_BACK}
     ORDER BY c.occurred_at DESC, c.id DESC LIMIT 1), false)`.as('number_stopped'),
 ] as const;

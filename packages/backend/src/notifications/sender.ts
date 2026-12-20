@@ -962,9 +962,14 @@ export async function smsOptedOut(
     .select('c.granted')
     .where('c.organisation_id', '=', organisationId)
     .where('c.kind', '=', kind)
+    // Codex review of 9ce42f96, point 4 (the lead, B): a yes counts only for its own number; a no of the
+    // reservation's guest counts whatever number it was given for.
     .where((eb) =>
       guestId
-        ? eb.or([eb('c.phone_key', '=', phoneKey), eb('c.guest_id', '=', guestId)])
+        ? eb.or([
+            eb('c.phone_key', '=', phoneKey),
+            eb.and([eb('c.guest_id', '=', guestId), eb('c.granted', '=', false)]),
+          ])
         : eb('c.phone_key', '=', phoneKey),
     )
     .where(sql<boolean>`NOT ${ROLLED_BACK}`)

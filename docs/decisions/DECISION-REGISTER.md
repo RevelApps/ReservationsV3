@@ -659,6 +659,13 @@ the person's decision (the lead, 2026-12-20).**
    snapshot, the batch and the delivery worker; the worker's own SMS opt-out
    checks are part of those facts (a STOP of the number on any profile; the
    opt-out of the number weighed as in item 8).
+13. *A yes counts only for its own contact key, a no also for its profile*
+   (Codex review of `9ce42f96`, point 4; the lead, 2026-12-20). The sender's
+   `smsOptedOut` (booking and service SMS too) and the audience's facts read a
+   yes only through its own key, never through the profile: a STOP from number
+   A stays in force for A after the guest says yes to service SMS on number B.
+   A no of the profile counts whatever contact it was given for. The weighing
+   of item 8 counts only the profile's own yes for the current contact.
 
 (k) **Lead decisions D1 and D2, 2026-12-20.**
 - *D1, a bookings column of another location can only be ignored.* The
