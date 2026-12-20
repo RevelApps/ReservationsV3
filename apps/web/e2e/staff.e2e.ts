@@ -69,6 +69,9 @@ test('keyboard only: sign in with Tab and Enter', async ({ page }) => {
   await page.getByRole('button', { name: 'Volgende dag' }).focus();
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(/\?date=\d{4}-\d{2}-\d{2}$/);
+  // The day buttons count from the day they show: wait until the view shows the new day before going back.
+  const shown = new URL(page.url()).searchParams.get('date');
+  await expect(page.locator(`time[datetime="${shown}"]`)).toBeVisible();
   // FEAT-024 P2: no Today button; the previous day brings back today (and drops the date from the address).
   await page.getByRole('button', { name: 'Vorige dag' }).focus();
   await page.keyboard.press('Enter');
