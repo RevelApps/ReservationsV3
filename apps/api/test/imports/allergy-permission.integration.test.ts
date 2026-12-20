@@ -112,6 +112,19 @@ describe('allergy and dietary values without the dietary permission', () => {
     expect(everything.rows.map((row) => row.text).join('\n')).not.toMatch(/pinda|peanuts|gluten|ernstig|veganistisch/i);
   });
 
+  it('an allergy text over the limit without the permission is counted as dietary_skipped (Codex delta, point 4)', async () => {
+    const r = await restaurant(app, 'codex-d4-long');
+    const file = ['Naam;E-mail;Allergie notitie', `Cas Test;cas@example.test;${'x'.repeat(2001)}`].join('\n');
+    const { job } = await dryRun(r, file, [
+      ['Naam', 'guest.name'],
+      ['E-mail', 'guest.email'],
+      ['Allergie notitie', 'guest.allergyText'],
+    ]);
+    expect(job.preview?.causes).toContainEqual({ cause: 'dietary_skipped', count: 1 });
+    const rows = await stored(job.id);
+    expect(rows[0]!.causes).toContain('dietary_skipped');
+  });
+
   it('with the permission they are read', async () => {
     const r = await restaurant(app, 'codex-2-allergy-ok');
     const { job } = await dryRun(r, FILE, MAPPINGS, { dietary: { lawfulBasis: 'consent' } });

@@ -502,14 +502,17 @@ export function parseRows(
       else issues.push({ field: 'guest.status', code: 'tag_limit' });
     }
     // DR-194: the allergy text is the notes, then the tags outside the 14 allergens; over the limit left out.
-    if (allergyNotes || allergyOther.length > 0) {
+    // Codex delta review of ff79e6be, point 4: without the dietary permission a text over the limit is not
+    // looked at either; it is counted as dietary_skipped below, like every other allergy value.
+    const allergyGiven = Boolean(allergyNotes) || allergyOther.length > 0;
+    if (allergyGiven && dietaryImported) {
       const text = [allergyNotes, allergyOther.join(', ')].filter(Boolean).join('\n');
       if (text.length <= ALLERGY_TEXT_MAX) values.allergyText = text;
       else issues.push({ field: 'guest.allergyText', code: 'too_long' });
     }
     // DR-194 (Codex review, point 2): without the dietary permission, allergy and dietary values are health data the
     // import may not keep: they are left out here, so they are stored nowhere (not in the normalised row either).
-    if (!dietaryImported && (values.dietary || values.allergens?.length || values.allergyText)) {
+    if (!dietaryImported && (values.dietary || values.allergens?.length || values.allergyText || allergyGiven)) {
       values.dietary = null;
       values.allergens = [];
       values.allergyText = null;
