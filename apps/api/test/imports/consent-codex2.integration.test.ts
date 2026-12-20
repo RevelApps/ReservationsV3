@@ -17,6 +17,7 @@ import { Client } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ImportCommitService } from '../../src/modules/import/import-commit.service';
 import { restaurant, type Restaurant } from '../capacity/capacity-setup';
+import { idempotency } from '../support/authz';
 import { FakeClock, startTestApp } from '../support/test-app';
 import { startTestDatabase, type TestDatabase } from '../support/test-database';
 import {
@@ -340,5 +341,86 @@ describe('finding 1: an e-mail opt-out on another profile, on the campaign side'
       [scheduled, sending].sort().map((id) => ({ campaign_id: id, status: 'skipped', skip_reason: 'unsubscribed' })),
     );
     expect(planned).toEqual([]);
+  });
+});
+
+describe('finding 2: a changed contact withdraws the consent of its channel', () => {
+  const put = async (r: Restaurant, id: string, body: Record<string, unknown>) => {
+    const { rows } = await owner.query<{ version: number; name: string }>(
+      `SELECT version, name FROM guest WHERE id = $1`,
+      [id],
+    );
+    const res = await r.admin.send(
+      'put',
+      `/orgs/${r.scope.organisationId}/guests/${id}`,
+      { name: rows[0]!.name, version: rows[0]!.version, ...body },
+      { headers: idempotency() },
+    );
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+  };
+
+  it('an imported SMS yes for number A does not follow the guest to number B; an e-mail yes not to a new address', async () => {
+    const r = await restaurant(app, 'codex2-2-contact');
+    await imported(
+      r,
+      [
+        'Naam;E-mail;Telefoon;Nieuwsbrief;Datum nieuwsbrief;SMS;Datum SMS',
+        'Lot Nieuw;lot@example.test;+31612345002;ja;2026-08-01 10:00;ja;2026-08-01 10:00',
+      ].join('\n'),
+      [
+        ['Naam', 'guest.name'],
+        ['E-mail', 'guest.email'],
+        ['Telefoon', 'guest.phone'],
+        ['Nieuwsbrief', 'guest.marketingConsent'],
+        ['Datum nieuwsbrief', 'guest.marketingConsentAt'],
+        ['SMS', 'guest.smsConsent'],
+        ['Datum SMS', 'guest.smsConsentAt'],
+      ],
+    );
+    const lot = await profileOf(r, 'Lot Nieuw');
+    expect(await decide(r, lot, 'sms')).toMatchObject({ send: true });
+    expect(await decide(r, lot, 'email')).toMatchObject({ send: true });
+
+    // Staff change the phone: the SMS yes was given for number A.
+    await put(r, lot, { email: 'lot@example.test', phone: '+31612345003' });
+    expect(await decide(r, lot, 'sms')).toMatchObject({ send: false });
+    // The e-mail consent is the other channel's: it stays.
+    expect(await decide(r, lot, 'email')).toMatchObject({ send: true });
+
+    // Staff change the address: the e-mail yes was given for the old one.
+    await put(r, lot, { email: 'lot.nieuw@example.test', phone: '+31612345003' });
+    expect(await decide(r, lot, 'email')).toMatchObject({ send: false });
+    const events = await owner.query<{ kind: string; granted: boolean; source: string }>(
+      `SELECT kind, granted, source FROM consent_event WHERE guest_id = $1 ORDER BY occurred_at, id`,
+      [lot],
+    );
+    expect(events.rows.slice(-2)).toEqual([
+      { kind: 'marketing_sms', granted: false, source: 'contact_changed' },
+      { kind: 'marketing', granted: false, source: 'contact_changed' },
+    ]);
+  });
+
+  it('a marketing yes from any other source does not follow a changed phone either (SMS)', async () => {
+    const r = await restaurant(app, 'codex2-2-any-source');
+    const kim = await seeded(
+      r,
+      { name: 'Kim Staf', email: 'kim@example.test', phone: '+31612345002' },
+      {
+        kind: 'marketing',
+        granted: true,
+        source: 'booking',
+        at: '2026-08-01T10:00:00Z',
+      },
+    );
+    await profileOf(r, 'Kim Staf');
+    expect(await decide(r, kim, 'sms')).toMatchObject({ send: true });
+    await put(r, kim, { email: 'kim@example.test', phone: '+31612345003' });
+    expect(await decide(r, kim, 'sms')).toMatchObject({ send: false });
+    expect(await decide(r, kim, 'email')).toMatchObject({ send: true });
+    // Filling an empty contact or changing only the case of the address is no change: nothing is withdrawn.
+    const before = (await owner.query(`SELECT 1 FROM consent_event WHERE guest_id = $1`, [kim])).rowCount;
+    await put(r, kim, { email: 'KIM@example.test', phone: '+31612345003' });
+    expect((await owner.query(`SELECT 1 FROM consent_event WHERE guest_id = $1`, [kim])).rowCount).toBe(before);
+    expect(await decide(r, kim, 'email')).toMatchObject({ send: true });
   });
 });

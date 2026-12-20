@@ -6320,7 +6320,7 @@ export interface components {
                 kind: "marketing" | "sms" | "marketing_sms" | "review_email" | "review_sms";
                 granted: boolean;
                 /** @enum {string} */
-                source: "staff" | "booking" | "import" | "guest" | "unsubscribe" | "import_rollback";
+                source: "staff" | "booking" | "import" | "guest" | "unsubscribe" | "import_rollback" | "contact_changed";
                 /** Format: date-time */
                 occurredAt: string;
                 /** Format: uuid */

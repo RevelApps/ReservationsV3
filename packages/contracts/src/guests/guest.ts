@@ -46,9 +46,19 @@ export const ConsentSource = z.enum(['staff', 'booking', 'import', 'guest']);
 /**
  * The sources in the consent history (the data export): also `unsubscribe`, the opt-out a guest gives through
  * the link in a campaign e-mail or SMS (FEAT-026; DR-176), and `import_rollback`, the withdrawal the rollback of
- * an import writes for the consent that import recorded (DR-187). Staff record only the sources above.
+ * an import writes for the consent that import recorded (DR-187), and `contact_changed`, the withdrawal of the
+ * consent of a channel whose email address or phone number staff changed (DR-194 (j)). Staff record only the
+ * sources above.
  */
-export const ConsentHistorySource = z.enum(['staff', 'booking', 'import', 'guest', 'unsubscribe', 'import_rollback']);
+export const ConsentHistorySource = z.enum([
+  'staff',
+  'booking',
+  'import',
+  'guest',
+  'unsubscribe',
+  'import_rollback',
+  'contact_changed',
+]);
 export type ConsentHistorySource = z.infer<typeof ConsentHistorySource>;
 
 /** A reason for a merge, an undo or an export: stored in the audit (decision B21 audit rules). */

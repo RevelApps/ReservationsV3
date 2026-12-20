@@ -268,7 +268,8 @@ async function batch(
             // is no consent any more. The audience reads live profiles only; this covers a snapshot taken before.
             recipient.archived_at !== null
             ? 'no_consent'
-            : recipient.granted === false || (isSms ? recipient.number_opted_out : recipient.address_opted_out)
+            : (recipient.granted === false && !(isSms && recipient.granted_source === 'contact_changed')) ||
+                (isSms ? recipient.number_opted_out : recipient.address_opted_out)
               ? 'unsubscribed'
               : recipient.basis === 'consent' && !marketingYes && !(isSms && recipient.sms_marketing === true)
                 ? 'no_consent'

@@ -114,7 +114,10 @@ export function classifyRecipient(
   if (guest.consent?.granted && marketingYesCounts(guest.consent.source, channel)) {
     return { send: true, basis: 'consent', consentEventId: guest.consent.id };
   }
-  if (guest.consent && !guest.consent.granted) return { send: false, reason: 'unsubscribed' };
+  // DR-194 (j): a marketing no written because the email address changed is no SMS opt-out (the number is the same).
+  if (guest.consent && !guest.consent.granted && !(channel === 'sms' && guest.consent.source === 'contact_changed')) {
+    return { send: false, reason: 'unsubscribed' };
+  }
   // DR-189: for SMS, a marketing-SMS yes is consent too (after every no above, which still wins).
   if (channel === 'sms' && guest.smsMarketingConsent) {
     return { send: true, basis: 'consent', consentEventId: guest.smsMarketingConsent.id };

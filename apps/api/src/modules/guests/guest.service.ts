@@ -358,6 +358,11 @@ export class GuestService extends ScopedRepository {
       } catch (error) {
         mapDatabaseError(error);
       }
+      // DR-194 (j): a consent was given for the old contact; it does not follow the guest to a new one.
+      await this.withdrawOnContactChange(trx, scope.organisationId, id, before, row, {
+        actorType: 'staff',
+        actorId: ctx.userId,
+      });
       await this.audit.tenant(
         trx,
         {
@@ -553,6 +558,82 @@ export class GuestService extends ScopedRepository {
       withdrawn.push(kind);
     }
     return withdrawn;
+  }
+
+  /**
+   * DR-194 (j), Codex round 2, point 2 (the lead, 2026-12-20): a marketing
+   * consent is given for a contact. When the email address or the phone
+   * number of a profile changes (staff edit it), the consent of that channel
+   * in force for the old contact is withdrawn in the same transaction, from
+   * whatever source it came: a new event, source `contact_changed`, kind
+   * `marketing` for the email, `marketing_sms` for the phone (an SMS opt-out
+   * only, so the email consent stays). A change is an old contact that is
+   * replaced or cleared (compared normalised: email key, E.164); filling an
+   * empty one, or another spelling of the same address, is none. Only a
+   * consent in force is withdrawn: for the email the latest `marketing` yes,
+   * for the phone the latest `marketing_sms` yes or a marketing yes that counts
+   * for SMS (marketingYesCounts: not an import's) without an SMS opt-out after
+   * it. The edit carries no consent, so it never gives one again in the same
+   * action. Returns the kinds it withdrew.
+   */
+  async withdrawOnContactChange(
+    trx: Transaction<DB>,
+    organisationId: string,
+    guestId: string,
+    before: { email_key: string | null; phone: string | null },
+    after: { email_key: string | null; phone: string | null },
+    actor: AuditActor,
+  ): Promise<ConsentHistoryKind[]> {
+    const changed = (old: string | null, now: string | null) => old !== null && old !== now;
+    const latest = (kind: 'marketing' | 'marketing_sms') =>
+      trx
+        .selectFrom('consent_event')
+        .select(['granted', 'source'])
+        .where('organisation_id', '=', organisationId)
+        .where('guest_id', '=', guestId)
+        .where('kind', '=', kind)
+        .orderBy('occurred_at', 'desc')
+        .orderBy('id', 'desc')
+        .limit(1)
+        .executeTakeFirst();
+    const marketing = await latest('marketing');
+    const sms = await latest('marketing_sms');
+    const kinds: ('marketing' | 'marketing_sms')[] = [];
+    if (changed(before.email_key, after.email_key) && marketing?.granted) kinds.push('marketing');
+    if (
+      changed(before.phone, after.phone) &&
+      (sms?.granted || (sms?.granted !== false && marketing?.granted && marketing.source !== 'import'))
+    ) {
+      kinds.push('marketing_sms');
+    }
+    const now = this.clock.now();
+    for (const kind of kinds) {
+      await trx
+        .insertInto('consent_event')
+        .values({
+          organisation_id: organisationId,
+          guest_id: guestId,
+          kind,
+          granted: false,
+          source: 'contact_changed',
+          recorded_by: actor.actorType === 'staff' ? actor.actorId : null,
+          occurred_at: now,
+        })
+        .execute();
+      await this.audit.tenant(
+        trx,
+        {
+          organisationId,
+          ...actor,
+          action: 'guest.consent_withdrawn',
+          entityType: 'guest',
+          entityId: guestId,
+          after: { kind, granted: false, source: 'contact_changed' },
+        },
+        now,
+      );
+    }
+    return kinds;
   }
 
   /**
