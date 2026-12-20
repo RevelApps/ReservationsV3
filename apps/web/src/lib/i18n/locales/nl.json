@@ -2563,6 +2563,15 @@
         "guest_addressLine": "Adres (straat en huisnummer, voor factuurgegevens)",
         "guest_postalCode": "Postcode (voor factuurgegevens)",
         "guest_town": "Plaats (voor factuurgegevens)",
+        "guest_reviewEmailConsent": "Toestemming voor reviewverzoeken per e-mail",
+        "guest_reviewEmailConsentAt": "Datum toestemming reviewverzoeken per e-mail",
+        "guest_reviewSmsConsent": "Toestemming voor reviewverzoeken per sms",
+        "guest_reviewSmsConsentAt": "Datum toestemming reviewverzoeken per sms",
+        "guest_customerSince": "Klant sinds",
+        "guest_importedBookings": "Reserveringen in Zenchef (geïmporteerd)",
+        "guest_importedNoShow": "No-show in het oude systeem (geïmporteerd)",
+        "guest_allergens": "Allergieën (de 14 EU-allergenen)",
+        "guest_allergyText": "Allergieën (overig, zoals geschreven)",
         "guest_noteField": "Regel in gastnotitie",
         "reservation_noteField": "Regel in reserveringsnotitie"
       },
@@ -2575,7 +2584,7 @@
           "skip": "Reservering overslaan"
         },
         "dietary": "Allergie- en dieetgegevens",
-        "dietaryInclude": "Allergie- en dieetgegevens in de gastnotities importeren",
+        "dietaryInclude": "Allergie- en dieetgegevens importeren (allergieën in de allergiegegevens van de gast, onbevestigd; dieetwensen in de gastnotities)",
         "dietaryHint": "Dit zijn bijzondere persoonsgegevens. Importeer ze alleen met een wettelijke grondslag; je toestemming wordt vastgelegd met je naam en het tijdstip.",
         "basis": {
           "consent": "De gasten gaven uitdrukkelijke toestemming",
@@ -2867,6 +2876,7 @@
       "rating": {
         "excellent": "Excellent",
         "very_good": "Very good",
+        "good": "Good",
         "issue": "Issue",
         "none": "Geen tag"
       }
@@ -5987,7 +5997,33 @@
       "birthday": "Verjaardag",
       "birthDay": "Dag",
       "birthMonth": "Maand",
-      "birthdayOn": "Jarig op {date}"
+      "birthdayOn": "Jarig op {date}",
+      "customerSince": "Klant sinds {date}",
+      "importedBookings": "Reserveringen in {source} (geïmporteerd): {count}",
+      "importedNoShow": "No-show in {source} (geïmporteerd)",
+      "oldSystem": "het oude systeem",
+      "reviewEmailYes": "Reviewverzoeken per e-mail: toegestaan",
+      "reviewEmailNo": "Reviewverzoeken per e-mail: ingetrokken",
+      "reviewSmsYes": "Reviewverzoeken per sms: toegestaan",
+      "reviewSmsNo": "Reviewverzoeken per sms: ingetrokken",
+      "allergies": "Allergieën",
+      "allergyUnconfirmed": "Geïmporteerd, niet bevestigd met de gast",
+      "allergen": {
+        "gluten": "Glutenbevattende granen",
+        "crustaceans": "Schaaldieren",
+        "eggs": "Eieren",
+        "fish": "Vis",
+        "peanuts": "Pinda’s",
+        "soybeans": "Soja",
+        "milk": "Melk",
+        "nuts": "Noten",
+        "celery": "Selderij",
+        "mustard": "Mosterd",
+        "sesame": "Sesamzaad",
+        "sulphites": "Sulfiet",
+        "lupin": "Lupine",
+        "molluscs": "Weekdieren"
+      }
     },
     "delete": {
       "title": "Gast verwijderen",

@@ -455,7 +455,14 @@ describe('the dry run (block B24; AIMIG-005..009)', () => {
     expect(within(dr).getByRole('option', { name: 'Mevr.' })).toBeInTheDocument();
     expect(within(dr).getByRole('option', { name: 'Geen' })).toBeInTheDocument();
     const vip = within(values).getByRole('combobox', { name: 'Betekenis van “VIP”' }) as HTMLSelectElement;
-    expect(Array.from(vip.options).map((o) => o.value)).toEqual(['', 'excellent', 'very_good', 'issue', 'none']);
+    expect(Array.from(vip.options).map((o) => o.value)).toEqual([
+      '',
+      'excellent',
+      'very_good',
+      'good',
+      'issue',
+      'none',
+    ]);
     expect(within(vip).getByRole('option', { name: 'Geen tag' })).toBeInTheDocument();
     fireEvent.change(dr, { target: { value: 'none' } });
     fireEvent.change(vip, { target: { value: 'excellent' } });

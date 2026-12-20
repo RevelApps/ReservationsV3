@@ -2563,6 +2563,15 @@
         "guest_addressLine": "Adresse (Straße und Hausnummer, für Rechnungsdaten)",
         "guest_postalCode": "Postleitzahl (für Rechnungsdaten)",
         "guest_town": "Ort (für Rechnungsdaten)",
+        "guest_reviewEmailConsent": "Einwilligung zu Bewertungsanfragen per E-Mail",
+        "guest_reviewEmailConsentAt": "Datum der Einwilligung zu Bewertungsanfragen per E-Mail",
+        "guest_reviewSmsConsent": "Einwilligung zu Bewertungsanfragen per SMS",
+        "guest_reviewSmsConsentAt": "Datum der Einwilligung zu Bewertungsanfragen per SMS",
+        "guest_customerSince": "Kunde seit",
+        "guest_importedBookings": "Reservierungen in Zenchef (importiert)",
+        "guest_importedNoShow": "No-Show im alten System (importiert)",
+        "guest_allergens": "Allergien (die 14 EU-Allergene)",
+        "guest_allergyText": "Allergien (sonstige, wie geschrieben)",
         "guest_noteField": "Zeile in der Gastnotiz",
         "reservation_noteField": "Zeile in der Reservierungsnotiz"
       },
@@ -2575,7 +2584,7 @@
           "skip": "Reservierung überspringen"
         },
         "dietary": "Allergie- und Ernährungsdaten",
-        "dietaryInclude": "Allergie- und Ernährungsdaten in die Gastnotizen importieren",
+        "dietaryInclude": "Allergie- und Ernährungsdaten importieren (Allergien in die Allergiedaten des Gastes, unbestätigt; Ernährungswünsche in die Gastnotizen)",
         "dietaryHint": "Dies sind besondere Kategorien personenbezogener Daten. Importieren Sie sie nur mit einer Rechtsgrundlage; Ihre Erlaubnis wird mit Ihrem Namen und der Uhrzeit protokolliert.",
         "basis": {
           "consent": "Die Gäste haben ausdrücklich eingewilligt",
@@ -2867,6 +2876,7 @@
       "rating": {
         "excellent": "Excellent",
         "very_good": "Very good",
+        "good": "Good",
         "issue": "Issue",
         "none": "Kein Tag"
       }
@@ -5987,7 +5997,33 @@
       "birthday": "Geburtstag",
       "birthDay": "Tag",
       "birthMonth": "Monat",
-      "birthdayOn": "Geburtstag am {date}"
+      "birthdayOn": "Geburtstag am {date}",
+      "customerSince": "Kunde seit {date}",
+      "importedBookings": "Reservierungen in {source} (importiert): {count}",
+      "importedNoShow": "No-Show in {source} (importiert)",
+      "oldSystem": "dem alten System",
+      "reviewEmailYes": "Bewertungsanfragen per E-Mail: erlaubt",
+      "reviewEmailNo": "Bewertungsanfragen per E-Mail: widerrufen",
+      "reviewSmsYes": "Bewertungsanfragen per SMS: erlaubt",
+      "reviewSmsNo": "Bewertungsanfragen per SMS: widerrufen",
+      "allergies": "Allergien",
+      "allergyUnconfirmed": "Importiert, nicht mit dem Gast bestätigt",
+      "allergen": {
+        "gluten": "Glutenhaltiges Getreide",
+        "crustaceans": "Krebstiere",
+        "eggs": "Eier",
+        "fish": "Fisch",
+        "peanuts": "Erdnüsse",
+        "soybeans": "Soja",
+        "milk": "Milch",
+        "nuts": "Schalenfrüchte",
+        "celery": "Sellerie",
+        "mustard": "Senf",
+        "sesame": "Sesamsamen",
+        "sulphites": "Sulfite",
+        "lupin": "Lupinen",
+        "molluscs": "Weichtiere"
+      }
     },
     "delete": {
       "title": "Gast löschen",

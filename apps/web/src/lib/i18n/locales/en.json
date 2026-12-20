@@ -2563,6 +2563,15 @@
         "guest_addressLine": "Address (street and number, for invoice details)",
         "guest_postalCode": "Postal code (for invoice details)",
         "guest_town": "Town (for invoice details)",
+        "guest_reviewEmailConsent": "Consent to review requests by email",
+        "guest_reviewEmailConsentAt": "Date of consent to review requests by email",
+        "guest_reviewSmsConsent": "Consent to review requests by SMS",
+        "guest_reviewSmsConsentAt": "Date of consent to review requests by SMS",
+        "guest_customerSince": "Customer since",
+        "guest_importedBookings": "Bookings in Zenchef (imported)",
+        "guest_importedNoShow": "No-show in the old system (imported)",
+        "guest_allergens": "Allergies (the 14 EU allergens)",
+        "guest_allergyText": "Allergies (other, as written)",
         "guest_noteField": "Line in guest notes",
         "reservation_noteField": "Line in reservation note"
       },
@@ -2575,7 +2584,7 @@
           "skip": "Skip the reservation"
         },
         "dietary": "Allergy and dietary data",
-        "dietaryInclude": "Import allergy and dietary data into the guest notes",
+        "dietaryInclude": "Import allergy and dietary data (allergies into the guest’s allergy record, unconfirmed; dietary needs into the guest notes)",
         "dietaryHint": "This is special-category personal data. Only import it with a lawful basis; your permission is recorded with your name and the time.",
         "basis": {
           "consent": "The guests gave explicit consent",
@@ -2867,6 +2876,7 @@
       "rating": {
         "excellent": "Excellent",
         "very_good": "Very good",
+        "good": "Good",
         "issue": "Issue",
         "none": "No tag"
       }
@@ -5987,7 +5997,33 @@
       "birthday": "Birthday",
       "birthDay": "Day",
       "birthMonth": "Month",
-      "birthdayOn": "Birthday on {date}"
+      "birthdayOn": "Birthday on {date}",
+      "customerSince": "Customer since {date}",
+      "importedBookings": "Bookings in {source} (imported): {count}",
+      "importedNoShow": "No-show in {source} (imported)",
+      "oldSystem": "the old system",
+      "reviewEmailYes": "Review requests by email: allowed",
+      "reviewEmailNo": "Review requests by email: withdrawn",
+      "reviewSmsYes": "Review requests by SMS: allowed",
+      "reviewSmsNo": "Review requests by SMS: withdrawn",
+      "allergies": "Allergies",
+      "allergyUnconfirmed": "Imported, not confirmed with the guest",
+      "allergen": {
+        "gluten": "Cereals containing gluten",
+        "crustaceans": "Crustaceans",
+        "eggs": "Eggs",
+        "fish": "Fish",
+        "peanuts": "Peanuts",
+        "soybeans": "Soybeans",
+        "milk": "Milk",
+        "nuts": "Nuts",
+        "celery": "Celery",
+        "mustard": "Mustard",
+        "sesame": "Sesame seeds",
+        "sulphites": "Sulphites",
+        "lupin": "Lupin",
+        "molluscs": "Molluscs"
+      }
     },
     "delete": {
       "title": "Delete guest",

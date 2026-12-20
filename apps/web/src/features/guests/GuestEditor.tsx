@@ -337,6 +337,13 @@ function Profile({ guest, onClose }: { guest: Guest; onClose: () => void }) {
                 })}
               </p>
             ) : null}
+            {guest.customerSince ? (
+              <p className="meta" data-testid="guest-customer-since">
+                {t('guests.editor.customerSince', {
+                  date: formatBusinessDate(businessDate(new Date(guest.customerSince), location.timezone), locale),
+                })}
+              </p>
+            ) : null}
             <p className="meta">
               {here && here.visits > 0
                 ? t('guests.editor.meta', {
@@ -345,6 +352,30 @@ function Profile({ guest, onClose }: { guest: Guest; onClose: () => void }) {
                   })
                 : t('guests.editor.noVisits')}
             </p>
+            {/* DR-192: the source system's own history, as imported; never part of our visits or no-shows. */}
+            {here && (here.importedBookings != null || here.importedNoShow) ? (
+              <p className="meta" data-testid="guest-imported-history">
+                {here.importedBookings != null
+                  ? t('guests.editor.importedBookings', {
+                      source: here.importedSource ?? t('guests.editor.oldSystem'),
+                      count: here.importedBookings,
+                    })
+                  : null}
+                {here.importedBookings != null && here.importedNoShow ? ' · ' : null}
+                {here.importedNoShow
+                  ? t('guests.editor.importedNoShow', { source: here.importedSource ?? t('guests.editor.oldSystem') })
+                  : null}
+              </p>
+            ) : null}
+            {(guest.reviewConsent ?? [])
+              .filter((consent) => consent.since !== null)
+              .map((consent) => (
+                <p key={consent.kind} className="meta" data-testid={`guest-review-consent-${consent.kind}`}>
+                  {consent.kind === 'review_email'
+                    ? t(consent.granted ? 'guests.editor.reviewEmailYes' : 'guests.editor.reviewEmailNo')
+                    : t(consent.granted ? 'guests.editor.reviewSmsYes' : 'guests.editor.reviewSmsNo')}
+                </p>
+              ))}
           </div>
           {form.tags.includes('VIP') ? (
             <span className="pill sig">VIP</span>
@@ -354,6 +385,22 @@ function Profile({ guest, onClose }: { guest: Guest; onClose: () => void }) {
         </div>
       </div>
       <div className="pbody">
+        {/* DR-192: allergies (health data) only here, in the guest detail; an imported one is marked unconfirmed. */}
+        {guest.allergies && guest.allergies.length > 0 ? (
+          <section className="vwrap" data-testid="guest-allergies" aria-label={t('guests.editor.allergies')}>
+            <strong>{t('guests.editor.allergies')}</strong>
+            {guest.allergies.map((allergy, index) => (
+              <div key={index}>
+                {[...allergy.allergens.map((key) => t(`guests.editor.allergen.${key}`)), allergy.text ?? '']
+                  .filter(Boolean)
+                  .join(', ')}
+                {allergy.confirmedAt === null ? (
+                  <span className="meta"> ({t('guests.editor.allergyUnconfirmed')})</span>
+                ) : null}
+              </div>
+            ))}
+          </section>
+        ) : null}
         {problem.length ? (
           <div className="vwrap" role="alert">
             {problem.map((message) => (

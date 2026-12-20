@@ -2563,6 +2563,15 @@
         "guest_addressLine": "Adresse (rue et numéro, pour les données de facturation)",
         "guest_postalCode": "Code postal (pour les données de facturation)",
         "guest_town": "Ville (pour les données de facturation)",
+        "guest_reviewEmailConsent": "Consentement aux demandes d’avis par e-mail",
+        "guest_reviewEmailConsentAt": "Date du consentement aux demandes d’avis par e-mail",
+        "guest_reviewSmsConsent": "Consentement aux demandes d’avis par SMS",
+        "guest_reviewSmsConsentAt": "Date du consentement aux demandes d’avis par SMS",
+        "guest_customerSince": "Client depuis",
+        "guest_importedBookings": "Réservations dans Zenchef (importées)",
+        "guest_importedNoShow": "No-show dans l’ancien système (importé)",
+        "guest_allergens": "Allergies (les 14 allergènes UE)",
+        "guest_allergyText": "Allergies (autres, telles qu’écrites)",
         "guest_noteField": "Ligne dans la note du client",
         "reservation_noteField": "Ligne dans la note de réservation"
       },
@@ -2575,7 +2584,7 @@
           "skip": "Ignorer la réservation"
         },
         "dietary": "Données d’allergies et de régime alimentaire",
-        "dietaryInclude": "Importer les données d’allergies et de régime alimentaire dans les notes client",
+        "dietaryInclude": "Importer les données d’allergies et de régime alimentaire (allergies dans la fiche allergies du client, non confirmées ; régime dans les notes client)",
         "dietaryHint": "Il s’agit de données personnelles de catégorie particulière. Ne les importez qu’avec une base légale ; votre autorisation est enregistrée avec votre nom et l’heure.",
         "basis": {
           "consent": "Les clients ont donné leur consentement explicite",
@@ -2867,6 +2876,7 @@
       "rating": {
         "excellent": "Excellent",
         "very_good": "Very good",
+        "good": "Good",
         "issue": "Issue",
         "none": "Pas de tag"
       }
@@ -5987,7 +5997,33 @@
       "birthday": "Anniversaire",
       "birthDay": "Jour",
       "birthMonth": "Mois",
-      "birthdayOn": "Anniversaire le {date}"
+      "birthdayOn": "Anniversaire le {date}",
+      "customerSince": "Client depuis le {date}",
+      "importedBookings": "Réservations dans {source} (importées) : {count}",
+      "importedNoShow": "No-show dans {source} (importé)",
+      "oldSystem": "l’ancien système",
+      "reviewEmailYes": "Demandes d’avis par e-mail : autorisées",
+      "reviewEmailNo": "Demandes d’avis par e-mail : retirées",
+      "reviewSmsYes": "Demandes d’avis par SMS : autorisées",
+      "reviewSmsNo": "Demandes d’avis par SMS : retirées",
+      "allergies": "Allergies",
+      "allergyUnconfirmed": "Importées, non confirmées avec le client",
+      "allergen": {
+        "gluten": "Céréales contenant du gluten",
+        "crustaceans": "Crustacés",
+        "eggs": "Œufs",
+        "fish": "Poissons",
+        "peanuts": "Arachides",
+        "soybeans": "Soja",
+        "milk": "Lait",
+        "nuts": "Fruits à coque",
+        "celery": "Céleri",
+        "mustard": "Moutarde",
+        "sesame": "Graines de sésame",
+        "sulphites": "Sulfites",
+        "lupin": "Lupin",
+        "molluscs": "Mollusques"
+      }
     },
     "delete": {
       "title": "Supprimer le client",
