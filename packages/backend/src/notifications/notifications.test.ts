@@ -271,7 +271,13 @@ describe('the time proposal always carries its accept link (ZC item 6, Codex)', 
   });
 
   it('a stored text without {link} still gets the link, in the text and the HTML part', () => {
-    const out = renderMessage('nl', { subject: 's', body: 'Beste {name},\n\nTot dan' }, values, undefined, 'time_proposal');
+    const out = renderMessage(
+      'nl',
+      { subject: 's', body: 'Beste {name},\n\nTot dan' },
+      values,
+      undefined,
+      'time_proposal',
+    );
     expect(out.text).toContain(values.link);
     expect(out.html).toContain(anchor);
   });

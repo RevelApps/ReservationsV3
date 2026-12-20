@@ -1,8 +1,4 @@
-import {
-  type NotificationLocale,
-  type NotificationTemplateKey,
-  REQUIRED_BODY_PLACEHOLDERS,
-} from '@guestit/contracts';
+import { type NotificationLocale, type NotificationTemplateKey, REQUIRED_BODY_PLACEHOLDERS } from '@guestit/contracts';
 import de from './locales/de.json';
 import en from './locales/en.json';
 import fr from './locales/fr.json';

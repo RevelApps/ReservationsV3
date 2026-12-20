@@ -136,8 +136,7 @@ describe('a time proposed by the restaurant on the manage page (ZC item 6)', () 
   it('the proposal is gone after a generic 409: the message stays, the request stays open', async () => {
     let views = 0;
     const calls = fakeApi({
-      [VIEW]: () =>
-        ok((views += 1) === 1 ? proposed() : manageView({ proposal: null }, { bookingStatus: 'request' })),
+      [VIEW]: () => ok((views += 1) === 1 ? proposed() : manageView({ proposal: null }, { bookingStatus: 'request' })),
       [ACCEPT]: () => error(409, 'NO_PROPOSAL'),
     });
     renderPublic(`/manage/${TOKEN}`);
@@ -147,7 +146,9 @@ describe('a time proposed by the restaurant on the manage page (ZC item 6)', () 
     expect(screen.queryByText('Ja, dit tijdstip bevestigen')).toBeNull();
     expect(views).toBeGreaterThanOrEqual(2);
     expect(
-      screen.getByText('Dit voorstel kan niet meer bevestigd worden. Neem contact op met het restaurant: 030 123 4567.'),
+      screen.getByText(
+        'Dit voorstel kan niet meer bevestigd worden. Neem contact op met het restaurant: 030 123 4567.',
+      ),
     ).toBeVisible();
     expect(calls.count(ACCEPT)).toBe(1);
     expect(screen.queryByText(/lock|vergrendel/i)).toBeNull();

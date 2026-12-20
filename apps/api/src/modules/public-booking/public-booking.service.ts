@@ -430,7 +430,10 @@ export class PublicBookingService extends ScopedRepository implements OnModuleIn
     } catch (error) {
       // Codex (ZC item 6): staff's table lock (block B18) is staff business; the guest gets a generic conflict.
       if (error instanceof ApiError && error.code === 'ASSIGNMENT_LOCKED') {
-        throw ApiError.conflict('NO_PROPOSAL', 'This proposal can no longer be accepted; please contact the restaurant.');
+        throw ApiError.conflict(
+          'NO_PROPOSAL',
+          'This proposal can no longer be accepted; please contact the restaurant.',
+        );
       }
       throw error;
     }
