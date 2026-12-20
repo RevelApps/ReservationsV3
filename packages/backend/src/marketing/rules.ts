@@ -66,6 +66,11 @@ export interface ConsentFacts {
   addressOptedOut?: boolean;
   /** DR-194 (j): the same for the guest's number and marketing SMS (`marketing_sms`, `sms`; numberOptedOut). */
   numberOptedOut?: boolean;
+  /**
+   * DR-194 (j), Codex review of 221fb1e3, point 4: the number's latest STOP-kind (`sms`) event, of this profile or
+   * of any profile with the number, is a no (as the sender's smsOptedOut reads it for every SMS).
+   */
+  numberStopped?: boolean;
 }
 
 export interface GuestFacts extends ConsentFacts {
@@ -149,7 +154,7 @@ export type MarketingConsent =
  * The consent part of the marketing decision, one rule for the audience, the
  * campaign batch and the delivery worker (DR-194 (j), Codex review of
  * 221fb1e3, point 4). In this order: for SMS a withdrawn SMS consent (STOP,
- * the opt-out link) is an unsubscribe; an opt-out of the address (e-mail) or
+ * the opt-out link; a STOP of the number on any profile) is an unsubscribe; an opt-out of the address (e-mail) or
  * number (SMS) on any profile, not older than the profile's own yes, is one
  * too; the latest marketing event decides (for SMS not an e-mail change's
  * withdrawal): a yes for the profile's current contact of the channel that
@@ -159,7 +164,9 @@ export type MarketingConsent =
  * earlier contact counts for nothing (point 2).
  */
 export function mayMarket(guest: ConsentFacts, channel: MarketingChannel): MarketingConsent {
-  if (channel === 'sms' && guest.smsConsent?.granted === false) return { ok: false, reason: 'unsubscribed' };
+  if (channel === 'sms' && (guest.smsConsent?.granted === false || guest.numberStopped)) {
+    return { ok: false, reason: 'unsubscribed' };
+  }
   if (channel === 'email' ? guest.addressOptedOut : guest.numberOptedOut) return { ok: false, reason: 'unsubscribed' };
   const consent = channel === 'sms' && guest.consentForSms !== undefined ? guest.consentForSms : guest.consent;
   const forContact = consent && (channel === 'email' ? consent.address : consent.number) !== false;

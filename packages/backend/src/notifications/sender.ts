@@ -650,15 +650,8 @@ export class NotificationSender {
       return 'skipped';
     }
     // A marketing SMS stops on a STOP reply (sms, every SMS) and on the opt-out link (marketing_sms only; DR-176
-    // product owner decision 2026-12-12) — booking SMS check only the first.
-    if (
-      !r.test &&
-      ((await smsOptedOut(trx, tenant.organisationId, to, r.guestId)) ||
-        (await smsOptedOut(trx, tenant.organisationId, to, r.guestId, 'marketing_sms')))
-    ) {
-      await this.mark(trx, tenant.locationId, id, { status: 'skipped', skip_reason: 'opted_out' });
-      return 'skipped';
-    }
+    // product owner decision 2026-12-12): the caller checked both, with the audience's rule (mayMarket, Codex
+    // review of 221fb1e3, point 4). A booking SMS checks only the first (smsOptedOut).
     const content = smsContentFor(r.sms_content, locale, r.default_language as NotificationLocale);
     if (!content) {
       await this.mark(trx, tenant.locationId, id, { status: 'skipped', skip_reason: 'stale' });

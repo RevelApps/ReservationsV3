@@ -1,6 +1,7 @@
 import { type Locale, MarketingAudienceFilters, SUPPORTED_LOCALES } from '@guestit/contracts';
 import { sql, type Transaction } from 'kysely';
 import type { DB } from '../database/db.generated.ts';
+import { ROLLED_BACK } from '../imports/consent.ts';
 import type { ConsentFacts, GuestFacts } from './rules.ts';
 
 /**
@@ -127,6 +128,12 @@ export const consentFacts = [
     ORDER BY c.occurred_at DESC, c.id DESC LIMIT 1)`.as('sms_marketing_consent_id'),
   addressOptedOut.as('address_opted_out'),
   numberOptedOut.as('number_opted_out'),
+  // Codex review of 221fb1e3, point 4: a STOP of the number on any profile, as smsOptedOut reads it at send.
+  sql<boolean>`COALESCE((SELECT NOT c.granted FROM consent_event c
+    WHERE c.organisation_id = g.organisation_id AND c.kind = 'sms'
+      AND (c.guest_id = g.id OR (c.phone_key = consent_phone_key(g.phone) AND c.source <> 'contact_changed'))
+      AND NOT ${ROLLED_BACK}
+    ORDER BY c.occurred_at DESC, c.id DESC LIMIT 1), false)`.as('number_stopped'),
 ] as const;
 
 /** The consent facts of a row that selected consentFacts. */
@@ -137,6 +144,7 @@ export function consentFactsOf(row: {
   sms_marketing_consent_id: string | null;
   address_opted_out: boolean | null;
   number_opted_out: boolean | null;
+  number_stopped: boolean | null;
 }): ConsentFacts {
   return {
     consent: row.consent,
@@ -145,6 +153,7 @@ export function consentFactsOf(row: {
     smsMarketingConsent: row.sms_marketing_consent_id ? { id: row.sms_marketing_consent_id } : null,
     addressOptedOut: row.address_opted_out === true,
     numberOptedOut: row.number_opted_out === true,
+    numberStopped: row.number_stopped === true,
   };
 }
 

@@ -653,6 +653,12 @@ the person's decision (the lead, 2026-12-20).**
    revive a consent: after an address change and then a phone change, the old
    general marketing yes sends no SMS to the new number. A yes given while the
    profile had no number counts for no number.
+12. *One decision for audience, batch and delivery* (Codex review of
+   `221fb1e3`, point 4). `mayMarket()` (rules.ts) decides from the same
+   consent facts (`consentFacts`, audience.ts) for the audience count and
+   snapshot, the batch and the delivery worker; the worker's own SMS opt-out
+   checks are part of those facts (a STOP of the number on any profile; the
+   opt-out of the number weighed as in item 8).
 
 (k) **Lead decisions D1 and D2, 2026-12-20.**
 - *D1, a bookings column of another location can only be ignored.* The

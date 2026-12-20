@@ -419,6 +419,26 @@ describe('round 4, point 2: a yes counts only for its own contact', () => {
   });
 });
 
+// The Codex review of 221fb1e3, point 4: the delivery worker decides as the audience does (mayMarket, with the
+// same consent facts), also for the SMS opt-outs of the number.
+describe('round 4, point 4: audience and delivery agree on SMS', () => {
+  it('an older opt-out of the number on another profile, then a general yes here: the audience and delivery send', async () => {
+    const r = await restaurant(app, 'codex4-4-agree');
+    await guest(r, { name: 'Ole Oud', phone: '+31612345002', archived: true }, no('marketing_sms'));
+    const pim = await guest(r, { name: 'Pim', phone: '+31612345002' }, yes('marketing', '2026-09-01T10:00:00Z'));
+    expect(await decide(r, pim, 'sms')).toMatchObject({ send: true });
+    expect(await delivered(r, await queued(r, pim, 'sms'))).toEqual({ outcome: 'sent', skipReason: null });
+  });
+
+  it('a STOP of the number on another profile: the audience and delivery both leave the guest out', async () => {
+    const r = await restaurant(app, 'codex4-4-stop');
+    await guest(r, { name: 'Ruud Oud', phone: '+31612345003', archived: true }, no('sms'));
+    const sam = await guest(r, { name: 'Sam', phone: '+31612345003' }, yes('marketing', '2026-09-01T10:00:00Z'));
+    expect(await decide(r, sam, 'sms')).toEqual({ send: false, reason: 'unsubscribed' });
+    expect(await delivered(r, await queued(r, sam, 'sms'))).toEqual({ outcome: 'skipped', skipReason: 'opted_out' });
+  });
+});
+
 // The Codex review of 221fb1e3, point 3 (the lead, 2026-12-20): the consent history keeps no plain address or
 // number. A key is the sha256 of the contact as the database normalises it (one place: consent_email_key,
 // consent_phone_key); anonymising a guest clears the keys of its yes events and keeps those of its no events.
