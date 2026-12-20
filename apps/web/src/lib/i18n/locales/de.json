@@ -2551,7 +2551,20 @@
         "reservation_tags": "Reservierungs-Tags",
         "reservation_cancelledAt": "Storniert am",
         "reservation_noShow": "No-Show",
-        "reservation_createdAt": "Gebucht am"
+        "reservation_createdAt": "Gebucht am",
+        "guest_salutation": "Anrede",
+        "guest_companyName": "Firmenname",
+        "guest_status": "Gästebewertung (wird ein Gast-Tag)",
+        "guest_emailAlt": "Zweite E-Mail (nur ohne eigene E-Mail)",
+        "guest_phoneAlt": "Zweites Telefon (nur ohne eigenes Telefon)",
+        "guest_lastActivityAt": "Letzte Aktivität",
+        "guest_country": "Land",
+        "guest_birthday": "Geburtstag (Tag und Monat, kein Jahr)",
+        "guest_addressLine": "Adresse (Straße und Hausnummer, für Rechnungsdaten)",
+        "guest_postalCode": "Postleitzahl (für Rechnungsdaten)",
+        "guest_town": "Ort (für Rechnungsdaten)",
+        "guest_noteField": "Zeile in der Gastnotiz",
+        "reservation_noteField": "Zeile in der Reservierungsnotiz"
       },
       "dry": {
         "title": "Probeimport",
@@ -2654,7 +2667,13 @@
           "required_field": "fehlt",
           "invalid_value": "ungültig",
           "unmapped_value": "unbekannter Wert",
-          "nonexistent_time": "diese Uhrzeit existiert nicht (die Uhren werden vorgestellt)"
+          "nonexistent_time": "diese Uhrzeit existiert nicht (die Uhren werden vorgestellt)",
+          "shared_value": "eine andere Zeile oder ein bestehender Gast hat diesen Wert; weggelassen",
+          "ignored_value": "nicht lesbar; weggelassen",
+          "too_long": "zusammen zu lang für die Notiz; weggelassen",
+          "not_filled": "der Gast hat hier schon einen anderen Wert; nicht übernommen",
+          "computed_value": "vom bisherigen System berechnetes Tag (Besuchshäufigkeit); nicht übernommen",
+          "tag_limit": "mehr als 50 Tags; der Rest nicht übernommen"
         },
         "sameGuest": "Derselbe Gast wie in Zeile {row}: dort entschieden.",
         "whichGuest": "Welcher Gast ist das?",
@@ -2697,7 +2716,17 @@
           "IMPORT_FILE_MISSING": "Die hochgeladene Datei ist nicht mehr verfügbar. Laden Sie sie erneut hoch."
         },
         "invalidRows": "{count, plural, one {# Zeile kann nicht importiert werden. Korrigieren Sie sie in der Quelldatei, sonst wird sie weggelassen.} other {# Zeilen können nicht importiert werden. Korrigieren Sie sie in der Quelldatei, sonst werden sie weggelassen.}}",
-        "automatic": "{percent} % der Spalten wurden so zugeordnet, wie Guestit vorgeschlagen hat."
+        "automatic": "{percent} % der Spalten wurden so zugeordnet, wie Guestit vorgeschlagen hat.",
+        "beyondRetention": "{count, plural, one {# neues Profil erhält eine letzte Aktivität vor der Aufbewahrungsfrist; der Aufbewahrungsjob zählt es sofort als fällig.} other {# neue Profile erhalten eine letzte Aktivität vor der Aufbewahrungsfrist; der Aufbewahrungsjob zählt sie sofort als fällig.}}",
+        "notice": {
+          "shared_value": "{field}: {count, plural, one {# Zeile wird ohne diesen Wert importiert} other {# Zeilen werden ohne diesen Wert importiert}}, weil eine andere Zeile oder ein bestehender Gast denselben hat.",
+          "ignored_value": "{field}: {count, plural, one {# Zeile wird ohne diesen Wert importiert} other {# Zeilen werden ohne diesen Wert importiert}}, weil der Wert nicht lesbar ist.",
+          "too_long": "{field}: {count, plural, one {# Zeile wird ohne diese Zeilen importiert} other {# Zeilen werden ohne diese Zeilen importiert}}, weil die Notiz sonst zu lang wird.",
+          "not_filled": "{field}: {count, plural, one {# Zeile hat einen Wert, der nicht beim Gast ankommt} other {# Zeilen haben einen Wert, der nicht beim Gast ankommt}}, weil der Gast schon einen anderen hat (nur leere Felder werden ergänzt).",
+          "computed_value": "{field}: {count, plural, one {# Zeile wird ohne ein berechnetes Tag importiert} other {# Zeilen werden ohne ein berechnetes Tag importiert}} (Besuchshäufigkeit des bisherigen Systems, etwa Vaste gast oder Verloren); die anderen Tags werden übernommen.",
+          "tag_limit": "{field}: {count, plural, one {# Zeile wird ohne einen Teil der Tags importiert} other {# Zeilen werden ohne einen Teil der Tags importiert}}, weil ein Gast höchstens 50 Tags hat; die ersten 50 werden übernommen."
+        },
+        "newGuestTags": "{count, plural, one {# Gast-Tag gibt es noch nicht; es kommt zu den Gästen} other {# Gast-Tags gibt es noch nicht; sie kommen zu den Gästen}}: {names}. Prüfen Sie, ob keine verirrten Labels dabei sind."
       },
       "commit": {
         "title": "Import",
@@ -2832,6 +2861,12 @@
       "usage": {
         "tokens": "KI: {tokens} Tokens",
         "cost": "KI: {tokens} Tokens, etwa ${cost}"
+      },
+      "rating": {
+        "excellent": "Excellent",
+        "very_good": "Very good",
+        "issue": "Issue",
+        "none": "Kein Tag"
       }
     },
     "translations": {
@@ -5943,7 +5978,14 @@
       "bxNotGiven": "noch nicht ausgegeben",
       "message": "Nachricht senden",
       "lastChanged": "Zuletzt geändert — {at}",
-      "conflict": "Jemand anderes hat diesen Gast inzwischen geändert; Sie sehen jetzt die neueste Version."
+      "conflict": "Jemand anderes hat diesen Gast inzwischen geändert; Sie sehen jetzt die neueste Version.",
+      "noSalutation": "Keine",
+      "country": "Land",
+      "noCountry": "Keins",
+      "birthday": "Geburtstag",
+      "birthDay": "Tag",
+      "birthMonth": "Monat",
+      "birthdayOn": "Geburtstag am {date}"
     },
     "delete": {
       "title": "Gast löschen",

@@ -2551,7 +2551,20 @@
         "reservation_tags": "Tags de réservation",
         "reservation_cancelledAt": "Annulée le",
         "reservation_noShow": "No-show",
-        "reservation_createdAt": "Réservée le"
+        "reservation_createdAt": "Réservée le",
+        "guest_salutation": "Civilité",
+        "guest_companyName": "Nom de l'entreprise",
+        "guest_status": "Évaluation du client (devient un tag client)",
+        "guest_emailAlt": "Deuxième e-mail (seulement sans e-mail propre)",
+        "guest_phoneAlt": "Deuxième téléphone (seulement sans téléphone propre)",
+        "guest_lastActivityAt": "Dernière activité",
+        "guest_country": "Pays",
+        "guest_birthday": "Anniversaire (jour et mois, sans année)",
+        "guest_addressLine": "Adresse (rue et numéro, pour les données de facturation)",
+        "guest_postalCode": "Code postal (pour les données de facturation)",
+        "guest_town": "Ville (pour les données de facturation)",
+        "guest_noteField": "Ligne dans la note du client",
+        "reservation_noteField": "Ligne dans la note de réservation"
       },
       "dry": {
         "title": "Import d’essai",
@@ -2654,7 +2667,13 @@
           "required_field": "manquant",
           "invalid_value": "non valide",
           "unmapped_value": "valeur inconnue",
-          "nonexistent_time": "cette heure n’existe pas (on avance les horloges)"
+          "nonexistent_time": "cette heure n’existe pas (on avance les horloges)",
+          "shared_value": "une autre ligne ou un client existant a cette valeur ; omise",
+          "ignored_value": "illisible ; omis",
+          "too_long": "trop long ensemble pour la note ; omis",
+          "not_filled": "le client a déjà une autre valeur ici ; non reprise",
+          "computed_value": "tag calculé par l’ancien système (fréquence des visites) ; non repris",
+          "tag_limit": "plus de 50 tags ; le reste non repris"
         },
         "sameGuest": "Même client qu’à la ligne {row} : décidé là-bas.",
         "whichGuest": "De quel client s’agit-il ?",
@@ -2697,7 +2716,17 @@
           "IMPORT_FILE_MISSING": "Le fichier téléversé n’est plus disponible. Téléversez-le à nouveau."
         },
         "invalidRows": "{count, plural, one {# ligne ne peut pas être importée. Corrigez-la dans le fichier source, sinon elle sera laissée de côté.} other {# lignes ne peuvent pas être importées. Corrigez-les dans le fichier source, sinon elles seront laissées de côté.}}",
-        "automatic": "{percent} % des colonnes ont été associées comme Guestit l’a proposé."
+        "automatic": "{percent} % des colonnes ont été associées comme Guestit l’a proposé.",
+        "beyondRetention": "{count, plural, one {# nouveau profil reçoit une dernière activité antérieure à la durée de conservation ; la tâche de conservation le compte aussitôt comme échu.} other {# nouveaux profils reçoivent une dernière activité antérieure à la durée de conservation ; la tâche de conservation les compte aussitôt comme échus.}}",
+        "notice": {
+          "shared_value": "{field} : {count, plural, one {# ligne est importée sans cette valeur} other {# lignes sont importées sans cette valeur}}, car une autre ligne ou un client existant a la même.",
+          "ignored_value": "{field} : {count, plural, one {# ligne est importée sans cette valeur} other {# lignes sont importées sans cette valeur}}, car la valeur est illisible.",
+          "too_long": "{field} : {count, plural, one {# ligne est importée sans ces lignes} other {# lignes sont importées sans ces lignes}}, car la note serait trop longue.",
+          "not_filled": "{field} : {count, plural, one {# ligne a une valeur qui n’arrive pas au client} other {# lignes ont une valeur qui n’arrive pas au client}}, car le client en a déjà une autre (seuls les champs vides sont complétés).",
+          "computed_value": "{field} : {count, plural, one {# ligne est importée sans un tag calculé} other {# lignes sont importées sans un tag calculé}} (fréquence des visites de l’ancien système, comme Vaste gast ou Verloren) ; les autres tags sont repris.",
+          "tag_limit": "{field} : {count, plural, one {# ligne est importée sans une partie de ses tags} other {# lignes sont importées sans une partie de leurs tags}}, car un client a au plus 50 tags ; les 50 premiers sont repris."
+        },
+        "newGuestTags": "{count, plural, one {# tag client n’existe pas encore et est ajouté aux clients} other {# tags clients n’existent pas encore et sont ajoutés aux clients}} : {names}. Vérifiez qu’aucune étiquette égarée ne s’y trouve."
       },
       "commit": {
         "title": "Import",
@@ -2832,6 +2861,12 @@
       "usage": {
         "tokens": "IA : {tokens} jetons",
         "cost": "IA : {tokens} jetons, environ {cost} $"
+      },
+      "rating": {
+        "excellent": "Excellent",
+        "very_good": "Very good",
+        "issue": "Issue",
+        "none": "Pas de tag"
       }
     },
     "translations": {
@@ -5943,7 +5978,14 @@
       "bxNotGiven": "pas encore remis",
       "message": "Envoyer un message",
       "lastChanged": "Dernière modification — {at}",
-      "conflict": "Quelqu’un d’autre a modifié ce client entre-temps ; vous voyez la version la plus récente."
+      "conflict": "Quelqu’un d’autre a modifié ce client entre-temps ; vous voyez la version la plus récente.",
+      "noSalutation": "Aucune",
+      "country": "Pays",
+      "noCountry": "Aucun",
+      "birthday": "Anniversaire",
+      "birthDay": "Jour",
+      "birthMonth": "Mois",
+      "birthdayOn": "Anniversaire le {date}"
     },
     "delete": {
       "title": "Supprimer le client",

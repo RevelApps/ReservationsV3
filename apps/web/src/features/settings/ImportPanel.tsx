@@ -1,5 +1,4 @@
 import {
-  GUEST_LANGUAGES,
   IMPORT_LIMITS,
   type ImportJob,
   type ImportJobStatus,
@@ -7,9 +6,11 @@ import {
   type MappingEntry,
   type MappingLevel,
   missingFields,
-  RESERVATION_STATUSES,
+  MULTI_COLUMN_FIELDS,
   TARGET_FIELD_KEYS,
   type TargetField,
+  VALUE_TARGETS,
+  type ValueMappedField,
   pickLocale,
 } from '@guestit/contracts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -418,7 +419,7 @@ function MappingEditor({ job }: { job: ImportJob }) {
       const valueMappings = (job.mapping?.valueMappings ?? []).filter((mapping) => {
         const field = draft[mapping.sourceColumn];
         const allowed: readonly string[] =
-          field === 'reservation.status' ? RESERVATION_STATUSES : field === 'guest.language' ? GUEST_LANGUAGES : [];
+          field && field in VALUE_TARGETS ? VALUE_TARGETS[field as ValueMappedField] : [];
         return allowed.includes(mapping.targetValue);
       });
       return api.mapImport(
@@ -444,7 +445,11 @@ function MappingEditor({ job }: { job: ImportJob }) {
     },
   });
   const option = (field: TargetField, column: string) => (
-    <option key={field} value={field} disabled={chosen.includes(field) && draft[column] !== field}>
+    <option
+      key={field}
+      value={field}
+      disabled={chosen.includes(field) && draft[column] !== field && !MULTI_COLUMN_FIELDS.includes(field)}
+    >
       {t(`settings.import.fields.${fieldKey(field)}`)}
     </option>
   );

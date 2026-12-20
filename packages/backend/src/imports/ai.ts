@@ -1,5 +1,6 @@
 import type { AiMappingRequest, TargetField } from '@guestit/contracts';
 import { anthropicConfigFromEnv, anthropicImportAi } from './anthropic.ts';
+import { KNOWN_VALUES, valueKey } from './normalise.ts';
 
 /**
  * The AI layer's port (block B23; ADR 0005, ADR 0021; register DR-23,
@@ -147,6 +148,21 @@ const SYNONYMS: Record<TargetField, readonly string[]> = {
   'guest.smsConsentAt': ['registrationdateoptinsms', 'smsoptindatum', 'smsconsentat'],
   'guest.dietary': ['dieet', 'dietary', 'allergie', 'allergieen', 'allergies', 'allergy', 'dieetwensen'],
   'guest.blocked': ['geblokkeerd', 'blocked', 'blacklist', 'zwartelijst'],
+  // DR-189: each Zenchef guest-export header has an exact key (a contained word would point elsewhere).
+  'guest.salutation': ['civility', 'salutation', 'aanhef', 'titel', 'title'],
+  'guest.companyName': ['company', 'companyname', 'bedrijf', 'bedrijfsnaam', 'firma'],
+  'guest.status': ['gueststatus', 'guestrating', 'gastwaardering', 'gaststatus'],
+  'guest.emailAlt': ['professionalemail', 'workemail', 'zakelijkemail', 'emailzakelijk'],
+  'guest.phoneAlt': ['professionalphone', 'workphone', 'zakelijktelefoon', 'telefoonzakelijk'],
+  'guest.lastActivityAt': ['updatedat', 'lastupdated', 'laatstgewijzigd', 'lastactivity', 'lastactivityat'],
+  // DR-189 (part 2).
+  'guest.country': ['country', 'countrycode', 'landcode', 'pays'],
+  'guest.birthday': ['birthdate', 'birthday', 'dateofbirth', 'geboortedatum', 'verjaardag', 'anniversaire'],
+  'guest.addressLine': ['address', 'adres', 'street', 'straat', 'streetaddress', 'addressline', 'adresse'],
+  'guest.postalCode': ['zipcode', 'zip', 'postalcode', 'postcode', 'codepostal'],
+  'guest.town': ['city', 'town', 'plaats', 'woonplaats', 'stad', 'ville'],
+  // Chosen by a person only: which columns become note lines is their call.
+  'guest.noteField': [],
   'reservation.externalId': [
     'reservationid',
     'reserveringsnummer',
@@ -191,7 +207,30 @@ const SYNONYMS: Record<TargetField, readonly string[]> = {
   'reservation.cancelledAt': ['geannuleerdop', 'cancelledat', 'canceledat', 'annuleringsdatum', 'cancellationdate'],
   'reservation.noShow': ['noshow', 'nietverschenen'],
   'reservation.createdAt': ['aangemaakt', 'aangemaaktop', 'created', 'createdat', 'geboektop', 'bookedat', 'bookedon'],
+  'reservation.noteField': [],
 };
+
+/**
+ * DR-189 (part 2): column names that name no import field although they
+ * contain a field's word. Zenchef's guest export has "Has no show" (whether
+ * the guest ever did not turn up, a guest fact): read as reservation.noShow it
+ * would turn a guest file into a reservation file whose every row lacks a
+ * date, a time and a party size.
+ */
+const NEVER_MAPPED = new Set(['hasnoshow', 'hasnoshows', 'noshowcount', 'noshows', 'numberofnoshows']);
+
+/**
+ * DR-189 (part 2): fields whose words match only a whole column name. Short
+ * generic words would match inside other names (city in capacity, plaats in
+ * zitplaats).
+ */
+const EXACT_ONLY = new Set<TargetField>([
+  'guest.country',
+  'guest.birthday',
+  'guest.addressLine',
+  'guest.postalCode',
+  'guest.town',
+]);
 
 const VALUE_SYNONYMS: Record<string, Record<string, string>> = {
   'reservation.status': {
@@ -213,14 +252,11 @@ const VALUE_SYNONYMS: Record<string, Record<string, string>> = {
     nietverschenen: 'no_show',
   },
   'guest.language': { nl: 'nl', nederlands: 'nl', dutch: 'nl', en: 'en', engels: 'en', english: 'en' },
+  // DR-189: salutations and guest ratings as sources write them; the same table normalisation applies without AI.
+  ...KNOWN_VALUES,
 };
 
-const key = (value: string) =>
-  value
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]/g, '');
+const key = valueKey;
 
 /** The simulated model (DR-101 a): exact names score 0.95, a name containing a synonym 0.7. */
 export function simulatedImportAi(): ImportAiProvider {
@@ -237,13 +273,15 @@ export function simulatedImportAi(): ImportAiProvider {
       for (const column of request.columns) {
         const name = key(column.name);
         let best: { field: TargetField; confidence: number } | null = null;
-        for (const [field, words] of fields) {
+        for (const [field, words] of NEVER_MAPPED.has(name) ? [] : fields) {
           if (taken.has(field)) continue;
           if (words.includes(name)) {
             best = { field, confidence: 0.95 };
             break;
           }
-          if (!best && words.some((word) => word.length >= 4 && name.includes(word))) best = { field, confidence: 0.7 };
+          if (!best && !EXACT_ONLY.has(field) && words.some((word) => word.length >= 4 && name.includes(word))) {
+            best = { field, confidence: 0.7 };
+          }
         }
         if (!best) {
           unmapped.push(column.name);

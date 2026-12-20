@@ -1,6 +1,8 @@
 import { z } from 'zod';
 import { Locale } from '../common/locale.ts';
+import { Salutation } from '../common/salutation.ts';
 import { InvoiceDetails } from '../reservations/invoice-details.ts';
+import { CountryCode } from '../tenancy/location.ts';
 
 /**
  * Guests (block B08; GUEST-001..004, HQ-005; docs/database/DATA-MODEL.md
@@ -64,8 +66,37 @@ export const PhoneInput = z.string().min(3).max(40);
 
 const Tags = z.array(trimmed(40)).max(50);
 
+/** Days in each month of a birthday; February has 29 (a birthday has no year). */
+export const BIRTHDAY_MONTH_DAYS = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31] as const;
+/** Whether day and month form a birthday (29 February allowed). */
+export const isBirthday = (month: number, day: number): boolean =>
+  Number.isInteger(month) &&
+  Number.isInteger(day) &&
+  month >= 1 &&
+  month <= 12 &&
+  day >= 1 &&
+  day <= BIRTHDAY_MONTH_DAYS[month - 1]!;
+
+/** DR-189 (part 2): a birthday as day and month only; the year is never stored, so no age either. */
+export const Birthday = z
+  .object({ month: z.int().min(1).max(12), day: z.int().min(1).max(31) })
+  .refine((value) => isBirthday(value.month, value.day), { message: 'No such day in that month.', path: ['day'] });
+export type Birthday = z.infer<typeof Birthday>;
+
 const GuestFields = {
   name: trimmed(200),
+  /**
+   * DR-189 (FEAT-023 columns): the salutation and the name in parts, beside
+   * the full name. Omitted on a PUT keeps the stored value (older clients);
+   * only an explicit null clears it.
+   */
+  salutation: Salutation.nullable().optional(),
+  firstName: trimmed(100).nullable().optional(),
+  lastName: trimmed(200).nullable().optional(),
+  companyName: trimmed(200).nullable().optional(),
+  /** DR-189 (part 2): as the parts above, omitted keeps and null clears. */
+  country: CountryCode.nullable().optional(),
+  birthday: Birthday.nullable().optional(),
   email: z.email().max(254).nullable().optional(),
   phone: PhoneInput.nullable().optional(),
   language: GuestLanguage.nullable().optional(),
@@ -117,6 +148,14 @@ export type GuestSummary = z.infer<typeof GuestSummary>;
 
 export const Guest = GuestSummary.extend({
   organisationId: z.uuid(),
+  /** DR-189: the FEAT-023 name parts; optional so answers of older servers still parse. */
+  salutation: Salutation.nullable().optional(),
+  firstName: z.string().nullable().optional(),
+  lastName: z.string().nullable().optional(),
+  companyName: z.string().nullable().optional(),
+  /** DR-189 (part 2): country and birthday (day and month only); optional for older servers. */
+  country: z.string().nullable().optional(),
+  birthday: z.object({ month: z.int(), day: z.int() }).nullable().optional(),
   language: GuestLanguage.nullable(),
   notes: z.string().nullable(),
   /**

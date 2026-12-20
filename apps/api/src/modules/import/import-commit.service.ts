@@ -16,6 +16,7 @@ import {
   type ResumeImportRequest,
   type RollbackImportRequest,
   type RollbackRowResult,
+  type Salutation,
   type TargetField,
   pickLocale,
 } from '@guestit/contracts';
@@ -32,6 +33,8 @@ import {
   type RowPlan,
   type RowValues,
   exportHeaders,
+  importedInstant,
+  DIETARY_LABEL,
 } from '@guestit/backend';
 import { sql, type Transaction } from 'kysely';
 import { ApiError } from '../../common/api-error';
@@ -56,7 +59,6 @@ export const COMMIT_BATCH = 200;
 /** Rows listed in the JSON report; the CSV has every row. */
 const REPORT_ROWS = 1000;
 /** The Dutch label of the dietary line in the guest's notes (register DR-102 a). */
-const DIETARY_LABEL = 'Dieet/allergie:';
 /** A committed or committing job of the same file (rolled back ones do not count). */
 const DUPLICATE_STATES = ['committing', 'committed', 'interrupted', 'rolling_back', 'rollback_incomplete'];
 
@@ -500,6 +502,17 @@ export class ImportCommitService extends ScopedRepository {
       tags: values.tags,
       notes: values.notes,
       blocked: values.blocked ?? false,
+      // DR-189 (records of a dry run made before DR-189 lack these keys).
+      salutation: (values.salutation ?? null) as Salutation | null,
+      firstName: values.firstName ?? null,
+      lastName: values.lastName ?? null,
+      companyName: values.companyName ?? null,
+      // DR-189 (part 2): the birthday is stored as `MM-DD`, never with a year.
+      country: values.country ?? null,
+      birthday: values.birthday
+        ? { month: Number(values.birthday.slice(0, 2)), day: Number(values.birthday.slice(3, 5)) }
+        : null,
+      invoiceDetails: values.invoiceDetails ?? null,
     };
     switch (plan.action as GuestAction) {
       case 'new': {
@@ -518,7 +531,17 @@ export class ImportCommitService extends ScopedRepository {
           return { guestId: earlier, made: null };
         }
         const notes = [values.notes, dietaryLine].filter(Boolean).join('\n') || null;
-        const created = await this.guests.createImported(trx, organisationId, { ...fields, notes }, actor, job.id);
+        // DR-189: the file's last activity of the guest, when it has one (otherwise the moment of the import).
+        const lastActivityAt = values.lastActivityAt
+          ? await this.fileMoment(trx, context, values.lastActivityAt)
+          : undefined;
+        const created = await this.guests.createImported(
+          trx,
+          organisationId,
+          { ...fields, notes, lastActivityAt },
+          actor,
+          job.id,
+        );
         await this.provenance(trx, scope, job, record, {
           entityType: 'guest',
           entityId: created.id,
@@ -1099,6 +1122,24 @@ export class ImportCommitService extends ScopedRepository {
     return job;
   }
 
+  /**
+   * DR-189: when something in the file happened (the last activity). The
+   * file's date in the past, read in the location's time zone when it has
+   * none; otherwise (no date, unreadable, in the future) the moment of the import.
+   */
+  private async fileMoment(trx: Transaction<DB>, context: CommitContext, value: string | null): Promise<Date> {
+    const now = this.clock.now();
+    if (!value) return now;
+    context.fileZone ??= (
+      await trx
+        .selectFrom('location')
+        .select('timezone')
+        .where('id', '=', locationOf(context.ctx.scope))
+        .executeTakeFirstOrThrow()
+    ).timezone;
+    return importedInstant(value, context.fileZone, now);
+  }
+
   private async enqueue(
     trx: Transaction<DB>,
     scope: TenantContext,
@@ -1351,6 +1392,8 @@ type JobRow = CommitColumns & {
 
 interface CommitContext {
   job: JobRow;
+  /** The location's time zone, read once per batch when a date from the file needs it (DR-189). */
+  fileZone?: string;
   actor: AuditActor;
   ctx: RequestContext;
   occupancy: OccupancyChoice;

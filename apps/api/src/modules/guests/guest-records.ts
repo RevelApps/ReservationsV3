@@ -121,6 +121,13 @@ export async function toGuest(
   return {
     ...toSummary(row, context.phoneShared),
     organisationId: row.organisation_id,
+    salutation: (row.salutation as Guest['salutation']) ?? null,
+    firstName: row.first_name,
+    lastName: row.last_name,
+    companyName: row.company_name,
+    country: row.country,
+    birthday:
+      row.birth_month !== null && row.birth_day !== null ? { month: row.birth_month, day: row.birth_day } : null,
     language: (row.language as Guest['language']) ?? null,
     notes: row.notes,
     invoiceDetails: invoiceDetailsOf(row.invoice_details),

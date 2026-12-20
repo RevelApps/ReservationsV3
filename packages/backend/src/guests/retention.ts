@@ -122,6 +122,10 @@ function erasedGuest(now: Date) {
     first_name: null,
     last_name: null,
     company_name: null,
+    // DR-189 (part 2): so are the country and the birthday.
+    country: null,
+    birth_month: null,
+    birth_day: null,
     email: null,
     phone: null,
     notes: null,
