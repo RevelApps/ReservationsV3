@@ -60,7 +60,8 @@ async function snap(page: Page): Promise<Snap | null> {
     const clipped =
       !!text &&
       [text, ...text.querySelectorAll<HTMLElement>('*')].some(
-        (el) => el.getClientRects().length > 0 && el.scrollWidth > el.clientWidth + 1,
+        // a screen-reader-only text (1 px, clipped on purpose) is not clipped for the eye
+        (el) => el.getClientRects().length > 0 && el.clientWidth > 1 && el.scrollWidth > el.clientWidth + 1,
       );
     return { label: (label?.innerText ?? '').replace(/\s+/g, ' ').trim(), boxes, clipped };
   }, NAV);
@@ -137,15 +138,19 @@ for (const language of LANGUAGES) {
           await page.locator(NAV).filter({ visible: true }).first().waitFor();
           await settle(page);
           const day = (await snap(page))!;
-          // the reserved width never makes the toolbar take two rows (OS-002 § 8.2: one row of 55 px at 1133)
+          // OS-002 § 8.2: one row of 55 px at 1133 in Dutch. Longer languages (German, French) may wrap by whole
+          // groups by design; in every language the height never changes with the period.
           const barHeight = async () => Math.round((await page.locator('.dayhead-bar').boundingBox())!.height);
-          if ((await barHeight()) > 60)
-            out.push(`${language} ${width} reservations: toolbar ${await barHeight()} px high`);
+          const height = await barHeight();
+          if (language === 'Nederlands' && height > 60)
+            out.push(`${language} ${width} reservations: toolbar ${height} px high`);
           for (const period of ['week', 'month', 'day'] as const) {
             await page.locator('.periodselect select').selectOption(period);
             await settle(page);
             const now = (await snap(page))!;
             compare(`${language} ${width} reservations day→${period}`, day, now, out);
+            if ((await barHeight()) !== height)
+              out.push(`${language} ${width} reservations ${period}: toolbar ${height} → ${await barHeight()} px high`);
           }
           await page.locator('.periodselect select').selectOption('month');
           await walk(page, `${language} ${width} reservations month`, 13, out);

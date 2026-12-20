@@ -43,7 +43,8 @@ function applyStableWidth(el: HTMLElement | null, sets: Readonly<Record<string, 
   if (!el || !el.isConnected) return;
   for (const [selector, texts] of Object.entries(sets)) {
     const text = el.querySelector<HTMLElement>(selector);
-    if (!text || text.getClientRects().length === 0) continue;
+    // a label hidden for the eye but kept for screen readers (1 px, clipped) is not the one on screen
+    if (!text || text.getClientRects().length === 0 || text.getBoundingClientRect().width <= 1) continue;
     const widest = measure(text, texts);
     if (!widest) return;
     const width = `${Math.ceil(widest + overhead(el, text))}px`;
