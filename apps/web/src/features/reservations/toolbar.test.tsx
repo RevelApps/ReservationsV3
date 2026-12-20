@@ -69,6 +69,27 @@ describe('the day toolbar (OS-002 § 8.2)', () => {
     }
   });
 
+  it('the zone choice keeps its place while another day loads (Codex 740360c6)', async () => {
+    let floors = 0;
+    fakeApi({
+      'GET /me': () => ok(me({ locationId: LOC_A, permissions: ALL_PERMISSIONS })),
+      [`GET /orgs/${ORG}/locations`]: () => ok({ items: [location(LOC_A, 'Noord Utrecht')] }),
+      [`GET ${BASE}/reservations`]: () => ok({ items: [] }),
+      [`GET ${BASE}/operational-day`]: () => ok(operationalDay()),
+      // the first day's floor answers; the next day's never does, so that day stays loading
+      [`GET ${BASE}/floor`]: () => (++floors === 1 ? ok(floor()) : new Promise(() => undefined)),
+      [`GET ${BASE}/day-summary`]: () => ok({ items: [], today: DATE }),
+    });
+    const { router } = renderApp(`/l/${LOC_A}/reservations?date=${DATE}&view=list`);
+    await waitFor(() => expect(screen.getAllByRole('combobox')).toHaveLength(2));
+    const inDay = controls();
+    fireEvent.click(screen.getByRole('button', { name: 'Volgende dag' }));
+    await waitFor(() => expect(dateIn(router)).toBe(addDays(DATE, 1)));
+    await waitFor(() => expect(floors).toBe(2));
+    expect(screen.getAllByRole('combobox')).toHaveLength(2);
+    expect(controls()).toBe(inDay);
+  });
+
   it('search, full screen and the filters sit behind Meer opties', async () => {
     setup();
     renderApp(`/l/${LOC_A}/reservations?date=${DATE}&view=list`);

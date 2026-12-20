@@ -149,6 +149,11 @@ export function ReservationsPage() {
     [floor.data],
   );
   const zoneNames = useMemo(() => new Map((floor.data?.zones ?? []).map((z) => [z.id, z.name])), [floor.data]);
+  // Codex 740360c6: while another day's floor loads, the toolbar keeps the zones it knew, so the zone choice never
+  // disappears and nothing beside it moves (OS-002 § 8.2, nothing jumps).
+  const [knownZones, setKnownZones] = useState(zones);
+  if (floor.data && knownZones !== zones) setKnownZones(zones);
+  const barZones = floor.data ? zones : knownZones;
   const rows = useMemo(() => reservations.data?.items ?? [], [reservations.data]);
   // Block B29: the location's reservation types (colours for the team; FEAT-003 C5, C10).
   const reservationTypes = useReservationTypes();
@@ -572,17 +577,17 @@ export function ReservationsPage() {
             </select>
             <Icon name="chev" />
           </label>
-          {zones.length > 1 ? (
+          {barZones.length > 1 ? (
             <label className="tbselect zoneselect">
               <span className="sr-only">{t('res.zone.label')}</span>
               <select
                 value={zone ?? ''}
-                disabled={!inDay}
+                disabled={!inDay || !floor.data}
                 title={inDay ? undefined : t('res.toolbar.dayOnly')}
                 onChange={(e) => update({ zone: e.target.value || null })}
               >
                 <option value="">{t('res.toolbar.allZones')}</option>
-                {zones.map((z) => (
+                {barZones.map((z) => (
                   <option key={z.id} value={z.id}>
                     {z.name}
                   </option>
