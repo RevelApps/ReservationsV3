@@ -1480,6 +1480,154 @@ describe('reservation types (block B29; FEAT-003 C4, C8, C13; register DR-78 c)'
     ]);
   });
 
+  // Codex (autosave): saves are queued by sequence, not by body. A → B → A → B and then A while the last B is on
+  // its way: the final A is saved, although an earlier save also carried B.
+  it('a change made after repeated reversals is saved while the last queued save is on its way', async () => {
+    const PUT = `PUT ${BASE}/reservation-types/${T1}`;
+    const A = types[0]!.colour;
+    const B = '#5B7290';
+    const gates: (() => void)[] = [];
+    let version = types[0]!.version;
+    const api = typesApi({
+      [PUT]: (body) =>
+        new Promise((done) =>
+          gates.push(() => done(ok({ ...types[0]!, ...(body as object), version: (version += 1) }))),
+        ),
+    });
+    renderApp(`/l/${LOC_A}/settings/rtypes`);
+    fireEvent.click(await screen.findByRole('button', { name: 'Lunch' }));
+    fireEvent.click(await screen.findByRole('button', { name: B }));
+    await waitFor(() => expect(gates).toHaveLength(1));
+    fireEvent.click(screen.getByRole('button', { name: A }));
+    fireEvent.click(screen.getByRole('button', { name: B }));
+    gates.shift()!();
+    await waitFor(() => expect(api.count(PUT)).toBe(2));
+    gates.shift()!();
+    await waitFor(() => expect(api.count(PUT)).toBe(3));
+    // The third save (B) is on its way: A again must still be sent.
+    fireEvent.click(screen.getByRole('button', { name: A }));
+    gates.shift()!();
+    await waitFor(() => expect(api.count(PUT)).toBe(4));
+    gates.shift()!();
+    expect(api.calls.filter((c) => c.key === PUT).map((c) => (c.body as { colour: string }).colour)).toEqual([
+      B,
+      A,
+      B,
+      A,
+    ]);
+  });
+
+  // Codex (autosave, ZC item 8 point 2): a refused save does not drop the later edits. A → B → C, B is refused as
+  // stale, then A while C is on its way: A is saved after C.
+  it('a refused save does not throw away a change made while a later save is on its way', async () => {
+    const PUT = `PUT ${BASE}/reservation-types/${T1}`;
+    const A = types[0]!.colour;
+    const B = '#5B7290';
+    const C = '#7D7B57';
+    const gates: ((refuse?: boolean) => void)[] = [];
+    let version = types[0]!.version;
+    const api = typesApi({
+      [PUT]: (body) =>
+        new Promise((done) =>
+          gates.push((refuse) =>
+            done(
+              refuse ? error(409, 'STALE_VERSION') : ok({ ...types[0]!, ...(body as object), version: (version += 1) }),
+            ),
+          ),
+        ),
+    });
+    renderApp(`/l/${LOC_A}/settings/rtypes`);
+    fireEvent.click(await screen.findByRole('button', { name: 'Lunch' }));
+    fireEvent.click(await screen.findByRole('button', { name: B }));
+    await waitFor(() => expect(gates).toHaveLength(1));
+    fireEvent.click(screen.getByRole('button', { name: C }));
+    gates.shift()!(true);
+    await waitFor(() => expect(api.count(PUT)).toBe(2));
+    // C is on its way: A must still be sent.
+    fireEvent.click(screen.getByRole('button', { name: A }));
+    gates.shift()!();
+    await waitFor(() => expect(api.count(PUT)).toBe(3));
+    gates.shift()!();
+    expect(api.calls.filter((c) => c.key === PUT).map((c) => (c.body as { colour: string }).colour)).toEqual([B, C, A]);
+  });
+
+  // Codex (autosave, ZC item 8 point 3): the create succeeds and the follow-up save is refused. The created type is
+  // kept: the next change updates it with its id and version; it is never created a second time.
+  it('a refused save after the create keeps the created type and never creates it again', async () => {
+    const NEW = '0192f0a0-0000-7000-8000-00000000c023';
+    const POST = `POST ${BASE}/reservation-types`;
+    const PUT = `PUT ${BASE}/reservation-types/${NEW}`;
+    let release: (() => void) | null = null;
+    let stored: (typeof types)[number] | null = null;
+    let puts = 0;
+    const keep = (body: unknown, version: number) =>
+      (stored = { ...types[1]!, ...(body as object), id: NEW, usage: 0, version } as (typeof types)[number]);
+    const api = typesApi({
+      [`GET ${BASE}/reservation-types`]: () => ok({ items: stored ? [...types, stored] : types }),
+      [POST]: (body) => new Promise((done) => (release = () => done(ok(keep(body, 1))))),
+      [PUT]: (body) => {
+        puts += 1;
+        // The first follow-up save is refused (e.g. a name in use on the server).
+        if (puts === 1) return error(409, 'NAME_TAKEN');
+        return ok(keep(body, (stored?.version ?? 1) + 1));
+      },
+    });
+    renderApp(`/l/${LOC_A}/settings/rtypes`);
+    fireEvent.click(await screen.findByRole('button', { name: /^Type/ }));
+    const name = screen.getByLabelText(/^Naam\b(?! ·)/);
+    fireEvent.change(name, { target: { value: 'High Wine' } });
+    fireEvent.blur(name);
+    await waitFor(() => expect(release).not.toBeNull());
+    // A change while the create is on its way: its save is refused.
+    fireEvent.click(screen.getByRole('button', { name: '#5B7290' }));
+    release!();
+    await waitFor(() => expect(api.count(PUT)).toBe(1));
+    // The next change updates the created type with the version the create returned.
+    fireEvent.click(screen.getByRole('button', { name: '#7D7B57' }));
+    await waitFor(() => expect(api.count(PUT)).toBe(2));
+    await waitFor(() => expect(stored?.version).toBe(2));
+    expect(api.count(POST)).toBe(1);
+    expect(api.calls.filter((c) => c.key === PUT).at(-1)!.body).toMatchObject({ colour: '#7D7B57', version: 1 });
+  });
+
+  // A change made while the refused follow-up save was on its way gets its own save; nothing is created again.
+  it('a change made while a refused save after the create is on its way is still saved', async () => {
+    const NEW = '0192f0a0-0000-7000-8000-00000000c023';
+    const POST = `POST ${BASE}/reservation-types`;
+    const PUT = `PUT ${BASE}/reservation-types/${NEW}`;
+    const gates: (() => void)[] = [];
+    let stored: (typeof types)[number] | null = null;
+    let puts = 0;
+    const keep = (body: unknown, version: number) =>
+      (stored = { ...types[1]!, ...(body as object), id: NEW, usage: 0, version } as (typeof types)[number]);
+    const api = typesApi({
+      [`GET ${BASE}/reservation-types`]: () => ok({ items: stored ? [...types, stored] : types }),
+      [POST]: (body) => new Promise((done) => gates.push(() => done(ok(keep(body, 1))))),
+      [PUT]: (body) => {
+        puts += 1;
+        // The first follow-up save is refused once it answers.
+        if (puts === 1) return new Promise((done) => gates.push(() => done(error(409, 'NAME_TAKEN'))));
+        return ok(keep(body, (stored?.version ?? 1) + 1));
+      },
+    });
+    renderApp(`/l/${LOC_A}/settings/rtypes`);
+    fireEvent.click(await screen.findByRole('button', { name: /^Type/ }));
+    const name = screen.getByLabelText(/^Naam\b(?! ·)/);
+    fireEvent.change(name, { target: { value: 'High Wine' } });
+    fireEvent.blur(name);
+    await waitFor(() => expect(gates).toHaveLength(1));
+    fireEvent.click(screen.getByRole('button', { name: '#5B7290' }));
+    gates.shift()!();
+    await waitFor(() => expect(gates).toHaveLength(1));
+    // Another change while the follow-up save is on its way; then that save is refused.
+    fireEvent.click(screen.getByRole('button', { name: '#7D7B57' }));
+    gates.shift()!();
+    await waitFor(() => expect(api.count(PUT)).toBe(2));
+    await waitFor(() => expect(stored?.version).toBe(2));
+    expect(api.count(POST)).toBe(1);
+    expect(api.calls.filter((c) => c.key === PUT).at(-1)!.body).toMatchObject({ colour: '#7D7B57', version: 1 });
+  });
+
   it('FEAT-020: zones, days and arrival times with quick picks, copies and a summary', async () => {
     const api = typesApi({
       [`GET ${BASE}/floor`]: () => ok(floor()),
