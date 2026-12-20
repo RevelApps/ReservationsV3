@@ -41,9 +41,19 @@ interface Props {
   notice?: string | null;
   /** Block B32 (P5): the server refused the offer (409 EXPERIENCE_UNAVAILABLE); nothing was booked. */
   onExperienceGone?: () => void;
+  /**
+   * ZC item 11: reloads the widget settings when the server requires a field the
+   * form did not show or did not require (the restaurant changed them meanwhile).
+   * What the guest typed stays.
+   */
+  onSettingsStale?: () => Promise<void>;
 }
 
 type Field = 'name' | 'email' | 'phone' | 'occasion' | 'note';
+/** ZC item 11: the fields the restaurant decides on; the server may require one the form did not. */
+type Optional = 'phone' | 'occasion' | 'note';
+const isOptional = (field: Field | undefined): field is Optional =>
+  field === 'phone' || field === 'occasion' || field === 'note';
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const FIELD_OF: Record<string, Field> = {
   'guest.name': 'name',
@@ -73,6 +83,7 @@ export function DetailsForm({
   reward = null,
   notice = null,
   onExperienceGone,
+  onSettingsStale,
 }: Props) {
   const { t, i18n } = useTranslation();
   const locale = (i18n.resolvedLanguage ?? 'nl') as Locale;
@@ -87,9 +98,15 @@ export function DetailsForm({
   // FEAT-021 item 7: after the first attempt every field is checked again as the guest types.
   const [attempted, setAttempted] = useState(false);
   const request = slot.route === 'request';
+  // ZC item 11: the fields a 422 named as required. The restaurant may have changed its settings while the guest
+  // was on the form; these are then shown and required even before (or without) the reloaded settings.
+  const [serverRequired, setServerRequired] = useState<ReadonlySet<Optional>>(new Set());
   // ZC item 11: the restaurant may require an asked occasion or note; the server checks the same rule.
-  const occasionRequired = widget.askOccasion && widget.requireOccasion === true;
-  const noteRequired = widget.askNote && widget.requireNote === true;
+  const askPhone = widget.askPhone || serverRequired.has('phone');
+  const askOccasion = widget.askOccasion || serverRequired.has('occasion');
+  const askNote = widget.askNote || serverRequired.has('note');
+  const occasionRequired = (widget.askOccasion && widget.requireOccasion === true) || serverRequired.has('occasion');
+  const noteRequired = (widget.askNote && widget.requireNote === true) || serverRequired.has('note');
 
   // The offers of exactly this date, time and party: the one rule the server also checks (SET-004).
   const offers = widget.showOffers
@@ -125,7 +142,7 @@ export function DetailsForm({
     if (!v.email.trim()) found.email = t('pub.details.required');
     else if (!EMAIL.test(v.email.trim())) found.email = t('pub.details.invalidEmail');
     const phone = v.phone.trim();
-    if (widget.askPhone && !phone) found.phone = t('pub.details.required');
+    if (askPhone && !phone) found.phone = t('pub.details.required');
     else if (phone && (phone.length < 6 || phone.length > 32)) found.phone = t('pub.details.invalidPhone');
     if (occasionRequired && !v.occasion.trim()) found.occasion = t('pub.details.required');
     if (noteRequired && !v.note.trim()) found.note = t('pub.details.required');
@@ -136,11 +153,11 @@ export function DetailsForm({
     guest: {
       name: values.name.trim(),
       email: values.email.trim(),
-      ...(widget.askPhone && values.phone.trim() ? { phone: values.phone.trim() } : {}),
+      ...(askPhone && values.phone.trim() ? { phone: values.phone.trim() } : {}),
       ...(widget.askMarketing ? { marketingConsent: marketing } : {}),
     },
-    ...(widget.askOccasion && values.occasion.trim() ? { occasion: values.occasion.trim() } : {}),
-    ...(widget.askNote && values.note.trim() ? { note: values.note.trim() } : {}),
+    ...(askOccasion && values.occasion.trim() ? { occasion: values.occasion.trim() } : {}),
+    ...(askNote && values.note.trim() ? { note: values.note.trim() } : {}),
     ...(offerId ? { offerId } : {}),
   });
 
@@ -152,13 +169,13 @@ export function DetailsForm({
         await submit(details(), key.current(), captchaToken);
       } catch (error) {
         if (!(error instanceof NetworkError)) key.renew();
-        handle(error);
+        await handle(error);
       } finally {
         setBusy(false);
       }
     });
 
-  const handle = (error: unknown) => {
+  const handle = async (error: unknown) => {
     if (error instanceof NetworkError) return setFormError(t('pub.details.errors.NETWORK'));
     if (!(error instanceof ApiError)) return setFormError(t('pub.details.errors.failed'));
     if (error.code === 'CAPTCHA_REQUIRED') return requestCaptcha((token) => book(token));
@@ -183,6 +200,20 @@ export function DetailsForm({
         const field = FIELD_OF[detail.field];
         if (field) byField[field] = detail.code === 'required' ? t('pub.details.required') : t('pub.details.fixFields');
       }
+      // ZC item 11: a required field the form did not show or did not require means the settings changed
+      // meanwhile. Show and require it at once (so the guest is never stuck) and reload the settings.
+      const required = error.details
+        .filter((detail) => detail.code === 'required')
+        .map((detail) => FIELD_OF[detail.field])
+        .filter(isOptional);
+      const stale = required.some(
+        (field) =>
+          (field === 'phone' && !askPhone) ||
+          (field === 'occasion' && !occasionRequired) ||
+          (field === 'note' && !noteRequired),
+      );
+      if (required.length) setServerRequired((prev) => new Set([...prev, ...required]));
+      if (stale && onSettingsStale) await onSettingsStale().catch(() => undefined);
       if (Object.keys(byField).length) {
         setErrors(byField);
         return setFormError(t('pub.details.fixFields'));
@@ -257,7 +288,7 @@ export function DetailsForm({
         onChange={set('email')}
         errors={errors.email ? [errors.email] : []}
       />
-      {widget.askPhone ? (
+      {askPhone ? (
         <PhoneField
           label={t('pub.details.phone')}
           autoComplete="tel"
@@ -267,7 +298,7 @@ export function DetailsForm({
           errors={errors.phone ? [errors.phone] : []}
         />
       ) : null}
-      {widget.askOccasion ? (
+      {askOccasion ? (
         <TextField
           label={occasionRequired ? t('pub.details.occasionRequired') : t('pub.details.occasion')}
           required={occasionRequired}
@@ -277,7 +308,7 @@ export function DetailsForm({
           errors={errors.occasion ? [errors.occasion] : []}
         />
       ) : null}
-      {widget.askNote ? (
+      {askNote ? (
         <TextField
           label={noteRequired ? t('pub.details.noteRequired') : t('pub.details.note')}
           required={noteRequired}

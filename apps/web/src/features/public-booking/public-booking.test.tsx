@@ -367,6 +367,78 @@ describe('the booking page', () => {
     });
   });
 
+  // ZC item 11 (Codex finding 1): the restaurant switches a question on and makes it required while the guest is
+  // on the form. The server's 422 names a field the form does not show; the guest must not get stuck.
+  it('ZC item 11: a field the server requires but the form hid is shown after the 422, with what the guest typed kept', async () => {
+    let changed = false;
+    const calls = api({
+      [`GET ${BOOK}`]: () =>
+        ok(
+          publicLocation({
+            widget: { ...publicLocation().widget, askNote: changed, requireNote: changed },
+          }),
+        ),
+      [RESERVE]: () => {
+        if (!changed) {
+          changed = true;
+          return error(422, 'VALIDATION_FAILED', [{ field: 'note', code: 'required' }]);
+        }
+        return { status: 201, body: booked('19:00', 2) };
+      },
+    });
+    renderPublic(`/book/${SLUG}`);
+    await toDetails();
+    expect(screen.queryByLabelText(/Allergie of voorkeur|Opmerking voor het restaurant/)).toBeNull();
+    fillGuest();
+    fireEvent.click(screen.getByRole('button', { name: 'Reserveren' }));
+    const note = await screen.findByLabelText('Opmerking voor het restaurant');
+    expect(note).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByRole('heading', { name: 'Je gegevens', level: 1 })).toBeVisible();
+    expect(screen.getByLabelText('Naam')).toHaveValue('Sanne de Vries');
+    expect(screen.getByLabelText('E-mailadres')).toHaveValue('sanne@example.nl');
+    fireEvent.change(note, { target: { value: 'Bij het raam' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Reserveren' }));
+    expect(await screen.findByRole('heading', { name: 'Je tafel staat klaar.', level: 1 })).toBeVisible();
+    expect(calls.count(RESERVE)).toBe(2);
+    expect(calls.calls.filter((c) => c.key === RESERVE)[1]!.body).toMatchObject({ note: 'Bij het raam' });
+  });
+
+  it('ZC item 11: when the settings cannot be reloaded, the field the server requires is still shown and books', async () => {
+    let changed = false;
+    const calls = api({
+      [`GET ${BOOK}`]: () => (changed ? error(500, 'INTERNAL') : ok(publicLocation())),
+      [RESERVE]: () => {
+        if (!changed) {
+          changed = true;
+          return error(422, 'VALIDATION_FAILED', [
+            { field: 'guest.phone', code: 'required' },
+            { field: 'occasion', code: 'required' },
+          ]);
+        }
+        return { status: 201, body: booked('19:00', 2) };
+      },
+    });
+    renderPublic(`/book/${SLUG}`);
+    await toDetails();
+    expect(screen.queryByLabelText('Mobiel nummer')).toBeNull();
+    fillGuest();
+    fireEvent.click(screen.getByRole('button', { name: 'Reserveren' }));
+    // The phone was not asked: it is shown now. The occasion was asked but optional: its label loses "(optional)".
+    const phone = await screen.findByLabelText('Mobiel nummer');
+    const occasion = screen.getByLabelText('Gelegenheid');
+    expect(occasion).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByRole('heading', { name: 'Je gegevens', level: 1 })).toBeVisible();
+    expect(screen.getByLabelText('Naam')).toHaveValue('Sanne de Vries');
+    fireEvent.change(phone, { target: { value: '+31 6 1234 5678' } });
+    fireEvent.change(occasion, { target: { value: 'Verjaardag' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Reserveren' }));
+    expect(await screen.findByRole('heading', { name: 'Je tafel staat klaar.', level: 1 })).toBeVisible();
+    expect(calls.calls.filter((c) => c.key === RESERVE)[1]!.body).toMatchObject({
+      guest: { phone: '+31612345678' },
+      occasion: 'Verjaardag',
+    });
+  });
+
   it('FEAT-021 item 7: after the first attempt each field is checked again as the guest types', async () => {
     api();
     renderPublic(`/book/${SLUG}`);
