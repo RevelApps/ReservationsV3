@@ -14,6 +14,7 @@ import {
   withTenantContext,
 } from '@guestit/backend';
 import type { Logger } from '@guestit/observability/node';
+import { sql } from 'kysely';
 import { Client } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { restaurant, type Restaurant } from '../capacity/capacity-setup';
@@ -553,5 +554,37 @@ describe('round 4, point 3: contact keys are hashes, and anonymisation keeps onl
     const keys = await keysOf(mia);
     expect(keys.find((e) => e.granted)).toMatchObject({ email_key: null, phone_key: null });
     expect(keys.find((e) => !e.granted)!.email_key).toMatch(hex);
+  });
+
+  // The Codex review of 9ce42f96, point 6 (the lead, 2026-12-20, D): the application cannot rewrite a key; only the
+  // anonymisation function clears keys, and only those of yes events.
+  it("the application cannot change an event's keys; the anonymisation function clears a yes's only", async () => {
+    const r = await restaurant(app, 'codex5-d-keys');
+    const noor = await guest(
+      r,
+      { name: 'Noor', email: 'noor@example.test', phone: '+31612345001' },
+      yes('marketing_sms'),
+      no('marketing', '2026-09-01T10:00:00Z'),
+    );
+    const before = await keysOf(noor);
+    await expect(
+      withTenantContext(worker, r.scope, (trx) =>
+        sql`UPDATE consent_event SET email_key = NULL, phone_key = NULL WHERE guest_id = ${noor} AND NOT granted`.execute(
+          trx,
+        ),
+      ),
+    ).rejects.toThrow(/permission denied/);
+    await expect(
+      withTenantContext(worker, r.scope, (trx) =>
+        sql`UPDATE consent_event SET email_key = NULL WHERE guest_id = ${noor} AND granted`.execute(trx),
+      ),
+    ).rejects.toThrow(/permission denied/);
+    expect(await keysOf(noor)).toEqual(before);
+    await withTenantContext(worker, r.scope, (trx) =>
+      sql`SELECT app_clear_consent_grant_keys(${[noor]}::uuid[])`.execute(trx),
+    );
+    const after = await keysOf(noor);
+    expect(after.find((e) => e.granted)).toMatchObject({ email_key: null, phone_key: null });
+    expect(after.find((e) => !e.granted)).toEqual(before.find((e) => !e.granted));
   });
 });

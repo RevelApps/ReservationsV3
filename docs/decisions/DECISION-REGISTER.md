@@ -642,8 +642,8 @@ the person's decision (the lead, 2026-12-20).**
    these keys itself. Anonymising a guest (staff, and the retention job)
    clears the keys of its yes events and those of its merge family, and keeps
    the keys of its no events: the suppression of an opt-out (legitimate
-   interest: never mail that contact again). The application may update these
-   two columns only. Migration `20270108100000` is not on main yet, so it is
+   interest: never mail that contact again). Only through a database
+   function (item 16). Migration `20270108100000` is not on main yet, so it is
    amended in the branch.
 11. *A yes counts only for the contact it was given for* (Codex review of
    `221fb1e3`, point 2; the lead, 2026-12-20). The audience, the batch and the
@@ -668,6 +668,12 @@ the person's decision (the lead, 2026-12-20).**
    of item 8 counts only the profile's own yes for the current contact.
 15. *`eventFact` is a tagged SQL expression* (Codex review of `9ce42f96`,
    point 5): no `sql.raw`, as `sql-static.test.ts` requires.
+16. *Only anonymisation clears a key, and only a yes's* (Codex review of
+   `9ce42f96`, point 6; the lead, 2026-12-20). The application has no update
+   right on `consent_event`; anonymisation calls the SECURITY DEFINER function
+   `app_clear_consent_grant_keys`, which clears the keys of the yes events of
+   the given profiles in the caller's organisation and nothing else. A no's
+   keys cannot be changed.
 
 (k) **Lead decisions D1 and D2, 2026-12-20.**
 - *D1, a bookings column of another location can only be ignored.* The

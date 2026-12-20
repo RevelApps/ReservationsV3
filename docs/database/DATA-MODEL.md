@@ -910,8 +910,9 @@ is the sha256 (hex) of the contact as the database normalises it, in one place:
 A trigger fills them from the profile when the writer sets neither; events from
 before the migration carry the profile's contact at that time (the best
 approximation). Anonymising a guest clears the keys of its yes events and keeps
-those of its no events (the suppression of an opt-out); the application may
-update these two columns only. The down step drops both columns and functions.
+those of its no events (the suppression of an opt-out), through the SECURITY
+DEFINER function `app_clear_consent_grant_keys` only: the application may not
+update `consent_event`. The down step drops both columns and functions.
 `GuestMerge` (block B08): `id`, `organisation_id`, `target_guest_id`,
 `source_guest_id`, `merged_by`, `merged_at`, `target_version_after`,
 `undone_at`, `undone_by`; the before- and after-state of both profiles is the

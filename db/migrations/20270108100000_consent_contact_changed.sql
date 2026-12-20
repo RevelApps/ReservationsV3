@@ -24,7 +24,13 @@
 -- application never hashes itself. Anonymising a guest clears the keys of its
 -- yes events (they would keep a trace of the person) and keeps those of its
 -- no events: the suppression of an opt-out (legitimate interest: never mail
--- that contact again). The application may update these two columns only.
+-- that contact again).
+--
+-- The Codex review of 9ce42f96, point 6 (the lead, 2026-12-20): the
+-- application has no update right on consent_event at all. Anonymisation
+-- clears keys through app_clear_consent_grant_keys (SECURITY DEFINER), which
+-- touches only the keys of yes events of the given profiles and their merge
+-- family, in the caller's organisation; a no's keys cannot be changed.
 
 -- migrate:up
 ALTER TABLE consent_event DROP CONSTRAINT consent_event_source_check;
@@ -50,8 +56,31 @@ UPDATE consent_event c SET email_key = consent_email_key(g.email_key), phone_key
   WHERE g.id = c.guest_id AND g.organisation_id = c.organisation_id;
 CREATE INDEX consent_event_email_key_idx ON consent_event (organisation_id, email_key) WHERE email_key IS NOT NULL;
 CREATE INDEX consent_event_phone_key_idx ON consent_event (organisation_id, phone_key) WHERE phone_key IS NOT NULL;
--- Anonymisation clears the keys of a yes (eraseGuestTraces); nothing else of an event changes.
-GRANT UPDATE (email_key, phone_key) ON consent_event TO guestit_app;
+-- Anonymisation clears the keys of a yes (eraseGuestTraces), through this function only: the application role
+-- may not update consent_event. The organisation is the caller's tenant context; without one nothing happens.
+CREATE FUNCTION app_clear_consent_grant_keys(p_guest_ids uuid[]) RETURNS integer
+LANGUAGE sql VOLATILE SECURITY DEFINER
+SET search_path = pg_catalog, pg_temp
+AS $$
+  WITH RECURSIVE family(id) AS (
+    SELECT g.id FROM public.guest g
+      WHERE g.organisation_id = public.app_current_organisation_id() AND g.id = ANY (p_guest_ids)
+    UNION
+    SELECT g.id FROM public.guest g JOIN family f ON g.merged_into_id = f.id
+      WHERE g.organisation_id = public.app_current_organisation_id()
+  ), cleared AS (
+    UPDATE public.consent_event c SET email_key = NULL, phone_key = NULL
+      WHERE c.organisation_id = public.app_current_organisation_id()
+        AND c.guest_id IN (SELECT id FROM family) AND c.granted
+        AND (c.email_key IS NOT NULL OR c.phone_key IS NOT NULL)
+      RETURNING 1
+  )
+  SELECT count(*)::integer FROM cleared
+$$;
+COMMENT ON FUNCTION app_clear_consent_grant_keys(uuid[]) IS
+  'DR-194 (j): anonymisation clears the contact keys of the yes events of these guests and their merge family, in the current organisation; the keys of a no (the suppression) stay.';
+REVOKE ALL ON FUNCTION app_clear_consent_grant_keys(uuid[]) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION app_clear_consent_grant_keys(uuid[]) TO guestit_app;
 
 -- The profile's contact when the event is written, unless the writer recorded one (SECURITY INVOKER: the
 -- writer's tenant context and row-level security apply).
@@ -75,7 +104,7 @@ DROP TRIGGER consent_event_contact_keys ON consent_event;
 DROP FUNCTION consent_event_contact_keys();
 DROP INDEX consent_event_phone_key_idx;
 DROP INDEX consent_event_email_key_idx;
-REVOKE UPDATE (email_key, phone_key) ON consent_event FROM guestit_app;
+DROP FUNCTION app_clear_consent_grant_keys(uuid[]);
 ALTER TABLE consent_event DROP COLUMN phone_key, DROP COLUMN email_key;
 DROP FUNCTION consent_phone_key(text);
 DROP FUNCTION consent_email_key(text);
