@@ -1,7 +1,7 @@
 import { type Locale, MarketingAudienceFilters, SUPPORTED_LOCALES } from '@guestit/contracts';
 import { sql, type Transaction } from 'kysely';
 import type { DB } from '../database/db.generated.ts';
-import type { GuestFacts } from './rules.ts';
+import type { ConsentFacts, GuestFacts } from './rules.ts';
 
 /**
  * The readers of marketing campaigns (FEAT-026 P1), shared by the api (the
@@ -82,6 +82,72 @@ export const numberOptedOut = sql<boolean>`(number_no.no_at IS NOT NULL AND numb
       AND (c.kind = 'marketing_sms' OR (c.kind = 'marketing' AND c.source <> 'import'))),
   '-infinity'::timestamptz))`;
 
+/** A marketing consent event as the decision reads it: whether it is for the profile's current contact. */
+type FactEvent = { id: string; granted: boolean; source: string; address: boolean; number: boolean };
+const eventFact = (alias: string) =>
+  sql.raw(`jsonb_build_object('id', ${alias}.id, 'granted', ${alias}.granted, 'source', ${alias}.source,
+    'address', COALESCE(${alias}.email_key = consent_email_key(g.email_key), false),
+    'number', COALESCE(${alias}.phone_key = consent_phone_key(g.phone), false))`);
+
+/**
+ * The consent facts of the guest `g` that the marketing decision reads
+ * (rules.ts, mayMarket), selected the same way by the audience, the campaign
+ * batch and the delivery worker (DR-194 (j), Codex review of 221fb1e3, points
+ * 2 and 4). The caller joins addressNoes on onAddressKey and numberNoes on
+ * onNumberKey. A yes is for a contact: `address` and `number` say whether the
+ * event's key is the profile's current one (point 2).
+ */
+export const consentFacts = [
+  sql<FactEvent | null>`(SELECT ${eventFact('c')}
+    FROM consent_event c
+    WHERE c.organisation_id = g.organisation_id AND c.guest_id = g.id AND c.kind = 'marketing'
+    ORDER BY c.occurred_at DESC, c.id DESC LIMIT 1)`.as('consent'),
+  // DR-194 (j), Codex review of 0fb2c210, point 3: for SMS, an e-mail change's withdrawal does not count.
+  sql<FactEvent | null>`(SELECT ${eventFact('c')}
+    FROM consent_event c
+    WHERE c.organisation_id = g.organisation_id AND c.guest_id = g.id AND c.kind = 'marketing'
+      AND c.source <> 'contact_changed'
+    ORDER BY c.occurred_at DESC, c.id DESC LIMIT 1)`.as('consent_for_sms'),
+  // P2: the guest's marketing-SMS consent. DR-176 (2026-12-12): the SMS opt-out link writes no to
+  // `marketing_sms` (marketing only); a STOP reply writes no to `sms` (every SMS). Either no withholds.
+  sql<{ granted: boolean } | null>`COALESCE(
+    (SELECT CASE WHEN c.granted THEN NULL ELSE jsonb_build_object('granted', false) END
+      FROM consent_event c
+      WHERE c.organisation_id = g.organisation_id AND c.guest_id = g.id AND c.kind = 'marketing_sms'
+      ORDER BY c.occurred_at DESC, c.id DESC LIMIT 1),
+    (SELECT jsonb_build_object('granted', c.granted)
+      FROM consent_event c
+      WHERE c.organisation_id = g.organisation_id AND c.guest_id = g.id AND c.kind = 'sms'
+      ORDER BY c.occurred_at DESC, c.id DESC LIMIT 1))`.as('sms_consent'),
+  // DR-189: the latest marketing-SMS event when it is a yes for the current number, the proof of an SMS send.
+  sql<string | null>`(SELECT CASE WHEN c.granted AND COALESCE(c.phone_key = consent_phone_key(g.phone), false)
+      THEN c.id END
+    FROM consent_event c
+    WHERE c.organisation_id = g.organisation_id AND c.guest_id = g.id AND c.kind = 'marketing_sms'
+    ORDER BY c.occurred_at DESC, c.id DESC LIMIT 1)`.as('sms_marketing_consent_id'),
+  addressOptedOut.as('address_opted_out'),
+  numberOptedOut.as('number_opted_out'),
+] as const;
+
+/** The consent facts of a row that selected consentFacts. */
+export function consentFactsOf(row: {
+  consent: FactEvent | null;
+  consent_for_sms: FactEvent | null;
+  sms_consent: { granted: boolean } | null;
+  sms_marketing_consent_id: string | null;
+  address_opted_out: boolean | null;
+  number_opted_out: boolean | null;
+}): ConsentFacts {
+  return {
+    consent: row.consent,
+    consentForSms: row.consent_for_sms,
+    smsConsent: row.sms_consent,
+    smsMarketingConsent: row.sms_marketing_consent_id ? { id: row.sms_marketing_consent_id } : null,
+    addressOptedOut: row.address_opted_out === true,
+    numberOptedOut: row.number_opted_out === true,
+  };
+}
+
 /**
  * Every guest known at the location (a guest_location_data row), with what
  * the filter and the consent decision need: visits, the last finished visit
@@ -117,36 +183,7 @@ export async function locationGuests(
       'd.tags as location_tags',
       sql<Date | null>`(SELECT max(r.start_at) FROM reservation r
         WHERE r.location_id = d.location_id AND r.guest_id = g.id AND r.visit_status = 'done')`.as('last_visit_at'),
-      sql<{ id: string; granted: boolean; source: string } | null>`(SELECT jsonb_build_object('id', c.id,
-          'granted', c.granted, 'source', c.source)
-        FROM consent_event c
-        WHERE c.organisation_id = g.organisation_id AND c.guest_id = g.id AND c.kind = 'marketing'
-        ORDER BY c.occurred_at DESC, c.id DESC LIMIT 1)`.as('consent'),
-      // DR-194 (j), Codex review of 0fb2c210, point 3: for SMS, an e-mail change's withdrawal does not count.
-      sql<{ id: string; granted: boolean; source: string } | null>`(SELECT jsonb_build_object('id', c.id,
-          'granted', c.granted, 'source', c.source)
-        FROM consent_event c
-        WHERE c.organisation_id = g.organisation_id AND c.guest_id = g.id AND c.kind = 'marketing'
-          AND c.source <> 'contact_changed'
-        ORDER BY c.occurred_at DESC, c.id DESC LIMIT 1)`.as('consent_for_sms'),
-      // P2: the guest's marketing-SMS consent. DR-176 (2026-12-12): the SMS opt-out link writes no to
-      // `marketing_sms` (marketing only); a STOP reply writes no to `sms` (every SMS). Either no withholds.
-      sql<{ granted: boolean } | null>`COALESCE(
-        (SELECT CASE WHEN c.granted THEN NULL ELSE jsonb_build_object('granted', false) END
-          FROM consent_event c
-          WHERE c.organisation_id = g.organisation_id AND c.guest_id = g.id AND c.kind = 'marketing_sms'
-          ORDER BY c.occurred_at DESC, c.id DESC LIMIT 1),
-        (SELECT jsonb_build_object('granted', c.granted)
-          FROM consent_event c
-          WHERE c.organisation_id = g.organisation_id AND c.guest_id = g.id AND c.kind = 'sms'
-          ORDER BY c.occurred_at DESC, c.id DESC LIMIT 1))`.as('sms_consent'),
-      // DR-189: the latest marketing-SMS event when it is a yes (an imported opt-in), the proof of an SMS send.
-      sql<string | null>`(SELECT CASE WHEN c.granted THEN c.id END
-        FROM consent_event c
-        WHERE c.organisation_id = g.organisation_id AND c.guest_id = g.id AND c.kind = 'marketing_sms'
-        ORDER BY c.occurred_at DESC, c.id DESC LIMIT 1)`.as('sms_marketing_consent_id'),
-      addressOptedOut.as('address_opted_out'),
-      numberOptedOut.as('number_opted_out'),
+      ...consentFacts,
     ])
     .where('d.organisation_id', '=', organisationId)
     .where('d.location_id', '=', locationId)
@@ -166,12 +203,7 @@ export async function locationGuests(
     mergedIntoId: row.merged_into_id,
     anonymisedAt: row.anonymised_at ? new Date(row.anonymised_at) : null,
     blocked: row.blocked,
-    consent: row.consent,
-    consentForSms: row.consent_for_sms,
-    smsConsent: row.sms_consent,
-    smsMarketingConsent: row.sms_marketing_consent_id ? { id: row.sms_marketing_consent_id } : null,
-    addressOptedOut: row.address_opted_out === true,
-    numberOptedOut: row.number_opted_out === true,
+    ...consentFactsOf(row),
   }));
 }
 

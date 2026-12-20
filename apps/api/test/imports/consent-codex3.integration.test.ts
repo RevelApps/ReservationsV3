@@ -9,6 +9,7 @@ import {
   type MailTransport,
   NotificationPlanner,
   NotificationSender,
+  sendCampaignBatch,
   smsOptedOut,
   withTenantContext,
 } from '@guestit/backend';
@@ -355,6 +356,66 @@ describe('a changed contact withdraws only its own profile consent', () => {
     // At send time too.
     expect(await delivered(r, await queued(r, jan, 'email'))).toEqual({ outcome: 'sent', skipReason: null });
     expect(await delivered(r, await queued(r, jan, 'sms'))).toEqual({ outcome: 'sent', skipReason: null });
+  });
+});
+
+/** The batch's recheck of a pending recipient of a sending campaign: its status and skip reason afterwards. */
+async function batched(r: Restaurant, guestId: string, channel: 'email' | 'sms') {
+  const org = r.scope.organisationId;
+  const campaign = (
+    await owner.query<{ id: string }>(
+      `INSERT INTO marketing_campaign (organisation_id, location_id, name, status, default_language, channel, content,
+                                       sms_content, scheduled_at, next_batch_at, started_at)
+       VALUES ($1, $2, 'Lente', 'sending', 'nl', $3, $4, $5, $6, $6, $6) RETURNING id`,
+      [
+        org,
+        r.scope.locationId,
+        channel,
+        JSON.stringify(channel === 'email' ? content : {}),
+        channel === 'sms' ? JSON.stringify({ nl: { text: 'Hoi {firstname}, vrijdag oesteravond!' } }) : null,
+        '2026-12-20T09:00:00Z',
+      ],
+    )
+  ).rows[0]!.id;
+  await owner.query(
+    `INSERT INTO marketing_recipient (organisation_id, location_id, campaign_id, guest_id, language, basis, status,
+                                      consent_event_id)
+     SELECT $1, $2, $3, $4, 'nl', 'consent', 'pending',
+            (SELECT id FROM consent_event WHERE guest_id = $4 AND granted ORDER BY occurred_at DESC, id DESC LIMIT 1)`,
+    [org, r.scope.locationId, campaign, guestId],
+  );
+  await sendCampaignBatch(
+    worker,
+    new NotificationPlanner(noQueue, { sms: true }),
+    r.scope,
+    campaign,
+    clock.now(),
+    quiet,
+  );
+  const { rows } = await owner.query<{ status: string; skip_reason: string | null }>(
+    `SELECT status, skip_reason FROM marketing_recipient WHERE campaign_id = $1`,
+    [campaign],
+  );
+  return rows[0]!;
+}
+
+// The Codex review of 221fb1e3, point 2 (the lead, 2026-12-20): a yes counts only for the contact it was given
+// for; no order of contact changes revives it.
+describe('round 4, point 2: a yes counts only for its own contact', () => {
+  it('after an address change and then a phone change, the old general yes sends no SMS to the new number', async () => {
+    const r = await restaurant(app, 'codex4-2-sequence');
+    const nora = await guest(r, { name: 'Nora', email: 'nora@example.test', phone: '+31612345002' }, yes('marketing'));
+    expect(await decide(r, nora, 'sms')).toMatchObject({ send: true });
+    // First the address (the e-mail yes is withdrawn), then the number: the second edit finds no yes in force.
+    await put(r, nora, { email: 'nora.nieuw@example.test', phone: '+31612345002' });
+    expect(await decide(r, nora, 'sms')).toMatchObject({ send: true });
+    const toOld = await queued(r, nora, 'sms');
+    await put(r, nora, { email: 'nora.nieuw@example.test', phone: '+31612345003' });
+    // The audience, the batch and the delivery worker: the yes was for the old number.
+    expect(await decide(r, nora, 'sms')).toEqual({ send: false, reason: 'no_consent' });
+    expect(await batched(r, nora, 'sms')).toEqual({ status: 'skipped', skip_reason: 'no_consent' });
+    expect(await delivered(r, toOld)).toEqual({ outcome: 'skipped', skipReason: 'opted_out' });
+    expect(sms.to('+31612345003')).toHaveLength(0);
   });
 });
 

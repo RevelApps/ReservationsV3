@@ -39,10 +39,10 @@ import { hasSms, renderMessage, renderReplySms, renderSms, type MessageValues } 
 import { effectiveTemplate } from './templates.ts';
 import {
   addressNoes,
-  addressOptedOut,
+  consentFacts,
+  consentFactsOf,
   marketingSettings,
   numberNoes,
-  numberOptedOut,
   onAddressKey,
   onNumberKey,
 } from '../marketing/audience.ts';
@@ -55,7 +55,7 @@ import {
   smsOptOutUrl,
 } from '../marketing/message.ts';
 import { recordSmsUsage } from './sms-usage.ts';
-import { mintMarketingToken, selectSender, unsubscribeHeaders } from '../marketing/rules.ts';
+import { mayMarket, mintMarketingToken, selectSender, unsubscribeHeaders } from '../marketing/rules.ts';
 import { openValue } from '../crypto/sealed.ts';
 import { CmRejectedError } from './cm-sms.ts';
 import { ROLLED_BACK } from '../imports/consent.ts';
@@ -512,13 +512,9 @@ export class NotificationSender {
         'g.archived_at',
         'u.email as user_email',
         'u.mobile_phone as user_phone',
-        sql<boolean | null>`(SELECT ce.granted FROM consent_event ce
-          WHERE ce.organisation_id = r.organisation_id AND ce.guest_id = r.guest_id AND ce.kind = 'marketing'
-            -- DR-194 (j), Codex review of 0fb2c210, point 3: an e-mail change's withdrawal is no SMS opt-out.
-            AND (c.channel <> 'sms' OR ce.source <> 'contact_changed')
-          ORDER BY ce.occurred_at DESC, ce.id DESC LIMIT 1)`.as('granted'),
-        addressOptedOut.as('address_opted_out'),
-        numberOptedOut.as('number_opted_out'),
+        'r.basis',
+        // DR-194 (j), Codex review of 221fb1e3, points 2 and 4: the consent facts the audience reads (mayMarket).
+        ...consentFacts,
       ])
       .where('r.location_id', '=', tenant.locationId)
       .where('r.id', '=', recipientId)
@@ -536,7 +532,14 @@ export class NotificationSender {
       await this.mark(trx, tenant.locationId, id, { status: 'skipped', skip_reason: 'stale' });
       return 'skipped';
     }
-    if (!test && (r.granted === false || (r.channel === 'sms' ? r.number_opted_out : r.address_opted_out))) {
+    // The consent once more, by the audience's rule: an unsubscribe since the batch wins; a consent-based (or
+    // SMS) recipient needs a consent that still counts on this channel; soft opt-in was decided at the snapshot.
+    const consent = test ? null : mayMarket(consentFactsOf(r), r.channel === 'sms' ? 'sms' : 'email');
+    if (
+      consent &&
+      !consent.ok &&
+      (consent.reason === 'unsubscribed' || r.channel === 'sms' || r.basis !== 'soft_opt_in')
+    ) {
       await this.mark(trx, tenant.locationId, id, { status: 'skipped', skip_reason: 'opted_out' });
       return 'skipped';
     }

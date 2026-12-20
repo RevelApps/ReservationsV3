@@ -8,10 +8,10 @@ import type { JobQueue } from '../jobs/queue.ts';
 import type { NotificationPlanner } from '../notifications/intents.ts';
 import {
   addressNoes,
-  addressOptedOut,
+  consentFacts,
+  consentFactsOf,
   locationGuests,
   numberNoes,
-  numberOptedOut,
   onAddressKey,
   onNumberKey,
   locationSmsBudget,
@@ -26,7 +26,7 @@ import { campaignSmsSegments, smsContentFor, type SmsCountContext } from './mess
 import {
   classifyRecipient,
   frequencyCapReached,
-  marketingYesCounts,
+  mayMarket,
   frequencyWindowStart,
   inQuietHours,
   matchesFilter,
@@ -204,8 +204,6 @@ async function batch(
     frequencyWindowStart(now, settings.frequencyDays),
   );
   const isSms = campaign.channel === 'sms';
-  // DR-194 (j), Codex review of 0fb2c210, point 3: an e-mail change's withdrawal is no SMS opt-out.
-  const marketingEvent = isSms ? sql`AND c.source <> 'contact_changed'` : sql``;
   const pending = await trx
     .selectFrom('marketing_recipient as r')
     .innerJoin('guest as g', (join) =>
@@ -225,28 +223,8 @@ async function batch(
       'g.merged_into_id',
       'g.anonymised_at',
       'g.archived_at',
-      sql<boolean | null>`(SELECT c.granted FROM consent_event c
-        WHERE c.organisation_id = g.organisation_id AND c.guest_id = g.id AND c.kind = 'marketing' ${marketingEvent}
-        ORDER BY c.occurred_at DESC, c.id DESC LIMIT 1)`.as('granted'),
-      // DR-187/DR-189 (review 2026-12-19): who recorded that event; an imported yes is no consent for SMS.
-      sql<string | null>`(SELECT c.source FROM consent_event c
-        WHERE c.organisation_id = g.organisation_id AND c.guest_id = g.id AND c.kind = 'marketing' ${marketingEvent}
-        ORDER BY c.occurred_at DESC, c.id DESC LIMIT 1)`.as('granted_source'),
-      // DR-176 (2026-12-12): the opt-out link's `marketing_sms` no, or a STOP reply's `sms` no, withholds.
-      sql<boolean | null>`COALESCE(
-        (SELECT CASE WHEN c.granted THEN NULL ELSE false END FROM consent_event c
-          WHERE c.organisation_id = g.organisation_id AND c.guest_id = g.id AND c.kind = 'marketing_sms'
-          ORDER BY c.occurred_at DESC, c.id DESC LIMIT 1),
-        (SELECT c.granted FROM consent_event c
-          WHERE c.organisation_id = g.organisation_id AND c.guest_id = g.id AND c.kind = 'sms'
-          ORDER BY c.occurred_at DESC, c.id DESC LIMIT 1))`.as('sms_granted'),
-      // DR-189: a marketing-SMS yes (an imported opt-in) is the consent of an SMS recipient.
-      sql<boolean | null>`(SELECT c.granted FROM consent_event c
-        WHERE c.organisation_id = g.organisation_id AND c.guest_id = g.id AND c.kind = 'marketing_sms'
-        ORDER BY c.occurred_at DESC, c.id DESC LIMIT 1)`.as('sms_marketing'),
-      // DR-194 (j): an opt-out of the address or number on any profile of the organisation (classifyRecipient).
-      addressOptedOut.as('address_opted_out'),
-      numberOptedOut.as('number_opted_out'),
+      // DR-194 (j), Codex review of 221fb1e3, points 2 and 4: the consent facts the audience reads (mayMarket).
+      ...consentFacts,
     ])
     .where('r.location_id', '=', tenant.locationId)
     .where('r.campaign_id', '=', campaignId)
@@ -259,10 +237,9 @@ async function batch(
   let queued = 0;
   for (const recipient of pending) {
     const guestId = recipient.guest_id!;
-    // The consent is checked again: a guest who unsubscribed since the snapshot is not mailed. A marketing yes
-    // counts on this channel only as classifyRecipient says (an imported yes is e-mail only: marketingYesCounts).
-    const marketingYes =
-      recipient.granted === true && marketingYesCounts(recipient.granted_source, isSms ? 'sms' : 'email');
+    // The consent is checked again, by the audience's rule (mayMarket): a guest who unsubscribed since the
+    // snapshot is not mailed, and a consent-based recipient needs a consent that still counts on this channel.
+    const consent = mayMarket(consentFactsOf(recipient), isSms ? 'sms' : 'email');
     const reason =
       recipient.merged_into_id !== null
         ? 'merged'
@@ -272,17 +249,14 @@ async function batch(
             // is no consent any more. The audience reads live profiles only; this covers a snapshot taken before.
             recipient.archived_at !== null
             ? 'no_consent'
-            : recipient.granted === false || (isSms ? recipient.number_opted_out : recipient.address_opted_out)
+            : !consent.ok && consent.reason === 'unsubscribed'
               ? 'unsubscribed'
-              : recipient.basis === 'consent' && !marketingYes && !(isSms && recipient.sms_marketing === true)
+              : // Soft opt-in (e-mail only) was decided at the snapshot; any other recipient needs consent now.
+                !consent.ok && (isSms || recipient.basis !== 'soft_opt_in')
                 ? 'no_consent'
-                : isSms && recipient.sms_granted === false
-                  ? 'unsubscribed'
-                  : isSms && recipient.basis !== 'consent'
-                    ? 'no_consent'
-                    : frequencyCapReached(sentSince.get(guestId) ?? 0, settings.frequencyCap)
-                      ? 'frequency_cap'
-                      : null;
+                : frequencyCapReached(sentSince.get(guestId) ?? 0, settings.frequencyCap)
+                  ? 'frequency_cap'
+                  : null;
     if (reason) {
       await trx
         .updateTable('marketing_recipient')

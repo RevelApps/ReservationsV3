@@ -15,6 +15,7 @@ import {
   marketingTokenHash,
   marketingValues,
   matchesFilter,
+  mayMarket,
   mintMarketingToken,
   ownAddressProblem,
   quietHoursEnd,
@@ -192,6 +193,19 @@ describe('consent decision', () => {
       basis: 'consent',
       consentEventId: 'c-1',
     });
+  });
+
+  it('DR-194 (j), Codex review of 221fb1e3, point 2: a yes counts only for the contact it was given for', () => {
+    const yes = { id: 'c-1', granted: true, source: 'booking' };
+    // A yes for the old number: no SMS consent; the address is still its own, so e-mail goes.
+    const moved = guest({ consent: { ...yes, address: true, number: false } });
+    expect(classifyRecipient(moved, false, NOW, 'sms')).toEqual({ send: false, reason: 'no_consent' });
+    expect(classifyRecipient(moved, false, NOW)).toMatchObject({ send: true, consentEventId: 'c-1' });
+    // A yes for the old address: no e-mail consent (soft opt-in may still apply), SMS still goes.
+    const readdressed = guest({ consent: { ...yes, address: false, number: true } });
+    expect(classifyRecipient(readdressed, false, NOW)).toEqual({ send: false, reason: 'no_consent' });
+    expect(classifyRecipient(readdressed, false, NOW, 'sms')).toMatchObject({ send: true });
+    expect(mayMarket(readdressed, 'email')).toEqual({ ok: false, reason: 'no_consent' });
   });
 
   it('merged, anonymised, blocked or without an address: never, even with a "yes"', () => {

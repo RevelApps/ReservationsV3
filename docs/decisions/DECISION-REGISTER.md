@@ -645,6 +645,14 @@ the person's decision (the lead, 2026-12-20).**
    interest: never mail that contact again). The application may update these
    two columns only. Migration `20270108100000` is not on main yet, so it is
    amended in the branch.
+11. *A yes counts only for the contact it was given for* (Codex review of
+   `221fb1e3`, point 2; the lead, 2026-12-20). The audience, the batch and the
+   delivery worker count a yes only when its key for the channel (the address
+   for e-mail, the number for SMS) is the profile's current one; the latest
+   event of the kind must still be that yes. No order of contact changes can
+   revive a consent: after an address change and then a phone change, the old
+   general marketing yes sends no SMS to the new number. A yes given while the
+   profile had no number counts for no number.
 
 (k) **Lead decisions D1 and D2, 2026-12-20.**
 - *D1, a bookings column of another location can only be ignored.* The
