@@ -244,12 +244,16 @@ export function DetailsForm({
           (field === 'occasion' && !occasionRequired) ||
           (field === 'note' && !noteRequired),
       );
+      // An offer the server refuses (switched off or no longer valid) is cleared; the settings show what is left.
+      const offerRefused = error.details.some((detail) => detail.field === 'offerId');
       if (required.length) {
         lastRequired.current = required;
         setServerRequired((prev) => new Set([...prev, ...required]));
+      } else if (offerRefused) {
+        // The server checks the required fields before the offer: a 422 about the offer alone means none is
+        // missing, so a field only an earlier 422 required follows the reloaded settings again.
+        lastRequired.current = [];
       }
-      // An offer the server refuses (switched off or no longer valid) is cleared; the settings show what is left.
-      const offerRefused = error.details.some((detail) => detail.field === 'offerId');
       if (offerRefused) setOfferId('');
       if (stale || offerRefused) reloadSettings();
       if (Object.keys(byField).length) {

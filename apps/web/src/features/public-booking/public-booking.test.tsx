@@ -731,6 +731,55 @@ describe('the booking page', () => {
     }
   });
 
+  // ZC item 11, round 3 (Codex finding 3): the server checks the required fields before the offer, so a 422 about
+  // the offer alone means nothing is missing any more; a field only an earlier 422 required then follows the
+  // reloaded settings.
+  it('ZC11R3: after a 422 about the offer alone, an earlier fallback field follows the reloaded settings', async () => {
+    let phase = 0;
+    const calls = api({
+      [`GET ${BOOK}`]: () =>
+        ok(
+          publicLocation({
+            offers: [chefsMenu],
+            widget: { ...publicLocation().widget, askPhone: phase === 1, showOffers: phase < 2 },
+          }),
+        ),
+      [RESERVE]: (body) => {
+        if (phase === 0) {
+          phase = 1;
+          return error(422, 'VALIDATION_FAILED', [{ field: 'guest.phone', code: 'required' }]);
+        }
+        if (phase === 1) {
+          // The restaurant drops the phone question and switches the offers off.
+          phase = 2;
+          return error(422, 'VALIDATION_FAILED', [{ field: 'offerId', code: 'unknown' }]);
+        }
+        if ((body as { offerId?: string }).offerId) {
+          return error(422, 'VALIDATION_FAILED', [{ field: 'offerId', code: 'unknown' }]);
+        }
+        return { status: 201, body: booked('19:00', 2) };
+      },
+    });
+    renderPublic(`/book/${SLUG}`);
+    await toDetails();
+    fireEvent.click(screen.getByRole('radio', { name: 'Chefsmenu' }));
+    fillGuest();
+    fireEvent.click(screen.getByRole('button', { name: 'Reserveren' }));
+    const phone = await screen.findByLabelText('Mobiel nummer');
+    await waitFor(() => expect(calls.count(`GET ${BOOK}`)).toBe(2));
+    fireEvent.change(phone, { target: { value: '+31 6 1234 5678' } });
+    fireEvent.click(await cta('Reserveren'));
+    await waitFor(() => expect(calls.count(`GET ${BOOK}`)).toBe(3));
+    await waitFor(() => expect(screen.queryByRole('radio', { name: 'Chefsmenu' })).toBeNull());
+    // The phone only the first 422 required is gone with the reloaded settings, and not sent.
+    await waitFor(() => expect(screen.queryByLabelText('Mobiel nummer')).toBeNull());
+    fireEvent.click(await cta('Reserveren'));
+    expect(await screen.findByRole('heading', { name: 'Je tafel staat klaar.', level: 1 })).toBeVisible();
+    const last = calls.calls.filter((c) => c.key === RESERVE)[2]!.body as { guest: Record<string, unknown> };
+    expect(last).not.toHaveProperty('offerId');
+    expect(last.guest).not.toHaveProperty('phone');
+  });
+
   it('FEAT-021 item 7: after the first attempt each field is checked again as the guest types', async () => {
     api();
     renderPublic(`/book/${SLUG}`);
