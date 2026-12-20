@@ -578,6 +578,17 @@ accepted by the lead, 2026-12-20).**
   their names and the job's location at the mapping, at the request of the
   dry run and at the commit (each 422 for such a mapping, also one saved
   before D1), and the dry run itself leaves such a column out.
+  *The central filter* (the lead's design decision after the Codex review of
+  `0c6faf66`): the guarantee is a filter where a mapping is applied to rows,
+  not the checks at the entry points (those stay as early feedback). The dry
+  run strips every bookings column of another location from the mapping it
+  reads and from the columns a linked file of the batch takes from its
+  sibling (guest notes included); the commit worker, also a commit queued or
+  resumed, checks the mapping in force of the job and of its batch before
+  every batch and stops the commit as interrupted (`other_location_column`)
+  instead of writing a row; a resume of such a commit is refused (422). The
+  location's names are read once per job, outside the running transaction
+  (no second connection per transaction).
 - *D2, a review yes with an unreadable date* is dated by the import with the
   cause `consent_date_unreadable`, as a marketing yes is. The unreadable date
   keeps its notice `ignored_value`, so it is also counted without a yes.
