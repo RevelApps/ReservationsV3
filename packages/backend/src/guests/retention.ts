@@ -173,6 +173,18 @@ export async function eraseGuestTraces(
   // 9ce42f96, point 6: through the database function only (the application may not update consent_event); the
   // organisation is the tenant context's.
   await sql`SELECT app_clear_consent_grant_keys(${ids}::uuid[])`.execute(trx);
+  // Codex review of 14851207, point 4: the key of the address or number a campaign message went to is
+  // personal data as well; the links of the guest and its merge family keep none (they still work).
+  await sql`
+    WITH RECURSIVE family(id) AS (
+      SELECT g.id FROM guest g WHERE g.organisation_id = ${organisationId} AND g.id = ANY (${ids}::uuid[])
+      UNION
+      SELECT g.id FROM guest g JOIN family f ON g.merged_into_id = f.id WHERE g.organisation_id = ${organisationId}
+    )
+    UPDATE marketing_unsubscribe_token t SET contact_key = NULL
+      FROM marketing_recipient m
+     WHERE t.organisation_id = ${organisationId} AND m.organisation_id = ${organisationId}
+       AND m.id = t.recipient_id AND m.guest_id IN (SELECT id FROM family) AND t.contact_key IS NOT NULL`.execute(trx);
   await trx
     .updateTable('guest_location_data')
     .set((eb) => ({

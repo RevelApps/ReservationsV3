@@ -1486,7 +1486,8 @@ well. Nothing is deleted: audiences are archived, campaigns cancelled.
 - `marketing_unsubscribe_token`: the link of one message — `token_hash` (SHA-256 of a
   128-bit token, unique; the token itself is never stored), `recipient_id`, `used_at`;
   `contact_key` (DR-194 (j), migration `20270108100000`): the key of the address or number the
-  message went to, which its unsubscribe binds.
+  message went to, which its unsubscribe binds; cleared when the guest (or its merge family) is
+  anonymised.
 - `consent_event.source` gains `unsubscribe`.
 - FEAT-026 P3 (DR-177; migration `20270101070000_marketing_automations`): `marketing_automation` — one row per
   location and kind (`win_back`, `thank_you`): `status` (`off`, `awaiting_approval`, `on`), `channel`

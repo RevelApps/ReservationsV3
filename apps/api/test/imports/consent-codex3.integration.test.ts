@@ -659,6 +659,45 @@ describe('round 4, point 3: contact keys are hashes, and anonymisation keeps onl
     expect(keys.find((e) => !e.granted)!.email_key).toMatch(hex);
   });
 
+  // Codex review of 14851207, point 4: the key of the address a message went to is personal data as well.
+  const tokenKeys = async (org: string) =>
+    (
+      await owner.query<{ contact_key: string | null }>(
+        `SELECT contact_key FROM marketing_unsubscribe_token WHERE organisation_id = $1`,
+        [org],
+      )
+    ).rows.map((row) => row.contact_key);
+
+  it('staff anonymise a guest: the unsubscribe links of its merge family keep no key of the address', async () => {
+    const r = await restaurant(app, 'codex6-4-staff');
+    const org = r.scope.organisationId;
+    const ivo = await guest(r, { name: 'Ivo', email: 'ivo@example.test' }, yes('marketing'));
+    const oud = await guest(r, { name: 'Ivo Oud', email: 'ivo.oud@example.test' }, yes('marketing'));
+    for (const id of [ivo, oud]) expect((await delivered(r, await queued(r, id, 'email'))).outcome).toBe('sent');
+    expect(await tokenKeys(org)).toEqual([expect.stringMatching(hex), expect.stringMatching(hex)]);
+    await owner.query('UPDATE guest SET merged_into_id = $1 WHERE id = $2', [ivo, oud]);
+    const { rows } = await owner.query<{ version: number }>(`SELECT version FROM guest WHERE id = $1`, [ivo]);
+    const res = await r.admin.send(
+      'post',
+      `/orgs/${org}/guests/${ivo}/anonymise`,
+      { version: rows[0]!.version, reason: 'Verzoek van de gast' },
+      { headers: idempotency() },
+    );
+    expect(res.status, JSON.stringify(res.body)).toBeLessThan(300);
+    expect(await tokenKeys(org)).toEqual([null, null]);
+  });
+
+  it('the retention job anonymises a guest: its unsubscribe link keeps no key of the address', async () => {
+    const r = await restaurant(app, 'codex6-4-retention');
+    const org = r.scope.organisationId;
+    const eva = await guest(r, { name: 'Eva', email: 'eva@example.test' }, yes('marketing'));
+    expect((await delivered(r, await queued(r, eva, 'email'))).outcome).toBe('sent');
+    expect(await tokenKeys(org)).toEqual([expect.stringMatching(hex)]);
+    const at = new Date('2040-01-01T00:00:00Z');
+    await anonymiseOrganisation(worker, org, at, 'created', at);
+    expect(await tokenKeys(org)).toEqual([null]);
+  });
+
   // The Codex review of 9ce42f96, point 6 (the lead, 2026-12-20, D): the application cannot rewrite a key; only the
   // anonymisation function clears keys, and only those of yes events.
   it("the application cannot change an event's keys; the anonymisation function clears a yes's only", async () => {
