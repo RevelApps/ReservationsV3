@@ -797,9 +797,17 @@ export class NotificationSender {
         'l.email as restaurant_email',
         's.review_request_enabled',
         's.review_link',
-        // DR-194: the guest withdrew consent to review requests (the latest review_email event is a no).
-        sql<boolean>`coalesce((SELECT NOT c.granted FROM consent_event c
-            WHERE c.organisation_id = r.organisation_id AND c.guest_id = r.guest_id AND c.kind = 'review_email'
+        // DR-194: the guest withdrew consent to review requests: the latest review_email event of the guest or of a
+        // profile merged into it (Codex review, point 5; as the guest detail reads it) is a no.
+        sql<boolean>`coalesce((WITH RECURSIVE family(id) AS (
+              SELECT r.guest_id
+              UNION
+              SELECT g2.id FROM guest g2 JOIN family f ON g2.merged_into_id = f.id
+               WHERE g2.organisation_id = r.organisation_id
+            )
+            SELECT NOT c.granted FROM consent_event c
+            WHERE c.organisation_id = r.organisation_id AND c.guest_id IN (SELECT id FROM family)
+              AND c.kind = 'review_email'
             ORDER BY c.occurred_at DESC, c.id DESC LIMIT 1), false)`.as('review_withdrawn'),
         't.name as type_name',
         // Block B32 (FEAT-007 P14): the frozen agreement, never the experience's internal name.
