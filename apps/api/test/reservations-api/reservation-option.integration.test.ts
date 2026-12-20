@@ -69,6 +69,8 @@ describe('a reservation under option (ZC item 2)', () => {
     expect(after.status).toBe(422);
     expect(JSON.stringify(after.body)).toContain('option_after_arrival');
 
+    // The fake clock stands still: one second later, so the two audit entries do not share a moment.
+    clock.advance(1_000);
     const lifted = await option(a.id, null, held.version);
     expect(lifted.status).toBe(200);
     expect(Reservation.parse(lifted.body)).toMatchObject({ optionUntil: null, seatId: r.k1.id });
@@ -137,13 +139,15 @@ describe('a move keeps the option no later than the arrival (ZC item 2, Codex fi
     const moved = await read(a.id);
     expect(moved).toMatchObject({ date: '2026-09-23', time: '19:00', optionUntil: '2026-09-23T17:00:00.000Z' });
     expect(Date.parse(moved.optionUntil!)).toBeLessThanOrEqual(Date.parse(moved.startAt));
-    // The clamp is in the update's audit entry, not silent.
+    // The clamp is in the update's audit entry, not silent. Both updates share the fake clock's
+    // moment, so the entry is picked by its changed optionUntil, not by its place in time.
     const audit = await owner.query<{ before_json: { optionUntil?: string }; after_json: { optionUntil?: string } }>(
       `SELECT before_json, after_json FROM audit_event WHERE entity_id = $1 AND action = 'reservation.update'
-       ORDER BY occurred_at`,
+       AND after_json->>'optionUntil' = '2026-09-23T17:00:00.000Z'`,
       [a.id],
     );
-    expect(audit.rows.at(-1)).toMatchObject({
+    expect(audit.rows).toHaveLength(1);
+    expect(audit.rows[0]).toMatchObject({
       before_json: { optionUntil: '2026-09-25T12:00:00.000Z' },
       after_json: { optionUntil: '2026-09-23T17:00:00.000Z' },
     });
