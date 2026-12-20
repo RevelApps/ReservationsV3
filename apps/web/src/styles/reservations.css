@@ -3149,10 +3149,14 @@ body:has(.toast) .planbody .mx-wrap {
   cursor: pointer;
 }
 .filterchips .chip .n {
+  /* room for two figures: a count going from 9 to 10 never widens the chip (Alex 20-12: nothing jumps) */
+  display: inline-block;
+  min-width: 2ch;
   margin-left: 4px;
   color: var(--text-secondary);
   font-size: 12px;
   font-variant-numeric: tabular-nums;
+  text-align: end;
 }
 .filterchips .chip.on .n {
   color: inherit;
