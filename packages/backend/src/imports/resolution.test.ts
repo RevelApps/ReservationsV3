@@ -54,6 +54,35 @@ describe('parseRows', () => {
     });
   });
 
+  it('reads marketing consent and its date (DR-187); an unreadable date is flagged, never a row issue', () => {
+    const consent = parseRows(
+      doc(
+        ['Naam', 'E-mail', 'Nieuwsbrief', 'Opt-in datum'],
+        [
+          ['Bram Bakker', 'bram@example.test', 'ja', '24-01-2026 08:06'],
+          ['Carla Claes', 'carla@example.test', 'nee', ''],
+          ['Daan Dekker', 'daan@example.test', '', 'gisteren'],
+        ],
+      ),
+      [
+        { sourceColumn: 'Naam', targetField: 'guest.name' },
+        { sourceColumn: 'E-mail', targetField: 'guest.email' },
+        { sourceColumn: 'Nieuwsbrief', targetField: 'guest.marketingConsent' },
+        { sourceColumn: 'Opt-in datum', targetField: 'guest.marketingConsentAt' },
+      ],
+      [],
+      'NL',
+    );
+    expect(consent.map((row) => [row.values.marketingConsent, row.values.marketingConsentAt])).toEqual([
+      [true, '2026-01-24 08:06'],
+      [false, null],
+      [null, null],
+    ]);
+    // Review 2026-12-19: the row stays importable; the consent is then dated by the import (consentMoment).
+    expect(consent.map((row) => row.issues)).toEqual([[], [], []]);
+    expect(consent.map((row) => row.values.marketingConsentAtUnreadable ?? false)).toEqual([false, false, true]);
+  });
+
   it('names what is wrong without the value: invalid, unmapped, required', () => {
     expect(rows[8]!.issues).toEqual([{ field: 'reservation.partySize', code: 'invalid_value' }]);
     expect(rows[11]!.issues).toEqual([{ field: 'reservation.status', code: 'unmapped_value' }]);
@@ -276,6 +305,84 @@ describe('planRow', () => {
       causes: [],
       plan: { guest: { fill: ['phone', 'dietary'], dietary: true } },
     });
+  });
+
+  it('an unreadable consent date of a new guest is a notice cause, the row stays importable (DR-187)', () => {
+    const values = { ...input().values, marketingConsent: true, marketingConsentAtUnreadable: true };
+    expect(planRow(input({}, { values }), options)).toMatchObject({
+      guestAction: 'new',
+      reservationAction: 'create',
+      causes: ['consent_date_unreadable'],
+    });
+    // Without a yes the date does not matter; for a guest that existed no consent is recorded at all.
+    expect(planRow(input({}, { values: { ...values, marketingConsent: false } }), options).causes).toEqual([]);
+    const match = { group: group({ outcome: 'match', guestId: 'A', candidates: [] }) };
+    expect(planRow(input(match, { values }), options).causes).toEqual(['consent_not_recorded']);
+  });
+
+  it('a yes for a profile that existed is a notice cause, never a consent (DR-187)', () => {
+    const values = { ...input().values, marketingConsent: true };
+    const match = { group: group({ outcome: 'match', guestId: 'A', candidates: [] }) };
+    expect(planRow(input(match, { values }), options)).toMatchObject({
+      guestAction: 'existing',
+      causes: ['consent_not_recorded'],
+    });
+    // A no, or a group still waiting for a decision (planned again once decided): no consent cause.
+    expect(planRow(input(match, { values: { ...values, marketingConsent: false } }), options).causes).toEqual([]);
+    const conflict = { group: group({ outcome: 'conflict', candidates: [] }) };
+    expect(planRow(input(conflict, { values }), options).causes).toEqual(['identity_conflict']);
+  });
+
+  it('the SMS opt-in counts the own phone; a cause appears once for both consents (DR-189)', () => {
+    const values = { ...input().values, smsConsent: true };
+    expect(planRow(input({ ownPhone: true }, { values }), options).causes).toEqual([]);
+    expect(planRow(input({ ownPhone: false }, { values }), options).causes).toEqual(['consent_other_contact']);
+    expect(
+      planRow(input({ ownPhone: true }, { values: { ...values, smsConsentAtUnreadable: true } }), options).causes,
+    ).toEqual(['consent_date_unreadable']);
+    // Both consents from a row with neither own contact: one cause.
+    const both = { ...values, marketingConsent: true };
+    expect(planRow(input({ ownEmail: false, ownPhone: false }, { values: both }), options).causes).toEqual([
+      'consent_other_contact',
+    ]);
+    // A profile that existed: not recorded, whichever consent.
+    const match = { group: group({ outcome: 'match', guestId: 'A', candidates: [] }) };
+    expect(planRow(input(match, { values }), options).causes).toEqual(['consent_not_recorded']);
+  });
+
+  // Review 2026-12-19 (Codex C3): an undated yes on a shared number overrode an earlier opt-out.
+  it('an undated yes for a contact that opted out elsewhere is a notice cause, not a consent', () => {
+    const sms = { ...input().values, smsConsent: true };
+    expect(planRow(input({ ownPhone: true, phoneOptedOut: true }, { values: sms }), options).causes).toEqual([
+      'consent_opted_out',
+    ]);
+    const mail = { ...input().values, marketingConsent: true, marketingConsentAtUnreadable: true };
+    // It replaces the date notice: that consent is not recorded at all.
+    expect(planRow(input({ ownEmail: true, emailOptedOut: true }, { values: mail }), options).causes).toEqual([
+      'consent_opted_out',
+    ]);
+    // A row without its own contact keeps that cause; a profile that existed keeps consent_not_recorded.
+    expect(planRow(input({ ownPhone: false, phoneOptedOut: true }, { values: sms }), options).causes).toEqual([
+      'consent_other_contact',
+    ]);
+    const match = { group: group({ outcome: 'match', guestId: 'A', candidates: [] }), phoneOptedOut: true };
+    expect(planRow(input(match, { values: sms }), options).causes).toEqual(['consent_not_recorded']);
+  });
+
+  it('a yes from a row without the new profile’s own email is a notice cause, not a consent (DR-187)', () => {
+    const values = { ...input().values, marketingConsent: true };
+    expect(planRow(input({ ownEmail: false }, { values }), options)).toMatchObject({
+      guestAction: 'new',
+      causes: ['consent_other_contact'],
+    });
+    // It replaces the date notice: that consent is not recorded at all.
+    const unreadable = { ...values, marketingConsentAtUnreadable: true };
+    expect(planRow(input({ ownEmail: false }, { values: unreadable }), options).causes).toEqual([
+      'consent_other_contact',
+    ]);
+    expect(planRow(input({ ownEmail: true }, { values }), options).causes).toEqual([]);
+    // Facts of a dry run made before the rule have no ownEmail: no notice (the commit checks the rule itself).
+    expect(planRow(input({}, { values }), options).causes).toEqual([]);
   });
 
   it('a conflict waits for a decision; link, merge, new and skip settle it', () => {

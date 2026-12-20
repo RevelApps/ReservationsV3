@@ -2533,6 +2533,9 @@
         "guest_tags": "Guest tags",
         "guest_notes": "Notes about the guest",
         "guest_marketingConsent": "Newsletter consent",
+        "guest_marketingConsentAt": "Newsletter consent date",
+        "guest_smsConsent": "Marketing SMS consent",
+        "guest_smsConsentAt": "Marketing SMS consent date",
         "guest_dietary": "Dietary needs and allergies",
         "guest_blocked": "Blocked",
         "reservation_externalId": "Booking number from the old system",
@@ -2617,7 +2620,11 @@
           "occupancy_clash": "Table taken",
           "table_not_found": "Table not found",
           "service_time_conflict": "Outside opening hours",
-          "dietary_skipped": "Dietary data skipped"
+          "dietary_skipped": "Dietary data skipped",
+          "consent_date_unreadable": "Consent date unreadable",
+          "consent_other_contact": "Consent without own contact",
+          "consent_not_recorded": "Consent of an existing guest",
+          "consent_opted_out": "Consent after an opt-out"
         },
         "causeHelp": {
           "identity_conflict": "The email and phone of these rows point at different existing guests, or at a guest with other details. Choose which guest it is — Guestit never chooses for you.",
@@ -2628,7 +2635,11 @@
           "occupancy_clash": "The table is taken, blocked or too small at that time. The reservation is imported without a table, or skipped, as chosen above.",
           "table_not_found": "The table or area does not exist at this location. The reservation is imported without a table.",
           "service_time_conflict": "The time falls outside every service. Check it before importing.",
-          "dietary_skipped": "These rows contain allergy or dietary data. Without permission it is not imported."
+          "dietary_skipped": "These rows contain allergy or dietary data. Without permission it is not imported.",
+          "consent_date_unreadable": "The consent date in these rows could not be read. The rows are imported; the consent of a new guest is dated by the moment of the import.",
+          "consent_other_contact": "These rows give consent but not the contact the guest gets from the file: the email for the newsletter, the phone number for marketing SMS (another row of the same guest supplies it, or none). The consent is not recorded: the address or number may be someone else’s. Ask the guest for consent yourself.",
+          "consent_not_recorded": "These rows give consent for a guest who already existed. It is not recorded: only guests the import creates get consent from a file, so an earlier opt-out is never overridden. Ask the guest for consent yourself.",
+          "consent_opted_out": "These rows give consent without a date (or with one that could not be read or lies in the future), for an email address or phone number that opted out on another guest profile. It is not recorded: a consent dated by the import would override that opt-out. Ask the guest for consent yourself."
         },
         "unmapped": "Unknown values",
         "unmappedHint": "The file uses values Guestit does not know. Choose what each means, save, and run the dry run again.",

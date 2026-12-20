@@ -38,6 +38,14 @@ import {
 } from './plan.ts';
 import { groupRows, type MappedColumn, type ParsedRow, parseRows } from './rows.ts';
 import type { SourceDocument } from './source.ts';
+import {
+  consentOptOuts,
+  groupEmails,
+  groupPhones,
+  sameContact,
+  undatedContacts,
+  undatedContactsOf,
+} from './consent.ts';
 
 /**
  * The dry run of one import job (block B24; worker job `import.dry-run`;
@@ -205,16 +213,24 @@ export async function dryRunImport(
     const readings = await readTimes(trx, job, rows, now);
     const groups = groupRows(rows, deps.sharedPhoneThreshold);
     const groupFacts = await matchGroups(trx, scope.organisationId, rows, groups, deps.sharedPhoneThreshold);
+    // Review 2026-12-19: an undated yes never overrides an opt-out of its email or number on another profile.
+    const optOuts = await consentOptOuts(
+      trx,
+      scope.organisationId,
+      undatedContacts(rows, job.timezone, now, job.country),
+    );
     const dietaryMapped = columns.some((c) => c.targetField === 'guest.dietary');
     const automatic = mapping.length === 0 ? 0 : mapping.filter((m) => m.origin === 'ai').length / mapping.length;
-    return { rows, readings, groups, groupFacts, dietaryMapped, automatic, linkedRows };
+    return { rows, readings, groups, groupFacts, optOuts, dietaryMapped, automatic, linkedRows };
   });
   if (prepared.linkedRows > 0) {
     logger.info('import rows linked to guests of another file of the batch', { ...fields, rows: prepared.linkedRows });
   }
 
-  const { rows, readings, groups, groupFacts } = prepared;
+  const { rows, readings, groups, groupFacts, optOuts } = prepared;
   const firstByExternalId = new Map<string, number>();
+  const emails = groupEmails(rows, groups);
+  const phones = groupPhones(rows, groups);
   const records = rows.map((row, i) => {
     let duplicateOf: number | null = null;
     if (row.issues.length === 0 && row.values.externalId) {
@@ -223,8 +239,13 @@ export async function dryRunImport(
       else duplicateOf = first;
     }
     const group = groups[i] ?? null;
+    const undated = undatedContactsOf(row.values, job.timezone, now, job.country);
     const facts: RecordFacts = {
       group: group ? groupFacts.get(group)! : null,
+      ownEmail: group ? sameContact(row.values.email, emails.get(group)) : false,
+      ownPhone: group ? sameContact(row.values.phone, phones.get(group)) : false,
+      emailOptedOut: undated.email !== null && optOuts.emails.has(undated.email),
+      phoneOptedOut: undated.phone !== null && optOuts.phones.has(undated.phone),
       readings: readings[i]!.readings,
       tableNamed: row.values.areaOrTable !== null,
       tableId: readings[i]!.tableId,
@@ -389,6 +410,10 @@ export async function computePreview(
     'table_not_found',
     'service_time_conflict',
     'dietary_skipped',
+    'consent_date_unreadable',
+    'consent_other_contact',
+    'consent_not_recorded',
+    'consent_opted_out',
   ];
   return {
     ...fixed,

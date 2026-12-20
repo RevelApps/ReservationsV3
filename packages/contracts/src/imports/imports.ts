@@ -172,6 +172,11 @@ export const TARGET_FIELDS = {
   'guest.tags': { entity: 'guest', kind: 'list', fits: ['text'] },
   'guest.notes': { entity: 'guest', kind: 'text', fits: TEXTISH },
   'guest.marketingConsent': { entity: 'guest', kind: 'boolean', fits: ['boolean', 'integer', 'text'] },
+  // DR-187: when the guest gave the consent above (the source system's opt-in date).
+  'guest.marketingConsentAt': { entity: 'guest', kind: 'datetime', fits: ['datetime', 'date', 'text'] },
+  // DR-189 (under the DR-187 rules): a source's marketing-SMS opt-in and its date; recorded as marketing_sms.
+  'guest.smsConsent': { entity: 'guest', kind: 'boolean', fits: ['boolean', 'integer', 'text'] },
+  'guest.smsConsentAt': { entity: 'guest', kind: 'datetime', fits: ['datetime', 'date', 'text'] },
   'guest.dietary': { entity: 'guest', kind: 'text', fits: ['text'] },
   'guest.blocked': { entity: 'guest', kind: 'boolean', fits: ['boolean', 'integer', 'text'] },
   'reservation.externalId': { entity: 'reservation', kind: 'text', fits: TEXTISH },
@@ -372,6 +377,15 @@ export const EXCEPTION_CAUSES = [
   'table_not_found',
   'service_time_conflict',
   'dietary_skipped',
+  // DR-187 (review 2026-12-19): the consent date could not be read; the import moment dates the consent.
+  'consent_date_unreadable',
+  // DR-187 (review 2026-12-19): a consent yes from a row without the profile's own email; it is not recorded.
+  'consent_other_contact',
+  // DR-187: a consent yes for a profile that existed; an import never records it (no override of an opt-out).
+  'consent_not_recorded',
+  // DR-187/DR-189 (review 2026-12-19): an undated consent yes for an email or number that opted out on another
+  // profile; it is not recorded (an import never overrides an opt-out).
+  'consent_opted_out',
 ] as const;
 export const ExceptionCause = z.enum(EXCEPTION_CAUSES);
 export type ExceptionCause = z.infer<typeof ExceptionCause>;

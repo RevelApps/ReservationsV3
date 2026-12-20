@@ -40,6 +40,13 @@ export type ConsentKind = z.infer<typeof ConsentKind>;
 export const ConsentHistoryKind = z.enum(['marketing', 'sms', 'marketing_sms']);
 export type ConsentHistoryKind = z.infer<typeof ConsentHistoryKind>;
 export const ConsentSource = z.enum(['staff', 'booking', 'import', 'guest']);
+/**
+ * The sources in the consent history (the data export): also `unsubscribe`, the opt-out a guest gives through
+ * the link in a campaign e-mail or SMS (FEAT-026; DR-176), and `import_rollback`, the withdrawal the rollback of
+ * an import writes for the consent that import recorded (DR-187). Staff record only the sources above.
+ */
+export const ConsentHistorySource = z.enum(['staff', 'booking', 'import', 'guest', 'unsubscribe', 'import_rollback']);
+export type ConsentHistorySource = z.infer<typeof ConsentHistorySource>;
 
 /** A reason for a merge, an undo or an export: stored in the audit (decision B21 audit rules). */
 export const AuditReason = z
@@ -215,7 +222,7 @@ export type UndoMergeResult = z.infer<typeof UndoMergeResult>;
 export const ConsentEvent = z.object({
   kind: ConsentHistoryKind,
   granted: z.boolean(),
-  source: ConsentSource,
+  source: ConsentHistorySource,
   occurredAt: Instant,
 });
 

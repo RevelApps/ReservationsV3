@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type {
   ConsentHistoryKind,
+  ConsentHistorySource,
   CreateGuestRequest,
   Guest,
   GuestExport,
@@ -346,6 +347,132 @@ export class GuestService extends ScopedRepository {
   }
 
   /**
+   * DR-187: a consent of a profile this import created, as an event of
+   * `kind` (marketing; marketing SMS since DR-189) with source `import` (the
+   * job id in its audit record). Only a yes, and only while the profile has no
+   * event of that kind yet: a later row of the same guest never adds a second
+   * one, and an import never overrides a consent or opt-out recorded
+   * otherwise. An event of another kind does not count. The event names the
+   * job (`import_job_id`, review 2026-12-19), so its rollback finds its own
+   * event only. Returns whether it wrote one.
+   */
+  async recordImportedConsent(
+    trx: Transaction<DB>,
+    organisationId: string,
+    guestId: string,
+    kind: ImportedConsentKind,
+    occurredAt: Date,
+    actor: AuditActor,
+    importJobId: string,
+  ): Promise<boolean> {
+    const existing = await trx
+      .selectFrom('consent_event')
+      .select('id')
+      .where('organisation_id', '=', organisationId)
+      .where('guest_id', '=', guestId)
+      .where('kind', '=', kind)
+      .limit(1)
+      .executeTakeFirst();
+    if (existing) return false;
+    const now = this.clock.now();
+    await trx
+      .insertInto('consent_event')
+      .values({
+        organisation_id: organisationId,
+        guest_id: guestId,
+        kind,
+        granted: true,
+        source: 'import',
+        import_job_id: importJobId,
+        recorded_by: actor.actorType === 'staff' ? actor.actorId : null,
+        occurred_at: occurredAt,
+      })
+      .execute();
+    await this.audit.tenant(
+      trx,
+      {
+        organisationId,
+        ...actor,
+        action: 'guest.consent_granted',
+        entityType: 'guest',
+        entityId: guestId,
+        after: {
+          kind,
+          granted: true,
+          source: 'import',
+          occurredAt: occurredAt.toISOString(),
+          importJobId,
+        },
+      },
+      now,
+    );
+    return true;
+  }
+
+  /**
+   * DR-187 (review 2026-12-19): the rollback of an import whose profile could
+   * not be archived (changed meanwhile, or another reservation points at it)
+   * withdraws the consent the import recorded, so the file's yes does not stay
+   * in force. Per kind, only while the import's own event is still the latest
+   * one (the order every consent check reads): a later opt-in or opt-out by the
+   * guest or staff stays as it is. The import's own event is the one that names
+   * this job (`import_job_id`, review 2026-12-19): an event that staff recorded
+   * with the source `import` through recordConsent names no job and is never
+   * withdrawn. The withdrawal is a new event, source `import_rollback`, naming
+   * the job, the job id also in its audit record. Returns the kinds it withdrew.
+   */
+  async withdrawImportedConsent(
+    trx: Transaction<DB>,
+    organisationId: string,
+    guestId: string,
+    actor: AuditActor,
+    importJobId: string,
+  ): Promise<ConsentHistoryKind[]> {
+    const withdrawn: ConsentHistoryKind[] = [];
+    const now = this.clock.now();
+    for (const kind of IMPORTED_CONSENT_KINDS) {
+      const latest = await trx
+        .selectFrom('consent_event')
+        .select(['granted', 'source', 'import_job_id'])
+        .where('organisation_id', '=', organisationId)
+        .where('guest_id', '=', guestId)
+        .where('kind', '=', kind)
+        .orderBy('occurred_at', 'desc')
+        .orderBy('id', 'desc')
+        .limit(1)
+        .executeTakeFirst();
+      if (!latest || latest.source !== 'import' || latest.import_job_id !== importJobId || !latest.granted) continue;
+      await trx
+        .insertInto('consent_event')
+        .values({
+          organisation_id: organisationId,
+          guest_id: guestId,
+          kind,
+          granted: false,
+          source: 'import_rollback',
+          import_job_id: importJobId,
+          recorded_by: actor.actorType === 'staff' ? actor.actorId : null,
+          occurred_at: now,
+        })
+        .execute();
+      await this.audit.tenant(
+        trx,
+        {
+          organisationId,
+          ...actor,
+          action: 'guest.consent_withdrawn',
+          entityType: 'guest',
+          entityId: guestId,
+          after: { kind, granted: false, source: 'import_rollback', importJobId },
+        },
+        now,
+      );
+      withdrawn.push(kind);
+    }
+    return withdrawn;
+  }
+
+  /**
    * Fills the empty fields of an existing profile from an import row (never
    * overwrites; AIMIG-008): only what is still empty now, tags added, an
    * allergy or dietary line appended to the notes. Returns the values before
@@ -639,7 +766,7 @@ export class GuestService extends ScopedRepository {
           guestId: event.guest_id,
           kind: event.kind as ConsentHistoryKind,
           granted: event.granted,
-          source: event.source as 'staff' | 'booking' | 'import' | 'guest',
+          source: event.source as ConsentHistorySource,
           occurredAt: new Date(event.occurred_at).toISOString(),
         })),
       };
@@ -749,3 +876,7 @@ function dateOnly(value: Date): string {
   const pad = (n: number) => String(n).padStart(2, '0');
   return `${value.getFullYear()}-${pad(value.getMonth() + 1)}-${pad(value.getDate())}`;
 }
+
+/** DR-187: the consent kinds an import records (recordImportedConsent) and a rollback withdraws. */
+const IMPORTED_CONSENT_KINDS = ['marketing', 'marketing_sms'] as const;
+type ImportedConsentKind = (typeof IMPORTED_CONSENT_KINDS)[number];

@@ -66,6 +66,11 @@ export async function locationGuests(
           FROM consent_event c
           WHERE c.organisation_id = g.organisation_id AND c.guest_id = g.id AND c.kind = 'sms'
           ORDER BY c.occurred_at DESC, c.id DESC LIMIT 1))`.as('sms_consent'),
+      // DR-189: the latest marketing-SMS event when it is a yes (an imported opt-in), the proof of an SMS send.
+      sql<string | null>`(SELECT CASE WHEN c.granted THEN c.id END
+        FROM consent_event c
+        WHERE c.organisation_id = g.organisation_id AND c.guest_id = g.id AND c.kind = 'marketing_sms'
+        ORDER BY c.occurred_at DESC, c.id DESC LIMIT 1)`.as('sms_marketing_consent_id'),
     ])
     .where('d.organisation_id', '=', organisationId)
     .where('d.location_id', '=', locationId)
@@ -87,6 +92,7 @@ export async function locationGuests(
     blocked: row.blocked,
     consent: row.consent,
     smsConsent: row.sms_consent,
+    smsMarketingConsent: row.sms_marketing_consent_id ? { id: row.sms_marketing_consent_id } : null,
   }));
 }
 
