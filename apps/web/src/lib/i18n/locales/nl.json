@@ -2721,6 +2721,8 @@
         "notice": {
           "shared_value": "{field}: {count, plural, one {# rij wordt zonder deze waarde geïmporteerd} other {# rijen worden zonder deze waarde geïmporteerd}}, omdat een andere rij of een bestaande gast dezelfde heeft.",
           "ignored_value": "{field}: {count, plural, one {# rij wordt zonder deze waarde geïmporteerd} other {# rijen worden zonder deze waarde geïmporteerd}}, omdat de waarde niet te lezen is.",
+          "ignored_blocked": "{field}: {count, plural, one {# waarde is niet te lezen; die gast wordt geïmporteerd als niet geblokkeerd} other {# waarden zijn niet te lezen; die gasten worden geïmporteerd als niet geblokkeerd}}. Controleer ze voor de import.",
+          "ignored_consent": "{field}: {count, plural, one {# waarde is niet te lezen; voor die gast wordt geen toestemming vastgelegd} other {# waarden zijn niet te lezen; voor die gasten wordt geen toestemming vastgelegd}}.",
           "too_long": "{field}: {count, plural, one {# rij wordt zonder deze regels geïmporteerd} other {# rijen worden zonder deze regels geïmporteerd}}, omdat de notitie dan te lang wordt.",
           "not_filled": "{field}: {count, plural, one {# rij heeft een waarde die niet bij de gast komt} other {# rijen hebben een waarde die niet bij de gast komt}}, omdat de gast al een andere heeft (alleen lege velden worden aangevuld).",
           "computed_value": "{field}: {count, plural, one {# rij wordt zonder een berekende tag geïmporteerd} other {# rijen worden zonder een berekende tag geïmporteerd}} (bezoekfrequentie van het vorige systeem, zoals Vaste gast of Verloren); de andere tags gaan mee.",

@@ -22,7 +22,7 @@ import { estimateCostMicros } from './anthropic.ts';
 import { dictionaryChoices, recognisedSource } from './dictionary.ts';
 import { ImportFileError, NeedsExtractionError } from './errors.ts';
 import { importAiSwitchOn } from './ai-switch.ts';
-import { type ColumnChoice, evaluateMapping, validateProposal } from './mapping.ts';
+import { type ColumnChoice, evaluateMapping, keepGuestFile, validateProposal } from './mapping.ts';
 import { assertMasked, buildAiRequest } from './masking.ts';
 import { discoverSchema } from './schema.ts';
 import { loadTemplates, recordTemplateUse } from './template-store.ts';
@@ -196,6 +196,8 @@ export async function analyzeImport(
             droppedValueMappings: result.droppedValueMappings,
           });
         }
+        // A guest file stays a guest file; an approved template's own choices are left as they are.
+        if (!matched) proposal = keepGuestFile(proposal);
       } else {
         outcome = 'rejected';
         rejection = result.rejection;

@@ -75,13 +75,17 @@ const LEFT_OUT_WHEN_UNREADABLE = new Set<TargetField>([
   'guest.reviewEmailConsentAt',
   'guest.reviewSmsConsent',
   'guest.reviewSmsConsentAt',
+  // An unreadable block imports the guest as not blocked (never guessed); the notice counts it before the commit.
+  'guest.blocked',
+  // An unreadable consent records no consent, never a yes.
+  'guest.marketingConsent',
+  'guest.smsConsent',
 ]);
 
 /**
- * DR-194: value-mapped guest fields whose unknown value is left out with the
- * notice ignored_value (the row is imported without it); a reservation status
- * without a mapping still stops the row. The value is still listed as unmapped,
- * so a person can map it.
+ * Optional value-mapped guest fields: a value without a mapping is left out
+ * with the notice ignored_value (the person may still map it and run the dry
+ * run again). The reservation status stays a row error.
  */
 const LEFT_OUT_WHEN_UNMAPPED = new Set<TargetField>(['guest.status', 'guest.salutation']);
 

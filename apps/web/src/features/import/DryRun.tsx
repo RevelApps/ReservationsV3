@@ -56,6 +56,14 @@ const RESOLVE_ERRORS = [
 const MAP_ERRORS = ['STALE_VERSION', 'IMPORT_VALUE_MAPPING', 'IMPORT_BUSY', 'IMPORT_FILE_MISSING'] as const;
 const IDENTITY: readonly ExceptionCause[] = ['identity_conflict', 'identity_ambiguous'];
 const fieldKey = (field: TargetField) => field.replace('.', '_');
+/** An unreadable block or consent says what it means for the guest: not blocked, no consent. */
+const IGNORED_MEANS: Partial<Record<TargetField, 'ignored_blocked' | 'ignored_consent'>> = {
+  'guest.blocked': 'ignored_blocked',
+  'guest.marketingConsent': 'ignored_consent',
+  'guest.smsConsent': 'ignored_consent',
+};
+const noticeKey = (notice: { field: TargetField; code: string }) =>
+  (notice.code === 'ignored_value' ? IGNORED_MEANS[notice.field] : undefined) ?? notice.code;
 
 /** The label of an allowed value of a value-mapped field (DR-189: salutation and guest status too). */
 const valueLabelKey = (field: ValueMappedField, value: string): string =>
@@ -310,7 +318,7 @@ function PreviewSummary({
         >
           <Icon name="help" />
           <span>
-            {t(`settings.import.dry.notice.${notice.code}`, {
+            {t(`settings.import.dry.notice.${noticeKey(notice)}`, {
               count: notice.count,
               field: t(`settings.import.fields.${fieldKey(notice.field)}`),
             })}

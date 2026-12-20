@@ -347,6 +347,28 @@ describe('the dry run (block B24; AIMIG-005..009)', () => {
     expect(await screen.findByText(/Start de proefimport opnieuw/)).toBeVisible();
   });
 
+  it('says plainly when a block or a consent was not read: imported as not blocked, no consent', async () => {
+    setup(
+      validated({
+        notices: [
+          { field: 'guest.blocked', code: 'ignored_value', count: 2 },
+          { field: 'guest.marketingConsent', code: 'ignored_value', count: 1 },
+          { field: 'guest.status', code: 'ignored_value', count: 3 },
+        ],
+      }),
+    );
+    const dry = await openJob();
+    await within(dry).findByTestId('import-preview');
+    const texts = within(dry)
+      .getAllByTestId('import-notice-ignored_value')
+      .map((el) => el.textContent);
+    expect(texts).toEqual([
+      'Geblokkeerd: 2 waarden zijn niet te lezen; die gasten worden geïmporteerd als niet geblokkeerd. Controleer ze voor de import.',
+      'Toestemming nieuwsbrief: 1 waarde is niet te lezen; voor die gast wordt geen toestemming vastgelegd.',
+      expect.stringContaining('3 rijen worden zonder deze waarde geïmporteerd'),
+    ]);
+  });
+
   it('maps an unknown salutation and guest status (DR-189); counts new profiles past retention; shows notices', async () => {
     const base = job();
     const extra = [

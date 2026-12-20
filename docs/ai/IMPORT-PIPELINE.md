@@ -135,15 +135,21 @@ ReservationRow  { externalId, guestRef, date, time, partySize, status,
     own value mapping; then the known values, applied without the AI (also
     when masking keeps the values from it or the AI is off): Mr, M., Mister,
     Meneer, Dhr. → `mr`; Mrs, Ms, Miss, Mme, Madame, Mevrouw, Mevr. → `mrs`;
-    Fam., Familie, Family → `family` (case, accents and punctuation ignored).
-    Any other value is `unmapped_value`, as an unknown language.
+    Fam., Familie, Family → `family`; Mx → `none` (a neutral salutation is
+    none, never mr or mrs) (case, accents and punctuation ignored). Any other
+    value is left out with the notice `ignored_value` (the row is imported;
+    the value can still be mapped by hand and the dry run run again).
   - `firstName` and `lastName` still form `name` and are also kept as
     `first_name` and `last_name` (a part longer than its column, 100 or 200
     characters, is left out; the full name keeps it); `companyName` fills
     `company_name` and never sets the salutation.
   - `status` (the source's guest rating, e.g. Zenchef "Guest Status") is
     value-mapped onto `excellent|very_good|issue|none` and becomes the staff-only
-    guest tag `Excellent`, `Very good` or `Issue`; `none` adds no tag. A
+    guest tag `Excellent`, `Very good` or `Issue`; `none` adds no tag.
+    Zenchef's labels "Excellent customer" → `excellent` and "Very good
+    customer" → `very_good` are known values; "Good customer" has no rating
+    yet and, like any other unknown value, is left out with the notice
+    `ignored_value`, never a higher rating. A
     row that already has 50 tags (the profile's limit) gets no rating tag and
     the notice `tag_limit` for `status`.
   - Tags (review 2026-12-19): a guest holds at most 50 tags
@@ -250,8 +256,10 @@ ReservationRow  { externalId, guestRef, date, time, partySize, status,
     and fills what it lacks, and its undo restores both; the rollback reverts
     what the import filled; anonymisation clears country and birthday.
   - The simulated AI never maps a column named "Has no show" (a guest fact of
-    Zenchef's guest export) to `reservation.noShow`: a guest file stays a
-    guest file.
+    Zenchef's guest export) to `reservation.noShow`, nor the review opt-ins
+    ("Mail optin review", "SMS optin review") and their dates ("Registration
+    date optin review mail/SMS", otherwise read as `reservation.date`): a
+    guest file stays a guest file.
 
 ## Mapping
 
@@ -262,6 +270,15 @@ ReservationRow  { externalId, guestRef, date, time, partySize, status,
 - The mapping is stored on the job (`mapping_json`) and is reusable, so a
   second file from the same vendor runs deterministically.
 - Mandatory fields per entity are checked before validation.
+- A guest file stays a guest file: when no column of an AI proposal is a
+  reservation date, time or party size (a guest export such as Zenchef's),
+  the proposal keeps no reservation field (`keepGuestFile` in `mapping.ts`).
+  A note becomes the guest note while that field is free; any other
+  reservation field (a no-show flag, a reference) becomes "do not import",
+  with that reason on the column. One stray column no longer turns the file
+  into a reservations file whose rows all lack a date, a time and a party
+  size. An approved template's choices and a person's own mapping are left
+  as they are.
 
 ## Validation and duplicates
 
@@ -270,6 +287,8 @@ ReservationRow  { externalId, guestRef, date, time, partySize, status,
 | Mandatory field empty | row error `required_field` |
 | Invalid date/time/count | row error `invalid_value` |
 | Unknown status or source | row error `unmapped_value` |
+| Unknown guest rating (`status`) or salutation | notice `ignored_value`: the row is imported without it |
+| Blocked, marketing or SMS consent that cannot be read | notice `ignored_value`: the row is imported without it; an unreadable block imports the guest as **not blocked** and the dry run says so per field before the commit; an unreadable consent records **no consent**, never a yes. Yes/no reads `true/false`, `yes/no`, `ja/nee`, `oui/non`, `1/0`, `y/n`, `j`, `waar/onwaar`, `x` (case and surrounding spaces ignored) |
 | Second email or phone another row or a live guest has (DR-189) | notice `shared_value`: the row is imported without that value |
 | Country, birthday or address that cannot be read (DR-189) | notice `ignored_value`: the row is imported without it |
 | Note lines over the notes limit (DR-189) | notice `too_long`: the row is imported without those lines, never cut |
