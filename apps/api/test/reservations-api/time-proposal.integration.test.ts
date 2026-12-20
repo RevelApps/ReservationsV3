@@ -278,4 +278,53 @@ describe('a time proposed for a request (ZC item 6)', () => {
     expect(err(blocked).code).toBe('ASSIGNMENT_LOCKED');
     expect(await staffGet(two.asked.id)).toMatchObject({ bookingStatus: 'request', time: '19:00' });
   });
+
+  it('an edit that lands while the acceptance waits for the row is never overwritten (409 STALE_VERSION)', async () => {
+    const asked = await ask('gelijktijdig@test.nl', '2026-09-29');
+    const token = tokenOf(asked.manageUrl);
+    const proposed = await propose(asked.id, {
+      date: '2026-09-29',
+      time: '20:00',
+      version: (await staffGet(asked.id)).version,
+    });
+    expect(proposed.status, JSON.stringify(proposed.body)).toBe(200);
+
+    // Another writer holds the reservation row; the acceptance reads the request, checks the
+    // capacity for party 4 and then waits for the row. Meanwhile the party becomes 3.
+    const holder = new Client({ connectionString: tdb.migrationUrl });
+    await holder.connect();
+    try {
+      await holder.query('BEGIN');
+      await holder.query('SELECT id FROM reservation WHERE id = $1 FOR UPDATE', [asked.id]);
+      const holderPid = (await holder.query<{ pid: number }>('SELECT pg_backend_pid() AS pid')).rows[0]!.pid;
+      const pending = accept(token, { date: '2026-09-29', time: '20:00' }).then((res) => res);
+      const deadline = Date.now() + 20_000;
+      let waiting: string[] = [];
+      while (waiting.length === 0) {
+        if (Date.now() > deadline) throw new Error('the acceptance never waited for the reservation row');
+        await new Promise((resolve) => setTimeout(resolve, 50));
+        const { rows } = await owner.query<{ query: string }>(
+          'SELECT query FROM pg_stat_activity WHERE $1 = ANY(pg_blocking_pids(pid))',
+          [holderPid],
+        );
+        waiting = rows.map((row) => row.query);
+      }
+      // It waits on the locking read of the reservation (a plain read never waits on a row lock; the
+      // query text is cut off before its FOR UPDATE), which comes after the capacity check.
+      expect(waiting.join('\n')).toMatch(/^select "r"\.\*/);
+      await holder.query('UPDATE reservation SET party_size = 3, version = version + 1 WHERE id = $1', [asked.id]);
+      await holder.query('COMMIT');
+      const res = await pending;
+      expect(res.status, JSON.stringify(res.body)).toBe(409);
+      expect(err(res).code).toBe('STALE_VERSION');
+    } finally {
+      await holder.end();
+    }
+    expect(await staffGet(asked.id)).toMatchObject({
+      bookingStatus: 'request',
+      time: '19:00',
+      partySize: 3,
+      proposal: { time: '20:00' },
+    });
+  }, 30_000);
 });

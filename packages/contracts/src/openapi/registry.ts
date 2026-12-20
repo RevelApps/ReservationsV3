@@ -2668,7 +2668,7 @@ function registerPublicBooking(registry: OpenAPIRegistry): void {
       400: err('Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED)'),
       409: err(
         'NO_PROPOSAL (none, passed, or not the one shown), ASSIGNMENT_LOCKED (staff locked the table), ' +
-          'CAPACITY_CHANGED, IDEMPOTENCY_MISMATCH',
+          'STALE_VERSION (changed meanwhile), CAPACITY_CHANGED, IDEMPOTENCY_MISMATCH',
       ),
     },
   });

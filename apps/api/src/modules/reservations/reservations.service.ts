@@ -1753,6 +1753,11 @@ export class ReservationsService extends ScopedRepository {
       const verdict = bookingTransition(before.bookingStatus, before.visitStatus, command);
       if (verdict.kind === 'noop') return { ...before, overridden: [] };
       if (verdict.kind === 'invalid') throw ApiError.invalidTransition('bookingStatus', verdict.code);
+      // ZC item 6: the capacity was checked with the request as read before the locks (party, length);
+      // an edit that landed meanwhile is never overwritten by the move below.
+      if (moveTo && before.version !== current.version) {
+        throw ApiError.conflict('STALE_VERSION', 'The reservation was changed meanwhile; please look at it again.');
+      }
       const now = this.clock.now();
       await trx
         .updateTable('reservation')
