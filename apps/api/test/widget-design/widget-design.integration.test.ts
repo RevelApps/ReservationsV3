@@ -221,7 +221,10 @@ describe('the widget design (FEAT-021)', () => {
       texts: { ...design.texts, nl: { ...design.texts.nl, title: 'Reserveer', subtitle: 'Welkom' } },
       email: { ...design.email, promotion: { ...design.email.promotion, colour: '#000000' } },
     });
-    const expected = (design: WidgetDesign) => ({ ...design, texts: { ...design.texts, nl: { ...design.texts.nl, title: 'Reserveer' } } });
+    const expected = (design: WidgetDesign) => ({
+      ...design,
+      texts: { ...design.texts, nl: { ...design.texts.nl, title: 'Reserveer' } },
+    });
     for (const status of ['draft', 'published'] as const) {
       const updated = await owner.query(
         'UPDATE widget_design SET design = $1::jsonb WHERE location_id = $2 AND status = $3',

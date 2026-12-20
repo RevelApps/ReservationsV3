@@ -47,7 +47,9 @@ describe('the widget design', () => {
         packages: {
           columns: 2,
           photo: 'left',
-          items: { [PACKAGE]: { description: { nl: 'Drie gangen', en: 'Three courses' }, priceCents: 3950, photo: PHOTO } },
+          items: {
+            [PACKAGE]: { description: { nl: 'Drie gangen', en: 'Three courses' }, priceCents: 3950, photo: PHOTO },
+          },
         },
         palette: {
           button: '#1E3A5F',
@@ -143,7 +145,9 @@ describe('the widget design', () => {
       const badText = withExtra(['texts', 'nl'], { title: 'x'.repeat(81), subtitle: 'x' });
       expect(parseStoredWidgetDesign(badText)).toBeNull();
       expect(parseStoredWidgetDesign(withExtra(['email', 'promotion'], { url: 'http://x.example' }))).toBeNull();
-      expect(parseStoredWidgetDesign(withExtra(['packages', 'items'], { 'not-an-id': { description: {}, priceCents: 1 } }))).toBeNull();
+      expect(
+        parseStoredWidgetDesign(withExtra(['packages', 'items'], { 'not-an-id': { description: {}, priceCents: 1 } })),
+      ).toBeNull();
       expect(parseStoredWidgetDesign({ ...design, palette: 'red' })).toBeNull();
       expect(parseStoredWidgetDesign(null)).toBeNull();
       expect(parseStoredWidgetDesign('design')).toBeNull();
