@@ -3,7 +3,7 @@ import type { ColumnChoice } from './mapping.ts';
 import { valueKey } from './normalise.ts';
 
 /**
- * The deterministic header pass (DR-194). Known column names of a source's
+ * The deterministic header pass (DR-192). Known column names of a source's
  * export get their field without any AI: it runs when the AI is off as well,
  * before the simulated dictionary and before an AI answer's own choice for
  * that column is weighed. Only exact names (compared as `valueKey`) and one
@@ -145,11 +145,11 @@ export function dictionaryChoices(
   });
 }
 
-/** DR-194: at least this many of the 32 columns make a file a Zenchef guest export. */
+/** DR-192: at least this many of the 32 columns make a file a Zenchef guest export. */
 const ZENCHEF_MIN_COLUMNS = 24;
 
 /**
- * DR-194: the source system, recognised from the column names alone (no AI):
+ * DR-192: the source system, recognised from the column names alone (no AI):
  * a file with most of the columns of a Zenchef guest export. Used when the AI
  * layer recognised none; it names the system of the imported history.
  */
@@ -166,5 +166,21 @@ export function recognisedSource(header: readonly string[]): AiSourceRecognition
     evidence: [`${known} of the ${ZENCHEF_GUEST_EXPORT_HEADERS.length} column names of a Zenchef guest export`],
     ambiguities: [],
     categories: ['guests'],
+  };
+}
+
+/** DR-192: what a Zenchef export writes in an empty cell (an apostrophe and a dash). */
+export const ZENCHEF_EMPTY_MARKER = "'-";
+
+/**
+ * DR-192: the cell as the import reads it, trimmed; in a Zenchef guest export
+ * (recognisedSource) its empty marker "'-" is an empty cell in every column:
+ * no value, no notice, no sample. Elsewhere "'-" stays a value.
+ */
+export function cellReader(header: readonly string[]): (cell: string | undefined) => string {
+  const zenchef = recognisedSource(header) !== null;
+  return (cell) => {
+    const value = (cell ?? '').trim();
+    return zenchef && value === ZENCHEF_EMPTY_MARKER ? '' : value;
   };
 }

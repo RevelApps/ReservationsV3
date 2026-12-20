@@ -123,7 +123,7 @@ export const ConsentState = z.object({
 export type ConsentState = z.infer<typeof ConsentState>;
 
 /**
- * DR-194: consent to review requests, separate from marketing consent:
+ * DR-192: consent to review requests, separate from marketing consent:
  * `review_email` (a review request by e-mail; a withdrawal stops it) and
  * `review_sms` (stored only). Recorded by an import; read-only on the profile.
  */
@@ -138,7 +138,7 @@ export const ReviewConsentState = z.object({
 export type ReviewConsentState = z.infer<typeof ReviewConsentState>;
 
 /**
- * DR-194 (FEAT-029, DR-181): a guest's allergies — health data. Only in the
+ * DR-192 (FEAT-029, DR-181): a guest's allergies — health data. Only in the
  * guest detail (GET /guests/{guestId}, `guest.read`); never in a summary,
  * list or search. `confirmedAt` null: from an import, not checked with the guest.
  */
@@ -156,10 +156,10 @@ export const GuestLocationData = z.object({
   tags: z.array(z.string()),
   visits: z.int(),
   noShows: z.int(),
-  /** DR-194: the source system's own booking count here and its no-show flag, as imported; never ours. */
+  /** DR-192: the source system's own booking count here and its no-show flag, as imported; never ours. */
   importedBookings: z.int().min(0).nullable().optional(),
   importedNoShow: z.boolean().nullable().optional(),
-  /** DR-194: the system they came from (e.g. `zenchef`). */
+  /** DR-192: the system they came from (e.g. `zenchef`). */
   importedSource: z.string().nullable().optional(),
 });
 export type GuestLocationData = z.infer<typeof GuestLocationData>;
@@ -204,11 +204,11 @@ export const Guest = GuestSummary.extend({
   /** Only the locations the caller reaches. */
   locations: z.array(GuestLocationData),
   lastActivityAt: Instant,
-  /** DR-194: customer since, from an imported guest export; optional for older servers. */
+  /** DR-192: customer since, from an imported guest export; optional for older servers. */
   customerSince: Instant.nullable().optional(),
-  /** DR-194: review-request consent (read-only); optional for older servers. */
+  /** DR-192: review-request consent (read-only); optional for older servers. */
   reviewConsent: z.array(ReviewConsentState).optional(),
-  /** DR-194: allergies of the guest and of profiles merged into it; detail only. */
+  /** DR-192: allergies of the guest and of profiles merged into it; detail only. */
   allergies: z.array(GuestAllergy).optional(),
   version: z.int().min(1),
   createdAt: Instant,

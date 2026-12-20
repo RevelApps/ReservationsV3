@@ -1,4 +1,4 @@
--- DR-194: the history a guest export brings for one location, kept apart from
+-- DR-192: the history a guest export brings for one location, kept apart from
 -- our own counts. `imported_bookings` is the source's own number of bookings
 -- at the location (Zenchef "Bookings number <location>"), stored exactly as
 -- given and never added to `visits`; `imported_no_show` is the source's flag
@@ -20,9 +20,9 @@ ALTER TABLE guest_location_data
 CREATE INDEX guest_location_data_imported_job_idx ON guest_location_data (imported_job_id)
   WHERE imported_job_id IS NOT NULL;
 COMMENT ON COLUMN guest_location_data.imported_bookings IS
-  'The source system''s own booking count at this location, as given (DR-194); never part of visits.';
+  'The source system''s own booking count at this location, as given (DR-192); never part of visits.';
 COMMENT ON COLUMN guest_location_data.imported_no_show IS
-  'The source system''s flag that the guest ever did not turn up (DR-194); never part of no_shows.';
+  'The source system''s flag that the guest ever did not turn up (DR-192); never part of no_shows.';
 
 -- migrate:down
 -- Reason (MIGRATION-STANDARD): the columns did not exist before; the imported history goes with them.

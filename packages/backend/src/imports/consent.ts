@@ -7,7 +7,7 @@
  * the phone for marketing SMS (DR-189).
  * The dry run (a notice) and the commit (the rule) use these same functions.
  */
-import type { ExceptionCause, GuestAction } from '@guestit/contracts';
+import { blockingIssues, type ExceptionCause, type GuestAction } from '@guestit/contracts';
 import { sql, type Transaction } from 'kysely';
 import type { DB } from '../database/db.generated.ts';
 import { emailKey, normalisePhone } from '../guests/identity-keys.ts';
@@ -130,7 +130,8 @@ export function groupEmails(rows: readonly ParsedRow[], groups: readonly (string
   const emails = new Map<string, string>();
   rows.forEach((row, i) => {
     const group = groups[i];
-    if (!group || row.issues.length > 0 || !row.values.email || emails.has(group)) return;
+    // DR-192: a row with notices only is imported, so it gives the profile its email as any other.
+    if (!group || blockingIssues(row.issues).length > 0 || !row.values.email || emails.has(group)) return;
     emails.set(group, row.values.email);
   });
   return emails;
@@ -144,7 +145,7 @@ export function groupPhones(rows: readonly ParsedRow[], groups: readonly (string
   const phones = new Map<string, string>();
   rows.forEach((row, i) => {
     const group = groups[i];
-    if (!group || row.issues.length > 0 || !row.values.phone || phones.has(group)) return;
+    if (!group || blockingIssues(row.issues).length > 0 || !row.values.phone || phones.has(group)) return;
     phones.set(group, row.values.phone);
   });
   return phones;

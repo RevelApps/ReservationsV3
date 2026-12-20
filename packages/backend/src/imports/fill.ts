@@ -101,7 +101,7 @@ const KEYS: Key[] = [
 ];
 
 /**
- * DR-194: values only a new profile gets, from the first row of its group:
+ * DR-192: values only a new profile gets, from the first row of its group:
  * customer since, the source's booking count and no-show flag, and the
  * allergies (only with the dietary permission). A profile that existed gets
  * none of them, and a later row of a new guest none that differ: not_filled.
@@ -259,7 +259,7 @@ export function markNotFilled(
   options: FillOptions,
 ): void {
   const state = new Map<string, { profile: FillProfile; fills: boolean } | 'pending'>();
-  // DR-194: per new group, the first row's first-only values; a group of a profile that existed has none.
+  // DR-192: per new group, the first row's first-only values; a group of a profile that existed has none.
   const firsts = new Map<string, Map<TargetField, string | null>>();
   const firstOnly = (row: FillRow) =>
     FIRST_ONLY.filter(([, , dietary]) => !dietary || options.dietary).map(

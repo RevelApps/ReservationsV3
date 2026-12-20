@@ -139,7 +139,7 @@ export interface RowPlan {
       /** Empty profile fields the row fills (never overwrites). */
       fill: string[];
       dietary: boolean;
-      /** DR-194: the row's allergies reach the guest (a new profile, with the dietary permission). */
+      /** DR-192: the row's allergies reach the guest (a new profile, with the dietary permission). */
       allergy?: boolean;
     };
     reservation: {
@@ -157,7 +157,7 @@ export interface RowPlan {
   };
 }
 
-/** DR-194: the row gives allergies (EU allergens or text). */
+/** DR-192: the row gives allergies (EU allergens or text). */
 export const hasAllergy = (values: RowValues) => Boolean(values.allergens?.length || values.allergyText);
 
 function fillFor(values: RowValues, profile: CandidateProfile | undefined, dietary: boolean): string[] {
@@ -236,7 +236,7 @@ export function planRow(input: PlanInput, options: PlanOptions): RowPlan {
         }
       }
     }
-    // DR-194: allergies too wait for the dry run's dietary permission (health data); without it they are skipped.
+    // DR-192: allergies too wait for the dry run's dietary permission (health data); without it they are skipped.
     if ((values.dietary || hasAllergy(values)) && !options.dietary) causes.push('dietary_skipped');
     causes.push(...consentCauses(guestAction, values, facts));
   }

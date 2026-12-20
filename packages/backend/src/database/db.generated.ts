@@ -212,7 +212,7 @@ export interface ConsentEvent {
    */
   import_job_id: string | null;
   /**
-   * marketing = marketing e-mail; sms = every SMS (STOP reply, staff); marketing_sms = marketing SMS only (the SMS opt-out link, DR-176); review_email, review_sms = review requests (DR-194).
+   * marketing = marketing e-mail; sms = every SMS (STOP reply, staff); marketing_sms = marketing SMS only (the SMS opt-out link, DR-176); review_email, review_sms = review requests (DR-192).
    */
   kind: string;
   occurred_at: Timestamp;
@@ -593,7 +593,7 @@ export interface Guest {
   country: string | null;
   created_at: Generated<Timestamp>;
   /**
-   * Customer since, from an imported guest export (DR-194); null: not known.
+   * Customer since, from an imported guest export (DR-192); null: not known.
    */
   customer_since: Timestamp | null;
   email: string | null;
@@ -660,12 +660,12 @@ export interface GuestLocationData {
   created_at: Generated<Timestamp>;
   guest_id: string;
   /**
-   * The source system's own booking count at this location, as given (DR-194); never part of visits.
+   * The source system's own booking count at this location, as given (DR-192); never part of visits.
    */
   imported_bookings: number | null;
   imported_job_id: string | null;
   /**
-   * The source system's flag that the guest ever did not turn up (DR-194); never part of no_shows.
+   * The source system's flag that the guest ever did not turn up (DR-192); never part of no_shows.
    */
   imported_no_show: boolean | null;
   imported_source: string | null;

@@ -24,7 +24,7 @@ export type GuestRecord = Selectable<GuestRow>;
 export type LocationDataRecord = Selectable<LocationDataRow>;
 
 const CONSENT_KINDS: ConsentKind[] = ['marketing', 'sms'];
-/** DR-194: the review-request consent kinds, shown apart from marketing consent. */
+/** DR-192: the review-request consent kinds, shown apart from marketing consent. */
 const REVIEW_CONSENT_KINDS: ReviewConsentKind[] = ['review_email', 'review_sms'];
 
 const iso = (value: Date | string) => new Date(value).toISOString();
@@ -83,7 +83,7 @@ export async function consentOf(
   });
 }
 
-/** DR-194: review-request consent, derived from events as marketing consent is (no event: not recorded). */
+/** DR-192: review-request consent, derived from events as marketing consent is (no event: not recorded). */
 export async function reviewConsentOf(
   trx: Transaction<DB>,
   organisationId: string,
@@ -105,7 +105,7 @@ export async function reviewConsentOf(
 }
 
 /**
- * DR-194: the allergies of the guest and the profiles merged into it (health
+ * DR-192: the allergies of the guest and the profiles merged into it (health
  * data). Read only for the guest detail; never for a summary, list or search.
  */
 export async function allergiesOf(
@@ -153,7 +153,7 @@ export function toLocationData(row: LocationDataRecord): GuestLocationData {
     tags: row.tags,
     visits: row.visits,
     noShows: row.no_shows,
-    // DR-194: the source system's own history, apart from ours.
+    // DR-192: the source system's own history, apart from ours.
     importedBookings: row.imported_bookings,
     importedNoShow: row.imported_no_show,
     importedSource: row.imported_source,

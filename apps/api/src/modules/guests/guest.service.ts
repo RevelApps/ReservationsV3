@@ -124,7 +124,7 @@ export interface ImportedGuestFields {
   birthday?: Birthday | null;
   /** DR-189 (part 2): from the file's address columns; only on a profile without invoice details. */
   invoiceDetails?: InvoiceDetails | null;
-  /** DR-194: customer since, from the file; a new profile only. */
+  /** DR-192: customer since, from the file; a new profile only. */
   customerSince?: Date | null;
 }
 

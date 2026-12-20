@@ -1,4 +1,4 @@
--- DR-194: consent to review requests, separate from marketing consent. Two
+-- DR-192: consent to review requests, separate from marketing consent. Two
 -- more consent kinds: `review_email` (the guest may be asked by e-mail to
 -- review a visit) and `review_sms` (the same by SMS; stored, not used to send).
 -- Written as a yes by an import (Zenchef "Mail optin review", "SMS optin
@@ -12,12 +12,12 @@ ALTER TABLE consent_event ADD CONSTRAINT consent_event_kind_check
   CHECK (kind IN ('marketing', 'sms', 'marketing_sms', 'review_email', 'review_sms')) NOT VALID;
 ALTER TABLE consent_event VALIDATE CONSTRAINT consent_event_kind_check;
 COMMENT ON COLUMN consent_event.kind IS
-  'marketing = marketing e-mail; sms = every SMS (STOP reply, staff); marketing_sms = marketing SMS only (the SMS opt-out link, DR-176); review_email, review_sms = review requests (DR-194).';
+  'marketing = marketing e-mail; sms = every SMS (STOP reply, staff); marketing_sms = marketing SMS only (the SMS opt-out link, DR-176); review_email, review_sms = review requests (DR-192).';
 
 -- migrate:down
 -- Reason (MIGRATION-STANDARD): the old check has no review kinds. Their events are evidence of a consent this
 -- version cannot represent; they are removed with the kinds (the import that wrote them names its job, and the
--- import can be run again after a new up). Product owner approval of this down step is required (DR-194).
+-- import can be run again after a new up). Product owner approval of this down step is required (DR-192).
 ALTER TABLE consent_event DROP CONSTRAINT consent_event_kind_check;
 DELETE FROM consent_event WHERE kind IN ('review_email', 'review_sms');
 ALTER TABLE consent_event ADD CONSTRAINT consent_event_kind_check

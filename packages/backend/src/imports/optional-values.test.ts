@@ -44,8 +44,13 @@ describe('Zenchef guest ratings and salutations', () => {
     expect(normaliseField('guest.status', raw, context)).toEqual({ ok: true, value });
   });
 
-  it('"Good customer" has no rating yet: it is not mapped, never a higher one', () => {
-    expect(normaliseField('guest.status', 'Good customer', context)).toEqual({ unmapped: true });
+  // DR-192 (product owner, 2026-12-20): "Good customer" is the new rating good, never a higher one.
+  it('"Good customer" is the rating good', () => {
+    expect(normaliseField('guest.status', 'Good customer', context)).toEqual({ ok: true, value: 'good' });
+  });
+
+  it('an unknown label is not mapped', () => {
+    expect(normaliseField('guest.status', 'Regular customer', context)).toEqual({ unmapped: true });
   });
 
   it.each(['mx', 'Mx', 'Mx.'])('%j is no salutation, never mr or mrs', (raw) => {
@@ -85,13 +90,13 @@ describe('an unreadable optional value is a notice, not a rejected row', () => {
   });
 
   it('an unknown rating or salutation is a notice; the value can still be mapped by hand', () => {
-    const [row] = parse([['Chris Proef', 'chris@example.test', 'Non', 'Yes', 'No', 'Good customer', 'Professor']]);
+    const [row] = parse([['Chris Proef', 'chris@example.test', 'Non', 'Yes', 'No', 'Regular customer', 'Professor']]);
     expect(row!.issues).toEqual([
       { field: 'guest.status', code: 'ignored_value' },
       { field: 'guest.salutation', code: 'ignored_value' },
     ]);
     expect(row!.unmapped).toEqual([
-      { field: 'guest.status', value: 'Good customer' },
+      { field: 'guest.status', value: 'Regular customer' },
       { field: 'guest.salutation', value: 'Professor' },
     ]);
     expect(row!.values).toMatchObject({ blocked: false, marketingConsent: true, salutation: null });

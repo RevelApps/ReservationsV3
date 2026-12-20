@@ -206,7 +206,7 @@ export async function analyzeImport(
     }
   }
 
-  // DR-194: the deterministic header pass, also without the AI. Known column names get their field;
+  // DR-192: the deterministic header pass, also without the AI. Known column names get their field;
   // an AI choice for another column with that field is dropped (one column per field).
   if (!extracted && matched?.match !== 'exact') {
     proposal = withDictionary(proposal, dictionaryChoices(document.header, { locationName: job.location_name }));
@@ -499,7 +499,7 @@ export async function auditImport(
 }
 
 /**
- * DR-194: the AI layer's proposal (or none) with the deterministic header pass
+ * DR-192: the AI layer's proposal (or none) with the deterministic header pass
  * laid over it: a column the pass knows takes its field; another column the
  * AI gave that field loses it (except a note-line field, which takes several);
  * the AI's value mappings stay only for columns whose field did not change.

@@ -54,7 +54,7 @@ import {
   undatedContactsOf,
 } from './consent.ts';
 
-/** DR-194: the fields that hold allergy or dietary data (health data; the dry run's dietary permission). */
+/** DR-192: the fields that hold allergy or dietary data (health data; the dry run's dietary permission). */
 export const DIETARY_FIELDS: readonly string[] = ['guest.dietary', 'guest.allergens', 'guest.allergyText'];
 
 /**
@@ -249,7 +249,7 @@ export async function dryRunImport(
       scope.organisationId,
       undatedContacts(rows, job.timezone, now, job.country),
     );
-    // DR-194: allergy columns need the same permission as the dietary column.
+    // DR-192: allergy columns need the same permission as the dietary column.
     const dietaryMapped = columns.some((c) => DIETARY_FIELDS.includes(c.targetField));
     const automatic = mapping.length === 0 ? 0 : mapping.filter((m) => m.origin === 'ai').length / mapping.length;
     // DR-189: the guest tags the location has defined (Settings), to list the names the import adds.

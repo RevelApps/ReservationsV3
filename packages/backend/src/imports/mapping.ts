@@ -18,6 +18,7 @@ import {
   type ValueMapping,
   VALUE_TARGETS,
 } from '@guestit/contracts';
+import { cellReader } from './dictionary.ts';
 import { normaliseField, valueMapsOf } from './normalise.ts';
 import type { SourceDocument } from './source.ts';
 
@@ -172,6 +173,8 @@ export function evaluateMapping(
   options: { country: string; version: number },
 ): ImportMapping {
   const sample = document.rows.slice(0, IMPORT_LIMITS.sampleRows);
+  // DR-192: a Zenchef export's empty marker is an empty cell.
+  const readCell = cellReader(document.header);
   const maps = valueMapsOf(valueMappings);
   const entries: MappingEntry[] = choices.map((choice) => {
     const index = document.header.indexOf(choice.sourceColumn);
@@ -198,7 +201,7 @@ export function evaluateMapping(
     let valid = 0;
     let unmapped = false;
     for (const row of sample) {
-      const value = (row[index] ?? '').trim();
+      const value = readCell(row[index]);
       if (value === '') continue;
       const result = normaliseField(choice.targetField, value, context);
       if ('unmapped' in result) {

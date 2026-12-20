@@ -139,13 +139,17 @@ describe('the Zenchef guest export', () => {
     if (!validated.ok) throw new Error(validated.rejection);
     const kept = keepGuestFile(validated);
     expect(kept.choices.filter((c) => c.targetField?.startsWith('reservation.'))).toEqual([]);
+    // DR-192: the review opt-ins, their dates, the creation date and the no-show flag have guest fields now.
     expect(fields(kept.choices)).toMatchObject({
-      'Registration date optin review mail': null,
-      'Registration date optin review SMS': null,
-      'Mail optin review': null,
-      'SMS optin review': null,
-      'Created at': null,
-      'Has no show': null,
+      'Registration date optin review mail': 'guest.reviewEmailConsentAt',
+      'Registration date optin review SMS': 'guest.reviewSmsConsentAt',
+      'Mail optin review': 'guest.reviewEmailConsent',
+      'SMS optin review': 'guest.reviewSmsConsent',
+      'Created at': 'guest.customerSince',
+      'Has no show': 'guest.importedNoShow',
+      // Never the name: the tags column would overwrite every guest's name.
+      'Guest tags': 'guest.tags',
+      'Allergies tags': 'guest.allergens',
       'Email optin market': 'guest.marketingConsent',
       'Registration date optin mail': 'guest.marketingConsentAt',
     });

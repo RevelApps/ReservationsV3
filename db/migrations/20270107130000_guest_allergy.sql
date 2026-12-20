@@ -1,4 +1,4 @@
--- DR-194 (FEAT-029 data model, DR-181): a guest's allergies, in a table of
+-- DR-192 (FEAT-029 data model, DR-181): a guest's allergies, in a table of
 -- their own so that no ordinary query of guests reads them. Health data
 -- (GDPR art. 9): shown only in the guest detail, never in a summary, list,
 -- search, the organisation data ZIP, a log, an audit value, an AI request,
@@ -38,7 +38,7 @@ CREATE TABLE guest_allergy (
   CONSTRAINT guest_allergy_version_check CHECK (version >= 1)
 );
 COMMENT ON TABLE guest_allergy IS
-  'A guest''s allergies (DR-194, FEAT-029; health data): detail view only. Scope: organisation_id.';
+  'A guest''s allergies (DR-192, FEAT-029; health data): detail view only. Scope: organisation_id.';
 CREATE INDEX guest_allergy_organisation_idx ON guest_allergy (organisation_id);
 CREATE INDEX guest_allergy_import_job_idx ON guest_allergy (import_job_id) WHERE import_job_id IS NOT NULL;
 CREATE INDEX guest_allergy_confirmed_by_idx ON guest_allergy (confirmed_by) WHERE confirmed_by IS NOT NULL;

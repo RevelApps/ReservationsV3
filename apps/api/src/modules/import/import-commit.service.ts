@@ -457,7 +457,7 @@ export class ImportCommitService extends ScopedRepository {
         });
       }
     }
-    // DR-194: consent to review requests, under the same rules (a new profile, the row's own contact, yes only).
+    // DR-192: consent to review requests, under the same rules (a new profile, the row's own contact, yes only).
     if (plan.guest.action === 'new' && guest.guestId && values.reviewEmailConsent === true) {
       const email = await this.profileEmail(trx, scope, guest.guestId);
       if (sameContact(values.email, email)) {
@@ -547,7 +547,7 @@ export class ImportCommitService extends ScopedRepository {
         const lastActivityAt = values.lastActivityAt
           ? await this.fileMoment(trx, context, values.lastActivityAt)
           : undefined;
-        // DR-194: customer since, when the file's date is in the past (an unreadable one was a notice).
+        // DR-192: customer since, when the file's date is in the past (an unreadable one was a notice).
         const customerSince = values.customerSince
           ? consentInstant(values.customerSince, await this.zone(trx, context), this.clock.now())
           : null;
@@ -917,7 +917,7 @@ export class ImportCommitService extends ScopedRepository {
       .executeTakeFirst();
     const status = failed ? 'rollback_incomplete' : 'rolled_back';
     const now = this.clock.now();
-    // DR-194: what the import brought besides profiles goes with it: allergies and the source's history.
+    // DR-192: what the import brought besides profiles goes with it: allergies and the source's history.
     await trx
       .deleteFrom('guest_allergy')
       .where('organisation_id', '=', scope.organisationId)
@@ -1288,7 +1288,7 @@ export class ImportCommitService extends ScopedRepository {
   }
 
   /**
-   * DR-194: what a new profile gets besides its fields: the source's own
+   * DR-192: what a new profile gets besides its fields: the source's own
    * booking count and no-show flag at the import's location (kept apart from
    * our counts, as given) and, only with the dry run's dietary permission, the
    * allergies, unconfirmed. Both name the import, whose rollback removes them.
@@ -1510,7 +1510,7 @@ type ProvenanceRow = {
   import_record_id: string;
 };
 
-/** DR-194: review consent checks no opt-out of other profiles (a withdrawal is respected when sending). */
+/** DR-192: review consent checks no opt-out of other profiles (a withdrawal is respected when sending). */
 const NO_CONTACTS = { emails: [], phones: [] };
 
 function ids(guest: { guestId: string | null }, reservationId: string | null) {

@@ -1,4 +1,5 @@
 import { IMPORT_LIMITS, type InferredType, type SourceColumn, type SourceSchema } from '@guestit/contracts';
+import { cellReader } from './dictionary.ts';
 import type { SourceDocument } from './source.ts';
 
 /**
@@ -82,9 +83,10 @@ export function columnType(types: InferredType[]): InferredType {
 
 export function discoverSchema(document: SourceDocument): SourceSchema {
   const total = document.rows.length;
+  // DR-192: a Zenchef export's empty marker is an empty cell (no sample, no type).
+  const readCell = cellReader(document.header);
   const columns: SourceColumn[] = document.header.map((name, index) => {
-    const values = document.rows.map((row) => row[index] ?? '');
-    const trimmed = values.map((value) => value.trim());
+    const trimmed = document.rows.map((row) => readCell(row[index]));
     const filled = trimmed.filter((value) => value !== '');
     const distinct = new Set(filled);
     const samples: string[] = [];

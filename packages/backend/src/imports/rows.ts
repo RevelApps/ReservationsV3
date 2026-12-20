@@ -14,6 +14,7 @@ import {
   type ValueMappedField,
   type ValueMapping,
 } from '@guestit/contracts';
+import { cellReader } from './dictionary.ts';
 import { isPhoneCountry } from '../guests/identity-keys.ts';
 import { countryCode, normaliseDateTime, normaliseField, valueMapsOf } from './normalise.ts';
 import type { SourceDocument } from './source.ts';
@@ -67,7 +68,7 @@ const LEFT_OUT_WHEN_UNREADABLE = new Set<TargetField>([
   'guest.country',
   'guest.birthday',
   'guest.lastActivityAt',
-  // DR-194: the rest of a Zenchef guest export; a value that cannot be read is a notice, never an invalid row.
+  // DR-192: the rest of a Zenchef guest export; a value that cannot be read is a notice, never an invalid row.
   'guest.customerSince',
   'guest.importedBookings',
   'guest.importedNoShow',
@@ -89,7 +90,7 @@ const LEFT_OUT_WHEN_UNREADABLE = new Set<TargetField>([
  */
 const LEFT_OUT_WHEN_UNMAPPED = new Set<TargetField>(['guest.status', 'guest.salutation']);
 
-/** DR-194: the longest allergy text an import stores (the database checks it); longer is left out, never cut. */
+/** DR-192: the longest allergy text an import stores (the database checks it); longer is left out, never cut. */
 export const ALLERGY_TEXT_MAX = 2000;
 
 /** The label of the dietary line an import adds to a new profile's notes (block B25). */
@@ -137,17 +138,17 @@ export interface RowValues {
   birthday?: string | null;
   /** DR-189 (part 2): name and address from the address columns, a whole record or none. */
   invoiceDetails?: InvoiceDetails | null;
-  /** DR-194: customer since (`YYYY-MM-DD HH:MM` local, or an ISO instant). Absent in records stored before. */
+  /** DR-192: customer since (`YYYY-MM-DD HH:MM` local, or an ISO instant). Absent in records stored before. */
   customerSince?: string | null;
-  /** DR-194: the source's own booking count at this location and its no-show flag, as given. */
+  /** DR-192: the source's own booking count at this location and its no-show flag, as given. */
   importedBookings?: number | null;
   importedNoShow?: boolean | null;
-  /** DR-194: consent to review requests by e-mail and by SMS, with their dates, as the marketing consent. */
+  /** DR-192: consent to review requests by e-mail and by SMS, with their dates, as the marketing consent. */
   reviewEmailConsent?: boolean | null;
   reviewEmailConsentAt?: string | null;
   reviewSmsConsent?: boolean | null;
   reviewSmsConsentAt?: string | null;
-  /** DR-194: allergies (health data): EU allergen keys and free text (notes and tags outside the 14). */
+  /** DR-192: allergies (health data): EU allergen keys and free text (notes and tags outside the 14). */
   allergens?: Allergen[];
   allergyText?: string | null;
   externalId: string | null;
@@ -261,6 +262,8 @@ export function parseRows(
   const dietaryImported = options.dietary ?? true;
   const index = new Map(document.header.map((name, i) => [name, i]));
   const valueMaps = valueMapsOf(valueMappings);
+  // DR-192: a Zenchef export's empty marker is an empty cell.
+  const readCell = cellReader(document.header);
   const { guest: hasGuest, reservation: hasReservation } = entitiesOf(columns);
   const mappedFields = new Set(columns.map((c) => c.targetField));
   const countryColumn = columns.find((c) => c.targetField === 'guest.country');
@@ -278,7 +281,7 @@ export function parseRows(
     const given = new Set<TargetField>();
     const alternative: Partial<Record<'guest.emailAlt' | 'guest.phoneAlt', string | null>> = {};
     // DR-189 (part 2): a phone without a country code is read in the row's country, else the organisation's.
-    const cellOf = (column: MappedColumn) => (cells[index.get(column.sourceColumn) ?? -1] ?? '').trim();
+    const cellOf = (column: MappedColumn) => readCell(cells[index.get(column.sourceColumn) ?? -1]);
     const ownCountry = countryColumn ? countryCode(cellOf(countryColumn)) : null;
     const rowCountry = ownCountry && isPhoneCountry(ownCountry) ? ownCountry : country;
     const address: Partial<Record<'guest.addressLine' | 'guest.postalCode' | 'guest.town', string>> = {};
@@ -489,7 +492,7 @@ export function parseRows(
       if (values.tags.length < GUEST_TAG_LIMIT) values.tags = [...values.tags, ratingTag];
       else issues.push({ field: 'guest.status', code: 'tag_limit' });
     }
-    // DR-194: the allergy text is the notes, then the tags outside the 14 allergens; over the limit left out.
+    // DR-192: the allergy text is the notes, then the tags outside the 14 allergens; over the limit left out.
     if (allergyNotes || allergyOther.length > 0) {
       const text = [allergyNotes, allergyOther.join(', ')].filter(Boolean).join('\n');
       if (text.length <= ALLERGY_TEXT_MAX) values.allergyText = text;
