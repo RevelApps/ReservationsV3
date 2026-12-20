@@ -126,12 +126,18 @@ export function SignInPage() {
         setEmail(address);
         setRequestedAt(new Date());
         setRequesting(true);
+        // Codex f8bba602: a request that times out is cancelled, not only abandoned; otherwise its late answer
+        // sets an older verification cookie and the newer code fails.
+        const controller = new AbortController();
         let timer: number | undefined;
         try {
           const hung = new Promise<never>((_, reject) => {
-            timer = window.setTimeout(() => reject(new NetworkError()), CODE_REQUEST_TIMEOUT_MS);
+            timer = window.setTimeout(() => {
+              controller.abort();
+              reject(new NetworkError());
+            }, CODE_REQUEST_TIMEOUT_MS);
           });
-          challenge.current = await Promise.race([api.requestEmailCode(address, remember), hung]);
+          challenge.current = await Promise.race([api.requestEmailCode(address, remember, controller.signal), hung]);
           return challenge.current;
         } finally {
           window.clearTimeout(timer);
