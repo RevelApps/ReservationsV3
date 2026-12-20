@@ -673,6 +673,64 @@ describe('the booking page', () => {
     expect(calls.calls.filter((c) => c.key === RESERVE)[1]!.body).not.toHaveProperty('guest.phone');
   });
 
+  // ZC item 11, round 3 (Codex finding 2): a reload that answers after it timed out must not overwrite the settings
+  // a newer reload already brought.
+  it('ZC11R3: a reload that answers after a newer one does not bring back older settings', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      let phase = 0;
+      let gets = 0;
+      let releaseOld: () => void = () => undefined;
+      const settings = (showOffers: boolean, askPhone: boolean, note: boolean) =>
+        ok(
+          publicLocation({
+            offers: [chefsMenu],
+            widget: { ...publicLocation().widget, showOffers, askPhone, askNote: note, requireNote: note },
+          }),
+        );
+      const calls = api({
+        [`GET ${BOOK}`]: () => {
+          gets += 1;
+          if (gets === 1) return settings(true, false, false);
+          // The first reload hangs past the timeout and answers late with what was true back then.
+          if (gets === 2)
+            return new Promise((resolve) => {
+              releaseOld = () => resolve(settings(true, true, false));
+            });
+          return settings(false, true, true);
+        },
+        [RESERVE]: () => {
+          phase += 1;
+          if (phase === 1) return error(422, 'VALIDATION_FAILED', [{ field: 'guest.phone', code: 'required' }]);
+          if (phase === 2) return error(422, 'VALIDATION_FAILED', [{ field: 'note', code: 'required' }]);
+          return { status: 201, body: booked('19:00', 2) };
+        },
+      });
+      renderPublic(`/book/${SLUG}`);
+      await toDetails();
+      expect(screen.getByRole('radio', { name: 'Chefsmenu' })).toBeVisible();
+      fillGuest();
+      fireEvent.click(screen.getByRole('button', { name: 'Reserveren' }));
+      const phone = await screen.findByLabelText('Mobiel nummer');
+      await waitFor(() => expect(gets).toBe(2));
+      await vi.advanceTimersByTimeAsync(15_000);
+      fireEvent.change(phone, { target: { value: '+31 6 1234 5678' } });
+      fireEvent.click(await cta('Reserveren'));
+      await waitFor(() => expect(gets).toBe(3));
+      // The newer settings switched the offers off.
+      await waitFor(() => expect(screen.queryByRole('radio', { name: 'Chefsmenu' })).toBeNull());
+      releaseOld();
+      await vi.advanceTimersByTimeAsync(100);
+      expect(screen.queryByRole('radio', { name: 'Chefsmenu' })).toBeNull();
+      fireEvent.change(screen.getByLabelText('Opmerking voor het restaurant'), { target: { value: 'Bij het raam' } });
+      fireEvent.click(await cta('Reserveren'));
+      expect(await screen.findByRole('heading', { name: 'Je tafel staat klaar.', level: 1 })).toBeVisible();
+      expect(calls.count(RESERVE)).toBe(3);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('FEAT-021 item 7: after the first attempt each field is checked again as the guest types', async () => {
     api();
     renderPublic(`/book/${SLUG}`);

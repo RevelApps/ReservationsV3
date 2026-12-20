@@ -98,6 +98,8 @@ export function BookingFlow({
   const images = useWidgetImages();
   const photoOf = (id: string) => (packages.photo === 'none' ? null : images.url(packageOf(id)?.photo));
   const queryClient = useQueryClient();
+  // ZC item 11: counts the settings reloads, so only the newest one writes the page's settings.
+  const settingsReload = useRef(0);
   const today = location.today;
 
   const [step, setStep] = useState<Step>('choose');
@@ -702,12 +704,15 @@ export function BookingFlow({
             }
             onExperienceGone={() => void experienceGone()}
             // ZC item 11: the server required a field the page's settings did not; reload them. Fetched and set
-            // directly, so a failed reload leaves the page (and what the guest typed) as it is.
+            // directly, so a failed reload leaves the page (and what the guest typed) as it is. Only the newest
+            // reload writes: one that answers late (after the form gave up on it) never overwrites newer settings.
             onSettingsStale={
               preview
                 ? undefined
                 : async () => {
+                    const run = ++settingsReload.current;
                     const fresh = await publicApi.location(slug);
+                    if (run !== settingsReload.current) throw new Error('superseded');
                     queryClient.setQueryData(['pub', 'location', slug], fresh);
                   }
             }
