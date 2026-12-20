@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { TargetField, TEMPLATE_PARTIAL_MIN, ValueMapping } from '@guestit/contracts';
 import { z } from 'zod';
 import { checkValueMappings, type ColumnChoice } from './mapping.ts';
+import { isHeldValue } from './normalise.ts';
 
 /**
  * Learning templates (FEAT-027; DR-178 e, h). Pure: no database. A template
@@ -138,8 +139,9 @@ export function mergeChoices(
     return { sourceColumn: column, targetField: null, confidence: null, rationale: null };
   });
   const aiValues = (ai?.valueMappings ?? []).filter((mapping) => !matched.known.has(mapping.sourceColumn));
-  const valueMappings = [...matched.valueMappings, ...aiValues].filter((mapping) =>
-    checkValueMappings(choices, [mapping]),
+  // A value the AI's answer held for the person (DR-178 i) stays held.
+  const valueMappings = [...matched.valueMappings, ...aiValues].filter(
+    (mapping) => isHeldValue(mapping) || checkValueMappings(choices, [mapping]),
   );
   return { choices, valueMappings };
 }
