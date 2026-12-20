@@ -254,6 +254,17 @@ describe('the widget design (FEAT-021)', () => {
       method === 'get'
         ? own.admin.send('get', own.path(path))
         : own.admin.send(method, own.path(path), body ?? {}, { headers: idempotency() });
+    // A real active type that the page offers, so the package reaches guests and its survival is checked.
+    const created = await send('post', '/reservation-types', { name: 'Diner', colour: '#a8761f', active: true });
+    expect(created.status, JSON.stringify(created.body)).toBe(201);
+    const dinner = ReservationType.parse(created.body);
+    const { locationId: _l, inherited, ...local } = LocationSettings.parse((await send('get', '/settings')).body);
+    const overrides = Object.fromEntries(
+      Object.entries(inherited).map(([key, v]) => [key, v.source === 'location' ? v.value : null]),
+    );
+    const asked = await send('put', '/settings', { ...local, overrides, widgetAskReservationType: true });
+    expect(asked.status, JSON.stringify(asked.body)).toBe(200);
+    const item = { description: { nl: 'Drie gangen' }, priceCents: 3950, photo: null };
     const start = state(await send('get', '/widget-design'));
     const design: WidgetDesign = {
       ...start.draft,
@@ -264,9 +275,7 @@ describe('the widget design (FEAT-021)', () => {
       packages: {
         columns: 2,
         photo: 'none',
-        items: {
-          '0190a000-0000-7000-8000-0000000007a1': { description: { nl: 'Drie gangen' }, priceCents: 3950, photo: null },
-        },
+        items: { [dinner.id]: item },
       },
       email: { ...start.draft.email, heading: { nl: 'Tot snel!' } },
     };
@@ -275,6 +284,7 @@ describe('the widget design (FEAT-021)', () => {
     expect(published.published).toEqual(design);
     const shown = await page('pub-wd-tr');
     expect(shown.design.layout).toBe('cards');
+    expect(shown.design.packages.items).toEqual({ [dinner.id]: item });
 
     // Both stored rows get fields this release does not know, at several depths.
     const later = (stored: WidgetDesign) => ({
@@ -301,7 +311,9 @@ describe('the widget design (FEAT-021)', () => {
     // Not the starting design: every known value is kept, only the unknown fields are left out.
     expect(after.draft).toEqual(design);
     expect(after.published).toEqual(design);
-    expect((await page('pub-wd-tr')).design).toEqual(shown.design);
+    const again = await page('pub-wd-tr');
+    expect(again.design).toEqual(shown.design);
+    expect(again.design.packages.items).toEqual({ [dinner.id]: item });
   });
 
   it('needs an Idempotency-Key on every change', async () => {
