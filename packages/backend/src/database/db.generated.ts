@@ -205,7 +205,7 @@ export interface CombinationTable {
 export interface ConsentEvent {
   created_at: Generated<Timestamp>;
   /**
-   * DR-194 (j): the address the decision was given for, normalised as guest.email_key; the organisation-wide opt-out checks read it. Events before 20270108100000: the profile's address then.
+   * DR-194 (j): the key (consent_email_key, sha256) of the address the decision was given for; the organisation-wide opt-out checks read it. Events before 20270108100000: the profile's address then. Cleared on a yes when the guest is anonymised.
    */
   email_key: string | null;
   granted: boolean;
@@ -222,7 +222,7 @@ export interface ConsentEvent {
   occurred_at: Timestamp;
   organisation_id: string;
   /**
-   * DR-194 (j): the number (E.164) the decision was given for; the organisation-wide opt-out checks read it. Events before 20270108100000: the profile's number then.
+   * DR-194 (j): the key (consent_phone_key, sha256) of the number the decision was given for; the organisation-wide opt-out checks read it. Events before 20270108100000: the profile's number then. Cleared on a yes when the guest is anonymised.
    */
   phone_key: string | null;
   recorded_by: string | null;

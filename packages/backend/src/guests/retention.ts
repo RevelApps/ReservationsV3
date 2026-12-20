@@ -164,6 +164,17 @@ export async function eraseGuestTraces(
     DELETE FROM guest_allergy WHERE organisation_id = ${organisationId} AND guest_id IN (SELECT id FROM family)`.execute(
     trx,
   );
+  // DR-194 (j), Codex review of 221fb1e3, point 3: a yes keeps no key of the person's contact; a no keeps its
+  // key, the suppression of that address or number (legitimate interest: never mail it again).
+  await sql`
+    WITH RECURSIVE family(id) AS (
+      SELECT g.id FROM guest g WHERE g.organisation_id = ${organisationId} AND g.id = ANY (${ids}::uuid[])
+      UNION
+      SELECT g.id FROM guest g JOIN family f ON g.merged_into_id = f.id WHERE g.organisation_id = ${organisationId}
+    )
+    UPDATE consent_event SET email_key = NULL, phone_key = NULL
+    WHERE organisation_id = ${organisationId} AND guest_id IN (SELECT id FROM family) AND granted
+      AND (email_key IS NOT NULL OR phone_key IS NOT NULL)`.execute(trx);
   await trx
     .updateTable('guest_location_data')
     .set((eb) => ({

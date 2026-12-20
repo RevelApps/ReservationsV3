@@ -67,6 +67,11 @@ const keys = async () =>
       [guest],
     )
   ).rows;
+/** The database's key of a contact (sha256 of the normalised value; Codex review of 221fb1e3, point 3). */
+const emailKey = async (email: string) =>
+  (await owner.query<{ k: string }>(`SELECT consent_email_key($1) AS k`, [email])).rows[0]!.k;
+const phoneKey = async (phone: string) =>
+  (await owner.query<{ k: string }>(`SELECT consent_phone_key($1) AS k`, [phone])).rows[0]!.k;
 const keyColumns = async () =>
   (
     await owner.query<{ column_name: string }>(
@@ -96,8 +101,8 @@ describe('DR-194 (j) migration: the source contact_changed', () => {
     );
     // The trigger keyed both events by the profile's contact.
     expect(await keys()).toEqual([
-      { email_key: 'lot@example.test', phone_key: null },
-      { email_key: 'lot@example.test', phone_key: null },
+      { email_key: await emailKey('lot@example.test'), phone_key: null },
+      { email_key: await emailKey('lot@example.test'), phone_key: null },
     ]);
     await withServerLock(async () => {
       for (let step = 0; step < NEWER; step++) dbmate(tdb.migrationUrl, 'rollback');
@@ -118,15 +123,15 @@ describe('DR-194 (j) migration: the source contact_changed', () => {
     });
     expect(await sourceCheck()).toContain('contact_changed');
     expect(await keys()).toEqual([
-      { email_key: 'lot.nieuw@example.test', phone_key: '+31612345002' },
-      { email_key: 'lot.nieuw@example.test', phone_key: '+31612345002' },
+      { email_key: await emailKey('lot.nieuw@example.test'), phone_key: await phoneKey('+31612345002') },
+      { email_key: await emailKey('lot.nieuw@example.test'), phone_key: await phoneKey('+31612345002') },
     ]);
     // A writer that records the contact itself (contact_changed: the old one) keeps it.
     await owner.query(
       `INSERT INTO consent_event (organisation_id, guest_id, kind, granted, source, occurred_at, email_key, phone_key)
-       VALUES ($1, $2, 'marketing', false, 'contact_changed', '2026-12-03T10:00:00Z', 'lot@example.test', NULL)`,
+       VALUES ($1, $2, 'marketing', false, 'contact_changed', '2026-12-03T10:00:00Z', consent_email_key('lot@example.test'), NULL)`,
       [r.scope.organisationId, guest],
     );
-    expect((await keys())[2]).toEqual({ email_key: 'lot@example.test', phone_key: null });
+    expect((await keys())[2]).toEqual({ email_key: await emailKey('lot@example.test'), phone_key: null });
   }, 120_000);
 });

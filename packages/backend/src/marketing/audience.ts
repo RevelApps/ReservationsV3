@@ -52,6 +52,13 @@ export function numberNoes(organisationId: string) {
 }
 
 /**
+ * The join of addressNoes and numberNoes to the guest `g`: key with key, the guest's current contact keyed by
+ * the database's one normalisation (consent_email_key, consent_phone_key; Codex review of 221fb1e3, point 3).
+ */
+export const onAddressKey = sql<boolean>`address_no.key = consent_email_key(g.email_key)`;
+export const onNumberKey = sql<boolean>`number_no.key = consent_phone_key(g.phone)`;
+
+/**
  * Has the guest's address opted out (addressNoes, joined as `address_no` on
  * `g.email_key`)? Yes when that no is not older than the guest's own latest
  * marketing yes: a yes the guest gave on this profile after the no counts
@@ -93,8 +100,8 @@ export async function locationGuests(
     .innerJoin('guest as g', (join) =>
       join.onRef('g.id', '=', 'd.guest_id').onRef('g.organisation_id', '=', 'd.organisation_id'),
     )
-    .leftJoin(addressNoes(organisationId), (join) => join.onRef('address_no.key', '=', 'g.email_key'))
-    .leftJoin(numberNoes(organisationId), (join) => join.onRef('number_no.key', '=', 'g.phone'))
+    .leftJoin(addressNoes(organisationId), (join) => join.on(onAddressKey))
+    .leftJoin(numberNoes(organisationId), (join) => join.on(onNumberKey))
     .select([
       'g.id',
       'g.email',

@@ -133,7 +133,9 @@ export const ROLLED_BACK = sql<boolean>`(c.source = 'import_rollback' OR (c.sour
  * (DR-194 (h)): the latest `review_email` event of an address, the latest
  * `review_sms` event of a number. A rolled-back import's yes and withdrawal
  * do not count (ROLLED_BACK), nor does a `contact_changed` withdrawal (it ends
- * only its own profile's consent; the lead, 2026-12-20). The contact is the event's own (email_key,
+ * only its own profile's consent; the lead, 2026-12-20). The contact is the event's own
+ * key, compared with the key of each given contact (consent_email_key, consent_phone_key: the database's one
+ * normalisation; Codex review of 221fb1e3, point 3) (email_key,
  * phone_key; DR-194 (j), Codex review of 0fb2c210, point 1). The transaction
  * carries the tenant context.
  */
@@ -147,22 +149,22 @@ export async function consentOptOuts(
   const phones = new Map<string, Date>();
   if (contacts.emails.length > 0) {
     const { rows } = await sql<{ contact: string; granted: boolean; occurred_at: Date }>`
-      SELECT DISTINCT ON (c.email_key) c.email_key AS contact, c.granted, c.occurred_at
-      FROM consent_event c
+      SELECT DISTINCT ON (k.contact) k.contact, c.granted, c.occurred_at
+      FROM unnest(${contacts.emails}::text[]) AS k(contact)
+      JOIN consent_event c ON c.email_key = consent_email_key(k.contact)
       WHERE c.organisation_id = ${organisationId} AND c.kind = ANY (${OPT_OUT_KINDS[kinds].email}::text[])
-        AND c.source <> 'contact_changed'
-        AND c.email_key = ANY (${contacts.emails}::text[]) AND NOT ${ROLLED_BACK}
-      ORDER BY c.email_key, c.occurred_at DESC, c.id DESC`.execute(trx);
+        AND c.source <> 'contact_changed' AND NOT ${ROLLED_BACK}
+      ORDER BY k.contact, c.occurred_at DESC, c.id DESC`.execute(trx);
     for (const row of rows) if (!row.granted) emails.set(row.contact, new Date(row.occurred_at));
   }
   if (contacts.phones.length > 0) {
     const { rows } = await sql<{ contact: string; granted: boolean; occurred_at: Date }>`
-      SELECT DISTINCT ON (c.phone_key, c.kind) c.phone_key AS contact, c.granted, c.occurred_at
-      FROM consent_event c
+      SELECT DISTINCT ON (k.contact, c.kind) k.contact, c.granted, c.occurred_at
+      FROM unnest(${contacts.phones}::text[]) AS k(contact)
+      JOIN consent_event c ON c.phone_key = consent_phone_key(k.contact)
       WHERE c.organisation_id = ${organisationId} AND c.kind = ANY (${OPT_OUT_KINDS[kinds].phone}::text[])
-        AND c.source <> 'contact_changed'
-        AND c.phone_key = ANY (${contacts.phones}::text[]) AND NOT ${ROLLED_BACK}
-      ORDER BY c.phone_key, c.kind, c.occurred_at DESC, c.id DESC`.execute(trx);
+        AND c.source <> 'contact_changed' AND NOT ${ROLLED_BACK}
+      ORDER BY k.contact, c.kind, c.occurred_at DESC, c.id DESC`.execute(trx);
     for (const row of rows) {
       if (row.granted) continue;
       const at = new Date(row.occurred_at);

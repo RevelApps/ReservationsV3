@@ -618,9 +618,10 @@ export class GuestService extends ScopedRepository {
           source: 'contact_changed',
           recorded_by: actor.actorType === 'staff' ? actor.actorId : null,
           occurred_at: now,
-          // The contact the withdrawn consent was given for: the old one (Codex review of 0fb2c210, point 1).
-          email_key: before.email_key,
-          phone_key: before.phone,
+          // The contact the withdrawn consent was given for: the old one (Codex review of 0fb2c210, point 1),
+          // keyed by the database (Codex review of 221fb1e3, point 3).
+          email_key: sql<string>`consent_email_key(${before.email_key})`,
+          phone_key: sql<string>`consent_phone_key(${before.phone})`,
         })
         .execute();
       await this.audit.tenant(

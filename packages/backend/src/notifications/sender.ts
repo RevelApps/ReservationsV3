@@ -37,7 +37,15 @@ import {
 import { REMINDER_LEAD_MS } from './intents.ts';
 import { hasSms, renderMessage, renderReplySms, renderSms, type MessageValues } from './render.ts';
 import { effectiveTemplate } from './templates.ts';
-import { addressNoes, addressOptedOut, marketingSettings, numberNoes, numberOptedOut } from '../marketing/audience.ts';
+import {
+  addressNoes,
+  addressOptedOut,
+  marketingSettings,
+  numberNoes,
+  numberOptedOut,
+  onAddressKey,
+  onNumberKey,
+} from '../marketing/audience.ts';
 import {
   campaignImageUrl,
   contentFor,
@@ -471,8 +479,8 @@ export class NotificationSender {
       )
       // DR-194 (j), Codex review of 0fb2c210, point 2: the organisation-wide opt-out of the address or number,
       // read once more right before the message leaves (as the audience and the batch read it).
-      .leftJoin(addressNoes(tenant.organisationId), (join) => join.onRef('address_no.key', '=', 'g.email_key'))
-      .leftJoin(numberNoes(tenant.organisationId), (join) => join.onRef('number_no.key', '=', 'g.phone'))
+      .leftJoin(addressNoes(tenant.organisationId), (join) => join.on(onAddressKey))
+      .leftJoin(numberNoes(tenant.organisationId), (join) => join.on(onNumberKey))
       .leftJoin('user_ as u', 'u.id', 'r.test_user_id')
       .leftJoin('widget_asset as a', (join) =>
         join
@@ -951,13 +959,17 @@ export async function smsOptedOut(
   guestId: string | null,
   kind: 'sms' | 'marketing_sms' = 'sms',
 ): Promise<boolean> {
+  // Codex review of 221fb1e3, point 3: the number's key, by the database's one normalisation.
+  const phoneKey = sql<string>`consent_phone_key(${phone})`;
   const latest = await trx
     .selectFrom('consent_event as c')
     .select('c.granted')
     .where('c.organisation_id', '=', organisationId)
     .where('c.kind', '=', kind)
     .where((eb) =>
-      guestId ? eb.or([eb('c.phone_key', '=', phone), eb('c.guest_id', '=', guestId)]) : eb('c.phone_key', '=', phone),
+      guestId
+        ? eb.or([eb('c.phone_key', '=', phoneKey), eb('c.guest_id', '=', guestId)])
+        : eb('c.phone_key', '=', phoneKey),
     )
     .where(sql<boolean>`NOT ${ROLLED_BACK}`)
     // DR-194 (j), the lead 2026-12-20: a contact_changed withdrawal ends only its own profile's consent.

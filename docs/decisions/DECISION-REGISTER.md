@@ -633,6 +633,18 @@ the person's decision (the lead, 2026-12-20).**
    recorded by staff; a typo corrected in an address leaves a yes on another
    profile with the old address in force. The new contact inherits no consent
    either, since events carry their own contact.
+10. *No plain contact in the consent history* (Codex review of `221fb1e3`,
+   point 3; the lead, 2026-12-20). `email_key` and `phone_key` hold the sha256
+   (hex) of the contact as the database normalises it, in one place:
+   `consent_email_key()` (lower and trimmed, as `guest.email_key`) and
+   `consent_phone_key()` (the E.164 number as the profile stores it). Every
+   check compares key with key; the application never hashes or normalises
+   these keys itself. Anonymising a guest (staff, and the retention job)
+   clears the keys of its yes events and those of its merge family, and keeps
+   the keys of its no events: the suppression of an opt-out (legitimate
+   interest: never mail that contact again). The application may update these
+   two columns only. Migration `20270108100000` is not on main yet, so it is
+   amended in the branch.
 
 (k) **Lead decisions D1 and D2, 2026-12-20.**
 - *D1, a bookings column of another location can only be ignored.* The

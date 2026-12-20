@@ -12,6 +12,8 @@ import {
   locationGuests,
   numberNoes,
   numberOptedOut,
+  onAddressKey,
+  onNumberKey,
   locationSmsBudget,
   lockSmsBudget,
   marketingSentSince,
@@ -209,8 +211,8 @@ async function batch(
     .innerJoin('guest as g', (join) =>
       join.onRef('g.id', '=', 'r.guest_id').onRef('g.organisation_id', '=', 'r.organisation_id'),
     )
-    .leftJoin(addressNoes(tenant.organisationId), (join) => join.onRef('address_no.key', '=', 'g.email_key'))
-    .leftJoin(numberNoes(tenant.organisationId), (join) => join.onRef('number_no.key', '=', 'g.phone'))
+    .leftJoin(addressNoes(tenant.organisationId), (join) => join.on(onAddressKey))
+    .leftJoin(numberNoes(tenant.organisationId), (join) => join.on(onNumberKey))
     .select([
       'r.id',
       'r.guest_id',

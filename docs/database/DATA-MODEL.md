@@ -902,11 +902,16 @@ step relabels these rows `import`, deleting nothing).
 Migration `20270108100000_consent_contact_changed` (DR-194 (j)): `source` gains
 `contact_changed`, the withdrawal written when staff change the contact the
 consent was given for (the down step relabels these rows `staff`); and the
-nullable columns `email_key` (normalised as `guest.email_key`) and `phone_key`
-(E.164): the contact the decision was given for, which the organisation-wide
-opt-out checks read. A trigger fills them from the profile when the writer sets
-neither; events from before the migration carry the profile's contact at that
-time (the best approximation). The down step drops both columns.
+nullable columns `email_key` and `phone_key`: the key of the contact the
+decision was given for, which the organisation-wide opt-out checks read. A key
+is the sha256 (hex) of the contact as the database normalises it, in one place:
+`consent_email_key()` (lower and trimmed, as `guest.email_key`) and
+`consent_phone_key()` (the E.164 number as stored); no plain contact is kept.
+A trigger fills them from the profile when the writer sets neither; events from
+before the migration carry the profile's contact at that time (the best
+approximation). Anonymising a guest clears the keys of its yes events and keeps
+those of its no events (the suppression of an opt-out); the application may
+update these two columns only. The down step drops both columns and functions.
 `GuestMerge` (block B08): `id`, `organisation_id`, `target_guest_id`,
 `source_guest_id`, `merged_by`, `merged_at`, `target_version_after`,
 `undone_at`, `undone_by`; the before- and after-state of both profiles is the

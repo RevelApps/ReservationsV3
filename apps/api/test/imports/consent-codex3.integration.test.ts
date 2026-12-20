@@ -4,6 +4,7 @@ import {
   consentOptOuts,
   createDatabase,
   type Database,
+  guestRetention,
   locationGuests,
   type MailTransport,
   NotificationPlanner,
@@ -11,6 +12,7 @@ import {
   smsOptedOut,
   withTenantContext,
 } from '@guestit/backend';
+import type { Logger } from '@guestit/observability/node';
 import { Client } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { restaurant, type Restaurant } from '../capacity/capacity-setup';
@@ -30,6 +32,7 @@ let tdb: TestDatabase;
 let app: INestApplication;
 let owner: Client;
 let worker: Database;
+const quiet = { info: () => undefined, warn: () => undefined, error: () => undefined } as unknown as Logger;
 const clock = new FakeClock(new Date('2026-12-20T10:00:00.000Z'));
 
 beforeAll(async () => {
@@ -352,5 +355,94 @@ describe('a changed contact withdraws only its own profile consent', () => {
     // At send time too.
     expect(await delivered(r, await queued(r, jan, 'email'))).toEqual({ outcome: 'sent', skipReason: null });
     expect(await delivered(r, await queued(r, jan, 'sms'))).toEqual({ outcome: 'sent', skipReason: null });
+  });
+});
+
+// The Codex review of 221fb1e3, point 3 (the lead, 2026-12-20): the consent history keeps no plain address or
+// number. A key is the sha256 of the contact as the database normalises it (one place: consent_email_key,
+// consent_phone_key); anonymising a guest clears the keys of its yes events and keeps those of its no events.
+describe('round 4, point 3: contact keys are hashes, and anonymisation keeps only the suppression', () => {
+  const hex = /^[0-9a-f]{64}$/;
+  const keysOf = async (guestId: string) =>
+    (
+      await owner.query<{ kind: string; granted: boolean; email_key: string | null; phone_key: string | null }>(
+        `SELECT kind, granted, email_key, phone_key FROM consent_event WHERE guest_id = $1 ORDER BY kind`,
+        [guestId],
+      )
+    ).rows;
+
+  it('one normalisation: another spelling of an address has the same key and its opt-out stops the send', async () => {
+    const r = await restaurant(app, 'codex4-3-keys');
+    const same = await owner.query<{ same: boolean }>(
+      `SELECT consent_email_key(' Kim@Example.TEST ') = consent_email_key('kim@example.test') AS same`,
+    );
+    expect(same.rows[0]!.same).toBe(true);
+    const kim = await guest(r, { name: 'Kim', email: 'kim@example.test', phone: '+31612345002' }, yes('marketing'));
+    const toKim = await queued(r, kim, 'email');
+    // An old profile of Kim's, spelled in capitals, unsubscribes after the e-mail was queued.
+    const old = await guest(
+      r,
+      { name: 'Kim Oud', email: 'KIM@Example.test', archived: true },
+      no('marketing', clock.now().toISOString()),
+    );
+    // No plain contact in the history: keys only, the same for both spellings.
+    const [kimKeys, oldKeys] = [await keysOf(kim), await keysOf(old)];
+    expect(kimKeys[0]!.email_key).toMatch(hex);
+    expect(kimKeys[0]!.phone_key).toMatch(hex);
+    expect(oldKeys[0]!.email_key).toBe(kimKeys[0]!.email_key);
+    const plain = await owner.query(`SELECT 1 FROM consent_event WHERE email_key LIKE '%@%' OR phone_key LIKE '+%'`);
+    expect(plain.rowCount).toBe(0);
+    expect(await delivered(r, toKim)).toEqual({ outcome: 'skipped', skipReason: 'opted_out' });
+    const optOuts = await withTenantContext(worker, r.scope, (trx) =>
+      consentOptOuts(trx, r.scope.organisationId, { emails: ['kim@example.test'], phones: [] }),
+    );
+    expect([...optOuts.emails.keys()]).toEqual(['kim@example.test']);
+  });
+
+  it('staff anonymise a guest: the yes keeps no key, the no keeps its key and still binds the number', async () => {
+    const r = await restaurant(app, 'codex4-3-staff');
+    const org = r.scope.organisationId;
+    const lea = await guest(
+      r,
+      { name: 'Lea', email: 'lea@example.test', phone: '+31612345002' },
+      yes('marketing'),
+      no('marketing_sms', '2026-09-01T10:00:00Z'),
+    );
+    const { rows } = await owner.query<{ version: number }>(`SELECT version FROM guest WHERE id = $1`, [lea]);
+    const res = await r.admin.send(
+      'post',
+      `/orgs/${org}/guests/${lea}/anonymise`,
+      { version: rows[0]!.version, reason: 'Verzoek van de gast' },
+      { headers: idempotency() },
+    );
+    expect(res.status, JSON.stringify(res.body)).toBeLessThan(300);
+    const keys = await keysOf(lea);
+    expect(keys.find((e) => e.granted)).toMatchObject({ email_key: null, phone_key: null });
+    expect(keys.find((e) => !e.granted)!.phone_key).toMatch(hex);
+    // The suppression holds: another profile with the number and an older SMS yes gets no marketing SMS.
+    const max = await guest(r, { name: 'Max', phone: '+31612345002' }, yes('marketing_sms', '2026-05-01T10:00:00Z'));
+    expect(await decide(r, max, 'sms')).toEqual({ send: false, reason: 'unsubscribed' });
+  });
+
+  // Last in the file: the retention job anonymises every guest of the test database.
+  it('the retention job anonymises a guest: the same', async () => {
+    const r = await restaurant(app, 'codex4-3-retention');
+    const mia = await guest(
+      r,
+      { name: 'Mia', email: 'mia@example.test', phone: '+31612345003' },
+      yes('marketing_sms'),
+      no('marketing', '2026-09-01T10:00:00Z'),
+    );
+    await guestRetention(
+      worker,
+      { months: 1, start: 'created', anonymise: true },
+      new Date('2040-01-01T00:00:00Z'),
+      quiet,
+    );
+    const anonymised = await owner.query(`SELECT 1 FROM guest WHERE id = $1 AND anonymised_at IS NOT NULL`, [mia]);
+    expect(anonymised.rowCount).toBe(1);
+    const keys = await keysOf(mia);
+    expect(keys.find((e) => e.granted)).toMatchObject({ email_key: null, phone_key: null });
+    expect(keys.find((e) => !e.granted)!.email_key).toMatch(hex);
   });
 });
