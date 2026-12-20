@@ -762,5 +762,12 @@ export function cancelEligibility(
   // ZC item 3: the guest's online change has a window of its own; null = the cancellation window.
   const changeUntil = new Date(start - (settings.changeHours ?? settings.cancelHours) * HOUR);
   const changeInWindow = now.getTime() <= changeUntil.getTime();
-  return { cancelUntil, inWindow, canCancel: (live && inWindow) || lateCancel, lateCancel, changeUntil, changeInWindow };
+  return {
+    cancelUntil,
+    inWindow,
+    canCancel: (live && inWindow) || lateCancel,
+    lateCancel,
+    changeUntil,
+    changeInWindow,
+  };
 }

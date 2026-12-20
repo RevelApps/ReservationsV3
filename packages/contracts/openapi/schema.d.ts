@@ -8556,6 +8556,8 @@ export interface components {
             canCancel: boolean;
             lateCancel?: boolean;
             canChange: boolean;
+            /** Format: date-time */
+            changeUntil?: string;
             maxPartySize: number;
         };
         ManageCancelRequest: {
@@ -9884,6 +9886,7 @@ export interface components {
             reviewRequestEnabled: boolean;
             reviewLink: string | null;
             lateCancelOnline?: boolean;
+            changeHours?: number | null;
             version: number;
         };
         UpdateLocationSettingsRequest: {
@@ -9928,6 +9931,7 @@ export interface components {
             reviewRequestEnabled?: boolean;
             reviewLink?: string | null;
             lateCancelOnline?: boolean;
+            changeHours?: number | null;
             version: number;
         };
         Offer: {
