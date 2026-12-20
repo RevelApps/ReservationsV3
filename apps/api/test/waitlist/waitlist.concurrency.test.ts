@@ -41,12 +41,7 @@ const upperPath = (suffix: string) =>
   `/orgs/${r.scope.organisationId}/locations/${r.scope.locationId!.toUpperCase()}${suffix}`;
 
 function addAt(path: string, businessDate: string, n: number) {
-  return r.admin.send(
-    'post',
-    path,
-    { name: `Gast ${n}`, partySize: 2, businessDate },
-    { headers: idempotency() },
-  );
+  return r.admin.send('post', path, { name: `Gast ${n}`, partySize: 2, businessDate }, { headers: idempotency() });
 }
 
 async function openOn(businessDate: string): Promise<number> {
@@ -90,9 +85,7 @@ describe('parallel adds against the waitlist maximum (ZC item 7)', () => {
     const probe = await r.admin.send('get', upperPath(`/waitlist?businessDate=${date}`));
     expect(probe.status, JSON.stringify(probe.body)).toBe(200);
     const answers = await Promise.all(
-      Array.from({ length: 10 }, (_, n) =>
-        addAt(n % 2 === 0 ? r.path('/waitlist') : upperPath('/waitlist'), date, n),
-      ),
+      Array.from({ length: 10 }, (_, n) => addAt(n % 2 === 0 ? r.path('/waitlist') : upperPath('/waitlist'), date, n)),
     );
     for (const res of answers) expect([201, 409], JSON.stringify(res.body)).toContain(res.status);
     expect(answers.filter((res) => res.status === 201)).toHaveLength(3);
