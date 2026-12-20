@@ -219,7 +219,9 @@ describe('the widget design (FEAT-021)', () => {
       packages: {
         columns: 2,
         photo: 'none',
-        items: { '0190a000-0000-7000-8000-0000000007a1': { description: { nl: 'Drie gangen' }, priceCents: 3950, photo: null } },
+        items: {
+          '0190a000-0000-7000-8000-0000000007a1': { description: { nl: 'Drie gangen' }, priceCents: 3950, photo: null },
+        },
       },
       email: { ...start.draft.email, heading: { nl: 'Tot snel!' } },
     };
