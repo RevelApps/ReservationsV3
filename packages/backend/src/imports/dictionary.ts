@@ -1,4 +1,4 @@
-import { type AiSourceRecognition, MULTI_COLUMN_FIELDS, type TargetField } from '@guestit/contracts';
+import { type AiSourceRecognition, MULTI_COLUMN_FIELDS, type TargetField, type ValueMapping } from '@guestit/contracts';
 import type { ColumnChoice } from './mapping.ts';
 import { valueKey } from './normalise.ts';
 
@@ -123,6 +123,53 @@ export function isBookingsColumn(name: string): boolean {
 /** DR-194 (Codex review, point 4): why a bookings column of another location is not imported. */
 export const OTHER_LOCATION_RATIONALE = 'The bookings at another location: not imported into this location.';
 
+/** A location name as compared: Unicode NFC, trimmed, inner spaces single, case ignored (accents and punctuation count). */
+const locationKey = (name: string) => name.normalize('NFC').trim().replace(/\s+/g, ' ').toLocaleLowerCase('en');
+
+/**
+ * DR-194 (Codex review, point 4): whether a "Bookings number <location>"
+ * column names the import's own location, by its exact name (only case and
+ * spacing are ignored, so two locations whose names differ in an accent or a
+ * sign never share a column). False without a location name.
+ */
+export function isOwnBookingsColumn(name: string, locationName: string | null): boolean {
+  const suffix = /^\s*bookings\s+number\s+(.+)$/iu.exec(name.normalize('NFC'))?.[1];
+  if (!suffix || !locationName || locationKey(locationName) === '') return false;
+  return locationKey(suffix) === locationKey(locationName);
+}
+
+/**
+ * DR-194 (Codex review, point 4): every bookings column that does not name
+ * the import's own location is not imported, whatever proposed it (the
+ * header pass, the AI or a template the organisation learned at another
+ * location); its value mappings go with it.
+ */
+export function ownBookingsOnly(
+  proposal: { choices: readonly ColumnChoice[]; valueMappings: readonly ValueMapping[] },
+  locationName: string | null,
+): { choices: ColumnChoice[]; valueMappings: ValueMapping[] } {
+  const other = new Set(
+    proposal.choices
+      .filter(
+        (choice) => isBookingsColumn(choice.sourceColumn) && !isOwnBookingsColumn(choice.sourceColumn, locationName),
+      )
+      .map((choice) => choice.sourceColumn),
+  );
+  return {
+    choices: proposal.choices.map((choice) =>
+      other.has(choice.sourceColumn)
+        ? {
+            sourceColumn: choice.sourceColumn,
+            targetField: null,
+            confidence: null,
+            rationale: OTHER_LOCATION_RATIONALE,
+          }
+        : choice,
+    ),
+    valueMappings: proposal.valueMappings.filter((mapping) => !other.has(mapping.sourceColumn)),
+  };
+}
+
 /**
  * The field of every column this pass knows, else null. Each field once.
  * DR-194 (Codex review, point 4): only the "Bookings number <location>"
@@ -134,10 +181,7 @@ export function dictionaryChoices(header: readonly string[], options: { location
   const keys = header.map((name) => valueKey(name));
   const reservations = keys.some((key) => CORE.has(key));
   const bookings = keys.flatMap((key, i) => (key.startsWith(BOOKINGS_PREFIX) ? [i] : []));
-  const own = options.locationName ? valueKey(options.locationName) : null;
-  const countColumn = bookings.find(
-    (i) => own !== null && own !== '' && keys[i]!.slice(BOOKINGS_PREFIX.length) === own,
-  );
+  const countColumn = bookings.find((i) => isOwnBookingsColumn(header[i]!, options.locationName));
   const taken = new Set<TargetField>();
   return header.map((sourceColumn, i) => {
     const key = keys[i]!;

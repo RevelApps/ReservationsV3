@@ -2,7 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { TARGET_FIELDS } from '@guestit/contracts';
 import { simulatedImportAi } from './ai.ts';
 import { withDictionary } from './analyze.ts';
-import { dictionaryChoices, OTHER_LOCATION_RATIONALE, ZENCHEF_GUEST_EXPORT_HEADERS } from './dictionary.ts';
+import {
+  dictionaryChoices,
+  isOwnBookingsColumn,
+  OTHER_LOCATION_RATIONALE,
+  ownBookingsOnly,
+  ZENCHEF_GUEST_EXPORT_HEADERS,
+} from './dictionary.ts';
 import { type FillOptions, type FillProfile, markNotFilled } from './fill.ts';
 import { buildAiRequest } from './masking.ts';
 import { normaliseField } from './normalise.ts';
@@ -391,5 +397,42 @@ describe('the header pass laid over an AI proposal (withDictionary)', () => {
       'guest.reviewEmailConsentAt',
       null,
     ]);
+  });
+});
+
+describe('a bookings column of another location (Codex review of e960dd01, point 4)', () => {
+  it('names the own location only by its exact name: case and spacing aside, an accent or a sign counts', () => {
+    expect(isOwnBookingsColumn('Bookings number Café Noord', 'café  noord')).toBe(true);
+    expect(isOwnBookingsColumn('Bookings number Cafe Noord', 'Café Noord')).toBe(false);
+    expect(isOwnBookingsColumn('Bookings number De-Kas', 'De Kas')).toBe(false);
+    expect(isOwnBookingsColumn('Bookings number De Kas', null)).toBe(false);
+    expect(isOwnBookingsColumn('Bookings number', 'De Kas')).toBe(false);
+  });
+
+  it('is not imported, whatever proposed it (a template of another location, the AI), with its value mappings', () => {
+    const result = ownBookingsOnly(
+      {
+        choices: [
+          {
+            sourceColumn: 'Bookings number Elders',
+            targetField: 'guest.importedBookings',
+            confidence: 1,
+            rationale: null,
+          },
+          {
+            sourceColumn: 'Bookings number De Kas',
+            targetField: 'guest.importedBookings',
+            confidence: 1,
+            rationale: null,
+          },
+          { sourceColumn: 'Email', targetField: 'guest.email', confidence: 1, rationale: null },
+        ],
+        valueMappings: [{ sourceColumn: 'Bookings number Elders', sourceValue: 'x', targetValue: 'y' }],
+      },
+      'De Kas',
+    );
+    expect(result.choices.map((choice) => choice.targetField)).toEqual([null, 'guest.importedBookings', 'guest.email']);
+    expect(result.choices[0]!.rationale).toBe(OTHER_LOCATION_RATIONALE);
+    expect(result.valueMappings).toEqual([]);
   });
 });

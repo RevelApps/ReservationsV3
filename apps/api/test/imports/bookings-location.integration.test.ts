@@ -5,12 +5,23 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { restaurant, type Restaurant } from '../capacity/capacity-setup';
 import { FakeClock, startTestApp } from '../support/test-app';
 import { startTestDatabase, type TestDatabase } from '../support/test-database';
-import { getJob, requestAnalysis, requestDryRun, runAnalysis, runDryRun, saveMapping, uploaded } from './imports-setup';
+import { ImportCommitService } from '../../src/modules/import/import-commit.service';
+import {
+  getJob,
+  requestAnalysis,
+  requestCommit,
+  requestDryRun,
+  runAnalysis,
+  runDryRun,
+  saveMapping,
+  uploaded,
+} from './imports-setup';
 
 let tdb: TestDatabase;
 let app: INestApplication;
 let owner: Client;
 let worker: Database;
+let commits: ImportCommitService;
 const clock = new FakeClock(new Date('2026-12-20T10:00:00.000Z'));
 const store = memoryObjectStore();
 const deps = () => ({ db: worker, store, now: () => clock.now() });
@@ -18,6 +29,7 @@ const deps = () => ({ db: worker, store, now: () => clock.now() });
 beforeAll(async () => {
   tdb = await startTestDatabase();
   app = await startTestApp({ url: tdb.appUrl, memberships: false, clock, imports: { store } });
+  commits = app.get(ImportCommitService);
   owner = new Client({ connectionString: tdb.migrationUrl });
   await owner.connect();
   worker = createDatabase(tdb.appUrl, { maxConnections: 2 });
@@ -146,6 +158,23 @@ describe('"Bookings number <location>" only for the import\'s own location', () 
     const r = await restaurant(app, 'codex-4-other');
     const { proposed, job } = await dryRun(r, csv(['Bookings number Elders'], ['4321']), null);
     const entry = (proposed.mapping?.entries ?? []).find((e) => e.sourceColumn === 'Bookings number Elders');
+    expect(entry?.targetField).toBeNull();
+    const rows = await owner.query('SELECT normalised_json FROM import_record WHERE import_job_id = $1', [job.id]);
+    expect(JSON.stringify(rows.rows)).not.toContain('4321');
+  });
+
+  it('a template learned at one location does not give its bookings column to a location with another name', async () => {
+    const r = await restaurant(app, 'codex-4-template');
+    const name = (await owner.query<{ name: string }>('SELECT name FROM location WHERE id = $1', [r.scope.locationId]))
+      .rows[0]!.name;
+    const first = await dryRun(r, csv([`Bookings number ${name}`], ['7']), null);
+    await requestCommit(r, first.job);
+    expect(await commits.runCommit(r.scope, first.job.id)).toBe('committed');
+    // The organisation's templates are shared by its locations: the same export imported where the name differs.
+    await owner.query('UPDATE location SET name = $2 WHERE id = $1', [r.scope.locationId, 'Elders']);
+    const { proposed, job } = await dryRun(r, csv([`Bookings number ${name}`], ['4321']), null);
+    expect(proposed.template).toMatchObject({ match: 'exact' });
+    const entry = (proposed.mapping?.entries ?? []).find((e) => e.sourceColumn === `Bookings number ${name}`);
     expect(entry?.targetField).toBeNull();
     const rows = await owner.query('SELECT normalised_json FROM import_record WHERE import_job_id = $1', [job.id]);
     expect(JSON.stringify(rows.rows)).not.toContain('4321');

@@ -19,7 +19,7 @@ import { withTenantContext } from '../database/tenant-context.ts';
 import type { ObjectStore } from '../files/object-store.ts';
 import type { AiUsage, ImportAiProvider } from './ai.ts';
 import { estimateCostMicros } from './anthropic.ts';
-import { dictionaryChoices, isBookingsColumn, recognisedSource } from './dictionary.ts';
+import { dictionaryChoices, isBookingsColumn, ownBookingsOnly, recognisedSource } from './dictionary.ts';
 import { ImportFileError, NeedsExtractionError } from './errors.ts';
 import { importAiSwitchOn } from './ai-switch.ts';
 import { type ColumnChoice, evaluateMapping, keepGuestFile, validateProposal } from './mapping.ts';
@@ -213,11 +213,15 @@ export async function analyzeImport(
     proposal = withDictionary(proposal, dictionaryChoices(document.header, { locationName: job.location_name }));
     source ??= recognisedSource(document.header);
   }
+  // DR-194 (Codex review, point 4): a bookings column of another location is never this location's, also when
+  // the AI chose it for a file the header pass did not recognise.
+  if (proposal) proposal = ownBookingsOnly(proposal, job.location_name);
 
   const options = { country: job.country, version: job.mapping_version + 1 };
   if (matched) {
     // Known columns follow the approved template; new columns keep the AI's proposal or wait for the person.
-    const merged = mergeChoices(document.header, matched, proposal);
+    // DR-194 (Codex review, point 4): the organisation's template may come from another location.
+    const merged = ownBookingsOnly(mergeChoices(document.header, matched, proposal), job.location_name);
     if (matched.match === 'exact') outcome = 'template';
     const evaluated = evaluateMapping(document, schema, merged.choices, merged.valueMappings, 'ai', options);
     const fromAi = new Set(proposal?.choices.flatMap((c) => (c.targetField ? [c.sourceColumn] : [])) ?? []);
