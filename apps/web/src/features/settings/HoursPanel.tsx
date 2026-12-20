@@ -9,7 +9,7 @@ import type {
 } from '@guestit/contracts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { TFunction } from 'i18next';
-import { useId, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 import { useCurrent } from '../../app/LocationContext';
@@ -452,6 +452,8 @@ function ClosedTimesField({
   const shown = value.join(', ');
   const [text, setText] = useState(shown);
   const [seen, setSeen] = useState(shown);
+  /** Counts the edits, so a late refusal can tell whether the user typed on since (ZC item 14, Codex). */
+  const edits = useRef(0);
   if (seen !== shown) {
     setSeen(shown);
     setText(shown);
@@ -467,7 +469,10 @@ function ClosedTimesField({
         value={text}
         disabled={disabled}
         aria-describedby={`${id}-hint`}
-        onChange={(e) => setText(e.target.value)}
+        onChange={(e) => {
+          edits.current += 1;
+          setText(e.target.value);
+        }}
         onKeyDown={(e) => {
           if (e.key === 'Enter') e.currentTarget.blur();
         }}
@@ -485,10 +490,11 @@ function ClosedTimesField({
           }
           // ZC item 14 (Codex): a refused save must not look saved; show the stored times again,
           // unless the user has typed on since (a late refusal never erases newer input).
+          // An edit counter, not the text: typing the same text again is still a newer edit.
           const stored = shown;
-          const submitted = text;
+          const revision = edits.current;
           void onCommit(next).then((saved) => {
-            if (!saved) setText((current) => (current === submitted ? stored : current));
+            if (!saved && edits.current === revision) setText(stored);
           });
         }}
       />

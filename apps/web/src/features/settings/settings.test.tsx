@@ -751,6 +751,31 @@ describe('opening hours, closing days and bookability (FEAT-024 P8)', () => {
     expect(api.count(`POST ${BASE}/services`)).toBe(0);
   });
 
+  it('a late refusal keeps closed times retyped to the refused text (ZC item 14, Codex)', async () => {
+    let refuse = () => {};
+    const api = setup({
+      [`GET ${BASE}/services`]: () => ok({ items: week }),
+      [`PUT ${BASE}/services/${sid(1)}`]: () =>
+        new Promise((resolve) => {
+          refuse = () => resolve(error(422, 'VALIDATION_FAILED'));
+        }),
+    });
+    renderApp(`/l/${LOC_A}/settings/hours`);
+    fireEvent.click(await screen.findByRole('button', { name: 'Diner · 17:00–22:00' }));
+    const dialog = await screen.findByRole('dialog');
+    const closed = within(dialog).getByLabelText('Online gesloten aankomsttijden');
+    fireEvent.change(closed, { target: { value: '19:00' } });
+    fireEvent.blur(closed);
+    await waitFor(() => expect(api.count(`PUT ${BASE}/services/${sid(1)}`)).toBe(1));
+    // Edited since, back to the same text: still a newer edit, which the refusal must not erase.
+    fireEvent.change(closed, { target: { value: '20:00' } });
+    fireEvent.change(closed, { target: { value: '19:00' } });
+    refuse();
+    expect(await within(dialog).findByRole('alert')).toBeInTheDocument();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(closed).toHaveValue('19:00');
+  });
+
   it('a closing day can close part of the day, with a notice for guests and a preview', async () => {
     let current = exc(1);
     const api = setup({
