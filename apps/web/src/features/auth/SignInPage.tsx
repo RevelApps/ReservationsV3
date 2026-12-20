@@ -283,10 +283,18 @@ function PasswordStep({
           </div>
         </form>
         <p className="login-safety">{t('auth.code.safety')}</p>
+        {/* Codex f8bba602: no PIN switch while the password answer is on its way; on a shared device a late answer
+            would otherwise replace the session of the employee who switched in. */}
         {trustedDevice.get() ? (
-          <Link className="auth-link login-pin" to="/pin">
-            {t('auth.signIn.pinSwitch')}
-          </Link>
+          busy ? (
+            <span className="auth-link login-pin" aria-disabled="true">
+              {t('auth.signIn.pinSwitch')}
+            </span>
+          ) : (
+            <Link className="auth-link login-pin" to="/pin">
+              {t('auth.signIn.pinSwitch')}
+            </Link>
+          )
         ) : null}
       </section>
     </AuthLayout>

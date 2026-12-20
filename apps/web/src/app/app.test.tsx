@@ -245,6 +245,29 @@ describe('the shared sign-in GuestitLogin (OS-003)', () => {
     await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('This code is incorrect'));
   });
 
+  it('no PIN switch while a password sign-in is on its way (Codex f8bba602)', async () => {
+    // On a shared device a late password answer must never land after another employee switched in with a PIN.
+    localStorage.setItem('guestit.trustedDeviceId', '0192f0a0-0000-7000-8000-0000000000f1');
+    let release: (() => void) | undefined;
+    fakeApi({
+      'GET /me': () => error(401, 'UNAUTHENTICATED'),
+      'POST /auth/login': () =>
+        new Promise((resolve) => {
+          release = () => resolve(error(401, 'INVALID_CREDENTIALS'));
+        }),
+    });
+    renderApp('/login');
+    fireEvent.click(await screen.findByRole('button', { name: /^Inloggen/ }));
+    fireEvent.change(screen.getByLabelText('E-mailadres'), { target: { value: 'a@test.invalid' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Inloggen met wachtwoord' }));
+    fireEvent.change(screen.getByLabelText('Wachtwoord', { exact: true }), { target: { value: 'geheim wachtwoord' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Inloggen' }));
+    await waitFor(() => expect(screen.queryByRole('link', { name: 'Wisselen met pincode' })).not.toBeInTheDocument());
+    expect(screen.getByText('Wisselen met pincode')).toHaveAttribute('aria-disabled', 'true');
+    release!();
+    expect(await screen.findByRole('link', { name: 'Wisselen met pincode' })).toHaveAttribute('href', '/pin');
+  });
+
   it('a trusted shared device keeps its PIN shortcut on the password step (Codex 505bde0)', async () => {
     localStorage.setItem('guestit.trustedDeviceId', '0192f0a0-0000-7000-8000-0000000000f1');
     fakeApi({ 'GET /me': () => error(401, 'UNAUTHENTICATED') });
