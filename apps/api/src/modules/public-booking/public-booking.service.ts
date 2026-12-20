@@ -266,35 +266,52 @@ export class PublicBookingService extends ScopedRepository implements OnModuleIn
     date: string | null,
   ): Promise<void> {
     if (!typeId) return;
-    await this.inScope(scope, (trx) =>
-      refuseStaffType(trx, scope.locationId, typeId, { packageType: this.packageType(trx, scope, code, date) }),
+    const lookup = this.codeLookup(scope, code, date);
+    await lookup.settled(
+      this.inScope(scope, (trx) =>
+        refuseStaffType(trx, scope.locationId, typeId, { packageType: lookup.packageType(trx) }),
+      ),
     );
   }
 
-  /** The type the package behind the guest's code books with (null: no usable package; counted as a miss). */
-  private packageType(
-    trx: Transaction<DB>,
-    scope: PublicScope,
-    code: GuestCode | undefined,
-    date: string | null,
-  ): (() => Promise<string | null>) | undefined {
-    if (!code) return undefined;
-    return async () => {
-      const type = await this.giftCards.packageTypeOf(trx, scope, code.code, date);
-      if (type === null) await code.miss();
-      return type;
+  /**
+   * The type the package behind the guest's code books with (null: no usable package; counted as a miss). The miss
+   * is written only after the request's transaction has ended (Codex review 20-12): written through the pool while
+   * that transaction holds a connection, concurrent requests with unusable codes could take every connection and
+   * each wait for one more.
+   */
+  private codeLookup(scope: PublicScope, code: GuestCode | undefined, date: string | null) {
+    let missed = false;
+    return {
+      packageType: (trx: Transaction<DB>): (() => Promise<string | null>) | undefined =>
+        code
+          ? async () => {
+              const type = await this.giftCards.packageTypeOf(trx, scope, code.code, date);
+              if (type === null) missed = true;
+              return type;
+            }
+          : undefined,
+      /** The transaction's outcome, once it has ended and a miss it found is counted (also when it refused). */
+      settled: async <T>(work: Promise<T>): Promise<T> => {
+        try {
+          return await work;
+        } finally {
+          if (missed && code) await code.miss();
+        }
+      },
     };
   }
 
   /** A hold for a party that books a table; large-party requests book without one (RES-014). */
   async hold(scope: PublicScope, body: PublicHoldRequest, code?: GuestCode): Promise<PublicHold> {
-    const settings = await this.inScope(scope, async (trx) => {
-      if (await bookingClosed(trx, scope.organisationId)) throw publicBookingClosed();
-      await refuseStaffType(trx, scope.locationId, body.reservationTypeId, {
-        packageType: this.packageType(trx, scope, code, body.date),
-      });
-      return loadReservationSettings(trx, scope.locationId);
-    });
+    const lookup = this.codeLookup(scope, code, body.date);
+    const settings = await lookup.settled(
+      this.inScope(scope, async (trx) => {
+        if (await bookingClosed(trx, scope.organisationId)) throw publicBookingClosed();
+        await refuseStaffType(trx, scope.locationId, body.reservationTypeId, { packageType: lookup.packageType(trx) });
+        return loadReservationSettings(trx, scope.locationId);
+      }),
+    );
     if (body.partySize > settings.onlineMaxParty) {
       throw ApiError.validation([
         { field: 'partySize', code: settings.groupRequestsEnabled ? 'request-only' : 'maxpax' },

@@ -373,6 +373,52 @@ describe('booking a package through the widget (acceptance 4, 5)', () => {
   });
 });
 
+describe('a staff-only type and the guest’s code (Codex review 20-12)', () => {
+  let staffType: string;
+  /** A code in the right form that matches no card. */
+  const unusable = 'ABCD-EFGH-JKLM-NPQ4';
+  const get = (target: INestApplication, path: string, ip: string, code?: string) => {
+    const req = request(target.getHttpServer()).get(`/public/book/pub-${KEY}${path}`).set('X-Forwarded-For', ip);
+    return code ? req.set('X-Gift-Card-Code', code) : req;
+  };
+
+  beforeAll(async () => {
+    const created = await staff('post', '/reservation-types', {
+      name: 'Besloten diner',
+      colour: '#553377',
+      active: true,
+      visibility: 'staff',
+    });
+    expect(created.status, JSON.stringify(created.body)).toBe(201);
+    staffType = created.body.id as string;
+  });
+
+  it('concurrent unusable codes never wait for a second connection while a transaction holds one', async () => {
+    // A small pool, so the concurrent requests take every connection: a miss written through the pool while the
+    // request's own transaction is open waits for one that never comes (5 s connect timeout, then a 500).
+    const small = await startTestApp({ url: tdb.appUrl, memberships: false, clock, maxConnections: 2 });
+    try {
+      const ips = Array.from({ length: 10 }, (_, i) => `198.18.20.${i + 1}`);
+      const answers = await Promise.all(
+        ips.map((ip) => get(small, `/availability?date=2026-10-27&pax=2&type=${staffType}`, ip, unusable)),
+      );
+      expect(
+        answers.map((a) => a.status),
+        JSON.stringify(answers.map((a) => a.body)),
+      ).toEqual(ips.map(() => 422));
+      for (const a of answers) expect(err(a).details).toEqual([{ field: 'reservationTypeId', code: 'unknown' }]);
+      // Every unusable code is still counted, once, against its own IP.
+      const misses = await owner.query(
+        `SELECT ip, count(*)::int AS n FROM public_request WHERE kind = 'gift_card_miss' AND ip = ANY($1) GROUP BY ip`,
+        [ips],
+      );
+      expect(misses.rows.map((row) => [row.ip, row.n]).sort()).toEqual(ips.map((ip) => [ip, 1]).sort());
+    } finally {
+      await small.close();
+    }
+  }, 60_000);
+});
+
 describe('a shared package books with the location’s own type only while HQ allows it (DR-174 h)', () => {
   const hq = (suffix = '') => `/orgs/${r.scope.organisationId}/gift-card-products${suffix}`;
   const link = (productId: string) => r.path(`/gift-card-products/${productId}/reservation-type`);
