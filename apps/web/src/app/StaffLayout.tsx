@@ -119,7 +119,15 @@ export function StaffLayout() {
         : fullMenu,
     [fullMenu, phone],
   );
-  const phoneAreas = [`${base}/today`, `${base}/reservations`, `${base}/messages`, `${base}/reports`];
+  // Codex 6bcbabab: on a phone a page is offered only when the permission-aware menu offers it (Today always), so a
+  // deep link without its right goes to Today instead of a screen that never loads.
+  const phoneAreas = [
+    `${base}/today`,
+    ...menu
+      .flatMap((item) => item.children ?? [item])
+      .filter((item) => PHONE_TABS.includes(item.id) && item.to)
+      .map((item) => item.to!),
+  ];
   const offeredOnPhone = phoneAreas.some((area) => pathname === area || pathname.startsWith(`${area}/`));
 
   // The panel choice and favourites per user and organisation (a local fallback until a central preference

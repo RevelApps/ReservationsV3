@@ -166,6 +166,17 @@ describe('guestit. one navigation in the reservation workspace', () => {
     }
   });
 
+  it('on a phone a deep link to a page the user may not open goes to Today (Codex 6bcbabab)', async () => {
+    setup(['location.read', 'reservation.read']);
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query.includes('560px'),
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }));
+    const { router } = renderApp(`/l/${LOC_A}/messages`);
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/l/${LOC_A}/today`));
+  });
+
   it('selects only the exact HQ page on a deep link, under Inzichten', async () => {
     fakeApi({
       'GET /me': () => ok(me({ permissions: ['location.read', 'reservation.read', 'report.read'] })),
