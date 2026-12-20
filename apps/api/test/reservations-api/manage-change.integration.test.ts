@@ -50,12 +50,12 @@ function client(ip = freshIp()) {
   };
 }
 
-async function book(fields: { date: string; time: string; partySize: number; email: string }) {
-  const { email, ...when } = fields;
+async function book(fields: { date: string; time: string; partySize: number; email: string; phone?: string }) {
+  const { email, phone = '+31 6 1234 5678', ...when } = fields;
   const res = await client().post(`/public/book/${slug}/reservations`, {
     ...when,
     language: 'nl',
-    guest: { name: 'Wijzig Gast', email, phone: '+31 6 1234 5678' },
+    guest: { name: 'Wijzig Gast', email, phone },
   });
   expect(res.status, JSON.stringify(res.body)).toBe(201);
   return PublicReservationResult.parse(res.body).reservation;
@@ -87,7 +87,10 @@ async function settingsOf(at: Restaurant = r): Promise<LocationSettings> {
  * ZC item 3: the settings PUT with the full set as it stands; `changeHours` is
  * sent only when `changes` has it (left out = unchanged).
  */
-async function putSettings(changes: { changeHours?: number | null }, at: Restaurant = r): Promise<LocationSettings> {
+async function putSettings(
+  changes: { changeHours?: number | null; lateCancelOnline?: boolean },
+  at: Restaurant = r,
+): Promise<LocationSettings> {
   const res = await sendSettings(changes, at);
   expect(res.status, JSON.stringify(res.body)).toBe(200);
   return LocationSettings.parse(res.body);
@@ -459,6 +462,136 @@ describe('a staff move clears the kept cancellation deadline (ZC item 3)', () =>
       expect(await staffGet(booked.id)).toMatchObject({ bookingStatus: 'cancelled' });
     } finally {
       await putSettings({ changeHours: null });
+    }
+  });
+});
+
+// ZC items 1 and 3 together: one eligibility rule (cancelEligibility) decides free, late or closed from the
+// deadline kept at a late guest move, both on the manage page and under the lock at the cancellation.
+describe('a late guest move with late cancellation (ZC items 1 and 3)', () => {
+  /** The guest's late-cancellation counter at this location (0 when there is no row yet). */
+  const lateCount = async (reservationId: string) => {
+    const guestId = (await staffGet(reservationId)).guestId;
+    expect(guestId).not.toBeNull();
+    const res = await owner.query<{ n: number }>(
+      'SELECT late_cancellations AS n FROM guest_location_data WHERE guest_id = $1 AND location_id = $2',
+      [guestId, r.scope.locationId],
+    );
+    return res.rows[0]?.n ?? 0;
+  };
+  const cancel = (token: string, body: object = {}) => client().post(`/manage/${token}/cancel`, body);
+
+  it('late cancellation on: after a move past the free deadline the cancellation is late, not free', async () => {
+    const booked = await book({
+      date: '2026-10-12',
+      time: '20:00',
+      partySize: 2,
+      email: 'laat-verzet@test.nl',
+      phone: '+31 6 3000 0001',
+    });
+    const token = tokenOf(booked.manageUrl);
+    await putSettings({ changeHours: 1, lateCancelOnline: true });
+    try {
+      // 20:00 CEST = 18:00 UTC; 12 hours before: the free deadline (24 h) has passed, changing is open (1 h).
+      // (Dates stay within a week, so the staff session does not expire while idle.)
+      clock.advance(new Date('2026-10-12T06:00:00.000Z').getTime() - clock.now().getTime());
+      expect(await view(token)).toMatchObject({ canChange: true, lateCancel: true });
+      const moved = await change(token, { date: '2026-10-16', time: '20:00', partySize: 2 });
+      expect(moved.status, JSON.stringify(moved.body)).toBe(200);
+      // Counted from the new arrival the deadline would be 15 October, 18:00 UTC (free for days). It is kept.
+      expect(ManageView.parse(moved.body)).toMatchObject({
+        cancelUntil: '2026-10-11T18:00:00.000Z',
+        canCancel: true,
+        lateCancel: true,
+        canChange: true,
+      });
+      const counted = await lateCount(booked.id);
+
+      // Not confirmed as late: refused, nothing changes.
+      const unconfirmed = await cancel(token);
+      expect(unconfirmed.status, JSON.stringify(unconfirmed.body)).toBe(409);
+      expect(err(unconfirmed).code).toBe('LATE_CANCEL_NOT_CONFIRMED');
+      expect(await staffGet(booked.id)).toMatchObject({ bookingStatus: 'confirmed', cancelledLate: false });
+
+      const confirmed = await cancel(token, { acceptLate: true });
+      expect(confirmed.status, JSON.stringify(confirmed.body)).toBe(200);
+      expect(await staffGet(booked.id)).toMatchObject({ bookingStatus: 'cancelled', cancelledLate: true });
+      expect(await lateCount(booked.id)).toBe(counted + 1);
+    } finally {
+      await putSettings({ changeHours: null, lateCancelOnline: false });
+    }
+  });
+
+  it('late cancellation off: the same cancellation is refused (409 CANCEL_WINDOW_CLOSED), even with acceptLate', async () => {
+    const booked = await book({
+      date: '2026-10-13',
+      time: '20:00',
+      partySize: 2,
+      email: 'dicht-verzet@test.nl',
+      phone: '+31 6 3000 0002',
+    });
+    const token = tokenOf(booked.manageUrl);
+    await putSettings({ changeHours: 1, lateCancelOnline: false });
+    try {
+      clock.advance(new Date('2026-10-13T06:00:00.000Z').getTime() - clock.now().getTime());
+      const moved = await change(token, { date: '2026-10-17', time: '20:00', partySize: 2 });
+      expect(moved.status, JSON.stringify(moved.body)).toBe(200);
+      expect(ManageView.parse(moved.body)).toMatchObject({
+        cancelUntil: '2026-10-12T18:00:00.000Z',
+        canCancel: false,
+        lateCancel: false,
+      });
+      const counted = await lateCount(booked.id);
+      for (const body of [{}, { acceptLate: true }]) {
+        const res = await cancel(token, body);
+        expect(res.status, JSON.stringify(res.body)).toBe(409);
+        expect(err(res).code).toBe('CANCEL_WINDOW_CLOSED');
+      }
+      expect(await staffGet(booked.id)).toMatchObject({ bookingStatus: 'confirmed', cancelledLate: false });
+      expect(await lateCount(booked.id)).toBe(counted);
+    } finally {
+      await putSettings({ changeHours: null });
+    }
+  });
+
+  it('after a staff move the normal rule applies again: free, not late, the counter unchanged', async () => {
+    const booked = await book({
+      date: '2026-10-14',
+      time: '20:00',
+      partySize: 2,
+      email: 'akkoord-laat@test.nl',
+      phone: '+31 6 3000 0003',
+    });
+    const token = tokenOf(booked.manageUrl);
+    await putSettings({ changeHours: 1, lateCancelOnline: true });
+    try {
+      clock.advance(new Date('2026-10-14T06:00:00.000Z').getTime() - clock.now().getTime());
+      const moved = await change(token, { date: '2026-10-18', time: '20:00', partySize: 2 });
+      expect(moved.status, JSON.stringify(moved.body)).toBe(200);
+      expect(ManageView.parse(moved.body)).toMatchObject({ cancelUntil: '2026-10-13T18:00:00.000Z', lateCancel: true });
+
+      // Staff move it by agreement with the guest; the kept deadline goes.
+      const current = await staffGet(booked.id);
+      const staff = await r.admin.send(
+        'patch',
+        r.path(`/reservations/${booked.id}`),
+        { version: current.version, patch: { date: '2026-10-21', time: '18:30' } },
+        { headers: idempotency() },
+      );
+      expect(staff.status, JSON.stringify(staff.body)).toBe(200);
+      // 18:30 CEST = 16:30 UTC on 21 October; free cancellation until 24 hours before.
+      expect(await view(token)).toMatchObject({
+        cancelUntil: '2026-10-20T16:30:00.000Z',
+        canCancel: true,
+        lateCancel: false,
+      });
+      const counted = await lateCount(booked.id);
+      const res = await cancel(token);
+      expect(res.status, JSON.stringify(res.body)).toBe(200);
+      expect(await staffGet(booked.id)).toMatchObject({ bookingStatus: 'cancelled', cancelledLate: false });
+      expect(await lateCount(booked.id)).toBe(counted);
+    } finally {
+      await putSettings({ changeHours: null, lateCancelOnline: false });
     }
   });
 });
