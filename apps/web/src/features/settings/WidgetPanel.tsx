@@ -1002,7 +1002,7 @@ function PackagesCard({ design, set, assets, language }: PaneProps & { assets: A
   const active = (types.data?.items ?? []).filter((type) => type.active);
   const packages = design.packages;
   const setItem = (typeId: string, patch: Partial<WidgetDesign['packages']['items'][string]>) => {
-    const current = packages.items[typeId] ?? { description: {}, priceCents: null, priceBasis: null, photo: null };
+    const current = packages.items[typeId] ?? { description: {}, priceCents: null, photo: null };
     set({ packages: { ...packages, items: { ...packages.items, [typeId]: { ...current, ...patch } } } });
   };
   return (

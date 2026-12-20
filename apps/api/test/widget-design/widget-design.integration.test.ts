@@ -208,6 +208,68 @@ describe('the widget design (FEAT-021)', () => {
     expect(theirs.everPublished).toBe(false);
   });
 
+  it('stores no price basis unless one is chosen, so the previous release still reads it (ZC item 9)', async () => {
+    const stored = async (status: 'draft' | 'published') => {
+      const { rows } = await owner.query<{ design: WidgetDesign }>(
+        'SELECT design FROM widget_design WHERE location_id = $1 AND status = $2',
+        [other.scope.locationId, status],
+      );
+      return rows[0]!.design;
+    };
+    // The starting design, published without a save: no basis anywhere in either row.
+    const first = await load(other);
+    const published = state(
+      await other.admin.send(
+        'post',
+        other.path('/widget-design/publish'),
+        { version: first.version },
+        { headers: idempotency() },
+      ),
+    );
+    expect(JSON.stringify(await stored('published'))).not.toContain('priceBasis');
+    expect(JSON.stringify(await stored('draft'))).not.toContain('priceBasis');
+
+    // Saved packages: one without the field, one with none chosen (null), one per reservation.
+    const [NONE, NULL, PER] = [
+      '0190a000-0000-7000-8000-0000000009a1',
+      '0190a000-0000-7000-8000-0000000009a2',
+      '0190a000-0000-7000-8000-0000000009a3',
+    ];
+    const item = { description: {}, priceCents: 2500, photo: null };
+    const saved = state(
+      await other.admin.send(
+        'put',
+        other.path('/widget-design/draft'),
+        {
+          version: published.version,
+          design: {
+            ...published.draft,
+            packages: {
+              ...published.draft.packages,
+              items: {
+                [NONE]: item,
+                [NULL]: { ...item, priceBasis: null },
+                [PER]: { ...item, priceBasis: 'per_reservation' },
+              },
+            },
+          },
+        },
+        { headers: idempotency() },
+      ),
+    );
+    const items = (await stored('draft')).packages.items;
+    expect(items[NONE]).toEqual(item);
+    expect(items[NULL]).toEqual(item);
+    expect(items[PER]).toEqual({ ...item, priceBasis: 'per_reservation' });
+    // Read back, a package without a basis has no key: the pages show the amount alone.
+    expect(saved.draft.packages.items[NULL]).toEqual(item);
+    expect((await load(other)).draft.packages.items).toEqual({
+      [NONE]: item,
+      [NULL]: item,
+      [PER]: { ...item, priceBasis: 'per_reservation' },
+    });
+  });
+
   it('reads a stored design with fields of a later release, at any depth, back intact (ZC tolerant read)', async () => {
     const before = await load();
     const shown = await page();

@@ -61,10 +61,13 @@ export const WidgetPackage = z.strictObject({
   priceCents: z.int().min(0).max(10_000_000).nullable(),
   /**
    * ZC item 9: what the price is for — per person ("€ 65,00 p.p.") or per
-   * reservation. Null shows the amount alone, as before. Informational only:
-   * nothing is charged.
+   * reservation. Absent (or null) shows the amount alone, as before.
+   * Informational only: nothing is charged. Optional and without a default: a
+   * package without a basis is stored without the key (see
+   * storableWidgetDesign), so the release before item 9, whose strict schema
+   * refuses unknown keys, still reads it.
    */
-  priceBasis: RewardBasis.nullable().default(null),
+  priceBasis: RewardBasis.nullable().optional(),
   /** Part (b): the package photo. */
   photo: AssetRef.default(null),
 });
@@ -166,6 +169,21 @@ export const WidgetDesign = z.strictObject({
 });
 export type WidgetDesign = z.infer<typeof WidgetDesign>;
 export type WidgetEmailDesign = WidgetDesign['email'];
+
+/**
+ * ZC item 9: the design as it is stored — a package without a price basis
+ * (absent or null) is stored without the key, so a design keeps readable by
+ * the previous release during a rolling deploy or a rollback.
+ */
+export function storableWidgetDesign(design: WidgetDesign): WidgetDesign {
+  const items = Object.fromEntries(
+    Object.entries(design.packages.items).map(([id, { priceBasis, ...item }]) => [
+      id,
+      priceBasis ? { ...item, priceBasis } : item,
+    ]),
+  );
+  return { ...design, packages: { ...design.packages, items } };
+}
 
 /**
  * The reader for stored designs (ZC tolerant read). The rules are those of

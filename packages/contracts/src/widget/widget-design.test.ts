@@ -1,11 +1,15 @@
 import { describe, expect, it } from 'vitest';
+import { z } from 'zod';
+import { buildOpenApiDocument } from '../openapi/registry.ts';
 import {
   buttonTextColour,
   contrastRatio,
   defaultWidgetDesign,
   parseStoredWidgetDesign,
   SaveWidgetDraftRequest,
+  storableWidgetDesign,
   WidgetDesign,
+  WidgetPackage,
 } from './widget-design.ts';
 
 // FEAT-021: the design document, its starting value and the automatic button text (AC-5).
@@ -41,7 +45,8 @@ describe('the widget design', () => {
       packages: { ...design.packages, items: { [TYPE]: item } },
     });
     const old = WidgetDesign.parse(withItem({ description: {}, priceCents: 6500, photo: null }));
-    expect(old.packages.items[TYPE]?.priceBasis).toBeNull();
+    // An older package reads without a basis: the key stays absent (no default).
+    expect('priceBasis' in old.packages.items[TYPE]!).toBe(false);
     const perPerson = WidgetDesign.parse(withItem({ description: {}, priceCents: 6500, priceBasis: 'per_person' }));
     expect(perPerson.packages.items[TYPE]).toEqual({
       description: {},
@@ -51,6 +56,60 @@ describe('the widget design', () => {
     });
     const unknown = withItem({ description: {}, priceCents: 6500, priceBasis: 'per_table' });
     expect(WidgetDesign.safeParse(unknown).success).toBe(false);
+  });
+
+  it('a package without a basis is stored without the key, so a release without item 9 still reads it (ZC item 9)', () => {
+    const design = defaultWidgetDesign({ accent: '#7D7B57', headings: 'sans', corners: 12 });
+    // The starting design names no basis anywhere.
+    expect(JSON.stringify(storableWidgetDesign(design))).not.toContain('priceBasis');
+    const [NONE, NULL, PER_PERSON] = [
+      '0190a000-0000-7000-8000-000000000001',
+      '0190a000-0000-7000-8000-000000000002',
+      '0190a000-0000-7000-8000-000000000003',
+    ];
+    const parsed = WidgetDesign.parse({
+      ...design,
+      packages: {
+        ...design.packages,
+        items: {
+          [NONE]: { description: {}, priceCents: 6500 },
+          [NULL]: { description: {}, priceCents: 6500, priceBasis: null },
+          [PER_PERSON]: { description: {}, priceCents: 6500, priceBasis: 'per_person' },
+        },
+      },
+    });
+    const stored = JSON.parse(JSON.stringify(storableWidgetDesign(parsed))) as WidgetDesign;
+    expect(stored.packages.items[NONE]).toEqual({ description: {}, priceCents: 6500, photo: null });
+    expect(stored.packages.items[NULL]).toEqual({ description: {}, priceCents: 6500, photo: null });
+    expect(stored.packages.items[PER_PERSON]).toEqual({
+      description: {},
+      priceCents: 6500,
+      priceBasis: 'per_person',
+      photo: null,
+    });
+    // The previous release's strict reader reads the packages without a basis.
+    const { priceBasis: _p, ...previousPackage } = WidgetPackage.shape;
+    const previous = z.strictObject(previousPackage);
+    expect(previous.safeParse(stored.packages.items[NONE]).success).toBe(true);
+    expect(previous.safeParse(stored.packages.items[NULL]).success).toBe(true);
+    expect(previous.safeParse(parsed.packages.items[NULL]).success).toBe(false);
+  });
+
+  it('the API contract does not require a price basis (ZC item 9)', () => {
+    const found: string[][] = [];
+    const walk = (node: unknown) => {
+      if (Array.isArray(node)) return node.forEach(walk);
+      if (!node || typeof node !== 'object') return;
+      const schema = node as { properties?: Record<string, unknown>; required?: string[] };
+      if (schema.properties && 'priceBasis' in schema.properties) found.push(schema.required ?? []);
+      Object.values(node).forEach(walk);
+    };
+    walk(buildOpenApiDocument('test'));
+    expect(found.length).toBeGreaterThan(0);
+    for (const required of found) {
+      expect(required).toContain('priceCents');
+      expect(required).not.toContain('priceBasis');
+    }
   });
 
   describe('reading a stored design (ZC tolerant read)', () => {
