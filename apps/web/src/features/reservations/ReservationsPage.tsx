@@ -10,6 +10,7 @@ import { useCan } from '../../lib/session/permissions';
 import { useFoldedGroups } from '../../ui/GroupHeading';
 import { Icon } from '../../ui/Icon';
 import { SlideOver } from '../../ui/SlideOver';
+import { sampleDates, useStableWidth } from '../../ui/useStableWidth';
 import { ErrorState, LoadingState } from '../../ui/States';
 import { useToast } from '../../ui/Toast';
 import { useMedia } from '../../ui/useMedia';
@@ -384,6 +385,12 @@ export function ReservationsPage() {
   const loading = reservations.isPending || day.isPending || floor.isPending;
   const failed = reservations.error ?? day.error ?? floor.error;
   const label = formatBusinessDate(date, locale);
+  const periodTexts = sampleDates(today).flatMap((d) => [
+    relativeDay(t, d, today, locale),
+    periodLabel('week', d, locale),
+    periodLabel('month', d, locale),
+  ]);
+  const dateBox = useStableWidth<HTMLLabelElement>({ 'time, span[aria-live]': periodTexts });
   const closed = !loading && services.length === 0;
   const fallback = useMemo(() => {
     const noon = Date.parse(`${date}T12:00:00Z`);
@@ -483,7 +490,7 @@ export function ReservationsPage() {
               >
                 <Icon name="left" />
               </button>
-              <label className="datebox datepick">
+              <label className="datebox datepick" ref={dateBox}>
                 <Icon name="calendar" />
                 <span aria-live="polite">{periodLabel(period, date, locale)}</span>
                 <input
@@ -516,7 +523,7 @@ export function ReservationsPage() {
                 <Icon name="left" />
               </button>
               {/* FEAT-024 P2: a relative label (today, tomorrow, yesterday) that opens the browser's date picker. */}
-              <label className="datebox datepick" title={label}>
+              <label className="datebox datepick" title={label} ref={dateBox}>
                 <Icon name="calendar" />
                 <time dateTime={date} aria-live="polite">
                   {relativeDay(t, date, today, locale)}

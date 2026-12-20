@@ -257,10 +257,7 @@
     order: 5;
     flex: none;
   }
-  .dayhead-bar .ph-mid > .btn-secondary:disabled {
-    display: none;
-  }
-  .dayhead-bar .ph-mid:has(> .btn-secondary:not(:disabled)) .date-full {
+  .dayhead-bar .ph-mid .date-full {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -268,7 +265,7 @@
     clip: rect(0 0 0 0);
     white-space: nowrap;
   }
-  .dayhead-bar .ph-mid:has(> .btn-secondary:not(:disabled)) .date-short {
+  .dayhead-bar .ph-mid .date-short {
     display: inline;
   }
   .dayhead-bar .ph-tel {

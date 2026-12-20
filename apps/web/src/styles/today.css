@@ -15,6 +15,19 @@
 .todayhead h1 {
   margin: 0;
 }
+/* the greeting and its date line take the room that is left and wrap inside it: their length (the day's name)
+   never decides whether the date navigation stands beside them or below them */
+.todayhead > :first-child {
+  flex: 1 1 280px;
+  min-width: 0;
+}
+/* on a phone the date navigation stands first: the greeting's date line wraps to more or fewer lines per day,
+   and nothing above the arrows may change height */
+@media (max-width: 560px) {
+  .todaydate {
+    order: -1;
+  }
+}
 /* FEAT-014 item 5: the Reservation button stays to the right of the date, never below it. */
 .todaydate {
   display: flex;
@@ -33,6 +46,9 @@
 .todaydate .datebox {
   display: flex;
   align-items: center;
+  /* the date keeps the width of the widest date (useStableWidth): the arrows never move */
+  justify-content: center;
+  flex: none;
   gap: 8px;
   min-width: 0;
   min-height: 44px;

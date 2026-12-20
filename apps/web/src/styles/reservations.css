@@ -2501,9 +2501,6 @@ body:has(.toast) .planbody .mx-wrap {
   }
 }
 @container daybar (max-width: 1000px) {
-  .ph-mid > .btn-secondary:disabled {
-    display: none;
-  }
   /* The search folds to its magnifier and opens when used or filled. */
   .ph-right .srch.klein {
     position: relative;
@@ -3872,13 +3869,18 @@ body:has(.toast) .planbody .mx-wrap {
   border-color: transparent;
   background: transparent;
   font-weight: 700;
-  /* one width for a day, a week and a month: the controls after it never move */
-  width: 7rem;
+  /* one width for a day, a week and a month: the controls after it never move. The width itself is the widest
+     label in this language, reserved by useStableWidth (Alex 20-12: "nothing jumps"). */
+  flex: none;
   padding-inline: 4px;
   justify-content: center;
 }
 .dayhead-bar .datenav .datebox svg {
   display: none;
+}
+/* a day (time) and a week or month (span) in one weight, so the three share one measured width */
+.dayhead-bar .datenav .datebox time {
+  font-weight: inherit;
 }
 .dayhead-bar .todaybtn {
   flex: none;

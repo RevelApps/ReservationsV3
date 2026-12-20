@@ -1,0 +1,147 @@
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { expect, type Page, test } from '@playwright/test';
+import { chooseLanguage, signIn } from './support/actions';
+import { readEnvironment } from './support/environment';
+
+// Alex 20-12-2026: "Loop svp alles na op dit soort verspringingen en los ze op." Stepping through days, weeks
+// and months with ‹ › never moves a control: per page, language and width, every control of the bar keeps its
+// x, y and width (at most 1 px), and the date label is never clipped. Stepping starts on 28-12-2026, so the
+// steps cross into the next year (a year is then added to the short date).
+
+const env = readEnvironment();
+const LANGUAGES = ['Nederlands', 'English', 'Deutsch', 'Français'] as const;
+const WIDTHS = [
+  [1440, 900],
+  [1133, 744],
+  [390, 844],
+] as const;
+const START = '2026-12-28';
+const DAY_PAGES = ['reservations', 'today', 'floor', 'waitlist', 'hq'] as const;
+const NAV = '.dayhead-bar .datenav, .todaydate, .pb-date, .screenhead .datenav, .datenav';
+
+interface Box {
+  key: string;
+  x: number;
+  y: number;
+  w: number;
+}
+interface Snap {
+  label: string;
+  boxes: Box[];
+  clipped: boolean;
+}
+
+/** Every control of the bar that holds the date navigation, outside the date label itself. */
+async function snap(page: Page): Promise<Snap | null> {
+  return page.evaluate((navSelector) => {
+    const nav = [...document.querySelectorAll<HTMLElement>(navSelector)].find((n) => n.getClientRects().length > 0);
+    if (!nav) return null;
+    const bar = nav.closest<HTMLElement>('.planhead, .screenhead, .todayhead, .pb-head') ?? nav.parentElement!;
+    const label = nav.querySelector<HTMLElement>('.datebox');
+    const seen = new Map<string, number>();
+    const boxes = [...bar.querySelectorAll<HTMLElement>('button, a, select, input:not([type=date]), .datebox')]
+      .filter((el) => el.getClientRects().length > 0 && !(label && label !== el && label.contains(el)))
+      .map((el) => {
+        const r = el.getBoundingClientRect();
+        const base =
+          el === label
+            ? 'datebox'
+            : el.getAttribute('aria-label') || el.textContent?.trim().slice(0, 24) || el.className;
+        const n = (seen.get(base) ?? 0) + 1;
+        seen.set(base, n);
+        return {
+          key: `${base}#${n}`,
+          x: Math.round(r.x * 10) / 10,
+          y: Math.round(r.y * 10) / 10,
+          w: Math.round(r.width * 10) / 10,
+        };
+      });
+    const text = label?.querySelector<HTMLElement>('time, span[aria-live]') ?? label;
+    const clipped =
+      !!text &&
+      [text, ...text.querySelectorAll<HTMLElement>('*')].some(
+        (el) => el.getClientRects().length > 0 && el.scrollWidth > el.clientWidth + 1,
+      );
+    return { label: (label?.innerText ?? '').replace(/\s+/g, ' ').trim(), boxes, clipped };
+  }, NAV);
+}
+
+/** The next-button of the navigation, and a wait until the label has changed and the page is still. */
+async function step(page: Page, before: string) {
+  const nav = page.locator(NAV).filter({ visible: true }).first();
+  await nav.locator('button').last().click();
+  await expect.poll(async () => ((await snap(page))?.label ?? before) !== before, { timeout: 5000 }).toBe(true);
+  await page.waitForLoadState('networkidle').catch(() => {});
+  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+}
+
+function compare(where: string, first: Snap, now: Snap, out: string[]) {
+  if (now.clipped) out.push(`${where}: label clipped "${now.label}"`);
+  for (const b of now.boxes) {
+    const a = first.boxes.find((f) => f.key === b.key);
+    if (!a) continue;
+    const moved = Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y), Math.abs(a.w - b.w));
+    if (moved > 1) out.push(`${where}: ${b.key} moved ${moved.toFixed(1)} px ("${first.label}" → "${now.label}")`);
+  }
+}
+
+async function walk(page: Page, where: string, steps: number, out: string[]) {
+  const first = await snap(page);
+  if (!first) {
+    out.push(`${where}: no date navigation`);
+    return;
+  }
+  if (first.clipped) out.push(`${where}: label clipped "${first.label}"`);
+  let label = first.label;
+  for (let i = 0; i < steps; i++) {
+    await step(page, label);
+    const now = (await snap(page))!;
+    compare(where, first, now, out);
+    label = now.label;
+  }
+}
+
+for (const language of LANGUAGES) {
+  test(`nothing jumps when stepping through dates in ${language}`, async ({ page }) => {
+    test.setTimeout(900_000);
+    await signIn(page, env.people.admin);
+    const base = `/l/${env.locations.utrecht}`;
+    await page.goto(`${base}/reservations`);
+    await chooseLanguage(page, language);
+    const out: string[] = [];
+    try {
+      for (const [width, height] of WIDTHS) {
+        await page.setViewportSize({ width, height });
+        for (const screen of DAY_PAGES) {
+          await page.goto(`${base}/${screen}?date=${START}`);
+          await page.locator(NAV).filter({ visible: true }).first().waitFor();
+          await walk(page, `${language} ${width} ${screen} day`, 8, out);
+        }
+        if (width >= 900) {
+          // Day, week and month share one width (Alex 20-12: choosing Week moved the bar).
+          await page.goto(`${base}/reservations?date=${START}`);
+          await page.locator(NAV).filter({ visible: true }).first().waitFor();
+          const day = (await snap(page))!;
+          // the reserved width never makes the toolbar take two rows (OS-002 § 8.2: one row of 55 px at 1133)
+          const barHeight = async () => Math.round((await page.locator('.dayhead-bar').boundingBox())!.height);
+          if ((await barHeight()) > 60)
+            out.push(`${language} ${width} reservations: toolbar ${await barHeight()} px high`);
+          for (const period of ['week', 'month', 'day'] as const) {
+            await page.locator('.periodselect select').selectOption(period);
+            await page.waitForLoadState('networkidle').catch(() => {});
+            const now = (await snap(page))!;
+            compare(`${language} ${width} reservations day→${period}`, day, now, out);
+          }
+          await page.locator('.periodselect select').selectOption('month');
+          await walk(page, `${language} ${width} reservations month`, 13, out);
+          await page.locator('.periodselect select').selectOption('week');
+          await walk(page, `${language} ${width} reservations week`, 6, out);
+        }
+      }
+    } finally {
+      mkdirSync('test-results', { recursive: true });
+      writeFileSync(`test-results/no-jump-${language}.txt`, out.join('\n') + '\n');
+    }
+    expect(out, out.join('\n')).toEqual([]);
+  });
+}
