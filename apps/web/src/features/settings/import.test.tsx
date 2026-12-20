@@ -307,6 +307,36 @@ describe('data import (block B23; AIMIG-001..004)', () => {
     expect(await screen.findByText('Koppeling opgeslagen.')).toBeVisible();
   });
 
+  it('DR-194 (D1): a bookings column of another location can only be ignored, and says why', async () => {
+    const elders = {
+      name: 'Bookings number Elders',
+      inferredType: 'integer' as const,
+      samples: ['12'],
+      nullRatio: 0,
+      uniqueRatio: 1,
+      otherLocation: true,
+    };
+    const withOther = job({
+      schema: { ...schema, columns: [...schema.columns, elders] },
+      mapping: {
+        ...job().mapping!,
+        entries: [
+          ...job().mapping!.entries,
+          entry({ sourceColumn: elders.name, targetField: null, confidence: null, level: 'high', sampleValid: null }),
+        ],
+      },
+    });
+    setup({ [`GET ${BASE}/imports/${JOB}`]: () => ok(withOther) });
+    await open();
+    const detail = await openJob();
+    const select = within(detail).getByRole('combobox', { name: 'Veld voor kolom Bookings number Elders' });
+    expect(select).toHaveValue('');
+    expect(select).toBeDisabled();
+    expect(within(select).getAllByRole('option')).toHaveLength(1);
+    const row = within(detail).getAllByTestId('import-column')[3]!;
+    expect(within(row).getByText('Boekingen van een andere locatie: worden niet geïmporteerd.')).toBeVisible();
+  });
+
   it('a field taken by one column cannot be chosen for another; a change is marked', async () => {
     setup();
     await open();

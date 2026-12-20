@@ -4,6 +4,7 @@ import { Client } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { restaurant, type Restaurant } from '../capacity/capacity-setup';
 import { FakeClock, startTestApp } from '../support/test-app';
+import { idempotency } from '../support/authz';
 import { startTestDatabase, type TestDatabase } from '../support/test-database';
 import { ImportCommitService } from '../../src/modules/import/import-commit.service';
 import {
@@ -246,5 +247,43 @@ describe('"Bookings number <location>" only for the import\'s own location', () 
     expect(proposed.notes).toContainEqual({ code: 'bookings_location_ambiguous', count: 1 });
     const rows = await owner.query('SELECT normalised_json FROM import_record WHERE import_job_id = $1', [job.id]);
     expect(JSON.stringify(rows.rows)).not.toContain('4321');
+  });
+
+  // DR-194 (lead decision D1, 2026-12-20): a bookings column of another location can only be ignored.
+  it('a bookings column of another location is refused for every field, also by hand (422)', async () => {
+    const r = await restaurant(app, 'd1-block');
+    const name = await locationName(r);
+    const analysed = await requestAnalysis(
+      r,
+      await uploaded(
+        r,
+        'file.csv',
+        Buffer.from(csv([`Bookings number ${name}`, 'Bookings number Elders'], ['7', '4321']), 'utf8'),
+      ),
+    );
+    await runAnalysis({ ...deps(), ai: null }, r, analysed.id);
+    const proposed = await getJob(r, analysed.id);
+    expect(proposed.schema?.columns.find((c) => c.name === 'Bookings number Elders')?.otherLocation).toBe(true);
+    expect(proposed.schema?.columns.find((c) => c.name === `Bookings number ${name}`)?.otherLocation).toBeFalsy();
+    const entries = (target: string | null) =>
+      (proposed.mapping?.entries ?? []).map((e) => ({
+        sourceColumn: e.sourceColumn,
+        targetField: e.sourceColumn === 'Bookings number Elders' ? target : e.targetField,
+      }));
+    for (const target of ['guest.noteField', 'guest.tags', 'reservation.notes']) {
+      const res = await r.admin.send(
+        'post',
+        r.path(`/imports/${proposed.id}/map`),
+        { version: proposed.version, mappings: entries(target), valueMappings: proposed.mapping?.valueMappings ?? [] },
+        { headers: idempotency() },
+      );
+      expect([res.status, (res.body as { code?: string }).code], target).toEqual([422, 'IMPORT_OTHER_LOCATION_COLUMN']);
+    }
+    // Ignoring it is allowed.
+    const kept = await saveMapping(r, proposed, {
+      mappings: entries(null),
+      valueMappings: proposed.mapping?.valueMappings ?? [],
+    });
+    expect(kept.mapping?.entries.find((e) => e.sourceColumn === 'Bookings number Elders')?.targetField).toBeNull();
   });
 });

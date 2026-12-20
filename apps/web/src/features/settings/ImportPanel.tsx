@@ -70,6 +70,7 @@ const MAP_ERRORS = [
   'IMPORT_DUPLICATE_TARGET',
   'IMPORT_UNKNOWN_COLUMN',
   'IMPORT_VALUE_MAPPING',
+  'IMPORT_OTHER_LOCATION_COLUMN',
   'IMPORT_NOT_ANALYZED',
   'IMPORT_FILE_MISSING',
   'IMPORT_BUSY',
@@ -409,7 +410,12 @@ function MappingEditor({ job }: { job: ImportJob }) {
   const columns = job.schema?.columns ?? [];
   const saved = new Map<string, MappingEntry>((job.mapping?.entries ?? []).map((entry) => [entry.sourceColumn, entry]));
   const [draft, setDraft] = useState<Record<string, TargetField | null>>(() =>
-    Object.fromEntries(columns.map((column) => [column.name, saved.get(column.name)?.targetField ?? null])),
+    Object.fromEntries(
+      columns.map((column) => [
+        column.name,
+        column.otherLocation ? null : (saved.get(column.name)?.targetField ?? null),
+      ]),
+    ),
   );
   const chosen = Object.values(draft).filter((field): field is TargetField => field !== null);
   const missing = missingFields(chosen);
@@ -479,22 +485,38 @@ function MappingEditor({ job }: { job: ImportJob }) {
                     </div>
                   </td>
                   <td>
-                    <select
-                      className="selin"
-                      aria-label={t('settings.import.fieldFor', { column: column.name })}
-                      value={draft[column.name] ?? ''}
-                      onChange={(event) =>
-                        setDraft({ ...draft, [column.name]: (event.target.value || null) as TargetField | null })
-                      }
-                    >
-                      <option value="">{t('settings.import.skip')}</option>
-                      <optgroup label={t('settings.import.guestFields')}>
-                        {GUEST_FIELDS.map((field) => option(field, column.name))}
-                      </optgroup>
-                      <optgroup label={t('settings.import.reservationFields')}>
-                        {RESERVATION_FIELDS.map((field) => option(field, column.name))}
-                      </optgroup>
-                    </select>
+                    {/* DR-194 (D1): a bookings column of another location can only be ignored (the API refuses
+                        any field for it). */}
+                    {column.otherLocation ? (
+                      <>
+                        <select
+                          className="selin"
+                          aria-label={t('settings.import.fieldFor', { column: column.name })}
+                          value=""
+                          disabled
+                        >
+                          <option value="">{t('settings.import.skip')}</option>
+                        </select>
+                        <div className="t-sm ink3">{t('settings.import.otherLocation')}</div>
+                      </>
+                    ) : (
+                      <select
+                        className="selin"
+                        aria-label={t('settings.import.fieldFor', { column: column.name })}
+                        value={draft[column.name] ?? ''}
+                        onChange={(event) =>
+                          setDraft({ ...draft, [column.name]: (event.target.value || null) as TargetField | null })
+                        }
+                      >
+                        <option value="">{t('settings.import.skip')}</option>
+                        <optgroup label={t('settings.import.guestFields')}>
+                          {GUEST_FIELDS.map((field) => option(field, column.name))}
+                        </optgroup>
+                        <optgroup label={t('settings.import.reservationFields')}>
+                          {RESERVATION_FIELDS.map((field) => option(field, column.name))}
+                        </optgroup>
+                      </select>
+                    )}
                   </td>
                   <td className="num">
                     {entry?.confidence != null && !changed ? `${Math.round(entry.confidence * 100)}%` : '–'}

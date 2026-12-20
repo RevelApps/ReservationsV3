@@ -12330,6 +12330,7 @@ export interface components {
                     samples: string[];
                     nullRatio: number;
                     uniqueRatio: number;
+                    otherLocation?: boolean;
                 }[];
             } | null;
             mapping: {
@@ -34774,7 +34775,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description VALIDATION_FAILED (a field outside the allowlist), IMPORT_UNKNOWN_COLUMN, IMPORT_DUPLICATE_COLUMN, IMPORT_DUPLICATE_TARGET, IMPORT_VALUE_MAPPING */
+            /** @description VALIDATION_FAILED (a field outside the allowlist), IMPORT_UNKNOWN_COLUMN, IMPORT_DUPLICATE_COLUMN, IMPORT_DUPLICATE_TARGET, IMPORT_VALUE_MAPPING, IMPORT_OTHER_LOCATION_COLUMN (DR-194: a bookings column of another location) */
             422: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];

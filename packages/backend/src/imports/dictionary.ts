@@ -145,6 +145,21 @@ export const AMBIGUOUS_LOCATION_RATIONALE =
 const OWN_LOCATION_RATIONALE = "The bookings at this location (the column names the location's exact name).";
 
 /**
+ * DR-194 (lead decision D1, 2026-12-20): whether a bookings column is not the
+ * import's own location's: another location's, or the own name when another
+ * location of the organisation has that name too. Such a column can only be
+ * ignored; no field takes it, also not by hand.
+ */
+export function isOtherLocationColumn(
+  name: string,
+  location: { name: string | null; others: readonly string[] },
+): boolean {
+  if (!isBookingsColumn(name)) return false;
+  if (!isOwnBookingsColumn(name, location.name)) return true;
+  return location.others.some((other) => locationKey(other) === locationKey(location.name!));
+}
+
+/**
  * DR-194 (Codex review of e960dd01, point 4; Codex delta review of ff79e6be,
  * points 1 and 2): the bookings columns, recomputed for the import's own
  * location whatever proposed them (the header pass, the AI, or a template the

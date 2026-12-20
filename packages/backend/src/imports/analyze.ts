@@ -19,7 +19,13 @@ import { withTenantContext } from '../database/tenant-context.ts';
 import type { ObjectStore } from '../files/object-store.ts';
 import type { AiUsage, ImportAiProvider } from './ai.ts';
 import { estimateCostMicros } from './anthropic.ts';
-import { bookingsForLocation, dictionaryChoices, isBookingsColumn, recognisedSource } from './dictionary.ts';
+import {
+  bookingsForLocation,
+  dictionaryChoices,
+  isBookingsColumn,
+  isOtherLocationColumn,
+  recognisedSource,
+} from './dictionary.ts';
 import { ImportFileError, NeedsExtractionError } from './errors.ts';
 import { importAiSwitchOn } from './ai-switch.ts';
 import { type ColumnChoice, evaluateMapping, keepGuestFile, validateProposal } from './mapping.ts';
@@ -159,6 +165,10 @@ export async function analyzeImport(
   ).map((row) => row.name);
   const location = { name: job.location_name, others: otherLocations };
   let ambiguousBookings = 0;
+  // DR-194 (D1): the bookings columns that are not this location's are marked; they can only be ignored.
+  schema.columns = schema.columns.map((column) =>
+    isOtherLocationColumn(column.name, location) ? { ...column, otherLocation: true } : column,
+  );
 
   // FEAT-027: a learned template of the organisation — the same columns need no AI call at all.
   const print = fingerprintOf(document.header);

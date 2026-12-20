@@ -465,6 +465,8 @@ export class ImportService extends ScopedRepository {
     });
     const schema = SourceSchema.parse(before.schema_json);
     const columns = schema.columns.map((column) => column.name);
+    // DR-194 (D1): a bookings column of another location can only be ignored, also by hand.
+    const otherLocation = new Set(schema.columns.flatMap((column) => (column.otherLocation ? [column.name] : [])));
 
     // The person's choices: known columns, each once; a target field at most once; value mappings that fit.
     const chosen = new Map<string, TargetField | null>();
@@ -475,6 +477,13 @@ export class ImportService extends ScopedRepository {
       }
       if (chosen.has(mapping.sourceColumn)) {
         throw invalid('IMPORT_DUPLICATE_COLUMN', 'mappings', 'Each column can be mapped once.');
+      }
+      if (mapping.targetField && otherLocation.has(mapping.sourceColumn)) {
+        throw invalid(
+          'IMPORT_OTHER_LOCATION_COLUMN',
+          'mappings',
+          'The bookings of another location can only be left out of this import.',
+        );
       }
       if (mapping.targetField) {
         // DR-189 (part 2): only a note-line field may take several columns.

@@ -327,6 +327,11 @@ export const SourceColumn = z.object({
   samples: z.array(z.string()),
   nullRatio: z.number().min(0).max(1),
   uniqueRatio: z.number().min(0).max(1),
+  /**
+   * DR-194 (D1): a "Bookings number <location>" column that is not this location's own (another location's,
+   * or one whose name another location shares). It can only be ignored: the API refuses any field for it.
+   */
+  otherLocation: z.boolean().optional(),
 });
 export type SourceColumn = z.infer<typeof SourceColumn>;
 
