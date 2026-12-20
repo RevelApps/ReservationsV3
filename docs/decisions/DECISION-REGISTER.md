@@ -577,6 +577,17 @@ accepted by the lead, 2026-12-20).**
 - *D2, a review yes with an unreadable date* is dated by the import with the
   cause `consent_date_unreadable`, as a marketing yes is. The unreadable date
   keeps its notice `ignored_value`, so it is also counted without a yes.
+- *The AI and the built-in aliases* (Codex review of `4f42c459`): an AI value
+  mapping never overrides a value the normaliser reads without the AI, a
+  canonical value or a built-in salutation or rating alias (`Mx` is `none`,
+  never `mr`); such a value is held for the person.
+
+**Post-go-live (LOW, Codex review of `4f42c459`).** With two locations of the
+same name and a *partial* template, the template merge recounts the bookings
+columns and the notice `bookings_location_ambiguous` can disappear (its count
+becomes 0). The count itself stays safely left out; only the warning is lost.
+To fix after go-live: carry the first pass's ambiguous count into the merged
+result.
 
 **Open point DR-188.** Referred to as the gate for the no-show flag and the
 bookings number, but no branch has a row or text for it. Its content is not
