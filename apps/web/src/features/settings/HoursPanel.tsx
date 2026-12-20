@@ -483,10 +483,12 @@ function ClosedTimesField({
             setText(shown);
             return;
           }
-          // ZC item 14 (Codex): a refused save must not look saved; show the stored times again.
+          // ZC item 14 (Codex): a refused save must not look saved; show the stored times again,
+          // unless the user has typed on since (a late refusal never erases newer input).
           const stored = shown;
+          const submitted = text;
           void onCommit(next).then((saved) => {
-            if (!saved) setText(stored);
+            if (!saved) setText((current) => (current === submitted ? stored : current));
           });
         }}
       />
@@ -517,8 +519,10 @@ function ServiceEditor({ service, readOnly, onClose }: { service: Service; readO
     send({ channels: { ...s.channels, [channel]: next } });
   const copy = useMutation({
     mutationFn: async (weekday: number) => {
-      // ZC item 14 (Codex): a change still being saved (a field left by clicking Copy) is copied too.
-      const from = (await auto.settled()) ?? s;
+      // ZC item 14 (Codex): a change still being saved (a field left by clicking Copy) is copied too;
+      // when that save is refused nothing is copied, and the refusal stays in the alert.
+      const from = await auto.settled();
+      if (!from) return null;
       return api.createService(scope, {
         weekday,
         name: from.name,
@@ -529,7 +533,8 @@ function ServiceEditor({ service, readOnly, onClose }: { service: Service; readO
         ...(from.onlineClosedTimes?.length ? { onlineClosedTimes: from.onlineClosedTimes } : {}),
       });
     },
-    onSuccess: async (_created, weekday) => {
+    onSuccess: async (created, weekday) => {
+      if (!created) return;
       await auto.refresh();
       toast.show(t('settings.hours2.copied', { name: s.name, day: t(`settings.days.long.${weekday}`).toLowerCase() }));
     },
