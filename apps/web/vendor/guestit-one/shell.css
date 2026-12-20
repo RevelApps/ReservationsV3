@@ -1,6 +1,6 @@
 /* guestit. one shell (react/GuestitShell.tsx, OS-002). Load after guestit-one.css. Colours only var(--g1-*) and
    var(--guestit-*): the chrome carries data-guestit-style="bediening" (the dark style), the work area keeps the app's.
-   Touch sizes (Alex' design 20-12-2026): main rows 50 px, sub rows 48 px with 4 px between, compact tiles 63 px,
+   Touch sizes (the product owner's design 20-12-2026): main rows 50 px, sub rows 48 px with 4 px between, compact tiles 63 px,
    every control at least 44 x 44. An app may set --g1s-work-background and --g1s-work-radius. */
 
 .g1s {
@@ -62,6 +62,39 @@
 .g1s-spacer {
   flex: 1;
   min-width: 8px;
+}
+/* 1.4.6: the middle slot. Exact middle while both sides fit in equal halves; otherwise the wider side keeps its
+   content width and the middle sits beside it with 16 px space; the middle scrolls sideways and never wraps. */
+.g1s-top[data-center] {
+  display: grid;
+  grid-template-columns: minmax(max-content, 1fr) minmax(0, auto) minmax(max-content, 1fr);
+  align-items: stretch;
+  column-gap: 16px;
+}
+.g1s-top-start,
+.g1s-top-end {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.g1s-top-end {
+  justify-content: flex-end;
+}
+.g1s-top-end > .g1s-help-divider:first-child {
+  display: none;
+}
+.g1s-center {
+  display: flex;
+  align-items: stretch;
+  min-width: 0;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  white-space: nowrap;
+}
+.g1s-center::-webkit-scrollbar {
+  display: none;
 }
 .g1s-spacer + .g1s-help-divider {
   display: none;
@@ -171,7 +204,7 @@ span.g1s-chooser {
   border-radius: 9px;
   background: var(--g1-primary);
   color: var(--g1-on-primary);
-  font-size: 11px;
+  font-size: 12px; /* TM-014: no text under 12 px (1.4.0) */
   font-weight: var(--guestit-weight-heading);
   line-height: 18px;
   text-align: center;
@@ -442,7 +475,10 @@ span.g1s-chooser {
   flex: none;
   max-width: 100%;
   white-space: normal;
-  overflow-wrap: anywhere;
+  /* 1.4.4: never "Plattegron-d". A word wraps only at a proper hyphenation point of the document's language;
+     a word that still does not fit needs a shorter shortLabel (the intended remedy). */
+  overflow-wrap: normal;
+  hyphens: auto;
   font-size: 12px;
 }
 .g1s-tile .g1s-count {
@@ -452,7 +488,7 @@ span.g1s-chooser {
   min-width: 18px;
   height: 18px;
   padding: 0 5px;
-  font-size: 11px;
+  font-size: 12px; /* TM-014: no text under 12 px (1.4.0) */
   line-height: 18px;
 }
 .g1s-tile.g1s-fav {
@@ -623,7 +659,7 @@ span.g1s-chooser {
 }
 .g1s[data-layout='phone'] .g1s-main {
   border-radius: 0;
-  padding-bottom: calc(64px + 24px + env(safe-area-inset-bottom, 0px));
+  padding-bottom: calc(64px + 24px + var(--g1s-safe-bottom, env(safe-area-inset-bottom, 0px)));
 }
 .g1s[data-layout='phone'] .g1s-drawer {
   top: var(--g1s-top);
@@ -633,16 +669,14 @@ span.g1s-chooser {
   border-radius: 0;
 }
 
-/* the phone's floating bottom bar (from Teams' TabBar, Alex 20-12-2026) */
+/* the phone's floating bottom bar (from Teams' TabBar, product owner 20-12-2026) */
 .g1s-tabbar {
   position: fixed;
   left: 50%;
-  bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  bottom: calc(12px + var(--g1s-safe-bottom, env(safe-area-inset-bottom, 0px)));
   transform: translateX(-50%);
   z-index: 30;
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: 1fr;
+  display: flex;
   gap: 2px;
   width: min(100% - 24px, 520px);
   height: 64px;
@@ -654,12 +688,13 @@ span.g1s-chooser {
 }
 .g1s-tab {
   position: relative;
+  flex: 1 1 0;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 2px;
-  min-width: 44px;
+  min-width: 0;
   min-height: 44px;
   border-radius: 26px;
   color: var(--g1-text-muted);
@@ -672,9 +707,78 @@ span.g1s-chooser {
   height: 22px;
 }
 .g1s-tab[aria-current='page'] {
+  /* 1.4.3: the light pill and the full text colour mark the current tab; the weight stays normal, so a label that
+     fits stays fitting when it becomes current (bold "Vandaag" was 2 px wider than its tab at 320 px). */
   background: var(--g1-hover);
   color: var(--g1-text);
+}
+.g1s-tab > span:not(.g1s-count) {
+  white-space: nowrap;
+  /* 1.4.2: a label never runs into its neighbour. A label wider than its tab ends in an ellipsis inside the tab
+     (the full word stays in the DOM, so the accessible name is unchanged); an app gives a shorter shortLabel. */
+  max-width: 100%;
+  padding-inline: 2px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* The main action in the middle (Teams' Inklokken, product owner 20-12-2026): always a filled pill, the same height as the
+   other tabs, never raised, a quarter wider so "Inklokken" fits at 12 px down to 320 px. With a live status
+   (clocked in) the word changes and a static dot replaces the icon, on --g1-success. When current: a 2 px ring
+   outside the pill and a bold label instead of the light pill of the other tabs. */
+.g1s-tab[data-emphasis='primary'] {
+  flex-grow: 1.25;
+  padding: 0 8px;
+  background: var(--g1-primary);
+  color: var(--g1-on-primary);
+  font-weight: normal;
+}
+.g1s-tab[data-emphasis='primary'][data-tone='live'] {
+  background: var(--g1-success);
+  color: var(--g1-on-status);
+}
+.g1s-tab[data-emphasis='primary'][aria-current='page'] {
+  background: var(--g1-primary);
+  outline: 2px solid var(--g1-text);
+  outline-offset: 2px;
   font-weight: var(--guestit-weight-heading);
+}
+.g1s-tab[data-emphasis='primary'][data-tone='live'][aria-current='page'] {
+  background: var(--g1-success);
+}
+.g1s-tab-dot {
+  width: 10px;
+  height: 10px;
+  margin: 6px 0;
+  border-radius: 50%;
+  background: currentColor;
+}
+.g1s-tab:focus-visible {
+  outline: 2px solid var(--g1-focus);
+  outline-offset: -2px;
+}
+/* (F) the live status in the panel as well (1.4.1): wide, a pill after the label; compact, the word and the dot
+   replace the short label and the icon, as in the phone bar. */
+.g1s-status {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--g1-success);
+  color: var(--g1-on-status);
+  font-size: 12px;
+  font-weight: var(--guestit-weight-heading);
+  white-space: nowrap;
+}
+.g1s-status .g1s-tab-dot {
+  width: 8px;
+  height: 8px;
+  margin: 0;
+}
+.g1s-tile[data-tone='live'] .g1s-tab-dot {
+  background: var(--g1-success);
+  margin: 0;
 }
 .g1s-tab .g1s-count {
   position: absolute;
@@ -683,7 +787,7 @@ span.g1s-chooser {
   min-width: 18px;
   height: 18px;
   padding: 0 5px;
-  font-size: 11px;
+  font-size: 12px; /* TM-014: no text under 12 px (1.4.0) */
   line-height: 18px;
 }
 

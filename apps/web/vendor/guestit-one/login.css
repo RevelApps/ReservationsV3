@@ -157,7 +157,7 @@
   grid-template-rows: 106px 84px 244px 54px 24px;
 }
 /* the next step slides in from the right, a step back from the left; the card keeps its size and the brand,
-   the languages and the photo stay where they are (Alex 19-12-2026) */
+   the languages and the photo stay where they are (product owner 19-12-2026) */
 .g1-login .auth-pane {
   overflow-x: clip;
 }

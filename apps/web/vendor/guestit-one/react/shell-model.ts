@@ -1,4 +1,4 @@
-// guestit. one shell: the menu contract every Guestit app registers with (OS-002, Alex 20-12-2026), and the pure rules the
+// guestit. one shell: the menu contract every Guestit app registers with (OS-002, product owner 20-12-2026), and the pure rules the
 // shell applies to it. No React, no router, no storage of its own: an app declares its menu once, the shell filters it
 // by the app's own permission and feature checks, finds the active route and keeps the user's favourites valid.
 // The server still enforces every right; hiding an entry is a convenience, never the protection.
@@ -32,6 +32,12 @@ export interface ShellNavItem {
   /** a number on the entry (unread messages, open tasks) with its spoken label */
   count?: number
   countLabel?: string
+  /** a live state of a phone tab (Teams: clocked in). Its word replaces the label in the bar, with a static dot
+   *  instead of the icon, never a timer; `name` is the tab's accessible name and starts with that word (WCAG 2.5.3).
+   *  Words, not keys: the app fills them in, like countLabel. */
+  status?: { label: string; name: string; tone: 'live' }
+  /** the one main action in the middle of the phone bar (Teams: Inklokken): a filled pill at every moment */
+  emphasis?: 'primary'
 }
 
 export interface ShellAccess {
