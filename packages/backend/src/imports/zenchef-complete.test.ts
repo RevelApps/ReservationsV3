@@ -464,4 +464,30 @@ describe('a bookings column of another location (Codex review of e960dd01, point
     expect(result.choices[0]).toMatchObject({ targetField: null, rationale: AMBIGUOUS_LOCATION_RATIONALE });
     expect(result.ambiguous).toBe(1);
   });
+
+  // Codex review of 851bf2b8, point 2: with a twin name no automatic proposal gives this location a count.
+  it('two locations with the same name: an automatic mapping of another column to the count is dropped too', () => {
+    const result = bookingsForLocation(
+      {
+        choices: [
+          { sourceColumn: 'Bookings number De Kas', targetField: null, confidence: null, rationale: null },
+          { sourceColumn: 'Total', targetField: 'guest.importedBookings', confidence: 0.9, rationale: null },
+        ],
+        valueMappings: [],
+      },
+      { name: 'De Kas', others: ['De Kas'] },
+    );
+    expect(result.choices.map((choice) => choice.targetField)).toEqual([null, null]);
+    expect(result.choices[1]!.rationale).toBe(AMBIGUOUS_LOCATION_RATIONALE);
+    expect(result.ambiguous).toBe(2);
+    const alone = bookingsForLocation(
+      {
+        choices: [{ sourceColumn: 'Total', targetField: 'guest.importedBookings', confidence: 0.9, rationale: null }],
+        valueMappings: [],
+      },
+      { name: 'De Kas', others: ['de kas'] },
+    );
+    expect(alone.choices[0]!.targetField).toBeNull();
+    expect(alone.ambiguous).toBe(1);
+  });
 });

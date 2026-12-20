@@ -168,6 +168,7 @@ export function bookingsForLocation(
     .map((choice) => choice.sourceColumn);
   const count = twin ? null : (own[0] ?? null);
   const dropped = new Set<string>();
+  let ambiguousOthers = 0;
   const choices = proposal.choices.map((choice): ColumnChoice => {
     const column = choice.sourceColumn;
     if (column === count) {
@@ -183,6 +184,12 @@ export function bookingsForLocation(
       const rationale = twin && own.includes(column) ? AMBIGUOUS_LOCATION_RATIONALE : OTHER_LOCATION_RATIONALE;
       return { sourceColumn: column, targetField: null, confidence: null, rationale };
     }
+    // Codex review of 851bf2b8, point 2: with a twin name no other column is this location's count either.
+    if (twin && choice.targetField === 'guest.importedBookings') {
+      dropped.add(column);
+      ambiguousOthers += 1;
+      return { sourceColumn: column, targetField: null, confidence: null, rationale: AMBIGUOUS_LOCATION_RATIONALE };
+    }
     if (count !== null && choice.targetField === 'guest.importedBookings') {
       dropped.add(column);
       return { sourceColumn: column, targetField: null, confidence: null, rationale: null };
@@ -192,7 +199,7 @@ export function bookingsForLocation(
   return {
     choices,
     valueMappings: proposal.valueMappings.filter((mapping) => !dropped.has(mapping.sourceColumn)),
-    ambiguous: twin ? own.length : 0,
+    ambiguous: twin ? own.length + ambiguousOthers : 0,
   };
 }
 
