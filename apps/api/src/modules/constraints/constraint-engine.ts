@@ -302,9 +302,9 @@ export interface ZoneVerdict {
  */
 export interface ZoneOptions {
   /**
-   * ZC item 6 (Codex): the zone is picked instead of the one named, so the
-   * fitting table must also meet the stored table requirement (block B19),
-   * such as a wheelchair-accessible table.
+   * ZC item 6 (Codex): for a time proposal and its acceptance, a party with
+   * a stored table requirement (block B19), such as a wheelchair-accessible
+   * table, needs a table in the zone that meets it and is free for the stay.
    */
   requiredAttributes?: boolean;
 }
@@ -334,11 +334,11 @@ export function validateZone(
     const members = seat.tableIds.map((id) => context.tables.get(id)!);
     const combination = seat.kind === 'combination' ? context.combinations.get(seat.seatId)! : null;
     if (combination?.archived || members.some((table) => table.archived)) return false;
-    if (
-      options.requiredAttributes &&
-      !members.every((table) => meetsRequirements(table.attributes, candidate.requiredAttributes))
-    ) {
-      return false;
+    if (options.requiredAttributes && candidate.requiredAttributes.length > 0) {
+      if (!members.every((table) => meetsRequirements(table.attributes, candidate.requiredAttributes))) return false;
+      // Codex: such a table counts only when it is free for the stay: not held by another booking, not blocked.
+      if (seat.tableIds.some((id) => context.taken.has(id))) return false;
+      if (isSeatBlocked(seat.seatId, context.from, context.to, world.combinations, world.blocks)) return false;
     }
     return !online || ((combination?.onlineBookable ?? true) && members.every((table) => table.onlineBookable));
   });
