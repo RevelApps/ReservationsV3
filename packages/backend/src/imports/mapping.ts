@@ -26,9 +26,12 @@ import type { SourceDocument } from './source.ts';
  * Deterministic validation (block B23; AI-MIGRATION-ARCHITECTURE § 4–5;
  * threats T17, T19). The AI answer is data: parsed against a strict schema,
  * every field against the allowlist, every column against the file. One
- * violation rejects the whole answer — nothing of it is used and the
- * mapping is manual. What passes is still only a proposal: each entry is
- * checked on the sample, and its level comes from those checks.
+ * violation in the column mappings rejects the whole answer — nothing of it
+ * is used and the mapping is manual. An invalid value mapping is the
+ * exception (register DR-178 i): it alone is dropped and counted, and its
+ * source value stays unmapped for the person. What passes is still only a
+ * proposal: each entry is checked on the sample, and its level comes from
+ * those checks.
  */
 
 export interface ColumnChoice {
@@ -39,7 +42,14 @@ export interface ColumnChoice {
 }
 
 export type ProposalResult =
-  | { ok: true; choices: ColumnChoice[]; valueMappings: ValueMapping[]; source: AiSourceRecognition | null }
+  | {
+      ok: true;
+      choices: ColumnChoice[];
+      valueMappings: ValueMapping[];
+      /** Value mappings dropped as invalid (DR-178 i); low-confidence ones are not counted. */
+      droppedValueMappings: number;
+      source: AiSourceRecognition | null;
+    }
   | { ok: false; rejection: ImportAiRejection };
 
 const ALLOWED = new Set<string>(TARGET_FIELD_KEYS);
@@ -80,12 +90,19 @@ export function validateProposal(
   for (const name of proposal.unmapped) {
     if (!byName.has(name)) return { ok: false, rejection: 'unknown_column' };
   }
+  // DR-178 (i): an invalid value mapping — a column that is not in the file or not mapped to a
+  // value-mapped field, or a value outside that field's allowed values — is dropped on its own and
+  // counted; its source value stays unmapped for the person. The rest of the answer stays.
   const valueMappings: ValueMapping[] = [];
+  let droppedValueMappings = 0;
   for (const mapping of proposal.valueMappings) {
     const column = byName.get(mapping.sourceColumn);
     const field = column === undefined ? undefined : choices.get(column)?.targetField;
     const allowed = field ? VALUE_TARGETS[field as keyof typeof VALUE_TARGETS] : undefined;
-    if (!allowed || !allowed.includes(mapping.targetValue)) return { ok: false, rejection: 'invalid_value_mapping' };
+    if (!allowed || !allowed.includes(mapping.targetValue)) {
+      droppedValueMappings += 1;
+      continue;
+    }
     if (mapping.confidence < IMPORT_THRESHOLDS.medium) continue;
     valueMappings.push({ sourceColumn: column!, sourceValue: mapping.sourceValue, targetValue: mapping.targetValue });
   }
@@ -98,6 +115,7 @@ export function validateProposal(
       (column) => choices.get(column) ?? { sourceColumn: column, targetField: null, confidence: null, rationale: null },
     ),
     valueMappings,
+    droppedValueMappings,
   };
 }
 

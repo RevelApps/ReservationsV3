@@ -485,15 +485,92 @@ describe('AI answers from fixtures: deterministic validation (acceptance 1, 2, 3
       sent,
       document.header,
     );
-    expect(ok.ok).toBe(true);
-    const bad = validateProposal(
-      answer([status], {
-        valueMappings: [{ sourceColumn: 'Status', sourceValue: 'x', targetValue: 'deleted', confidence: 0.9 }],
+    expect(ok).toMatchObject({
+      ok: true,
+      valueMappings: [{ sourceColumn: 'Status', sourceValue: 'Bevestigd', targetValue: 'confirmed' }],
+      droppedValueMappings: 0,
+    });
+  });
+
+  it('an invalid value mapping is dropped, not the answer: the value waits for the person, the rest stays', () => {
+    // Register DR-178 (i), Alex RS 2026-12-20: before, one bad value mapping rejected the whole answer.
+    const status = { sourceColumn: 'Status', targetField: 'reservation.status', confidence: 0.95 };
+    const result = validateProposal(
+      answer([...good, status], {
+        valueMappings: [
+          { sourceColumn: 'Status', sourceValue: 'Bevestigd', targetValue: 'confirmed', confidence: 0.95 },
+          { sourceColumn: 'Status', sourceValue: 'Geannuleerd', targetValue: 'deleted', confidence: 0.95 },
+        ],
       }),
       sent,
       document.header,
     );
-    expect(bad).toEqual({ ok: false, rejection: 'invalid_value_mapping' });
+    expect(result).toMatchObject({
+      ok: true,
+      valueMappings: [{ sourceColumn: 'Status', sourceValue: 'Bevestigd', targetValue: 'confirmed' }],
+      droppedValueMappings: 1,
+    });
+    if (!result.ok) return;
+    expect(result.choices.filter((c) => c.targetField).map((c) => c.targetField)).toEqual([
+      'reservation.date',
+      'reservation.time',
+      'reservation.partySize',
+      'reservation.status',
+    ]);
+    const mapping = evaluateMapping(document, schema, result.choices, result.valueMappings, 'ai', {
+      country: 'NL',
+      version: 1,
+    });
+    expect(mapping.valueMappings).toEqual([
+      { sourceColumn: 'Status', sourceValue: 'Bevestigd', targetValue: 'confirmed' },
+    ]);
+    expect(mapping.entries.find((e) => e.sourceColumn === 'Status')!.issues).toContain('unmapped_value');
+    expect(mapping.entries.find((e) => e.sourceColumn === 'Datum')).toMatchObject({ level: 'high', issues: [] });
+  });
+
+  it('a value mapping on a column that is not a value-mapped field, or not in the file, is dropped too', () => {
+    const result = validateProposal(
+      answer(good, {
+        valueMappings: [
+          // Datum is mapped, but to a field without value mappings.
+          { sourceColumn: 'Datum', sourceValue: '14-03-2026', targetValue: 'confirmed', confidence: 0.95 },
+          // Status is in the file but not mapped in this answer.
+          { sourceColumn: 'Status', sourceValue: 'Bevestigd', targetValue: 'confirmed', confidence: 0.95 },
+          // A column that is not in the file at all.
+          { sourceColumn: 'Invented', sourceValue: 'x', targetValue: 'confirmed', confidence: 0.95 },
+        ],
+      }),
+      sent,
+      document.header,
+    );
+    expect(result).toMatchObject({ ok: true, valueMappings: [], droppedValueMappings: 3 });
+  });
+
+  it('a dropped value mapping does not soften the hard rejections of the column mappings', () => {
+    const badValue = {
+      valueMappings: [{ sourceColumn: 'Status', sourceValue: 'x', targetValue: 'deleted', confidence: 0.9 }],
+    };
+    const status = { sourceColumn: 'Status', targetField: 'reservation.status', confidence: 0.9 };
+    const cases = [
+      answer([...good, status, { sourceColumn: 'Invented', targetField: 'guest.name', confidence: 0.9 }], badValue),
+      answer([...good, status, { sourceColumn: 'Naam', targetField: 'guest.isAdmin', confidence: 0.9 }], badValue),
+      answer([...good, status, { sourceColumn: 'Naam', targetField: 'reservation.date', confidence: 0.9 }], badValue),
+      answer([...good, status], { ...badValue, unmapped: ['Invented'] }),
+      answer([...good, status], { valueMappings: [{ sourceColumn: 'Status', sourceValue: 'x', targetValue: 7 }] }),
+    ];
+    const results = cases.map((raw) => validateProposal(raw, sent, document.header));
+    expect(results).toEqual([
+      { ok: false, rejection: 'unknown_column' },
+      { ok: false, rejection: 'unknown_field' },
+      { ok: false, rejection: 'duplicate_target' },
+      { ok: false, rejection: 'unknown_column' },
+      { ok: false, rejection: 'invalid_answer' },
+    ]);
+    // ...while the same answer without the column error is a proposal.
+    expect(validateProposal(answer([...good, status], badValue), sent, document.header)).toMatchObject({
+      ok: true,
+      droppedValueMappings: 1,
+    });
   });
 
   it('nonsense on the sample: phone numbers in the party size drop to LOW (acceptance 3)', () => {

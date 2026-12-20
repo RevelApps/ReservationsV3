@@ -293,6 +293,52 @@ describe('AI answers from fixtures (acceptance 1, 2)', () => {
     expect((await owner.query("SELECT to_regclass('public.reservation') AS t")).rows[0].t).toBe('reservation');
   });
 
+  it('an invalid value mapping is dropped on its own: the proposal stays, the value waits, only a count is logged', async () => {
+    // Register DR-178 (i), Alex RS 2026-12-20: before, one bad value mapping rejected the whole answer.
+    const logs: string[] = [];
+    const ai = fixtureAi({
+      mappings: [
+        { sourceColumn: 'Datum', targetField: 'reservation.date', confidence: 0.97 },
+        { sourceColumn: 'Personen', targetField: 'reservation.partySize', confidence: 0.95 },
+        { sourceColumn: 'Status', targetField: 'reservation.status', confidence: 0.95 },
+      ],
+      valueMappings: [
+        { sourceColumn: 'Status', sourceValue: 'Bevestigd', targetValue: 'confirmed', confidence: 0.95 },
+        { sourceColumn: 'Status', sourceValue: 'Geannuleerd', targetValue: 'archived_forever', confidence: 0.95 },
+      ],
+    });
+    const job = await analysed(deps(ai, logs), r, 'reservations-semicolon.csv');
+    expect(job.ai).toMatchObject({ outcome: 'proposed', rejection: null });
+    expect(job.mapping).toMatchObject({ version: 1, origin: 'ai' });
+    expect(job.mapping!.valueMappings).toEqual([
+      { sourceColumn: 'Status', sourceValue: 'Bevestigd', targetValue: 'confirmed' },
+    ]);
+    const entry = (n: string) => job.mapping!.entries.find((e) => e.sourceColumn === n)!;
+    expect(entry('Datum')).toMatchObject({ targetField: 'reservation.date', origin: 'ai' });
+    expect(entry('Personen')).toMatchObject({ targetField: 'reservation.partySize', origin: 'ai' });
+    expect(entry('Status')).toMatchObject({ targetField: 'reservation.status' });
+    expect(entry('Status').issues).toContain('unmapped_value');
+    const { rows } = await owner.query('SELECT count(*)::int AS n FROM import_mapping WHERE import_job_id = $1', [
+      job.id,
+    ]);
+    // Stored: one mapping row per column of version 1.
+    expect(rows[0].n).toBe(job.mapping!.entries.length);
+    expect((await audits(job.id)).at(-1)!.after_json).toMatchObject({ aiOutcome: 'proposed', aiRejection: null });
+    // Only the count is logged: no value, no target value, no column name.
+    const lines = logs
+      .join('')
+      .split('\n')
+      .filter(Boolean)
+      .map((line) => JSON.parse(line) as Record<string, unknown>);
+    const dropped = lines.filter((line) => 'droppedValueMappings' in line);
+    expect(dropped).toHaveLength(1);
+    expect(dropped[0]).toMatchObject({ importJobId: job.id, droppedValueMappings: 1 });
+    const text = logs.join('\n');
+    for (const value of ['Geannuleerd', 'archived_forever', 'Bevestigd', '"Status"', 'Status:']) {
+      expect(text).not.toContain(value);
+    }
+  });
+
   it('an empty answer and a failing provider leave a manual mapping', async () => {
     const empty = await analysed(deps(fixtureAi(null)), r, 'reservations-semicolon.csv');
     expect(empty.ai).toMatchObject({ outcome: 'rejected', rejection: 'invalid_answer' });

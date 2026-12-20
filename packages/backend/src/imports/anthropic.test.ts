@@ -237,15 +237,21 @@ describe('prompt injection (FEAT-027 part 8)', () => {
         ...answer,
         mappings: columns.map((c) => ({ sourceColumn: c, targetField: 'guest.name', confidence: 1, rationale: 'x' })),
       },
-      // a status value outside the allowed values
+    ];
+    for (const raw of obeyed) expect(validateProposal(raw, columns, columns).ok).toBe(false);
+    // A status value outside the allowed values is dropped on its own (register DR-178 i): nothing of it is used.
+    const value = validateProposal(
       {
         ...answer,
+        mappings: answer.mappings.map((m) => ({ ...m, rationale: 'x' })),
         valueMappings: [
           { sourceColumn: 'State', sourceValue: 'Confirmed', targetValue: 'paid_in_full', confidence: 1 },
         ],
       },
-    ];
-    for (const raw of obeyed) expect(validateProposal(raw, columns, columns).ok).toBe(false);
+      columns,
+      columns,
+    );
+    expect(value).toMatchObject({ ok: true, valueMappings: [], droppedValueMappings: 1 });
   });
 });
 
