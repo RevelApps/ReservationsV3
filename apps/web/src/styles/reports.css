@@ -27,6 +27,8 @@
   padding: 14px 16px;
 }
 .tile .tl {
+  overflow-wrap: anywhere;
+  hyphens: auto;
   font-size: 12px;
   text-transform: uppercase;
   letter-spacing: 0.07em;
