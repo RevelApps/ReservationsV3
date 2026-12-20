@@ -3,6 +3,7 @@ import { Locale } from '../common/locale.ts';
 import { Salutation } from '../common/salutation.ts';
 import { InvoiceDetails } from '../reservations/invoice-details.ts';
 import { CountryCode } from '../tenancy/location.ts';
+import { Allergen } from './allergens.ts';
 
 /**
  * Guests (block B08; GUEST-001..004, HQ-005; docs/database/DATA-MODEL.md
@@ -39,7 +40,7 @@ export type ConsentKind = z.infer<typeof ConsentKind>;
  * The kinds in the consent history (the data export): also `marketing_sms`, the withdrawal of marketing SMS
  * only that the SMS opt-out link records (FEAT-026; DR-176, product owner 2026-12-12). Staff record only the two above.
  */
-export const ConsentHistoryKind = z.enum(['marketing', 'sms', 'marketing_sms']);
+export const ConsentHistoryKind = z.enum(['marketing', 'sms', 'marketing_sms', 'review_email', 'review_sms']);
 export type ConsentHistoryKind = z.infer<typeof ConsentHistoryKind>;
 export const ConsentSource = z.enum(['staff', 'booking', 'import', 'guest']);
 /**
@@ -121,12 +122,45 @@ export const ConsentState = z.object({
 });
 export type ConsentState = z.infer<typeof ConsentState>;
 
+/**
+ * DR-194: consent to review requests, separate from marketing consent:
+ * `review_email` (a review request by e-mail; a withdrawal stops it) and
+ * `review_sms` (stored only). Recorded by an import; read-only on the profile.
+ */
+export const ReviewConsentKind = z.enum(['review_email', 'review_sms']);
+export type ReviewConsentKind = z.infer<typeof ReviewConsentKind>;
+export const ReviewConsentState = z.object({
+  kind: ReviewConsentKind,
+  granted: z.boolean(),
+  /** When the deciding event happened; null when no event exists (not recorded). */
+  since: Instant.nullable(),
+});
+export type ReviewConsentState = z.infer<typeof ReviewConsentState>;
+
+/**
+ * DR-194 (FEAT-029, DR-181): a guest's allergies — health data. Only in the
+ * guest detail (GET /guests/{guestId}, `guest.read`); never in a summary,
+ * list or search. `confirmedAt` null: from an import, not checked with the guest.
+ */
+export const GuestAllergy = z.object({
+  allergens: z.array(Allergen),
+  text: z.string().nullable(),
+  source: z.enum(['import', 'staff']),
+  confirmedAt: Instant.nullable(),
+});
+export type GuestAllergy = z.infer<typeof GuestAllergy>;
+
 export const GuestLocationData = z.object({
   locationId: z.uuid(),
   notes: z.string().nullable(),
   tags: z.array(z.string()),
   visits: z.int(),
   noShows: z.int(),
+  /** DR-194: the source system's own booking count here and its no-show flag, as imported; never ours. */
+  importedBookings: z.int().min(0).nullable().optional(),
+  importedNoShow: z.boolean().nullable().optional(),
+  /** DR-194: the system they came from (e.g. `zenchef`). */
+  importedSource: z.string().nullable().optional(),
 });
 export type GuestLocationData = z.infer<typeof GuestLocationData>;
 
@@ -170,6 +204,12 @@ export const Guest = GuestSummary.extend({
   /** Only the locations the caller reaches. */
   locations: z.array(GuestLocationData),
   lastActivityAt: Instant,
+  /** DR-194: customer since, from an imported guest export; optional for older servers. */
+  customerSince: Instant.nullable().optional(),
+  /** DR-194: review-request consent (read-only); optional for older servers. */
+  reviewConsent: z.array(ReviewConsentState).optional(),
+  /** DR-194: allergies of the guest and of profiles merged into it; detail only. */
+  allergies: z.array(GuestAllergy).optional(),
   version: z.int().min(1),
   createdAt: Instant,
   updatedAt: Instant,

@@ -212,7 +212,7 @@ export interface ConsentEvent {
    */
   import_job_id: string | null;
   /**
-   * marketing = marketing e-mail; sms = every SMS (STOP reply, staff); marketing_sms = marketing SMS only (the SMS opt-out link, DR-176).
+   * marketing = marketing e-mail; sms = every SMS (STOP reply, staff); marketing_sms = marketing SMS only (the SMS opt-out link, DR-176); review_email, review_sms = review requests (DR-194).
    */
   kind: string;
   occurred_at: Timestamp;
@@ -592,6 +592,10 @@ export interface Guest {
    */
   country: string | null;
   created_at: Generated<Timestamp>;
+  /**
+   * Customer since, from an imported guest export (DR-194); null: not known.
+   */
+  customer_since: Timestamp | null;
   email: string | null;
   /**
    * Normalised email (trimmed, lower case): the matching key; unique among live profiles (DR-26).
@@ -638,9 +642,33 @@ export interface Guest {
   version: Generated<number>;
 }
 
+export interface GuestAllergy {
+  allergens: Generated<string[]>;
+  confirmed_at: Timestamp | null;
+  confirmed_by: string | null;
+  created_at: Generated<Timestamp>;
+  guest_id: string;
+  import_job_id: string | null;
+  organisation_id: string;
+  source: string;
+  text: string | null;
+  updated_at: Generated<Timestamp>;
+  version: Generated<number>;
+}
+
 export interface GuestLocationData {
   created_at: Generated<Timestamp>;
   guest_id: string;
+  /**
+   * The source system's own booking count at this location, as given (DR-194); never part of visits.
+   */
+  imported_bookings: number | null;
+  imported_job_id: string | null;
+  /**
+   * The source system's flag that the guest ever did not turn up (DR-194); never part of no_shows.
+   */
+  imported_no_show: boolean | null;
+  imported_source: string | null;
   location_id: string;
   no_shows: Generated<number>;
   notes: string | null;
@@ -2358,6 +2386,7 @@ export interface DB {
   gift_card_shop: GiftCardShop;
   google_integration: GoogleIntegration;
   guest: Guest;
+  guest_allergy: GuestAllergy;
   guest_location_data: GuestLocationData;
   guest_merge: GuestMerge;
   guest_message: GuestMessage;

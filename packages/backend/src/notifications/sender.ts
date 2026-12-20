@@ -797,6 +797,10 @@ export class NotificationSender {
         'l.email as restaurant_email',
         's.review_request_enabled',
         's.review_link',
+        // DR-194: the guest withdrew consent to review requests (the latest review_email event is a no).
+        sql<boolean>`coalesce((SELECT NOT c.granted FROM consent_event c
+            WHERE c.organisation_id = r.organisation_id AND c.guest_id = r.guest_id AND c.kind = 'review_email'
+            ORDER BY c.occurred_at DESC, c.id DESC LIMIT 1), false)`.as('review_withdrawn'),
         't.name as type_name',
         // Block B32 (FEAT-007 P14): the frozen agreement, never the experience's internal name.
         sql<{
@@ -835,7 +839,9 @@ export class NotificationSender {
       review_request:
         r.booking_status === 'confirmed' &&
         r.visit_status === 'done' &&
-        Boolean(r.review_request_enabled && r.review_link),
+        Boolean(r.review_request_enabled && r.review_link) &&
+        // DR-194: a withdrawal is respected; no event at all changes nothing (the location's switch decides).
+        !r.review_withdrawn,
     };
     if (!current[template]) return { skip: 'stale' };
     return {
