@@ -208,7 +208,8 @@ export async function analyzeImport(
 
   // DR-192: the deterministic header pass, also without the AI. Known column names get their field;
   // an AI choice for another column with that field is dropped (one column per field).
-  if (!extracted && matched?.match !== 'exact') {
+  // DR-192: only for a file recognised as a known export by its columns; any other file keeps its proposal (or none).
+  if (!extracted && matched?.match !== 'exact' && recognisedSource(document.header)) {
     proposal = withDictionary(proposal, dictionaryChoices(document.header, { locationName: job.location_name }));
     source ??= recognisedSource(document.header);
   }

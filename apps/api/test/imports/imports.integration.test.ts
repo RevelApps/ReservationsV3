@@ -467,10 +467,12 @@ describe('a guest file stays a guest file (Zenchef guest export)', () => {
     const job = await analysed(deps(simulatedImportAi()), r, 'zenchef-guests.csv', bytes);
     const fields = Object.fromEntries(job.mapping!.entries.map((e) => [e.sourceColumn, e.targetField]));
     expect(Object.values(fields).filter((field) => field?.startsWith('reservation.'))).toEqual([]);
+    // DR-192: these columns have guest fields now (never a reservation field, never the name).
     expect(fields).toMatchObject({
-      'Registration date optin review mail': null,
-      'Created at': null,
-      'Has no show': null,
+      'Registration date optin review mail': 'guest.reviewEmailConsentAt',
+      'Created at': 'guest.customerSince',
+      'Has no show': 'guest.importedNoShow',
+      'Guest tags': 'guest.tags',
     });
     expect(job.mapping!.missing).toEqual([]);
     expect(job.categories?.found ?? []).not.toContain('reservations');
@@ -502,12 +504,12 @@ describe('a guest file stays a guest file (Zenchef guest export)', () => {
     expect(await runDryRun({ db: worker, store, now: () => clock.now() }, r, job.id)).toBe('validated');
     const preview = (await getJob(r, job.id)).preview!;
     expect(preview).toMatchObject({ records: 3, invalid: 0, guests: { new: 3 } });
-    expect(preview.notices).toHaveLength(4);
+    // DR-192: "Good customer" is the rating good now, no notice.
+    expect(preview.notices).toHaveLength(3);
     expect(preview.notices).toEqual(
       expect.arrayContaining([
         { field: 'guest.blocked', code: 'ignored_value', count: 1 },
         { field: 'guest.marketingConsent', code: 'ignored_value', count: 1 },
-        { field: 'guest.status', code: 'ignored_value', count: 1 },
         { field: 'guest.salutation', code: 'ignored_value', count: 1 },
       ]),
     );

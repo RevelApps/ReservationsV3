@@ -342,7 +342,7 @@ describe('a Zenchef guest export, completely (DR-192)', () => {
       expect(JSON.stringify(list.body), path).not.toMatch(/Ernstig|peanuts|gluten|allerg/i);
     }
     // Health data never reaches the audit trail.
-    const audit = await owner.query('SELECT before, after FROM audit_event WHERE organisation_id = $1', [
+    const audit = await owner.query('SELECT before_json, after_json FROM audit_event WHERE organisation_id = $1', [
       r.scope.organisationId,
     ]);
     expect(JSON.stringify(audit.rows)).not.toMatch(/Ernstig|peanuts|gluten/i);
@@ -426,8 +426,17 @@ describe('a Zenchef guest export, completely (DR-192)', () => {
     const requested = await requestDryRun(r, mapped);
     expect(await runDryRun(deps(), r, requested.id)).toBe('validated');
     const job = await getJob(r, requested.id);
-    // Without a valid email the row stays invalid, as before.
-    expect(job.preview?.invalid).toBe(1);
+    const { rows } = await owner.query<{ row_number: number; causes: string[]; plan_json: unknown }>(
+      'SELECT row_number, causes, plan_json FROM import_record WHERE import_job_id = $1 ORDER BY row_number',
+      [job.id],
+    );
+    const issuesOf = (plan: unknown) => (plan as { issues: { field: string; code: string }[] }).issues;
+    // Row 1 (valid email): the phone is left out with a notice; the row is imported (a new guest, a booking).
+    expect(issuesOf(rows[0]!.plan_json)).toEqual([{ field: 'guest.phone', code: 'ignored_value' }]);
+    expect(rows[0]!.causes).not.toContain('invalid');
+    // Row 2 (no email): unchanged, invalid for its phone.
+    expect(rows[1]!.causes).toContain('invalid');
+    expect(issuesOf(rows[1]!.plan_json)).toContainEqual({ field: 'guest.phone', code: 'invalid_value' });
     expect(job.preview?.notices).toEqual([{ field: 'guest.phone', code: 'ignored_value', count: 1 }]);
   });
 });
