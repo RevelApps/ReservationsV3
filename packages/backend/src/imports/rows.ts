@@ -653,6 +653,9 @@ export function useAlternatives(
     rows.forEach((row, i) => {
       const value = row.alternative[key];
       if (!value) return;
+      // Codex review of ea0d5ecf, point 2: a row that cannot be imported neither gets nor claims the value
+      // (it still counted as a holder above, for the shared check).
+      if (blockingIssues(row.issues).length > 0) return;
       const guest = guestOf[i]!;
       if (holders.get(value)!.size > 1 || known.has(value)) {
         row.issues.push({ field, code: 'shared_value' });

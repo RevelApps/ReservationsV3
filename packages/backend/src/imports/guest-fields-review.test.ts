@@ -203,4 +203,28 @@ describe('professional contacts per source customer (Codex review of ea0d5ecf)',
     expect(rows.map((row) => row.values.email)).toEqual([null, null]);
     for (const row of rows) expect(row.issues).toContainEqual({ field: 'guest.emailAlt', code: 'shared_value' });
   });
+
+  it("an invalid row does not take the guest's professional email from a valid one", () => {
+    const header = ['Guest ID', 'Name', 'Professional email', 'Date', 'Time', 'Guests'];
+    const rows = parseRows(
+      csv([
+        header,
+        ['K-1', 'Hans Hop', 'hans.een@example.test', '2026-10-01', '19:00', ''],
+        ['K-1', 'Hans Hop', 'hans.twee@example.test', '2026-10-02', '19:00', '2'],
+      ]),
+      columnsOf([
+        ['Guest ID', 'guest.externalId'],
+        ['Name', 'guest.name'],
+        ['Professional email', 'guest.emailAlt'],
+        ['Date', 'reservation.date'],
+        ['Time', 'reservation.time'],
+        ['Guests', 'reservation.partySize'],
+      ]),
+      [],
+      'NL',
+    );
+    useAlternatives(rows, NOBODY);
+    expect(rows[1]!.values.email).toBe('hans.twee@example.test');
+    expect(rows[1]!.issues).not.toContainEqual({ field: 'guest.emailAlt', code: 'not_filled' });
+  });
 });
