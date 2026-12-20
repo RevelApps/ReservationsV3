@@ -73,6 +73,23 @@ const storedIssues = async (jobId: string) =>
       [jobId],
     )
   ).rows.map((row) => [...row.issues].sort());
+// Codex round 2 on import-complete, point 5: the codes in the stored plans (plan_json.issues) and the job's notice
+// counts (counts_json.notices) of the job.
+const planCodes = async (jobId: string) =>
+  (
+    await owner.query<{ codes: string[] }>(
+      `SELECT coalesce(jsonb_path_query_array(plan_json, '$.issues[*].code'), '[]') AS codes
+       FROM import_record WHERE import_job_id = $1 ORDER BY row_number`,
+      [jobId],
+    )
+  ).rows.flatMap((row) => row.codes);
+const noticeCodes = async (jobId: string) =>
+  (
+    await owner.query<{ codes: string[] | null }>(
+      `SELECT jsonb_path_query_array(counts_json, '$.notices[*].code') AS codes FROM import_job WHERE id = $1`,
+      [jobId],
+    )
+  ).rows[0]!.codes;
 
 /** A dry run whose rows carry the five notices (invented data). */
 async function withNotices(): Promise<string> {
@@ -144,8 +161,29 @@ describe('DR-189 migrations: guest country and birthday, import notices', () => 
       ['not_filled'],
       ['computed_value'],
     ]);
+    // A tag_limit notice in a stored plan and in the job's counts (20270104140000), beside the ones above.
+    await owner.query(
+      `UPDATE import_record SET plan_json = jsonb_set(plan_json, '{issues}',
+         coalesce(plan_json->'issues', '[]') || '[{"field": "guest.tags", "code": "tag_limit"}]')
+       WHERE import_job_id = $1 AND row_number = 1`,
+      [jobId],
+    );
+    await owner.query(
+      `UPDATE import_job SET counts_json = jsonb_set(counts_json, '{notices}',
+         coalesce(counts_json->'notices', '[]') || '[{"field": "guest.tags", "code": "tag_limit", "count": 1}]')
+       WHERE id = $1`,
+      [jobId],
+    );
+    for (const code of ['not_filled', 'computed_value', 'tag_limit']) {
+      expect(await planCodes(jobId)).toContain(code);
+      expect(await noticeCodes(jobId)).toContain(code);
+    }
     await withServerLock(async () => {
       for (let step = 0; step < NEWER; step++) dbmate(tdb.migrationUrl, 'rollback');
+      // 20270104140000 is among the newer ones: tag_limit has left the plans and the counts.
+      expect(await planCodes(jobId)).not.toContain('tag_limit');
+      expect(await noticeCodes(jobId)).not.toContain('tag_limit');
+      expect(await planCodes(jobId)).toContain('computed_value');
       // 20270104130000 first (the newest): only computed_value leaves the issue lists and the check.
       dbmate(tdb.migrationUrl, 'rollback');
       const newest = await issuesCheck();
@@ -158,6 +196,9 @@ describe('DR-189 migrations: guest country and birthday, import notices', () => 
         ['not_filled'],
         [],
       ]);
+      expect(await planCodes(jobId)).not.toContain('computed_value');
+      expect(await noticeCodes(jobId)).not.toContain('computed_value');
+      expect(await planCodes(jobId)).toContain('not_filled');
       // Then 20270104120000: only not_filled leaves them.
       dbmate(tdb.migrationUrl, 'rollback');
       const before = await issuesCheck();
@@ -170,6 +211,9 @@ describe('DR-189 migrations: guest country and birthday, import notices', () => 
         [],
         [],
       ]);
+      expect(await planCodes(jobId)).not.toContain('not_filled');
+      expect(await noticeCodes(jobId)).not.toContain('not_filled');
+      expect(await planCodes(jobId)).toContain('shared_value');
       for (let step = 2; step < OWN_STEPS; step++) dbmate(tdb.migrationUrl, 'rollback');
       expect(await columns()).toEqual([]);
       const old = await issuesCheck();
