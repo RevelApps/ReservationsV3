@@ -1,7 +1,10 @@
 import type { INestApplication } from '@nestjs/common';
 import { LocationSettings } from '@guestit/contracts';
+import { sql, type Transaction } from 'kysely';
 import { Client } from 'pg';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import type { DB } from '../../src/database/db.generated';
+import { WaitlistService } from '../../src/modules/waitlist/waitlist.service';
 import { restaurant, type Restaurant } from '../capacity/capacity-setup';
 import { errorOf } from '../support/auth-client';
 import { idempotency } from '../support/authz';
@@ -78,17 +81,64 @@ describe('parallel adds against the waitlist maximum (ZC item 7)', () => {
     expect(await openOn(date)).toBe(3);
   });
 
-  it('the location id in upper and lower case takes the same lock: still never over the maximum', async () => {
-    await setMax(3);
+  it('the location id in upper and lower case takes the same lock: the second add waits and finds the list full', async () => {
+    // Deterministic overlap (ZC item 7, Codex): add A (lower case) takes the waitlist lock and counts, then
+    // is held inside its transaction by a gate lock the test owns. Only then is add B (upper case) sent.
+    // With one lock key, B waits on A's lock; without it, B counts the same free place and both are added.
+    await setMax(1);
     const date = '2026-10-02';
     // Sanity: the API accepts the upper-case spelling of the location.
     const probe = await r.admin.send('get', upperPath(`/waitlist?businessDate=${date}`));
     expect(probe.status, JSON.stringify(probe.body)).toBe(200);
-    const answers = await Promise.all(
-      Array.from({ length: 10 }, (_, n) => addAt(n % 2 === 0 ? r.path('/waitlist') : upperPath('/waitlist'), date, n)),
-    );
-    for (const res of answers) expect([201, 409], JSON.stringify(res.body)).toContain(res.status);
-    expect(answers.filter((res) => res.status === 201)).toHaveLength(3);
-    expect(await openOn(date)).toBe(3);
+
+    const GATE = 7_007_007;
+    const service = app.get(WaitlistService);
+    type EnsureRoom = (trx: Transaction<DB>, location: string, businessDate: string, max: number) => Promise<void>;
+    const target = service as unknown as { ensureRoom: EnsureRoom };
+    const original = target.ensureRoom.bind(service);
+    let calls = 0;
+    let secondCounted = false;
+    const spy = vi.spyOn(target, 'ensureRoom').mockImplementation(async (trx, location, businessDate, max) => {
+      const first = (calls += 1) === 1;
+      await original(trx, location, businessDate, max);
+      if (first) await sql`SELECT pg_advisory_xact_lock(${GATE}::bigint)`.execute(trx);
+      else secondCounted = true;
+    });
+    const gate = new Client({ connectionString: tdb.migrationUrl });
+    await gate.connect();
+    const waitingOn = async (gateLock: boolean): Promise<number> => {
+      const { rows } = await owner.query<{ n: number }>(
+        `SELECT count(*)::int AS n FROM pg_locks
+          WHERE locktype = 'advisory' AND NOT granted AND ${gateLock ? '' : 'NOT'} (classid = 0 AND objid = $1)`,
+        [GATE],
+      );
+      return rows[0]!.n;
+    };
+    const until = async (done: () => Promise<boolean>, what: string) => {
+      for (let i = 0; i < 400; i += 1) {
+        if (await done()) return;
+        await new Promise((resolve) => setTimeout(resolve, 25));
+      }
+      throw new Error(`timed out waiting for ${what}`);
+    };
+    try {
+      await gate.query('SELECT pg_advisory_lock($1::bigint)', [GATE]);
+      const a = addAt(r.path('/waitlist'), date, 1);
+      // A holds the waitlist lock and has counted 0 open entries; it waits on the gate.
+      await until(async () => (await waitingOn(true)) === 1, 'add A at the gate');
+      const b = addAt(upperPath('/waitlist'), date, 2);
+      // B either waits on A's waitlist lock (one key), or counted already (two keys: the bug).
+      await until(async () => secondCounted || (await waitingOn(false)) === 1, 'add B at the waitlist lock');
+      await gate.query('SELECT pg_advisory_unlock($1::bigint)', [GATE]);
+      const [resA, resB] = await Promise.all([a, b]);
+      expect(resA.status, JSON.stringify(resA.body)).toBe(201);
+      expect(resB.status, JSON.stringify(resB.body)).toBe(409);
+      expect(errorOf(resB).code).toBe('WAITLIST_FULL');
+      expect(secondCounted).toBe(false);
+      expect(await openOn(date)).toBe(1);
+    } finally {
+      spy.mockRestore();
+      await gate.end();
+    }
   });
 });
