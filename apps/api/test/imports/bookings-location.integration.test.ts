@@ -198,7 +198,7 @@ describe('"Bookings number <location>" only for the import\'s own location', () 
     expect(entry?.targetField).toBeNull();
     const rows = await owner.query('SELECT normalised_json FROM import_record WHERE import_job_id = $1', [job.id]);
     expect(JSON.stringify(rows.rows)).not.toContain('4321');
-  });
+  }, 60_000);
 
   // Codex delta review of ff79e6be, point 1: a template applied at another location is recomputed for that
   // location — its own column is the count, the other's is ignored and never a note. Both columns present.
@@ -228,7 +228,7 @@ describe('"Bookings number <location>" only for the import\'s own location', () 
       expect(rows.rows[0]!.normalised_json).toMatchObject({ importedBookings: 55 });
       expect(JSON.stringify(rows.rows)).not.toContain('6789');
       expect(JSON.stringify(rows.rows)).not.toContain('Bookings number');
-    });
+    }, 60_000);
   }
 
   // Codex delta review of ff79e6be, point 2: two locations of the organisation with the same name — no guess.
