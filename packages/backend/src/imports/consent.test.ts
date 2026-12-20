@@ -1,7 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { consentContactsOf, consentInstant, groupEmails, groupPhones, optOutBars, sameContact } from './consent.ts';
+import {
+  consentCauses,
+  consentContactsOf,
+  consentInstant,
+  groupEmails,
+  groupPhones,
+  optOutBars,
+  sameContact,
+} from './consent.ts';
 import { normaliseConsentDateTime, normaliseField } from './normalise.ts';
-import type { ParsedRow } from './rows.ts';
+import { type MappedColumn, type ParsedRow, parseRows } from './rows.ts';
+import { readSource } from './source.ts';
 
 // DR-187 (review 2026-12-19): a row's consent counts only for a contact it
 // supplies itself, the one its new profile ends up with.
@@ -106,5 +115,36 @@ describe('a consent date to the second (Codex delta review of ff79e6be, point 3)
     expect(
       optOutBars(consentInstant('2026-06-01 10:00:10.000', 'Europe/Amsterdam', now), new Date('2026-06-01T08:00:20Z')),
     ).toBe(true);
+  });
+});
+
+// DR-194 (lead decision D2, 2026-12-20): a review yes with a date that cannot be read is dated by the import,
+// with the notice consent_date_unreadable, as a marketing yes is.
+describe('review consent with an unreadable date', () => {
+  it.each([
+    ['guest.reviewEmailConsent', 'guest.reviewEmailConsentAt'],
+    ['guest.reviewSmsConsent', 'guest.reviewSmsConsentAt'],
+  ])('%s with an unreadable date gets consent_date_unreadable', (yes, at) => {
+    const header = ['Name', 'Email', 'Phone', 'Optin', 'Optin date'];
+    const columns = (
+      [
+        ['Name', 'guest.name'],
+        ['Email', 'guest.email'],
+        ['Phone', 'guest.phone'],
+        ['Optin', yes],
+        ['Optin date', at],
+      ] as const
+    ).map(([sourceColumn, targetField]) => ({ sourceColumn, targetField }) as MappedColumn);
+    const file = [header, ['Iris Ik', 'iris@example.test', '+31612345001', 'yes', '31/31/2025']];
+    const [parsed] = parseRows(
+      readSource(Buffer.from(file.map((l) => l.join(';')).join('\n')), 'csv'),
+      columns,
+      [],
+      'NL',
+    );
+    expect(parsed!.issues).toEqual([{ field: at, code: 'ignored_value' }]);
+    expect(consentCauses('new', parsed!.values, { ownEmail: true, ownPhone: true } as never)).toEqual([
+      'consent_date_unreadable',
+    ]);
   });
 });

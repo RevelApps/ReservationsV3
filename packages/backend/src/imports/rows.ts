@@ -148,6 +148,9 @@ export interface RowValues {
   reviewEmailConsentAt?: string | null;
   reviewSmsConsent?: boolean | null;
   reviewSmsConsentAt?: string | null;
+  /** DR-194 (D2): a review consent date that could not be read, as `marketingConsentAtUnreadable`. */
+  reviewEmailConsentAtUnreadable?: boolean;
+  reviewSmsConsentAtUnreadable?: boolean;
   /** DR-194: allergies (health data): EU allergen keys and free text (notes and tags outside the 14). */
   allergens?: Allergen[];
   /**
@@ -307,6 +310,10 @@ export function parseRows(
       // DR-189: an unreadable country, birthday or last activity is left out; the row is imported without it.
       if (LEFT_OUT_WHEN_UNREADABLE.has(field) && 'ok' in result && !result.ok) {
         issues.push({ field, code: 'ignored_value' });
+        // DR-194 (D2): a review yes with this date is dated by the import, with consent_date_unreadable as the
+        // marketing ones; the notice above still counts the value (also without a yes).
+        if (field === 'guest.reviewEmailConsentAt') values.reviewEmailConsentAtUnreadable = true;
+        if (field === 'guest.reviewSmsConsentAt') values.reviewSmsConsentAtUnreadable = true;
         continue;
       }
       if ('unmapped' in result) {

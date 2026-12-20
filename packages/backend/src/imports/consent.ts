@@ -238,13 +238,13 @@ export function consentCauses(guestAction: GuestAction, values: RowValues, facts
       yes: values.reviewEmailConsent === true,
       own: facts.ownEmail,
       optedOut: facts.reviewEmailOptedOut === true,
-      unreadable: false,
+      unreadable: values.reviewEmailConsentAtUnreadable,
     },
     {
       yes: values.reviewSmsConsent === true,
       own: facts.ownPhone,
       optedOut: facts.reviewSmsOptedOut === true,
-      unreadable: false,
+      unreadable: values.reviewSmsConsentAtUnreadable,
     },
   ].filter((consent) => consent.yes);
   if (given.length === 0) return [];

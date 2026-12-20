@@ -235,6 +235,8 @@ describe('the new guest fields of a row', () => {
     ]);
     expect(row!.values.reviewEmailConsent).toBe(true);
     expect(row!.values.reviewEmailConsentAt).toBeNull();
+    // DR-194 (D2): an unreadable review date is the cause consent_date_unreadable, as a marketing one.
+    expect(row!.values.reviewEmailConsentAtUnreadable).toBe(true);
   });
 
   it('allergy text over its limit is left out with a notice, never cut', () => {
