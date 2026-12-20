@@ -18606,7 +18606,11 @@
       },
       "ManageCancelRequest": {
         "type": "object",
-        "properties": {},
+        "properties": {
+          "acceptLate": {
+            "type": "boolean"
+          }
+        },
         "additionalProperties": false
       },
       "ManageChangeRequest": {
@@ -68964,7 +68968,7 @@
         "tags": [
           "public"
         ],
-        "summary": "The guest cancels free of charge up to and including exactly cancelHours before arrival; later the answer is 409 CANCEL_WINDOW_CLOSED and the guest contacts the restaurant. Cancelling twice is one cancellation.",
+        "summary": "The guest cancels free of charge up to and including exactly cancelHours before arrival; later the answer is 409 CANCEL_WINDOW_CLOSED and the guest contacts the restaurant, unless the location allows late cancellation online: then it is cancelled and marked late, only with acceptLate (otherwise 409 LATE_CANCEL_NOT_CONFIRMED). Cancelling twice is one cancellation.",
         "parameters": [
           {
             "$ref": "#/components/parameters/ManageToken"
@@ -69030,7 +69034,7 @@
             }
           },
           "409": {
-            "description": "CANCEL_WINDOW_CLOSED, INVALID_TRANSITION (the visit started), IDEMPOTENCY_MISMATCH",
+            "description": "CANCEL_WINDOW_CLOSED, LATE_CANCEL_NOT_CONFIRMED (late, without acceptLate), INVALID_TRANSITION (the visit started), IDEMPOTENCY_MISMATCH",
             "headers": {
               "X-Request-Id": {
                 "$ref": "#/components/headers/RequestId"

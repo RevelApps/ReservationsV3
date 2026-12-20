@@ -1598,7 +1598,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** The guest cancels free of charge up to and including exactly cancelHours before arrival; later the answer is 409 CANCEL_WINDOW_CLOSED and the guest contacts the restaurant. Cancelling twice is one cancellation. */
+        /** The guest cancels free of charge up to and including exactly cancelHours before arrival; later the answer is 409 CANCEL_WINDOW_CLOSED and the guest contacts the restaurant, unless the location allows late cancellation online: then it is cancelled and marked late, only with acceptLate (otherwise 409 LATE_CANCEL_NOT_CONFIRMED). Cancelling twice is one cancellation. */
         post: operations["cancelManagedReservation"];
         delete?: never;
         options?: never;
@@ -8558,7 +8558,9 @@ export interface components {
             canChange: boolean;
             maxPartySize: number;
         };
-        ManageCancelRequest: Record<string, never>;
+        ManageCancelRequest: {
+            acceptLate?: boolean;
+        };
         ManageChangeRequest: {
             /** Format: date */
             date: string;
@@ -23558,7 +23560,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description CANCEL_WINDOW_CLOSED, INVALID_TRANSITION (the visit started), IDEMPOTENCY_MISMATCH */
+            /** @description CANCEL_WINDOW_CLOSED, LATE_CANCEL_NOT_CONFIRMED (late, without acceptLate), INVALID_TRANSITION (the visit started), IDEMPOTENCY_MISMATCH */
             409: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
