@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { WidgetDesign } from '../widget/widget-design.ts';
+import { WidgetDesign, WidgetDesignResponse } from '../widget/widget-design.ts';
 import { ReservationTypeTranslations } from '../reservations/reservation-types.ts';
 import { LocalDateString, LocalTimeOfDay } from '../services/service.ts';
 import { BookingStatus, ReservationLanguage, VisitStatus } from '../reservations/reservation.ts';
@@ -178,6 +178,8 @@ export const PublicLocation = z.object({
   ),
 });
 export type PublicLocation = z.infer<typeof PublicLocation>;
+/** PublicLocation as the booking page reads it: the design tolerant (ZC tolerant read). */
+export const PublicLocationResponse = PublicLocation.extend({ design: WidgetDesignResponse });
 
 /** FEAT-020: `type` is the reservation type the guest chose; its days, times and zones then apply. */
 export const PublicAvailabilityQuery = z.strictObject({

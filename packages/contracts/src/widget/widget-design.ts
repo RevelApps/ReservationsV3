@@ -161,28 +161,21 @@ export type WidgetDesign = z.infer<typeof WidgetDesign>;
 export type WidgetEmailDesign = WidgetDesign['email'];
 
 /**
- * The reader for stored designs (ZC tolerant read). The rules are those of
- * WidgetDesign, but a field this release does not know — at any depth: the
- * design itself, a language's texts, a package, the e-mail and so on — is
- * dropped instead of making the whole design unreadable (it would otherwise
- * fall back to the starting design, and e-mails would go out without it).
- * Every known value is kept; an invalid known value still refuses the design
- * (null), exactly as the strict schema does. The stored value is not changed.
- * Requests stay strict (SaveWidgetDraftRequest).
- *
- * How: the strict schema reports each unknown field as an `unrecognized_keys`
- * issue with its path; those fields are left out of a copy and the copy is
- * parsed again. Any other issue refuses the design.
+ * The value with every field WidgetDesign does not know left out, at any
+ * depth (ZC tolerant read): the strict schema reports each unknown field as an
+ * `unrecognized_keys` issue with its path, and those fields are deleted from a
+ * copy. Anything else is left as it is, for WidgetDesign to accept or refuse;
+ * the value passed in is never changed.
  */
-export function parseStoredWidgetDesign(value: unknown): WidgetDesign | null {
+function withoutUnknownWidgetFields(value: unknown): unknown {
   let candidate = value;
   let copied = false;
   // One pass finds the unknown fields at every depth; a few more only guard odd input.
   for (let pass = 0; pass < 5; pass += 1) {
     const parsed = WidgetDesign.safeParse(candidate);
-    if (parsed.success) return parsed.data;
+    if (parsed.success) return candidate;
     const issues = parsed.error.issues;
-    if (issues.some((issue) => issue.code !== 'unrecognized_keys')) return null;
+    if (issues.some((issue) => issue.code !== 'unrecognized_keys')) return candidate;
     if (!copied) {
       candidate = structuredClone(candidate);
       copied = true;
@@ -191,12 +184,37 @@ export function parseStoredWidgetDesign(value: unknown): WidgetDesign | null {
       if (issue.code !== 'unrecognized_keys') continue;
       let target: unknown = candidate;
       for (const key of issue.path) target = (target as Record<PropertyKey, unknown> | undefined)?.[key];
-      if (target === null || typeof target !== 'object' || Array.isArray(target)) return null;
+      if (target === null || typeof target !== 'object' || Array.isArray(target)) return candidate;
       for (const key of issue.keys) delete (target as Record<string, unknown>)[key];
     }
   }
-  return null;
+  return candidate;
 }
+
+/**
+ * The reader for stored designs (ZC tolerant read). The rules are those of
+ * WidgetDesign, but a field this release does not know — at any depth: the
+ * design itself, a language's texts, a package, the e-mail and so on — is
+ * dropped instead of making the whole design unreadable (it would otherwise
+ * fall back to the starting design, and e-mails would go out without it).
+ * Every known value is kept; an invalid known value still refuses the design
+ * (null), exactly as the strict schema does. The stored value is not changed.
+ * Requests stay strict (SaveWidgetDraftRequest).
+ */
+export function parseStoredWidgetDesign(value: unknown): WidgetDesign | null {
+  const parsed = WidgetDesign.safeParse(withoutUnknownWidgetFields(value));
+  return parsed.success ? parsed.data : null;
+}
+
+/**
+ * A design in an API response, as the web app reads it (ZC tolerant read):
+ * the same tolerance as parseStoredWidgetDesign, so a page loaded before a
+ * release that adds a design field still shows the design from the new api
+ * instead of an error. An invalid known value is still refused. Only for
+ * responses; requests stay strict. Not part of the OpenAPI document (the api
+ * describes its answers with WidgetDesign).
+ */
+export const WidgetDesignResponse = z.preprocess(withoutUnknownWidgetFields, WidgetDesign);
 
 /**
  * The promotion card as a guest in `locale` sees it, or null: it shows only
@@ -242,6 +260,11 @@ export const WidgetDesignState = z.object({
   publishedBy: z.string().nullable(),
 });
 export type WidgetDesignState = z.infer<typeof WidgetDesignState>;
+/** WidgetDesignState as the web app reads it: both designs tolerant (ZC tolerant read). */
+export const WidgetDesignStateResponse = WidgetDesignState.extend({
+  draft: WidgetDesignResponse,
+  published: WidgetDesignResponse,
+});
 
 export const SaveWidgetDraftRequest = z.strictObject({ version: z.int().min(0), design: WidgetDesign });
 export type SaveWidgetDraftRequest = z.infer<typeof SaveWidgetDraftRequest>;

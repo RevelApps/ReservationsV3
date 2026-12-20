@@ -618,6 +618,36 @@ describe('the reservation type question (block B29; FEAT-003 C1, C2, C6, C7)', (
     expect(screen.getByRole('button', { name: 'Verder' })).toBeInTheDocument();
   });
 
+  it('ZC tolerant read: a design with fields of a later release, at any depth, still shows instead of an error', async () => {
+    const design = defaultWidgetDesign({ accent: '#7D7B57', headings: 'sans', corners: 12 });
+    api({
+      [`GET ${BOOK}`]: () =>
+        ok({
+          ...publicLocation({
+            reservationTypes: [{ id: LUNCH, name: 'Lunch', translations: {}, weekdays: [] }],
+          }),
+          // As a newer api sends it: fields this page does not know, at several depths.
+          design: {
+            ...design,
+            later: { anything: 1 },
+            logo: { ...design.logo, shadow: true },
+            texts: { nl: { title: 'Kom bij ons eten', subtitle: 'Welkom' } },
+            packages: {
+              columns: 1,
+              photo: 'none',
+              items: { [LUNCH]: { description: { nl: 'Drie gangen' }, priceCents: 3950, photo: null, deposit: 1000 } },
+            },
+            email: { ...design.email, promotion: { ...design.email.promotion, colour: '#000000' } },
+          },
+        }),
+    });
+    renderPublic(`/book/${SLUG}`);
+    await screen.findByRole('heading', { name: 'Kom bij ons eten', level: 1 });
+    const lunch = screen.getByRole('radio', { name: /Lunch/ });
+    expect(lunch).toHaveTextContent('Drie gangen');
+    expect(lunch).toHaveTextContent(/€\s?39,50/);
+  });
+
   it('FEAT-021 part (b): the logo, the top photo and package photos come from the public image route', async () => {
     const design = defaultWidgetDesign({ accent: '#7D7B57', headings: 'sans', corners: 12 });
     const LOGO = '0192f0a0-0000-7000-8000-0000000000a1';
