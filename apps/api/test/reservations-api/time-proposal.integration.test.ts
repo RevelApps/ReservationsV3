@@ -1,5 +1,12 @@
 import type { INestApplication } from '@nestjs/common';
-import { ErrorEnvelope, ManageView, PublicReservationResult, Reservation, ReservationType, Zone } from '@guestit/contracts';
+import {
+  ErrorEnvelope,
+  ManageView,
+  PublicReservationResult,
+  Reservation,
+  ReservationType,
+  Zone,
+} from '@guestit/contracts';
 import { Client } from 'pg';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -442,7 +449,12 @@ describe('a time proposed for a large request in a zone too small for it (ZC ite
   });
 
   it('another zone has a table for the party: the proposal succeeds and accepting lands the request there', async () => {
-    const zaal = await z.admin.send('post', z.path('/zones'), { name: 'Zaal', sortOrder: 2 }, { headers: idempotency() });
+    const zaal = await z.admin.send(
+      'post',
+      z.path('/zones'),
+      { name: 'Zaal', sortOrder: 2 },
+      { headers: idempotency() },
+    );
     expect(zaal.status, JSON.stringify(zaal.body)).toBe(201);
     const zaalId = Zone.parse(zaal.body).id;
     await table(zaalId, 'Z1', 16);
