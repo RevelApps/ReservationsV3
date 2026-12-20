@@ -491,6 +491,11 @@
 .work-main .slideover .pbody {
   overscroll-behavior: contain;
 }
+/* The docked right column (FEAT-024 P4) is part of the page, not on top of it: a wheel or swipe over it
+   scrolls the page once the panel has nothing left to scroll (it often has nothing to scroll at all). */
+.work-main .slideover.docked .pbody {
+  overscroll-behavior: auto;
+}
 
 /* The list of a day scrolls in its card; `.card.flush` (settings.css) cut it off (DR-125). */
 @media (min-width: 641px) {
