@@ -99,6 +99,17 @@ describe('allergy and dietary values without the dietary permission', () => {
     expect(
       (await owner.query('SELECT 1 FROM guest_allergy WHERE organisation_id = $1', [r.scope.organisationId])).rowCount,
     ).toBe(0);
+    // Nowhere in the database either: the job (mapping, column summary), every column of its records, the
+    // guests and the audit trail of the organisation.
+    const everything = await owner.query<{ text: string }>(
+      `SELECT to_jsonb(j)::text AS text FROM import_job j WHERE j.organisation_id = $1
+       UNION ALL SELECT to_jsonb(x)::text FROM import_record x WHERE x.import_job_id = $2
+       UNION ALL SELECT to_jsonb(g)::text FROM guest g WHERE g.organisation_id = $1
+       UNION ALL SELECT to_jsonb(a)::text FROM audit_event a WHERE a.organisation_id = $1`,
+      [r.scope.organisationId, job.id],
+    );
+    expect(everything.rows.length).toBeGreaterThan(3);
+    expect(everything.rows.map((row) => row.text).join('\n')).not.toMatch(/pinda|peanuts|gluten|ernstig|veganistisch/i);
   });
 
   it('with the permission they are read', async () => {
