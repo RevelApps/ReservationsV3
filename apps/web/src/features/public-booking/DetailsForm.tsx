@@ -118,6 +118,8 @@ export function DetailsForm({
           ) === null,
       )
     : [];
+  // ZC item 11: an offer the guest picked that the (reloaded) settings no longer show is left out, never sent.
+  const chosenOffer = offers.some((offer) => offer.id === offerId) ? offerId : '';
   const deposit = location.deposit && pax >= location.deposit.fromParty ? location.deposit : null;
   const until = formatTime(
     new Date(new Date(slot.startAt).getTime() + slot.durationMinutes * 60_000),
@@ -158,7 +160,7 @@ export function DetailsForm({
     },
     ...(askOccasion && values.occasion.trim() ? { occasion: values.occasion.trim() } : {}),
     ...(askNote && values.note.trim() ? { note: values.note.trim() } : {}),
-    ...(offerId ? { offerId } : {}),
+    ...(chosenOffer ? { offerId: chosenOffer } : {}),
   });
 
   const book = (captchaToken?: string) =>
@@ -213,7 +215,10 @@ export function DetailsForm({
           (field === 'note' && !noteRequired),
       );
       if (required.length) setServerRequired((prev) => new Set([...prev, ...required]));
-      if (stale && onSettingsStale) await onSettingsStale().catch(() => undefined);
+      // An offer the server refuses (switched off or no longer valid) is cleared; the settings show what is left.
+      const offerRefused = error.details.some((detail) => detail.field === 'offerId');
+      if (offerRefused) setOfferId('');
+      if ((stale || offerRefused) && onSettingsStale) await onSettingsStale().catch(() => undefined);
       if (Object.keys(byField).length) {
         setErrors(byField);
         return setFormError(t('pub.details.fixFields'));
@@ -323,12 +328,17 @@ export function DetailsForm({
         <fieldset className="pub-fieldset">
           <legend>{t('pub.offers.label')}</legend>
           <label className="pub-radio">
-            <input type="radio" name="offer" checked={offerId === ''} onChange={() => setOfferId('')} />
+            <input type="radio" name="offer" checked={chosenOffer === ''} onChange={() => setOfferId('')} />
             {t('pub.offers.none')}
           </label>
           {offers.map((offer) => (
             <label key={offer.id} className="pub-radio">
-              <input type="radio" name="offer" checked={offerId === offer.id} onChange={() => setOfferId(offer.id)} />
+              <input
+                type="radio"
+                name="offer"
+                checked={chosenOffer === offer.id}
+                onChange={() => setOfferId(offer.id)}
+              />
               <span>
                 {translated(offer.name, offer.translations, locale, 'name')}
                 {offer.description ? (

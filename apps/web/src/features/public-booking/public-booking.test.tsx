@@ -439,6 +439,84 @@ describe('the booking page', () => {
     });
   });
 
+  // ZC item 11, round 2 (Codex finding 1): an offer the guest picked that is no longer available is left out of
+  // the retry, so the booking goes through instead of failing on it every time.
+  const chefsMenu = {
+    id: '0192f0a0-0000-7000-8000-000000000a03',
+    name: 'Chefsmenu',
+    description: '',
+    translations: {},
+    weekdays: [],
+    fromTime: null,
+    toTime: null,
+    minParty: 1,
+    maxParty: null,
+    validFrom: null,
+    validTo: null,
+  };
+
+  it('ZC11R2: an offer the reloaded settings no longer show is left out of the retry, which books', async () => {
+    let changed = false;
+    const calls = api({
+      [`GET ${BOOK}`]: () =>
+        ok(
+          publicLocation({
+            offers: [chefsMenu],
+            widget: { ...publicLocation().widget, showOffers: !changed, askNote: changed, requireNote: changed },
+          }),
+        ),
+      [RESERVE]: (body) => {
+        if (!changed) {
+          changed = true;
+          return error(422, 'VALIDATION_FAILED', [{ field: 'note', code: 'required' }]);
+        }
+        // The server refuses an offer while the page shows none.
+        if ((body as { offerId?: string }).offerId) {
+          return error(422, 'VALIDATION_FAILED', [{ field: 'offerId', code: 'unknown' }]);
+        }
+        return { status: 201, body: booked('19:00', 2) };
+      },
+    });
+    renderPublic(`/book/${SLUG}`);
+    await toDetails();
+    fireEvent.click(screen.getByRole('radio', { name: 'Chefsmenu' }));
+    fillGuest();
+    fireEvent.click(screen.getByRole('button', { name: 'Reserveren' }));
+    const note = await screen.findByLabelText('Opmerking voor het restaurant');
+    await waitFor(() => expect(screen.queryByRole('radio', { name: 'Chefsmenu' })).toBeNull());
+    fireEvent.change(note, { target: { value: 'Bij het raam' } });
+    fireEvent.click(await cta('Reserveren'));
+    expect(await screen.findByRole('heading', { name: 'Je tafel staat klaar.', level: 1 })).toBeVisible();
+    const sent = calls.calls.filter((c) => c.key === RESERVE);
+    expect(sent[0]!.body).toMatchObject({ offerId: chefsMenu.id });
+    expect(sent[1]!.body).not.toHaveProperty('offerId');
+  });
+
+  it('ZC11R2: when the server refuses the offer, the choice is cleared and the settings reload; the retry books', async () => {
+    let changed = false;
+    const calls = api({
+      [`GET ${BOOK}`]: () =>
+        ok(publicLocation({ offers: [chefsMenu], widget: { ...publicLocation().widget, showOffers: !changed } })),
+      [RESERVE]: (body) => {
+        if ((body as { offerId?: string }).offerId) {
+          changed = true;
+          return error(422, 'VALIDATION_FAILED', [{ field: 'offerId', code: 'unknown' }]);
+        }
+        return { status: 201, body: booked('19:00', 2) };
+      },
+    });
+    renderPublic(`/book/${SLUG}`);
+    await toDetails();
+    fireEvent.click(screen.getByRole('radio', { name: 'Chefsmenu' }));
+    fillGuest();
+    fireEvent.click(screen.getByRole('button', { name: 'Reserveren' }));
+    await waitFor(() => expect(calls.count(RESERVE)).toBe(1));
+    await waitFor(() => expect(screen.queryByRole('radio', { name: 'Chefsmenu' })).toBeNull());
+    fireEvent.click(await cta('Reserveren'));
+    expect(await screen.findByRole('heading', { name: 'Je tafel staat klaar.', level: 1 })).toBeVisible();
+    expect(calls.calls.filter((c) => c.key === RESERVE)[1]!.body).not.toHaveProperty('offerId');
+  });
+
   it('FEAT-021 item 7: after the first attempt each field is checked again as the guest types', async () => {
     api();
     renderPublic(`/book/${SLUG}`);
