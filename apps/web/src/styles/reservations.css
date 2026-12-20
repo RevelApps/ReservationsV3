@@ -3149,7 +3149,7 @@ body:has(.toast) .planbody .mx-wrap {
   cursor: pointer;
 }
 .filterchips .chip .n {
-  /* room for two figures: a count going from 9 to 10 never widens the chip (Alex 20-12: nothing jumps) */
+  /* room for two figures: a count going from 9 to 10 never widens the chip (product owner 20-12: nothing jumps) */
   display: inline-block;
   min-width: 2ch;
   margin-left: 4px;
@@ -3822,7 +3822,7 @@ body:has(.toast) .planbody .mx-wrap {
 }
 
 /* ============================================================
-   OS-002 § 8.2 (Alex' design 20-12-2026): one toolbar for the day view.
+   OS-002 § 8.2 (the product owner's design 20-12-2026): one toolbar for the day view.
    Left the date, Vandaag and the period; in the middle zones, "zonder tafel", Filters and the view;
    right search, full screen, Walk-in and + Reservering in the guestit. one action blue.
    ============================================================ */
@@ -3864,7 +3864,7 @@ body:has(.toast) .planbody .mx-wrap {
     overflow: visible;
   }
 }
-/* OS-002 § 8.2, Alex 20-12: one compact toolbar that never jumps (his example). */
+/* OS-002 § 8.2, product owner 20-12: one compact toolbar that never jumps (their example). */
 .dayhead-bar .datenav .iconbtn {
   border-color: transparent;
   background: transparent;
@@ -3874,7 +3874,7 @@ body:has(.toast) .planbody .mx-wrap {
   background: transparent;
   font-weight: 700;
   /* one width for a day, a week and a month: the controls after it never move. The width itself is the widest
-     label in this language, reserved by useStableWidth (Alex 20-12: "nothing jumps"). */
+     label in this language, reserved by useStableWidth (product owner 20-12: "nothing jumps"). */
   flex: none;
   padding-inline: 4px;
   justify-content: center;

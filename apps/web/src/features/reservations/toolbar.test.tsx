@@ -4,7 +4,7 @@ import { addDays } from '../../lib/i18n';
 import { fakeApi, LOC_A, location, me, ok, ORG, renderApp } from '../../test/harness';
 import { ALL_PERMISSIONS, DATE, floor, operationalDay } from '../../test/reservation-fixtures';
 
-// OS-002 § 8.2: the day view's one compact toolbar (Alex' example 20-12-2026). It never jumps: every control
+// OS-002 § 8.2: the day view's one compact toolbar (the product owner's example 20-12-2026). It never jumps: every control
 // stays in its place for Dag, Week, Maand and another day; what only works in the day view is disabled.
 
 const BASE = `/orgs/${ORG}/locations/${LOC_A}`;

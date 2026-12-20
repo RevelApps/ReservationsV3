@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef } from 'react';
 import { addDays } from '../lib/i18n';
 
 /**
- * Alex 20-12-2026: "nothing jumps". A label that changes (a date, a week, a month) keeps one width, so the
+ * Product owner 20-12-2026: "nothing jumps". A label that changes (a date, a week, a month) keeps one width, so the
  * buttons beside and after it never move. The width is the widest of every text the label can show, measured
  * in the label's own font; it is set as the box's min-width. `sets` maps a selector of the text element inside
  * the box to its possible texts; the first one that is shown decides (a full and a short date at two widths).

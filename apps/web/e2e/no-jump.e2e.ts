@@ -3,7 +3,7 @@ import { expect, type Page, test } from '@playwright/test';
 import { chooseLanguage, signIn } from './support/actions';
 import { readEnvironment } from './support/environment';
 
-// Alex 20-12-2026: "Loop svp alles na op dit soort verspringingen en los ze op." Stepping through days, weeks
+// The product owner (20-12-2026) asked to check everything for this kind of jumping. Stepping through days, weeks
 // and months with ‹ › never moves a control: per page, language and width, every control of the bar keeps its
 // x, y and width (at most 1 px), and the date label is never clipped. Stepping starts on 28-12-2026, so the
 // steps cross into the next year (a year is then added to the short date).
@@ -118,7 +118,7 @@ for (const language of LANGUAGES) {
           await walk(page, `${language} ${width} ${screen} day`, 8, out);
         }
         if (width >= 900) {
-          // Day, week and month share one width (Alex 20-12: choosing Week moved the bar).
+          // Day, week and month share one width (product owner 20-12: choosing Week moved the bar).
           await page.goto(`${base}/reservations?date=${START}`);
           await page.locator(NAV).filter({ visible: true }).first().waitFor();
           const day = (await snap(page))!;
