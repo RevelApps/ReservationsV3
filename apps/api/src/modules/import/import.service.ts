@@ -1000,7 +1000,8 @@ export class ImportService extends ScopedRepository {
   /**
    * DR-189: the notice not_filled of the decided
    * groups, again, now that it is known which profile each fills (as the dry
-   * run does for a group it matched): nothing is dropped silently. A new
+   * run does for a group it matched): nothing is dropped silently. The parse's
+   * not_filled on a second email or phone stays (DR-194 (j)). A new
    * guest starts from its first row; a link fills the chosen profile; a merge
    * takes no values from the file; a skip leaves the group out (no notices).
    * Returns the new issue lists by record id.
@@ -1034,11 +1035,18 @@ export class ImportService extends ScopedRepository {
       .executeTakeFirstOrThrow();
     const rows: FillRow[] = decided.map((r) => {
       const plan = r.plan_json as { issues?: RowIssue[]; entities: { guest: boolean } };
+      const sources = (r.facts_json as RecordFacts).fill;
+      // DR-194 (j), Codex round 2, point 6: a not_filled on the second email or phone that the fill did not make
+      // is the parse's (useAlternatives: the guest has another value), so it stays. The fill marks those fields
+      // only when the second value became the row's own (fromAlternative); then the parse marked none.
+      const fromParse = (issue: RowIssue) =>
+        (issue.field === 'guest.emailAlt' && !sources?.fromAlternative.email) ||
+        (issue.field === 'guest.phoneAlt' && !sources?.fromAlternative.phone);
       return {
         values: r.normalised_json as RowValues,
-        issues: (plan.issues ?? []).filter((issue) => !FILL_NOTICES.includes(issue.code)),
+        issues: (plan.issues ?? []).filter((issue) => !FILL_NOTICES.includes(issue.code) || fromParse(issue)),
         hasGuest: plan.entities.guest,
-        sources: (r.facts_json as RecordFacts).fill,
+        sources,
       };
     });
     markNotFilled(
@@ -1057,7 +1065,14 @@ export class ImportService extends ScopedRepository {
       },
       { dietary, instantOf: (value) => importedInstant(value, location.timezone, now).getTime() },
     );
-    decided.forEach((r, i) => reissued.set(r.id, rows[i]!.issues));
+    decided.forEach((r, i) =>
+      reissued.set(
+        r.id,
+        rows[i]!.issues.filter(
+          (issue, at, all) => all.findIndex((other) => other.field === issue.field && other.code === issue.code) === at,
+        ),
+      ),
+    );
     return reissued;
   }
 
