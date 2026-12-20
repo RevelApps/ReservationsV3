@@ -609,6 +609,11 @@ the person's decision (the lead, 2026-12-20).**
    at that time: the best approximation, since earlier contacts were not
    kept. The down step drops the columns and relabels `contact_changed` rows
    `staff` (they stay withdrawals; up cannot tell them apart again).
+6. *The last check before a campaign message leaves reads the same
+   decision* (Codex review of `0fb2c210`, point 2). The delivery worker
+   checks the organisation-wide opt-out of the address (e-mail) or number
+   (SMS) once more, as the audience and the batch do: an opt-out on another
+   profile between queueing and sending stops the message (`opted_out`).
 
 (k) **Lead decisions D1 and D2, 2026-12-20.**
 - *D1, a bookings column of another location can only be ignored.* The

@@ -5,15 +5,20 @@ import {
   createDatabase,
   type Database,
   locationGuests,
+  type MailTransport,
+  NotificationPlanner,
+  NotificationSender,
   smsOptedOut,
   withTenantContext,
 } from '@guestit/backend';
 import { Client } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { restaurant, type Restaurant } from '../capacity/capacity-setup';
+import { content } from '../marketing/marketing-setup';
 import { idempotency } from '../support/authz';
 import { FakeClock, startTestApp } from '../support/test-app';
 import { startTestDatabase, type TestDatabase } from '../support/test-database';
+import { FakeSmsTransport, PUBLIC_BASE_URL } from '../support/test-worker';
 
 // DR-194 (j), the Codex review of 0fb2c210 (round 3 on import-complete): an
 // opt-out stays with the contact it was given for, and the last check before
@@ -164,5 +169,107 @@ describe('point 1: an opt-out stays with the contact it was given for', () => {
       expect(await smsOptedOut(trx, org, '+31612345002', bob, 'marketing_sms')).toBe(true);
       expect(await smsOptedOut(trx, org, '+31612345003', cor, 'marketing_sms')).toBe(false);
     });
+  });
+});
+
+const mails: string[] = [];
+const mail: MailTransport = {
+  provider: 'test',
+  send: (message) => {
+    mails.push(message.to);
+    return Promise.resolve();
+  },
+};
+const sms = new FakeSmsTransport();
+
+/** The batch's job queue: the test delivers the message itself (delivered). */
+const noQueue = { enqueue: () => Promise.resolve() } as unknown as ConstructorParameters<typeof NotificationPlanner>[0];
+
+/** A campaign message to the guest, queued as the batch queues it (status sending, a recipient, a notification). */
+async function queued(r: Restaurant, guestId: string, channel: 'email' | 'sms'): Promise<string> {
+  const org = r.scope.organisationId;
+  const campaign = (
+    await owner.query<{ id: string }>(
+      `INSERT INTO marketing_campaign (organisation_id, location_id, name, status, default_language, channel, content,
+                                       sms_content, scheduled_at, next_batch_at, started_at)
+       VALUES ($1, $2, 'Winter', 'sending', 'nl', $3, $4, $5, $6, $6, $6) RETURNING id`,
+      [
+        org,
+        r.scope.locationId,
+        channel,
+        JSON.stringify(channel === 'email' ? content : {}),
+        channel === 'sms' ? JSON.stringify({ nl: { text: 'Hoi {firstname}, vrijdag oesteravond!' } }) : null,
+        '2026-12-20T09:00:00Z',
+      ],
+    )
+  ).rows[0]!.id;
+  const recipient = (
+    await owner.query<{ id: string }>(
+      `INSERT INTO marketing_recipient (organisation_id, location_id, campaign_id, guest_id, language, basis, status,
+                                        consent_event_id)
+       SELECT $1, $2, $3, $4, 'nl', 'consent', 'queued',
+              (SELECT id FROM consent_event WHERE guest_id = $4 AND granted ORDER BY occurred_at DESC, id DESC LIMIT 1)
+       RETURNING id`,
+      [org, r.scope.locationId, campaign, guestId],
+    )
+  ).rows[0]!.id;
+  const { rows } = await owner.query<{ email: string | null; phone: string | null }>(
+    `SELECT email, phone FROM guest WHERE id = $1`,
+    [guestId],
+  );
+  const planned = await withTenantContext(worker, r.scope, (trx) =>
+    new NotificationPlanner(noQueue, { sms: true }).marketing(
+      trx,
+      r.scope,
+      {
+        marketingRecipientId: recipient,
+        language: 'nl',
+        email: rows[0]!.email,
+        channel,
+        phone: rows[0]!.phone,
+        segments: 1,
+      },
+      clock.now(),
+    ),
+  );
+  return planned.notificationId;
+}
+
+/** The delivery worker's send of a queued message, with its outcome and skip reason. */
+async function delivered(r: Restaurant, notificationId: string) {
+  const sender = new NotificationSender(worker, mail, { publicBaseUrl: PUBLIC_BASE_URL, now: () => clock.now(), sms });
+  const outcome = await sender.deliver(
+    { organisationId: r.scope.organisationId, locationId: r.scope.locationId } as Parameters<
+      NotificationSender['deliver']
+    >[0],
+    notificationId,
+    1,
+  );
+  const { rows } = await owner.query<{ skip_reason: string | null }>(
+    `SELECT skip_reason FROM notification WHERE id = $1`,
+    [notificationId],
+  );
+  return { outcome, skipReason: rows[0]!.skip_reason };
+}
+
+describe('point 2: the last check before a campaign e-mail leaves reads the address-wide decision', () => {
+  it('an opt-out on another profile between queueing and sending stops the e-mail', async () => {
+    const r = await restaurant(app, 'codex3-2-delivery');
+    const bea = await guest(r, { name: 'Bea', email: 'bea@example.test' }, yes('marketing'));
+    const dirk = await guest(r, { name: 'Dirk', email: 'dirk@example.test' }, yes('marketing'));
+    const toBea = await queued(r, bea, 'email');
+    const toDirk = await queued(r, dirk, 'email');
+    // After the batch queued the e-mail, Bea's old (archived) profile with the same address unsubscribes.
+    await guest(
+      r,
+      { name: 'Bea Oud', email: 'bea@example.test', archived: true },
+      no('marketing', clock.now().toISOString()),
+    );
+
+    expect(await delivered(r, toBea)).toEqual({ outcome: 'skipped', skipReason: 'opted_out' });
+    expect(mails).not.toContain('bea@example.test');
+    // The other guest's e-mail leaves as before.
+    expect(await delivered(r, toDirk)).toEqual({ outcome: 'sent', skipReason: null });
+    expect(mails).toContain('dirk@example.test');
   });
 });

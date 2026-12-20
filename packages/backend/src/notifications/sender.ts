@@ -37,7 +37,7 @@ import {
 import { REMINDER_LEAD_MS } from './intents.ts';
 import { hasSms, renderMessage, renderReplySms, renderSms, type MessageValues } from './render.ts';
 import { effectiveTemplate } from './templates.ts';
-import { marketingSettings } from '../marketing/audience.ts';
+import { addressNoes, addressOptedOut, marketingSettings, numberNoes, numberOptedOut } from '../marketing/audience.ts';
 import {
   campaignImageUrl,
   contentFor,
@@ -444,7 +444,8 @@ export class NotificationSender {
   /**
    * FEAT-026 (DR-165, DR-175): one campaign e-mail. A guest's latest marketing
    * consent is checked once more (an unsubscribe since the batch wins:
-   * `opted_out`); a cancelled campaign sends nothing but its tests, and a
+   * `opted_out`), and so is the organisation-wide opt-out of the guest's
+   * address (an SMS: number) on any profile (DR-194 (j), addressOptedOut); a cancelled campaign sends nothing but its tests, and a
    * merged, anonymised or archived profile (DR-187) nothing (`stale`). The link
    * token is minted here, in the send transaction, so a failed send leaves
    * none. From: the organisation's own address only once verified, otherwise
@@ -468,6 +469,10 @@ export class NotificationSender {
       .leftJoin('guest as g', (join) =>
         join.onRef('g.id', '=', 'r.guest_id').onRef('g.organisation_id', '=', 'r.organisation_id'),
       )
+      // DR-194 (j), Codex review of 0fb2c210, point 2: the organisation-wide opt-out of the address or number,
+      // read once more right before the message leaves (as the audience and the batch read it).
+      .leftJoin(addressNoes(tenant.organisationId), (join) => join.onRef('address_no.key', '=', 'g.email_key'))
+      .leftJoin(numberNoes(tenant.organisationId), (join) => join.onRef('number_no.key', '=', 'g.phone'))
       .leftJoin('user_ as u', 'u.id', 'r.test_user_id')
       .leftJoin('widget_asset as a', (join) =>
         join
@@ -502,6 +507,8 @@ export class NotificationSender {
         sql<boolean | null>`(SELECT ce.granted FROM consent_event ce
           WHERE ce.organisation_id = r.organisation_id AND ce.guest_id = r.guest_id AND ce.kind = 'marketing'
           ORDER BY ce.occurred_at DESC, ce.id DESC LIMIT 1)`.as('granted'),
+        addressOptedOut.as('address_opted_out'),
+        numberOptedOut.as('number_opted_out'),
       ])
       .where('r.location_id', '=', tenant.locationId)
       .where('r.id', '=', recipientId)
@@ -519,7 +526,7 @@ export class NotificationSender {
       await this.mark(trx, tenant.locationId, id, { status: 'skipped', skip_reason: 'stale' });
       return 'skipped';
     }
-    if (!test && r.granted === false) {
+    if (!test && (r.granted === false || (r.channel === 'sms' ? r.number_opted_out : r.address_opted_out))) {
       await this.mark(trx, tenant.locationId, id, { status: 'skipped', skip_reason: 'opted_out' });
       return 'skipped';
     }
