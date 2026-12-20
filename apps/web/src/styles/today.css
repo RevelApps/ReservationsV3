@@ -207,6 +207,19 @@ a.card.todaycard:hover {
   .todaynew-label {
     display: none;
   }
+}
+/* The smallest phones (320 px): the date box keeps the width of its widest date (useStableWidth), so it gives up its
+   calendar icon and some padding instead; the plus then stays beside it, inside the screen (screen audit at 320). */
+@media (max-width: 360px) {
+  .todaydate {
+    gap: 4px;
+  }
+  .todaydate .datebox {
+    padding: 0 6px;
+  }
+  .todaydate .datebox svg {
+    display: none;
+  }
   .todaygrid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
