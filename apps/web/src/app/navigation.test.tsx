@@ -226,6 +226,36 @@ describe('guestit. one navigation in the reservation workspace', () => {
     expect(work).not.toHaveAttribute('inert');
   });
 
+  it('closing the menu over the page gives the focus back to an element that can take it (guestit-one 1.4.11)', async () => {
+    setup(undefined, true);
+    const lost: string[] = [];
+    const focus = HTMLElement.prototype.focus;
+    const spy = vi.spyOn(HTMLElement.prototype, 'focus').mockImplementation(function (
+      this: HTMLElement,
+      options?: FocusOptions,
+    ) {
+      // a browser ignores focus() on an inert element: the focus would be lost
+      if (this.closest('[inert]')) lost.push(this.getAttribute('aria-label') ?? this.tagName);
+      focus.call(this, options);
+    });
+    try {
+      const { router } = renderApp(`/l/${LOC_A}/settings/general`);
+      const toggle = await screen.findByRole('button', { name: 'Menu openen' });
+      fireEvent.click(toggle);
+      fireEvent.keyDown(document, { key: 'Escape' });
+      expect(toggle).toHaveFocus();
+      fireEvent.click(toggle);
+      fireEvent.click(
+        within(screen.getByRole('dialog', { name: 'Hoofdmenu' })).getByRole('link', { name: 'Openingstijden' }),
+      );
+      await waitFor(() => expect(router.state.location.pathname).toBe(`/l/${LOC_A}/settings/hours`));
+      expect(screen.getByRole('main')).toHaveFocus();
+      expect(lost).toEqual([]);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
   it('selects only the exact HQ page on a deep link, under Inzichten', async () => {
     fakeApi({
       'GET /me': () => ok(me({ permissions: ['location.read', 'reservation.read', 'report.read'] })),
