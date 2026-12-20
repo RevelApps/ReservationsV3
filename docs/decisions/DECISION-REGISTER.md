@@ -589,6 +589,20 @@ accepted by the lead, 2026-12-20).**
   instead of writing a row; a resume of such a commit is refused (422). The
   location's names are read once per job, outside the running transaction
   (no second connection per transaction).
+  *The dry run's dependencies* (the lead's design after the Codex review of
+  `368e3ab1`): the commit writes the rows the dry run stored, so it may only
+  do so while the mappings that dry run read still hold. A dry run records
+  the mapping version of its own file and of every file of the batch it may
+  read (the same set the batch link reads: cancelled files are left out), in
+  the job's preview JSON (internal; a rewrite that loses it fails safe). A
+  commit or resume whose recorded versions no longer hold — a file of the
+  batch remapped since — or whose dry run predates the record, is refused
+  with 409 `IMPORT_DRY_RUN_STALE` ("run the dry run again") and writes
+  nothing; the commit worker stops such a commit as interrupted
+  (`dry_run_stale`). The location check uses exactly those recorded files at
+  their recorded versions, so a cancelled file of the batch blocks nothing.
+  An interrupted commit whose dry run predates the record can only be rolled
+  back.
 - *D2, a review yes with an unreadable date* is dated by the import with the
   cause `consent_date_unreadable`, as a marketing yes is. The unreadable date
   keeps its notice `ignored_value`, so it is also counted without a yes.

@@ -291,7 +291,8 @@ ReservationRow  { externalId, guestRef, date, time, partySize, status,
   notice `bookings_location_ambiguous`; such a column is marked
   `otherLocation` and can only be ignored: the API refuses any field for it
   with 422 `IMPORT_OTHER_LOCATION_COLUMN`; the guarantee is a central filter
-  in the dry run, the batch link and the commit worker, DR-194), with the AI
+  in the dry run, the batch link and the commit worker, and a commit carries
+  out a dry run only while the mappings it read still hold, DR-194), with the AI
   off as well
   and over an AI answer; the file is recognised as Zenchef from its columns
   (`recognisedSource`), and then `'-` is an empty cell in every column. New
