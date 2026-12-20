@@ -59,6 +59,18 @@ class ImageDependencies(unittest.TestCase):
                     continue
                 self.assertIn(folder, copied, f"{app} image misses {packages}")
 
+    def test_the_images_keep_the_native_argon2_binary(self):
+        # Both images load @guestit/backend, which loads @node-rs/argon2 at start; its native binary
+        # is an optional package per platform. --omit=optional dropped it from the worker image, which
+        # then crashed on start ("Cannot find native binding"), found on the first server deploy.
+        self.assertIn("@node-rs/argon2", json.loads(load("packages/backend/package.json"))["dependencies"])
+        for app in IMAGE_APPS:
+            match = re.search(rf"^FROM manifests AS {app}-deps\nRUN (.+?)(?=\n\n|\nFROM )", self.dockerfile, re.M | re.S)
+            self.assertIsNotNone(match, f"{app}-deps stage")
+            stage = match.group(1)
+            self.assertNotIn("--omit=optional", stage, app)
+            self.assertIn("node -e \"require('@node-rs/argon2')\"", stage, app)
+
     def test_the_database_layer_has_a_single_kysely(self):
         versions = {k: v["version"] for k, v in self.lock["packages"].items() if k.endswith("node_modules/kysely")}
         self.assertEqual(list(versions), ["node_modules/kysely"], versions)
