@@ -1,4 +1,4 @@
-// guestit. one shell (OS-002, Alex 20-12-2026): the one top bar and floating navigation panel of every online Guestit
+// guestit. one shell (OS-002, product owner 20-12-2026): the one top bar and floating navigation panel of every online Guestit
 // app (Book first, then Teams, Control, HQ). Presentation only: the app passes its menu (shell-model.ts), its router's
 // link, its access checks, its locations and its account menu; the shell sends nothing, fetches nothing and keeps only
 // the user's own panel choice and favourites (through the app, see usePreferences in shell-model.ts).
@@ -87,6 +87,9 @@ export interface GuestitShellProps {
   account: { name: string; initials: string; detail?: string; menu: ReactNode }
   /** something small beside the context in the top bar (a trial badge) */
   extra?: ReactNode
+  /** 1.4.6: the middle of the top bar (room tabs): in the exact middle while both sides fit, otherwise beside the
+   * wider side with 16 px space; full bar height (an indicator sits on the bottom edge); scrolls, never wraps */
+  center?: ReactNode
   /** the panel choice and favourites (see readPreferences/writePreferences) */
   compact: boolean
   onCompactChange: (compact: boolean) => void
@@ -213,9 +216,12 @@ function usePlacement(open: boolean, anchor: RefObject<HTMLElement | null>, pane
       const vw = window.innerWidth
       const vh = window.innerHeight
       const gap = 8
+      // 1.4.5: a sub-menu to the right keeps a small breathing space from the rail itself, not from the tile inside it
+      const rail = side === 'right' ? (anchor.current!.closest('.g1s-panel') ?? anchor.current!).getBoundingClientRect() : a
+      const breathe = 12
       let top = side === 'right' ? a.top : a.bottom + gap
-      let left = side === 'right' ? a.right + gap : side === 'below-start' ? a.left : a.right - p.width
-      if (side === 'right' && left + p.width > vw - gap) left = Math.max(gap, a.left - gap - p.width)
+      let left = side === 'right' ? rail.right + breathe : side === 'below-start' ? a.left : a.right - p.width
+      if (side === 'right' && left + p.width > vw - gap) left = Math.max(gap, rail.left - breathe - p.width)
       left = Math.min(Math.max(gap, left), vw - p.width - gap)
       top = Math.min(Math.max(gap, top), vh - p.height - gap)
       setStyle({ top, left })
@@ -232,6 +238,8 @@ const fill = (template: string, label: string) => template.replace('{label}', la
 export function GuestitShell(props: GuestitShellProps) {
   const { app, apps = [app], menu, t, access, pathname, link: Link, icon, compact, favourites, onFavouritesChange } = props
   const tx: ShellTexts = { ...texts[props.lang], ...props.texts }
+  // 1.4.6: with a middle slot the two sides become groups; without one the top bar's DOM is unchanged
+  const wrap = (className: string, children: ReactNode) => (props.center ? <div className={className}>{children}</div> : children)
   const ownLayout = useShellLayout()
   const layout = props.layout ?? ownLayout
   const items = useMemo(() => resolveMenu(menu, access, t), [menu, access, t])
@@ -281,7 +289,10 @@ export function GuestitShell(props: GuestitShellProps) {
       <a className="g1s-skip" href={`#${props.mainId ?? 'g1s-main'}`}>
         {tx.skip}
       </a>
-      <header className="g1s-top" data-guestit-style="bediening">
+      <header className="g1s-top" data-guestit-style="bediening" data-center={props.center ? '' : undefined}>
+        {wrap(
+          'g1s-top-start',
+          <>
         <button
           ref={toggle}
           type="button"
@@ -304,7 +315,12 @@ export function GuestitShell(props: GuestitShellProps) {
             <ContextSwitch context={props.context} tx={tx} />
           </>
         ) : null}
-        <span className="g1s-spacer" />
+          </>,
+        )}
+        {props.center ? <div className="g1s-center">{props.center}</div> : <span className="g1s-spacer" />}
+        {wrap(
+          'g1s-top-end',
+          <>
         {props.extra ? <span className="g1s-extra">{props.extra}</span> : null}
         {layout !== 'phone' ? <FullscreenButton tx={tx} /> : null}
         {props.help ? <HelpButton tx={tx} content={props.help} /> : null}
@@ -323,6 +339,8 @@ export function GuestitShell(props: GuestitShellProps) {
         ) : null}
         <Divider />
         <AccountMenu account={props.account} tx={tx} />
+          </>,
+        )}
       </header>
       <div className="g1s-body">
         {layout !== 'phone' ? (
@@ -378,10 +396,13 @@ export function GuestitShell(props: GuestitShellProps) {
                 href={item.to!}
                 className="g1s-tab"
                 aria-current={trail.item === item.id || trail.group === item.id ? 'page' : undefined}
+                aria-label={item.status?.name}
+                data-emphasis={item.emphasis}
+                data-tone={item.status?.tone}
                 onClick={chosen}
               >
-                {item.icon ? icon(item.icon) : null}
-                <span>{item.shortLabel}</span>
+                {item.status ? <span className="g1s-tab-dot" aria-hidden="true" /> : item.icon ? icon(item.icon) : null}
+                <span>{item.status ? item.status.label : item.shortLabel}</span>
                 {item.count ? (
                   <span className="g1s-count" aria-label={item.countLabel}>
                     {item.count}
@@ -483,6 +504,18 @@ function PanelContent(p: PanelProps) {
   )
 }
 
+/** The accessible name of an entry with a live status: the destination first, then the state (Inklokken, Ingeklokt sinds 09:00). */
+const statusName = (item: ShellResolvedItem) => (item.status ? `${item.label}, ${item.status.name}` : undefined)
+
+function Status({ item }: { item: ShellResolvedItem }) {
+  return item.status ? (
+    <span className="g1s-status" aria-hidden="true">
+      <span className="g1s-tab-dot" />
+      {item.status.label}
+    </span>
+  ) : null
+}
+
 function Count({ item }: { item: ShellResolvedItem }) {
   return item.count ? (
     <span className="g1s-count" aria-label={item.countLabel}>
@@ -498,9 +531,17 @@ function ExpandedGroup({ item, open, onToggle, ...p }: PanelProps & { item: Shel
   if (!item.children)
     return (
       <li className="g1s-li">
-        <Link href={item.to!} className="g1s-row g1s-group" aria-current={active ? 'page' : undefined} onClick={p.onChosen}>
+        <Link
+          href={item.to!}
+          className="g1s-row g1s-group"
+          aria-current={active ? 'page' : undefined}
+          aria-label={statusName(item)}
+          data-tone={item.status?.tone}
+          onClick={p.onChosen}
+        >
           {item.icon ? <span className="g1s-icon">{p.icon(item.icon)}</span> : null}
           <span className="g1s-label">{item.label}</span>
+          <Status item={item} />
           <Count item={item} />
         </Link>
       </li>
@@ -564,8 +605,16 @@ function SubRow({ child, ...p }: PanelProps & { child: ShellResolvedItem }) {
   return (
     <li className="g1s-li">
       <div className="g1s-sub-row">
-        <Link href={child.to!} className="g1s-row g1s-child" aria-current={p.trail.item === child.id ? 'page' : undefined} onClick={p.onChosen}>
+        <Link
+          href={child.to!}
+          className="g1s-row g1s-child"
+          aria-current={p.trail.item === child.id ? 'page' : undefined}
+          aria-label={statusName(child)}
+          data-tone={child.status?.tone}
+          onClick={p.onChosen}
+        >
           <span className="g1s-label">{child.label}</span>
+          <Status item={child} />
           <Count item={child} />
         </Link>
         {p.editing && pinnable && p.mode === 'expanded' ? (
@@ -592,9 +641,22 @@ function CompactGroup({ item, ...p }: PanelProps & { item: ShellResolvedItem }) 
   if (!item.children)
     return (
       <li className="g1s-li">
-        <Link href={item.to!} className="g1s-tile" aria-current={active ? 'page' : undefined} aria-label={item.label} onClick={p.onChosen}>
-          {item.icon ? <span className="g1s-icon">{p.icon(item.icon)}</span> : null}
-          <span className="g1s-label">{item.shortLabel}</span>
+        <Link
+          href={item.to!}
+          className="g1s-tile"
+          aria-current={active ? 'page' : undefined}
+          aria-label={statusName(item) ?? item.label}
+          data-tone={item.status?.tone}
+          onClick={p.onChosen}
+        >
+          {item.status ? (
+            <span className="g1s-icon">
+              <span className="g1s-tab-dot" aria-hidden="true" />
+            </span>
+          ) : item.icon ? (
+            <span className="g1s-icon">{p.icon(item.icon)}</span>
+          ) : null}
+          <span className="g1s-label">{item.status ? item.status.label : item.shortLabel}</span>
           <Count item={item} />
         </Link>
       </li>

@@ -67,14 +67,14 @@ export function GuestitLogin(props: GuestitLoginProps) {
   const T = { ...texts[lang], ...props.texts }
   const say = (key: keyof LoginTexts, values: Record<string, string | number> = {}) => fill(T[key], { product, ...values })
   const [step, setStep] = useState<Step>(props.initialStep ?? 'welcome')
-  // the next step slides in from the right, a step back from the left (Alex 19-12-2026); none with reduced motion
+  // the next step slides in from the right, a step back from the left (product owner 19-12-2026); none with reduced motion
   const [dir, setDir] = useState<'next' | 'back' | 'none'>('none')
   const go = (to: Step, way: 'next' | 'back') => {
     setDir(way)
     setStep(to)
   }
   // on arrival the photo panel sweeps in from the right and the form rises; at the code step the panel slides
-  // across to the left and the form waits on the right (Alex 19-12-2026: attention to how signing in feels)
+  // across to the left and the form waits on the right (product owner 19-12-2026: attention to how signing in feels)
   const [intro, setIntro] = useState(true)
   useEffect(() => {
     const timer = window.setTimeout(() => setIntro(false), 1200)

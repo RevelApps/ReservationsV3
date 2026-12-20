@@ -65,6 +65,14 @@ the active language (`apps/web/src/ui/useStableWidth.ts`); `apps/web/e2e/no-jump
 months in four languages at 1440, 1133 and 390 px and fails on any shift of more than 1 px. (The hook and the test are on
 `feature/guestit-one-toolbar`.)
 
+## Merge notes
+
+- `apps/web/vendor/guestit-one` is guestit-one **1.4.7**, a snapshot of commit `d24d458` on the package's branch
+  `feature/guestit-shell` (vendored with `scripts/vendor.mjs`; `node apps/web/vendor/guestit-one/check.mjs` must say
+  "in orde (pakket 1.4.7)"). The package itself is not yet on its own main; the vendored copy is self-contained.
+- Fallback agreed for the go-live: if this branch is not fully green in time, the previous tip `56364b39`
+  (guestit-one 1.3.0) is merged instead, and 1.4.7 follows right after the go-live.
+
 ## Rollback
 
 `git revert` of the commits on this branch, or simply not merging the branch. There is no database or server change.
