@@ -13,6 +13,8 @@ import {
   requestCommit,
   requestDryRun,
   runAnalysis,
+  sendCommit,
+  sendDryRun,
   runDryRun,
   saveMapping,
   uploaded,
@@ -75,6 +77,8 @@ async function dryRunOverriding(r: Restaurant, file: string, override: Record<st
   expect(await runDryRun(deps(), r, requested.id)).toBe('validated');
   return { proposed, job: await getJob(r, requested.id) };
 }
+
+const codeOf = (res: { body: unknown }) => (res.body as { error?: { code?: string } }).error?.code;
 
 const locationName = async (r: Restaurant) =>
   (await owner.query<{ name: string }>('SELECT name FROM location WHERE id = $1', [r.scope.locationId])).rows[0]!.name;
@@ -208,13 +212,21 @@ describe('"Bookings number <location>" only for the import\'s own location', () 
       const r = await restaurant(app, `codex-d1-${learnedAs}`);
       const a = await locationName(r);
       const header = [`Bookings number ${a}`, 'Bookings number Elders'];
-      const first = await dryRunOverriding(
-        r,
-        csv(header, ['7', '4321']),
-        learnedAs === 'note' ? { 'Bookings number Elders': 'guest.noteField' } : {},
-      );
+      const first = await dryRunOverriding(r, csv(header, ['7', '4321']), {});
       await requestCommit(r, first.job);
       expect(await commits.runCommit(r.scope, first.job.id)).toBe('committed');
+      if (learnedAs === 'note') {
+        // A template learned before D1 (the API refuses that mapping since): A's view of the other column as a note.
+        await owner.query(
+          `UPDATE import_template
+              SET entries_json = (SELECT jsonb_agg(CASE WHEN e->>'sourceColumn' = $2
+                                                        THEN jsonb_set(e, '{targetField}', '"guest.noteField"')
+                                                        ELSE e END)
+                                    FROM jsonb_array_elements(entries_json) e)
+            WHERE learned_from_job_id = $1`,
+          [first.job.id, 'Bookings number Elders'],
+        );
+      }
       // The organisation's templates are shared by its locations: the same export imported at "Elders".
       await owner.query('UPDATE location SET name = $2 WHERE id = $1', [r.scope.locationId, 'Elders']);
       const { proposed, job } = await dryRun(r, csv(header, ['6789', '55']), null);
@@ -270,14 +282,14 @@ describe('"Bookings number <location>" only for the import\'s own location', () 
         sourceColumn: e.sourceColumn,
         targetField: e.sourceColumn === 'Bookings number Elders' ? target : e.targetField,
       }));
-    for (const target of ['guest.noteField', 'guest.tags', 'reservation.notes']) {
+    for (const target of ['guest.noteField', 'guest.tags', 'reservation.noteField']) {
       const res = await r.admin.send(
         'post',
         r.path(`/imports/${proposed.id}/map`),
         { version: proposed.version, mappings: entries(target), valueMappings: proposed.mapping?.valueMappings ?? [] },
         { headers: idempotency() },
       );
-      expect([res.status, (res.body as { code?: string }).code], target).toEqual([422, 'IMPORT_OTHER_LOCATION_COLUMN']);
+      expect([res.status, codeOf(res)], target).toEqual([422, 'IMPORT_OTHER_LOCATION_COLUMN']);
     }
     // Ignoring it is allowed.
     const kept = await saveMapping(r, proposed, {
@@ -286,4 +298,67 @@ describe('"Bookings number <location>" only for the import\'s own location', () 
     });
     expect(kept.mapping?.entries.find((e) => e.sourceColumn === 'Bookings number Elders')?.targetField).toBeNull();
   });
+
+  // Codex review of 3cc150ad, point 1: a job analysed before D1 has no flag on the column; the location is checked
+  // again from the column's name and the job's location, at the mapping, the dry run and the commit.
+  it('a job analysed before D1 (no flag) is checked again from the header: map, dry run and commit refuse', async () => {
+    const r = await restaurant(app, 'd1-unflagged');
+    const name = await locationName(r);
+    const file = csv([`Bookings number ${name}`, 'Bookings number Elders'], ['7', '4321']);
+    const analysed = await requestAnalysis(r, await uploaded(r, 'file.csv', Buffer.from(file, 'utf8')));
+    await runAnalysis({ ...deps(), ai: null }, r, analysed.id);
+    // As stored before D1: no otherLocation on any column.
+    await owner.query(
+      `UPDATE import_source
+          SET schema_json = jsonb_set(schema_json, '{columns}',
+                (SELECT jsonb_agg(c - 'otherLocation') FROM jsonb_array_elements(schema_json->'columns') c))
+        WHERE import_job_id = $1`,
+      [analysed.id],
+    );
+    const proposed = await getJob(r, analysed.id);
+    expect(proposed.schema?.columns.some((c) => c.otherLocation)).toBe(false);
+    const entries = (target: string | null) =>
+      (proposed.mapping?.entries ?? []).map((e) => ({
+        sourceColumn: e.sourceColumn,
+        targetField: e.sourceColumn === 'Bookings number Elders' ? target : e.targetField,
+      }));
+    const refused = await r.admin.send(
+      'post',
+      r.path(`/imports/${proposed.id}/map`),
+      { version: proposed.version, mappings: entries('guest.noteField'), valueMappings: [] },
+      { headers: idempotency() },
+    );
+    expect([refused.status, codeOf(refused)]).toEqual([422, 'IMPORT_OTHER_LOCATION_COLUMN']);
+
+    // A mapping saved before D1 that gives the column a field (written directly: the API refuses it now).
+    const mapped = await saveMapping(r, proposed, { mappings: entries(null), valueMappings: [] });
+    const giveNote = () =>
+      owner.query(
+        `UPDATE import_mapping SET target_field = 'guest.noteField'
+          WHERE import_job_id = $1 AND mapping_version = $2 AND source_column = 'Bookings number Elders'`,
+        [mapped.id, mapped.mapping!.version],
+      );
+    await giveNote();
+    const dry = await sendDryRun(r, mapped, {});
+    expect([dry.status, codeOf(dry)]).toEqual([422, 'IMPORT_OTHER_LOCATION_COLUMN']);
+
+    // A dry run of the mapping as allowed, then the field given before the commit: the commit refuses.
+    await owner.query(
+      `UPDATE import_mapping SET target_field = NULL
+        WHERE import_job_id = $1 AND mapping_version = $2 AND source_column = 'Bookings number Elders'`,
+      [mapped.id, mapped.mapping!.version],
+    );
+    const requested = await requestDryRun(r, mapped, {});
+    expect(await runDryRun(deps(), r, requested.id)).toBe('validated');
+    const validated = await getJob(r, requested.id);
+    await giveNote();
+    const commit = await sendCommit(r, validated);
+    expect([commit.status, codeOf(commit)]).toEqual([422, 'IMPORT_OTHER_LOCATION_COLUMN']);
+
+    // A dry run already queued with such a mapping (before the deploy) leaves the column out in the worker.
+    await owner.query(`UPDATE import_job SET status = 'validating' WHERE id = $1`, [mapped.id]);
+    expect(await runDryRun(deps(), r, mapped.id)).toBe('validated');
+    const rows = await owner.query('SELECT normalised_json FROM import_record WHERE import_job_id = $1', [mapped.id]);
+    expect(JSON.stringify(rows.rows)).not.toContain('4321');
+  }, 60_000);
 });

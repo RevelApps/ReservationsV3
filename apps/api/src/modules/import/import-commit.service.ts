@@ -53,7 +53,7 @@ import { PermissionChecker } from '../tenancy/access';
 import { ScopedRepository } from '../tenancy/scoped-repository';
 import type { RequestContext } from '../tenancy/request-context';
 import { COMMIT_STATES, commitParts, type CommitColumns, provenanceCounts } from './import-commit.records';
-import { ImportService } from './import.service';
+import { ImportService, refuseOtherLocation } from './import.service';
 
 /** Rows per transaction: an interrupted commit or rollback loses at most one batch, which is redone. */
 export const COMMIT_BATCH = 200;
@@ -119,6 +119,15 @@ export class ImportCommitService extends ScopedRepository {
       if (job.status !== 'validated' || job.dry_run === 0) {
         throw ApiError.conflict('IMPORT_NOT_READY', 'Run the dry run and decide every exception first.');
       }
+      // DR-194 (D1; Codex review of 3cc150ad): never a bookings column of another location, also from a mapping
+      // saved before D1.
+      const mapping = await trx
+        .selectFrom('import_mapping')
+        .select(['source_column', 'target_field'])
+        .where('import_job_id', '=', id)
+        .where('mapping_version', '=', job.mapping_version)
+        .execute();
+      await refuseOtherLocation(this.db, { organisationId: scope.organisationId, locationId }, mapping);
       const pending = await trx
         .selectFrom('import_record')
         .select('id')

@@ -62,6 +62,7 @@ import {
   type ObjectStore,
   loadDocument,
   NeedsExtractionError,
+  otherLocationColumnsOf,
 } from '@guestit/backend';
 import { sql, type Transaction } from 'kysely';
 import { z } from 'zod';
@@ -465,8 +466,14 @@ export class ImportService extends ScopedRepository {
     });
     const schema = SourceSchema.parse(before.schema_json);
     const columns = schema.columns.map((column) => column.name);
-    // DR-194 (D1): a bookings column of another location can only be ignored, also by hand.
-    const otherLocation = new Set(schema.columns.flatMap((column) => (column.otherLocation ? [column.name] : [])));
+    // DR-194 (D1): a bookings column of another location can only be ignored, also by hand. Codex review of
+    // 3cc150ad: computed again from the names and the job's location, also for a job analysed before the flag.
+    const otherLocation = await otherLocationColumnsOf(
+      this.db,
+      { organisationId: scope.organisationId, locationId },
+      columns,
+    );
+    for (const column of schema.columns) if (column.otherLocation) otherLocation.add(column.name);
 
     // The person's choices: known columns, each once; a target field at most once; value mappings that fit.
     const chosen = new Map<string, TargetField | null>();
@@ -641,6 +648,7 @@ export class ImportService extends ScopedRepository {
       if (mapped.length === 0 || missingFields(mapped).length > 0) {
         throw ApiError.conflict('IMPORT_MAPPING_INCOMPLETE', 'Map the mandatory fields before the dry run.');
       }
+      await refuseOtherLocation(this.db, { organisationId: scope.organisationId, locationId }, mapping);
       await trx
         .updateTable('import_job')
         .set({
@@ -1387,4 +1395,25 @@ function problem(status: HttpStatus, code: string, message: string): ApiError {
 
 function invalid(code: string, field: string, message: string): ApiError {
   return new ApiError(HttpStatus.UNPROCESSABLE_ENTITY, 'validation', code, message, [{ field, code }]);
+}
+
+/**
+ * DR-194 (D1; Codex review of 3cc150ad, point 1): a mapping that gives a
+ * bookings column of another location a field is refused (422), also one
+ * saved before D1. Computed from the column names and the job's location.
+ */
+export async function refuseOtherLocation(
+  db: Database,
+  scope: { organisationId: string; locationId: string },
+  mapping: readonly { source_column: string; target_field: string | null }[],
+): Promise<void> {
+  const given = mapping.filter((m) => m.target_field !== null).map((m) => m.source_column);
+  const other = await otherLocationColumnsOf(db, scope, given);
+  if (other.size > 0) {
+    throw invalid(
+      'IMPORT_OTHER_LOCATION_COLUMN',
+      'mappings',
+      'The bookings of another location can only be left out of this import.',
+    );
+  }
 }

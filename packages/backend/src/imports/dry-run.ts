@@ -33,6 +33,7 @@ import { auditImport } from './analyze.ts';
 import { ImportFileError, NeedsExtractionError } from './errors.ts';
 import { loadDocument } from './document-store.ts';
 import { type BatchSibling, linkBatch } from './batch-link.ts';
+import { otherLocationColumnsOf } from './location-columns.ts';
 import { importedInstant } from './normalise.ts';
 import { type FillProfile, fillProfileOf, fillSourcesOf, markNotFilled } from './fill.ts';
 import {
@@ -209,8 +210,15 @@ export async function dryRunImport(
       .where('mapping_version', '=', job.mapping_version)
       .orderBy('position')
       .execute();
+    // DR-194 (D1; Codex review of 3cc150ad): a bookings column of another location is never read, also when a
+    // mapping saved before D1 gives it a field.
+    const otherLocation = await otherLocationColumnsOf(
+      db,
+      located,
+      mapping.map((m) => m.source_column),
+    );
     let columns: MappedColumn[] = mapping
-      .filter((m) => m.target_field !== null)
+      .filter((m) => m.target_field !== null && !otherLocation.has(m.source_column))
       .map((m) => ({ sourceColumn: m.source_column, targetField: m.target_field as TargetField }));
     const valueMappings = mapping.flatMap((m) => m.value_mappings_json as unknown as ValueMapping[]);
     // FEAT-027: a guest number in this file brings the guest's details from another file of the batch.
