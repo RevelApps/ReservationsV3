@@ -75,6 +75,14 @@ const storedCauses = async (jobId: string) =>
       [jobId],
     )
   ).rows.map((row) => row.causes);
+// Codex round 2 on import-complete, point 4: the causes in the job's counts (counts_json.causes).
+const countedCauses = async (jobId: string) =>
+  (
+    await owner.query<{ causes: string[] | null }>(
+      `SELECT jsonb_path_query_array(counts_json, '$.causes[*].cause') AS causes FROM import_job WHERE id = $1`,
+      [jobId],
+    )
+  ).rows[0]!.causes;
 const withdrawals = async () =>
   (
     await owner.query<{ granted: boolean; source: string }>(
@@ -165,6 +173,12 @@ describe('DR-187 migrations: the rollback withdrawal and the consent causes', ()
       ['consent_other_contact'],
       ['consent_opted_out'],
     ]);
+    // The job's counts hold the four causes (only those: the last one to leave leaves an empty list).
+    await owner.query(
+      `UPDATE import_job SET counts_json = jsonb_set(counts_json, '{causes}', $2::jsonb) WHERE id = $1`,
+      [jobId, JSON.stringify(CAUSES.map((cause) => ({ cause, count: 1 })))],
+    );
+    expect(await countedCauses(jobId)).toEqual(CAUSES);
     await withServerLock(async () => {
       for (let step = 0; step < NEWER; step++) dbmate(tdb.migrationUrl, 'rollback');
       // 20270104050000 first (the newest): the job column goes, the events stay as they were.
@@ -186,16 +200,19 @@ describe('DR-187 migrations: the rollback withdrawal and the consent causes', ()
         ['consent_other_contact'],
         [],
       ]);
+      expect(await countedCauses(jobId)).toEqual(CAUSES.slice(0, 3));
       // 20270104030000: consent_not_recorded leaves.
       dbmate(tdb.migrationUrl, 'rollback');
       const before = await constraint('import_record_causes_check');
       expect(before).not.toContain('consent_not_recorded');
       expect(before).toContain('consent_other_contact');
       expect(await storedCauses(jobId)).toEqual([[], ['consent_date_unreadable'], [], ['consent_other_contact'], []]);
+      expect(await countedCauses(jobId)).toEqual(['consent_date_unreadable', 'consent_other_contact']);
       for (let step = 3; step < OWN_STEPS; step++) dbmate(tdb.migrationUrl, 'rollback');
       const old = await constraint('import_record_causes_check');
       for (const cause of CAUSES) expect(old).not.toContain(cause);
       expect(await storedCauses(jobId)).toEqual([[], [], [], [], []]);
+      expect(await countedCauses(jobId)).toEqual([]);
       // The withdrawal stays a withdrawal, labelled by the process that made it.
       expect(await constraint('consent_event_source_check')).not.toContain('import_rollback');
       expect(await withdrawals()).toEqual([

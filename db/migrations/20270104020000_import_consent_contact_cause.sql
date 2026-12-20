@@ -18,6 +18,12 @@ ALTER TABLE import_record VALIDATE CONSTRAINT import_record_causes_check;
 -- Reason (MIGRATION-STANDARD): the cause leaves the stored cause lists. It is a notice only, never a reason a
 -- row was skipped, and the next dry run computes it again.
 ALTER TABLE import_record DROP CONSTRAINT import_record_causes_check;
+-- Codex round 2 on import-complete, point 4: the cause also leaves the jobs' cause counts (counts_json.causes).
+UPDATE import_job SET counts_json = jsonb_set(counts_json, '{causes}', COALESCE(
+    (SELECT jsonb_agg(e ORDER BY i) FROM jsonb_array_elements(counts_json->'causes') WITH ORDINALITY AS t(e, i)
+      WHERE e->>'cause' IS DISTINCT FROM 'consent_other_contact'),
+    '[]'::jsonb))
+  WHERE jsonb_typeof(counts_json->'causes') = 'array' AND counts_json->'causes' @> '[{"cause": "consent_other_contact"}]';
 UPDATE import_record SET causes = array_remove(causes, 'consent_other_contact')
   WHERE 'consent_other_contact' = ANY (causes);
 ALTER TABLE import_record ADD CONSTRAINT import_record_causes_check CHECK (causes <@ ARRAY[
