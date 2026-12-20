@@ -390,12 +390,19 @@ export function ReservationsPage() {
   const loading = reservations.isPending || day.isPending || floor.isPending;
   const failed = reservations.error ?? day.error ?? floor.error;
   const label = formatBusinessDate(date, locale);
-  const periodTexts = sampleDates(today).flatMap((d) => [
-    relativeDay(t, d, today, locale),
-    periodLabel('week', d, locale),
-    periodLabel('month', d, locale),
-  ]);
-  const dateBox = useStableWidth<HTMLLabelElement>({ 'time, span[aria-live]': periodTexts });
+  // Codex 740360c6: the samples (about 500 formatted dates) are built once per business date and language, not on
+  // every render.
+  const dateSets = useMemo(
+    () => ({
+      'time, span[aria-live]': sampleDates(today).flatMap((d) => [
+        relativeDay(t, d, today, locale),
+        periodLabel('week', d, locale),
+        periodLabel('month', d, locale),
+      ]),
+    }),
+    [t, today, locale],
+  );
+  const dateBox = useStableWidth<HTMLLabelElement>(dateSets);
   const closed = !loading && services.length === 0;
   const fallback = useMemo(() => {
     const noon = Date.parse(`${date}T12:00:00Z`);

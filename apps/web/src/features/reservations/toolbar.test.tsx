@@ -90,6 +90,32 @@ describe('the day toolbar (OS-002 § 8.2)', () => {
     expect(controls()).toBe(inDay);
   });
 
+  it('a new render does not format the date samples again (Codex 740360c6)', async () => {
+    setup();
+    renderApp(`/l/${LOC_A}/reservations?date=${DATE}&view=list`);
+    await waitFor(() => expect(screen.getAllByRole('combobox')).toHaveLength(2));
+    const original = Intl.DateTimeFormat;
+    let made = 0;
+    Intl.DateTimeFormat = new Proxy(original, {
+      construct(target, args: ConstructorParameters<typeof Intl.DateTimeFormat>) {
+        made++;
+        return new target(...args);
+      },
+      apply(target, _self, args: ConstructorParameters<typeof Intl.DateTimeFormat>) {
+        made++;
+        return target(...args);
+      },
+    });
+    try {
+      fireEvent.change(screen.getByRole('combobox', { name: 'Periode' }), { target: { value: 'week' } });
+      await waitFor(() => expect(screen.getByRole('combobox', { name: 'Periode' })).toHaveValue('week'));
+    } finally {
+      Intl.DateTimeFormat = original;
+    }
+    // about 500 formatted samples per render before the fix; a render now formats only what it shows
+    expect(made).toBeLessThan(120);
+  });
+
   it('search, full screen and the filters sit behind Meer opties', async () => {
     setup();
     renderApp(`/l/${LOC_A}/reservations?date=${DATE}&view=list`);
