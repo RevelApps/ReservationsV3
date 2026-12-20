@@ -431,3 +431,34 @@ describe('the change window through the settings API (ZC item 3, Codex)', () => 
     }
   });
 });
+
+describe('a staff move clears the kept cancellation deadline (ZC item 3)', () => {
+  it('after a late guest move, a staff move is an agreement: free cancellation follows the normal rule again', async () => {
+    const booked = await book({ date: '2026-10-08', time: '19:00', partySize: 2, email: 'akkoord@test.nl' });
+    const token = tokenOf(booked.manageUrl);
+    await putSettings({ changeHours: 1 });
+    try {
+      // 90 minutes before 19:00 CEST (17:00 UTC): cancelling closed, changing open; the guest moves it.
+      clock.advance(new Date('2026-10-08T15:30:00.000Z').getTime() - clock.now().getTime());
+      const moved = await change(token, { date: '2026-10-10', time: '19:00', partySize: 2 });
+      expect(moved.status, JSON.stringify(moved.body)).toBe(200);
+      expect(ManageView.parse(moved.body)).toMatchObject({ canCancel: false, cancelUntil: '2026-10-07T17:00:00.000Z' });
+
+      // Staff move it by agreement with the guest.
+      const current = await staffGet(booked.id);
+      const staff = await r.admin.send(
+        'patch',
+        r.path(`/reservations/${booked.id}`),
+        { version: current.version, patch: { date: '2026-10-13', time: '18:30' } },
+        { headers: idempotency() },
+      );
+      expect(staff.status, JSON.stringify(staff.body)).toBe(200);
+      expect(await view(token)).toMatchObject({ canCancel: true, cancelUntil: '2026-10-12T16:30:00.000Z' });
+      const cancel = await client().post(`/manage/${token}/cancel`, {});
+      expect(cancel.status, JSON.stringify(cancel.body)).toBe(200);
+      expect(await staffGet(booked.id)).toMatchObject({ bookingStatus: 'cancelled' });
+    } finally {
+      await putSettings({ changeHours: null });
+    }
+  });
+});

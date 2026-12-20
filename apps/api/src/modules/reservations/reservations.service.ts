@@ -1083,6 +1083,8 @@ export class ReservationsService extends ScopedRepository {
         .set((eb) => ({
           version: eb('version', '+', 1),
           ...(keptCancelUntil ? { guest_cancel_until: keptCancelUntil } : {}),
+          // ZC item 3: a staff move is an agreement with the guest; free cancellation follows the normal rule again.
+          ...(checked && !guest ? { guest_cancel_until: null } : {}),
           ...(checked
             ? {
                 start_at: checked.candidate.startsAt,
