@@ -3819,3 +3819,9 @@ body:has(.toast) .planbody .mx-wrap {
   border-radius: 10px;
   padding: 12px;
 }
+
+/* ZC item 6: the "Voorgesteld" mark on a request with an open time proposal, in a matrix block. */
+.mx-blk .propmark {
+  flex: none;
+  padding: 1px 7px;
+}

@@ -8,6 +8,20 @@ import { describeProblem } from './labels';
 import { useRefreshReservations, useScope } from './queries';
 
 /**
+ * ZC item 6: the mark on a request with an open time proposal, in the list and
+ * the matrix; the title says the proposed date and time, as the editor's pill.
+ */
+export function ProposalBadge({ proposal }: { proposal: Reservation['proposal'] }) {
+  const { t } = useTranslation();
+  if (!proposal) return null;
+  return (
+    <span className="pill sig propmark" title={t('res.proposal.pill', { date: proposal.date, time: proposal.time })}>
+      {t('res.proposal.badge')}
+    </span>
+  );
+}
+
+/**
  * ZC item 6 (Zenchef: propose a new time on a request): staff pick another
  * date and time for a request; the guest gets the proposal by e-mail and
  * accepts it from the manage page. A form of its own, so the editor's autosave

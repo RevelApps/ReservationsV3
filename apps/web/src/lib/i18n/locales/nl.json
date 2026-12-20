@@ -829,7 +829,8 @@
       "date": "Datum",
       "time": "Tijd",
       "send": "Voorstel versturen",
-      "pill": "Voorgesteld: {date} {time}"
+      "pill": "Voorgesteld: {date} {time}",
+      "badge": "Voorgesteld"
     }
   },
   "wait": {

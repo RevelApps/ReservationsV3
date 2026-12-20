@@ -829,7 +829,8 @@
       "date": "Date",
       "time": "Heure",
       "send": "Envoyer la proposition",
-      "pill": "Proposé : {date} {time}"
+      "pill": "Proposé : {date} {time}",
+      "badge": "Proposé"
     }
   },
   "wait": {

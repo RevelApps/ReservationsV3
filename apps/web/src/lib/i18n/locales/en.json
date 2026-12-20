@@ -829,7 +829,8 @@
       "date": "Date",
       "time": "Time",
       "send": "Send proposal",
-      "pill": "Proposed: {date} {time}"
+      "pill": "Proposed: {date} {time}",
+      "badge": "Proposed"
     }
   },
   "wait": {

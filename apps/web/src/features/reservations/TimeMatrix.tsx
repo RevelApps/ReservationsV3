@@ -9,6 +9,7 @@ import { Icon } from '../../ui/Icon';
 import type { TypeInfo } from './ReservationList';
 import { blockClass, guestLabel } from './labels';
 import { textOn, topTag, TYPE_NONE, TYPE_WALKIN, vividColour } from './block-colour';
+import { ProposalBadge } from './ProposeTime';
 import { isLive, type MatrixWindow, packLanes, snap, type SeatInfo } from './model';
 
 /** Pixels per 15 minutes and the width of the table column, as in the prototype (MXW, .mx-tab). */
@@ -271,11 +272,14 @@ export function TimeMatrix(props: Props) {
     const name = guestLabel(t, r.guest) ?? t('res.noName');
     const dragging = drag?.id === r.id && drag.active;
     const type = r.reservationTypeId ? types.get(r.reservationTypeId) : undefined;
+    // ZC item 6: an open time proposal on a request.
+    const proposal = r.proposal ? t('res.proposal.pill', { date: r.proposal.date, time: r.proposal.time }) : null;
     const title = [
       `${name} · ${t('res.guests', { count: r.partySize })}`,
       type?.name,
       `${r.time} (${r.durationMinutes} min) · ${seat?.label ?? t('res.noTable')}`,
       `${t(`res.booking.${r.bookingStatus}`)} · ${t(`res.visit.${r.visitStatus}`)}`,
+      proposal,
       r.occasion,
       r.note,
       r.tags.join(', ') || null,
@@ -338,7 +342,7 @@ export function TimeMatrix(props: Props) {
           }}
           title={title}
           aria-description={`${t(`res.booking.${r.bookingStatus}`)} · ${t(`res.visit.${r.visitStatus}`)}`}
-          aria-label={`${name}, ${r.time}, ${t('res.guests', { count: r.partySize })}${type ? `, ${type.name}` : ''}${hasAdditionalInfo(infoFacts(r)) ? `, ${infoLabel(t, i18n.resolvedLanguage ?? 'nl', infoFacts(r))}` : ''}${r.hasExperience ? `, ${t(r.experienceIssued ? 'bx.mark.issued' : 'bx.mark.open')}` : ''}${r.assignment?.locked ? `, ${t('assignment.locked')}` : r.assignment?.state === 'provisional' ? `, ${t('assignment.provisional')}` : ''}`}
+          aria-label={`${name}, ${r.time}, ${t('res.guests', { count: r.partySize })}${type ? `, ${type.name}` : ''}${proposal ? `, ${proposal}` : ''}${hasAdditionalInfo(infoFacts(r)) ? `, ${infoLabel(t, i18n.resolvedLanguage ?? 'nl', infoFacts(r))}` : ''}${r.hasExperience ? `, ${t(r.experienceIssued ? 'bx.mark.issued' : 'bx.mark.open')}` : ''}${r.assignment?.locked ? `, ${t('assignment.locked')}` : r.assignment?.state === 'provisional' ? `, ${t('assignment.provisional')}` : ''}`}
           onClick={() => {
             if (swallowClick.current) {
               swallowClick.current = false;
@@ -358,6 +362,7 @@ export function TimeMatrix(props: Props) {
           <span className="pax">{r.partySize}</span>
           <span className="nm">{first ? name : `↔ ${name}`}</span>
           {first && !short && r.offerName ? <span className="bar-arr">{r.offerName.split('·')[0]!.trim()}</span> : null}
+          {first && !short ? <ProposalBadge proposal={r.proposal} /> : null}
           {vertical ? <span className="mxv-ic">{icons}</span> : icons}
           {r.assignment?.locked ? <Icon name="lock" /> : null}
           {movable ? <span className="mx-grip" data-grip="1" aria-hidden="true" /> : null}

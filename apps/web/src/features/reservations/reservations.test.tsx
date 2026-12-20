@@ -540,6 +540,40 @@ describe('the time matrix', () => {
   });
 });
 
+// ZC item 6: a request with an open time proposal says so in the list and in the matrix.
+describe('a request with a proposed time', () => {
+  const rows = [
+    reservation(1, {
+      time: '19:00',
+      bookingStatus: 'request',
+      proposal: { date: DATE, time: '20:30', startAt: `${DATE}T18:30:00.000Z` },
+    }),
+    reservation(2, { time: '21:00', bookingStatus: 'request' }),
+  ];
+
+  it('the list marks it "Voorgesteld", with the proposed time; a request without one has no mark', async () => {
+    setup({ rows });
+    renderApp(page());
+    const table = await screen.findByRole('table', { name: 'Reserveringen' });
+    const [withProposal, without] = within(table).getAllByRole('row').slice(1);
+    const badge = within(withProposal!).getByText('Voorgesteld');
+    expect(badge).toHaveAttribute('title', `Voorgesteld: ${DATE} 20:30`);
+    expect(within(without!).queryByText('Voorgesteld')).toBeNull();
+  });
+
+  it('the matrix marks its block "Voorgesteld", with the proposed time; a request without one has no mark', async () => {
+    setup({ rows });
+    renderApp(page('&view=matrix'));
+    const block = await screen.findByRole('button', { name: /^Gast 1, 19:00/ });
+    const badge = within(block).getByText('Voorgesteld');
+    expect(badge).toHaveAttribute('title', `Voorgesteld: ${DATE} 20:30`);
+    expect(block).toHaveAccessibleName(expect.stringContaining(`Voorgesteld: ${DATE} 20:30`));
+    const other = screen.getByRole('button', { name: /^Gast 2, 21:00/ });
+    expect(within(other).queryByText('Voorgesteld')).toBeNull();
+    expect(other.getAttribute('aria-label')).not.toContain('Voorgesteld');
+  });
+});
+
 describe('English (acceptance 9)', () => {
   it('the whole screen follows the user language', async () => {
     setup({ rows: [reservation(1, { occasion: 'Birthday' })], locale: 'en' });
