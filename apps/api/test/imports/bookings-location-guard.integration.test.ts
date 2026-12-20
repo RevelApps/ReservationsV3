@@ -238,6 +238,33 @@ describe('a bookings column of another location never reaches a guest, whatever 
     expect(written.rows[0].n).toBe(1);
   }, 60_000);
 
+  it('resumable follows the location as it is now, in the job and the report: a rename that makes the column its own', async () => {
+    const r = await restaurant(app, 'guard-rename');
+    const job = await legacyCommit(r);
+    await owner.query(
+      `UPDATE import_mapping SET target_field = NULL
+        WHERE import_job_id = $1 AND mapping_version = $2 AND source_column = 'Bookings number Elders'`,
+      [job.id, job.mapping!.version],
+    );
+    expect(await commits.runCommit(r.scope, job.id, { batchSize: 1, stopAfterBatches: 1 })).toBe('interrupted');
+    await legacyNote(job);
+    const report = async () => {
+      const res = await r.admin.send('get', r.path(`/imports/${job.id}/report`));
+      expect(res.status, JSON.stringify(res.body)).toBe(200);
+      return (res.body as { commit: { resumable: boolean } | null }).commit?.resumable;
+    };
+    expect((await getJob(r, job.id)).commit?.resumable).toBe(false);
+    expect(await report()).toBe(false);
+    // The location is renamed: "Elders" is now its own name, the column its own bookings count.
+    await owner.query('UPDATE location SET name = $2 WHERE id = $1', [r.scope.locationId, 'Elders']);
+    const renamed = await getJob(r, job.id);
+    expect(renamed.commit?.resumable).toBe(true);
+    expect(await report()).toBe(true);
+    const res = await sendResume(r, renamed);
+    expect(res.status, JSON.stringify(res.body)).toBe(202);
+    expect(await commits.runCommit(r.scope, job.id)).toBe('committed');
+  }, 60_000);
+
   it('a file of the batch remapped after the dry run: the commit asks for a new dry run and writes nothing', async () => {
     const r = await restaurant(app, 'guard-remap');
     const [guests, bookings] = await batchOf(
