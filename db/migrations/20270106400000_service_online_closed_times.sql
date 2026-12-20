@@ -5,8 +5,10 @@
 ALTER TABLE service ADD COLUMN online_closed_times text[] NOT NULL DEFAULT '{}';
 ALTER TABLE service ADD CONSTRAINT service_online_closed_times_check CHECK (
   cardinality(online_closed_times) <= 96
-  AND array_position(online_closed_times, NULL) IS NULL
-  AND array_to_string(online_closed_times, ',') ~ '^(([01][0-9]|2[0-3]):[0-5][0-9](,([01][0-9]|2[0-3]):[0-5][0-9])*)?$'
+  -- Every element on its own (Codex): the array's text form quotes an element holding a comma, a space or
+  -- nothing, spells a missing one NULL and shows a nested array in nested braces, so '{19:00,19:15}' passes
+  -- and '{"19:00,19:15"}' does not. (array_position would raise, not refuse, on a nested array.)
+  AND online_closed_times::text ~ '^\{(([01][0-9]|2[0-3]):[0-5][0-9](,([01][0-9]|2[0-3]):[0-5][0-9])*)?\}$'
 ) NOT VALID;
 ALTER TABLE service VALIDATE CONSTRAINT service_online_closed_times_check;
 COMMENT ON COLUMN service.online_closed_times IS
