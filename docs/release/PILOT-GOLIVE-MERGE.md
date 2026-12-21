@@ -110,3 +110,20 @@ After the merges:
   `python3 scripts/validate_docs.py`: PASS.
 - Every tip in the two tables above is an ancestor of `Book_Final`, and
   `git merge-tree` against main reports no conflicts.
+
+Added on 21-12 after the first full run (product owner, "vandaag mee"):
+
+| # | Commit | What |
+|---|---|---|
+| 24 | `d1f1235a` | chore(web): vendor guestit-one 1.4.14 (`07c1fcaa`; 1.4.12 to 1.4.14 come along). A click on a group that is not the current one opens its first page; `navigation.test.tsx` and `navigation.e2e.ts` follow that. `node vendor/guestit-one/check.mjs` (from `apps/web`): in orde. |
+| 25 | `68b74c3a` | fix(web): the guestit. one brand roles of `staff-theme.css` also under `.g1s`, the shell's root (`.cms-shell` no longer exists, so the staff screens showed the olive of `theme-tokens.css`). Without the `--navigation-*` of the old rail; status colours unchanged; the booking pages have no `.g1s` and keep the restaurant's style. The other `.cms-shell` rules are for the UIX round after the go-live. |
+| 26 | `2e93197c` | test(pos): the secret audit events are ordered by `occurred_at, id`. Both carry the same time on the stopped fake clock, so their order was left to PostgreSQL (seen once as rotated before issued). |
+| 27 | fix/zenchef-guest-template (`b4f4ea16`) | DR-194 (l) after the Codex reviews: Zenchef rules only in a recognised Zenchef export, status in any spelling, exact re-import. Contains `47ce31a3`. `index.html` (generated); locales merged three-way (5814 keys), `DECISION-REGISTER.md` without conflict. No migration. |
+
+For the deploy (from fix/captcha-turnstile): `.env.example` (the Turnstile keys),
+the three `*-headers.conf` files (CSP `frame-src` for the challenge) and
+`docs/operations/runbooks/deploy.md` changed; read them before the deploy.
+
+Known test debt, red before these merges and left for the UIX round:
+`browser-checks/staff-theme.spec.ts` and `browser-checks/cms-navigation.spec.ts`
+still look for the old `.cms-topbar`/rail.
