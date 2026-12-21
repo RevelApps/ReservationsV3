@@ -52,7 +52,22 @@ const DYNAMIC = [
   ...['all', 'new', 'table', 'time', 'status', 'other'].map((k) => `activity.kind.${k}`),
   ...['website', 'google', 'email', 'guest', 'system', 'import', 'staff'].map((k) => `activity.actor.${k}`),
   ...['online', 'counter'].map((k) => `activity.channel.${k}`),
-  ...['overview', 'log'].map((k) => `activity.tab.${k}`),
+  ...['overview', 'analysis', 'log'].map((k) => `activity.tab.${k}`),
+  // FEAT-039: the booking analysis's periods, devices, states, steps, outcomes and review checks
+  ...['lunch', 'afternoon', 'dinner', 'late'].map((k) => `reports.analysis.period.${k}`),
+  ...['mobile', 'tablet', 'desktop'].map((k) => `reports.analysis.device.${k}`),
+  ...['off', 'ready'].flatMap((k) => [`reports.analysis.empty.${k}.title`, `reports.analysis.empty.${k}.body`]),
+  ...['opened', 'searched', 'answered', 'offerViewed', 'slotSelected', 'formStarted', 'submitted', 'confirmed'].map(
+    (k) => `reports.analysis.funnel.${k}`,
+  ),
+  ...['preference_available', 'alternative_only', 'no_offer', 'unknown_with_offer'].map(
+    (k) => `reports.analysis.outcome.${k}`,
+  ),
+  ...['preference', 'other_party', 'other_date', 'other_time', 'unknown'].map((k) => `reports.analysis.bookedAs.${k}`),
+  ...['same_day', 'week', 'month', 'later'].map((k) => `reports.analysis.horizon.${k}`),
+  ...['days', 'weekendDays', 'searchedAttempts', 'linkedShare', 'refusedOfTwo'].map(
+    (k) => `reports.analysis.review.${k}`,
+  ),
   'wait.priority.normal',
   'wait.priority.high',
   ...['seated', 'moved', 'lapsed', 'declined', 'expired', 'booked'].map((k) => `wait.outcome.${k}`),

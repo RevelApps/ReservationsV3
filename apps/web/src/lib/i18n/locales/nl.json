@@ -5783,6 +5783,132 @@
       "noShowBody": "Van de {of} afgeronde boekingen op {day} in de afgelopen 90 dagen kwamen er {count} niet opdagen.",
       "noShowDo": "Advies: stuur op die dag een extra herinnering of vraag een aanbetaling.",
       "summaryBy": "Samengevat door Claude op basis van de berekende cijfers hieronder. Controleer het advies zelf."
+    },
+    "analysis": {
+      "sub": "Van widget tot bevestigde boeking · {location}",
+      "filters": "Filters",
+      "ratio": "{share} · {numerator} van {denominator}",
+      "ratioNone": "— · {numerator} van {denominator}",
+      "notMeasured": "Niet gemeten",
+      "excluded": "{count, plural, one {# poging viel buiten de filters omdat het gefilterde gegeven onbekend is.} other {# pogingen vielen buiten de filters omdat het gefilterde gegeven onbekend is.}}",
+      "version": "Meetplan {version}",
+      "small": "kleine groep",
+      "points": "{value} procentpunt",
+      "f": {
+        "pax": "Aantal personen",
+        "paxAll": "Alle groepsgroottes",
+        "paxN": "{count, plural, one {# persoon} other {# personen}}",
+        "weekday": "Weekdag",
+        "weekdayAll": "Alle weekdagen",
+        "period": "Tijdvak",
+        "periodAll": "Alle tijdvakken",
+        "device": "Apparaat",
+        "deviceAll": "Alle apparaten"
+      },
+      "period": {
+        "lunch": "Lunch (tot 15:00)",
+        "afternoon": "Middag (15:00–17:00)",
+        "dinner": "Diner (17:00–22:00)",
+        "late": "Laat (vanaf 22:00)"
+      },
+      "device": {
+        "mobile": "Telefoon",
+        "tablet": "Tablet",
+        "desktop": "Computer"
+      },
+      "empty": {
+        "off": {
+          "title": "Meting staat uit",
+          "body": "Voor deze locatie wordt het boekingsverloop nog niet gemeten. Guestit zet de meting per locatie aan."
+        },
+        "ready": {
+          "title": "Klaar voor nulmeting",
+          "body": "De meting staat aan, maar in deze periode is nog geen poging gemeten. Zodra gasten de widget gebruiken, verschijnen hier de echte aantallen."
+        }
+      },
+      "headline": {
+        "title": "In één zin",
+        "measured": "Van de {refused} pogingen voor {partySize} personen die hun gewenste tijd niet kregen, eindigden er {noConfirmation} zonder bevestigde boeking ({share}). Als de gewenste tijd wel werd aangeboden: {comparison}.",
+        "unmeasured": "Van de {searched} pogingen die zochten, eindigden er {confirmed} in een bevestigde boeking ({share}). Of de gewenste tijd ontbrak, is nog niet te meten: de widget vraagt geen voorkeurstijd."
+      },
+      "funnel": {
+        "title": "Boekingsverloop",
+        "sub": "Elke poging telt één keer per stap, van openen tot bevestigde boeking.",
+        "step": "Stap",
+        "attempts": "Pogingen",
+        "ofOpened": "Van geopend",
+        "opened": "Widget geopend",
+        "searched": "Beschikbaarheid gezocht",
+        "answered": "Geldig antwoord gekregen",
+        "offerViewed": "Tijden gezien",
+        "slotSelected": "Tijd gekozen",
+        "formStarted": "Formulier begonnen",
+        "submitted": "Boeking verstuurd",
+        "confirmed": "Boeking bevestigd",
+        "guests": "{count, plural, one {# gast} other {# gasten}} in de bevestigde boekingen",
+        "fromSearched": "Conversie vanaf zoeken: {value}",
+        "technical": "{count, plural, one {# poging} other {# pogingen}} met een technische fout",
+        "open": "{count, plural, one {# poging loopt} other {# pogingen lopen}} nog (minder dan 30 minuten stil)",
+        "pending": "{count, plural, one {# aanvraag wacht} other {# aanvragen wachten}} op het restaurant",
+        "cancelled": "{count, plural, one {# boeking} other {# boekingen}} later geannuleerd"
+      },
+      "availability": {
+        "title": "Beschikbaarheid",
+        "sub": "Het eerste geldige antwoord op de eerste zoekvraag van elke poging.",
+        "outcome": "Uitkomst",
+        "booked": "Daarna geboekt",
+        "bookedAsTitle": "Wat er geboekt werd",
+        "comparisonTitle": "Vergelijking geweigerd en aangeboden",
+        "comparisonNone": "Nog geen vergelijking: er is geen gewenste tijd gemeten.",
+        "horizon": "Vooruit",
+        "refused": "Wens niet aangeboden: geen boeking",
+        "offered": "Wens aangeboden: geen boeking",
+        "difference": "Verschil",
+        "patternTitle": "Patroon per weekdag en half uur",
+        "patternNone": "Nog geen patroon.",
+        "desiredTime": "Gewenste tijd",
+        "noTime": "Geen tijd gevraagd",
+        "cell": "{attempts} · {refused} geweigerd · {booked} geboekt"
+      },
+      "outcome": {
+        "preference_available": "Gewenste tijd beschikbaar",
+        "alternative_only": "Alleen een andere tijd",
+        "no_offer": "Geen aanbod",
+        "unknown_with_offer": "Aanbod, wens onbekend"
+      },
+      "bookedAs": {
+        "preference": "{count} zoals gewenst",
+        "other_party": "{count} met een ander aantal personen",
+        "other_date": "{count} op een andere datum",
+        "other_time": "{count} op een andere tijd",
+        "unknown": "{count} zonder bekende wens"
+      },
+      "horizon": {
+        "same_day": "Zelfde dag",
+        "week": "Binnen een week",
+        "month": "Binnen een maand",
+        "later": "Later"
+      },
+      "quality": {
+        "title": "Meetkwaliteit",
+        "attempts": "{count, plural, one {# poging} other {# pogingen}} gemeten",
+        "linked": "Widgetboekingen gekoppeld aan precies één poging: {value}",
+        "withPreference": "Pogingen met een gewenste tijd: {value}",
+        "withoutReservation": "{count, plural, one {# poging meldt} other {# pogingen melden}} een boeking die niet gevonden is",
+        "missingPax": "{count, plural, one {# poging} other {# pogingen}} zonder aantal personen",
+        "missingDevice": "{count, plural, one {# poging} other {# pogingen}} zonder apparaat",
+        "span": "Eerste meting {first}, laatste {last}",
+        "reviewTitle": "Genoeg gegevens voor een oordeel?"
+      },
+      "review": {
+        "days": "Gemeten dagen",
+        "weekendDays": "Gemeten weekenddagen",
+        "searchedAttempts": "Pogingen die zochten",
+        "linkedShare": "Deel gekoppelde boekingen",
+        "refusedOfTwo": "Geweigerde wensen voor 2 personen",
+        "met": "Voldoende",
+        "notMet": "Nog niet"
+      }
     }
   },
   "predict": {
@@ -5950,7 +6076,8 @@
     "tabsLabel": "Onderdeel",
     "tab": {
       "overview": "Overzicht",
-      "log": "Logboek"
+      "log": "Logboek",
+      "analysis": "Reserveringsanalyse"
     },
     "sub": "Logboek · {location}",
     "intro": "Wie deed wat, en wanneer. Elke wijziging aan een reservering wordt vastgelegd en kan niet worden aangepast — zo ga je na wat er gebeurd is als er een misverstand is.",

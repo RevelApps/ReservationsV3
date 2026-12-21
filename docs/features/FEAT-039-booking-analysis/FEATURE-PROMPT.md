@@ -1,0 +1,61 @@
+# FEAT-039 — Booking analysis (revenue manager, phase 1)
+
+**Register:** DR-199 · **Branch:** `feature/B21-reserveringsanalyse` · **Measurement plan:** `RM1-2026-12-21`
+
+Phase 1 of the product owner's revenue manager brief (`Guestit-Book-AI-Revenue-Manager-Claude-Code.md`, 2026-12-21):
+**measure** how guests move through the booking widget, and show it read-only under Reports → Booking analysis.
+Phases 2–4 (advice, experiments, automatic steering) are **not** part of this feature: no code, screens or menu items.
+
+## What it does
+
+- The widget reports its own steps; the server records what it answers. One **attempt** is one guest's visit:
+  a random id the page makes, kept in the tab's session storage, renewed after 30 minutes without a step or after
+  a booking.
+- Steps: `widget_opened`, `preference_selected`, `availability_requested`*, `availability_returned`*,
+  `offer_viewed`, `slot_selected`, `form_started`, `booking_submitted`, `booking_confirmed`*, `booking_failed`,
+  `technical_error` (* recorded by the server, not the page).
+- Reports → Booking analysis (`/l/:locationId/reports/analysis`, `report.read`): a headline sentence with real
+  counts, the booking journey, availability (outcomes, what was booked, refused vs offered, weekday × half-hour
+  pattern) and measurement quality, filtered by period, party size, weekday, time slot and device. Every share shows
+  its numerator and denominator. No data: "Klaar voor nulmeting"; measuring off: "Meting staat uit". Never a
+  made-up figure.
+
+## Rules (measurement plan RM1-2026-12-21)
+
+- **No personal data:** no names, contact details, free text, payment data, IP addresses or fingerprints. The device
+  is a category from the screen width (< 768 phone, < 1080 tablet, else computer).
+- **No double counting:** every event has its own id (a repeat changes nothing); a reservation is linked to one
+  attempt at most (unique index); a step counts once per attempt.
+- **Measuring never stops a guest:** the page sends fire-and-forget; the server swallows and logs every failure.
+  Tested with the measurement route down: the booking still goes through.
+- **Untouched:** table logic, minimums, prices, confirmations, screen order and fields. No external AI.
+- **The main question** (guests of two who did not get their preferred time and did not book) needs an explicit
+  preferred time. The widget asks for none today, so the analysis says so and leaves that figure out
+  (`preferenceMeasurable: false`). Adding a preferred-time question is a separate decision (see DR-199).
+- **Review thresholds** before judging: 14 days, 4 weekend days, 200 attempts that searched, 98 % of widget
+  bookings linked, 30 refused wishes for two.
+
+## Switching on and off
+
+- Server env `BOOKING_ANALYSIS_LOCATIONS`: empty or absent = off (default); `*` = every location; or a comma list of
+  location ids. Read on every request: no restart of the measuring code needed, only of the process env.
+- Off: the page sends nothing (`PublicLocation.measureAttempts` is false) and the server drops what arrives.
+- Roll back: unset the env var. The table can stay; to remove it, `dbmate down` the migration
+  `20270111090000_booking_attempt_event.sql` (drops the table, its policy and the `attempt_event` rate-limit kind).
+
+## Repeating the analysis
+
+`GET /orgs/{orgId}/locations/{locationId}/reports/booking-analysis?from=YYYY-MM-DD&to=YYYY-MM-DD` with optional
+`partySize`, `weekday` (1 = Monday), `period` (`lunch|afternoon|dinner|late`), `device` (`mobile|tablet|desktop`).
+The answer names its `measureVersion`; a new plan gets a new version.
+
+## Tests
+
+- `apps/api/src/modules/reporting/booking-analysis-rules.test.ts`: the brief's attempts A–H and the edge cases
+  (missing wish, back-navigation, date change, late preferred time, duplicate storage, late payment confirmation,
+  cancellation, DST, request route).
+- `apps/api/src/modules/public-booking/booking-attempts.test.ts`: switch, headers, safe error codes, outage.
+- `apps/api/test/reporting/booking-analysis.integration.test.ts`: A–H through the real routes and a real database,
+  location separation, measuring off, filters.
+- `apps/web/e2e/booking-analysis.e2e.ts`: three guests in the browser (computer, phone, measurement route down),
+  the manager's page, the device filter, the "off" state.

@@ -5783,6 +5783,132 @@
       "noShowBody": "Sur les {of} réservations terminées le {day} ces 90 derniers jours, {count} ne se sont pas présentées.",
       "noShowDo": "Conseil : envoyez un rappel supplémentaire ce jour-là ou demandez un acompte.",
       "summaryBy": "Résumé par Claude à partir des chiffres calculés ci-dessous. Vérifiez le conseil vous-même."
+    },
+    "analysis": {
+      "sub": "Du widget à la réservation confirmée · {location}",
+      "filters": "Filtres",
+      "ratio": "{share} · {numerator} sur {denominator}",
+      "ratioNone": "— · {numerator} sur {denominator}",
+      "notMeasured": "Non mesuré",
+      "excluded": "{count, plural, one {# tentative a été exclue car la valeur filtrée est inconnue.} other {# tentatives ont été exclues car la valeur filtrée est inconnue.}}",
+      "version": "Plan de mesure {version}",
+      "small": "petit groupe",
+      "points": "{value} points de pourcentage",
+      "f": {
+        "pax": "Nombre de personnes",
+        "paxAll": "Toutes les tailles de groupe",
+        "paxN": "{count, plural, one {# personne} other {# personnes}}",
+        "weekday": "Jour de la semaine",
+        "weekdayAll": "Tous les jours",
+        "period": "Créneau",
+        "periodAll": "Tous les créneaux",
+        "device": "Appareil",
+        "deviceAll": "Tous les appareils"
+      },
+      "period": {
+        "lunch": "Déjeuner (jusqu’à 15:00)",
+        "afternoon": "Après-midi (15:00–17:00)",
+        "dinner": "Dîner (17:00–22:00)",
+        "late": "Tard (dès 22:00)"
+      },
+      "device": {
+        "mobile": "Téléphone",
+        "tablet": "Tablette",
+        "desktop": "Ordinateur"
+      },
+      "empty": {
+        "off": {
+          "title": "La mesure est désactivée",
+          "body": "Le parcours de réservation n’est pas encore mesuré pour cet établissement. Guestit active la mesure par établissement."
+        },
+        "ready": {
+          "title": "Prêt pour la mesure de référence",
+          "body": "La mesure est active, mais aucune tentative n’a encore été mesurée sur cette période. Dès que des clients utilisent le widget, les vrais chiffres apparaissent ici."
+        }
+      },
+      "headline": {
+        "title": "En une phrase",
+        "measured": "Sur les {refused} tentatives pour {partySize} personnes qui n’ont pas obtenu leur heure souhaitée, {noConfirmation} se sont terminées sans réservation confirmée ({share}). Quand l’heure souhaitée était proposée : {comparison}.",
+        "unmeasured": "Sur les {searched} tentatives qui ont cherché, {confirmed} se sont terminées par une réservation confirmée ({share}). On ne peut pas encore mesurer si l’heure souhaitée manquait : le widget ne demande pas d’heure souhaitée."
+      },
+      "funnel": {
+        "title": "Parcours de réservation",
+        "sub": "Chaque tentative compte une fois par étape, de l’ouverture à la réservation confirmée.",
+        "step": "Étape",
+        "attempts": "Tentatives",
+        "ofOpened": "Des ouvertures",
+        "opened": "Widget ouvert",
+        "searched": "Disponibilité recherchée",
+        "answered": "Réponse valide reçue",
+        "offerViewed": "Horaires vus",
+        "slotSelected": "Horaire choisi",
+        "formStarted": "Formulaire commencé",
+        "submitted": "Réservation envoyée",
+        "confirmed": "Réservation confirmée",
+        "guests": "{count, plural, one {# convive} other {# convives}} dans les réservations confirmées",
+        "fromSearched": "Conversion depuis la recherche : {value}",
+        "technical": "{count, plural, one {# tentative} other {# tentatives}} avec une erreur technique",
+        "open": "{count, plural, one {# tentative est} other {# tentatives sont}} encore en cours (moins de 30 minutes sans activité)",
+        "pending": "{count, plural, one {# demande attend} other {# demandes attendent}} le restaurant",
+        "cancelled": "{count, plural, one {# réservation annulée} other {# réservations annulées}} ensuite"
+      },
+      "availability": {
+        "title": "Disponibilité",
+        "sub": "La première réponse valide à la première recherche de chaque tentative.",
+        "outcome": "Résultat",
+        "booked": "Réservé ensuite",
+        "bookedAsTitle": "Ce qui a été réservé",
+        "comparisonTitle": "Refusé comparé à proposé",
+        "comparisonNone": "Pas encore de comparaison : aucune heure souhaitée n’a été mesurée.",
+        "horizon": "Délai",
+        "refused": "Souhait non proposé : pas de réservation",
+        "offered": "Souhait proposé : pas de réservation",
+        "difference": "Écart",
+        "patternTitle": "Tendance par jour et par demi-heure",
+        "patternNone": "Pas encore de tendance.",
+        "desiredTime": "Heure souhaitée",
+        "noTime": "Aucune heure demandée",
+        "cell": "{attempts} · {refused} refusées · {booked} réservées"
+      },
+      "outcome": {
+        "preference_available": "Heure souhaitée disponible",
+        "alternative_only": "Seulement une autre heure",
+        "no_offer": "Aucune offre",
+        "unknown_with_offer": "Offre, souhait inconnu"
+      },
+      "bookedAs": {
+        "preference": "{count} comme souhaité",
+        "other_party": "{count} avec un autre nombre de personnes",
+        "other_date": "{count} à une autre date",
+        "other_time": "{count} à une autre heure",
+        "unknown": "{count} sans souhait connu"
+      },
+      "horizon": {
+        "same_day": "Le jour même",
+        "week": "Dans la semaine",
+        "month": "Dans le mois",
+        "later": "Plus tard"
+      },
+      "quality": {
+        "title": "Qualité de la mesure",
+        "attempts": "{count, plural, one {# tentative mesurée} other {# tentatives mesurées}}",
+        "linked": "Réservations du widget liées à exactement une tentative : {value}",
+        "withPreference": "Tentatives avec une heure souhaitée : {value}",
+        "withoutReservation": "{count, plural, one {# tentative signale} other {# tentatives signalent}} une réservation introuvable",
+        "missingPax": "{count, plural, one {# tentative} other {# tentatives}} sans nombre de personnes",
+        "missingDevice": "{count, plural, one {# tentative} other {# tentatives}} sans appareil",
+        "span": "Première mesure {first}, dernière {last}",
+        "reviewTitle": "Assez de données pour juger ?"
+      },
+      "review": {
+        "days": "Jours mesurés",
+        "weekendDays": "Jours de week-end mesurés",
+        "searchedAttempts": "Tentatives avec recherche",
+        "linkedShare": "Part des réservations liées",
+        "refusedOfTwo": "Souhaits refusés pour 2 personnes",
+        "met": "Suffisant",
+        "notMet": "Pas encore"
+      }
     }
   },
   "predict": {
@@ -5950,7 +6076,8 @@
     "tabsLabel": "Rubrique",
     "tab": {
       "overview": "Vue d'ensemble",
-      "log": "Journal"
+      "log": "Journal",
+      "analysis": "Analyse des réservations"
     },
     "sub": "Journal · {location}",
     "intro": "Qui a fait quoi, et quand. Chaque modification d'une réservation est enregistrée et ne peut pas être modifiée — vous retrouvez ainsi ce qui s'est passé en cas de malentendu.",

@@ -5783,6 +5783,132 @@
       "noShowBody": "Of the {of} settled bookings on {day} in the past 90 days, {count} did not show up.",
       "noShowDo": "Advice: send an extra reminder on that day or ask for a deposit.",
       "summaryBy": "Summarised by Claude from the computed figures below. Check the advice yourself."
+    },
+    "analysis": {
+      "sub": "From widget to confirmed booking · {location}",
+      "filters": "Filters",
+      "ratio": "{share} · {numerator} of {denominator}",
+      "ratioNone": "— · {numerator} of {denominator}",
+      "notMeasured": "Not measured",
+      "excluded": "{count, plural, one {# attempt was left out because the filtered value is unknown.} other {# attempts were left out because the filtered value is unknown.}}",
+      "version": "Measurement plan {version}",
+      "small": "small group",
+      "points": "{value} percentage points",
+      "f": {
+        "pax": "Party size",
+        "paxAll": "All party sizes",
+        "paxN": "{count, plural, one {# guest} other {# guests}}",
+        "weekday": "Weekday",
+        "weekdayAll": "All weekdays",
+        "period": "Time slot",
+        "periodAll": "All time slots",
+        "device": "Device",
+        "deviceAll": "All devices"
+      },
+      "period": {
+        "lunch": "Lunch (until 15:00)",
+        "afternoon": "Afternoon (15:00–17:00)",
+        "dinner": "Dinner (17:00–22:00)",
+        "late": "Late (from 22:00)"
+      },
+      "device": {
+        "mobile": "Phone",
+        "tablet": "Tablet",
+        "desktop": "Computer"
+      },
+      "empty": {
+        "off": {
+          "title": "Measuring is off",
+          "body": "The booking journey is not measured for this location yet. Guestit switches measuring on per location."
+        },
+        "ready": {
+          "title": "Ready for the baseline",
+          "body": "Measuring is on, but no attempt was measured in this period yet. As soon as guests use the widget, the real counts appear here."
+        }
+      },
+      "headline": {
+        "title": "In one sentence",
+        "measured": "Of the {refused} attempts for {partySize} guests that did not get their preferred time, {noConfirmation} ended without a confirmed booking ({share}). When the preferred time was offered: {comparison}.",
+        "unmeasured": "Of the {searched} attempts that searched, {confirmed} ended in a confirmed booking ({share}). Whether the preferred time was missing cannot be measured yet: the widget does not ask for a preferred time."
+      },
+      "funnel": {
+        "title": "Booking journey",
+        "sub": "Each attempt counts once per step, from opening to a confirmed booking.",
+        "step": "Step",
+        "attempts": "Attempts",
+        "ofOpened": "Of opened",
+        "opened": "Widget opened",
+        "searched": "Searched availability",
+        "answered": "Got a valid answer",
+        "offerViewed": "Saw times",
+        "slotSelected": "Chose a time",
+        "formStarted": "Started the form",
+        "submitted": "Sent the booking",
+        "confirmed": "Booking confirmed",
+        "guests": "{count, plural, one {# guest} other {# guests}} in the confirmed bookings",
+        "fromSearched": "Conversion from searching: {value}",
+        "technical": "{count, plural, one {# attempt} other {# attempts}} with a technical error",
+        "open": "{count, plural, one {# attempt is} other {# attempts are}} still open (quiet for less than 30 minutes)",
+        "pending": "{count, plural, one {# request waits} other {# requests wait}} for the restaurant",
+        "cancelled": "{count, plural, one {# booking} other {# bookings}} cancelled later"
+      },
+      "availability": {
+        "title": "Availability",
+        "sub": "The first valid answer to each attempt's first search.",
+        "outcome": "Outcome",
+        "booked": "Booked afterwards",
+        "bookedAsTitle": "What was booked",
+        "comparisonTitle": "Refused compared with offered",
+        "comparisonNone": "No comparison yet: no preferred time was measured.",
+        "horizon": "Ahead",
+        "refused": "Wish not offered: no booking",
+        "offered": "Wish offered: no booking",
+        "difference": "Difference",
+        "patternTitle": "Pattern by weekday and half hour",
+        "patternNone": "No pattern yet.",
+        "desiredTime": "Preferred time",
+        "noTime": "No time asked",
+        "cell": "{attempts} · {refused} refused · {booked} booked"
+      },
+      "outcome": {
+        "preference_available": "Preferred time available",
+        "alternative_only": "Only another time",
+        "no_offer": "No offer",
+        "unknown_with_offer": "Offer, wish unknown"
+      },
+      "bookedAs": {
+        "preference": "{count} as wished",
+        "other_party": "{count} with another party size",
+        "other_date": "{count} on another date",
+        "other_time": "{count} at another time",
+        "unknown": "{count} without a known wish"
+      },
+      "horizon": {
+        "same_day": "Same day",
+        "week": "Within a week",
+        "month": "Within a month",
+        "later": "Later"
+      },
+      "quality": {
+        "title": "Measurement quality",
+        "attempts": "{count, plural, one {# attempt} other {# attempts}} measured",
+        "linked": "Widget bookings linked to exactly one attempt: {value}",
+        "withPreference": "Attempts with a preferred time: {value}",
+        "withoutReservation": "{count, plural, one {# attempt reports} other {# attempts report}} a booking that was not found",
+        "missingPax": "{count, plural, one {# attempt} other {# attempts}} without a party size",
+        "missingDevice": "{count, plural, one {# attempt} other {# attempts}} without a device",
+        "span": "First measured {first}, last {last}",
+        "reviewTitle": "Enough data for a judgement?"
+      },
+      "review": {
+        "days": "Days measured",
+        "weekendDays": "Weekend days measured",
+        "searchedAttempts": "Attempts that searched",
+        "linkedShare": "Share of linked bookings",
+        "refusedOfTwo": "Refused wishes for 2 guests",
+        "met": "Enough",
+        "notMet": "Not yet"
+      }
     }
   },
   "predict": {
@@ -5950,7 +6076,8 @@
     "tabsLabel": "Section",
     "tab": {
       "overview": "Overview",
-      "log": "Log"
+      "log": "Log",
+      "analysis": "Booking analysis"
     },
     "sub": "Log · {location}",
     "intro": "Who did what, and when. Every change to a reservation is recorded and cannot be altered — so you can trace what happened if there is a misunderstanding.",

@@ -182,7 +182,8 @@ export function summariseAttempt(
     openedOn: localDate(first.at, timeZone),
     lastAt,
     device,
-    opened: has('widget_opened'),
+    // Any step means the widget was open, also when the page's own "opened" step never arrived.
+    opened: sorted.length > 0,
     searched: has('availability_requested'),
     answer,
     offerViewed: has('offer_viewed'),
