@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
 import { anonymiseOrganisation, createDatabase, type Database, memoryObjectStore } from '@guestit/backend';
 import { Guest, ImportJob } from '@guestit/contracts';
@@ -435,6 +436,60 @@ describe('the central rule of erasure', () => {
     // DB-heavy integration test; under CI load up to ~16 s
   }, 30_000);
 
+  // Codex delta on e5b4df9b, point 1: the definer function keeps to the location context, as the policy does.
+  it('the value-mapping redaction touches no mapping of another location', async () => {
+    const r = await restaurant(app, 'final-5-location');
+    const job = await upload(r, 'Klant;Status\nK-1;VIP Anna Pinda\n', 'bookings.csv');
+    await analysedJob(r, job);
+    await saveMapping(r, await getJob(r, job.id), {
+      mappings: [
+        { sourceColumn: 'Klant', targetField: 'reservation.guestRef' },
+        { sourceColumn: 'Status', targetField: 'reservation.status' },
+      ],
+      valueMappings: [{ sourceColumn: 'Status', sourceValue: 'VIP Anna Pinda', targetValue: 'confirmed' }],
+    });
+    await owner.query('UPDATE import_job SET erased_at = now() WHERE id = $1', [job.id]);
+    const redact = async (locationId: string | null) => {
+      await owner.query('BEGIN');
+      try {
+        await owner.query(`SELECT set_config('app.organisation_id', $1, true)`, [r.scope.organisationId]);
+        await owner.query(`SELECT set_config('app.location_id', $1, true)`, [locationId ?? '']);
+        const { rows } = await owner.query<{ n: number }>('SELECT app_redact_import_value_mappings($1::uuid[]) AS n', [
+          [job.id],
+        ]);
+        return rows[0]!.n;
+      } finally {
+        await owner.query('COMMIT');
+      }
+    };
+    const mappings = async () =>
+      (
+        await owner.query<{ text: string }>(
+          `SELECT string_agg(value_mappings_json::text, ' ') AS text FROM import_mapping WHERE import_job_id = $1`,
+          [job.id],
+        )
+      ).rows[0]!.text;
+    expect(await redact(randomUUID())).toBe(0);
+    expect(await mappings()).toContain('VIP Anna Pinda');
+    expect(await redact(r.scope.locationId)).toBeGreaterThan(0);
+    expect(await mappings()).not.toContain('VIP Anna Pinda');
+  });
+
+  // Codex delta on e5b4df9b, point 3: no file joins a batch that anonymisation erased.
+  it('an upload into an erased batch gives 409', async () => {
+    const r = await restaurant(app, 'final-5-batch-upload');
+    const guests = await upload(r, 'Naam;E-mail\nAnna Pinda;anna.erase@example.test\n', 'guests.csv', '&group=true');
+    await owner.query('UPDATE import_job SET erased_at = now() WHERE id = $1', [guests.id]);
+    const res = await r.admin.send(
+      'post',
+      r.path(`/imports?filename=bookings.csv&batchId=${guests.batch!.id}`),
+      Buffer.from('Klant;Datum\nK-1;14-10-2026\n', 'utf8'),
+      { headers: { ...idempotency(), 'Content-Type': 'application/octet-stream' } },
+    );
+    expect(res.status, JSON.stringify(res.body)).toBe(409);
+    expect(code(res)).toBe('IMPORT_SOURCE_ERASED');
+  });
+
   it('an erasure while a dry run works: the dry run writes nothing when it persists', async () => {
     const r = await restaurant(app, 'final-4-race');
     const analysed = await requestAnalysis(r, await uploaded(r, 'file.csv', Buffer.from(FILE, 'utf8')));
@@ -468,6 +523,50 @@ describe('the central rule of erasure', () => {
     const written = await owner.query('SELECT 1 FROM import_record WHERE import_job_id = $1', [requested.id]);
     expect(written.rowCount).toBe(0);
     expect((await getJob(r, requested.id)).status).not.toBe('validated');
+    // DB-heavy integration test; under CI load up to ~16 s
+  }, 30_000);
+
+  // Codex delta on e5b4df9b, point 2: the first dry run, while no record exists yet for anonymisation to find.
+  it('a guest anonymised between the match and the persist: the record holds no name and no allergy', async () => {
+    const r = await restaurant(app, 'final-5-guest-race');
+    const anna = (
+      await owner.query<{ id: string }>(
+        `INSERT INTO guest (organisation_id, name, email) VALUES ($1, 'Anna P.', 'anna.erase@example.test') RETURNING id`,
+        [r.scope.organisationId],
+      )
+    ).rows[0]!.id;
+    const analysed = await requestAnalysis(r, await uploaded(r, 'file.csv', Buffer.from(FILE, 'utf8')));
+    await runAnalysis({ ...deps(), ai: null }, r, analysed.id);
+    const mapped = await saveMapping(r, await getJob(r, analysed.id), { mappings: MAPPINGS, valueMappings: [] });
+    const requested = await requestDryRun(r, mapped, { dietary: { lawfulBasis: 'consent' } });
+    // A second connection holds the guest row as anonymisation does; the dry run matches Anna, then waits at its
+    // persist; meanwhile she is anonymised.
+    const holder = new Client({ connectionString: tdb.migrationUrl });
+    const watcher = new Client({ connectionString: tdb.migrationUrl });
+    await holder.connect();
+    await watcher.connect();
+    try {
+      await holder.query('BEGIN');
+      await holder.query('SELECT id FROM guest WHERE id = $1 FOR UPDATE', [anna]);
+      const running = runDryRun(deps(), r, requested.id);
+      for (let i = 0; i < 200; i++) {
+        const waiting = await watcher.query(
+          `SELECT 1 FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND query ILIKE '%guest%'`,
+        );
+        if (waiting.rowCount) break;
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      }
+      await holder.query(`UPDATE guest SET anonymised_at = now(), name = NULL, email = NULL WHERE id = $1`, [anna]);
+      await holder.query('COMMIT');
+      await running;
+    } finally {
+      await holder.end();
+      await watcher.end();
+    }
+    const stored = (await records(requested.id)).map((x) => x.text).join('\n');
+    expect(leak(stored)).toBeNull();
+    // Bram's row is untouched.
+    expect(stored).toContain('bram.stays@example.test');
     // DB-heavy integration test; under CI load up to ~16 s
   }, 30_000);
 });
