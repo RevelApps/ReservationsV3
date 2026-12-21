@@ -20,7 +20,8 @@
 -- the message went to, kept on its token; staff and imports: the profile's
 -- contact at that moment; contact_changed: the old contact). A trigger
 -- refuses a yes without the key of its channel, so no writer can forget it;
--- a no without a key still binds its own profile.
+-- a no without a key still binds its own profile, and (the lead, 2026-12-21) the
+-- trigger gives such a no the key of its profile's current contact, if any.
 --
 -- The Codex review of 221fb1e3, point 3 (the lead, 2026-12-20): no plain
 -- address or number in the consent history. A key is the sha256 (hex) of the
@@ -93,8 +94,25 @@ REVOKE ALL ON FUNCTION app_clear_consent_grant_keys(uuid[]) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION app_clear_consent_grant_keys(uuid[]) TO guestit_app;
 
 -- A yes names its contact: `marketing` an address or a number, `review_email` an address, the SMS kinds a number.
+-- DR-194 (j) item 17, the safety net (the lead, 2026-12-21): a no that arrives with no key at all gets, for the
+-- same channels, the key of its profile's current contact (when the profile has one), so it binds that address
+-- or number too: it can only block too much, never too little. A no that carries a key is left as it is
+-- (contact_changed and a STOP pass the old contact explicitly); a no whose profile has no contact stays local.
 CREATE FUNCTION consent_event_contact_keys() RETURNS trigger LANGUAGE plpgsql AS $$
+DECLARE
+  profile_email_key text;
+  profile_phone_key text;
 BEGIN
+  IF NOT NEW.granted AND NEW.email_key IS NULL AND NEW.phone_key IS NULL THEN
+    SELECT consent_email_key(g.email_key), consent_phone_key(g.phone) INTO profile_email_key, profile_phone_key
+      FROM guest g WHERE g.id = NEW.guest_id AND g.organisation_id = NEW.organisation_id;
+    IF NEW.kind IN ('marketing', 'review_email') THEN
+      NEW.email_key := profile_email_key;
+    END IF;
+    IF NEW.kind <> 'review_email' THEN
+      NEW.phone_key := profile_phone_key;
+    END IF;
+  END IF;
   IF NEW.granted AND (CASE NEW.kind
       WHEN 'marketing' THEN NEW.email_key IS NULL AND NEW.phone_key IS NULL
       WHEN 'review_email' THEN NEW.email_key IS NULL

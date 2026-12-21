@@ -691,7 +691,16 @@ the person's decision (the lead, 2026-12-20).**
    keys cannot be changed.
 17. *A no never fails; a STOP binds its number* (the lead, 2026-12-21). The
    trigger of item 14 refuses only a yes without a key: a no without one is
-   recorded and binds only its own profile, so no withdrawal can fail. The SMS
+   recorded and binds its own profile, so no withdrawal can fail. *Safety
+   net* (the lead, 2026-12-21, after the final Codex review of `190009de`): a
+   no that arrives with no key at all gets, from the same trigger and for the
+   same channels (`marketing` an address and a number, `review_email` an
+   address, the SMS kinds a number), the key of its profile's current
+   contact, so it binds that address or number as well; it can only block
+   too much, never too little. A no that carries a key is left as it is
+   (`contact_changed` and a STOP pass the old contact explicitly); a no whose
+   profile has no contact stays local to that profile; a yes without a key
+   stays refused. The SMS
    opt-out reply checks whether the number it came from is opted out already
    by that number's own latest event, not by the profile's latest SMS event:
    a profile's no for its old number does not stand in for a STOP from its new

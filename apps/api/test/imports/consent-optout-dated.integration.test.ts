@@ -310,6 +310,44 @@ describe('a dated import yes against an opt-out on another profile', () => {
       expect(await recordedOf(r, job.id)).toEqual([{ name: 'Elke Elders', kind: 'review_email' }]);
     });
 
+    // DR-194 (j) item 17, the safety net (the lead, 2026-12-21): a no written without a key (a direct insert, as
+    // a writer that forgets the key would) gets the key of its profile's current contact from the trigger, so it
+    // binds that address too; it can block too much, never too little.
+    it("a no written without a key binds its profile's address: the same-second yes and an earlier one are refused", async () => {
+      const r = await restaurant(app, 'codex-r-keyless');
+      const keyless = async (email: string, kind: string, at: string) => {
+        const { rows } = await owner.query<{ id: string }>(
+          `INSERT INTO guest (organisation_id, name, email, archived_at) VALUES ($1, 'Oud', $2, now()) RETURNING id`,
+          [r.scope.organisationId, email],
+        );
+        await owner.query(
+          `INSERT INTO consent_event (organisation_id, guest_id, kind, granted, source, occurred_at)
+           VALUES ($1, $2, $3, false, 'guest', $4)`,
+          [r.scope.organisationId, rows[0]!.id, kind, at],
+        );
+      };
+      await keyless('zonder@example.test', 'review_email', '2026-06-01T08:00:20Z');
+      await keyless('zonder@example.test', 'marketing', '2026-06-01T08:00:20Z');
+      await keyless('vroeg@example.test', 'review_email', '2026-06-01T08:00:20Z');
+      const file = [
+        HEAD,
+        // 10:00:20 in Amsterdam: the very second of the no.
+        'Zoe Zonder;zonder@example.test;ja;2026-06-01 10:00:20;ja;2026-06-01 10:00:20',
+        'Vera Vroeg;vroeg@example.test;ja;2026-01-15 10:00;;',
+        'Nina Nieuw;nieuw@example.test;ja;2026-01-15 10:00;;',
+      ].join('\n');
+      const { job } = await dryRun(r, file, REVIEW_MAPPINGS);
+      expect((await causesOf(job.id)).map((causes) => causes.includes('consent_opted_out'))).toEqual([
+        true,
+        true,
+        false,
+      ]);
+      await requestCommit(r, job);
+      expect(await commits.runCommit(r.scope, job.id)).toBe('committed');
+      expect(await recordedOf(r, job.id)).toEqual([{ name: 'Nina Nieuw', kind: 'review_email' }]);
+      // DB-heavy integration test; under CI load up to ~16 s
+    }, 30_000);
+
     it('an opt-out recorded between the dry run and the commit: the commit checks again and records nothing', async () => {
       const r = await restaurant(app, 'codex-r-between');
       const { job } = await dryRun(
