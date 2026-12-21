@@ -504,14 +504,7 @@ function sameLocations(current: LocationSnapshot[], recorded: LocationSnapshot[]
     JSON.stringify(
       [...rows]
         .sort((x, y) => x.locationId.localeCompare(y.locationId))
-        .map((r) => [
-          r.locationId,
-          r.notes,
-          [...r.tags].sort(),
-          r.visits,
-          r.noShows,
-          r.lateCancellations ?? 0,
-        ]),
+        .map((r) => [r.locationId, r.notes, [...r.tags].sort(), r.visits, r.noShows, r.lateCancellations ?? 0]),
     );
   return key(current) === key(recorded);
 }

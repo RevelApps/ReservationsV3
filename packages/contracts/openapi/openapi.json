@@ -60772,7 +60772,7 @@
             }
           },
           "409": {
-            "description": "MERGE_ALREADY_UNDONE, MERGE_CHANGED_SINCE or GUEST_EMAIL_EXISTS",
+            "description": "MERGE_ALREADY_UNDONE, MERGE_CHANGED_SINCE, MERGE_UNDO_LEGACY or GUEST_EMAIL_EXISTS",
             "headers": {
               "X-Request-Id": {
                 "$ref": "#/components/headers/RequestId"
