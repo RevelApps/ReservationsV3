@@ -67,11 +67,27 @@ months in four languages at 1440, 1133 and 390 px and fails on any shift of more
 
 ## Merge notes
 
-- `apps/web/vendor/guestit-one` is guestit-one **1.4.7**, a snapshot of commit `d24d458` on the package's branch
-  `feature/guestit-shell` (vendored with `scripts/vendor.mjs`; `node apps/web/vendor/guestit-one/check.mjs` must say
-  "in orde (pakket 1.4.7)"). The package itself is not yet on its own main; the vendored copy is self-contained.
-- Fallback agreed for the go-live: if this branch is not fully green in time, the previous tip `56364b39`
-  (guestit-one 1.3.0) is merged instead, and 1.4.7 follows right after the go-live.
+- `apps/web/vendor/guestit-one` is guestit-one **1.4.11** (commit `84d3c0d`, on the package's main and
+  `feature/guestit-shell`, GitHub RevelApps/guestit-one), vendored with `scripts/vendor.mjs`;
+  `node apps/web/vendor/guestit-one/check.mjs` must say "in orde (pakket 1.4.11)". The vendored copy is self-contained.
+  Later package versions (1.4.12 phone chooser padding, 1.4.13 scroll-padding above the tab bar) follow after the
+  go-live as their own change.
+- Pushed 21-12-2026 after the Codex reviews: brand `d6010626`, shell `eca2cb85`, toolbar `842c0b61`.
+
+### Known test debt (accepted 21-12-2026 by the guestit.book lead, for after the go-live)
+
+Measured on the toolbar tip and on `740360c6` / `3ef4d461` (the branch before that night's fixes): each fails the same
+way there, so none of it comes from these branches. Never switched off and no test removed; each needs its own fix.
+
+1. `browser-checks/staff-theme.spec.ts` (not in CI): 38 of 47 fail on the tip, 47 of 47 on `3ef4d461`; all 38 also
+   fail on the base. Cause: the spec still expects the old `.cms-topbar`/`.cms-shell` and the bookings table
+   (`getByRole('table', { name: 'Reserveringen' })`) at 320/390, which the OS-002 shell and PhoneBookings replaced.
+   Fix: rewrite the spec on the new shell, screen by screen.
+2. `e2e/workspace.e2e.ts:97` (AC-1, one toolbar): at 1280 px the Reservation button on Tables is 138 px wide at x 1110,
+   on Bookings 137 px at x 1111. Fix: find the 1 px difference (sub-pixel width of the label or the bar's padding).
+3. `e2e/screen-audit.e2e.ts:229` (booking and sign-in pages, 4 languages): at 1920 and 2560 px `/book` and `/login`
+   "stop short of the right edge" (main leaves 420-800 px). Fix: decide with the product owner whether these pages
+   stay a centred column (then the audit gets that exception, written down) or fill the width.
 
 ## Rollback
 
