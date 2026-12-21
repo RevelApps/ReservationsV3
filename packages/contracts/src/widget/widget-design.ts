@@ -51,6 +51,8 @@ export const WidgetTexts = translationsOf({
   floatingButton: text,
 });
 export type WidgetTexts = z.infer<typeof WidgetTexts>;
+/** ZC item 10: the welcome text's length per language. */
+export const WIDGET_WELCOME_MAX = 500;
 
 /** A package as the guest sees it: an active reservation type of the location, with its description and price. */
 export const WidgetPackage = z.strictObject({
@@ -110,6 +112,15 @@ export const WidgetDesign = z.strictObject({
   corners: z.int().min(0).max(24),
   font: WidgetFont,
   texts: WidgetTexts,
+  /**
+   * ZC item 10: a free welcome text at the top of the booking page, per
+   * language; plain text (line breaks kept, no HTML). Empty or missing in the
+   * guest's language shows nothing. Optional and without a default: a design
+   * without welcome text is stored without the key (see storableWidgetDesign),
+   * so the release before item 10, whose strict schema refuses unknown keys,
+   * still reads it.
+   */
+  welcome: z.partialRecord(Locale, z.string().trim().max(WIDGET_WELCOME_MAX)).optional(),
   placement: WidgetPlacement,
   /** FEAT-024 (DR-161 ao): the floating button's corner (prototype `zweef.kant`). */
   floatingCorner: z.enum(['right', 'left']).default('right'),
@@ -161,6 +172,76 @@ export type WidgetDesign = z.infer<typeof WidgetDesign>;
 export type WidgetEmailDesign = WidgetDesign['email'];
 
 /**
+ * ZC item 10 (Codex finding 1): the design as it is stored — welcome entries
+ * that are empty are left out, and the welcome key itself when no text is
+ * left, so a design without welcome text stays readable by the previous
+ * release during a rolling deploy or a rollback.
+ */
+export function storableWidgetDesign(design: WidgetDesign): WidgetDesign {
+  const { welcome, ...rest } = design;
+  const kept = Object.fromEntries(
+    Object.entries(welcome ?? {}).filter(([, value]) => typeof value === 'string' && value.trim() !== ''),
+  ) as NonNullable<WidgetDesign['welcome']>;
+  return Object.keys(kept).length > 0 ? { ...rest, welcome: kept } : rest;
+}
+
+/**
+ * The value with every field WidgetDesign does not know left out, at any
+ * depth (ZC tolerant read): the strict schema reports each unknown field as an
+ * `unrecognized_keys` issue with its path, and those fields are deleted from a
+ * copy. Anything else is left as it is, for WidgetDesign to accept or refuse;
+ * the value passed in is never changed.
+ */
+function withoutUnknownWidgetFields(value: unknown): unknown {
+  let candidate = value;
+  let copied = false;
+  // One pass finds the unknown fields at every depth; a few more only guard odd input.
+  for (let pass = 0; pass < 5; pass += 1) {
+    const parsed = WidgetDesign.safeParse(candidate);
+    if (parsed.success) return candidate;
+    const issues = parsed.error.issues;
+    if (issues.some((issue) => issue.code !== 'unrecognized_keys')) return candidate;
+    if (!copied) {
+      candidate = structuredClone(candidate);
+      copied = true;
+    }
+    for (const issue of issues) {
+      if (issue.code !== 'unrecognized_keys') continue;
+      let target: unknown = candidate;
+      for (const key of issue.path) target = (target as Record<PropertyKey, unknown> | undefined)?.[key];
+      if (target === null || typeof target !== 'object' || Array.isArray(target)) return candidate;
+      for (const key of issue.keys) delete (target as Record<string, unknown>)[key];
+    }
+  }
+  return candidate;
+}
+
+/**
+ * The reader for stored designs (ZC tolerant read). The rules are those of
+ * WidgetDesign, but a field this release does not know — at any depth: the
+ * design itself, a language's texts, a package, the e-mail and so on — is
+ * dropped instead of making the whole design unreadable (it would otherwise
+ * fall back to the starting design, and e-mails would go out without it).
+ * Every known value is kept; an invalid known value still refuses the design
+ * (null), exactly as the strict schema does. The stored value is not changed.
+ * Requests stay strict (SaveWidgetDraftRequest).
+ */
+export function parseStoredWidgetDesign(value: unknown): WidgetDesign | null {
+  const parsed = WidgetDesign.safeParse(withoutUnknownWidgetFields(value));
+  return parsed.success ? parsed.data : null;
+}
+
+/**
+ * A design in an API response, as the web app reads it (ZC tolerant read):
+ * the same tolerance as parseStoredWidgetDesign, so a page loaded before a
+ * release that adds a design field still shows the design from the new api
+ * instead of an error. An invalid known value is still refused. Only for
+ * responses; requests stay strict. Not part of the OpenAPI document (the api
+ * describes its answers with WidgetDesign).
+ */
+export const WidgetDesignResponse = z.preprocess(withoutUnknownWidgetFields, WidgetDesign);
+
+/**
  * The promotion card as a guest in `locale` sees it, or null: it shows only
  * when switched on and complete — an address, and a title and button text in
  * the guest's language or else in Dutch (FEAT-022 AC-4). The text is optional.
@@ -204,6 +285,11 @@ export const WidgetDesignState = z.object({
   publishedBy: z.string().nullable(),
 });
 export type WidgetDesignState = z.infer<typeof WidgetDesignState>;
+/** WidgetDesignState as the web app reads it: both designs tolerant (ZC tolerant read). */
+export const WidgetDesignStateResponse = WidgetDesignState.extend({
+  draft: WidgetDesignResponse,
+  published: WidgetDesignResponse,
+});
 
 export const SaveWidgetDraftRequest = z.strictObject({ version: z.int().min(0), design: WidgetDesign });
 export type SaveWidgetDraftRequest = z.infer<typeof SaveWidgetDraftRequest>;

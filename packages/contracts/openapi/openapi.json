@@ -18713,6 +18713,22 @@
                   "additionalProperties": false
                 }
               },
+              "welcome": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string",
+                  "enum": [
+                    "nl",
+                    "en",
+                    "de",
+                    "fr"
+                  ]
+                },
+                "additionalProperties": {
+                  "type": "string",
+                  "maxLength": 500
+                }
+              },
               "placement": {
                 "type": "string",
                 "enum": [
@@ -35465,6 +35481,22 @@
               "additionalProperties": false
             }
           },
+          "welcome": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string",
+              "enum": [
+                "nl",
+                "en",
+                "de",
+                "fr"
+              ]
+            },
+            "additionalProperties": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
           "placement": {
             "type": "string",
             "enum": [
@@ -36092,6 +36124,22 @@
                   "additionalProperties": false
                 }
               },
+              "welcome": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string",
+                  "enum": [
+                    "nl",
+                    "en",
+                    "de",
+                    "fr"
+                  ]
+                },
+                "additionalProperties": {
+                  "type": "string",
+                  "maxLength": 500
+                }
+              },
               "placement": {
                 "type": "string",
                 "enum": [
@@ -36714,6 +36762,22 @@
                     }
                   },
                   "additionalProperties": false
+                }
+              },
+              "welcome": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string",
+                  "enum": [
+                    "nl",
+                    "en",
+                    "de",
+                    "fr"
+                  ]
+                },
+                "additionalProperties": {
+                  "type": "string",
+                  "maxLength": 500
                 }
               },
               "placement": {
@@ -37400,6 +37464,22 @@
                     }
                   },
                   "additionalProperties": false
+                }
+              },
+              "welcome": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string",
+                  "enum": [
+                    "nl",
+                    "en",
+                    "de",
+                    "fr"
+                  ]
+                },
+                "additionalProperties": {
+                  "type": "string",
+                  "maxLength": 500
                 }
               },
               "placement": {

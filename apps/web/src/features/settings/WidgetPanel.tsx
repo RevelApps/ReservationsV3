@@ -4,6 +4,7 @@ import {
   defaultWidgetDesign,
   type Locale,
   SUPPORTED_LOCALES,
+  WIDGET_WELCOME_MAX,
   type WidgetCorners,
   type WidgetDesign,
   type WidgetFont,
@@ -917,6 +918,21 @@ function BrandingPane({
   );
 }
 
+/**
+ * ZC item 10: the welcome texts with one language changed; an emptied
+ * language is left out, and no text at all leaves the field out, so the saved
+ * design stays readable by the previous release (Codex finding 1).
+ */
+function welcomeWith(
+  welcome: WidgetDesign['welcome'],
+  language: Locale,
+  value: string,
+): WidgetDesign['welcome'] | undefined {
+  const { [language]: _old, ...others } = welcome ?? {};
+  const next = value === '' ? others : { ...others, [language]: value };
+  return Object.keys(next).length > 0 ? next : undefined;
+}
+
 function TextsPane({
   design,
   set,
@@ -981,6 +997,18 @@ function TextsPane({
             />
           </label>
         ))}
+        {/* ZC item 10: a free welcome text at the top of the booking page, per language. */}
+        <label className="field">
+          <span>{t('settings.wed.texts.welcome')}</span>
+          <textarea
+            lang={language}
+            rows={3}
+            value={design.welcome?.[language] ?? ''}
+            maxLength={WIDGET_WELCOME_MAX}
+            placeholder={t('settings.wed.texts.welcomePlaceholder')}
+            onChange={(e) => set({ welcome: welcomeWith(design.welcome, language, e.target.value) })}
+          />
+        </label>
       </div>
       <PackagesCard design={design} set={set} assets={assets} language={language} />
       <EmailTextsCard design={design} set={set} language={language} onFocus={onEmail} />

@@ -8460,6 +8460,9 @@ export interface components {
                         floatingButton?: string;
                     };
                 };
+                welcome?: {
+                    [key: string]: string;
+                };
                 /** @enum {string} */
                 placement: "floating" | "own_button" | "embedded";
                 /**
@@ -11460,6 +11463,9 @@ export interface components {
                     floatingButton?: string;
                 };
             };
+            welcome?: {
+                [key: string]: string;
+            };
             /** @enum {string} */
             placement: "floating" | "own_button" | "embedded";
             /**
@@ -11599,6 +11605,9 @@ export interface components {
                         floatingButton?: string;
                     };
                 };
+                welcome?: {
+                    [key: string]: string;
+                };
                 /** @enum {string} */
                 placement: "floating" | "own_button" | "embedded";
                 /**
@@ -11736,6 +11745,9 @@ export interface components {
                         button?: string;
                         floatingButton?: string;
                     };
+                };
+                welcome?: {
+                    [key: string]: string;
                 };
                 /** @enum {string} */
                 placement: "floating" | "own_button" | "embedded";
@@ -11883,6 +11895,9 @@ export interface components {
                         button?: string;
                         floatingButton?: string;
                     };
+                };
+                welcome?: {
+                    [key: string]: string;
                 };
                 /** @enum {string} */
                 placement: "floating" | "own_button" | "embedded";

@@ -291,6 +291,93 @@ describe('the widget editor (FEAT-021)', () => {
     );
   });
 
+  it('a welcome text is written per language and saved with the draft (ZC item 10)', async () => {
+    const api = setup();
+    renderApp(`/l/${LOC_A}/settings/wed`);
+    await screen.findByText('Standaardontwerp · nog nooit gepubliceerd');
+    fireEvent.click(screen.getByRole('tab', { name: 'Teksten' }));
+    fireEvent.change(await screen.findByLabelText('Welkomsttekst bovenaan de reserveerpagina'), {
+      target: { value: 'Welkom!' },
+    });
+    await waitFor(
+      () =>
+        expect(api.calls.filter((c) => c.key === `PUT ${BASE}/widget-design/draft`).at(-1)?.body).toMatchObject({
+          design: { welcome: { nl: 'Welkom!' } },
+        }),
+      { timeout: 2000 },
+    );
+  });
+
+  it('a welcome text keeps its language apart, and a cleared one is not saved at all (ZC item 10, Codex 3)', async () => {
+    const api = setup();
+    renderApp(`/l/${LOC_A}/settings/wed`);
+    await screen.findByText('Standaardontwerp · nog nooit gepubliceerd');
+    fireEvent.click(screen.getByRole('tab', { name: 'Teksten' }));
+    const field = () => screen.getByLabelText<HTMLTextAreaElement>('Welkomsttekst bovenaan de reserveerpagina');
+    const languages = () => within(field().closest<HTMLElement>('.card')!).getByRole('group', { name: 'Taal' });
+    const lastSaved = () =>
+      api.calls.filter((c) => c.key === `PUT ${BASE}/widget-design/draft`).at(-1)?.body as
+        { design: WidgetDesign } | undefined;
+    fireEvent.change(await screen.findByLabelText('Welkomsttekst bovenaan de reserveerpagina'), {
+      target: { value: 'Welkom!' },
+    });
+    fireEvent.click(within(languages()).getByRole('button', { name: 'English' }));
+    expect(field()).toHaveValue('');
+    fireEvent.change(field(), { target: { value: 'Welcome!' } });
+    await waitFor(() => expect(lastSaved()?.design.welcome).toEqual({ nl: 'Welkom!', en: 'Welcome!' }), {
+      timeout: 2000,
+    });
+    fireEvent.click(within(languages()).getByRole('button', { name: 'Nederlands' }));
+    expect(field()).toHaveValue('Welkom!');
+
+    // Clearing one language drops it; clearing the last drops the welcome text from the design.
+    fireEvent.change(field(), { target: { value: '' } });
+    await waitFor(() => expect(lastSaved()?.design.welcome).toEqual({ en: 'Welcome!' }), { timeout: 2000 });
+    fireEvent.click(within(languages()).getByRole('button', { name: 'English' }));
+    fireEvent.change(field(), { target: { value: '' } });
+    await waitFor(
+      () => {
+        expect(lastSaved()?.design.welcome).toBeUndefined();
+        expect(JSON.stringify(lastSaved()?.design)).not.toContain('welcome');
+      },
+      { timeout: 2000 },
+    );
+  });
+
+  it('ZC tolerant read: a design with fields of a later release is edited, and saved without them', async () => {
+    // As a newer api sends it: fields this editor does not know, at several depths.
+    const later = {
+      ...start,
+      later: { anything: 1 },
+      logo: { ...start.logo, shadow: true },
+      texts: { nl: { title: 'Reserveer bij ons', subtitle: 'Welkom' } },
+      packages: {
+        ...start.packages,
+        items: { [LUNCH]: { description: { nl: 'Drie gangen' }, priceCents: 3950, photo: null, deposit: 1000 } },
+      },
+      email: { ...start.email, promotion: { ...start.email.promotion, colour: '#000000' } },
+    } as unknown as WidgetDesign;
+    const api = setup({ [`GET ${BASE}/widget-design`]: () => ok(stateOf({ draft: later, published: later })) });
+    renderApp(`/l/${LOC_A}/settings/wed`);
+    await screen.findByText('Standaardontwerp · nog nooit gepubliceerd');
+    await within(preview()).findByRole('heading', { name: 'Reserveer bij ons', level: 1 });
+    fireEvent.click(screen.getByRole('button', { name: 'Fotokaarten' }));
+    await screen.findByText('Concept opgeslagen · nog niet gepubliceerd', {}, { timeout: 2000 });
+    // The save is a valid (strict) request: every known value, none of the unknown fields.
+    const sent = api.calls.find((c) => c.key === `PUT ${BASE}/widget-design/draft`)!.body as { design: WidgetDesign };
+    expect(sent.design).toEqual({
+      ...start,
+      layout: 'cards',
+      texts: { nl: { title: 'Reserveer bij ons' } },
+      // The "Fotokaarten" layout also sets two columns with photos on top.
+      packages: {
+        columns: 2,
+        photo: 'top',
+        items: { [LUNCH]: { description: { nl: 'Drie gangen' }, priceCents: 3950, photo: null } },
+      },
+    });
+  });
+
   it('a save refused as stale says so and offers to reload', async () => {
     setup({ [`PUT ${BASE}/widget-design/draft`]: () => error(409, 'STALE_VERSION') });
     renderApp(`/l/${LOC_A}/settings/wed`);

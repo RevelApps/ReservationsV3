@@ -2,6 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import {
   designAssetIds,
   type Locale,
+  storableWidgetDesign,
   type WidgetDesign,
   type WidgetDesignState,
   type WidgetEmailPreview,
@@ -79,7 +80,7 @@ export class WidgetDesignService extends ScopedRepository {
           organisation_id: scope.organisationId,
           location_id: locationOf(scope),
           status: 'published',
-          design: JSON.stringify(draft),
+          design: JSON.stringify(storableWidgetDesign(draft)),
           updated_at: now,
           updated_by: actor.actorId ?? null,
           published_at: now,
@@ -87,7 +88,7 @@ export class WidgetDesignService extends ScopedRepository {
         })
         .onConflict((oc) =>
           oc.columns(['location_id', 'status']).doUpdateSet({
-            design: JSON.stringify(draft),
+            design: JSON.stringify(storableWidgetDesign(draft)),
             version: sql`widget_design.version + 1`,
             updated_at: now,
             updated_by: actor.actorId ?? null,
@@ -186,7 +187,7 @@ export class WidgetDesignService extends ScopedRepository {
           organisation_id: scope.organisationId,
           location_id: locationOf(scope),
           status: 'draft',
-          design: JSON.stringify(design),
+          design: JSON.stringify(storableWidgetDesign(design)),
           updated_at: now,
           updated_by: actor.actorId ?? null,
         })
@@ -196,7 +197,7 @@ export class WidgetDesignService extends ScopedRepository {
     const updated = await trx
       .updateTable('widget_design')
       .set({
-        design: JSON.stringify(design),
+        design: JSON.stringify(storableWidgetDesign(design)),
         version: current.version + 1,
         updated_at: now,
         updated_by: actor.actorId ?? null,
@@ -252,7 +253,8 @@ export class WidgetDesignService extends ScopedRepository {
       draft,
       published,
       everPublished: rows.published !== undefined,
-      changed: canonical(draft) !== canonical(published),
+      // Compared as stored: a value an earlier build stored empty is not a change (Codex).
+      changed: canonical(storableWidgetDesign(draft)) !== canonical(storableWidgetDesign(published)),
       version: rows.draft?.version ?? 0,
       draftSavedAt: rows.draft ? new Date(rows.draft.updated_at).toISOString() : null,
       publishedAt: rows.published?.published_at ? new Date(rows.published.published_at).toISOString() : null,

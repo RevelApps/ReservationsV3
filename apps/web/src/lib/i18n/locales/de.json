@@ -4248,7 +4248,9 @@
         "timesHeading": "Über den Zeiten",
         "button": "Schaltfläche zum nächsten Schritt",
         "floatingButton": "Text auf der schwebenden Schaltfläche",
-        "heading": "Texte im Widget"
+        "heading": "Texte im Widget",
+        "welcome": "Begrüßungstext oben auf der Buchungsseite",
+        "welcomePlaceholder": "Zum Beispiel: Willkommen! Für Gruppen ab 8 Personen können Sie uns auch anrufen."
       },
       "packages": {
         "sub": "Pro Arrangement ein Foto, eine kurze Beschreibung und ein Preis. Lassen Sie den Preis leer, wenn er nicht zutrifft.",

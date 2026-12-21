@@ -4248,7 +4248,9 @@
         "timesHeading": "Above the times",
         "button": "Button to the next step",
         "floatingButton": "Text on the floating button",
-        "heading": "Texts in the widget"
+        "heading": "Texts in the widget",
+        "welcome": "Welcome text at the top of the booking page",
+        "welcomePlaceholder": "For example: Welcome! For groups of 8 or more you can also call us."
       },
       "packages": {
         "sub": "Per package a photo, a short description and a price. Leave the price empty if it does not apply.",

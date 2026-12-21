@@ -7,6 +7,7 @@ import {
   NotificationTemplateList,
   Reservation,
   ReservationResult,
+  type WidgetDesign,
   WidgetDesignState,
 } from '@guestit/contracts';
 import { applyTenantContext, NotificationPlanner } from '@guestit/backend';
@@ -985,5 +986,56 @@ describe('the designed confirmation e-mail (FEAT-022)', () => {
     expect(page.text).toContain('>Change reservation</a>');
     expect((await send('get', r.path('/widget-design/email-preview?language=xx'))).status).toBe(422);
     expect((await other.admin.send('get', r.path('/widget-design/email-preview?language=nl'))).status).toBe(404);
+  });
+
+  it('a published design with fields of a later release, at any depth, still designs the e-mail (ZC tolerant read)', async () => {
+    // Its own design, published here, so it depends on no other test.
+    const start = WidgetDesignState.parse((await send('get', r.path('/widget-design'))).body);
+    const own: WidgetDesign = {
+      ...start.draft,
+      palette: { ...start.draft.palette, button: '#2B4C3F', page: '#F4EFE6' },
+      font: 'classic_serif',
+      texts: { nl: { title: 'Reserveer' } },
+      email: {
+        ...start.draft.email,
+        heading: { nl: 'Fijn dat je komt!' },
+        promotion: { ...start.draft.email.promotion, enabled: false, url: null },
+      },
+    };
+    const saved = await send('put', r.path('/widget-design/draft'), { version: start.version, design: own });
+    expect(saved.status, JSON.stringify(saved.body)).toBe(200);
+    const published = await send('post', r.path('/widget-design/publish'), { version: saved.body.version });
+    expect(published.status, JSON.stringify(published.body)).toBe(200);
+
+    const design = {
+      ...own,
+      later: { anything: 1 },
+      texts: { nl: { title: 'Reserveer', subtitle: 'Welkom' } },
+      email: {
+        ...own.email,
+        logo: { ...own.email.logo, shadow: true },
+        promotion: { ...own.email.promotion, colour: '#000000' },
+      },
+    };
+    const updated = await owner.query(
+      `UPDATE widget_design SET design = $1::jsonb WHERE location_id = $2 AND status = 'published'`,
+      [JSON.stringify(design), r.scope.locationId],
+    );
+    expect(updated.rowCount).toBe(1);
+
+    const to = address();
+    await book({ guest: { name: 'Later Gast', email: to }, date: '2026-10-02', time: '17:00', language: 'nl' });
+    const mail = await mailOf(to);
+    expect(mail.html).toContain('background:#F4EFE6');
+    expect(mail.html).toContain("font-family:Georgia,'Times New Roman',serif");
+    expect(mail.html).toContain('>Fijn dat je komt!</h1>');
+    expect(buttons(mail.html).map((b) => [b.label, b.background])).toEqual([
+      ['Reservering wijzigen', '#2B4C3F'],
+      ['Annuleren', '#B42318'],
+    ]);
+
+    // The editor reads it back intact too, without the unknown fields.
+    const state = WidgetDesignState.parse((await send('get', r.path('/widget-design'))).body);
+    expect(state.published).toEqual(own);
   });
 });
