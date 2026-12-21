@@ -174,7 +174,7 @@ describe('DR-189 migrations: guest country and birthday, import notices', () => 
        WHERE id = $1`,
       [jobId],
     );
-    for (const code of ['not_filled', 'computed_value', 'tag_limit']) {
+    for (const code of ['not_filled', 'computed_value', 'tag_limit', 'shared_value', 'ignored_value', 'too_long']) {
       expect(await planCodes(jobId)).toContain(code);
       expect(await noticeCodes(jobId)).toContain(code);
     }
@@ -219,6 +219,12 @@ describe('DR-189 migrations: guest country and birthday, import notices', () => 
       const old = await issuesCheck();
       for (const code of ['shared_value', 'ignored_value', 'too_long']) expect(old).not.toContain(code);
       expect(await storedIssues(jobId)).toEqual([[], [], [], [], []]);
+      // Final Codex review of 190009de, point 4: the part 1 and part 2 codes leave the stored plans and the job's
+      // notice counts too, so the previous version never reads a code it does not know.
+      for (const code of ['shared_value', 'ignored_value', 'too_long']) {
+        expect(await planCodes(jobId)).not.toContain(code);
+        expect(await noticeCodes(jobId)).not.toContain(code);
+      }
       expect(
         (await owner.query(`SELECT name FROM guest WHERE organisation_id = $1`, [r.scope.organisationId])).rows,
       ).toEqual([{ name: 'Mia Mol' }]);
@@ -226,5 +232,10 @@ describe('DR-189 migrations: guest country and birthday, import notices', () => 
     });
     expect(await columns()).toEqual(['birth_day', 'birth_month', 'country']);
     expect(await issuesCheck()).toContain('computed_value');
+    // The stored job and its rows still read after up/down/up.
+    for (const path of [`/imports/${jobId}`, `/imports/${jobId}/exceptions`]) {
+      const read = await r.admin.send('get', r.path(path));
+      expect(read.status, `${path} ${JSON.stringify(read.body)}`).toBe(200);
+    }
   }, 120_000);
 });

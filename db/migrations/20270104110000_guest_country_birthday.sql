@@ -34,11 +34,24 @@ ALTER TABLE import_record VALIDATE CONSTRAINT import_record_issues_check;
 
 -- migrate:down
 -- Reason (MIGRATION-STANDARD): the columns did not exist before; their values (a country, a birthday) go with
--- them, as data entered after this migration. The two notices leave the stored issue lists (the plan keeps
--- them in plan_json).
+-- them, as data entered after this migration. The two notices leave the stored issue lists, and (final Codex
+-- review of 190009de, point 4) the stored plans (plan_json.issues) and the jobs' notice counts
+-- (counts_json.notices); the next dry run computes them again.
 ALTER TABLE import_record DROP CONSTRAINT import_record_issues_check;
 UPDATE import_record SET issues = array_remove(array_remove(issues, 'ignored_value'), 'too_long')
   WHERE issues && ARRAY['ignored_value', 'too_long']::text[];
+UPDATE import_record SET plan_json = jsonb_set(plan_json, '{issues}', COALESCE(
+    (SELECT jsonb_agg(e ORDER BY i) FROM jsonb_array_elements(plan_json->'issues') WITH ORDINALITY AS t(e, i)
+      WHERE COALESCE(e->>'code', '') <> ALL (ARRAY['ignored_value', 'too_long']::text[])),
+    '[]'::jsonb))
+  WHERE jsonb_typeof(plan_json->'issues') = 'array'
+    AND (plan_json->'issues' @> '[{"code": "ignored_value"}]' OR plan_json->'issues' @> '[{"code": "too_long"}]');
+UPDATE import_job SET counts_json = jsonb_set(counts_json, '{notices}', COALESCE(
+    (SELECT jsonb_agg(e ORDER BY i) FROM jsonb_array_elements(counts_json->'notices') WITH ORDINALITY AS t(e, i)
+      WHERE COALESCE(e->>'code', '') <> ALL (ARRAY['ignored_value', 'too_long']::text[])),
+    '[]'::jsonb))
+  WHERE jsonb_typeof(counts_json->'notices') = 'array'
+    AND (counts_json->'notices' @> '[{"code": "ignored_value"}]' OR counts_json->'notices' @> '[{"code": "too_long"}]');
 ALTER TABLE import_record ADD CONSTRAINT import_record_issues_check
   CHECK (issues <@ ARRAY['required_field', 'invalid_value', 'unmapped_value', 'nonexistent_time', 'shared_value']::text[]);
 

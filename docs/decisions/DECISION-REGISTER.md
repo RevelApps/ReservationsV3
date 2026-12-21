@@ -768,6 +768,10 @@ the person's decision (the lead, 2026-12-20).**
   values of those jobs' columns (`import_source.schema_json`, the mapping
   screen's examples) go as well. A row not yet carried out is refused by the
   commit (`guest_anonymised`).
+- *The DR-189 downs* (final Codex review of `190009de`): stepping down
+  `20270104100000` and `20270104110000` takes `shared_value`, `ignored_value`
+  and `too_long` out of the stored plans and the jobs' notice counts as well
+  as the issue lists, as the later notice migrations do.
 
 **Post-go-live (LOW, Codex review of `4f42c459`).** With two locations of the
 same name and a *partial* template, the template merge recounts the bookings
