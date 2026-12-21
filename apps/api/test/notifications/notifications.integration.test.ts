@@ -1183,6 +1183,8 @@ describe('reminderMinDays 0: only the hours window counts (ZC item 4)', () => {
         date: '2026-09-24',
         time: '19:00',
         guest: { name: 'Zelfde Dag', email: address() },
+        // In the Serre: tonight's Kamer is taken by the review tests (DR-194) that book the same evening.
+        seat: { type: 'zone', id: r.serre.id },
       });
       expect(await remindersOf(tonight.id)).toEqual([['queued', '2026-09-24T13:00:00.000Z']]);
       expect(
@@ -1196,7 +1198,12 @@ describe('reminderMinDays 0: only the hours window counts (ZC item 4)', () => {
   it('with 1 and a 4-hour lead, the same booking gets none', async () => {
     await putSettings({ reminderMinDays: 1, reminderHours: 4 });
     try {
-      const tonight = await book({ date: '2026-09-24', time: '19:30', guest: { name: 'Eén Dag', email: address() } });
+      const tonight = await book({
+        date: '2026-09-24',
+        time: '19:30',
+        guest: { name: 'Eén Dag', email: address() },
+        seat: { type: 'zone', id: r.serre.id },
+      });
       expect(await remindersOf(tonight.id)).toEqual([]);
     } finally {
       await putSettings({ reminderMinDays: 2, reminderHours: 24 });

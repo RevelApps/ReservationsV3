@@ -1977,7 +1977,7 @@ export class ReservationsService extends ScopedRepository {
         .where('id', '=', id)
         .execute();
       // ZC item 6: the accepted proposal's arrival (the trigger clears the proposal).
-      if (moveTo) await this.writeStay(trx, location, id, checked);
+      if (moveTo) await this.writeStay(trx, location, before, checked);
       if (!before.assignment?.locked) {
         await this.assignments.release(trx, withLocation(scope), id, now);
         if (checked.seat) {

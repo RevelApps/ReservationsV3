@@ -1831,6 +1831,9 @@ describe('reservation types (block B29; FEAT-003 C4, C8, C13; register DR-78 c)'
     expect((api.calls.filter((c) => c.key === PUT).at(-1)!.body as { availability: unknown }).availability).toEqual({
       zoneIds: [],
       days: [6, 7].map((weekday) => ({ weekday, from: null, until: '20:00' })),
+      // DR-191 (K): a new type's period, empty.
+      validFrom: null,
+      validUntil: null,
     });
   });
 

@@ -793,18 +793,17 @@ export function ReservationsPage() {
           </FiltersMenu>
         </div>
         <div className="ph-right">
-          {inDay ? (
-            <button
-              type="button"
-              className="icbtn"
-              aria-label={t('res.print.button')}
-              title={t('res.print.button')}
-              disabled={printing || reservations.isPending}
-              onClick={() => setPrinting(true)}
-            >
-              <Icon name="print" />
-            </button>
-          ) : null}
+          {/* OS-002 § 8.2: a day-only control stays in its place, disabled outside the day. */}
+          <button
+            type="button"
+            className="icbtn"
+            aria-label={t('res.print.button')}
+            title={t('res.print.button')}
+            disabled={!inDay || printing || reservations.isPending}
+            onClick={() => setPrinting(true)}
+          >
+            <Icon name="print" />
+          </button>
           {printing ? (
             <ServicePrint
               rows={scoped}
@@ -818,7 +817,7 @@ export function ReservationsPage() {
               onDone={donePrinting}
             />
           ) : null}
-          {!inDay ? null : searchOpen || q ? (
+          {inDay && (searchOpen || q) ? (
             <div className="srch klein open">
               <Icon name="search" />
               <input
