@@ -70,10 +70,10 @@ export class MarketingPublicService extends ScopedRepository {
         addressMasked: guestId ? await maskedAddress(trx, scope.organisationId, guestId, channel, token) : null,
         channel,
         language: language(recipient.language),
-        // E-mail: subscribed while the latest marketing consent is yes. SMS: while marketing SMS is not withdrawn.
-        state: (channel === 'sms' ? granted !== false && guestId !== null : granted === true)
-          ? 'subscribed'
-          : 'unsubscribed',
+        // Codex review of 796b08d2, point 2 (GDPR): unsubscribing is always possible. "Unsubscribed" only after an
+        // explicit no for this contact; without any event (a soft opt-in recipient, a yes on a profile merged away
+        // since) the guest gets the button. A test to staff has no guest: nothing to unsubscribe.
+        state: guestId !== null && granted !== false ? 'subscribed' : 'unsubscribed',
       };
     });
   }

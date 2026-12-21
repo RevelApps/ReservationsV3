@@ -608,6 +608,27 @@ describe('round 5, A: every writer records the contact it acted on', () => {
     expect((await page(token)).state).toBe('unsubscribed');
   });
 
+  // Codex review of 796b08d2, point 2: unsubscribing is always possible; "unsubscribed" only after an explicit no.
+  it('a soft opt-in recipient without any consent event gets the button, and confirming unsubscribes', async () => {
+    const r = await restaurant(app, 'codex7-2-soft');
+    const uri = await guest(r, { name: 'Uri', email: 'uri@example.test' });
+    const token = await link(r, uri, 'address');
+    expect((await page(token)).state).toBe('subscribed');
+    expect((await confirm(token)).state).toBe('unsubscribed');
+    expect((await page(token)).state).toBe('unsubscribed');
+  });
+
+  it('a yes on a profile merged away since gets the button on the surviving profile, and confirming unsubscribes', async () => {
+    const r = await restaurant(app, 'codex7-2-merged');
+    const oud = await guest(r, { name: 'Wes Oud', email: 'wes@example.test' }, yes('marketing'));
+    const wes = await guest(r, { name: 'Wes', email: 'wes.nu@example.test' });
+    const token = await link(r, oud, 'address');
+    await owner.query('UPDATE guest SET merged_into_id = $1 WHERE id = $2', [wes, oud]);
+    expect((await page(token)).state).toBe('subscribed');
+    expect((await confirm(token)).state).toBe('unsubscribed');
+    expect((await page(token)).state).toBe('unsubscribed');
+  });
+
   it('the database refuses a yes without the key of its contact', async () => {
     const r = await restaurant(app, 'codex5-a-refuse');
     const vos = await guest(r, { name: 'Vos', email: 'vos@example.test', phone: '+31612345001' });
