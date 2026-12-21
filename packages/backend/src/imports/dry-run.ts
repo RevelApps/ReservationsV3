@@ -17,7 +17,12 @@ import { jobErased } from './erasure.ts';
 import { withTenantContext } from '../database/tenant-context.ts';
 import type { ObjectStore } from '../files/object-store.ts';
 import { liveGuests, matchGuests, type MatchOutcome } from '../guests/matching.ts';
-import { DEFAULT_GUEST_RETENTION, type GuestRetentionConfig } from '../guests/retention.ts';
+import {
+  anonymisedFamilies,
+  DEFAULT_GUEST_RETENTION,
+  eraseImportTraces,
+  type GuestRetentionConfig,
+} from '../guests/retention.ts';
 import { retentionCutoff } from '../audit/maintenance.ts';
 import {
   currentBusinessDate,
@@ -384,30 +389,9 @@ export async function dryRunImport(
       .forUpdate()
       .executeTakeFirst();
     if (!current || current.status !== 'validating' || current.version !== job.version) return null;
-    // DR-194 (k), Codex delta on e5b4df9b, point 2: the guests this run matched are read FOR SHARE (anonymisation
-    // updates the guest row, so the two serialise). A group whose guest was anonymised meanwhile is stored
-    // without values, skipped, and the job is marked erased (this file never reads the guest again).
-    const gone = await anonymisedAmong(trx, records);
-    const written = gone.size === 0 ? records : records.map((record) => erasedWhenGone(record, gone));
-    const preview = await (async () => {
-      const ids = await insertRecords(trx, located, job.id, run, written, now);
-      await insertCandidates(trx, located, job.id, run, written, ids, now);
-      const statics =
-        gone.size === 0
-          ? staticPreview
-          : { ...staticPreview, unmappedValues: [], statusConversions: [], newGuestTags: [] };
-      return computePreview(trx, job.id, run, await staticOf(trx, job.id, statics));
-    })();
-    if (gone.size > 0) {
-      await trx.updateTable('import_job').set({ erased_at: now }).where('id', '=', job.id).execute();
-      await sql`
-        UPDATE import_source s
-           SET schema_json = jsonb_set(s.schema_json, '{columns}', (
-                 SELECT jsonb_agg(c || '{"samples": []}'::jsonb ORDER BY i)
-                   FROM jsonb_array_elements(s.schema_json -> 'columns') WITH ORDINALITY AS t(c, i)))
-         WHERE s.import_job_id = ${job.id} AND jsonb_typeof(s.schema_json -> 'columns') = 'array'
-           AND jsonb_array_length(s.schema_json -> 'columns') > 0`.execute(trx);
-    }
+    const ids = await insertRecords(trx, located, job.id, run, records, now);
+    await insertCandidates(trx, located, job.id, run, records, ids, now);
+    const preview = await computePreview(trx, job.id, run, await staticOf(trx, job.id, staticPreview));
     await trx
       .updateTable('import_job')
       .set({
@@ -436,6 +420,15 @@ export async function dryRunImport(
       },
       now,
     );
+    // DR-194 (k), Codex delta on e5b4df9b point 2 and ba10e467: the guests this run points at, with their merge
+    // families, read FOR SHARE (anonymisation updates the guest row, so the two serialise). When one was
+    // anonymised meanwhile, the run is erased by the same routine as anonymisation (rows, batch marker, preview
+    // values, samples, value mappings), in this transaction.
+    const gone = new Set<string>();
+    for (const chunk of guestIdChunks(records)) {
+      for (const id of await anonymisedFamilies(trx, scope.organisationId, chunk)) gone.add(id);
+    }
+    if (gone.size > 0) await eraseImportTraces(trx, scope.organisationId, [...gone], now);
     return preview;
   });
   if (erasedMeanwhile) return fail(deps, scope, job);
@@ -1088,8 +1081,14 @@ async function fail(deps: ImportDryRunDeps, scope: JobScope, job: JobRow): Promi
   return 'failed';
 }
 
-/** The guests a run's groups point at (match, merge, candidates), read FOR SHARE in id order: those anonymised. */
-async function anonymisedAmong(trx: Transaction<DB>, records: readonly PlannedRecord[]): Promise<Set<string>> {
+/**
+ * The guests a run's records point at (match, merge, candidates), sorted and in chunks of INSERT_CHUNK, as the
+ * other guest lookups of the dry run read them.
+ */
+export function guestIdChunks(
+  records: readonly { facts: RecordFacts; plan: RowPlan }[],
+  size: number = INSERT_CHUNK,
+): string[][] {
   const ids = [
     ...new Set(
       records.flatMap(({ facts, plan }) => [
@@ -1102,30 +1101,7 @@ async function anonymisedAmong(trx: Transaction<DB>, records: readonly PlannedRe
   ]
     .filter((id): id is string => typeof id === 'string')
     .sort();
-  if (ids.length === 0) return new Set();
-  const rows = await trx
-    .selectFrom('guest')
-    .select(['id', 'anonymised_at'])
-    .where('id', 'in', ids)
-    .orderBy('id')
-    .forShare()
-    .execute();
-  return new Set(rows.filter((row) => row.anonymised_at !== null).map((row) => row.id));
-}
-
-/** A record of a group that points at an anonymised guest: no values, skipped (the commit refuses it too). */
-function erasedWhenGone(record: PlannedRecord, gone: ReadonlySet<string>): PlannedRecord {
-  const { facts, plan } = record;
-  const points = [
-    plan.plan.guest.guestId,
-    plan.plan.guest.mergeGuestId,
-    facts.group?.guestId ?? null,
-    ...(facts.group?.candidates ?? []).map((c) => c.guestId),
-  ].some((id) => id !== null && gone.has(id));
-  if (!points) return record;
-  return {
-    ...record,
-    row: { ...record.row, values: {} as ParsedRow['values'] },
-    plan: { ...plan, guestAction: 'skip', reservationAction: 'skip' },
-  };
+  const chunks: string[][] = [];
+  for (let i = 0; i < ids.length; i += size) chunks.push(ids.slice(i, i + size));
+  return chunks;
 }

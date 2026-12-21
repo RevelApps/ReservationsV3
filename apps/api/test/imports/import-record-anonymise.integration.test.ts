@@ -535,8 +535,22 @@ describe('the central rule of erasure', () => {
         [r.scope.organisationId],
       )
     ).rows[0]!.id;
-    const analysed = await requestAnalysis(r, await uploaded(r, 'file.csv', Buffer.from(FILE, 'utf8')));
-    await runAnalysis({ ...deps(), ai: null }, r, analysed.id);
+    // The file is part of a batch: its sibling has a value mapping with a source value.
+    const analysed = await upload(r, FILE, 'file.csv', '&group=true');
+    const sibling = await upload(
+      r,
+      'Klant;Status\nK-1;VIP Anna Pinda\n',
+      'bookings.csv',
+      `&batchId=${analysed.batch!.id}`,
+    );
+    for (const job of [analysed, sibling]) await analysedJob(r, job);
+    await saveMapping(r, await getJob(r, sibling.id), {
+      mappings: [
+        { sourceColumn: 'Klant', targetField: 'reservation.guestRef' },
+        { sourceColumn: 'Status', targetField: 'reservation.status' },
+      ],
+      valueMappings: [{ sourceColumn: 'Status', sourceValue: 'VIP Anna Pinda', targetValue: 'confirmed' }],
+    });
     const mapped = await saveMapping(r, await getJob(r, analysed.id), { mappings: MAPPINGS, valueMappings: [] });
     const requested = await requestDryRun(r, mapped, { dietary: { lawfulBasis: 'consent' } });
     // A second connection holds the guest row as anonymisation does; the dry run matches Anna, then waits at its
@@ -567,6 +581,20 @@ describe('the central rule of erasure', () => {
     expect(leak(stored)).toBeNull();
     // Bram's row is untouched.
     expect(stored).toContain('bram.stays@example.test');
+    // Codex delta on ba10e467: the same erase as anonymisation: the whole batch is marked, the value mappings and
+    // the column samples keep no source values.
+    const marked = await owner.query<{ id: string }>(
+      'SELECT id FROM import_job WHERE id = ANY ($1::uuid[]) AND erased_at IS NOT NULL ORDER BY id',
+      [[requested.id, sibling.id]],
+    );
+    expect(marked.rows.map((row) => row.id)).toEqual([requested.id, sibling.id].sort());
+    const traces = await owner.query<{ text: string }>(
+      `SELECT value_mappings_json::text AS text FROM import_mapping WHERE import_job_id = ANY ($1::uuid[])
+       UNION ALL SELECT schema_json::text FROM import_source WHERE import_job_id = ANY ($1::uuid[])`,
+      [[requested.id, sibling.id]],
+    );
+    expect(leak(traces.rows.map((row) => row.text).join('\n'))).toBeNull();
+    expect(traces.rows.map((row) => row.text).join('\n')).not.toContain('VIP Anna Pinda');
     // DB-heavy integration test; under CI load up to ~16 s
   }, 30_000);
 });
