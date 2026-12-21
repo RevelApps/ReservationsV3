@@ -594,7 +594,10 @@ describe('round 5, A: every writer records the contact it acted on', () => {
   };
 
   // Codex review of 796b08d2, point 1: a link from before the contact was kept on it.
-  it('a link without a contact key shows no address, and its opt-out binds its own profile only', async () => {
+  // DR-194 (j) 17, the safety net (the lead, 2026-12-21): the no of a legacy link arrives without a key, so the
+  // trigger gives it the key of the profile's current address; it binds that address too (blocks too much, never
+  // too little). The page still shows no address.
+  it('a link without a contact key shows no address, and its opt-out binds the profile and its current address', async () => {
     const r = await restaurant(app, 'codex7-1-legacy');
     const tia = await guest(r, { name: 'Tia', email: 'tia@example.test' }, yes('marketing'));
     const token = await link(r, tia, null);
@@ -604,7 +607,11 @@ describe('round 5, A: every writer records the contact it acted on', () => {
       `SELECT email_key, phone_key FROM consent_event WHERE guest_id = $1 AND source = 'unsubscribe'`,
       [tia],
     );
-    expect(rows).toEqual([{ email_key: null, phone_key: null }]);
+    const current = await owner.query<{ key: string }>(
+      `SELECT consent_email_key(email_key) AS key FROM guest WHERE id = $1`,
+      [tia],
+    );
+    expect(rows).toEqual([{ email_key: current.rows[0]!.key, phone_key: null }]);
     expect((await page(token)).state).toBe('unsubscribed');
   });
 

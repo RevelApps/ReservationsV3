@@ -700,7 +700,9 @@ the person's decision (the lead, 2026-12-20).**
    too much, never too little. A no that carries a key is left as it is
    (`contact_changed` and a STOP pass the old contact explicitly); a no whose
    profile has no contact stays local to that profile; a yes without a key
-   stays refused. The SMS
+   stays refused. The no of a legacy unsubscribe link (a token without
+   `contact_key`) falls under this net too: it binds the profile's current
+   address. The SMS
    opt-out reply checks whether the number it came from is opted out already
    by that number's own latest event, not by the profile's latest SMS event:
    a profile's no for its old number does not stand in for a STOP from its new
