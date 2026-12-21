@@ -80,7 +80,7 @@ import type { DB } from '../../database/db.generated';
 import type { TenantContext } from '../../database/tenant-context';
 import { AuditWriter } from '../audit/audit-writer';
 import { PermissionChecker } from '../tenancy/access';
-import { assertNotErased, COMMIT_STATES, commitParts } from './import-commit.records';
+import { assertNotErased, COMMIT_STATES, commitParts, sourceErasedRefused } from './import-commit.records';
 import { ScopedRepository } from '../tenancy/scoped-repository';
 
 export const IMPORT_STORE = Symbol('IMPORT_STORE');
@@ -203,6 +203,16 @@ export class ImportService extends ScopedRepository {
             .executeTakeFirst();
           if (!batch) throw invalid('IMPORT_BATCH', 'batchId', 'This upload does not exist.');
           batchId = batch.id;
+          // DR-194 (k), Codex delta on e5b4df9b, point 3: no file joins a batch that anonymisation erased (the
+          // batch's jobs FOR UPDATE in id order, as erasure locks them).
+          const members = await trx
+            .selectFrom('import_job')
+            .select('erased_at')
+            .where('batch_id', '=', batchId)
+            .orderBy('id')
+            .forUpdate()
+            .execute();
+          if (members.some((m) => m.erased_at !== null)) throw sourceErasedRefused();
           const count = await trx
             .selectFrom('import_job')
             .select((eb) => eb.fn.countAll<string>().as('n'))
