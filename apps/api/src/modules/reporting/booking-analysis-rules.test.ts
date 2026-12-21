@@ -290,6 +290,61 @@ describe('booking analysis: edge cases', () => {
     expect(later.headline.refused).toBe(1);
   });
 
+  it('going back to change the date: the first answer decides the outcome, the booking is "another date"', () => {
+    clock = 0;
+    const id = 'a1000000-0000-4000-8000-000000000001';
+    const next = '2027-01-14';
+    const events = [
+      event('k', 'widget_opened'),
+      ...search('k', 'qk1', '19:00', ['21:00']),
+      event('k', 'preference_selected', {
+        queryId: 'qk2',
+        date: next,
+        partySize: 2,
+        preference: 'explicit',
+        desiredTime: '19:00',
+      }),
+      event('k', 'availability_requested', { queryId: 'qk2', date: next, partySize: 2 }),
+      event('k', 'availability_returned', {
+        queryId: 'qk2',
+        date: next,
+        partySize: 2,
+        offeredTimes: ['19:00'],
+        dayStatus: 'bookable',
+      }),
+      event('k', 'booking_confirmed', { reservationId: id, bookingStatus: 'confirmed' }),
+    ];
+    const result = analyse(
+      input(events, {
+        reservations: new Map([reservation(id, '19:00:00', 'confirmed', 2, next)]),
+        widgetBookingIds: [id],
+      }),
+    );
+    const outcome = Object.fromEntries(result.availability.outcomes.map((o) => [o.outcome, o.attempts]));
+    expect(outcome).toMatchObject({ alternative_only: 1, preference_available: 0 });
+    const as = Object.fromEntries(result.availability.bookedAs.map((b) => [b.as, b.attempts]));
+    expect(as).toMatchObject({ other_date: 1, preference: 0 });
+    expect(result.funnel).toMatchObject({ opened: 1, searched: 1, confirmed: 1 });
+  });
+
+  it('a wish that comes free later in the same attempt: still refused at first, booked as wished', () => {
+    clock = 0;
+    const id = 'a2000000-0000-4000-8000-000000000001';
+    const events = [
+      event('l', 'widget_opened'),
+      ...search('l', 'ql1', '19:00', ['20:30']),
+      ...search('l', 'ql2', '19:00', ['19:00', '20:30']),
+      event('l', 'booking_confirmed', { reservationId: id, bookingStatus: 'confirmed' }),
+    ];
+    const result = analyse(
+      input(events, { reservations: new Map([reservation(id, '19:00:00')]), widgetBookingIds: [id] }),
+    );
+    const outcome = Object.fromEntries(result.availability.outcomes.map((o) => [o.outcome, o.attempts]));
+    expect(outcome).toMatchObject({ alternative_only: 1, preference_available: 0 });
+    const as = Object.fromEntries(result.availability.bookedAs.map((b) => [b.as, b.attempts]));
+    expect(as).toMatchObject({ preference: 1 });
+  });
+
   it('a refused booking is the normal flow; only a server or network failure is technical', () => {
     clock = 0;
     const refused = [

@@ -59,9 +59,10 @@ The answer names its `measureVersion`; a new plan gets a new version.
 
 ## Tests
 
-- `apps/api/src/modules/reporting/booking-analysis-rules.test.ts`: the brief's attempts A–H and the edge cases
-  (missing wish, back-navigation, date change, late preferred time, duplicate storage, late payment confirmation,
-  cancellation, DST, request route).
+- `apps/api/src/modules/reporting/booking-analysis-rules.test.ts`: the brief's attempts A–H and the edge cases:
+  missing wish, going back to change the date, a wish that comes free later, every event twice and out of order,
+  a request the restaurant accepts later (the nearest to a late payment confirmation: payments, FEAT-036, are not
+  built), cancellation, a still-open attempt, refusals vs technical failures, the inferred opening, DST.
 - `apps/api/src/modules/public-booking/booking-attempts.test.ts`: switch, headers, safe error codes, outage.
 - `apps/api/test/reporting/booking-analysis.integration.test.ts`: A–H through the real routes and a real database,
   location separation, measuring off, filters.
