@@ -502,6 +502,11 @@ export class ImportCommitService extends ScopedRepository {
     const values = record.normalised_json as unknown as RowValues;
     const plan = (record.plan_json as unknown as RowPlan['plan']) ?? null;
     if (!plan) return { result: 'error', code: 'no_plan', guestId: null, reservationId: null };
+    // DR-194, final Codex review of 190009de, point 2: the row's guest was anonymised after the dry run, which
+    // erased the row's values (eraseGuestTraces); nothing is carried out.
+    if (Object.keys(values ?? {}).length === 0) {
+      return { result: 'error', code: 'guest_anonymised', guestId: null, reservationId: null };
+    }
     const guest = await this.commitGuest(trx, scope, context, record, values, plan.guest);
     // DR-187: only a profile this import created gets the file's consent (never a profile that existed),
     // and only from a row that supplies the profile's own email (review 2026-12-19; sameContact).

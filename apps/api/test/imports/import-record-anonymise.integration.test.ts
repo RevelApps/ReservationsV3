@@ -1,0 +1,240 @@
+import type { INestApplication } from '@nestjs/common';
+import { anonymiseOrganisation, createDatabase, type Database, memoryObjectStore } from '@guestit/backend';
+import { Guest } from '@guestit/contracts';
+import { Client } from 'pg';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { ImportCommitService } from '../../src/modules/import/import-commit.service';
+import { restaurant, type Restaurant } from '../capacity/capacity-setup';
+import { idempotency } from '../support/authz';
+import { FakeClock, startTestApp } from '../support/test-app';
+import { startTestDatabase, type TestDatabase } from '../support/test-database';
+import {
+  getJob,
+  requestAnalysis,
+  requestCommit,
+  requestDryRun,
+  runAnalysis,
+  runDryRun,
+  saveMapping,
+  uploaded,
+} from './imports-setup';
+
+// Final Codex review of 190009de, point 2 (DR-194): anonymising a guest, by staff or by the retention job,
+// redacts the import rows of that guest and its merge family — every dry run of the job, committed or not —
+// so no allergy, diet, name or contact stays in import_record. The job's figures stay as they were.
+// Invented data.
+
+let tdb: TestDatabase;
+let app: INestApplication;
+let owner: Client;
+let worker: Database;
+let commits: ImportCommitService;
+const clock = new FakeClock(new Date('2026-12-21T10:00:00.000Z'));
+const store = memoryObjectStore();
+const deps = () => ({ db: worker, store, now: () => clock.now() });
+
+beforeAll(async () => {
+  tdb = await startTestDatabase();
+  app = await startTestApp({ url: tdb.appUrl, memberships: false, clock, imports: { store } });
+  commits = app.get(ImportCommitService);
+  owner = new Client({ connectionString: tdb.migrationUrl });
+  await owner.connect();
+  worker = createDatabase(tdb.appUrl, { maxConnections: 2 });
+}, 180_000);
+
+afterAll(async () => {
+  await worker?.destroy();
+  await owner?.end();
+  await app?.close();
+  await tdb?.stop();
+});
+
+const FILE = [
+  'Naam;E-mail;Telefoon;Notitie;Verjaardag;Allergieën;Allergie notitie;Dieet',
+  'Anna Pinda;anna.erase@example.test;+31612345001;Annanotitie;1990-03-14;Pinda, Gluten;Ernstig allergisch;Veganistisch',
+  'Bram Blijft;bram.stays@example.test;;;;;;',
+].join('\n');
+const MAPPINGS = [
+  ['Naam', 'guest.name'],
+  ['E-mail', 'guest.email'],
+  ['Telefoon', 'guest.phone'],
+  ['Notitie', 'guest.notes'],
+  ['Verjaardag', 'guest.birthday'],
+  ['Allergieën', 'guest.allergens'],
+  ['Allergie notitie', 'guest.allergyText'],
+  ['Dieet', 'guest.dietary'],
+].map(([sourceColumn, targetField]) => ({ sourceColumn: sourceColumn!, targetField: targetField! }));
+const ANNA = /anna|pinda|peanuts|gluten|ernstig|veganistisch|612345001/i;
+
+/** A file with an allergy, dry-run twice (two runs of records) with the dietary permission. */
+async function validated(r: Restaurant) {
+  const analysed = await requestAnalysis(r, await uploaded(r, 'file.csv', Buffer.from(FILE, 'utf8')));
+  await runAnalysis({ ...deps(), ai: null }, r, analysed.id);
+  let job = await saveMapping(r, await getJob(r, analysed.id), { mappings: MAPPINGS, valueMappings: [] });
+  for (let run = 0; run < 2; run++) {
+    const requested = await requestDryRun(r, await getJob(r, job.id), { dietary: { lawfulBasis: 'consent' } });
+    expect(await runDryRun(deps(), r, requested.id)).toBe('validated');
+    job = await getJob(r, requested.id);
+  }
+  return job;
+}
+
+/** As validated, then committed; Anna's new profile. */
+async function committed(r: Restaurant) {
+  const job = await validated(r);
+  await requestCommit(r, job);
+  expect(await commits.runCommit(r.scope, job.id)).toBe('committed');
+  const anna = (
+    await owner.query<{ id: string }>(`SELECT id FROM guest WHERE organisation_id = $1 AND email = $2`, [
+      r.scope.organisationId,
+      'anna.erase@example.test',
+    ])
+  ).rows[0]!.id;
+  return { job: await getJob(r, job.id), anna };
+}
+
+/** The first trace of Anna with its surroundings, or null. */
+const leak = (text: string) => {
+  const m = ANNA.exec(text);
+  return m ? text.slice(Math.max(0, m.index - 80), m.index + 40) : null;
+};
+
+const records = async (jobId: string) =>
+  (
+    await owner.query<{ text: string; row_number: number; run: number; result: string | null; guest_action: string }>(
+      `SELECT to_jsonb(x)::text AS text, row_number, run, result, guest_action
+         FROM import_record x WHERE import_job_id = $1 ORDER BY run, row_number`,
+      [jobId],
+    )
+  ).rows;
+
+const figures = async (jobId: string) =>
+  (await owner.query(`SELECT counts_json, status FROM import_job WHERE id = $1`, [jobId])).rows[0];
+
+describe('anonymisation redacts the import rows of the guest', () => {
+  it('staff anonymise: no allergy, diet, name or contact in any run; the other guest and the figures stay', async () => {
+    const r = await restaurant(app, 'final-2-staff');
+    const { job, anna } = await committed(r);
+    const before = await records(job.id);
+    expect(before).toHaveLength(4);
+    expect(before.map((x) => x.text).join('\n')).toMatch(ANNA);
+    const jobBefore = await figures(job.id);
+    const org = r.scope.organisationId;
+    const guest = Guest.parse((await r.admin.send('get', `/orgs/${org}/guests/${anna}`)).body);
+    const res = await r.admin.send(
+      'post',
+      `/orgs/${org}/guests/${anna}/anonymise`,
+      { version: guest.version, reason: 'Verzoek van de gast' },
+      { headers: idempotency() },
+    );
+    expect(res.status, JSON.stringify(res.body)).toBeLessThan(300);
+    const after = await records(job.id);
+    expect(leak(after.map((x) => x.text).join('\n'))).toBeNull();
+    // Bram's rows are untouched; the results, actions and the job's figures are as they were.
+    expect(
+      after
+        .filter((x) => x.row_number === 2)
+        .map((x) => x.text)
+        .join('\n'),
+    ).toContain('bram.stays@example.test');
+    expect(
+      after.map(({ result, guest_action, run, row_number }) => ({ result, guest_action, run, row_number })),
+    ).toEqual(before.map(({ result, guest_action, run, row_number }) => ({ result, guest_action, run, row_number })));
+    expect(await figures(job.id)).toEqual(jobBefore);
+    const report = await r.admin.send('get', r.path(`/imports/${job.id}/report`));
+    expect(report.status, JSON.stringify(report.body)).toBe(200);
+    // The analysis's sample values of the job go as well (the column names stay).
+    const detail = await r.admin.send('get', r.path(`/imports/${job.id}`));
+    expect(detail.status).toBe(200);
+    expect(leak(JSON.stringify(detail.body))).toBeNull();
+    expect(JSON.stringify(detail.body)).toContain('Allergie notitie');
+    // DB-heavy integration test; under CI load up to ~16 s
+  }, 30_000);
+
+  it('the retention job anonymises: the same', async () => {
+    const r = await restaurant(app, 'final-2-retention');
+    const { job } = await committed(r);
+    const jobBefore = await figures(job.id);
+    await anonymiseOrganisation(
+      worker,
+      r.scope.organisationId,
+      new Date('2040-01-01T00:00:00Z'),
+      'created',
+      new Date('2040-01-01T00:00:00Z'),
+    );
+    const after = await records(job.id);
+    expect(after).toHaveLength(4);
+    expect(leak(after.map((x) => x.text).join('\n'))).toBeNull();
+    expect(after.map((x) => x.text).join('\n')).not.toContain('bram.stays@example.test');
+    expect(await figures(job.id)).toEqual(jobBefore);
+    // DB-heavy integration test; under CI load up to ~16 s
+  }, 30_000);
+  it('the merge family: the imported profile merged into another, that one anonymised by staff', async () => {
+    const r = await restaurant(app, 'final-2-family');
+    const { job, anna } = await committed(r);
+    const org = r.scope.organisationId;
+    const survivor = (
+      await owner.query<{ id: string }>(
+        `INSERT INTO guest (organisation_id, name, email) VALUES ($1, 'Fam Test', 'fam.survivor@example.test') RETURNING id`,
+        [org],
+      )
+    ).rows[0]!.id;
+    await owner.query('UPDATE guest SET merged_into_id = $1 WHERE id = $2', [survivor, anna]);
+    const guest = Guest.parse((await r.admin.send('get', `/orgs/${org}/guests/${survivor}`)).body);
+    const res = await r.admin.send(
+      'post',
+      `/orgs/${org}/guests/${survivor}/anonymise`,
+      { version: guest.version, reason: 'Verzoek van de gast' },
+      { headers: idempotency() },
+    );
+    expect(res.status, JSON.stringify(res.body)).toBeLessThan(300);
+    const after = await records(job.id);
+    expect(leak(after.map((x) => x.text).join('\n'))).toBeNull();
+    expect(after.map((x) => x.text).join('\n')).toContain('bram.stays@example.test');
+    // DB-heavy integration test; under CI load up to ~16 s
+  }, 30_000);
+
+  it('a job not yet committed that matched the guest: readable afterwards, the commit refuses the row', async () => {
+    const r = await restaurant(app, 'final-2-pending');
+    const org = r.scope.organisationId;
+    const existing = (
+      await owner.query<{ id: string }>(
+        `INSERT INTO guest (organisation_id, name, email) VALUES ($1, 'Anna P.', 'anna.erase@example.test') RETURNING id`,
+        [org],
+      )
+    ).rows[0]!.id;
+    const job = await validated(r);
+    const before = await records(job.id);
+    expect(before.filter((x) => x.row_number === 1).every((x) => x.guest_action !== 'new')).toBe(true);
+    const jobBefore = await figures(job.id);
+    const guest = Guest.parse((await r.admin.send('get', `/orgs/${org}/guests/${existing}`)).body);
+    const res = await r.admin.send(
+      'post',
+      `/orgs/${org}/guests/${existing}/anonymise`,
+      { version: guest.version, reason: 'Verzoek van de gast' },
+      { headers: idempotency() },
+    );
+    expect(res.status, JSON.stringify(res.body)).toBeLessThan(300);
+    expect(leak((await records(job.id)).map((x) => x.text).join('\n'))).toBeNull();
+    expect(await figures(job.id)).toEqual(jobBefore);
+    for (const path of [`/imports/${job.id}`, `/imports/${job.id}/exceptions`]) {
+      const read = await r.admin.send('get', r.path(path));
+      expect(read.status, `${path} ${JSON.stringify(read.body)}`).toBe(200);
+      expect(JSON.stringify(read.body)).not.toMatch(ANNA);
+    }
+    await requestCommit(r, await getJob(r, job.id));
+    expect(await commits.runCommit(r.scope, job.id)).toBe('committed');
+    const rows = await owner.query<{ row_number: number; result: string; result_code: string | null }>(
+      `SELECT row_number, result, result_code FROM import_record x
+        WHERE import_job_id = $1 AND run = (SELECT commit_run FROM import_job WHERE id = x.import_job_id)
+        ORDER BY row_number`,
+      [job.id],
+    );
+    expect(rows.rows[0]).toMatchObject({ row_number: 1, result: 'error', result_code: 'guest_anonymised' });
+    expect(rows.rows[1]).toMatchObject({ row_number: 2, result: 'created' });
+    const report = await r.admin.send('get', r.path(`/imports/${job.id}/report`));
+    expect(report.status, JSON.stringify(report.body)).toBe(200);
+    expect(JSON.stringify(report.body)).not.toMatch(ANNA);
+    // DB-heavy integration test; under CI load up to ~16 s
+  }, 30_000);
+});

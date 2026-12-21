@@ -758,6 +758,16 @@ the person's decision (the lead, 2026-12-20).**
   mapping never overrides a value the normaliser reads without the AI, a
   canonical value or a built-in salutation or rating alias (`Mx` is `none`,
   never `mr`); such a value is held for the person.
+- *Anonymisation reaches the import* (final Codex review of `190009de`):
+  anonymising a guest, by staff or by the retention job, also erases the
+  values of its import rows: the rows the commit wrote for the guest or its
+  merge family, the rows whose plan points at them (a match or a merge), the
+  other rows of their group, and the same source rows in every dry run of
+  that job (`import_record.normalised_json` becomes `{}`). The plan (ids,
+  actions, issue codes), the results and the job's figures stay. The sample
+  values of those jobs' columns (`import_source.schema_json`, the mapping
+  screen's examples) go as well. A row not yet carried out is refused by the
+  commit (`guest_anonymised`).
 
 **Post-go-live (LOW, Codex review of `4f42c459`).** With two locations of the
 same name and a *partial* template, the template merge recounts the bookings
@@ -765,6 +775,17 @@ columns and the notice `bookings_location_ambiguous` can disappear (its count
 becomes 0). The count itself stays safely left out; only the warning is lost.
 To fix after go-live: carry the first pass's ambiguous count into the merged
 result.
+
+**Post-go-live (privacy, final Codex review of `190009de`).** The uploaded
+file stays in the object store (area `quarantine`, key `import_source.file_ref`)
+after the analysis, the commit, a rollback or a cancel, with no end date; for
+a PDF or image the extracted rows are kept beside it (`extracted_ref`), a full
+copy of the rows. Nothing removes either, and anonymising a guest does not
+touch them; a new analysis of the job would read the guest's values again.
+The import rows of a job that never matched or created a profile (a `new`
+plan never committed, a cancelled job) have no link to a guest, so
+anonymisation cannot find them. To decide after go-live: a retention period
+for import files and for the rows of uncommitted jobs.
 
 **Open point DR-188.** Referred to as the gate for the no-show flag and the
 bookings number, but no branch has a row or text for it. Its content is not

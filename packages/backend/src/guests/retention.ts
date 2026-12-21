@@ -185,6 +185,51 @@ export async function eraseGuestTraces(
       FROM marketing_recipient m
      WHERE t.organisation_id = ${organisationId} AND m.organisation_id = ${organisationId}
        AND m.id = t.recipient_id AND m.guest_id IN (SELECT id FROM family) AND t.contact_key IS NOT NULL`.execute(trx);
+  // DR-194, final Codex review of 190009de, point 2: the import rows of the guest and its merge family keep no
+  // personal data either (allergies, diet, name, contact): the rows the commit wrote for them, the rows whose plan
+  // points at them (a match or a merge), the other rows of their group in that run (a skipped or failed one has
+  // no guest), and the same source rows in every other dry run of that job. The normalised values go; the plan
+  // (ids, actions, issue codes: no values), the results and the job's figures stay. A row not yet carried out is
+  // refused by the commit (`guest_anonymised`). Both callers run at the organisation's level, so every location's
+  // rows are reached.
+  const redacted = await sql<{ import_job_id: string }>`
+    WITH RECURSIVE family(id) AS (
+      SELECT g.id FROM guest g WHERE g.organisation_id = ${organisationId} AND g.id = ANY (${ids}::uuid[])
+      UNION
+      SELECT g.id FROM guest g JOIN family f ON g.merged_into_id = f.id WHERE g.organisation_id = ${organisationId}
+    ), direct AS (
+      SELECT r.import_job_id, r.run, r.row_number, r.group_key FROM import_record r
+       WHERE r.organisation_id = ${organisationId}
+         AND (r.guest_id IN (SELECT id FROM family)
+              OR r.plan_json -> 'guest' ->> 'guestId' IN (SELECT id::text FROM family)
+              OR r.plan_json -> 'guest' ->> 'mergeGuestId' IN (SELECT id::text FROM family))
+    ), linked AS (
+      SELECT import_job_id, row_number FROM direct
+      UNION
+      SELECT r.import_job_id, r.row_number FROM import_record r
+        JOIN direct d ON d.import_job_id = r.import_job_id AND d.run = r.run AND d.group_key = r.group_key
+       WHERE r.organisation_id = ${organisationId}
+    )
+    UPDATE import_record x
+       SET normalised_json = '{}'::jsonb, updated_at = ${now}, version = x.version + 1
+      FROM linked l
+     WHERE x.organisation_id = ${organisationId} AND x.import_job_id = l.import_job_id
+       AND x.row_number = l.row_number AND x.normalised_json <> '{}'::jsonb
+    RETURNING x.import_job_id`.execute(trx);
+  // The analysis of those jobs keeps a few sample values per column (the mapping screen's examples): they may be
+  // this guest's, so they go too (import_source.schema_json). The column names, types and ratios stay.
+  const jobs = [...new Set(redacted.rows.map((r) => r.import_job_id))];
+  if (jobs.length > 0) {
+    await sql`
+      UPDATE import_source j
+         SET schema_json = jsonb_set(j.schema_json, '{columns}', (
+               SELECT jsonb_agg(c || '{"samples": []}'::jsonb ORDER BY i)
+                 FROM jsonb_array_elements(j.schema_json -> 'columns') WITH ORDINALITY AS t(c, i)))
+       WHERE j.organisation_id = ${organisationId} AND j.import_job_id = ANY (${jobs}::uuid[])
+         AND jsonb_typeof(j.schema_json -> 'columns') = 'array' AND jsonb_array_length(j.schema_json -> 'columns') > 0`.execute(
+      trx,
+    );
+  }
   await trx
     .updateTable('guest_location_data')
     .set((eb) => ({
