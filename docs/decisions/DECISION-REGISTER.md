@@ -798,6 +798,13 @@ the person's decision (the lead, 2026-12-20).**
   mappings of erased jobs keep columns and targets, not source values
   (`app_redact_import_value_mappings`, migration `20270109110000`; the
   table stays append-only for the application).
+  After the Codex delta on `e5b4df9b`: that function keeps to the tenant
+  context exactly as the `import_mapping` policy does (the location too,
+  unless the context is organisation-wide); no file joins a batch that was
+  erased (409); and the dry run reads the guests it matched FOR SHARE when
+  it persists, so a guest anonymised between the match and the write gets a
+  skipped row without values and the job is marked erased (the first dry
+  run, when anonymisation finds no record yet).
 - *The DR-189 downs* (final Codex review of `190009de`): stepping down
   `20270104100000` and `20270104110000` takes `shared_value`, `ignored_value`
   and `too_long` out of the stored plans and the jobs' notice counts as well
@@ -820,6 +827,13 @@ The import rows of a job that never matched or created a profile (a `new`
 plan never committed, a cancelled job) have no link to a guest, so
 anonymisation cannot find them. To decide after go-live: a retention period
 for import files and for the rows of uncommitted jobs.
+
+**Post-go-live (Codex delta on `e5b4df9b`, point 4).** Anonymisation locks the
+guest row and then the import jobs; a commit worker locks its jobs and then
+writes guest rows. When the two meet on the same guest, PostgreSQL detects
+the deadlock and aborts one of them (no data is lost or leaked; the staff
+request fails or the worker retries). To fix after go-live: lock the jobs
+before the guest in anonymisation.
 
 **Open point DR-188.** Referred to as the gate for the no-show flag and the
 bookings number, but no branch has a row or text for it. Its content is not
