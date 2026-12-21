@@ -43,11 +43,30 @@ const SettingsFields = {
   arrivalWindows: z.array(ArrivalWindow).max(70),
 };
 
+/**
+ * DR-198 (FEAT-038): the soft online minimum. Null = off: online, a table's
+ * minimum party is hard (DR-58). A number = online, a party may sit below a
+ * minimum when no seat that takes it by its own minimum is free, leaving at
+ * most this many seats empty.
+ */
+const SoftMinimumExtraSeats = z.int().min(1).max(4).nullable();
+
 /** The full set, with the version last read (0 while the defaults apply). */
-export const UpdateCapacitySettingsRequest = z.strictObject({ ...SettingsFields, version: z.int().min(0) });
+export const UpdateCapacitySettingsRequest = z.strictObject({
+  ...SettingsFields,
+  /** Left out = unchanged. */
+  softMinimumExtraSeats: SoftMinimumExtraSeats.optional(),
+  version: z.int().min(0),
+});
 export type UpdateCapacitySettingsRequest = z.infer<typeof UpdateCapacitySettingsRequest>;
 
-export const CapacitySettings = z.object({ locationId: z.uuid(), ...SettingsFields, version: z.int().min(0) });
+export const CapacitySettings = z.object({
+  locationId: z.uuid(),
+  ...SettingsFields,
+  /** Absent in an older answer = off. */
+  softMinimumExtraSeats: SoftMinimumExtraSeats.default(null),
+  version: z.int().min(0),
+});
 export type CapacitySettings = z.infer<typeof CapacitySettings>;
 
 /**

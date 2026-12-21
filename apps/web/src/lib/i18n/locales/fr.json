@@ -3986,7 +3986,11 @@
       "maxParties": "Maximum sur la liste d'attente",
       "maxPartiesHint": "Combien de groupes peuvent être sur la liste d'attente en même temps par jour. Ensuite, plus personne ne peut être ajouté.",
       "noLimit": "Pas de maximum",
-      "parties": "{count, plural, one {# groupe} other {# groupes}}"
+      "parties": "{count, plural, one {# groupe} other {# groupes}}",
+      "softMin": "Minimum souple en ligne",
+      "softMinHint": "Quand aucune table adaptée n’est libre, un petit groupe peut quand même réserver en ligne une table plus grande, avec au plus ce nombre de places vides.",
+      "softMinOff": "Désactivé",
+      "softMinSeats": "{count, plural, one {# place vide} other {# places vides}}"
     },
     "widgetOverview": {
       "title": "Widget de réservation",

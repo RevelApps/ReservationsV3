@@ -3986,7 +3986,11 @@
       "maxParties": "Maximum auf der Warteliste",
       "maxPartiesHint": "Wie viele Gruppen pro Tag gleichzeitig auf der Warteliste stehen dürfen. Danach kann niemand mehr hinzugefügt werden.",
       "noLimit": "Kein Maximum",
-      "parties": "{count, plural, one {# Gruppe} other {# Gruppen}}"
+      "parties": "{count, plural, one {# Gruppe} other {# Gruppen}}",
+      "softMin": "Weiches Minimum online",
+      "softMinHint": "Ist kein passender Tisch mehr frei, darf eine kleinere Gruppe online trotzdem einen größeren Tisch buchen, mit höchstens so vielen leeren Plätzen.",
+      "softMinOff": "Aus",
+      "softMinSeats": "{count, plural, one {# leerer Platz} other {# leere Plätze}}"
     },
     "widgetOverview": {
       "title": "Buchungs-Widget",

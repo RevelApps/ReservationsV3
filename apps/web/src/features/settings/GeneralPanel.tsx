@@ -301,6 +301,18 @@ export function GeneralPanel({ readOnly }: { readOnly: boolean }) {
               onChange={(v) => storeCap({ arrivalSlotMinutes: v })}
             />
           </Row>
+          <Row title={t('settings.general2.softMin')} hint={t('settings.general2.softMinHint')}>
+            <Choice
+              label={t('settings.general2.softMin')}
+              value={c.softMinimumExtraSeats ?? 0}
+              options={[0, 1, 2] as const}
+              disabled={readOnly}
+              format={(n) =>
+                n === 0 ? t('settings.general2.softMinOff') : t('settings.general2.softMinSeats', { count: n })
+              }
+              onChange={(v) => storeCap({ softMinimumExtraSeats: v === 0 ? null : v })}
+            />
+          </Row>
           <Row title={t('settings.general2.counter')} hint={t('settings.general2.counterHint')}>
             <NotYet />
           </Row>
