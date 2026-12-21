@@ -49,6 +49,7 @@ import {
   UpdateLocationPaymentSettingsRequest,
 } from './gift-cards/shop.ts';
 import { buildOpenApiDocument } from './openapi/registry.ts';
+import { ChangeHours, LocationSettings, UpdateLocationSettingsRequest } from './settings/settings.ts';
 import { ManageView, PublicLocation } from './public/public-booking.ts';
 import { ReservationQuery } from './reservations/reservation.ts';
 import { ReservationTypeCountsQuery } from './reservations/reservation-types.ts';
@@ -926,5 +927,31 @@ describe('contracts smoke', () => {
     expect(Object.keys(GiftCardShopSettings.shape)).toEqual(
       expect.arrayContaining(['paynlServiceId', 'paynlUsesDefault', 'testMode']),
     );
+  });
+});
+
+describe('the change window (ZC item 3)', () => {
+  it('is whole hours from 0 to 720', () => {
+    for (const ok of [0, 1, 720]) expect(ChangeHours.safeParse(ok).success, String(ok)).toBe(true);
+    for (const bad of [-1, 721, 1.5, '1', null]) expect(ChangeHours.safeParse(bad).success, String(bad)).toBe(false);
+  });
+
+  it('is optional and nullable in the update (left out = unchanged) and in the answer (older servers)', () => {
+    const update = UpdateLocationSettingsRequest.shape.changeHours;
+    expect(update.safeParse(undefined).success).toBe(true);
+    expect(update.safeParse(null).success).toBe(true);
+    expect(update.safeParse(3).success).toBe(true);
+    expect(update.safeParse(721).success).toBe(false);
+    const answer = LocationSettings.shape.changeHours;
+    expect(answer.safeParse(undefined).success).toBe(true);
+    expect(answer.safeParse(null).success).toBe(true);
+    expect(answer.safeParse(-1).success).toBe(false);
+  });
+
+  it('ManageView.changeUntil is optional for older clients and an instant when given', () => {
+    const changeUntil = ManageView.shape.changeUntil;
+    expect(changeUntil.safeParse(undefined).success).toBe(true);
+    expect(changeUntil.safeParse('2026-10-01T16:00:00.000Z').success).toBe(true);
+    expect(changeUntil.safeParse('tomorrow').success).toBe(false);
   });
 });

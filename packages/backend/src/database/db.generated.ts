@@ -1054,6 +1054,10 @@ export interface LocationReservationSettings {
   cancel_hours: number | null;
   cancellation_email_enabled: Generated<boolean>;
   change_email_enabled: Generated<boolean>;
+  /**
+   * Guests change online up to and including exactly this many hours before arrival (ZC item 3); null = cancel_hours.
+   */
+  change_hours: number | null;
   created_at: Generated<Timestamp>;
   deposit_currency: string | null;
   /**
@@ -1734,6 +1738,10 @@ export interface Reservation {
    */
   deposit_status: Generated<string>;
   duration_min: number;
+  /**
+   * The free-cancellation deadline that had passed when the guest moved the booking online (ZC item 3); the online cancellation deadline never goes past it. Null = cancel_hours before arrival.
+   */
+  guest_cancel_until: Timestamp | null;
   /**
    * FEAT-023: the company on this booking (salutation company).
    */

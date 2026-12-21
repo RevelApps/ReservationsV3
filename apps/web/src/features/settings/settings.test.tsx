@@ -1119,6 +1119,52 @@ describe('general and reservation rules as parts (FEAT-024 P8)', () => {
   });
 });
 
+describe('the change window of its own (ZC item 3)', () => {
+  it('off by default; on starts from the cancellation window, the stepper saves, off sends null', async () => {
+    let current = settings();
+    const api = setup({
+      [`GET ${BASE}/settings`]: () => ok(current),
+      [`PUT ${BASE}/settings`]: (body) => {
+        current = { ...current, ...(body as Partial<LocationSettings>), version: current.version + 1 };
+        return ok(current);
+      },
+    });
+    const puts = () => api.calls.filter((c) => c.key === `PUT ${BASE}/settings`).map((c) => c.body);
+    renderApp(`/l/${LOC_A}/settings/rules?part=noshow`);
+    const noshow = await screen.findByRole('region', { name: 'No-shows en annuleren' });
+    const own = within(noshow).getByRole('switch', { name: 'Eigen termijn voor wijzigen' });
+    expect(own).toHaveAttribute('aria-checked', 'false');
+    expect(within(noshow).queryByRole('group', { name: 'Online wijzigen tot' })).toBeNull();
+
+    fireEvent.click(own);
+    await waitFor(() => expect(puts()).toHaveLength(1));
+    expect(puts()[0]).toMatchObject({ changeHours: 24, version: 3 });
+    const stepper = await within(noshow).findByRole('group', { name: 'Online wijzigen tot' });
+    expect(within(stepper).getByText('24 uur vooraf')).toBeInTheDocument();
+
+    fireEvent.click(within(stepper).getByRole('button', { name: 'Online wijzigen tot lager' }));
+    await waitFor(() => expect(puts()).toHaveLength(2));
+    expect(puts()[1]).toMatchObject({ changeHours: 23, version: 4 });
+
+    fireEvent.click(within(noshow).getByRole('switch', { name: 'Eigen termijn voor wijzigen' }));
+    await waitFor(() => expect(puts()).toHaveLength(3));
+    expect(puts()[2]).toMatchObject({ changeHours: null, version: 5 });
+    await waitFor(() => expect(within(noshow).queryByRole('group', { name: 'Online wijzigen tot' })).toBeNull());
+  });
+
+  it('shows a stored window as switched on with its hours', async () => {
+    setup({ [`GET ${BASE}/settings`]: () => ok(settings({ changeHours: 1 })) });
+    renderApp(`/l/${LOC_A}/settings/rules?part=noshow`);
+    const noshow = await screen.findByRole('region', { name: 'No-shows en annuleren' });
+    expect(within(noshow).getByRole('switch', { name: 'Eigen termijn voor wijzigen' })).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
+    const stepper = within(noshow).getByRole('group', { name: 'Online wijzigen tot' });
+    expect(within(stepper).getByText('1 uur vooraf')).toBeInTheDocument();
+  });
+});
+
 // FEAT-024 P9: the tag catalogues with colour, explanation and the active switch, as in v48.
 describe('tag catalogues as in the prototype (FEAT-024 P9)', () => {
   const tag = (over: Record<string, unknown> = {}) => ({

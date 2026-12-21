@@ -3759,7 +3759,10 @@
       "providerBody": "Nog niet te koppelen: in deze versie worden bedragen getoond, nooit afgeschreven.",
       "effect": "Effect op de boekingspagina",
       "lateCancel": "Annuleren na de termijn toestaan",
-      "lateCancelHint": "Gasten kunnen ook na de termijn nog online annuleren. Zo’n annulering krijgt het label Te laat geannuleerd; er wordt niets afgeschreven."
+      "lateCancelHint": "Gasten kunnen ook na de termijn nog online annuleren. Zo’n annulering krijgt het label Te laat geannuleerd; er wordt niets afgeschreven.",
+      "changeHours": "Online wijzigen tot",
+      "changeHoursHint": "Standaard kan de gast wijzigen zolang gratis annuleren kan. Met een eigen termijn kan wijzigen langer (bijvoorbeeld tot 1 uur vooraf) of korter.",
+      "changeHoursOwn": "Eigen termijn voor wijzigen"
     },
     "general2": {
       "title": "Algemeen",

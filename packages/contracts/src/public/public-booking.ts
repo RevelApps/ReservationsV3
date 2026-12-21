@@ -360,6 +360,8 @@ export const ManageView = z.object({
    * limit of the location.
    */
   canChange: z.boolean(),
+  /** ZC item 3: the last instant a change is possible online (inclusive); optional for older clients. */
+  changeUntil: Instant.optional(),
   maxPartySize: z.int().min(1),
 });
 export type ManageView = z.infer<typeof ManageView>;

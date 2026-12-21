@@ -38,6 +38,8 @@ import { chosenExperience } from '../experiences/experience-gate';
 import { ExperienceOffersService } from '../experiences/experience-offers.service';
 import { type IdempotencyCaller, type IdempotencyReplayer, IdempotencyReplayers } from '../idempotency/idempotency';
 import {
+  guestCancelDeadline,
+  keptGuestCancelUntil,
   loadReservation,
   loadReservationSettings,
   type Reservation,
@@ -471,7 +473,15 @@ export class PublicBookingService extends ScopedRepository implements OnModuleIn
       // Under the reservation's row lock, from the reservation as it is now: a reschedule by staff in
       // between moves the deadline, and the mark follows the deadline that holds at the cancellation.
       decideLate: async (trx, locked) =>
-        decide(cancelEligibility(locked, await loadReservationSettings(trx, scope.locationId), this.clock.now())),
+        decide(
+          cancelEligibility(
+            locked,
+            await loadReservationSettings(trx, scope.locationId),
+            this.clock.now(),
+            // ZC item 3: the deadline kept at a late guest move, read under the same lock.
+            await keptGuestCancelUntil(trx, scope.locationId, scope.reservationId),
+          ),
+        ),
     });
     return this.manageView(scope);
   }
@@ -504,7 +514,8 @@ export class PublicBookingService extends ScopedRepository implements OnModuleIn
     if (closed) throw publicBookingClosed();
     const current = await this.manageView(scope);
     if (!current.canChange) {
-      if (this.clock.now().getTime() > new Date(current.cancelUntil).getTime()) {
+      // ZC item 3: the change window may differ from the cancellation window; the code stays the same for clients.
+      if (this.clock.now().getTime() > new Date(current.changeUntil ?? current.cancelUntil).getTime()) {
         throw ApiError.conflict(
           'CANCEL_WINDOW_CLOSED',
           'The reservation can no longer be changed online; please contact the restaurant.',
@@ -549,7 +560,13 @@ export class PublicBookingService extends ScopedRepository implements OnModuleIn
       .where('id', '=', scope.locationId)
       .executeTakeFirstOrThrow();
     const settings = await loadReservationSettings(trx, scope.locationId);
-    const { cancelUntil, inWindow, canCancel, lateCancel } = cancelEligibility(reservation, settings, this.clock.now());
+    // ZC item 3 (Codex): a guest's move after the free-cancellation deadline keeps that deadline.
+    const { cancelUntil, canCancel, lateCancel, changeUntil, changeInWindow } = cancelEligibility(
+      reservation,
+      settings,
+      this.clock.now(),
+      await keptGuestCancelUntil(trx, scope.locationId, scope.reservationId),
+    );
     return {
       reservation: {
         date: reservation.date,
@@ -568,7 +585,9 @@ export class PublicBookingService extends ScopedRepository implements OnModuleIn
       cancelUntil: cancelUntil.toISOString(),
       canCancel,
       lateCancel,
-      canChange: guestMayChange(reservation) && inWindow,
+      // ZC item 3: changing online has its own window (changeHours; null = the cancellation window).
+      canChange: guestMayChange(reservation) && changeInWindow,
+      changeUntil: changeUntil.toISOString(),
       maxPartySize: settings.onlineMaxParty,
     };
   }
@@ -740,21 +759,43 @@ function publicBookingClosed(): ApiError {
 }
 
 /**
- * Whether the guest may cancel online at `now` (RES-013), and whether it counts as late (ZC item 1):
- * free up to and including cancelUntil; after it only where the location allows late cancellation
- * and only while the visit has not begun (startAt). One rule for the manage page and the cancellation.
+ * The guest's one eligibility rule online, for the manage page and the cancellation alike:
+ * - cancel free up to and including cancelUntil (RES-013): cancelHours before arrival, but never later
+ *   than the deadline kept at a late guest move (`kept`, reservation.guest_cancel_until; ZC item 3), so a
+ *   move does not reopen free cancellation;
+ * - after it, cancel late only where the location allows late cancellation and only while the visit has
+ *   not begun (startAt); such a cancellation is marked late (ZC item 1);
+ * - change online up to and including changeUntil: changeHours before arrival, null = cancelHours (ZC item 3).
  */
 export function cancelEligibility(
   reservation: Pick<Reservation, 'startAt' | 'bookingStatus' | 'visitStatus'>,
-  settings: Pick<ReservationSettings, 'cancelHours' | 'lateCancelOnline'>,
+  settings: Pick<ReservationSettings, 'cancelHours' | 'lateCancelOnline' | 'changeHours'>,
   now: Date,
-): { cancelUntil: Date; inWindow: boolean; canCancel: boolean; lateCancel: boolean } {
+  kept: Date | null,
+): {
+  cancelUntil: Date;
+  inWindow: boolean;
+  canCancel: boolean;
+  lateCancel: boolean;
+  changeUntil: Date;
+  changeInWindow: boolean;
+} {
   const start = new Date(reservation.startAt).getTime();
-  const cancelUntil = new Date(start - settings.cancelHours * HOUR);
+  const cancelUntil = guestCancelDeadline(reservation.startAt, settings.cancelHours, kept);
   const live =
     (reservation.bookingStatus === 'confirmed' || reservation.bookingStatus === 'request') &&
     reservation.visitStatus === 'expected';
   const inWindow = now.getTime() <= cancelUntil.getTime();
   const lateCancel = live && !inWindow && settings.lateCancelOnline && now.getTime() < start;
-  return { cancelUntil, inWindow, canCancel: (live && inWindow) || lateCancel, lateCancel };
+  // ZC item 3: the guest's online change has a window of its own; null = the cancellation window.
+  const changeUntil = new Date(start - (settings.changeHours ?? settings.cancelHours) * HOUR);
+  const changeInWindow = now.getTime() <= changeUntil.getTime();
+  return {
+    cancelUntil,
+    inWindow,
+    canCancel: (live && inWindow) || lateCancel,
+    lateCancel,
+    changeUntil,
+    changeInWindow,
+  };
 }

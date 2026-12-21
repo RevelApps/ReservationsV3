@@ -304,6 +304,8 @@ export interface ReservationSettings {
   cancelHours: number;
   /** ZC item 1: guests may still cancel online after cancelHours; the cancellation is marked late. */
   lateCancelOnline: boolean;
+  /** ZC item 3: guests change online up to this many hours before arrival; null = the same as cancelHours. */
+  changeHours: number | null;
   /** The waitlist (block B17; DR-68): on or off, the quoted wait (null = not mentioned), minutes to answer an offer. */
   waitlistEnabled: boolean;
   waitlistQuotedMinutes: number | null;
@@ -333,6 +335,7 @@ export const DEFAULT_RESERVATION_SETTINGS: ReservationSettings = {
   horizonDays: 90,
   cancelHours: 24,
   lateCancelOnline: false,
+  changeHours: null,
   waitlistEnabled: true,
   waitlistQuotedMinutes: null,
   waitlistAnswerMinutes: 15,
@@ -352,6 +355,32 @@ export const DEFAULT_RESERVATION_SETTINGS: ReservationSettings = {
  * maximum party and the cancellation window inherit from HQ (block B22a;
  * DR-72 b): resolved once, in settings-records.ts.
  */
+const HOUR_MS = 3_600_000;
+
+/**
+ * ZC item 3 (Codex): the guest's free-cancellation deadline online: cancelHours
+ * before arrival, but never later than a deadline that had already passed when
+ * the guest moved the booking (reservation.guest_cancel_until), so a late move
+ * does not reopen free cancellation.
+ */
+export function guestCancelDeadline(startAt: string | Date, cancelHours: number, kept: Date | string | null): Date {
+  const counted = new Date(new Date(startAt).getTime() - cancelHours * HOUR_MS);
+  if (kept === null) return counted;
+  const stays = new Date(kept);
+  return stays.getTime() < counted.getTime() ? stays : counted;
+}
+
+/** ZC item 3 (Codex): the deadline kept at a late guest move; null = none. */
+export async function keptGuestCancelUntil(trx: Transaction<DB>, locationId: string, id: string): Promise<Date | null> {
+  const row = await trx
+    .selectFrom('reservation')
+    .select('guest_cancel_until')
+    .where('location_id', '=', locationId)
+    .where('id', '=', id)
+    .executeTakeFirst();
+  return row?.guest_cancel_until ? new Date(row.guest_cancel_until) : null;
+}
+
 export async function loadReservationSettings(trx: Transaction<DB>, locationId: string): Promise<ReservationSettings> {
   const row = await trx
     .selectFrom('location as l')
@@ -366,6 +395,7 @@ export async function loadReservationSettings(trx: Transaction<DB>, locationId: 
       's.horizon_days',
       's.cancel_hours',
       's.late_cancel_online',
+      's.change_hours',
       's.waitlist_enabled',
       's.waitlist_quoted_minutes',
       's.waitlist_answer_minutes',
@@ -401,6 +431,7 @@ export async function loadReservationSettings(trx: Transaction<DB>, locationId: 
     horizonDays: resolve(row?.horizon_days, row?.hq_horizon_days ?? hq.horizonDays).value,
     cancelHours: resolve(row?.cancel_hours, row?.hq_cancel_hours ?? hq.cancelHours).value,
     lateCancelOnline: row?.late_cancel_online ?? d.lateCancelOnline,
+    changeHours: row?.change_hours ?? null,
     waitlistEnabled: row?.waitlist_enabled ?? d.waitlistEnabled,
     waitlistQuotedMinutes: row?.waitlist_quoted_minutes ?? null,
     waitlistAnswerMinutes: row?.waitlist_answer_minutes ?? d.waitlistAnswerMinutes,

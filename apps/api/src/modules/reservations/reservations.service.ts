@@ -51,6 +51,8 @@ import {
   checkDetails,
   type DepositInput,
   depositColumns,
+  guestCancelDeadline,
+  keptGuestCancelUntil,
   type Language,
   lastSeat,
   loadReservation,
@@ -1080,10 +1082,25 @@ export class ReservationsService extends ScopedRepository {
           ? patch.contact
           : await this.guests.normalise(trx, scope.organisationId, patch.contact);
       const now = this.clock.now();
+      // ZC item 3 (Codex): a guest's move after the free-cancellation deadline keeps that deadline, so the
+      // new arrival does not reopen free cancellation online (the change window may be the shorter one).
+      let keptCancelUntil: Date | null = null;
+      if (guest && checked) {
+        const deadline = guestCancelDeadline(
+          before.startAt,
+          (await loadReservationSettings(trx, location)).cancelHours,
+          await keptGuestCancelUntil(trx, location, id),
+        );
+        if (now.getTime() > deadline.getTime()) keptCancelUntil = deadline;
+      }
       await trx
         .updateTable('reservation')
         .set((eb) => ({
           version: eb('version', '+', 1),
+          ...(keptCancelUntil ? { guest_cancel_until: keptCancelUntil } : {}),
+          // ZC item 3: a staff move of the arrival is an agreement with the guest; free cancellation follows the
+          // normal rule again. A staff edit that keeps the arrival (party, table, zone) keeps the deadline (Codex).
+          ...(checked && !guest && movesArrival(before, checked) ? { guest_cancel_until: null } : {}),
           ...(checked
             ? {
                 start_at: checked.candidate.startsAt,
@@ -1258,7 +1275,7 @@ export class ReservationsService extends ScopedRepository {
         this.requestFor(a, { version: a.version, seatId: b.seatId, date: move.date, time: move.time }),
         { reservationId: a.id },
       );
-      await this.writeStay(trx, location, a.id, checkedA);
+      await this.writeStay(trx, location, a, checkedA);
       await this.assignments.release(trx, withLocation(scope), a.id, now);
       if (checkedA.seat) await this.seat(trx, scope, a.id, checkedA, actor, 'manual');
       const checkedB = await this.capacity.lockAndCheck(
@@ -1267,7 +1284,7 @@ export class ReservationsService extends ScopedRepository {
         this.requestFor(b, { version: b.version, seatId: a.seatId }),
         { reservationId: b.id },
       );
-      await this.writeStay(trx, location, b.id, checkedB);
+      await this.writeStay(trx, location, b, checkedB);
       if (checkedB.seat) await this.seat(trx, scope, b.id, checkedB, actor, 'manual');
       const moved = (await loadReservation(trx, location, a.id))!;
       const other = (await loadReservation(trx, location, b.id))!;
@@ -1287,12 +1304,22 @@ export class ReservationsService extends ScopedRepository {
     });
   }
 
-  /** The checked stay of a move (swap): time, day, length, party, zone and the version. */
-  private async writeStay(trx: Transaction<DB>, location: string, id: string, checked: Checked): Promise<void> {
+  /**
+   * The checked stay of a move (swap): time, day, length, party, zone and the version. A new arrival is
+   * an agreement with the guest, so it clears the deadline kept at a late guest move (ZC item 3, Codex).
+   */
+  private async writeStay(
+    trx: Transaction<DB>,
+    location: string,
+    before: Reservation,
+    checked: Checked,
+  ): Promise<void> {
+    const id = before.id;
     await trx
       .updateTable('reservation')
       .set((eb) => ({
         version: eb('version', '+', 1),
+        ...(movesArrival(before, checked) ? { guest_cancel_until: null } : {}),
         start_at: checked.candidate.startsAt,
         option_until: optionNoLaterThan(checked.candidate.startsAt),
         business_date: checked.businessDate as never,
@@ -1741,6 +1768,8 @@ export class ReservationsService extends ScopedRepository {
           zone_id: checked.zoneId,
           cancelled_at: null,
           cancelled_late: false,
+          // ZC item 3: a staff restore is a new agreement; free cancellation follows the normal rule again.
+          ...(command === 'restore' ? { guest_cancel_until: null } : {}),
           no_show_at: null,
           no_show_fee: null,
           no_show_fee_currency: null,
@@ -2523,6 +2552,11 @@ function changeNotAllowed(): ApiError {
 }
 
 /** The planned end of the checked stay: the manage links expire then. */
+/** ZC item 3 (Codex): whether a checked stay moves the arrival, the one staff change that clears a kept deadline. */
+function movesArrival(before: Reservation, checked: Checked): boolean {
+  return checked.candidate.startsAt.getTime() !== new Date(before.startAt).getTime();
+}
+
 function plannedEnd(checked: Checked): Date {
   return new Date(checked.candidate.startsAt.getTime() + checked.candidate.durationMinutes * MINUTE);
 }

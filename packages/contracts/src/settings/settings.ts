@@ -157,6 +157,13 @@ const RequiredFieldFields = {
   widgetRequireNote: z.boolean().optional(),
 };
 
+/**
+ * ZC item 3: guests change their booking online up to this many hours before
+ * arrival (Zenchef: 1 hour), apart from the cancellation window; null = the
+ * same as `cancelHours`. Left out of an update: unchanged.
+ */
+export const ChangeHours = z.int().min(0).max(720);
+
 export const LocationSettings = z.object({
   locationId: z.uuid(),
   inherited: z.object({
@@ -175,6 +182,7 @@ export const LocationSettings = z.object({
   // Optional in the answer for older fixtures and clients; the server always sends it.
   lateCancelOnline: LateCancelFields.lateCancelOnline.optional(),
   ...RequiredFieldFields,
+  changeHours: ChangeHours.nullable().optional(),
   version: Version,
 });
 export type LocationSettings = z.infer<typeof LocationSettings>;
@@ -198,6 +206,7 @@ export const UpdateLocationSettingsRequest = z.strictObject({
   waitlistMaxParties: WaitlistMaxParties.optional(),
   lateCancelOnline: LateCancelFields.lateCancelOnline.optional(),
   ...RequiredFieldFields,
+  changeHours: ChangeHours.nullable().optional(),
   version: Version,
 });
 export type UpdateLocationSettingsRequest = z.infer<typeof UpdateLocationSettingsRequest>;

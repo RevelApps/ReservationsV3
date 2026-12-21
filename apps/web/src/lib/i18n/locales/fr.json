@@ -3759,7 +3759,10 @@
       "providerBody": "Pas encore connectable : dans cette version, les montants sont affichés, jamais prélevés.",
       "effect": "Effet sur la page de réservation",
       "lateCancel": "Autoriser l’annulation après le délai",
-      "lateCancelHint": "Les clients peuvent encore annuler en ligne après le délai. Une telle annulation est marquée Annulé tardivement ; rien n’est facturé."
+      "lateCancelHint": "Les clients peuvent encore annuler en ligne après le délai. Une telle annulation est marquée Annulé tardivement ; rien n’est facturé.",
+      "changeHours": "Modifier en ligne jusqu’à",
+      "changeHoursHint": "Par défaut, le client peut modifier tant que l’annulation gratuite est possible. Avec un délai propre, la modification peut durer plus longtemps (par exemple jusqu’à 1 heure avant) ou moins.",
+      "changeHoursOwn": "Délai propre pour les modifications"
     },
     "general2": {
       "title": "Général",
