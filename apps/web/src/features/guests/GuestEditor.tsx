@@ -1,5 +1,13 @@
-import type { Guest, Locale, Reservation } from '@guestit/contracts';
+import {
+  BIRTHDAY_MONTH_DAYS,
+  type Guest,
+  isBirthday,
+  type Locale,
+  type Reservation,
+  Salutation,
+} from '@guestit/contracts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { getCountries } from 'libphonenumber-js/max';
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router';
@@ -26,6 +34,15 @@ import { useTags } from '../settings/queries';
  */
 interface Form {
   name: string;
+  /** DR-189: the FEAT-023 salutation and name parts ('' = none). */
+  salutation: Salutation | '';
+  firstName: string;
+  lastName: string;
+  companyName: string;
+  /** DR-189 (part 2): ISO code ('' = none); birthday month and day ('' = none), never a year. */
+  country: string;
+  birthMonth: string;
+  birthDay: string;
   phone: string;
   email: string;
   tags: string[];
@@ -34,11 +51,29 @@ interface Form {
 
 const formOf = (g: Guest): Form => ({
   name: g.name ?? '',
+  salutation: g.salutation ?? '',
+  firstName: g.firstName ?? '',
+  lastName: g.lastName ?? '',
+  companyName: g.companyName ?? '',
+  country: g.country ?? '',
+  birthMonth: g.birthday ? String(g.birthday.month) : '',
+  birthDay: g.birthday ? String(g.birthday.day) : '',
   phone: g.phone ?? '',
   email: g.email ?? '',
   tags: g.tags,
   notes: g.notes ?? '',
 });
+
+const SALUTATIONS = Salutation.options;
+const MONTHS = Array.from({ length: 12 }, (_, i) => i + 1);
+/** DR-189 (part 2): the countries a guest may have (the phone field's list), named in the user's language. */
+const COUNTRY_CODES: readonly string[] = getCountries();
+
+/** DR-189 (part 2): the birthday of the form, or null when month or day is missing or the day does not exist. */
+const birthdayOf = (form: Form) =>
+  form.birthMonth && form.birthDay && isBirthday(Number(form.birthMonth), Number(form.birthDay))
+    ? { month: Number(form.birthMonth), day: Number(form.birthDay) }
+    : null;
 
 export const guestKey = (organisationId: string, id: string) => ['guest', organisationId, id] as const;
 
@@ -107,6 +142,13 @@ function Profile({ guest, onClose }: { guest: Guest; onClose: () => void }) {
       try {
         const saved = await api.updateGuest(location.organisationId, current.id, {
           name: next.name.trim(),
+          salutation: next.salutation || null,
+          firstName: next.firstName.trim() || null,
+          lastName: next.lastName.trim() || null,
+          companyName: next.companyName.trim() || null,
+          country: next.country || null,
+          // Half a birthday (month without day, or the reverse) keeps the stored one.
+          birthday: Boolean(next.birthMonth) === Boolean(next.birthDay) ? birthdayOf(next) : undefined,
           email: next.email.trim() || null,
           phone: next.phone.trim() || null,
           language: current.language,
@@ -140,6 +182,34 @@ function Profile({ guest, onClose }: { guest: Guest; onClose: () => void }) {
     saveRef.current = save;
   });
   useEffect(() => () => saveRef.current(), []);
+
+  // A choice is saved at once (DR-161 b), as a tag is.
+  const setSalutation = (salutation: Form['salutation']) => {
+    formRef.current = { ...form, salutation };
+    setForm(formRef.current);
+    save();
+  };
+  // DR-189 (part 2): country and birthday are choices too. A birthday is saved once month and day form
+  // one (or both are cleared); a day the month lacks is not offered.
+  const setChoice = (change: Partial<Pick<Form, 'country' | 'birthMonth' | 'birthDay'>>) => {
+    const next = { ...form, ...change };
+    if (next.birthMonth && next.birthDay && !isBirthday(Number(next.birthMonth), Number(next.birthDay))) {
+      next.birthDay = '';
+    }
+    formRef.current = next;
+    setForm(next);
+    if (Boolean(next.birthMonth) === Boolean(next.birthDay)) save();
+  };
+  const countries = useMemo(() => {
+    const names = new Intl.DisplayNames([locale], { type: 'region' });
+    return COUNTRY_CODES.map((code) => ({ code, name: names.of(code) ?? code })).sort((a, b) =>
+      a.name.localeCompare(b.name, locale),
+    );
+  }, [locale]);
+  const monthNames = useMemo(() => {
+    const format = new Intl.DateTimeFormat(locale, { month: 'long', timeZone: 'UTC' });
+    return MONTHS.map((m) => format.format(new Date(Date.UTC(2000, m - 1, 1))));
+  }, [locale]);
 
   const toggleTag = (name: string) => {
     const next = form.tags.includes(name) ? form.tags.filter((x) => x !== name) : [...form.tags, name];
@@ -198,7 +268,10 @@ function Profile({ guest, onClose }: { guest: Guest; onClose: () => void }) {
     onError: (error) => setProblem(describeProblem(error, t).messages),
   });
 
-  const title = form.name.trim() || t('guests.newGuest');
+  // DR-189: the profile shows the salutation before the name, and the company below it.
+  const salutationLabel =
+    form.salutation && form.salutation !== 'company' ? t(`res.salutation.${form.salutation}`) : null;
+  const title = form.name.trim() ? [salutationLabel, form.name.trim()].filter(Boolean).join(' ') : t('guests.newGuest');
   const invoice = guest.invoiceDetails;
   const invoiceRows = invoice
     ? (
@@ -252,6 +325,25 @@ function Profile({ guest, onClose }: { guest: Guest; onClose: () => void }) {
         <div className="spread">
           <div style={{ minWidth: 0 }}>
             <h2 id={`${id}-title`}>{title}</h2>
+            {guest.companyName ? (
+              <p className="meta" data-testid="guest-company">
+                {guest.companyName}
+              </p>
+            ) : null}
+            {guest.birthday ? (
+              <p className="meta" data-testid="guest-birthday">
+                {t('guests.editor.birthdayOn', {
+                  date: `${guest.birthday.day} ${monthNames[guest.birthday.month - 1] ?? ''}`,
+                })}
+              </p>
+            ) : null}
+            {guest.customerSince ? (
+              <p className="meta" data-testid="guest-customer-since">
+                {t('guests.editor.customerSince', {
+                  date: formatBusinessDate(businessDate(new Date(guest.customerSince), location.timezone), locale),
+                })}
+              </p>
+            ) : null}
             <p className="meta">
               {here && here.visits > 0
                 ? t('guests.editor.meta', {
@@ -260,6 +352,30 @@ function Profile({ guest, onClose }: { guest: Guest; onClose: () => void }) {
                   })
                 : t('guests.editor.noVisits')}
             </p>
+            {/* DR-194: the source system's own history, as imported; never part of our visits or no-shows. */}
+            {here && (here.importedBookings != null || here.importedNoShow) ? (
+              <p className="meta" data-testid="guest-imported-history">
+                {here.importedBookings != null
+                  ? t('guests.editor.importedBookings', {
+                      source: here.importedSource ?? t('guests.editor.oldSystem'),
+                      count: here.importedBookings,
+                    })
+                  : null}
+                {here.importedBookings != null && here.importedNoShow ? ' · ' : null}
+                {here.importedNoShow
+                  ? t('guests.editor.importedNoShow', { source: here.importedSource ?? t('guests.editor.oldSystem') })
+                  : null}
+              </p>
+            ) : null}
+            {(guest.reviewConsent ?? [])
+              .filter((consent) => consent.since !== null)
+              .map((consent) => (
+                <p key={consent.kind} className="meta" data-testid={`guest-review-consent-${consent.kind}`}>
+                  {consent.kind === 'review_email'
+                    ? t(consent.granted ? 'guests.editor.reviewEmailYes' : 'guests.editor.reviewEmailNo')
+                    : t(consent.granted ? 'guests.editor.reviewSmsYes' : 'guests.editor.reviewSmsNo')}
+                </p>
+              ))}
           </div>
           {form.tags.includes('VIP') ? (
             <span className="pill sig">VIP</span>
@@ -269,6 +385,22 @@ function Profile({ guest, onClose }: { guest: Guest; onClose: () => void }) {
         </div>
       </div>
       <div className="pbody">
+        {/* DR-194: allergies (health data) only here, in the guest detail; an imported one is marked unconfirmed. */}
+        {guest.allergies && guest.allergies.length > 0 ? (
+          <section className="vwrap" data-testid="guest-allergies" aria-label={t('guests.editor.allergies')}>
+            <strong>{t('guests.editor.allergies')}</strong>
+            {guest.allergies.map((allergy, index) => (
+              <div key={index}>
+                {[...allergy.allergens.map((key) => t(`guests.editor.allergen.${key}`)), allergy.text ?? '']
+                  .filter(Boolean)
+                  .join(', ')}
+                {allergy.confirmedAt === null ? (
+                  <span className="meta"> ({t('guests.editor.allergyUnconfirmed')})</span>
+                ) : null}
+              </div>
+            ))}
+          </section>
+        ) : null}
         {problem.length ? (
           <div className="vwrap" role="alert">
             {problem.map((message) => (
@@ -351,6 +483,120 @@ function Profile({ guest, onClose }: { guest: Guest; onClose: () => void }) {
                 value={form.email}
                 onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))}
               />
+            </div>
+          </div>
+          <div className="fgrid2" data-testid="guest-name-parts">
+            <div className="field">
+              <label htmlFor={`${id}-salutation`}>{t('res.quick.salutation')}</label>
+              <select
+                id={`${id}-salutation`}
+                className="selin"
+                disabled={!editable}
+                value={form.salutation}
+                onChange={(e) => setSalutation(e.target.value as Form['salutation'])}
+              >
+                <option value="">{t('guests.editor.noSalutation')}</option>
+                {SALUTATIONS.map((s) => (
+                  <option key={s} value={s}>
+                    {t(`res.salutation.${s}`)}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="field">
+              <label htmlFor={`${id}-company`}>{t('res.quick.company')}</label>
+              <input
+                id={`${id}-company`}
+                type="text"
+                autoComplete="off"
+                maxLength={200}
+                disabled={!editable}
+                value={form.companyName}
+                onChange={(e) => setForm((f) => ({ ...f, companyName: e.target.value }))}
+              />
+            </div>
+            <div className="field">
+              <label htmlFor={`${id}-first`}>{t('res.quick.firstName')}</label>
+              <input
+                id={`${id}-first`}
+                type="text"
+                autoComplete="off"
+                autoCapitalize="words"
+                maxLength={100}
+                disabled={!editable}
+                value={form.firstName}
+                onChange={(e) => setForm((f) => ({ ...f, firstName: e.target.value }))}
+              />
+            </div>
+            <div className="field">
+              <label htmlFor={`${id}-last`}>{t('res.quick.lastName')}</label>
+              <input
+                id={`${id}-last`}
+                type="text"
+                autoComplete="off"
+                autoCapitalize="words"
+                maxLength={200}
+                disabled={!editable}
+                value={form.lastName}
+                onChange={(e) => setForm((f) => ({ ...f, lastName: e.target.value }))}
+              />
+            </div>
+          </div>
+          <div className="fgrid2" data-testid="guest-country-birthday">
+            <div className="field">
+              <label htmlFor={`${id}-country`}>{t('guests.editor.country')}</label>
+              <select
+                id={`${id}-country`}
+                className="selin"
+                disabled={!editable}
+                value={form.country}
+                onChange={(e) => setChoice({ country: e.target.value })}
+              >
+                <option value="">{t('guests.editor.noCountry')}</option>
+                {countries.map((c) => (
+                  <option key={c.code} value={c.code}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="field">
+              <span className="label" id={`${id}-birthday`}>
+                {t('guests.editor.birthday')}
+              </span>
+              <div className="rowflex" role="group" aria-labelledby={`${id}-birthday`} style={{ gap: 7 }}>
+                <select
+                  className="selin"
+                  aria-label={t('guests.editor.birthDay')}
+                  disabled={!editable}
+                  value={form.birthDay}
+                  onChange={(e) => setChoice({ birthDay: e.target.value })}
+                >
+                  <option value="">{t('guests.editor.birthDay')}</option>
+                  {Array.from(
+                    { length: form.birthMonth ? (BIRTHDAY_MONTH_DAYS[Number(form.birthMonth) - 1] ?? 31) : 31 },
+                    (_, i) => i + 1,
+                  ).map((d) => (
+                    <option key={d} value={String(d)}>
+                      {d}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  className="selin"
+                  aria-label={t('guests.editor.birthMonth')}
+                  disabled={!editable}
+                  value={form.birthMonth}
+                  onChange={(e) => setChoice({ birthMonth: e.target.value })}
+                >
+                  <option value="">{t('guests.editor.birthMonth')}</option>
+                  {MONTHS.map((m) => (
+                    <option key={m} value={String(m)}>
+                      {monthNames[m - 1]}
+                    </option>
+                  ))}
+                </select>
+              </div>
             </div>
           </div>
           <div className="field" style={{ margin: 0 }}>

@@ -1,4 +1,5 @@
 import { IMPORT_LIMITS, type InferredType, type SourceColumn, type SourceSchema } from '@guestit/contracts';
+import { cellReader } from './dictionary.ts';
 import type { SourceDocument } from './source.ts';
 
 /**
@@ -7,7 +8,22 @@ import type { SourceDocument } from './source.ts';
  * distinct values. Deterministic: the same file gives the same schema.
  */
 
-const BOOLEAN_WORDS = new Set(['true', 'false', 'yes', 'no', 'ja', 'nee', 'y', 'n', 'j', 'waar', 'onwaar', 'x']);
+const BOOLEAN_WORDS = new Set([
+  'true',
+  'false',
+  'yes',
+  'no',
+  'ja',
+  'nee',
+  'y',
+  'n',
+  'j',
+  'waar',
+  'onwaar',
+  'x',
+  'oui',
+  'non',
+]);
 const EMAIL = /^[^\s@<>()[\],;:"]+@[^\s@<>()[\],;:"]+\.[A-Za-z]{2,}$/;
 const PHONE_CHARS = /^\+?[\d\s\-()./]{8,22}$/;
 const INTEGER = /^[+-]?\d{1,15}$/;
@@ -67,9 +83,10 @@ export function columnType(types: InferredType[]): InferredType {
 
 export function discoverSchema(document: SourceDocument): SourceSchema {
   const total = document.rows.length;
+  // DR-194: a Zenchef export's empty marker is an empty cell (no sample, no type).
+  const readCell = cellReader(document.header);
   const columns: SourceColumn[] = document.header.map((name, index) => {
-    const values = document.rows.map((row) => row[index] ?? '');
-    const trimmed = values.map((value) => value.trim());
+    const trimmed = document.rows.map((row) => readCell(row[index]));
     const filled = trimmed.filter((value) => value !== '');
     const distinct = new Set(filled);
     const samples: string[] = [];

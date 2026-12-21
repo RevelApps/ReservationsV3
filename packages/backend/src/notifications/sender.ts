@@ -37,7 +37,15 @@ import {
 import { REMINDER_LEAD_MS } from './intents.ts';
 import { hasSms, renderMessage, renderReplySms, renderSms, type MessageValues } from './render.ts';
 import { effectiveTemplate } from './templates.ts';
-import { marketingSettings } from '../marketing/audience.ts';
+import {
+  addressNoes,
+  consentFacts,
+  consentFactsOf,
+  marketingSettings,
+  numberNoes,
+  onAddressKey,
+  onNumberKey,
+} from '../marketing/audience.ts';
 import {
   campaignImageUrl,
   contentFor,
@@ -47,9 +55,10 @@ import {
   smsOptOutUrl,
 } from '../marketing/message.ts';
 import { recordSmsUsage } from './sms-usage.ts';
-import { mintMarketingToken, selectSender, unsubscribeHeaders } from '../marketing/rules.ts';
+import { mayMarket, mintMarketingToken, selectSender, unsubscribeHeaders } from '../marketing/rules.ts';
 import { openValue } from '../crypto/sealed.ts';
 import { CmRejectedError } from './cm-sms.ts';
+import { ROLLED_BACK } from '../imports/consent.ts';
 import {
   voucherImageUrl,
   voucherLinkBinding,
@@ -443,7 +452,9 @@ export class NotificationSender {
   /**
    * FEAT-026 (DR-165, DR-175): one campaign e-mail. A guest's latest marketing
    * consent is checked once more (an unsubscribe since the batch wins:
-   * `opted_out`); a cancelled campaign sends nothing but its tests. The link
+   * `opted_out`), and so is the organisation-wide opt-out of the guest's
+   * address (an SMS: number) on any profile (DR-194 (j), addressOptedOut); a cancelled campaign sends nothing but its tests, and a
+   * merged, anonymised or archived profile (DR-187) nothing (`stale`). The link
    * token is minted here, in the send transaction, so a failed send leaves
    * none. From: the organisation's own address only once verified, otherwise
    * MARKETING_FROM_ADDRESS with "<restaurant> via Guestit"; with the RFC 8058
@@ -466,6 +477,10 @@ export class NotificationSender {
       .leftJoin('guest as g', (join) =>
         join.onRef('g.id', '=', 'r.guest_id').onRef('g.organisation_id', '=', 'r.organisation_id'),
       )
+      // DR-194 (j), Codex review of 0fb2c210, point 2: the organisation-wide opt-out of the address or number,
+      // read once more right before the message leaves (as the audience and the batch read it).
+      .leftJoin(addressNoes(tenant.organisationId), (join) => join.on(onAddressKey))
+      .leftJoin(numberNoes(tenant.organisationId), (join) => join.on(onNumberKey))
       .leftJoin('user_ as u', 'u.id', 'r.test_user_id')
       .leftJoin('widget_asset as a', (join) =>
         join
@@ -494,21 +509,37 @@ export class NotificationSender {
         'g.name',
         'g.merged_into_id',
         'g.anonymised_at',
+        'g.archived_at',
         'u.email as user_email',
         'u.mobile_phone as user_phone',
-        sql<boolean | null>`(SELECT ce.granted FROM consent_event ce
-          WHERE ce.organisation_id = r.organisation_id AND ce.guest_id = r.guest_id AND ce.kind = 'marketing'
-          ORDER BY ce.occurred_at DESC, ce.id DESC LIMIT 1)`.as('granted'),
+        'r.basis',
+        // DR-194 (j), Codex review of 221fb1e3, points 2 and 4: the consent facts the audience reads (mayMarket).
+        ...consentFacts,
       ])
       .where('r.location_id', '=', tenant.locationId)
       .where('r.id', '=', recipientId)
       .executeTakeFirst();
     const test = r?.test_user_id != null;
-    if (!r || (!test && (r.campaign_status === 'cancelled' || r.merged_into_id !== null || r.anonymised_at !== null))) {
+    // DR-187 (review 2026-12-19): an archived profile (the rollback of the import that created it) is stale too.
+    if (
+      !r ||
+      (!test &&
+        (r.campaign_status === 'cancelled' ||
+          r.merged_into_id !== null ||
+          r.anonymised_at !== null ||
+          r.archived_at !== null))
+    ) {
       await this.mark(trx, tenant.locationId, id, { status: 'skipped', skip_reason: 'stale' });
       return 'skipped';
     }
-    if (!test && r.granted === false) {
+    // The consent once more, by the audience's rule: an unsubscribe since the batch wins; a consent-based (or
+    // SMS) recipient needs a consent that still counts on this channel; soft opt-in was decided at the snapshot.
+    const consent = test ? null : mayMarket(consentFactsOf(r), r.channel === 'sms' ? 'sms' : 'email');
+    if (
+      consent &&
+      !consent.ok &&
+      (consent.reason === 'unsubscribed' || r.channel === 'sms' || r.basis !== 'soft_opt_in')
+    ) {
       await this.mark(trx, tenant.locationId, id, { status: 'skipped', skip_reason: 'opted_out' });
       return 'skipped';
     }
@@ -537,6 +568,8 @@ export class NotificationSender {
         location_id: tenant.locationId,
         recipient_id: r.id,
         created_at: now,
+        // DR-194 (j), Codex review of 9ce42f96, point 3: the address this message goes to; its unsubscribe binds it.
+        contact_key: sql<string>`consent_email_key(${to})`,
       })
       .execute();
     const settings = await marketingSettings(trx, tenant.organisationId);
@@ -619,15 +652,8 @@ export class NotificationSender {
       return 'skipped';
     }
     // A marketing SMS stops on a STOP reply (sms, every SMS) and on the opt-out link (marketing_sms only; DR-176
-    // product owner decision 2026-12-12) — booking SMS check only the first.
-    if (
-      !r.test &&
-      ((await smsOptedOut(trx, tenant.organisationId, to, r.guestId)) ||
-        (await smsOptedOut(trx, tenant.organisationId, to, r.guestId, 'marketing_sms')))
-    ) {
-      await this.mark(trx, tenant.locationId, id, { status: 'skipped', skip_reason: 'opted_out' });
-      return 'skipped';
-    }
+    // product owner decision 2026-12-12): the caller checked both, with the audience's rule (mayMarket, Codex
+    // review of 221fb1e3, point 4). A booking SMS checks only the first (smsOptedOut).
     const content = smsContentFor(r.sms_content, locale, r.default_language as NotificationLocale);
     if (!content) {
       await this.mark(trx, tenant.locationId, id, { status: 'skipped', skip_reason: 'stale' });
@@ -642,6 +668,8 @@ export class NotificationSender {
         location_id: tenant.locationId,
         recipient_id: r.id,
         created_at: now,
+        // DR-194 (j), Codex review of 9ce42f96, point 3: the number this message goes to; its opt-out binds it.
+        contact_key: sql<string>`consent_phone_key(${to})`,
       })
       .execute();
     const rendered = renderCampaignSms({
@@ -787,6 +815,18 @@ export class NotificationSender {
         'l.email as restaurant_email',
         's.review_request_enabled',
         's.review_link',
+        // DR-194: the guest withdrew consent to review requests: the latest review_email event of the guest or of a
+        // profile merged into it (Codex review, point 5; as the guest detail reads it) is a no.
+        sql<boolean>`coalesce((WITH RECURSIVE family(id) AS (
+              SELECT r.guest_id
+              UNION
+              SELECT g2.id FROM guest g2 JOIN family f ON g2.merged_into_id = f.id
+               WHERE g2.organisation_id = r.organisation_id
+            )
+            SELECT NOT c.granted FROM consent_event c
+            WHERE c.organisation_id = r.organisation_id AND c.guest_id IN (SELECT id FROM family)
+              AND c.kind = 'review_email'
+            ORDER BY c.occurred_at DESC, c.id DESC LIMIT 1), false)`.as('review_withdrawn'),
         't.name as type_name',
         // Block B32 (FEAT-007 P14): the frozen agreement, never the experience's internal name.
         sql<{
@@ -825,7 +865,9 @@ export class NotificationSender {
       review_request:
         r.booking_status === 'confirmed' &&
         r.visit_status === 'done' &&
-        Boolean(r.review_request_enabled && r.review_link),
+        Boolean(r.review_request_enabled && r.review_link) &&
+        // DR-194: a withdrawal is respected; no event at all changes nothing (the location's switch decides).
+        !r.review_withdrawn,
     };
     if (!current[template]) return { skip: 'stale' };
     return {
@@ -907,6 +949,8 @@ export class NotificationSender {
  * The latest SMS consent event of the reservation's guest and of every
  * profile with this number decides; no event = not opted out (an SMS is a
  * service message of a booking, sent while the location has SMS on).
+ * DR-194 (j): a rolled-back import's yes and its withdrawal do not count (ROLLED_BACK); the number is the
+ * one the event was given for (consent_event.phone_key; Codex review of 0fb2c210, point 1).
  */
 export async function smsOptedOut(
   trx: Transaction<DB>,
@@ -915,15 +959,30 @@ export async function smsOptedOut(
   guestId: string | null,
   kind: 'sms' | 'marketing_sms' = 'sms',
 ): Promise<boolean> {
+  // Codex review of 221fb1e3, point 3: the number's key, by the database's one normalisation.
+  const phoneKey = sql<string>`consent_phone_key(${phone})`;
   const latest = await trx
     .selectFrom('consent_event as c')
-    .innerJoin('guest as g', (join) =>
-      join.onRef('g.id', '=', 'c.guest_id').onRef('g.organisation_id', '=', 'c.organisation_id'),
-    )
     .select('c.granted')
     .where('c.organisation_id', '=', organisationId)
     .where('c.kind', '=', kind)
-    .where((eb) => (guestId ? eb.or([eb('g.phone', '=', phone), eb('g.id', '=', guestId)]) : eb('g.phone', '=', phone)))
+    // Codex review of 9ce42f96, point 4 (the lead, B): a yes counts only for its own number; a no of the
+    // reservation's guest counts whatever number it was given for.
+    .where((eb) =>
+      guestId
+        ? eb.or([
+            eb('c.phone_key', '=', phoneKey),
+            eb.and([eb('c.guest_id', '=', guestId), eb('c.granted', '=', false)]),
+          ])
+        : eb('c.phone_key', '=', phoneKey),
+    )
+    .where(sql<boolean>`NOT ${ROLLED_BACK}`)
+    // DR-194 (j), the lead 2026-12-20: a contact_changed withdrawal ends only its own profile's consent.
+    .where((eb) =>
+      guestId
+        ? eb.or([eb('c.source', '<>', 'contact_changed'), eb('c.guest_id', '=', guestId)])
+        : eb('c.source', '<>', 'contact_changed'),
+    )
     .orderBy('c.occurred_at', 'desc')
     .orderBy('c.id', 'desc')
     .limit(1)

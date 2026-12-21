@@ -849,16 +849,72 @@ retention period), `anonymised_at`, `merged_into_id`, `version`,
 (JSON object with the seven invoice fields, or null): the details saved on the
 guest for a one-tap fill on that guest's later reservations (FEAT-006 P4;
 register DR-93), written only through its own route; a merge keeps the
-survivor's copy or takes the other's, anonymisation clears it. Marketing and SMS consent are not
+survivor's copy or takes the other's, anonymisation clears it. FEAT-023 adds
+`salutation`, `first_name`, `last_name` and `company_name`; register DR-189
+makes them part of the profile contract (edited with PUT; an omitted field
+keeps its value), lets a merge fill the survivor's empty ones from the other
+profile (the undo restores both), and lets an import fill them (only where
+empty on an existing profile). Register DR-189 (part 2, migration
+`20270104110000_guest_country_birthday`) adds `country` (ISO 3166-1 alpha-2,
+check `^[A-Z]{2}$`) and the birthday as `birth_month` (1-12) and `birth_day`:
+both or neither, on a day the month has (29 February allowed). The year is
+never stored, so no age is known. They follow the name parts: edited with PUT
+(the contract's `birthday` is `{ month, day }`), filled by a merge and an
+import only where empty, audited by field name, cleared by anonymisation. An
+import may also write `invoice_details` (from address columns), only on a
+profile without any. Marketing and SMS consent are not
 columns: the current state is derived from `ConsentEvent` (the latest event of
 the guest or of a profile merged into it decides).
+Register DR-194 (migration `20270107110000_guest_customer_since`) adds
+`customer_since` (timestamptz, null): when the guest became a customer in
+the source system, from an import of a new profile; shown on the profile,
+cleared by anonymisation. `guest_location_data` gains the source's own
+history (`20270107120000`): `imported_bookings` (≥ 0, as given),
+`imported_no_show`, `imported_source` and `imported_job_id` (the rollback
+clears them); never part of `visits` or `no_shows`. `GuestAllergy`
+(`guest_allergy`, `20270107130000`; health data, DR-194 and DR-181): one row
+per guest — `allergens` (keys of the 14 EU allergens, checked), `text`
+(1–2,000 characters), `source` (`import|staff`), `import_job_id`,
+`confirmed_at`/`confirmed_by` (null: imported, not confirmed), `version`;
+row-level security on `organisation_id`. Read only for the guest detail;
+not in the organisation data ZIP. An import writes it only with the dry
+run's dietary permission; anonymisation deletes it for the whole merge
+family, the guest detail of an anonymised profile shows none, and the
+import's rollback deletes it.
 An anonymised guest keeps no name, email, phone, notes, tags or external id
 (a check constraint); a merged guest stays as a row with `merged_into_id`,
 so the merge can be undone. The application may not delete guests.
-`ConsentEvent`: `id`, `organisation_id`, `guest_id`, `kind` (`marketing|sms`),
+`ConsentEvent`: `id`, `organisation_id`, `guest_id`, `kind` (`marketing|sms|marketing_sms|review_email|review_sms`;
+the review kinds are register DR-194),
 `granted`, `source` (`staff|booking|import|guest`), `recorded_by`,
 `occurred_at` — consent and opt-out are recorded, never overwritten (the
-application may neither update nor delete them).
+application may neither update nor delete them). An import (DR-187) records
+only a yes, for a profile it created, with source `import`; the import job
+is named in the event's audit record and, since migration
+`20270104050000_consent_event_import_job` (review 2026-12-19), in the nullable
+column `import_job_id` (set only on events with source `import` or
+`import_rollback`; the down step drops the column, the audit records keep the
+job). The rollback withdraws only the event of its own job. Migration
+`20270104000000_consent_import_rollback`: `source` gains `import_rollback`, the
+withdrawal the rollback of an import writes when the profile it created stays
+live and the import's yes is still its latest event of that kind (the down
+step relabels these rows `import`, deleting nothing).
+Migration `20270108100000_consent_contact_changed` (DR-194 (j)): `source` gains
+`contact_changed`, the withdrawal written when staff change the contact the
+consent was given for (the down step relabels these rows `staff`); and the
+nullable columns `email_key` and `phone_key`: the key of the contact the
+decision was given for, which the organisation-wide opt-out checks read. A key
+is the sha256 (hex) of the contact as the database normalises it, in one place:
+`consent_email_key()` (lower and trimmed, as `guest.email_key`) and
+`consent_phone_key()` (the E.164 number as stored); no plain contact is kept.
+Every writer records the contact it acted on (a booking: what it carried; an
+unsubscribe: the address or number the message went to; staff and imports: the
+profile's contact at that moment; `contact_changed`: the old contact); a
+trigger refuses a yes without the key of its channel. Events from before the
+migration carry the profile's contact at that time (the best approximation). Anonymising a guest clears the keys of its yes events and keeps
+those of its no events (the suppression of an opt-out), through the SECURITY
+DEFINER function `app_clear_consent_grant_keys` only: the application may not
+update `consent_event`. The down step drops both columns and functions.
 `GuestMerge` (block B08): `id`, `organisation_id`, `target_guest_id`,
 `source_guest_id`, `merged_by`, `merged_at`, `target_version_after`,
 `undone_at`, `undone_by`; the before- and after-state of both profiles is the
@@ -877,6 +933,21 @@ rolled_back`), `counts_json`, `started_at`, `finished_at`.
 ImportRecord: `id`, `import_job_id`, `row_number`, `raw_json`,
 `normalised_json`, `entity_type`, `entity_id`, `result`
 (`created|updated|skipped|duplicate|error`), `messages_json`.
+The row issue codes (`import_record.issues`) are `required_field`,
+`invalid_value`, `unmapped_value`, `nonexistent_time` and, since register
+DR-189 (migration `20270104100000_import_row_notices`), the notice
+`shared_value`: a second email or phone left out because another row or a
+live guest has it; a notice does not stop the row. DR-189 part 2 (migration
+`20270104110000_guest_country_birthday`) adds the notices `ignored_value` (a
+country, birthday or address that could not be read, left out) and
+`too_long` (note lines that would pass the notes limit, left out whole).
+Migration `20270104120000_import_fill_notice` adds `not_filled`: a value of
+the file that does not reach the guest because the profile already has
+another one (fill only where empty). Migration
+`20270104130000_import_computed_notice` adds `computed_value`: a tag the
+source computes itself (Zenchef's visit frequency), left out. Migration
+`20270104140000_import_tag_limit_notice` adds `tag_limit`: tags past the 50
+a guest holds (`guest_tags_check`); the first 50 are kept.
 
 ### Migration entities (AI Migration Engine, `../ai/AI-MIGRATION-ARCHITECTURE.md`)
 
@@ -945,6 +1016,18 @@ values), `score`, `level`, `decision` (`auto_merged|merged_by_user|rejected|
 pending`), `resolution` (`link|new|skip|merge`), `decided_by`, `decided_at`.
 Both are tenant-scoped with row-level security and the application role cannot
 delete them; a new dry run adds rows with the next `run`, earlier runs stay.
+DR-187 (review 2026-12-19): `causes` gains `consent_date_unreadable` (migration
+`20270104010000_import_consent_date_cause`), a notice that the consent date of
+a new profile's row could not be read and the import moment dates the consent,
+and `consent_other_contact` (migration
+`20270104020000_import_consent_contact_cause`), a yes from a row without the
+new profile's own email, which is not recorded, and `consent_not_recorded`
+(migration `20270104030000_import_consent_not_recorded_cause`), a yes for a
+profile that existed, which is never recorded, and `consent_opted_out`
+(migration `20270104040000_import_consent_opted_out_cause`, review
+2026-12-19), a yes for an email or phone number that opted out on another
+profile, which is never recorded either unless it is dated after that no
+(DR-194 (h)).
 Permission `import.dietary` is granted to `organisation_admin` only.
 
 *Built in block B25 (migration `20261211090000_import_commit`; register
@@ -1401,7 +1484,10 @@ well. Nothing is deleted: audiences are archived, campaigns cancelled.
   frequency_cap | cancelled`), `clicked_at`, `unsubscribed_at`. Unique per campaign and guest.
   Its e-mail is a `notification` row; the address is never stored here.
 - `marketing_unsubscribe_token`: the link of one message — `token_hash` (SHA-256 of a
-  128-bit token, unique; the token itself is never stored), `recipient_id`, `used_at`.
+  128-bit token, unique; the token itself is never stored), `recipient_id`, `used_at`;
+  `contact_key` (DR-194 (j), migration `20270108100000`): the key of the address or number the
+  message went to, which its unsubscribe binds; cleared when the guest (or its merge family) is
+  anonymised.
 - `consent_event.source` gains `unsubscribe`.
 - FEAT-026 P3 (DR-177; migration `20270101070000_marketing_automations`): `marketing_automation` — one row per
   location and kind (`win_back`, `thank_you`): `status` (`off`, `awaiting_approval`, `on`), `channel`
@@ -1417,7 +1503,11 @@ well. Nothing is deleted: audiences are archived, campaigns cancelled.
   `20270101090000_marketing_sms_consent`): the withdrawal of marketing SMS only, written by the SMS opt-out
   link. A marketing SMS is withheld when the latest `marketing_sms` or the latest `sms` event is a no; a
   booking SMS checks `sms` only (a STOP reply writes `sms`). The down migration turns these rows into `sms`
-  withdrawals, the broader meaning they had before, and deletes nothing. `notification` gains `marketing_recipient_id`
+  withdrawals, the broader meaning they had before, and deletes nothing. Register DR-189: an import writes
+  a `marketing_sms` yes (source `import`) for a source's marketing-SMS opt-in of a profile it created, from
+  a row that gives the profile its own phone; an SMS campaign counts that yes as consent, after every no
+  (marketing, `marketing_sms`, `sms`), and never for e-mail; the `marketing` yes an import writes counts for
+  e-mail only, never for an SMS campaign (review 2026-12-19). `notification` gains `marketing_recipient_id`
   (one subject per notification, as before), `stream` (`transactional | marketing`) and the
   template `marketing_campaign`. `public_request.kind` gains `unsubscribe_view`,
   `unsubscribe`, `campaign_click` and `campaign_image`.

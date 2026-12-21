@@ -1,6 +1,8 @@
 import type { ImportProgress, ImportReconciliation, ImportRollback } from '@guestit/contracts';
+import { heldDependencies, jobErased, type JobLocation, mappedOtherLocationColumns } from '@guestit/backend';
 import type { Transaction } from 'kysely';
 import type { DB } from '../../database/db.generated';
+import { ApiError } from '../../common/api-error';
 
 /**
  * Reading the commit of an import job (block B25; AIMIG-010..013,
@@ -38,6 +40,7 @@ export interface CommitColumns {
 export async function commitParts(
   trx: Transaction<DB>,
   row: CommitColumns,
+  location: JobLocation | null,
 ): Promise<{
   commit: ImportProgress | null;
   reconciliation: ImportReconciliation | null;
@@ -45,13 +48,75 @@ export async function commitParts(
 }> {
   if (row.commit_run === null || !row.commit_started_at) return { commit: null, reconciliation: null, rollback: null };
   return {
-    commit: await progressOf(trx, row),
+    commit: await progressOf(trx, row, location),
     reconciliation: (row.reconciliation_json as ImportReconciliation | null) ?? null,
     rollback: await rollbackOf(trx, row),
   };
 }
 
-export async function progressOf(trx: Transaction<DB>, row: CommitColumns): Promise<ImportProgress> {
+/**
+ * DR-194 (D1): why the stored rows of a commit may not be carried out, or
+ * null — the one check of the commit worker, the resume and `resumable`
+ * (Codex review of 1e57fef0: they must never disagree). Stale: a file the dry
+ * run read was remapped since, or the dry run predates the record. Other
+ * location: the mappings it read give a bookings column of another location
+ * a field, by the location's names now. Read in the caller's transaction.
+ */
+export async function commitBlocker(
+  trx: Transaction<DB>,
+  jobId: string,
+  location: JobLocation,
+): Promise<'source_erased' | 'dry_run_stale' | 'other_location_column' | null> {
+  // DR-194, Codex delta on cf2ee44a, point 1: a job whose rows anonymisation erased is never carried out further.
+  if (await sourceErased(trx, jobId)) return 'source_erased';
+  const dependencies = await heldDependencies(trx, jobId);
+  if (!dependencies) return 'dry_run_stale';
+  if ((await mappedOtherLocationColumns(trx, dependencies, location)).length > 0) return 'other_location_column';
+  return null;
+}
+
+/**
+ * Whether an interrupted commit can be resumed: exactly what the resume
+ * checks after its status. Without the location (a caller that never sees
+ * an interrupted job), false.
+ */
+/** DR-194: whether anonymising a guest erased rows of this job (import_job.erased_at). */
+export async function sourceErased(trx: Transaction<DB>, jobId: string): Promise<boolean> {
+  const row = await trx.selectFrom('import_job').select('erased_at').where('id', '=', jobId).executeTakeFirst();
+  return Boolean(row?.erased_at);
+}
+
+/**
+ * DR-194 (k), the central rule of erasure: the job row FOR UPDATE, then 409 IMPORT_SOURCE_ERASED when anonymising
+ * a guest erased it or a file of its batch. Called by every request that reads the source or writes results,
+ * inside the transaction that writes.
+ */
+export async function assertNotErased(trx: Transaction<DB>, jobId: string): Promise<void> {
+  if (await jobErased(trx, jobId)) throw sourceErasedRefused();
+}
+
+/** 409 IMPORT_SOURCE_ERASED: the job's source holds an anonymised guest; a new upload is the way on. */
+export function sourceErasedRefused(): ApiError {
+  return ApiError.conflict(
+    'IMPORT_SOURCE_ERASED',
+    'A guest of this file was anonymised: this import can no longer be run. Upload the file again.',
+  );
+}
+
+export async function canResume(
+  trx: Transaction<DB>,
+  row: { id: string; status: string },
+  location: JobLocation | null,
+): Promise<boolean> {
+  if (row.status !== 'interrupted' || !location) return false;
+  return (await commitBlocker(trx, row.id, location)) === null;
+}
+
+export async function progressOf(
+  trx: Transaction<DB>,
+  row: CommitColumns,
+  location: JobLocation | null,
+): Promise<ImportProgress> {
   const results = await trx
     .selectFrom('import_record')
     .select(['result', (eb) => eb.fn.countAll<string>().as('n')])
@@ -75,6 +140,7 @@ export async function progressOf(trx: Transaction<DB>, row: CommitColumns): Prom
     startedAt: row.commit_started_at!.toISOString(),
     finishedAt: row.commit_finished_at?.toISOString() ?? null,
     stopReason: stopped ? row.stop_reason : null,
+    resumable: await canResume(trx, row, location),
   };
 }
 

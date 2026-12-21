@@ -2473,6 +2473,7 @@
       "mapping": "Column mapping",
       "fieldFor": "Field for column {column}",
       "skip": "Do not import",
+      "otherLocation": "Bookings at another location: not imported.",
       "guestFields": "Guest",
       "reservationFields": "Booking",
       "changed": "Changed",
@@ -2513,10 +2514,12 @@
         "IMPORT_DUPLICATE_TARGET": "A field can be mapped from one column only.",
         "IMPORT_UNKNOWN_COLUMN": "A column does not exist in this file.",
         "IMPORT_VALUE_MAPPING": "A value mapping does not fit the chosen fields.",
+        "IMPORT_OTHER_LOCATION_COLUMN": "This column counts the bookings at another location and can only be skipped.",
         "IMPORT_NOT_ANALYZED": "The file has not been analysed yet.",
         "IMPORT_FILE_MISSING": "The uploaded file is no longer available. Upload it again.",
         "IMPORT_BUSY": "The file is still being analysed.",
         "IMPORT_FAILED": "This file could not be read. Upload a corrected file.",
+        "IMPORT_BATCH_COMMITTING": "A file of this upload is being imported. Change the mapping once it is done.",
         "IMPORT_DOC": "Old Word files (.doc) cannot be read. Save the file as .docx or PDF and upload it again.",
         "IMPORT_ZIP": "The ZIP file cannot be opened safely.",
         "IMPORT_ZIP_EMPTY": "The ZIP file holds no file to import.",
@@ -2533,6 +2536,9 @@
         "guest_tags": "Guest tags",
         "guest_notes": "Notes about the guest",
         "guest_marketingConsent": "Newsletter consent",
+        "guest_marketingConsentAt": "Newsletter consent date",
+        "guest_smsConsent": "Marketing SMS consent",
+        "guest_smsConsentAt": "Marketing SMS consent date",
         "guest_dietary": "Dietary needs and allergies",
         "guest_blocked": "Blocked",
         "reservation_externalId": "Booking number from the old system",
@@ -2548,7 +2554,29 @@
         "reservation_tags": "Booking tags",
         "reservation_cancelledAt": "Cancelled at",
         "reservation_noShow": "No-show",
-        "reservation_createdAt": "Booked at"
+        "reservation_createdAt": "Booked at",
+        "guest_salutation": "Salutation",
+        "guest_companyName": "Company name",
+        "guest_status": "Guest rating (becomes a guest tag)",
+        "guest_emailAlt": "Second email (only without own email)",
+        "guest_phoneAlt": "Second phone (only without own phone)",
+        "guest_lastActivityAt": "Last activity",
+        "guest_country": "Country",
+        "guest_birthday": "Birthday (day and month, no year)",
+        "guest_addressLine": "Address (street and number, for invoice details)",
+        "guest_postalCode": "Postal code (for invoice details)",
+        "guest_town": "Town (for invoice details)",
+        "guest_reviewEmailConsent": "Consent to review requests by email",
+        "guest_reviewEmailConsentAt": "Date of consent to review requests by email",
+        "guest_reviewSmsConsent": "Consent to review requests by SMS",
+        "guest_reviewSmsConsentAt": "Date of consent to review requests by SMS",
+        "guest_customerSince": "Customer since",
+        "guest_importedBookings": "Bookings in Zenchef (imported)",
+        "guest_importedNoShow": "No-show in the old system (imported)",
+        "guest_allergens": "Allergies (the 14 EU allergens)",
+        "guest_allergyText": "Allergies (other, as written)",
+        "guest_noteField": "Line in guest notes",
+        "reservation_noteField": "Line in reservation note"
       },
       "dry": {
         "title": "Dry run",
@@ -2559,7 +2587,7 @@
           "skip": "Skip the reservation"
         },
         "dietary": "Allergy and dietary data",
-        "dietaryInclude": "Import allergy and dietary data into the guest notes",
+        "dietaryInclude": "Import allergy and dietary data (allergies into the guest’s allergy record, unconfirmed; dietary needs into the guest notes)",
         "dietaryHint": "This is special-category personal data. Only import it with a lawful basis; your permission is recorded with your name and the time.",
         "basis": {
           "consent": "The guests gave explicit consent",
@@ -2617,7 +2645,11 @@
           "occupancy_clash": "Table taken",
           "table_not_found": "Table not found",
           "service_time_conflict": "Outside opening hours",
-          "dietary_skipped": "Dietary data skipped"
+          "dietary_skipped": "Dietary data skipped",
+          "consent_date_unreadable": "Consent date unreadable",
+          "consent_other_contact": "Consent without own contact",
+          "consent_not_recorded": "Consent of an existing guest",
+          "consent_opted_out": "Consent after an opt-out"
         },
         "causeHelp": {
           "identity_conflict": "The email and phone of these rows point at different existing guests, or at a guest with other details. Choose which guest it is — Guestit never chooses for you.",
@@ -2628,7 +2660,11 @@
           "occupancy_clash": "The table is taken, blocked or too small at that time. The reservation is imported without a table, or skipped, as chosen above.",
           "table_not_found": "The table or area does not exist at this location. The reservation is imported without a table.",
           "service_time_conflict": "The time falls outside every service. Check it before importing.",
-          "dietary_skipped": "These rows contain allergy or dietary data. Without permission it is not imported."
+          "dietary_skipped": "These rows contain allergy or dietary data. Without permission it is not imported.",
+          "consent_date_unreadable": "The consent date in these rows could not be read. The rows are imported; the consent of a new guest is dated by the moment of the import.",
+          "consent_other_contact": "These rows give consent but not the contact the guest gets from the file: the email for the newsletter or review requests, the phone number for marketing or review SMS (another row of the same guest supplies it, or none). The consent is not recorded: the address or number may be someone else’s. Ask the guest for consent yourself.",
+          "consent_not_recorded": "These rows give consent for a guest who already existed. It is not recorded: only guests the import creates get consent from a file, so an earlier opt-out is never overridden. Ask the guest for consent yourself.",
+          "consent_opted_out": "These rows give consent for an email address or phone number that opted out on another guest profile, without a date after that opt-out (no date, one that could not be read or lies in the future, or an earlier one). It is not recorded: it would override that opt-out. Ask the guest for consent yourself."
         },
         "unmapped": "Unknown values",
         "unmappedHint": "The file uses values Guestit does not know. Choose what each means, save, and run the dry run again.",
@@ -2643,7 +2679,13 @@
           "required_field": "missing",
           "invalid_value": "not valid",
           "unmapped_value": "unknown value",
-          "nonexistent_time": "this time does not exist (the clocks go forward)"
+          "nonexistent_time": "this time does not exist (the clocks go forward)",
+          "shared_value": "another row or an existing guest has this value; left out",
+          "ignored_value": "could not be read; left out",
+          "too_long": "too long together for the note; left out",
+          "not_filled": "the guest already has another value here; not taken over",
+          "computed_value": "tag computed by the previous system (visit frequency); left out",
+          "tag_limit": "more than 50 tags; the rest left out"
         },
         "sameGuest": "Same guest as row {row}: decided there.",
         "whichGuest": "Which guest is this?",
@@ -2676,6 +2718,7 @@
           "IMPORT_BUSY": "The dry run is still running.",
           "IMPORT_FAILED": "This file could not be read.",
           "IMPORT_NOT_MAPPED": "Save the mapping first.",
+          "IMPORT_SOURCE_ERASED": "A guest of this file was anonymised, so this import can no longer be run. Upload the file again.",
           "IMPORT_MAPPING_INCOMPLETE": "Map the required fields first.",
           "FORBIDDEN": "You do not have permission for this.",
           "IMPORT_NO_DRY_RUN": "Run the dry run first.",
@@ -2683,10 +2726,23 @@
           "IMPORT_UNKNOWN_GROUP": "A guest in your decisions is no longer in the dry run.",
           "IMPORT_UNKNOWN_ROW": "A row in your decisions is no longer in the dry run.",
           "IMPORT_VALUE_MAPPING": "A value does not fit the chosen field.",
-          "IMPORT_FILE_MISSING": "The uploaded file is no longer available. Upload it again."
+          "IMPORT_FILE_MISSING": "The uploaded file is no longer available. Upload it again.",
+          "IMPORT_BATCH_COMMITTING": "A file of this upload is being imported. Change the mapping once it is done."
         },
         "invalidRows": "{count, plural, one {# row cannot be imported. Correct it in the source file, or it is left out.} other {# rows cannot be imported. Correct them in the source file, or they are left out.}}",
-        "automatic": "{percent}% of the columns were mapped as Guestit proposed."
+        "automatic": "{percent}% of the columns were mapped as Guestit proposed.",
+        "beyondRetention": "{count, plural, one {# new profile gets a last activity from before the retention period; the retention job counts it as due at once.} other {# new profiles get a last activity from before the retention period; the retention job counts them as due at once.}}",
+        "notice": {
+          "shared_value": "{field}: {count, plural, one {# row is imported without this value} other {# rows are imported without this value}}, because another row or an existing guest has the same one.",
+          "ignored_value": "{field}: {count, plural, one {# row is imported without this value} other {# rows are imported without this value}}, because the value could not be read.",
+          "ignored_blocked": "{field}: {count, plural, one {# value could not be read; that guest is imported as not blocked} other {# values could not be read; those guests are imported as not blocked}}. Check them before the import.",
+          "ignored_consent": "{field}: {count, plural, one {# value could not be read; no consent is recorded for that guest} other {# values could not be read; no consent is recorded for those guests}}.",
+          "too_long": "{field}: {count, plural, one {# row is imported without these lines} other {# rows are imported without these lines}}, because the note would be too long.",
+          "not_filled": "{field}: {count, plural, one {# row has a value that does not reach the guest} other {# rows have a value that does not reach the guest}}, because the guest already has another one (only empty fields are filled).",
+          "computed_value": "{field}: {count, plural, one {# row is imported without a computed tag} other {# rows are imported without a computed tag}} (the previous system's visit frequency, such as Vaste gast or Verloren); the other tags are kept.",
+          "tag_limit": "{field}: {count, plural, one {# row is imported without some of its tags} other {# rows are imported without some of their tags}}, because a guest holds at most 50 tags; the first 50 are kept."
+        },
+        "newGuestTags": "{count, plural, one {# guest tag does not exist yet and is added to the guests} other {# guest tags do not exist yet and are added to the guests}}: {names}. Check that no stray labels are among them."
       },
       "commit": {
         "title": "Import",
@@ -2699,6 +2755,7 @@
         "running": "Importing: {done} of {total} rows.",
         "interrupted": "The import was interrupted after {done} of {total} rows. Resume it: rows already imported are not written again.",
         "resume": "Resume",
+        "notResumable": "The import stopped after {done} of {total} rows and cannot be resumed: a file of this import changed since the dry run. Roll it back and start again.",
         "done": "Import finished ({when}).",
         "fig": {
           "guestsCreated": "New guests",
@@ -2746,6 +2803,8 @@
           "IMPORT_COMMITTED": "This import has already started.",
           "IMPORT_BUSY": "The import is still running.",
           "IMPORT_NOT_INTERRUPTED": "Only an interrupted import can be resumed.",
+          "IMPORT_DRY_RUN_STALE": "A file of this import changed since the dry run. Run the dry run again.",
+          "IMPORT_SOURCE_ERASED": "A guest of this file was anonymised, so this import can no longer be run. Upload the file again.",
           "IMPORT_NOT_COMMITTED": "Only an imported file can be rolled back.",
           "IMPORT_ROLLED_BACK": "This import was already rolled back.",
           "FORBIDDEN": "You do not have permission for this."
@@ -2802,7 +2861,8 @@
         "zip_entry_skipped": "Files in the ZIP skipped: {count} (folders, hidden or unsupported files).",
         "zip_nested_skipped": "ZIP files inside the ZIP not opened: {count}.",
         "document_pages_cut": "Pages not read: {count}.",
-        "extraction_field_unsupported": "Kinds of data not read (no matching field): {count}."
+        "extraction_field_unsupported": "Kinds of data not read (no matching field): {count}.",
+        "bookings_location_ambiguous": "Booking counts not imported: another location of the organisation has the same name, so the column could not be assigned ({count})."
       },
       "categories": {
         "guests": "guests",
@@ -2821,6 +2881,13 @@
       "usage": {
         "tokens": "AI: {tokens} tokens",
         "cost": "AI: {tokens} tokens, about ${cost}"
+      },
+      "rating": {
+        "excellent": "Excellent",
+        "very_good": "Very good",
+        "good": "Good",
+        "issue": "Issue",
+        "none": "No tag"
       }
     },
     "translations": {
@@ -4706,6 +4773,8 @@
         "title": "Unsubscribe from news and offers",
         "body": "No longer want news and offers from {restaurant}? Confirm below.",
         "address": "This is about {address}.",
+        "yourEmail": "This is about your e-mail address.",
+        "yourPhone": "This is about your phone number.",
         "button": "Confirm unsubscribe"
       },
       "sms": {
@@ -5932,7 +6001,40 @@
       "bxNotGiven": "not given yet",
       "message": "Send message",
       "lastChanged": "Last changed — {at}",
-      "conflict": "Someone else changed this guest in the meantime; you now see the newest version."
+      "conflict": "Someone else changed this guest in the meantime; you now see the newest version.",
+      "noSalutation": "None",
+      "country": "Country",
+      "noCountry": "None",
+      "birthday": "Birthday",
+      "birthDay": "Day",
+      "birthMonth": "Month",
+      "birthdayOn": "Birthday on {date}",
+      "customerSince": "Customer since {date}",
+      "importedBookings": "Bookings in {source} (imported): {count}",
+      "importedNoShow": "No-show in {source} (imported)",
+      "oldSystem": "the old system",
+      "reviewEmailYes": "Review requests by email: allowed",
+      "reviewEmailNo": "Review requests by email: withdrawn",
+      "reviewSmsYes": "Review requests by SMS: allowed",
+      "reviewSmsNo": "Review requests by SMS: withdrawn",
+      "allergies": "Allergies",
+      "allergyUnconfirmed": "Imported, not confirmed with the guest",
+      "allergen": {
+        "gluten": "Cereals containing gluten",
+        "crustaceans": "Crustaceans",
+        "eggs": "Eggs",
+        "fish": "Fish",
+        "peanuts": "Peanuts",
+        "soybeans": "Soybeans",
+        "milk": "Milk",
+        "nuts": "Nuts",
+        "celery": "Celery",
+        "mustard": "Mustard",
+        "sesame": "Sesame seeds",
+        "sulphites": "Sulphites",
+        "lupin": "Lupin",
+        "molluscs": "Molluscs"
+      }
     },
     "delete": {
       "title": "Delete guest",

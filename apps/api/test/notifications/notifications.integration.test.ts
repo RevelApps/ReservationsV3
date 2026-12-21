@@ -653,6 +653,97 @@ describe('change and review request (FEAT-019 item 7; DR-148)', () => {
   }, 40_000);
 });
 
+describe('review request and review consent (DR-194)', () => {
+  it('a guest who withdrew consent to review requests gets none; without any event the switch decides', async () => {
+    const withdrawn = address();
+    const silent = address();
+    const first = await book({ date: '2026-09-24', time: '19:00', guest: { name: 'Geen Review', email: withdrawn } });
+    const second = await book({ date: '2026-09-24', time: '19:00', guest: { name: 'Wel Review', email: silent } });
+    await eventually(() => expect(mailsTo(withdrawn)).toHaveLength(1));
+    await eventually(() => expect(mailsTo(silent)).toHaveLength(1));
+    const guestOf = async (id: string) =>
+      (await owner.query<{ guest_id: string }>('SELECT guest_id FROM reservation WHERE id = $1', [id])).rows[0]!
+        .guest_id;
+    // An imported yes, later withdrawn: the latest event decides.
+    for (const [granted, at] of [
+      [true, '2025-01-01T10:00:00Z'],
+      [false, '2026-01-01T10:00:00Z'],
+    ] as const) {
+      await owner.query(
+        `INSERT INTO consent_event (organisation_id, guest_id, kind, granted, source, occurred_at, email_key, phone_key)
+         VALUES ($1, $2, 'review_email', $3, 'import', $4, (SELECT consent_email_key(email_key) FROM guest WHERE id = $2), (SELECT consent_phone_key(phone) FROM guest WHERE id = $2))`,
+        [r.scope.organisationId, await guestOf(first.id), granted, at],
+      );
+    }
+    const visit = async (id: string, visitStatus: string) => {
+      const res = await send('post', r.path(`/reservations/${id}/visit`), { visitStatus });
+      expect(res.status, JSON.stringify(res.body)).toBe(200);
+    };
+    await putSettings({ reviewRequestEnabled: true, reviewLink: 'https://g.page/r/notify/review' });
+    setClock(new Date('2026-09-24T17:00:00.000Z'));
+    try {
+      for (const booked of [first, second]) await visit(booked.id, 'seated');
+      setClock(new Date('2026-09-24T19:00:00.000Z'));
+      for (const booked of [first, second]) await visit(booked.id, 'done');
+      setClock(new Date('2026-09-24T22:00:30.000Z'));
+      await worker.boss.send('notification.dispatch', { payload: {} });
+      await eventually(() => expect(mailsTo(silent)).toHaveLength(2));
+      await eventually(async () => {
+        const review = (await rowsOf(first.id)).filter((n) => n.template === 'review_request');
+        expect(review.map((n) => [n.status, n.skip_reason])).toEqual([['skipped', 'stale']]);
+      });
+      expect(mailsTo(withdrawn)).toHaveLength(1);
+    } finally {
+      setClock(START);
+      await putSettings({ reviewRequestEnabled: false });
+    }
+  }, 40_000);
+});
+
+describe('review withdrawal across a merge (Codex review of e960dd01, point 5; DR-194)', () => {
+  it("a withdrawal recorded on a profile merged into the booking's guest stops the review request", async () => {
+    const to = address();
+    const booked = await book({ date: '2026-09-24', time: '19:00', guest: { name: 'Samen Gevoegd', email: to } });
+    await eventually(() => expect(mailsTo(to)).toHaveLength(1));
+    const guestId = (
+      await owner.query<{ guest_id: string }>('SELECT guest_id FROM reservation WHERE id = $1', [booked.id])
+    ).rows[0]!.guest_id;
+    // The profile the withdrawal was given on was merged into the booking's guest.
+    const merged = (
+      await owner.query<{ id: string }>(
+        `INSERT INTO guest (organisation_id, name, merged_into_id) VALUES ($1, 'Samen G.', $2) RETURNING id`,
+        [r.scope.organisationId, guestId],
+      )
+    ).rows[0]!.id;
+    await owner.query(
+      `INSERT INTO consent_event (organisation_id, guest_id, kind, granted, source, occurred_at, email_key, phone_key)
+       VALUES ($1, $2, 'review_email', false, 'staff', '2026-01-01T10:00:00Z', (SELECT consent_email_key(email_key) FROM guest WHERE id = $2), (SELECT consent_phone_key(phone) FROM guest WHERE id = $2))`,
+      [r.scope.organisationId, merged],
+    );
+    const visit = async (visitStatus: string) => {
+      const res = await send('post', r.path(`/reservations/${booked.id}/visit`), { visitStatus });
+      expect(res.status, JSON.stringify(res.body)).toBe(200);
+    };
+    await putSettings({ reviewRequestEnabled: true, reviewLink: 'https://g.page/r/notify/review' });
+    setClock(new Date('2026-09-24T17:00:00.000Z'));
+    try {
+      await visit('seated');
+      setClock(new Date('2026-09-24T19:00:00.000Z'));
+      await visit('done');
+      setClock(new Date('2026-09-24T22:00:30.000Z'));
+      await worker.boss.send('notification.dispatch', { payload: {} });
+      await eventually(async () => {
+        const review = (await rowsOf(booked.id)).filter((n) => n.template === 'review_request');
+        expect(review.map((n) => [n.status, n.skip_reason])).toEqual([['skipped', 'stale']]);
+      });
+      expect(mailsTo(to)).toHaveLength(1);
+    } finally {
+      setClock(START);
+      await putSettings({ reviewRequestEnabled: false });
+    }
+  }, 40_000);
+});
+
 describe('texts: built-in → HQ → location (DR-74 g)', () => {
   const put = (path: string, body: object) => send('put', path, body);
 

@@ -2473,6 +2473,7 @@
       "mapping": "Spaltenzuordnung",
       "fieldFor": "Feld für Spalte {column}",
       "skip": "Nicht importieren",
+      "otherLocation": "Buchungen eines anderen Standorts: werden nicht importiert.",
       "guestFields": "Gast",
       "reservationFields": "Reservierung",
       "changed": "Geändert",
@@ -2513,10 +2514,12 @@
         "IMPORT_DUPLICATE_TARGET": "Ein Feld kann nur aus einer Spalte zugeordnet werden.",
         "IMPORT_UNKNOWN_COLUMN": "Eine Spalte existiert in dieser Datei nicht.",
         "IMPORT_VALUE_MAPPING": "Eine Wertzuordnung passt nicht zu den gewählten Feldern.",
+        "IMPORT_OTHER_LOCATION_COLUMN": "Diese Spalte zählt die Buchungen eines anderen Standorts und kann nur übersprungen werden.",
         "IMPORT_NOT_ANALYZED": "Die Datei wurde noch nicht analysiert.",
         "IMPORT_FILE_MISSING": "Die hochgeladene Datei ist nicht mehr verfügbar. Laden Sie sie erneut hoch.",
         "IMPORT_BUSY": "Die Datei wird noch analysiert.",
         "IMPORT_FAILED": "Diese Datei konnte nicht gelesen werden. Laden Sie eine korrigierte Datei hoch.",
+        "IMPORT_BATCH_COMMITTING": "Eine Datei dieses Uploads wird gerade importiert. Ändern Sie die Zuordnung, wenn das abgeschlossen ist.",
         "IMPORT_DOC": "Alte Word-Dateien (.doc) können nicht gelesen werden. Speichern Sie die Datei als .docx oder PDF und laden Sie sie erneut hoch.",
         "IMPORT_ZIP": "Die ZIP-Datei kann nicht sicher geöffnet werden.",
         "IMPORT_ZIP_EMPTY": "Die ZIP-Datei enthält keine Datei zum Importieren.",
@@ -2533,6 +2536,9 @@
         "guest_tags": "Gast-Tags",
         "guest_notes": "Notizen zum Gast",
         "guest_marketingConsent": "Newsletter-Einwilligung",
+        "guest_marketingConsentAt": "Datum der Newsletter-Einwilligung",
+        "guest_smsConsent": "Einwilligung Marketing-SMS",
+        "guest_smsConsentAt": "Datum der Einwilligung Marketing-SMS",
         "guest_dietary": "Ernährungswünsche und Allergien",
         "guest_blocked": "Gesperrt",
         "reservation_externalId": "Reservierungsnummer aus dem alten System",
@@ -2548,7 +2554,29 @@
         "reservation_tags": "Reservierungs-Tags",
         "reservation_cancelledAt": "Storniert am",
         "reservation_noShow": "No-Show",
-        "reservation_createdAt": "Gebucht am"
+        "reservation_createdAt": "Gebucht am",
+        "guest_salutation": "Anrede",
+        "guest_companyName": "Firmenname",
+        "guest_status": "Gästebewertung (wird ein Gast-Tag)",
+        "guest_emailAlt": "Zweite E-Mail (nur ohne eigene E-Mail)",
+        "guest_phoneAlt": "Zweites Telefon (nur ohne eigenes Telefon)",
+        "guest_lastActivityAt": "Letzte Aktivität",
+        "guest_country": "Land",
+        "guest_birthday": "Geburtstag (Tag und Monat, kein Jahr)",
+        "guest_addressLine": "Adresse (Straße und Hausnummer, für Rechnungsdaten)",
+        "guest_postalCode": "Postleitzahl (für Rechnungsdaten)",
+        "guest_town": "Ort (für Rechnungsdaten)",
+        "guest_reviewEmailConsent": "Einwilligung zu Bewertungsanfragen per E-Mail",
+        "guest_reviewEmailConsentAt": "Datum der Einwilligung zu Bewertungsanfragen per E-Mail",
+        "guest_reviewSmsConsent": "Einwilligung zu Bewertungsanfragen per SMS",
+        "guest_reviewSmsConsentAt": "Datum der Einwilligung zu Bewertungsanfragen per SMS",
+        "guest_customerSince": "Kunde seit",
+        "guest_importedBookings": "Reservierungen in Zenchef (importiert)",
+        "guest_importedNoShow": "No-Show im alten System (importiert)",
+        "guest_allergens": "Allergien (die 14 EU-Allergene)",
+        "guest_allergyText": "Allergien (sonstige, wie geschrieben)",
+        "guest_noteField": "Zeile in der Gastnotiz",
+        "reservation_noteField": "Zeile in der Reservierungsnotiz"
       },
       "dry": {
         "title": "Probeimport",
@@ -2559,7 +2587,7 @@
           "skip": "Reservierung überspringen"
         },
         "dietary": "Allergie- und Ernährungsdaten",
-        "dietaryInclude": "Allergie- und Ernährungsdaten in die Gastnotizen importieren",
+        "dietaryInclude": "Allergie- und Ernährungsdaten importieren (Allergien in die Allergiedaten des Gastes, unbestätigt; Ernährungswünsche in die Gastnotizen)",
         "dietaryHint": "Dies sind besondere Kategorien personenbezogener Daten. Importieren Sie sie nur mit einer Rechtsgrundlage; Ihre Erlaubnis wird mit Ihrem Namen und der Uhrzeit protokolliert.",
         "basis": {
           "consent": "Die Gäste haben ausdrücklich eingewilligt",
@@ -2617,7 +2645,11 @@
           "occupancy_clash": "Tisch belegt",
           "table_not_found": "Tisch nicht gefunden",
           "service_time_conflict": "Außerhalb der Öffnungszeiten",
-          "dietary_skipped": "Ernährungsdaten übersprungen"
+          "dietary_skipped": "Ernährungsdaten übersprungen",
+          "consent_date_unreadable": "Einwilligungsdatum unlesbar",
+          "consent_other_contact": "Einwilligung ohne eigene Kontaktangabe",
+          "consent_not_recorded": "Einwilligung eines bestehenden Gastes",
+          "consent_opted_out": "Einwilligung nach einer Abmeldung"
         },
         "causeHelp": {
           "identity_conflict": "E-Mail und Telefon dieser Zeilen verweisen auf verschiedene bestehende Gäste oder auf einen Gast mit anderen Daten. Wählen Sie, welcher Gast es ist – Guestit wählt nie für Sie.",
@@ -2628,7 +2660,11 @@
           "occupancy_clash": "Der Tisch ist zu dieser Zeit belegt, gesperrt oder zu klein. Die Reservierung wird wie oben gewählt ohne Tisch importiert oder übersprungen.",
           "table_not_found": "Der Tisch oder Bereich existiert an diesem Standort nicht. Die Reservierung wird ohne Tisch importiert.",
           "service_time_conflict": "Die Uhrzeit liegt außerhalb jedes Services. Prüfen Sie sie vor dem Import.",
-          "dietary_skipped": "Diese Zeilen enthalten Allergie- oder Ernährungsdaten. Ohne Erlaubnis werden sie nicht importiert."
+          "dietary_skipped": "Diese Zeilen enthalten Allergie- oder Ernährungsdaten. Ohne Erlaubnis werden sie nicht importiert.",
+          "consent_date_unreadable": "Das Einwilligungsdatum in diesen Zeilen konnte nicht gelesen werden. Die Zeilen werden importiert; die Einwilligung eines neuen Gastes erhält den Zeitpunkt des Imports als Datum.",
+          "consent_other_contact": "Diese Zeilen geben eine Einwilligung, aber nicht die Kontaktangabe, die der Gast aus der Datei erhält: die E-Mail für den Newsletter oder Bewertungsanfragen, die Telefonnummer für Marketing- oder Bewertungs-SMS (eine andere Zeile desselben Gastes liefert sie, oder keine). Die Einwilligung wird nicht erfasst: Adresse oder Nummer können jemand anderem gehören. Bitten Sie den Gast selbst um seine Einwilligung.",
+          "consent_not_recorded": "Diese Zeilen geben eine Einwilligung für einen Gast, der schon bestand. Sie wird nicht erfasst: nur Gäste, die der Import neu anlegt, erhalten eine Einwilligung aus einer Datei, sodass eine frühere Abmeldung nie überschrieben wird. Bitten Sie den Gast selbst um seine Einwilligung.",
+          "consent_opted_out": "Diese Zeilen geben eine Einwilligung für eine E-Mail-Adresse oder Telefonnummer, die sich bei einem anderen Gastprofil abgemeldet hat, ohne ein Datum nach dieser Abmeldung (kein Datum, ein unlesbares, zukünftiges oder früheres Datum). Sie wird nicht erfasst: sie würde diese Abmeldung überschreiben. Bitten Sie den Gast selbst um seine Einwilligung."
         },
         "unmapped": "Unbekannte Werte",
         "unmappedHint": "Die Datei verwendet Werte, die Guestit nicht kennt. Wählen Sie, was jeder bedeutet, speichern Sie und starten Sie den Probeimport erneut.",
@@ -2643,7 +2679,13 @@
           "required_field": "fehlt",
           "invalid_value": "ungültig",
           "unmapped_value": "unbekannter Wert",
-          "nonexistent_time": "diese Uhrzeit existiert nicht (die Uhren werden vorgestellt)"
+          "nonexistent_time": "diese Uhrzeit existiert nicht (die Uhren werden vorgestellt)",
+          "shared_value": "eine andere Zeile oder ein bestehender Gast hat diesen Wert; weggelassen",
+          "ignored_value": "nicht lesbar; weggelassen",
+          "too_long": "zusammen zu lang für die Notiz; weggelassen",
+          "not_filled": "der Gast hat hier schon einen anderen Wert; nicht übernommen",
+          "computed_value": "vom bisherigen System berechnetes Tag (Besuchshäufigkeit); nicht übernommen",
+          "tag_limit": "mehr als 50 Tags; der Rest nicht übernommen"
         },
         "sameGuest": "Derselbe Gast wie in Zeile {row}: dort entschieden.",
         "whichGuest": "Welcher Gast ist das?",
@@ -2676,6 +2718,7 @@
           "IMPORT_BUSY": "Der Probeimport läuft noch.",
           "IMPORT_FAILED": "Diese Datei konnte nicht gelesen werden.",
           "IMPORT_NOT_MAPPED": "Speichern Sie zuerst die Zuordnung.",
+          "IMPORT_SOURCE_ERASED": "Ein Gast aus dieser Datei wurde anonymisiert, daher kann dieser Import nicht mehr ausgeführt werden. Laden Sie die Datei erneut hoch.",
           "IMPORT_MAPPING_INCOMPLETE": "Ordnen Sie zuerst die Pflichtfelder zu.",
           "FORBIDDEN": "Sie haben keine Berechtigung dafür.",
           "IMPORT_NO_DRY_RUN": "Führen Sie zuerst den Probeimport durch.",
@@ -2683,10 +2726,23 @@
           "IMPORT_UNKNOWN_GROUP": "Ein Gast in Ihren Entscheidungen ist nicht mehr im Probeimport enthalten.",
           "IMPORT_UNKNOWN_ROW": "Eine Zeile in Ihren Entscheidungen ist nicht mehr im Probeimport enthalten.",
           "IMPORT_VALUE_MAPPING": "Ein Wert passt nicht zum gewählten Feld.",
-          "IMPORT_FILE_MISSING": "Die hochgeladene Datei ist nicht mehr verfügbar. Laden Sie sie erneut hoch."
+          "IMPORT_FILE_MISSING": "Die hochgeladene Datei ist nicht mehr verfügbar. Laden Sie sie erneut hoch.",
+          "IMPORT_BATCH_COMMITTING": "Eine Datei dieses Uploads wird gerade importiert. Ändern Sie die Zuordnung, wenn das abgeschlossen ist."
         },
         "invalidRows": "{count, plural, one {# Zeile kann nicht importiert werden. Korrigieren Sie sie in der Quelldatei, sonst wird sie weggelassen.} other {# Zeilen können nicht importiert werden. Korrigieren Sie sie in der Quelldatei, sonst werden sie weggelassen.}}",
-        "automatic": "{percent} % der Spalten wurden so zugeordnet, wie Guestit vorgeschlagen hat."
+        "automatic": "{percent} % der Spalten wurden so zugeordnet, wie Guestit vorgeschlagen hat.",
+        "beyondRetention": "{count, plural, one {# neues Profil erhält eine letzte Aktivität vor der Aufbewahrungsfrist; der Aufbewahrungsjob zählt es sofort als fällig.} other {# neue Profile erhalten eine letzte Aktivität vor der Aufbewahrungsfrist; der Aufbewahrungsjob zählt sie sofort als fällig.}}",
+        "notice": {
+          "shared_value": "{field}: {count, plural, one {# Zeile wird ohne diesen Wert importiert} other {# Zeilen werden ohne diesen Wert importiert}}, weil eine andere Zeile oder ein bestehender Gast denselben hat.",
+          "ignored_value": "{field}: {count, plural, one {# Zeile wird ohne diesen Wert importiert} other {# Zeilen werden ohne diesen Wert importiert}}, weil der Wert nicht lesbar ist.",
+          "ignored_blocked": "{field}: {count, plural, one {# Wert ist nicht lesbar; dieser Gast wird als nicht gesperrt importiert} other {# Werte sind nicht lesbar; diese Gäste werden als nicht gesperrt importiert}}. Prüfen Sie sie vor dem Import.",
+          "ignored_consent": "{field}: {count, plural, one {# Wert ist nicht lesbar; für diesen Gast wird keine Einwilligung erfasst} other {# Werte sind nicht lesbar; für diese Gäste wird keine Einwilligung erfasst}}.",
+          "too_long": "{field}: {count, plural, one {# Zeile wird ohne diese Zeilen importiert} other {# Zeilen werden ohne diese Zeilen importiert}}, weil die Notiz sonst zu lang wird.",
+          "not_filled": "{field}: {count, plural, one {# Zeile hat einen Wert, der nicht beim Gast ankommt} other {# Zeilen haben einen Wert, der nicht beim Gast ankommt}}, weil der Gast schon einen anderen hat (nur leere Felder werden ergänzt).",
+          "computed_value": "{field}: {count, plural, one {# Zeile wird ohne ein berechnetes Tag importiert} other {# Zeilen werden ohne ein berechnetes Tag importiert}} (Besuchshäufigkeit des bisherigen Systems, etwa Vaste gast oder Verloren); die anderen Tags werden übernommen.",
+          "tag_limit": "{field}: {count, plural, one {# Zeile wird ohne einen Teil der Tags importiert} other {# Zeilen werden ohne einen Teil der Tags importiert}}, weil ein Gast höchstens 50 Tags hat; die ersten 50 werden übernommen."
+        },
+        "newGuestTags": "{count, plural, one {# Gast-Tag gibt es noch nicht; es kommt zu den Gästen} other {# Gast-Tags gibt es noch nicht; sie kommen zu den Gästen}}: {names}. Prüfen Sie, ob keine verirrten Labels dabei sind."
       },
       "commit": {
         "title": "Import",
@@ -2699,6 +2755,7 @@
         "running": "Import läuft: {done} von {total} Zeilen.",
         "interrupted": "Der Import wurde nach {done} von {total} Zeilen unterbrochen. Setzen Sie ihn fort: Bereits importierte Zeilen werden nicht erneut geschrieben.",
         "resume": "Fortsetzen",
+        "notResumable": "Dieser Import kann nicht fortgesetzt werden: Er wurde nach {done} von {total} Zeilen beendet, und eine Datei dieses Imports wurde nach dem Probeimport geändert. Machen Sie ihn rückgängig und beginnen Sie neu.",
         "done": "Import abgeschlossen ({when}).",
         "fig": {
           "guestsCreated": "Neue Gäste",
@@ -2746,6 +2803,8 @@
           "IMPORT_COMMITTED": "Dieser Import wurde bereits gestartet.",
           "IMPORT_BUSY": "Der Import läuft noch.",
           "IMPORT_NOT_INTERRUPTED": "Nur ein unterbrochener Import kann fortgesetzt werden.",
+          "IMPORT_DRY_RUN_STALE": "Eine Datei dieses Imports wurde nach dem Probeimport geändert. Führen Sie den Probeimport erneut durch.",
+          "IMPORT_SOURCE_ERASED": "Ein Gast aus dieser Datei wurde anonymisiert, daher kann dieser Import nicht mehr ausgeführt werden. Laden Sie die Datei erneut hoch.",
           "IMPORT_NOT_COMMITTED": "Nur eine importierte Datei kann rückgängig gemacht werden.",
           "IMPORT_ROLLED_BACK": "Dieser Import wurde bereits rückgängig gemacht.",
           "FORBIDDEN": "Dafür haben Sie keine Berechtigung."
@@ -2802,7 +2861,8 @@
         "zip_entry_skipped": "Übersprungene Dateien im ZIP: {count} (Ordner, versteckte oder nicht unterstützte Dateien).",
         "zip_nested_skipped": "Nicht geöffnete ZIP-Dateien im ZIP: {count}.",
         "document_pages_cut": "Nicht gelesene Seiten: {count}.",
-        "extraction_field_unsupported": "Nicht gelesene Datenarten (kein passendes Feld): {count}."
+        "extraction_field_unsupported": "Nicht gelesene Datenarten (kein passendes Feld): {count}.",
+        "bookings_location_ambiguous": "Reservierungszahlen nicht importiert: ein anderer Standort der Organisation hat denselben Namen, daher ist die Spalte nicht zuzuordnen ({count})."
       },
       "categories": {
         "guests": "Gäste",
@@ -2821,6 +2881,13 @@
       "usage": {
         "tokens": "KI: {tokens} Tokens",
         "cost": "KI: {tokens} Tokens, etwa ${cost}"
+      },
+      "rating": {
+        "excellent": "Excellent",
+        "very_good": "Very good",
+        "good": "Good",
+        "issue": "Issue",
+        "none": "Kein Tag"
       }
     },
     "translations": {
@@ -4706,6 +4773,8 @@
         "title": "Von Neuigkeiten und Angeboten abmelden",
         "body": "Sie möchten keine Neuigkeiten und Angebote mehr von {restaurant} erhalten? Bestätigen Sie es unten.",
         "address": "Es geht um {address}.",
+        "yourEmail": "Es geht um Ihre E-Mail-Adresse.",
+        "yourPhone": "Es geht um Ihre Telefonnummer.",
         "button": "Abmeldung bestätigen"
       },
       "sms": {
@@ -5932,7 +6001,40 @@
       "bxNotGiven": "noch nicht ausgegeben",
       "message": "Nachricht senden",
       "lastChanged": "Zuletzt geändert — {at}",
-      "conflict": "Jemand anderes hat diesen Gast inzwischen geändert; Sie sehen jetzt die neueste Version."
+      "conflict": "Jemand anderes hat diesen Gast inzwischen geändert; Sie sehen jetzt die neueste Version.",
+      "noSalutation": "Keine",
+      "country": "Land",
+      "noCountry": "Keins",
+      "birthday": "Geburtstag",
+      "birthDay": "Tag",
+      "birthMonth": "Monat",
+      "birthdayOn": "Geburtstag am {date}",
+      "customerSince": "Kunde seit {date}",
+      "importedBookings": "Reservierungen in {source} (importiert): {count}",
+      "importedNoShow": "No-Show in {source} (importiert)",
+      "oldSystem": "dem alten System",
+      "reviewEmailYes": "Bewertungsanfragen per E-Mail: erlaubt",
+      "reviewEmailNo": "Bewertungsanfragen per E-Mail: widerrufen",
+      "reviewSmsYes": "Bewertungsanfragen per SMS: erlaubt",
+      "reviewSmsNo": "Bewertungsanfragen per SMS: widerrufen",
+      "allergies": "Allergien",
+      "allergyUnconfirmed": "Importiert, nicht mit dem Gast bestätigt",
+      "allergen": {
+        "gluten": "Glutenhaltiges Getreide",
+        "crustaceans": "Krebstiere",
+        "eggs": "Eier",
+        "fish": "Fisch",
+        "peanuts": "Erdnüsse",
+        "soybeans": "Soja",
+        "milk": "Milch",
+        "nuts": "Schalenfrüchte",
+        "celery": "Sellerie",
+        "mustard": "Senf",
+        "sesame": "Sesamsamen",
+        "sulphites": "Sulfite",
+        "lupin": "Lupinen",
+        "molluscs": "Weichtiere"
+      }
     },
     "delete": {
       "title": "Gast löschen",

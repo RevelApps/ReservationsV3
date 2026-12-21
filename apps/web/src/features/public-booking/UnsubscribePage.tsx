@@ -92,9 +92,11 @@ export function UnsubscribePage() {
       <div className="pub-flow pub-unsubscribe" data-state="subscribed">
         <h1>{t(sms ? 'pub.unsubscribe.sms.confirmTitle' : 'pub.unsubscribe.confirm.title')}</h1>
         <p>{t(sms ? 'pub.unsubscribe.sms.confirmBody' : 'pub.unsubscribe.confirm.body', { restaurant })}</p>
-        {addressMasked && (
-          <p className="pub-hint">{t('pub.unsubscribe.confirm.address', { address: addressMasked })}</p>
-        )}
+        <p className="pub-hint">
+          {addressMasked
+            ? t('pub.unsubscribe.confirm.address', { address: addressMasked })
+            : t(sms ? 'pub.unsubscribe.confirm.yourPhone' : 'pub.unsubscribe.confirm.yourEmail')}
+        </p>
         <button type="button" className="pub-cta" disabled={unsubscribe.isPending} onClick={() => unsubscribe.mutate()}>
           {unsubscribe.isPending ? t('pub.unsubscribe.working') : t('pub.unsubscribe.confirm.button')}
         </button>

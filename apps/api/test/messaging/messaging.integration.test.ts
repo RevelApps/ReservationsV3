@@ -398,6 +398,41 @@ describe('opting out by SMS (acceptance 3; DR-100 b)', () => {
     await sentSms(second.id);
   });
 
+  // DR-194 (j), the lead 2026-12-21: a STOP binds the number it came from. A profile's earlier no for another
+  // number does not stand in for it.
+  it('a STOP from a new number of a profile that said no for its old one is recorded for the new number', async () => {
+    const [old, now] = [phone(), phone()];
+    const org = r.scope.organisationId;
+    const { rows: p } = await owner.query<{ id: string }>(
+      `INSERT INTO guest (organisation_id, name, phone) VALUES ($1, 'Piet Nieuw', $2) RETURNING id`,
+      [org, old],
+    );
+    await owner.query(
+      `INSERT INTO consent_event (organisation_id, guest_id, kind, granted, source, occurred_at, phone_key)
+       VALUES ($1, $2, 'sms', false, 'guest', $3, consent_phone_key($4))`,
+      [org, p[0]!.id, new Date(clock.now().getTime() - 86_400_000), old],
+    );
+    await owner.query(`UPDATE guest SET phone = $2 WHERE id = $1`, [p[0]!.id, now]);
+    // Another profile with the new number said yes to marketing SMS.
+    const { rows: q } = await owner.query<{ id: string }>(
+      `INSERT INTO guest (organisation_id, name, phone) VALUES ($1, 'Quinten', $2) RETURNING id`,
+      [org, now],
+    );
+    await owner.query(
+      `INSERT INTO consent_event (organisation_id, guest_id, kind, granted, source, occurred_at, phone_key)
+       VALUES ($1, $2, 'marketing_sms', true, 'staff', $3, consent_phone_key($4))`,
+      [org, q[0]!.id, new Date(clock.now().getTime() - 86_400_000), now],
+    );
+    expect((await post(reply(clock, now, 'STOP'))).outcome).toBe('applied');
+    const { rows } = await owner.query<{ guest_id: string }>(
+      `SELECT guest_id FROM consent_event
+        WHERE organisation_id = $1 AND kind = 'sms' AND NOT granted AND phone_key = consent_phone_key($2)
+        ORDER BY guest_id`,
+      [org, now],
+    );
+    expect(rows.map((row) => row.guest_id).sort()).toEqual([p[0]!.id, q[0]!.id].sort());
+  });
+
   // FEAT-026, DR-176 (product owner decision 2026-12-12): the SMS opt-out LINK of a marketing SMS withdraws
   // marketing SMS only (kind marketing_sms); booking confirmations and reminders keep arriving.
   it('a marketing-SMS withdrawal (the opt-out link) leaves booking SMS untouched', async () => {
@@ -410,8 +445,8 @@ describe('opting out by SMS (acceptance 3; DR-100 b)', () => {
       [first.id],
     );
     await owner.query(
-      `INSERT INTO consent_event (organisation_id, guest_id, kind, granted, source, occurred_at)
-       VALUES ($1, $2, 'marketing_sms', false, 'unsubscribe', $3)`,
+      `INSERT INTO consent_event (organisation_id, guest_id, kind, granted, source, occurred_at, email_key, phone_key)
+       VALUES ($1, $2, 'marketing_sms', false, 'unsubscribe', $3, (SELECT consent_email_key(email_key) FROM guest WHERE id = $2), (SELECT consent_phone_key(phone) FROM guest WHERE id = $2))`,
       [rows[0]!.organisation_id, rows[0]!.guest_id, clock.now()],
     );
     clock.advance(1000);

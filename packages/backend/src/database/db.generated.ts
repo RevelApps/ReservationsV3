@@ -204,15 +204,27 @@ export interface CombinationTable {
 
 export interface ConsentEvent {
   created_at: Generated<Timestamp>;
+  /**
+   * DR-194 (j): the key (consent_email_key, sha256) of the address the decision was given for; the organisation-wide opt-out checks read it. Events before 20270108100000: the profile's address then. Cleared on a yes when the guest is anonymised.
+   */
+  email_key: string | null;
   granted: boolean;
   guest_id: string;
   id: Generated<string>;
   /**
-   * marketing = marketing e-mail; sms = every SMS (STOP reply, staff); marketing_sms = marketing SMS only (the SMS opt-out link, DR-176).
+   * DR-187: the import job that wrote this event (source import or import_rollback); null for every other event.
+   */
+  import_job_id: string | null;
+  /**
+   * marketing = marketing e-mail; sms = every SMS (STOP reply, staff); marketing_sms = marketing SMS only (the SMS opt-out link, DR-176); review_email, review_sms = review requests (DR-194).
    */
   kind: string;
   occurred_at: Timestamp;
   organisation_id: string;
+  /**
+   * DR-194 (j): the key (consent_phone_key, sha256) of the number the decision was given for; the organisation-wide opt-out checks read it. Events before 20270108100000: the profile's number then. Cleared on a yes when the guest is anonymised.
+   */
+  phone_key: string | null;
   recorded_by: string | null;
   source: string;
 }
@@ -570,12 +582,28 @@ export interface Guest {
    * Block B25 (DR-103 d): archived by an import rollback — hidden from search, lists and matching; readable from its own reservations.
    */
   archived_at: Timestamp | null;
+  /**
+   * Birthday day of the month, with birth_month; 29 February allowed (DR-189).
+   */
+  birth_day: number | null;
+  /**
+   * Birthday month 1-12, with birth_day; never a year (DR-189).
+   */
+  birth_month: number | null;
   blocked: Generated<boolean>;
   /**
    * FEAT-023: the company of a business guest (salutation company).
    */
   company_name: string | null;
+  /**
+   * ISO 3166-1 alpha-2 (DR-189).
+   */
+  country: string | null;
   created_at: Generated<Timestamp>;
+  /**
+   * Customer since, from an imported guest export (DR-194); null: not known.
+   */
+  customer_since: Timestamp | null;
   email: string | null;
   /**
    * Normalised email (trimmed, lower case): the matching key; unique among live profiles (DR-26).
@@ -622,9 +650,33 @@ export interface Guest {
   version: Generated<number>;
 }
 
+export interface GuestAllergy {
+  allergens: Generated<string[]>;
+  confirmed_at: Timestamp | null;
+  confirmed_by: string | null;
+  created_at: Generated<Timestamp>;
+  guest_id: string;
+  import_job_id: string | null;
+  organisation_id: string;
+  source: string;
+  text: string | null;
+  updated_at: Generated<Timestamp>;
+  version: Generated<number>;
+}
+
 export interface GuestLocationData {
   created_at: Generated<Timestamp>;
   guest_id: string;
+  /**
+   * The source system's own booking count at this location, as given (DR-194); never part of visits.
+   */
+  imported_bookings: number | null;
+  imported_job_id: string | null;
+  /**
+   * The source system's flag that the guest ever did not turn up (DR-194); never part of no_shows.
+   */
+  imported_no_show: boolean | null;
+  imported_source: string | null;
   location_id: string;
   no_shows: Generated<number>;
   notes: string | null;
@@ -758,6 +810,10 @@ export interface ImportJob {
   dry_run: Generated<number>;
   dry_run_at: Timestamp | null;
   duplicate_confirmed_by: string | null;
+  /**
+   * DR-194: when anonymising a guest erased rows of this job; the job then reads its source never again.
+   */
+  erased_at: Timestamp | null;
   extraction_consent_at: Timestamp | null;
   extraction_consent_by: string | null;
   extraction_json: Json | null;
@@ -1247,6 +1303,10 @@ export interface MarketingSettings {
 }
 
 export interface MarketingUnsubscribeToken {
+  /**
+   * DR-194 (j): the key (consent_email_key or consent_phone_key) of the address or number the message went to; NULL for a token minted before 20270108100000.
+   */
+  contact_key: string | null;
   created_at: Generated<Timestamp>;
   location_id: string;
   organisation_id: string;
@@ -2342,6 +2402,7 @@ export interface DB {
   gift_card_shop: GiftCardShop;
   google_integration: GoogleIntegration;
   guest: Guest;
+  guest_allergy: GuestAllergy;
   guest_location_data: GuestLocationData;
   guest_merge: GuestMerge;
   guest_message: GuestMessage;

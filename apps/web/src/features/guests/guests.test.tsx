@@ -218,6 +218,155 @@ describe('Guests', () => {
     await waitFor(() => expect(router.state.location.search).not.toContain('g='));
   });
 
+  it('shows and edits the salutation, the name parts and the company (DR-189)', async () => {
+    const guest = {
+      ...created,
+      id: summary('01', '').id,
+      name: 'Tessa de Vries',
+      salutation: 'mrs',
+      firstName: 'Tessa',
+      lastName: 'de Vries',
+      companyName: 'Vries Events',
+      version: 3,
+    };
+    const id = guest.id;
+    const api = setup({
+      [`GET /orgs/${ORG}/guests/${id}`]: () => ok(guest),
+      [`PUT /orgs/${ORG}/guests/${id}`]: (body) => ok({ ...guest, ...(body as object), version: 4 }),
+      [`GET /orgs/${ORG}/locations/${LOC_A}/reservations/guest/${id}`]: () => ok({ items: [] }),
+    });
+    renderApp(`/l/${LOC_A}/guests?g=${id}`);
+    // The profile shows the salutation before the name and the company below it.
+    const region = await screen.findByRole('region', { name: 'Mevr. Tessa de Vries' });
+    expect(within(region).getByTestId('guest-company')).toHaveTextContent('Vries Events');
+    const salutation = within(region).getByLabelText('Aanhef') as HTMLSelectElement;
+    expect(salutation.value).toBe('mrs');
+    expect(Array.from(salutation.options).map((o) => o.text)).toEqual(['Geen', 'Dhr.', 'Mevr.', 'Fam.', 'Bedrijf']);
+    expect(within(region).getByLabelText('Voornaam')).toHaveValue('Tessa');
+    expect(within(region).getByLabelText('Achternaam')).toHaveValue('de Vries');
+
+    // A choice is saved at once, with every part.
+    fireEvent.change(salutation, { target: { value: 'company' } });
+    await waitFor(() => expect(api.count(`PUT /orgs/${ORG}/guests/${id}`)).toBe(1));
+    expect(api.calls.find((c) => c.key.startsWith('PUT'))!.body).toMatchObject({
+      name: 'Tessa de Vries',
+      salutation: 'company',
+      firstName: 'Tessa',
+      lastName: 'de Vries',
+      companyName: 'Vries Events',
+      version: 3,
+    });
+    // Typed text is saved when the field is left; an emptied part is sent as null.
+    const company = within(region).getByLabelText('Bedrijfsnaam');
+    fireEvent.change(company, { target: { value: '' } });
+    fireEvent.blur(company);
+    await waitFor(() => expect(api.count(`PUT /orgs/${ORG}/guests/${id}`)).toBe(2));
+    expect(api.calls.filter((c) => c.key.startsWith('PUT'))[1]!.body).toMatchObject({
+      salutation: 'company',
+      companyName: null,
+      version: 4,
+    });
+  });
+
+  it('shows what a Zenchef import brought, read-only: customer since, its own history, review consent, allergies (DR-194)', async () => {
+    const guest = {
+      ...created,
+      id: summary('03', '').id,
+      name: 'Testgast Import',
+      customerSince: '2024-03-02T08:08:07.000Z',
+      locations: [
+        {
+          locationId: LOC_A,
+          notes: null,
+          tags: [],
+          visits: 0,
+          noShows: 0,
+          importedBookings: 12,
+          importedNoShow: true,
+          importedSource: 'Zenchef',
+        },
+      ],
+      reviewConsent: [
+        { kind: 'review_email', granted: false, since: '2025-05-06T05:08:00.000Z' },
+        { kind: 'review_sms', granted: false, since: null },
+      ],
+      allergies: [{ allergens: ['peanuts', 'milk'], text: 'Ernstig', source: 'import', confirmedAt: null }],
+      version: 2,
+    };
+    const id = guest.id;
+    setup({
+      [`GET /orgs/${ORG}/guests/${id}`]: () => ok(guest),
+      [`GET /orgs/${ORG}/locations/${LOC_A}/reservations/guest/${id}`]: () => ok({ items: [] }),
+    });
+    renderApp(`/l/${LOC_A}/guests?g=${id}`);
+    const region = await screen.findByRole('region', { name: 'Testgast Import' });
+    expect(within(region).getByTestId('guest-customer-since')).toHaveTextContent('Klant sinds');
+    expect(within(region).getByTestId('guest-customer-since')).toHaveTextContent('2024');
+    // The source's own number, as imported, never our visits.
+    expect(within(region).getByTestId('guest-imported-history')).toHaveTextContent(
+      'Reserveringen in Zenchef (geïmporteerd): 12 · No-show in Zenchef (geïmporteerd)',
+    );
+    expect(within(region).getByText('Nog geen bezoeken')).toBeInTheDocument();
+    expect(within(region).getByTestId('guest-review-consent-review_email')).toHaveTextContent(
+      'Reviewverzoeken per e-mail: ingetrokken',
+    );
+    // No event: not recorded, so nothing is shown.
+    expect(within(region).queryByTestId('guest-review-consent-review_sms')).toBeNull();
+    expect(within(region).getByTestId('guest-allergies')).toHaveTextContent(
+      'Pinda’s, Melk, Ernstig (Geïmporteerd, niet bevestigd met de gast)',
+    );
+  });
+
+  it('shows and edits the country and the birthday, day and month only (DR-189 part 2)', async () => {
+    const guest = {
+      ...created,
+      id: summary('02', '').id,
+      name: 'Bart Peeters',
+      country: 'BE',
+      birthday: { month: 7, day: 14 },
+      version: 5,
+    };
+    const id = guest.id;
+    const api = setup({
+      [`GET /orgs/${ORG}/guests/${id}`]: () => ok(guest),
+      [`PUT /orgs/${ORG}/guests/${id}`]: (body) => ok({ ...guest, ...(body as object), version: 6 }),
+      [`GET /orgs/${ORG}/locations/${LOC_A}/reservations/guest/${id}`]: () => ok({ items: [] }),
+    });
+    renderApp(`/l/${LOC_A}/guests?g=${id}`);
+    const region = await screen.findByRole('region', { name: 'Bart Peeters' });
+    expect(within(region).getByTestId('guest-birthday')).toHaveTextContent('Jarig op 14 juli');
+    const country = within(region).getByLabelText('Land') as HTMLSelectElement;
+    expect(country.value).toBe('BE');
+    expect(country.selectedOptions[0]!.text).toBe('België');
+    const day = within(region).getByLabelText('Dag') as HTMLSelectElement;
+    const month = within(region).getByLabelText('Maand') as HTMLSelectElement;
+    expect([day.value, month.value]).toEqual(['14', '7']);
+    // No year anywhere.
+    expect(within(region).queryByLabelText(/^jaar$/i)).toBeNull();
+
+    // February offers 29 days; a day the new month lacks is cleared and nothing is saved until a day is chosen.
+    fireEvent.change(day, { target: { value: '31' } });
+    await waitFor(() => expect(api.count(`PUT /orgs/${ORG}/guests/${id}`)).toBe(1));
+    expect(api.calls.find((c) => c.key.startsWith('PUT'))!.body).toMatchObject({
+      country: 'BE',
+      birthday: { month: 7, day: 31 },
+      version: 5,
+    });
+    fireEvent.change(month, { target: { value: '2' } });
+    expect(Array.from(day.options).at(-1)!.value).toBe('29');
+    expect(day.value).toBe('');
+    expect(api.count(`PUT /orgs/${ORG}/guests/${id}`)).toBe(1);
+    fireEvent.change(day, { target: { value: '29' } });
+    await waitFor(() => expect(api.count(`PUT /orgs/${ORG}/guests/${id}`)).toBe(2));
+    expect(api.calls.filter((c) => c.key.startsWith('PUT'))[1]!.body).toMatchObject({
+      birthday: { month: 2, day: 29 },
+      version: 6,
+    });
+    fireEvent.change(country, { target: { value: '' } });
+    await waitFor(() => expect(api.count(`PUT /orgs/${ORG}/guests/${id}`)).toBe(3));
+    expect(api.calls.filter((c) => c.key.startsWith('PUT'))[2]!.body).toMatchObject({ country: null });
+  });
+
   it('without guest.merge there is no Delete in the profile', async () => {
     const id = created.id;
     setup({

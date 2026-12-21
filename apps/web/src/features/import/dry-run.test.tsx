@@ -347,6 +347,137 @@ describe('the dry run (block B24; AIMIG-005..009)', () => {
     expect(await screen.findByText(/Start de proefimport opnieuw/)).toBeVisible();
   });
 
+  it('says plainly when a block or a consent was not read: imported as not blocked, no consent', async () => {
+    setup(
+      validated({
+        notices: [
+          { field: 'guest.blocked', code: 'ignored_value', count: 2 },
+          { field: 'guest.marketingConsent', code: 'ignored_value', count: 1 },
+          { field: 'guest.status', code: 'ignored_value', count: 3 },
+        ],
+      }),
+    );
+    const dry = await openJob();
+    await within(dry).findByTestId('import-preview');
+    const texts = within(dry)
+      .getAllByTestId('import-notice-ignored_value')
+      .map((el) => el.textContent);
+    expect(texts).toEqual([
+      'Geblokkeerd: 2 waarden zijn niet te lezen; die gasten worden geïmporteerd als niet geblokkeerd. Controleer ze voor de import.',
+      'Toestemming nieuwsbrief: 1 waarde is niet te lezen; voor die gast wordt geen toestemming vastgelegd.',
+      expect.stringContaining('3 rijen worden zonder deze waarde geïmporteerd'),
+    ]);
+  });
+
+  it('maps an unknown salutation and guest status (DR-189); counts new profiles past retention; shows notices', async () => {
+    const base = job();
+    const extra = [
+      ['Civility', 'guest.salutation'],
+      ['Guest Status', 'guest.status'],
+    ] as const;
+    const zenchef: ImportJob = {
+      ...base,
+      status: 'validated',
+      version: 5,
+      schema: {
+        ...base.schema!,
+        columns: [
+          ...base.schema!.columns,
+          ...extra.map(([name]) => ({
+            name,
+            inferredType: 'text' as const,
+            samples: [],
+            nullRatio: 0,
+            uniqueRatio: 0.1,
+          })),
+        ],
+      },
+      mapping: {
+        ...base.mapping!,
+        entries: [
+          ...base.mapping!.entries,
+          ...extra.map(([sourceColumn, targetField]) => ({ ...base.mapping!.entries[0]!, sourceColumn, targetField })),
+        ],
+      },
+      preview: preview({
+        guests: {
+          new: 6,
+          existing: 1,
+          updated: 0,
+          merged: 0,
+          contactOnly: 1,
+          possibleDuplicates: 2,
+          beyondRetention: 2,
+        },
+        unmappedValues: [
+          { field: 'guest.salutation', value: 'Dr', count: 2 },
+          { field: 'guest.status', value: 'VIP', count: 3 },
+        ],
+        notices: [
+          { field: 'guest.emailAlt', code: 'shared_value', count: 3 },
+          { field: 'guest.birthday', code: 'ignored_value', count: 2 },
+          { field: 'guest.country', code: 'ignored_value', count: 1 },
+          { field: 'guest.noteField', code: 'too_long', count: 1 },
+          { field: 'guest.notes', code: 'not_filled', count: 4 },
+        ],
+        newGuestTags: ['No-show', 'VIP 1'],
+      }),
+    };
+    const api = setup(zenchef, { [`POST ${BASE}/imports/${JOB}/map`]: () => ok(job({ version: 6 })) });
+    const dry = await openJob();
+    expect(await within(dry).findByTestId('import-beyond-retention')).toHaveTextContent(
+      '2 nieuwe profielen krijgen een laatste activiteit van vóór de bewaartermijn',
+    );
+    expect(within(dry).getByTestId('import-notice-shared_value')).toHaveTextContent(
+      'Tweede e-mail (alleen zonder eigen e-mail): 3 rijen worden zonder deze waarde geïmporteerd',
+    );
+    // Every value left out is counted per field before the commit (DR-189).
+    expect(
+      within(dry)
+        .getAllByTestId('import-notice-ignored_value')
+        .map((n) => n.textContent),
+    ).toEqual([
+      'Verjaardag (dag en maand, geen jaar): 2 rijen worden zonder deze waarde geïmporteerd, omdat de waarde niet te lezen is.',
+      'Land: 1 rij wordt zonder deze waarde geïmporteerd, omdat de waarde niet te lezen is.',
+    ]);
+    expect(within(dry).getByTestId('import-notice-too_long')).toHaveTextContent(
+      'Regel in gastnotitie: 1 rij wordt zonder deze regels geïmporteerd, omdat de notitie dan te lang wordt.',
+    );
+    expect(within(dry).getByTestId('import-notice-not_filled')).toHaveTextContent(
+      '4 rijen hebben een waarde die niet bij de gast komt, omdat de gast al een andere heeft',
+    );
+    expect(within(dry).getByTestId('import-new-tags')).toHaveTextContent(
+      '2 gasttags bestaan nog niet en komen bij de gasten: No-show, VIP 1.',
+    );
+    const values = within(dry).getByTestId('import-values');
+    const dr = within(values).getByRole('combobox', { name: 'Betekenis van “Dr”' }) as HTMLSelectElement;
+    expect(Array.from(dr.options).map((o) => o.value)).toEqual(['', 'mr', 'mrs', 'family', 'company', 'none']);
+    expect(within(dr).getByRole('option', { name: 'Mevr.' })).toBeInTheDocument();
+    expect(within(dr).getByRole('option', { name: 'Geen' })).toBeInTheDocument();
+    const vip = within(values).getByRole('combobox', { name: 'Betekenis van “VIP”' }) as HTMLSelectElement;
+    expect(Array.from(vip.options).map((o) => o.value)).toEqual([
+      '',
+      'excellent',
+      'very_good',
+      'good',
+      'issue',
+      'none',
+    ]);
+    expect(within(vip).getByRole('option', { name: 'Geen tag' })).toBeInTheDocument();
+    fireEvent.change(dr, { target: { value: 'none' } });
+    fireEvent.change(vip, { target: { value: 'excellent' } });
+    fireEvent.click(within(values).getByRole('button', { name: 'Waarden opslaan' }));
+    await waitFor(() => expect(api.count(`POST ${BASE}/imports/${JOB}/map`)).toBe(1));
+    const body = api.calls.find((c) => c.key === `POST ${BASE}/imports/${JOB}/map`)!.body as {
+      valueMappings: unknown[];
+    };
+    expect(body.valueMappings).toEqual([
+      { sourceColumn: 'Status', sourceValue: 'Bevestigd', targetValue: 'confirmed' },
+      { sourceColumn: 'Civility', sourceValue: 'Dr', targetValue: 'none' },
+      { sourceColumn: 'Guest Status', sourceValue: 'VIP', targetValue: 'excellent' },
+    ]);
+  });
+
   it('lists exceptions with their cause; a guest group is decided once; a merge needs guest.merge', async () => {
     setup(validated());
     const dry = await openJob();

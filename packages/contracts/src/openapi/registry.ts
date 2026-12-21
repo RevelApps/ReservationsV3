@@ -4651,7 +4651,7 @@ function registerImports(registry: OpenAPIRegistry): void {
       409: err('STALE_VERSION, IMPORT_NOT_ANALYZED, IMPORT_FILE_MISSING'),
       422: err(
         'VALIDATION_FAILED (a field outside the allowlist), IMPORT_UNKNOWN_COLUMN, IMPORT_DUPLICATE_COLUMN, ' +
-          'IMPORT_DUPLICATE_TARGET, IMPORT_VALUE_MAPPING',
+          'IMPORT_DUPLICATE_TARGET, IMPORT_VALUE_MAPPING, IMPORT_OTHER_LOCATION_COLUMN (DR-194: a bookings column of another location)',
       ),
       503: err('Object storage is not configured (IMPORT_UNAVAILABLE)'),
     } as never,

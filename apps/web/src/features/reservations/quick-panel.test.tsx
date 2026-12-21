@@ -168,9 +168,11 @@ describe('the quick panel (FEAT-023)', () => {
     renderApp(page('&r=new'));
     const dlg = await panel();
     fireEvent.change(within(dlg).getByLabelText('Achternaam, verplicht'), { target: { value: 'Ba' } });
-    const option = await within(dlg).findByRole('option', { name: /Bakker/ });
+    // guest suggestions are debounced (200 ms) and fetched, then the chosen guest is fetched; under CI load this
+    // takes more than the 1 s default
+    const option = await within(dlg).findByRole('option', { name: /Bakker/ }, { timeout: 5000 });
     fireEvent.click(option);
-    expect(await within(dlg).findByText('Bestaande gast')).toBeInTheDocument();
+    expect(await within(dlg).findByText('Bestaande gast', {}, { timeout: 5000 })).toBeInTheDocument();
     expect(within(dlg).getByText(/3 bezoeken/)).toBeInTheDocument();
     // Shown in the country's own format behind the country picker (NL, +31).
     expect(within(dlg).getByLabelText('Telefoon, verplicht')).toHaveValue('06 12345678');
@@ -213,8 +215,10 @@ describe('the quick panel (FEAT-023)', () => {
     renderApp(page('&r=new'));
     const dlg = await panel();
     fireEvent.change(within(dlg).getByLabelText('Voornaam'), { target: { value: 'Luc' } });
-    fireEvent.click(await within(dlg).findByRole('option', { name: /Lucas Jansen/ }));
-    expect(await within(dlg).findByText('Bestaande gast')).toBeInTheDocument();
+    // guest suggestions are debounced (200 ms) and fetched, then the chosen guest is fetched; under CI load this
+    // takes more than the 1 s default
+    fireEvent.click(await within(dlg).findByRole('option', { name: /Lucas Jansen/ }, { timeout: 5000 }));
+    expect(await within(dlg).findByText('Bestaande gast', {}, { timeout: 5000 })).toBeInTheDocument();
     expect(within(dlg).getByLabelText('Voornaam')).toHaveValue('Lucas');
     expect(within(dlg).getByLabelText('Achternaam, verplicht')).toHaveValue('Jansen');
     expect(within(dlg).getByLabelText('Telefoon, verplicht')).toHaveValue('06 12341023');

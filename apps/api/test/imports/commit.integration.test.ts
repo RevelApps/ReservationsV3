@@ -131,6 +131,7 @@ async function countOf(table: string, where = 'true', params: unknown[] = []) {
 }
 
 describe('the commit (block B25)', () => {
+  // DB-heavy integration test; under CI load up to ~16 s
   it('needs a dry run with every decision taken (409 IMPORT_NOT_READY); a stale version is refused', async () => {
     counter += 1;
     const r = await restaurant(app, `commit-${counter}`);
@@ -147,8 +148,9 @@ describe('the commit (block B25)', () => {
     res = await sendCommit(r, { ...pending, version: pending.version - 1 });
     expect(res.status).toBe(409);
     expect(err(res).code).toBe('STALE_VERSION');
-  });
+  }, 30_000);
 
+  // DB-heavy integration test; under CI load up to ~16 s
   it('writes exactly the plans through the domain services, sends nothing, reconciles and audits', async () => {
     const { r, guests, job } = await prepared();
     expect(job.preview).toMatchObject({ ready: true, pending: 0, reservations: { importable: 12 } });
@@ -239,8 +241,9 @@ describe('the commit (block B25)', () => {
     expect(err(res).code).toBe('IMPORT_COMMITTED');
     const remap = await sendDryRun(r, done);
     expect(err(remap).code).toBe('IMPORT_COMMITTED');
-  });
+  }, 30_000);
 
+  // DB-heavy integration test; under CI load up to ~16 s
   it('fills only empty fields of a matched profile and adds the dietary line, with the permission', async () => {
     const { r, guests, job } = await prepared({ dietary: true });
     const done = await committed(r, job);
@@ -263,8 +266,9 @@ describe('the commit (block B25)', () => {
         version_after: rows[0].version,
       },
     ]);
-  });
+  }, 30_000);
 
+  // DB-heavy integration test; under CI load up to ~16 s
   it('acceptance 1: an interrupted commit resumes with the rows not done — no duplicates', async () => {
     const { r, job } = await prepared();
     await requestCommit(r, job);
@@ -298,8 +302,9 @@ describe('the commit (block B25)', () => {
     // Only an interrupted commit can be resumed.
     const again = await sendResume(r, state);
     expect(err(again).code).toBe('IMPORT_NOT_INTERRUPTED');
-  });
+  }, 30_000);
 
+  // DB-heavy integration test; under CI load up to ~16 s
   it('a table taken since the dry run follows the dry run choice: skip', async () => {
     const { r, job } = await prepared({ occupancy: 'skip' });
     // Someone booked K1 for R-1's time after the dry run.
@@ -316,10 +321,11 @@ describe('the commit (block B25)', () => {
       expected: done.reconciliation!.items.find((i) => i.item === 'reservations_created')!.actual + 1,
     });
     expect(done.reconciliation!.differences).toBe(1);
-  });
+  }, 30_000);
 });
 
 describe('the rollback (block B25; ADR 0006)', () => {
+  // DB-heavy integration test; under CI load up to ~16 s
   it('rolled-back reservations count in no report and no prediction; imported history does', async () => {
     const { r, job } = await prepared();
     const summary = async () => {
@@ -336,8 +342,9 @@ describe('the rollback (block B25; ADR 0006)', () => {
     const after = await summary();
     expect(after.booked).toBe(0);
     expect(after.cancellations.count).toBe(0);
-  });
+  }, 30_000);
 
+  // DB-heavy integration test; under CI load up to ~16 s
   it('acceptance 2: reverts exactly its own changes; what a person changed is skipped and reported', async () => {
     const { r, guests, job } = await prepared({ dietary: true });
     const done = await committed(r, job);
@@ -421,18 +428,20 @@ describe('the rollback (block B25; ADR 0006)', () => {
     expect(audit[0]).toMatchObject({ reason: 'Wrong export file', after_json: { status: 'rolled_back', skipped: 2 } });
     // A rolled-back import cannot be rolled back again.
     expect(err(await sendRollback(r, state)).code).toBe('IMPORT_ROLLED_BACK');
-  });
+  }, 30_000);
 
+  // DB-heavy integration test; under CI load up to ~16 s
   it('only a committed import can be rolled back, with a reason', async () => {
     const { r, job } = await prepared();
     let res = await sendRollback(r, job);
     expect(err(res).code).toBe('IMPORT_NOT_COMMITTED');
     res = await sendRollback(r, job, '');
     expect(res.status).toBe(422);
-  });
+  }, 30_000);
 });
 
 describe('the same file again (block B25, acceptance 3)', () => {
+  // DB-heavy integration test; under CI load up to ~16 s
   it('is 409 DUPLICATE_IMPORT unless confirmed; reservation numbers already imported are skipped', async () => {
     const { r, guests, job } = await prepared();
     await committed(r, job);
@@ -450,8 +459,9 @@ describe('the same file again (block B25, acceptance 3)', () => {
       [second.id],
     );
     expect(audit[0].after_json).toMatchObject({ duplicateOf: job.id });
-  });
+  }, 30_000);
 
+  // DB-heavy integration test; under CI load up to ~16 s
   it('a rolled-back import does not count', async () => {
     const { r, guests, job } = await prepared();
     const done = await committed(r, job);
@@ -462,10 +472,11 @@ describe('the same file again (block B25, acceptance 3)', () => {
     expect(res.status, JSON.stringify(res.body)).toBe(202);
     expect(await commits.runCommit(r.scope, second.id)).toBe('committed');
     expect((await getJob(r, second.id)).commit!.reservations.created).toBe(12);
-  });
+  }, 30_000);
 });
 
 describe('the report (block B25; IMPORT-PIPELINE § Import report)', () => {
+  // DB-heavy integration test; under CI load up to ~16 s
   it('JSON with the figures and the rows that did not go through; CSV with every row, codes only', async () => {
     const { r, job } = await prepared();
     await committed(r, job);
@@ -493,7 +504,7 @@ describe('the report (block B25; IMPORT-PIPELINE § Import report)', () => {
     expect(lines).toHaveLength(17);
     // No personal data in the report: no name, email or phone of the file.
     expect(text).not.toMatch(/Anna|example\.test|\+316/);
-  });
+  }, 30_000);
 });
 
 describe('the api runs the jobs itself (DR-103 a)', () => {

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { Locale } from '../common/locale.ts';
+import { Salutation } from '../common/salutation.ts';
 import { InvoiceDetails, InvoiceDetailsInput } from './invoice-details.ts';
 import { ReservationTypeFilter } from './reservation-types.ts';
 import { ExperienceDecision, ReservationExperience } from '../experiences/experiences.ts';
@@ -57,9 +58,8 @@ export const CreateSeatChoice = z.discriminatedUnion('type', [
 ]);
 export type CreateSeatChoice = z.infer<typeof CreateSeatChoice>;
 
-/** FEAT-023 (DR-160 b): Mr, Mrs, Fam., Company — display only. */
-export const Salutation = z.enum(['mr', 'mrs', 'family', 'company']);
-export type Salutation = z.infer<typeof Salutation>;
+/** FEAT-023 (DR-160 b): Mr, Mrs, Fam., Company — display only (kept in `common/` since DR-189). */
+export { Salutation };
 
 /** The contact as the booker gives it; matched to a guest profile on email or phone, never on the name. */
 export const GuestContact = z.strictObject({

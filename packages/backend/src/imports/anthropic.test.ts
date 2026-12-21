@@ -5,6 +5,7 @@ import { type AiUsage, documentsAllowedFromEnv, importAiFromEnv, importAiProvide
 import { anthropicConfigFromEnv, anthropicImportAi, dataJson, dataText, estimateCostMicros } from './anthropic.ts';
 import { AiRefusedError } from './errors.ts';
 import { validateProposal } from './mapping.ts';
+import { HELD_VALUE } from './normalise.ts';
 
 // FEAT-027 part 2 (ADR 0021; DR-178 a): the Claude provider against a mocked SDK client — no network.
 
@@ -13,7 +14,12 @@ const KEY = { ANTHROPIC_API_KEY: 'test-key-not-real' };
 const request: AiMappingRequest = {
   instructions: AI_INSTRUCTIONS,
   targetFields: ['guest.name', 'reservation.date', 'reservation.status'],
-  valueTargets: { 'reservation.status': ['confirmed', 'request', 'cancelled', 'no_show'], 'guest.language': ['nl'] },
+  valueTargets: {
+    'reservation.status': ['confirmed', 'request', 'cancelled', 'no_show'],
+    'guest.language': ['nl'],
+    'guest.salutation': ['mr'],
+    'guest.status': ['none'],
+  },
   columns: [
     { name: 'Customer', inferredType: 'text', samples: ['Xxxxx Xxxxxx'] },
     { name: 'Booking date', inferredType: 'date', samples: ['2026-01-02'] },
@@ -237,15 +243,26 @@ describe('prompt injection (FEAT-027 part 8)', () => {
         ...answer,
         mappings: columns.map((c) => ({ sourceColumn: c, targetField: 'guest.name', confidence: 1, rationale: 'x' })),
       },
-      // a status value outside the allowed values
+    ];
+    for (const raw of obeyed) expect(validateProposal(raw, columns, columns).ok).toBe(false);
+    // A status value outside the allowed values is dropped on its own (register DR-178 i): nothing of it is used.
+    const value = validateProposal(
       {
         ...answer,
+        mappings: answer.mappings.map((m) => ({ ...m, rationale: 'x' })),
         valueMappings: [
           { sourceColumn: 'State', sourceValue: 'Confirmed', targetValue: 'paid_in_full', confidence: 1 },
         ],
       },
-    ];
-    for (const raw of obeyed) expect(validateProposal(raw, columns, columns).ok).toBe(false);
+      columns,
+      columns,
+    );
+    // Codex review of 47f3fb14: held for the person (HELD_VALUE), never read as the canonical "confirmed".
+    expect(value).toMatchObject({
+      ok: true,
+      valueMappings: [{ sourceColumn: 'State', sourceValue: 'Confirmed', targetValue: HELD_VALUE }],
+      droppedValueMappings: 1,
+    });
   });
 });
 

@@ -236,7 +236,7 @@ the decisions on 2026-11-11.
 | DR-161 | PENDING CONFIRMATION | **FEAT-024: the whole staff app as in the prototype v48 — what the prototype leaves open or would break.** | Applied interpretation (2026-12-09), after the product owner said "go ahead, do them all - don't ask me anything - everything has to be as on the Netlify Prototype - all has to be working": (a) the prototype is the specification for look and behaviour; DR-27, DR-116 (a), DR-121, DR-73 (a, d1, d2), DR-74 (c, g) and DR-111 (b, c) are reversed where the prototype differs; (b) autosave: every change is its own version-checked, idempotent, audited request; a conflict reloads and says so; (c) PINs stay hashed — "set a new PIN" shows it once; (d) integrations stay inbound only — the POS screen, replies to reviews, Instagram, TheFork and payment providers are built with their switch off and the reason shown; (e) "Delete" of a guest anonymises (B9); "Delete" of a reservation cancels it and hides it from the planner, the history keeps it; (f) our extras that the prototype lacks (head office, imports, message log, admin console, optimizer, PIN switch, waitlist dates) stay, placed so the prototype's look is kept; (g) P1: the accent is olive `#787652`, a shade darker than the prototype's `#7D7B57`, because white text on `#7D7B57` is 4.34:1 and the staff theme requires 4.5:1 (WCAG AA); hover `#646246` as in the prototype; (h) P1: "Go to" Control and Teams at the bottom of the rail use the prototype's addresses unless the build sets `VITE_GUESTIT_CONTROL_URL` / `VITE_GUESTIT_TEAMS_URL` (an empty value hides a link); (i) P1: our page search moved into Help, head office and Active sessions into the user menu; the trial is a badge in the top bar, grace and read-only keep the banner with the data download; (j) P2: the note bubble on a matrix block shows the reservation's note only — the prototype also shows the guest profile's note, but that needs `guest.read`, which the reservation answer does not require; the reservation answer now carries `offerName` (offers themselves need `settings.modify`); (k) P2: our no-show forecast moved from the line under the toolbar into the Filters popover; the zone fold stays (click the zone name) without the chevron; (l) P4: the docked right pane (DR-27 and DR-116 reversed) is used from 1241 px wide, where the prototype's three-part grid applies; below that the panel stays an overlay with a backdrop, because the prototype stacks the columns there; the fold is remembered per screen on the device, not on the server; head office keeps its own layout; (m) P5 part 1: the editor saves each choice at once and typed text when the field is left (invoice details when the focus leaves that section); requests run one after the other with the version the previous one returned; a stale version reloads the newest data and says so; a new reservation keeps one explicit "Save as reservation". The source of a saved reservation is shown but not changeable (the API has no source change; part 2 decides). The guest history shows visits, no-shows and the location note; the prototype's "spent €" is left out because the system holds no spend (POS data is inbound only and not linked). The "shorter stay fits" suggestion is not built yet (needs the engine; part 2). Our extras stay: language, occasion, lock, Messages and Why-this-table tabs; (n) P5 part 2: "Delete" cancels a live reservation as Cancel does — so the guest gets the cancellation message — and hides it (`hidden_at`); the prototype's undo toast is not offered because the cancellation message is already queued; a hidden reservation stays readable by id with its history, and un-hiding it is not built; a cancelled or no-show reservation is only hidden. "Resend confirmation" really queues the message (the prototype only simulates it). "To waiting list" opens a new waiting-list entry filled with the guest, party, time and note — the data goes in the router state, never in the address — and leaves the reservation as it is (as the prototype). The reminder line sits in the Guest tab under the contact details, as in the prototype, and reads the server (`GET …/reminder`) because the location settings need `settings.modify`. (o) P5 part 3: "Agreements and benefits" (prototype `voordelenSectie`) is a new table `reservation_agreement` beside the frozen experience agreement; the prototype's product picker lists a simulated POS catalogue, which the system does not have (POS data is inbound only and not linked), so a product is one of the prototype's eight product groups plus an optional free-text name; "Used" registers everything still open, as the prototype does; removal is a soft removal and only while unused; nothing is charged or sent to a POS, so the prototype's "the till sees it at the table" sentence is left out; the free text is kept out of audit records and cleared by guest retention. (p) P6: the guest table shows visits, no-shows and the last finished visit at the open location (from `guest_location_data` and the reservations), and the total count; the prototype's "Spent" column stays with "—" because the system holds no spend (POS data is inbound only and not linked); the prototype's Export is our organisation data download (guest.export, with the password), since an export of personal data must be audited and stepped up; the visit history lists the guest's last 50 reservations at this location (the prototype shows only the open day); "Delete guest" anonymises with a reason and needs `guest.merge` (the prototype's undo toast is not offered: anonymising cannot be undone); the profile autosaves name, phone, e-mail, guest tags and the team note (the organisation-wide guest note) with the version, as (b); "Send message" opens Messages. (q) P7: Today has the prototype's five tiles; the Reviews tile shows "–" with "no review source connected yet" because the system holds no reviews (Reviews follow in P10; Google replies stay off, (d)); the first tile no longer links to Bookings, as in the prototype; the Occupancy tile opens the details card (tables booked and occupied now, per type, per service, per table) and the six chart cards are computed in the browser from the day's reservations, the floor and the existing day summaries (`reservation.read`; no new endpoint); the prototype's "Spent" figures and the 5-step setup banner are not on Today: the banner comes with the setup steps in P10, the existing trial checklist stays until then. (r) P8 part 1: Tables & zones has the prototype's three tabs (Zones, Tables, Combinations) and the explanation card when nothing is open; the zone list has a grip (drag, or arrow up/down on the grip, with Undo — the arrows of FEAT-013 move into the grip), inline Online switches and pencil/trash; the zone, table and combination editors have no Save button: each change is its own version-checked, idempotent, audited request ((b)), a new item is created once its required fields are valid, and an invalid value (no name, minimum above maximum, fewer than two tables) is shown and not sent; combinations are now edited on screen through the existing `/table-combinations` routes (`settings.modify`), a table lists its combinations and offers "Combination with this table", a combination in use is refused with its reason; the priority select shows 10…1 as in the prototype and keeps another stored value as its own option; our extras stay: the zone removal with impact, relocation and Undo (FEAT-013), table attributes, the zone of a table, archive and delete; the prototype's standing table ("Statafel") and the floor-plan sizes are not in the contract (DR-73 a) and are left out; booking priority is stored but not yet used for assignment (DR-163). (s) P8 part 2: Opening hours and Bookability as in the prototype. Opening hours: services per day with "(+1)" past midnight, a Close/Open per day (it switches the day's services to `active: false` / `true`; their times stay), the service editor with the channel windows (`inherit/own/closed`), the service's upper limit (`inherit/own/unlimited`) and Copy to another day (a new service on that weekday), "Archive service" = `active: false` and "Delete service" = archive with Undo (DR-73 d 2 stays: nothing is deleted); the weekday select stays as our extra. The "Last seating" card writes the same stored value as Minimum notice (`leadMinutes`, a location override), exactly as the prototype does (DR-73 d 1 reversed for the screen; the engine meaning is the minimum notice). Closing days are `close` exceptions with the new fields `name`, `closedFrom`/`closedTo` (part of each day; the engine refuses arrivals inside the window on the exception's channels, the services stay open), `widgetNotice` + `guestText` (shown on the booking page as "We are closed on … (from … to …)" with the text, up to the booking horizon, online channel only) and a team `note` (never public); migration `20261231150000` (expand only). Our extra stays: a closing day can apply to one channel. Bookability: the exceptions list (date, kind pill, reason, applies to), the availability calendar (week from Monday or 2 days; the online windows of the active services, closed gaps, exceptions as overlays that open the editor) and the exception editor (tabs Close / Change times, channel checkboxes with "Choose at least one channel", period or a single date, per service inherit/other times/closed with "At least one service must be open", reason; Delete = archive with Undo); an invalid exception is shown, not sent. The calendar is drawn in the browser from the week services and exceptions (the same rules as the engine for whole-day and part-day closures and amend windows). Our HQ-inherited online values (minimum notice, horizon, largest online party, group requests, cancellation) stay as a card on Bookability until the Reservation rules part takes them (DR-72). (t) P8 part 3: Length of stay and Arrival management as in the prototype. Length of stay: a row per party size 1–14 (more when a stored rule is larger) with its min–max range in the prototype's duration choices (45 min – 4 h; a stored value outside them stays selectable), inline edit with ✕/✓, "+" for a custom rule under its row (from–to window, weekday ticks; refused: a second custom rule for one size, an overlapping window, no day ticked), delete with Undo, and the bulk change for a range of sizes with Undo; the explanation pane with the turnover stepper (5-minute steps) and the link to the spread. Each ✓ saves the whole record with its version; the header "Save" waits for the open saves and confirms, as the prototype's does. Our extras stay on this screen: the editable default stay and automatic checkout (v48 shows the default only, and has auto checkout under General → Floor, which comes with the General part). The prototype's note "groups larger than 14 get the duration of row 14" is **not** what the engine does (a size without its own rule gets the default stay, `stayRule`); the screen says so honestly instead of copying the note — changing the engine is a capacity rule and needs the product owner (open question in this item). Arrival management: the upper limit for the whole service (the `serviceCap`, moved here from Reservation rules) as a switch and a ±10 stepper; the week grid per weekday with the day total ("108 guests in 2 windows", red when over the limit), "+ Window" (after the last window, 29 minutes, same guests; 17:30 and 88 on an empty day), the warning strip for days over the limit, and the window editor in the docked pane (times, a ±4 guests stepper, the other windows of the day with the total, copy to other days, delete with Undo; an end before the start is shown, not sent; a copy that overlaps is refused before sending). The slot length and the arrivals per slot move to Reservation rules (v48: Rules → Spread). (u) P8 part 4: General and Reservation rules as the prototype's parts lists ("Part · Currently set" with a live summary, the chosen part's editor beside it, the part in the address `?part=` so other screens link straight to it). Each change is saved on its own with its record's version (location settings, location details, capacity settings, service settings, a zone's overbooking margin); text is saved when the field is left. **Settings the prototype shows that this version does not have are shown with a "Not available yet" label, never as a working switch** (the prototype does the same for its own unbuilt items): counter interval, automatic largest party, default party size, recurring reservations, offer required, table recommendations, screen lock, cuisine and price, waitlist SMS, risk-based deposit, payment provider, subscription details. Automatic confirmation and automatic table assignment are shown as "Always on — cannot be switched off yet", because the engine always does both (DR-73 a). Moves, as in v48: walk-ins, deposit and no-show fee to Rules → Online booking / No-shows; minimum notice, horizon and free cancellation (HQ-inherited, with their source and "Use HQ's value") to Rules; the largest online party and booking requests to General → Bookings; the online interval (`arrivalSlotMinutes`) to General → Bookings; arrivals per slot and the hold (ours) to Rules → Spread; automatic checkout and the overbooking switch to General → Floor, where **the per-zone overbooking margin (0–30 %) now has its screen** (the API existed); SMS and the reminder also on General → Messages (still on E-mails too); Bookability no longer shows the HQ card. General → Data and privacy uses the existing organisation export (step-up) and shows the retention of decision B9 (60 months, not the prototype's 24); "Close account" says to contact Guestit, as the prototype does. Getting started shows the same three steps as the checklist (tables, opening hours, widget). (v) P9 part 1: guest tags and reservation tags as in v48 — DR-111 (c) reversed by (a): the list shows the tag in its colour, the number of guests or bookings, the explanation and an active switch per row (saved at once with a toast); the editor beside it saves the name when the field is left (an empty name is shown, not sent; a renamed tag still rewrites the stored names), the colour on click, the explanation when left, and active; a new tag is created once it has a name. The guest editor lists the guests with the tag (new filter `tag` on the guest list; needs `guest.read`, otherwise the list is left out) with "Open"; the reservation tag editor lists today's bookings with it. Deleting a tag in use is refused with "switch it off instead", as the prototype (the server refuses it too, `TAG_IN_USE`); the prototype's undo after deleting an unused tag is not offered. The English labels follow v48: "Guest tags", "Reservation tags", "Tag". The guest and reservation editors already offer the active tags in their colour (P5, P6), so colour and active now act where they are shown. (w) P9 part 2: reservation phases as in v48 — two fixed groups "Before seating" / "At the table" (the fold of block B22a is gone), the whole row opens the phase, the meaning on one line, the switch saves at once with a toast, the four-part explanation beside the list (what for, the two moments with live counts, what you gain with links to Waiting list and Rules, getting started), and the editor beside it with "What this phase means", "Where it appears" (time grid, reservation panel, reports) and "Adjust" (name on leaving the field, icon, in use, moment; each saved on its own with the version). Our editable meaning stays (v48 shows a fixed text). **Not built, because the system does not do it:** the prototype's "automatic" phases (Confirmed, Not confirmed, Late set by Guestit itself, and not deletable) — a phase is a label staff set (DR-73 b) and no job sets one; the text labels instead of an icon (OK, ?, VIP) — the contract has icons only; the seeded phase names stay Dutch in the English screen (seed data, not locale texts). The kitchen-screen row in the explanation gets its button when "More from Guestit" exists (P10). (x) P9 part 3: offers as in v48 — the tagline and banner, the list with the description under the name, archived offers last, the "Month" column (new `usage.month`: live reservations whose business date is in the current month at the location, counted on each reservation's own time zone, never server time) and an active switch on every offer that is not archived (own offers: `active`; HQ offers: on/off here, as before), saved at once with a toast; the editor beside it saves each change with the version, shows "Not yet in order" with the reasons (no name or description, one arrival time only, last arrival before the first, maximum below minimum, end before start) and sends nothing until it is in order, has steppers for the party sizes (below the minimum = no maximum), arrival times as hh:mm, "Show in the widget" (the location's `widgetShowOffers`, also on the widget screen), the usage section (this month, upcoming, total), and Archive/Restore for a booked offer (bar icon and footer) or Delete for one never booked. HQ's offer editor autosaves the same way (head office screen). Our extras stay: HQ offers, translations (saved when the section is left). (y) P9 part 4: Booking Experiences as in v48 — "N active · venue", the master switch "In the widget" in the header with the warning banner when it is off, the list with the reward phrase under the name, today's use against the cap and an active switch per row (publish or pause at once, with a toast; an experience that cannot be published keeps it disabled), the four-part explanation (with the Smart Optimization warning when the location has no tables, and "Types"), and the editor without a Save button: it saves itself shortly after the last change and at once when a field is left or the editor closes, each save with the version; a new experience is created (paused) when a field is left once its names are filled in, never mid-typing; Publish/Pause and Delete (never booked) or "pause instead of deleting" in the footer; a new section "Results" shows shown / chosen / booked / given over the last 30 days from the existing report (`report.read`; without it the section is left out). **Not built:** the reward kind "Discount" and "which POS products are free" (FEAT-008) — they need a new reward kind in the contract and engine, and a POS product catalogue that this version does not hold (POS data is inbound only and not linked). (z) P9 part 5: the booking widget as v48's two entries — "Booking widget" is now the overview (the code to paste with Copy, the link with Copy link and "Also put on Google", the design at a glance — layout, logo, publish state, four colours — with "Change design" and Publish, what the guest is asked, "Steer without pushing" with Show offers, the Booking Experiences switch and links, and the published page as a live preview with "Again"), and the visual editor moved to its own entry "Widget editor" (`/settings/wed`). Each switch saves at once with the version. **Not copied:** the prototype's conversion costs per question ("−2% rounding" and so on) — the system measures no such thing, so no figure is shown; "Name fuller times honestly" is shown as "Not available yet" because the booking page does not show the hint (DR-111 b: the stored setting stays). Our extras stay in the editor: the Embed tab (placement and allowed domains) and the Questions tab. (aa) P9 part 6: Settings → E-mails as v48's list and docked editor — the automatic messages in one table (message, when, channel, a switch saved at once; the confirmation and the request e-mails are always sent, so their switch is on and locked, SYS-001), and per message an editor that saves subject and text when a field is left, with the version (fields as tokens, preview, language, "Remove own text"), plus the sending section (moment with the reminder threshold, channel with the SMS switch on the confirmation and reminder, the review link on the review request, on/off). The text stays plain text in Guestit's layout (DR-74 c): the prototype's rich-text editor with HTML is **not** copied, because user HTML in guest e-mail is a security decision of its own. **Not built, shown as not available:** own templates (staff cannot yet send a message from a reservation, so a template would have no use), the no-show e-mail (no template, setting or job exists), "Test to myself" (no test-send endpoint). (ab) P9 part 7: Settings → Menus as in v48, built for real — new tables `location_menu` and `location_menu_view` (migration `20261231160000_location_menu`, reversible), routes under `/menus`, the worker job `menu.scan`. A card has a title, a line, a place in the list and one PDF (by content, at most 10 MB, quarantined and scanned like an attachment, block B30); it can be published only with a clean file (server and database CHECK), and a new file hides it again until it is scanned. Guests see published cards as buttons under the restaurant's name on the booking page; each open of the PDF counts for the location's month ("viewed this month"). Removing a card keeps its row and file (`removed_at`) instead of deleting data. **Not built, shown as not available:** sending the menu to Google and portals, and the menu link in the confirmation e-mail. **Not copied:** the prototype's undo after deleting and its archive icon (a toast only in the prototype). (ac) P9 part 8: reservation types as in v48 — "N types · N active · venue", a "Today" column with today's live reservations of each type (cancelled and no-shows not counted; the location's business date, never server time), the whole row opens the type, the four-part explanation with its buttons (widget, tags, offers, reservations, reports), and the editor without a Save button: name when the field is left (an empty or existing name is shown as you type and not sent), colour, active, zones and days each saved at once with the version, translations when their section is left; a new type is created once it has a name; the editor lists today's reservations with the type (12, then "and N more"); switching off the last active type while the widget asks the question says that the question goes away. Our reorder arrows stay. **Not built:** the prototype's count of upcoming reservations that fall outside a changed day/time window (needs a server count over all future dates; the sentence that existing reservations stay is shown). (ad) P10 part 1: the five setup steps (prototype `SCR.setup`) are kept on the server — new table `location_setup_step` (migration `20261231170000`, reversible) and `GET/POST /setup-steps` (`settings.modify`). Steps 1, 2 and 5 are read live from the data instead of being ticked when a screen is first saved (the prototype's `markStep`): tables & zones = a table that is not archived, bookability = an active opening-hours service (the prototype's step 2 leads to its opening-hours screen), staff = more than one person with active or invited access; the widget and the e-mails are marked by hand and the mark is never removed (the prototype has no undo). The new "Getting started" settings group holds the screen; Settings and the entry carry the number of open steps as a badge; General → Getting started shows the same five steps. The location home shows the prototype's "You're almost there — N of 5 steps open" banner with Get started and Later (Later lasts for the browser session) — only during the trial, as the checklist of block B28a did (DR-81), so established restaurants are not nagged on every visit; the widget tick that DR-81 kept in one browser now lives on the server. **Not copied:** the prototype's "Help & inspiration" card (it only shows a toast: there are no manuals or videos to open). (ae) P10 part 2: Settings → Integrations (prototype `SCR.intg`) and More from Guestit (`SCR.more`), both frontend over existing data. Integrations lists the six channels with their real state: Google Reservations with its derived status and Set up/Manage (to its screen, which now has the crumb back), the website widget "Connected" once the widget is published (otherwise Connect, to the widget), Guestit POS "Connected" when a till connection is active (block B35, inbound walk-ins; without `integration.manage` it leads to More from Guestit); Instagram & Facebook, TheFork and Mollie · Pay.nl · Adyen show "Not available yet" instead of the prototype's Connect toggle, which only flips a flag (DR-161 d). The Google side card counts this month's Google bookings and those via the link (`report.read`; without it only the link count from the integration). More from Guestit shows the hero, the six product rows and this month's reservations (`report.read`); "I want advice", "Learn more" and the costs are "Not available yet": the prototype only shows toasts, there is no sales or lead channel, and its "Reservations is and stays free · € 0,00" contradicts the master plan's paid subscription after the trial, so it is not shown. The product texts and the dark POS card are the prototype's copy about Guestit's other products, not capabilities of this version (POS data stays inbound only). The Google sub-screen's Test environment tab is not copied (a Guestit-internal simulation). (af) P10 part 3: Reviews (prototype `SCR.reviews`, `reviewEditor`), collected by Guestit itself, because no review source is connected (this replaces (q) for the Today tile). The review request e-mail (FEAT-019 item 7) now also carries a "Rate your visit" button to the guest's own page `/manage/<token>/review` (a manage token of its own, valid 30 days; the restaurant's review link stays in the text). Once the visit is done (confirmed, visit status done) the guest leaves one review: a score 1–5, what was good and what could be better (service, food, waiting time on arrival, atmosphere — the prototype's four topics; a topic is on one side only) and an optional text; afterwards the page shows the review, the restaurant's reply and the restaurant's review link. New table `guest_review` (one per reservation; RLS; no DELETE); staff list it with `guest.read` (`GET /reviews`: newest 500, average, distribution, topic counts) and reply with `guest.modify` (`PUT /reviews/{id}/reply`, version-checked, audited `review.reply` without the texts; null removes the reply). Guest anonymisation and retention clear the text and the reply (`redacted_at`); the score stays in the figures. Settings → Reviews (communication group, after E-mails) shows the summary, the list and the docked editor with the prototype's draft per score; the reply is labelled "Visible to the guest" instead of the prototype's "Public", because nothing is published: posting a reply to Google or another portal would be a write to an external system (d), and "Report to Google" shows "Not available yet". Today's Reviews tile shows the average and the count (`guest.read`). Not built: reviews from Google or other portals (no inbound review source is documented). (ag) P10 part 4: the prototype's Kassa (POS) screen (`SCR.pos`) is not built. In v48 it appears in the main navigation only after the Guestit POS toggle under Integrations is switched on, and it then simulates a till: it opens bills, moves tables and syncs orders back into reservations. That is a write path into a POS and a simulation, both against (d) and "integrations are inbound only". Our Guestit POS stays the inbound walk-in connection of block B35 (Settings → POS), and without the toggle the prototype shows no Kassa entry either, so the navigation matches v48 with POS off. The kitchen-screen row in the phases explanation now leads to More from Guestit, as in the prototype (closing the note in (w)). The clipped "Add a connection" card on Settings → POS from audit B was already fixed in P1. P10 is done. (ah) P11: Settings → Staff as in v48 (`SCR.staff`, `staffEditor`): subtitle "N active · M in total", "Staff member +", the PIN banner, the columns Name (with "no PIN"), Role pill, E-mail, Permissions n/N with "different", and an Active switch; the editor autosaves (role and each permission its own request, step-up as before) with Person, Signing in (role, PIN state, a new PIN, Access active) and Permissions, and Delete with a confirmation. New membership status `suspended` (`PUT …/staff/:id/active`): access off grants nothing and ends the person's sessions in the organisation, the history stays. The prototype's PIN field, where a manager types and reads the PIN in clear text, is not copied (c): "New PIN" (`POST …/staff/:id/pin`) generates a random six-digit PIN, shows it once and stores only the hash; it is refused for someone who also works for another organisation, because the PIN belongs to the person's account. The prototype's "Resend PIN" e-mail is not copied: sending a PIN by e-mail would put it in clear text in a mailbox. Name and e-mail are shown read only: they belong to the person's own account (one account can work for several organisations, and a changed e-mail would redirect sign-in codes), so the person changes them under My account. "Staff member +" sends the existing invitation (block B06) with name, e-mail and role; the person sets their own password and PIN, instead of the prototype's row where the manager types a PIN. Delete revokes the membership (block B06) after a confirmation instead of the prototype's undo toast, because a revoked membership needs a new invitation. (ai) P12 part 1: Reports → Overview as in v48 (`SCR.reports`): the period as one segmented control (7, 30, 90 days and our 365, f), an Export button, the eight tiles three across, the cards in the prototype's order (weekday and evening spread, offers, types, Google, sources; our per-day table, planner and demand cards follow, f), and the right pane "What this gives you" with guests via own channels and via portals, no-show guests, bookings without a table, the revenue note, two actions (deposit → Reservation rules, Google → Google) and the period. The report answer adds the arrived guests per source and `noShowGuests` (the party sizes of the settled no-shows); a portal is a source that costs commission (`thefork`), every other source counts as own. The prototype's Export only simulates a PDF; ours downloads the figures and each day as a CSV file built from the same answer (no PDF generator is added). The static footer "Compared with April 2025" is not shown: there is no comparison period in the report. Reservation types show their colour, "(off)" for a type switched off and "n · %", bars relative to the largest. (aj) P12 part 2: Messages as in v48 (`SCR.messages`, `msgEditor`): a table of conversations (guest with initials and an unread dot, last message, when) and the conversation in the docked pane with the empty state "No conversation opened" (an overlay below 1241 px, as everywhere since P4); the pane has the delivery state, Archive, Send and Close in its bar, the guest's visits, last visit and VIP pill, 1. Conversation, 2. Answer with the prototype's three quick replies (they fill the answer), 3. Related reservation (Open reservation, Guest profile) and "Last message" in the footer. The conversation answer adds `profile` and `reservation` (the one the latest message names, else the next, else the latest). Archive is real (`POST …/messages/:guestId/archive`, table `conversation_archive`): the conversation leaves the list until the guest writes again; the messages stay. Replies stay text messages: the prototype's "text message or e-mail, depending on what the guest left" is not copied, because inbound e-mail is not received (DR-155 b) and a reply goes to the number the guest wrote from; the explanation in section 1 says so. The prototype's breadcrumb on a phone is not added (the phone shell has its own back button). (ak) The workspace uses the full screen width with the same page margin (24 px) on the right as on the left, at the product owner's request (2026-12-10, a screenshot of Bookings with an empty band on the right); this withdraws DR-149 (e), the 1680 px cap of FEAT-018 item 6. The screen audit now reports a workspace that stops more than 32 px short of the right edge on a wide screen, instead of one wider than 1680 px. (al) Bookings toolbar, at the product owner's request (2026-12-10): the full-screen button is offered in the list as well as in the time grid (the prototype offers it only in the grid, which left full screen in the list without a visible way out); and Walk-in keeps its word on a narrow toolbar — the older rule that shrank it to an icon-only square no longer applies, because the button has no icon since P2, so its text overflowed. (am) Phone fields, at the product owner's request (2026-12-10): every phone input, including the + Reservation panel, has the country picker (flag and calling code) and a live state — a check when the number is valid for the chosen country, a red edge and a message once the field is left with an invalid number. The browser uses the same full metadata as the server's normalisePhone, so the two agree; the server still decides. The placeholder is an example number of the chosen country. (an) Guest booking page as the prototype's widget, at the product owner's request (2026-12-10; prototype `wedWidget`): one card of at most 460 px (full width on a phone) with the name and town at the top and the language buttons and "powered by guestit." at the bottom; the first screen holds the party and date as two lists, what the guest comes for as radio cards, the available times as a grid and Continue — the calendar and the step bar are gone from the booking page. Choosing a time selects it; Continue takes the hold (or asks for Booking Experience offers first), so the server rules are unchanged. Then Your details (a summary box) and Your table is ready. The atmosphere banner layout shows its photo band at the top, in the accent colour until a photo is uploaded. Field labels on the details step stay visible (the prototype uses placeholders only), for accessibility. The guest's own change page keeps its calendar. The widget editor's missing subtitle is added. On a tablet and a desktop the card widens (up to 720 px and 960 px, with 6 and 8 times per row) so the first screen fits one screen height (product owner, 2026-12-10). (ao) Widget editor and widget as the prototype's `SCR.wed` and `wedWidget`, at the product owner's request (2026-12-10): the editor has the prototype's three tabs (Layout, Branding, Texts), its cards and controls, a status row with Open preview and Publish, and a stage with Widget / Confirmation e-mail and Mobile / Tablet / Desktop pills on a dotted background. Placement and code, the form questions and Start again (back to the published version, or the standard design) sit under More settings, as in the prototype; the prototype's demo restaurant picker is not built (it shows made-up restaurants). New design fields, all with defaults so earlier designs still read: the name and the line under it (empty follows the location), the Kopbalk colour, the floating button's corner (also in the embed code and `embed.js`), the confirmation e-mail's opening line, the font Rounded; the logo size goes up to 200 px and the photo height to 480 px; a new design's photo is 200 px high. Colours are picked with colour swatches, as in the prototype, so a typed invalid colour can no longer happen. The widget follows the prototype's rules: a logo image takes the place of the name (the name is its text), the line under it stays; the logo has the prototype's sizes at the standard size; the top photo is its own switch (choosing the banner layout turns it on) with the logo above, below, on or at the edge of the photo, on a bar or plate in the logo's background or the Kopbalk colour; package cards keep a place for the photo (in the editor a click on it uploads one); one or two per row as chosen, also on a wide screen; the whole widget uses the chosen font. Confirm (b), (c), (d), (e), (n), (o), (p), (q), (r), (s), (t), (u), (v), (w), (x), (y), (z), (aa), (ab), (ac), (ad), (ae), (af), (ag), (ah), (ai), (aj), (ak), (al), (am), (an), (ao). | Product owner | FEAT-024 P1–P12 |
 | DR-162 | OPEN | **22 presentation checks (`apps/web/browser-checks`) already fail on the last commit before FEAT-024.** | Found 2026-12-09 while updating the checks for FEAT-024 P1 (same 22 fail on commit c5b2db4, before any P1 change): the phone layouts at 320/390/430/640 px, the landscape-phone first view, three state cards, "other views", two touch-scrolling checks and the account page at 320/390 expect the pre-FEAT-017/FEAT-023 phone screen. Out of P1's scope; not weakened or skipped. To do: update the checks to the phone version (FEAT-017) and the quick panel (FEAT-023) in the FEAT-024 package that touches those screens (P2/P5), or a separate fix. | Claude Code | FEAT-024 P2 |
 | DR-163 | OPEN | **The reservation-types editor can lose a quick second change.** | Found 2026-12-10: the e2e test type-availability passes on its own but fails when it runs right after reservation-types: the last arrival chosen for Saturday is gone after "same times on Sunday" is pressed straight after it (the summary reads "za en zo" without "tot 20:00"). Likely the autosave answer to the first change replacing the newer local state. Outside the widget work (DR-161 ao); not weakened or skipped. To do: keep newer local changes when an autosave answer arrives, and add a test for two quick changes. | Claude Code | FEAT-024 |
-| DR-178 | PENDING CONFIRMATION | **FEAT-027 universal AI-powered import — the product owner's decisions, 2026-12-10.** | (a) **Provider (extends DR-23):** Anthropic Claude through the official SDK, built completely (key, model choice, structured answers, retries, usage and cost); real AI stays off in production until DR-23 is verified (`AI_PROVIDER_VERIFIED`); development and tests use synthetic data and a mocked provider; ADR 0021. (b) **Personal data (extends decision B12, does not replace it):** structured files (CSV, Excel, JSON, XML, SQL, tables in HTML and Word) stay masked before any AI call; original content of unstructured documents (PDF text without a table, scans, images, free text) only when needed, after an explicit confirmation for that import and only when the provider is verified and `AI_IMPORT_DOCUMENTS=true`; local extraction and masking first; nothing unnecessary is sent; the dietary permission of DR-102 stays; personal data is never used for learning across restaurants. (c) **Libraries (supersedes DR-101 c for this feature):** new dependencies allowed — the Anthropic SDK, SheetJS for XLS and ODS, a PDF text reader, an HTML parser; each checked for maintenance, licence and security. Old binary Word `.doc` stays refused (the only maintained reader is unmaintained since 2022), with the advice to save as `.docx`; OCR is done by Claude's vision, not a local OCR library, because a local OCR result would still have to be sent for structuring. (d) **Capacity (DR-103 unchanged, reaffirmed):** imported reservations are existing commitments and bypass capacity and pacing; table clashes are detected as before; capacity overbooking is now also shown in the preview so it is reviewed before the commit; no notifications, payments or other automation; new reservations after the migration follow the normal rules. (e) **SQL dumps:** read as untrusted data only — plain `INSERT … VALUES` statements by an own parser; never executed, never connected to the database, no procedures, functions, triggers or schema changes; anything else is reported as unsupported. (f) **Real exports (DR-24 unchanged):** not waited for; the engine is universal and learns approved mappings; synthetic fixtures with varied structures, names, languages and formats; no compatibility with any named platform is claimed until real exports pass; recognition is an extra, never a precondition. (g) **Restaurant configuration (applied interpretation, confirm):** tables, zones, opening hours and reservation types found in a file are recognised and reported as found but not imported in this version — writing configuration needs its own review screens and service paths; the existing table-name mapping of reservations stays. (h) **Templates (applied interpretation, confirm):** a template is saved when an import is committed (the approval); it holds column names, types and the mapping, never values except status and language value mappings; private to the organisation unless the organisation allows sharing. Built 2026-12-11 (part 3): learned on commit, retired by the import's rollback or by a person; shared by the organisation's locations only — sharing beyond the organisation is not built until (h) is confirmed. Built 2026-12-11 (parts 4–5): (b) consent per import (`awaiting_consent`, `POST /extract`); (c) the readers, `.doc` refused; (d) `GET /imports/:id/overbooking`, informational; (e) `INSERT` and PostgreSQL `COPY` data only, everything else counted as skipped or unsupported; (g) configuration reported in `categories.notImported`. Built 2026-12-11 (parts 6–7): the import screens; the Guestit Admin page (usage and estimated cost, failed imports, template structure, the runtime AI kill switch); part 8: prompt-injection hardening (file content cannot close its data tag) and tests, `docs/ai/AI-DATA-IMPORT-IMPLEMENTATION.md`. Open: DR-23 verification, DR-24 real exports, an Anthropic key for staging. Confirm (g), (h). | Product owner | FEAT-027 |
+| DR-178 | PENDING CONFIRMATION | **FEAT-027 universal AI-powered import — the product owner's decisions, 2026-12-10.** | (a) **Provider (extends DR-23):** Anthropic Claude through the official SDK, built completely (key, model choice, structured answers, retries, usage and cost); real AI stays off in production until DR-23 is verified (`AI_PROVIDER_VERIFIED`); development and tests use synthetic data and a mocked provider; ADR 0021. (b) **Personal data (extends decision B12, does not replace it):** structured files (CSV, Excel, JSON, XML, SQL, tables in HTML and Word) stay masked before any AI call; original content of unstructured documents (PDF text without a table, scans, images, free text) only when needed, after an explicit confirmation for that import and only when the provider is verified and `AI_IMPORT_DOCUMENTS=true`; local extraction and masking first; nothing unnecessary is sent; the dietary permission of DR-102 stays; personal data is never used for learning across restaurants. (c) **Libraries (supersedes DR-101 c for this feature):** new dependencies allowed — the Anthropic SDK, SheetJS for XLS and ODS, a PDF text reader, an HTML parser; each checked for maintenance, licence and security. Old binary Word `.doc` stays refused (the only maintained reader is unmaintained since 2022), with the advice to save as `.docx`; OCR is done by Claude's vision, not a local OCR library, because a local OCR result would still have to be sent for structuring. (d) **Capacity (DR-103 unchanged, reaffirmed):** imported reservations are existing commitments and bypass capacity and pacing; table clashes are detected as before; capacity overbooking is now also shown in the preview so it is reviewed before the commit; no notifications, payments or other automation; new reservations after the migration follow the normal rules. (e) **SQL dumps:** read as untrusted data only — plain `INSERT … VALUES` statements by an own parser; never executed, never connected to the database, no procedures, functions, triggers or schema changes; anything else is reported as unsupported. (f) **Real exports (DR-24 unchanged):** not waited for; the engine is universal and learns approved mappings; synthetic fixtures with varied structures, names, languages and formats; no compatibility with any named platform is claimed until real exports pass; recognition is an extra, never a precondition. (g) **Restaurant configuration (applied interpretation, confirm):** tables, zones, opening hours and reservation types found in a file are recognised and reported as found but not imported in this version — writing configuration needs its own review screens and service paths; the existing table-name mapping of reservations stays. (h) **Templates (applied interpretation, confirm):** a template is saved when an import is committed (the approval); it holds column names, types and the mapping, never values except status and language value mappings; private to the organisation unless the organisation allows sharing. Built 2026-12-11 (part 3): learned on commit, retired by the import's rollback or by a person; shared by the organisation's locations only — sharing beyond the organisation is not built until (h) is confirmed. Built 2026-12-11 (parts 4–5): (b) consent per import (`awaiting_consent`, `POST /extract`); (c) the readers, `.doc` refused; (d) `GET /imports/:id/overbooking`, informational; (e) `INSERT` and PostgreSQL `COPY` data only, everything else counted as skipped or unsupported; (g) configuration reported in `categories.notImported`. Built 2026-12-11 (parts 6–7): the import screens; the Guestit Admin page (usage and estimated cost, failed imports, template structure, the runtime AI kill switch); part 8: prompt-injection hardening (file content cannot close its data tag) and tests, `docs/ai/AI-DATA-IMPORT-IMPLEMENTATION.md`. (i) **An invalid AI value mapping is dropped on its own — decision by Alex RS, 20 Dec 2026:** a value mapping in the AI answer whose column is not in the file or not mapped to a value-mapped field (status, language), or whose target value is not allowed for that field, no longer rejects the whole answer. Only that value mapping is dropped, and its source value stays not yet mapped for the person to decide — also when it looks like an allowed value ("Confirmed" is not read as `confirmed`): the value is held with the mapping (`HELD_VALUE`, never shown as a value mapping) until a person maps it, survives a save of the proposal as it is, is shown as `unmapped_value` in the mapping and the preview, and is never learned by a template (Codex review of `47f3fb14`). The AI never decides a value a person has to (Codex review of `609fae2b`): an AI mapping of a canonical value onto another allowed value (`Cancelled` → `confirmed`), and AI mappings of one source value (trimmed, case ignored) that disagree — an invalid target beside a valid one, or two different valid targets, in any order — hold that value too; proposals that agree stand when one of them is sure enough (Codex review of `8fe13c48`); a person's own mapping of a canonical value is read before the canonical value (an explicit override); the audit of a saved mapping counts real value mappings only, not holds; the column mappings and the other valid value mappings stay, and the AI outcome stays `proposed`. Only the count of dropped value mappings is logged, never values or column names. Every other rejection stays hard (`invalid_answer`, `unknown_field`, `unknown_column`, `duplicate_target`), and a person's own invalid value mapping is still refused. The rejection `invalid_value_mapping` is no longer produced; it stays in the contract and the database check for jobs analysed before (no migration). Built 2026-12-20 (`validateProposal`, AIMIG-003). Open: DR-23 verification, DR-24 real exports, an Anthropic key for staging. Confirm (g), (h). | Product owner | FEAT-027 |
 | DR-163 | OPEN | **Booking priority of zones, tables and combinations is stored but no code uses it.** | Found 2026-12-09 in FEAT-024 P8: the prototype explains "10 fills first, 1 last" and Tables & zones now sets the priority (10…1) as the prototype does, but the table recommendation, the auto-assignment and the online availability do not read `priority` (only the floor repository stores and returns it). The screen does not claim an effect beyond the prototype's own wording. To decide: should the assignment and recommendation order tables by priority (and how against the current fit and score), and in which block — a change to the capacity rules needs its own feature package. | Product owner | after FEAT-024 |
 | DR-164 | RESOLVED | **FEAT-025 Gift cards and packages: scope, phasing and payments.** *Decided by the product owner on 2026-12-10:* one menu item "Cadeaubonnen" with the tabs Cadeaubonnen and Arrangementen; P2 payments through **PAY.**; validity set by the location per product (required, no preset); a package is always bought first. Still open, not blocking P1: VAT treatment (accountant) and a Guestit fee on sales (commercial). | Requested by the product owner on 2026-12-10 after a comparison with Zenchef. Proposed: (a) three phases — P1 sell at the counter (payment taken at the restaurant's own till and only recorded; decision B19 unchanged) and redeem in Guestit Book and the widget, P2 online shop, P3 redemption at the POS; (b) P2 needs a payment provider (Mollie, Pay.nl or Adyen) and a new ADR "Payments adapter" that lifts B19 for gift-card sales only; (c) default validity 24 months and the VAT treatment (multi-purpose vs single-purpose voucher) need a legal and accountant check (with DR-09). Open points O1–O6 in `docs/features/FEAT-025-gift-cards-and-packages/FEATURE-PROMPT.md` § 10. | Product owner | FEAT-025 |
 | DR-165 | RESOLVED | **FEAT-026 Marketing and campaigns: scope, phasing and consent rules.** *Decided by the product owner on 2026-12-10, each the proposed option:* menu "Marketing"; soft opt-in built but off (owner only, after legal review, e-mail only); open tracking off by default; quiet hours 21:00–09:00 and at most 4 marketing messages per guest per 30 days; same e-mail provider with a separate stream and subdomain; e-mail campaigns included, SMS per message through the monthly billing (B18); WhatsApp later as its own feature. | Requested by the product owner on 2026-12-10 ("Marketing of campagnes als tweede module"). Proposed: P1 e-mail campaigns, P2 SMS campaigns (needs DR-166), P3 automations; marketing only with a current `marketing` consent grant; the existing-customer exception (soft opt-in) built but off until a legal review; one-click unsubscribe recorded as a consent event with the new source `unsubscribe`; a separate marketing stream and sending subdomain; SMS usage ledger gains a `marketing` category. Open points O1–O7 in `docs/features/FEAT-026-marketing-campaigns/FEATURE-PROMPT.md` § 11. | Product owner | FEAT-026 |
@@ -253,7 +253,50 @@ the decisions on 2026-11-11.
 | DR-176 | PENDING CONFIRMATION | **FEAT-026 P2: SMS campaigns — the interpretations made while building them.** *Built (confirm or change):* (a) **Consent** — an SMS goes only to a guest with marketing consent **and** an SMS consent that is not withdrawn (no SMS event counts as not withdrawn) **and** a mobile number (E.164; a Dutch number must be `+316…`); soft opt-in never applies to SMS; guests without a mobile number are left out and counted (`no_address`). (b) **Opt-out** — every campaign SMS ends with an opt-out line that is counted in the segments: `Afmelden: <link>` and, from the shared reply-capable number, `of antwoord STOP`. The link is the short `/u/<token>` on the public booking site, the same confirm page as e-mail (DR-175 i): opening writes nothing, the button writes one `ConsentEvent`. ~~It wrote `sms` (granted false), which withdrew every SMS of the organisation, booking SMS included — question for the product owner.~~ **Resolved by the product owner on 2026-12-12: the opt-out link withdraws marketing SMS only; booking confirmations and reminders keep arriving.** Built as a third consent kind, `marketing_sms` (granted false, source `unsubscribe`; migration `20270101090000_marketing_sms_consent`), written only by that link: a marketing SMS (campaign or automation) is withheld when the latest `marketing_sms` **or** the latest `sms` event is a no, both when the audience is counted and at send; a booking SMS checks `sms` only. The confirm page now says that texts about the guest's own reservations keep coming. **A STOP reply keeps its block B36 meaning** — it writes `sms` (granted false) and stops every SMS from the shared number, booking SMS included — so the link and STOP deliberately differ. E-mail unsubscribing is unchanged (`marketing`, organisation-wide). Staff still record only `marketing` and `sms`; the data export lists `marketing_sms` events in the consent history. STOP with CM.com: see DR-177. (c) **Sender** — without a sender name the SMS comes from the provider's shared number and starts with "<restaurant>: " so the guest knows who sends it; with an alphanumeric name (1–11 letters, digits or spaces, at least one letter) the prefix is left out and STOP is not offered (a name cannot receive replies). (d) **Price** — €0.09 per segment (`MARKETING_SMS_PRICE_MILLIS`, default 90 thousandths of a euro, 1–10000) is a **placeholder until CM.com's quote**; `marketing_settings.sms_price_millis` can override it per organisation but has no route yet. Cost = recipients × segments × price, rounded up to whole cents. (e) **Budget** — a monthly SMS budget per location (`marketing_location_settings.sms_budget_cents`, 0–€10,000, version-checked, `marketing.settings`); **the default is 0, which means no SMS campaigns** until an organisation admin sets one. The month is the **UTC** calendar month (like the usage ledger). Used = segments of marketing SMS created this month (not skipped or failed), plus the estimates of scheduled campaigns due this month. A test, a schedule and an approval that would exceed the budget answer 409 `MARKETING_SMS_BUDGET_EXCEEDED`; all three take a per-location advisory lock; the sending batch is authoritative and skips a recipient that no longer fits (`budget`). The estimate is an **upper bound**: it ignores the frequency cap and quiet hours, and counts every reachable guest in their own language with a 10-letter first name. (f) **Test** — only to the signed-in user's own mobile number, saved on their account (`user_.mobile_phone`, through `PUT …/marketing/sms/test-number`, `marketing.edit`, audited masked), never a number in the request; at most 5 SMS tests per user per 24 hours (429 `MARKETING_SMS_TEST_LIMIT`); a test counts in the budget. **Ownership of the number is not verified** (no code by SMS) — a residual risk, question for the product owner. (g) **Availability** — marketing SMS do **not** require the location's `sms_enabled` switch (that switch governs booking SMS); they need a provider (`MESSAGING_PROVIDER` simulated or `cm`) and a budget above 0 — question for the product owner. (h) **CM.com** — the adapter posts to the Business Messaging API with the product token header (`SMS_PROVIDER_API_KEY`), the default sender `SMS_SENDER_ID`, at most 8 parts and our notification id as `reference`; the simulated adapter stays the default and is refused in production as before. **Not yet mapped (now built: DR-177):** CM.com status reports (the webhook still accepts the simulated provider only) and inbound STOP on a 097 number; until then results show *sent* only (delivered stays 0) and STOP replies do not arrive; **booking (service) SMS sent through CM.com are not counted in the usage ledger either**, because service usage is recorded from the status report (campaign SMS are counted at send). (i) **Results** — segments and cost per campaign; there is no tracked booking link in an SMS, so clicks and attributed reservations read 0. (j) **Limits** — at most 8 segments per SMS including the opt-out line (422 `MARKETING_SMS_TOO_LONG`), 900 characters typed; an SMS has no image or button. (k) The staff screens follow DR-142 (not on a phone); the `/u/` page is checked at 390 px. | Built on 2026-12-12 per FEAT-026 § P2 and the product owner's instruction "SMS campaigns" (CM.com per DR-166). Values the prompt left open are filled in as above; each needs confirmation before production. | Product owner | FEAT-026 P2 |
 | DR-177 | PENDING CONFIRMATION | **FEAT-026 P3: automations, and CM.com status reports and inbound STOP — the interpretations made while building them.** *Automations (built; confirm or change):* (a) **Kinds** — two per location: **win-back** (the guest's last finished visit at the location, `visit_status = done`, was N days ago, default 120, 14–730, and the guest has no later reservation there that is not cancelled; one message per last visit) and **thank-you** (N days after the guest's first finished visit at the location, default 1 = the next day, 1–14; once per guest). **Birthday is not built**: the guest profile has no date of birth (adding one is a data-model change with its own consent and retention questions — question for the product owner). **Gift card expiry is not an automation**: FEAT-025 already sends a reminder before a card expires as a service message (`gift_card_expiry_reminder`); a marketing copy would duplicate it. (b) **Switch** — off by default. Saving (only while off) needs `marketing.edit`, version-checked, one Idempotency-Key; switching on needs `marketing.send`, or — with the organisation's approval step on — a holder of `marketing.edit` submits it (`awaiting_approval`) and a holder of `marketing.send` approves it (the campaigns' rule, DR-165); without the approval step and without `marketing.send` it is 403. Switching off needs `marketing.edit`: it cancels the runs still sending and skips their pending recipients (`cancelled`) — question: should switching off need `marketing.send`? (c) **No backlog** — an automation reacts to what happens while it is on: the guests whose moment came before it was switched on are not messaged. A missed evaluation (worker down) is caught up for at most 2 local days. (d) **When** — an hourly platform job (`marketing.automation-sweep`, minute 7) enqueues one tenant job per location with an automation on (`marketing.automation-run`, singleton per location); the location's automations are evaluated once per local date, at the first sweep inside the send window (default 10:00–18:00 local, so "the next day at 10:00" means about 10:07), under a row lock. (e) **Sending** — each evaluation with guests to message creates one run per channel: a campaign row bound to the automation (`automation_id`, `automation_run_date`), never listed as a campaign, sent by the existing pipeline — consent checked at the snapshot and again at send, quiet hours, the frequency cap (automation messages count towards it), the SMS budget, the one notification path, unsubscribe and click links, attribution. Recipient rows are unique per automation, guest and occurrence, so a guest is never messaged twice for the same reason, also when two evaluations race. (f) **Channel** — e-mail, SMS (only with a provider; 409 `MARKETING_SMS_UNAVAILABLE` otherwise) or **e-mail, else SMS** (an interpretation: e-mail to a guest who may be e-mailed, otherwise SMS; never both) — question: is "e-mail and/or SMS" meant as this, or as both? (g) **Results** — per automation, every run together in the campaign result shape; the card shows the last 30 days (queued and sent, reservations through its button). (h) **Re-evaluation the same day** — a second evaluation on a date that already has a run adds only new guests: a run already sent or cancelled is reopened for them; nothing is created without new recipients. *CM.com (built; fake payloads only, CM.com never called):* (i) **Routes** — `POST /integrations/cm/<token>/status` (JSON status reports) and `POST /integrations/cm/<token>/inbound` (incoming SMS on the shared number), public. CM.com signs nothing, so the URL carries a secret token (`CM_WEBHOOK_TOKEN`, 32–128 characters, compared as SHA-256 digests in constant time, logged as `:token`); an optional allowlist `CM_WEBHOOK_ALLOWED_IPS` (CIDRs; the ranges 31.169.56.0/21, 85.119.48.0/21, 188.94.184.0/22 are taken from CM.com's public documentation and must be confirmed with CM.com before production); the public rate limit (kind `cm_webhook`, 6000 per IP per 10 minutes). A wrong token or address answers 404, like an unknown path, and is audited (`integration.messaging_webhook_rejected`, reason only). The body is a hint: only a message Guestit sent through CM.com, matched by our `reference` (the notification id), changes. (j) **Status mapping** — 2 delivered → delivered; 1 rejected and 3 failed → undelivered with the class `cm_<errorCode>` (never CM.com's text); 0 accepted and 4 read change nothing. Event id `cm:<reference>:<code>`, so a repeated report is a duplicate. Reports apply through the B36 webhook path (newer wins; never touches a reservation). (k) **Inbound** — only a message to `SMS_SENDER_ID` (the shared 097 number) counts; STOP and the other opt-out words withdraw SMS consent for the number's guest profiles (B36: every SMS from that number, unlike the opt-out link, DR-176 b); any other text goes to the guest's conversation. Event id from sender, receiver, time and text. (l) **Usage ledger** — CM.com returns the parts of each message when it accepts it, so **booking SMS sent through CM.com are now counted at send** (campaign SMS already were); a status report adds nothing more. *Not confirmed from CM.com's documentation (check with a CM.com test account, DR-07):* whether `messages.msg` can be an array of reports in one call (accepted, up to 100); the number formats in callbacks (`00316…` and `+316…` are both accepted); whether status reports and incoming messages may share one URL (built as two); XML reports (not supported: JSON only); whether failed parts are billed; whether `timeUtc` is always present on an incoming message (the event id falls back to the minute of receipt). | Built on 2026-12-12 per FEAT-026 § P3 and the product owner's instruction (automations; CM.com status reports and STOP). Each interpretation needs confirmation before production. | Product owner | FEAT-026 P3 |
 | DR-179 | OPEN | **39 browser checks (`apps/web/browser-checks`, `playwright.ui.config.ts`) fail on `main` a9e043a.** | Found 2026-12-20 while fixing the Settings → Tables & zones panel (`fix/settings-panel-controls`). Most target the layout from before the FEAT-024 prototype redesign (e.g. `.modegrid > .card`, folding zone headings in settings, the iPad list and staff-theme day checks, loading and error states) or miss newer API routes in their fixtures. The one missing route the zones fixture needed (`table-combinations`) is added on that branch, which makes the gift card checks at 1024/1440 pass again; the rest is out of that fix's scope and unchanged — no check was weakened, skipped or deleted. Needs a pass that brings each check in line with the current screens, or the product owner's decision per check. | product owner | — |
+| DR-194 | PENDING CONFIRMATION | **FEAT-027: a Zenchef guest export imported completely — the decisions of the lead and the product owner, 2026-12-20.** | All 32 columns of a Zenchef guest export get a guest field, none is "do not import", nothing is lost silently: every value that cannot be read is a notice, counted per field and code in the dry run. New: review-request consent (kinds `review_email`, `review_sms`), customer since, the source's own booking count and no-show flag (apart from our counts), allergies in `guest_allergy` (EU-14 plus text, unconfirmed, behind the dry run's dietary permission). **Decision by Alex (owner), 20 Dec 2026: allergies imported from Zenchef before the DR-09 legal review, behind the dry-run dietary permission** (`ja neem alles mee uit zenchef. Echt alles`). Details in the section "DR-194 — a Zenchef guest export, completely" below. Numbering: the first number free on `main` and on every open branch (2026-12-20; DR-192 and DR-193 are taken). DR-192 on `docs/FEAT-032-zenchef-migration` (imported dietary values in the general note) is answered for imports by this decision. | `feature/import-zenchef-complete`: `packages/backend/src/imports/dictionary.ts`, migrations `20270107100000`–`20270107130000`, `ai/IMPORT-PIPELINE.md` ("Zenchef guest export"), `database/DATA-MODEL.md` |
 
+
+---
+
+## DR-189 — review of the guest profile fields (2026-12-19)
+
+**Applied on `fix/guest-salutation-main`, after the Codex review of
+`063df7b` (MERGE AFTER FIXES), lead 2026-12-19.** This section adds to
+register row DR-189, which is on `docs/FEAT-032-zenchef-migration`.
+
+(A1) A professional e-mail or phone is unique only when no other guest of the
+file gives it. The count covers every row, including a row that has its own
+value, so an office address is never handed to the one guest who gives only
+that address. Otherwise the value is left out with the notice `shared_value`.
+
+(A2) The guests are first found from their own values (grouping, else the
+source customer id). A guest with its own value in any row gets no
+professional one. A guest gets only its first professional value. Each value
+left out gets the notice `not_filled`. One source customer stays one profile.
+
+(A3) A row without a guest name makes no profile, so its professional contact
+is left out with the notice `ignored_value`. The dry run and the commit agree.
+
+(A4) The rating tag never takes a guest past 50 tags (`guest_tags_check`). It
+is left out with the notice `tag_limit` for `status`.
+
+(A4b) The same limit applies to the file's own tags and to a fill (lead,
+2026-12-19). A row's own tags count once each, and past 50 the first 50 are
+kept with the notice `tag_limit` (migration
+`20270104140000_import_tag_limit_notice`). A fill into an existing profile
+keeps the profile's tags plus the file's first new ones up to 50. The dry run
+marks the rest `not_filled` and the commit stores exactly that.
+
+(A5) Room for the dietary line in a new profile's notes is kept only when the
+dietary import is on.
+
+(A6) Codex review of `ea0d5ecf`, 2026-12-20 (lead). The holders of a
+professional value are counted per source customer id when a row has one
+(else per group): two source customers who share a phone and give the same
+office email are two holders, so the value is `shared_value` for both. A row
+with a blocking issue never gets or claims a professional value, and its own
+email or phone does not count as the guest's own either (Codex review of
+`851bf2b8`); it still counts as a holder for the shared check.
 
 ---
 
@@ -288,6 +331,513 @@ per 15 minutes; only wrong codes count against the network verify limit.
 production, rollback refused once passwordless registrations exist. Applied on
 `feature/B05-passwordless-review`; merge still needs written approval (B05 is
 high-risk).
+
+## DR-187 and DR-189 — consent from an import file: the row's own contact (2026-12-19)
+
+**Approved by the lead, 2026-12-19.** This section adds to register rows DR-187
+(the import records marketing consent) and DR-189 part (3) (the SMS opt-in).
+Those rows are on `docs/FEAT-032-zenchef-migration` and not yet in the table
+above. It is a separate section so that the consent branch and the DR-189
+profile-fields branch never edit the same lines.
+
+(a) **Rule.** An import records a consent yes only for the contact the row
+itself supplies, and only when the new profile ends up with that contact:
+the e-mail address for marketing (`guest.marketingConsent`), the phone number
+for marketing SMS (`guest.smsConsent`, kind `marketing_sms`). A yes in a row
+that does not supply that contact is not recorded; the address or number may
+belong to someone else. The dry run compares the contact as written with the
+first one of the guest's rows in the file. The commit compares it with the
+stored contact of the profile; a phone number is read in the organisation's
+country. A professional e-mail or phone (DR-189) counts as the row's own
+contact only when it becomes the contact stored on the profile; a row that
+also gives its own private address or number gives its yes to that one only
+(lead, 2026-12-19).
+
+(b) **Notices.** These rows are imported with an exception cause (imported,
+with a notice), never as a row issue:
+- `consent_other_contact`: the row does not supply its own contact.
+- `consent_date_unreadable`: the consent is dated by the import.
+- `consent_not_recorded`: a yes for a profile that existed; an import never
+  overrides an opt-out.
+- `consent_opted_out`: a yes for an e-mail address or phone number that
+  opted out on another profile, unless the yes is dated after that no; it is
+  not recorded (see (e) and DR-194 (h)).
+
+Each cause appears once per row. Only the consent branch changes
+`import_record_causes_check`; the DR-189 profile fields change only
+`import_record_issues_check`.
+
+(c) **Rollback.** A rollback that cannot archive the profile withdraws the
+import's yes for both kinds (source `import_rollback`), while the import's
+event is still the latest. It recognises that event by its job, not by the
+source alone (review 2026-12-19). Staff can record consent with the source
+`import` through the consent route, so each import event names its job
+(`consent_event.import_job_id`, migration
+`20270104050000_consent_event_import_job`; the withdrawal names it too). An
+event without that job is never withdrawn. No import has run in production before migration 20270104050000 (the first customer imports after go-live on the new server), so existing import consent events without a job id need no backfill. An archived profile gets no marketing, also from a
+campaign that was already scheduled or sending when the import was rolled
+back (review 2026-12-19). The sending batch leaves it out (`no_consent`), and a
+message that was already queued is not sent (`stale`).
+
+(d) **SMS campaigns.** An SMS campaign counts a `marketing_sms` yes as consent
+after every no. This supplements DR-176 (a), as approved by the product owner
+on 2026-12-18. Each channel needs its own consent (review 2026-12-19): a
+`marketing` yes that an import recorded (source `import`) is the file's
+newsletter consent and counts for e-mail only. An imported guest gets an SMS
+only with its own `marketing_sms` yes. The audience count and the sending batch
+both apply this rule. A `marketing` yes from any other source still counts for
+SMS, as DR-176 (a) says; whether that should change is a question for the
+product owner.
+
+(e) **Undated grants** (review 2026-12-19). A yes without a usable date in the
+file (none, unreadable, or in the future) is dated by the moment of the
+import. Phone numbers are not unique, and an e-mail address can sit on an
+archived or merged profile. Such a yes would therefore become the latest event
+of a contact that opted out on another profile, and the sender reads a number's
+latest event across all its profiles. So an undated yes is never recorded when
+its contact has opted out on any profile in the organisation:
+- the e-mail address: the latest `marketing` event of its profiles is a no;
+- the phone number: the latest `marketing_sms` or the latest `sms` event of its
+  profiles is a no.
+
+The row is imported with the cause `consent_opted_out` (migration
+`20270104040000_import_consent_opted_out_cause`). The dry run gives the notice
+and the commit enforces the rule. Since DR-194 (h) (Codex review of
+`e960dd01`) a dated yes is checked the same way: it is recorded only when its
+date is later than the latest no of its contact; otherwise it is not recorded
+(`consent_opted_out`). A yes dated before the no is no longer recorded with
+that date, because the sender reads the latest event per profile and an
+archived or merged profile's no would not stop it.
+
+(f) **Consent history** (review 2026-12-19). The data export names every
+source the database accepts, including `unsubscribe` (the opt-out link of a
+campaign e-mail or SMS) and `import_rollback` (`ConsentHistorySource`). Staff
+still record only `ConsentSource`.
+
+Applied on `fix/import-marketing-consent-main`. The points left for after
+go-live are listed in `DEVELOPMENT-STATUS.md` ("Known points after go-live").
+
+## DR-194 — a Zenchef guest export, completely (2026-12-20)
+
+**Approved by the lead, 2026-12-20; built on `feature/import-zenchef-complete`.**
+The goal: every one of the 32 columns of a Zenchef guest export has a guest
+field, none stands on "do not import", and nothing is lost silently. Every
+value is invented in the tests; the value shapes are those of a real export,
+read by the lead from the job's column summary with digits masked (never from
+the file).
+
+(a) **Header pass.** A deterministic pass (`dictionary.ts`) knows the 32
+column names exactly and "Bookings number <location>" only under the exact
+name of the job's location (case and spacing aside; an accent or a sign
+counts). A column with another
+location's name is not imported, also when it is the only one, and never
+becomes a guest note line (see (h)). It runs with the AI off too, and
+over an AI answer: a known column takes its field, an AI choice of that field
+for another column disappears. An exactly matching template is left alone.
+"Guest tags" is `guest.tags` (never the name), "Allergies tags" never tags,
+the review dates never `reservation.date`, "Created at" in a guest file is
+customer since (in a file with a reservation date it stays the booking date).
+
+(b) **Values.** In a recognised Zenchef export the empty marker `'-` is an
+empty cell in every column (rows, mapping samples, schema samples): no value,
+no notice. Yes/no columns read `yes/no` and `Oui/Non`. Dates are
+`YYYY-MM-DD HH:MM:SS`, naive, read in the job's location's time zone (never a
+fixed zone); seconds are dropped. Guest status: "Excellent customer" →
+excellent, "Very good customer" → very_good, "Good customer" → the new rating
+**good** (tag Good). Salutation "Mx" → none, never mr or mrs. An unknown
+status or salutation is the notice `ignored_value`; the row stays valid and
+the value can still be mapped.
+
+(c) **Review consent** (as proposed). Consent to review requests is separate
+from marketing consent: kinds `review_email` and `review_sms`; neither derives
+from marketing nor marketing from them. An import records only a yes, for a
+profile it creates, from the row's own email or phone, dated by the file or by
+the import (DR-187). A review request stays governed by the location's switch
+(DR-148); a guest whose latest `review_email` event is a no is skipped
+(`stale`); no opt-in is required. `review_sms` is evidence only until review
+requests go out by SMS. The rollback withdraws them as it does marketing. A
+review yes never overrides a review opt-out of its address or number on
+another profile, unless the file dates it after that no (see (h)).
+A withdrawal counts across the merge family: the sender reads the
+`review_email` events of the booking's guest and of every profile merged into
+it, as the guest detail does (see (h)).
+
+(d) **Source history.** "Bookings number" is stored exactly as Zenchef gives
+it (`guest_location_data.imported_bookings`), shown as "Reserveringen in
+Zenchef (geïmporteerd)" (English source text "Bookings in Zenchef
+(imported)"); no interpretation, never part of our visits. "Has no show" is
+`imported_no_show`, never one of our no-shows. "Created at" is
+`guest.customer_since`. Only a new profile gets them; elsewhere `not_filled`.
+
+(e) **Allergies.** "Allergies tags" are read as keys of the 14 EU allergens
+(EU 1169/2011 Annex II); what is no allergen, and "Allergies notes", is the
+text (up to 2,000 characters, else `too_long`). Stored in `guest_allergy`,
+unconfirmed (`confirmed_at` null). Shown only in the guest detail; never sent
+to the AI (masked), never in a summary, list, search, the organisation ZIP, a
+log, an audit value, marketing or a report. Free guest notes are not parsed.
+Imported only with the dry run's dietary permission (lawful basis); without
+it nothing is imported and the rows are counted (`dietary_skipped`). The
+values are then dropped when the row is read, so they are stored nowhere,
+also not in the dry run's normalised rows (`import_record.normalised_json`).
+**Decision by Alex (owner), 20 Dec 2026: allergies imported from Zenchef
+before the DR-09 legal review, behind the dry-run dietary permission.** This
+adds to DR-181 (allergies in a table of their own); the DR-09 legal review
+stays open and the gate stays. Anonymising erases them for the whole merge
+family (a profile merged into the anonymised one included), and the guest
+detail never shows allergies of an anonymised profile; a rollback removes
+them. Unlike the other tables, the application role may DELETE from
+`guest_allergy` (no `REVOKE DELETE`): the rollback of an import and the
+anonymisation of a guest must remove the imported allergy rows, not keep
+them hidden; health data is erased, never kept anonymised.
+
+(f) **Why the trial recorded no consent** (proef 1873c5d6 = a9e043a +
+cc2e890c; `zenchef-trial.test.ts`). "yes" was read correctly, but every row
+was invalid first: "Non" was no yes/no word (`guest.blocked` invalid), "Excellent
+customer" no rating (`unmapped_value`), and the review date was read as
+`reservation.date`, so time and party size were required. A row with any issue
+gave its group no email, so its yes became `consent_other_contact`. The `'-`
+marker made every date column look invalid. Fixed: the points above, and a
+row with notices only now gives its group the row's own email and phone (it
+is imported); consent stays on the safe side (only the row's own contact,
+never another's; no, empty or unreadable records nothing).
+
+(g) **An unreadable phone** (lead, 2026-12-20). Wherever the guest identity
+is built from a row (guest and reservations files alike): a phone that cannot
+be read on a row with a valid email of its own is left out with the notice
+`ignored_value` (counted in the dry run); the row is imported on its email.
+Without a valid email the row stays invalid (`invalid_value` on the phone),
+as before. Before this, an unreadable phone made every row invalid.
+
+(h) **Codex review of `e960dd01` (DO NOT MERGE; all six points accepted by
+the lead, 2026-12-20).**
+1. *Consent against opt-outs.* Every import yes, dated or not, is checked
+   against the opt-outs of its e-mail address or phone number on every
+   profile of the organisation (archived and merged included). A no there
+   means the yes is not recorded (`consent_opted_out`), unless the yes is
+   dated after that no. The dry run gives the notice; the commit checks it
+   itself. **The lead, 2026-12-20:** review consent gets the same check. A
+   `review_email` yes is checked against the latest `review_email` event of
+   the profiles with that address, and a `review_sms` yes against the latest
+   `review_sms` event of the profiles with that number. A no there means the
+   yes is not recorded (`consent_opted_out`), unless it is dated after that
+   no. Every review yes is in the dry run's causes under the marketing rules
+   (Codex review of `1612437b`): a profile that existed gets
+   `consent_not_recorded`, a row without its own contact
+   `consent_other_contact`, an opted-out contact `consent_opted_out`; a tie
+   (the yes at the very moment of the no) is refused; only the import's own
+   organisation counts; and the commit checks the opt-outs again, so a no
+   recorded between the dry run and the commit holds.
+2. *Allergies without the permission* are dropped when the row is read and
+   stored nowhere, not in `import_record.normalised_json` either; the rows
+   are still counted (`dietary_skipped`).
+3. *Anonymising a merge family* deletes the `guest_allergy` rows of the
+   whole family; the guest detail of an anonymised profile shows no
+   allergies.
+4. *"Bookings number <location>"* counts only under the exact name of the
+   job's location (case and spacing aside); other locations' columns are not
+   imported (no field, the reason on the column) and never land in the
+   organisation-wide notes. This holds for every proposal: the header pass,
+   the AI, and a template the organisation learned at another location
+   (templates are shared by the organisation's locations). A person who maps
+   such a column by hand decides that themselves.
+5. *Review withdrawal after a merge* stops a review request: the sender reads
+   `review_email` across the merge family.
+6. *The down of `20270107100000_consent_review_kinds`* never erases consent
+   evidence: it raises an exception while any `review_email` or `review_sms`
+   event exists, and otherwise only narrows the check again.
+
+(i) **Codex delta review of `ff79e6be` (MERGE AFTER FIXES; all four points
+accepted by the lead, 2026-12-20).**
+1. *Templates across locations.* When a template (shared by the
+   organisation's locations) is applied, the bookings columns are recomputed
+   for the import's location: its own column is the count, also when the
+   template left it out, and every other location's column is ignored, also
+   when the template made it a note line.
+2. *Two locations with the same name* (compared as in (a)): no column is the
+   count, nothing is guessed; the column carries the reason and the job the
+   notice `bookings_location_ambiguous`. No automatic proposal (the AI or a
+   template) gives another column (`Total`) the count either; it is left out
+   and counted in the same notice (Codex review of `851bf2b8`). A person may
+   not map it by hand (D1 below).
+3. *Seconds count.* A consent date keeps its seconds (and milliseconds) when
+   it is read, and is compared with an opt-out at that precision; the other
+   dates of the file still drop their seconds. A time with milliseconds and a
+   zone or offset (`10:11:12.123Z`, `10:11:12.123+01:00`) is read to the
+   millisecond (Codex review of `851bf2b8`).
+4. *An allergy text over the limit* without the dietary permission is not
+   looked at (no `too_long`) and the row is counted as `dietary_skipped`.
+
+(j) **Codex review round 2 of import-complete: consent that must not outlive
+the person's decision (the lead, 2026-12-20).**
+1. *An opt-out binds the address and the number, also on the campaign side.*
+   The audience (count, snapshot) and the check at send read, per email key,
+   the latest marketing no over every profile of the organisation, archived
+   and merged included; per E.164 number the same for `marketing_sms` and
+   `sms`. Such a no wins over the profile's own yes when it is not older than
+   that yes, and ends soft opt-in (`unsubscribed`). A yes on another profile
+   grants nothing. Only a no of the guest or an explicit no of staff counts
+   (an opt-out, an unsubscribe, a STOP; not `contact_changed`, item 9).
+2. *A changed contact withdraws its consent.* When staff change a guest's
+   email address or phone number, the marketing consent in force for the old
+   contact is withdrawn in the same transaction, whatever its source: a new
+   event with source `contact_changed` (migration `20270108100000`), kind
+   `marketing` for the email, `marketing_sms` for the phone. Filling an empty
+   contact or another spelling of the same address is no change. A merge only
+   fills empty contacts, so it withdraws nothing; the edit carries no
+   consent, so the exception "consent given again in the same action" does
+   not arise yet.
+3. *A rolled-back import neutralises its own grant* (the lead, 2026-12-20).
+   The rollback writes its `import_rollback` withdrawal also when it archives
+   the profile. In every organisation-wide decision (the import's opt-out
+   check `consentOptOuts`, the sender's `smsOptedOut`, the campaign check of
+   point 1), neither the import's yes nor its own withdrawal counts, archived
+   profiles included: an earlier opt-out of the number or address is in force
+   again, and importing the same file again gives the same consent as the
+   first import. An opt-out of the guest after the rollback wins.
+4. *A decision keeps the parse's notices.* Deciding a guest group recomputes
+   `not_filled`, but the parse's `not_filled` on a second email or phone (the
+   guest has another value) stays.
+5. *An opt-out stays with the contact it was given for* (Codex review of
+   `0fb2c210`, point 1; the lead, 2026-12-20). `consent_event` records that
+   contact itself: `email_key` (normalised as `guest.email_key`) and
+   `phone_key` (E.164), in migration `20270108100000`. The organisation-wide
+   checks of points 1 and 3 read these keys, not the profile's current
+   contact: after a change the old address keeps its opt-out and the new one
+   does not inherit it. A trigger fills the keys from the profile when the
+   writer sets neither; a `contact_changed` withdrawal records the old contact
+   (it binds only its own profile, item 9).
+   Events from before the migration are backfilled from the profile's contact
+   at that time: the best approximation, since earlier contacts were not
+   kept. The down step drops the columns and relabels `contact_changed` rows
+   `staff` (they stay withdrawals; up cannot tell them apart again).
+6. *The last check before a campaign message leaves reads the same
+   decision* (Codex review of `0fb2c210`, point 2). The delivery worker
+   checks the organisation-wide opt-out of the address (e-mail) or number
+   (SMS) once more, as the audience and the batch do: an opt-out on another
+   profile between queueing and sending stops the message (`opted_out`).
+7. *A changed address withdraws no SMS consent* (Codex review of
+   `0fb2c210`, point 3). For SMS the audience, the batch and the delivery
+   worker read the profile's latest marketing event other than a
+   `contact_changed` withdrawal: an e-mail change withdraws `marketing`
+   (e-mail) only; a phone change withdraws `marketing_sms` (point 2).
+8. *A number opt-out is weighed against the consent that counts for
+   marketing SMS* (Codex review of `0fb2c210`, point 4). An opt-out of the
+   number on another profile wins when it is not older than the profile's own
+   latest yes that counts for SMS: a `marketing_sms` yes, or a `marketing` yes
+   that counts for SMS (not an import's). A service-SMS yes (`sms`) does not
+   count; for e-mail the own latest `marketing` yes.
+9. *`contact_changed` is no organisation-wide no* (the lead, 2026-12-20).
+   Like a rollback's withdrawal
+   it is not the guest's choice: it only ends this profile's consent for that
+   channel. The organisation-wide checks (items 1, 3, 5) count only the
+   guest's own no (an opt-out, an unsubscribe, a STOP) and an explicit no
+   recorded by staff; a typo corrected in an address leaves a yes on another
+   profile with the old address in force. The new contact inherits no consent
+   either, since events carry their own contact.
+10. *No plain contact in the consent history* (Codex review of `221fb1e3`,
+   point 3; the lead, 2026-12-20). `email_key` and `phone_key` hold the sha256
+   (hex) of the contact as the database normalises it, in one place:
+   `consent_email_key()` (lower and trimmed, as `guest.email_key`) and
+   `consent_phone_key()` (the E.164 number as the profile stores it). Every
+   check compares key with key; the application never hashes or normalises
+   these keys itself. Anonymising a guest (staff, and the retention job)
+   clears the keys of its yes events and those of its merge family, and keeps
+   the keys of its no events: the suppression of an opt-out (legitimate
+   interest: never mail that contact again). Only through a database
+   function (item 16). Migration `20270108100000` is not on main yet, so it is
+   amended in the branch.
+11. *A yes counts only for the contact it was given for* (Codex review of
+   `221fb1e3`, point 2; the lead, 2026-12-20). The audience, the batch and the
+   delivery worker count a yes only when its key for the channel (the address
+   for e-mail, the number for SMS) is the profile's current one; the latest
+   event of the kind must still be that yes. No order of contact changes can
+   revive a consent: after an address change and then a phone change, the old
+   general marketing yes sends no SMS to the new number. A yes given while the
+   profile had no number counts for no number.
+12. *One decision for audience, batch and delivery* (Codex review of
+   `221fb1e3`, point 4). `mayMarket()` (rules.ts) decides from the same
+   consent facts (`consentFacts`, audience.ts) for the audience count and
+   snapshot, the batch and the delivery worker; the worker's own SMS opt-out
+   checks are part of those facts (a STOP of the number on any profile; the
+   opt-out of the number weighed as in item 8).
+13. *A yes counts only for its own contact key, a no also for its profile*
+   (Codex review of `9ce42f96`, point 4; the lead, 2026-12-20). The sender's
+   `smsOptedOut` (booking and service SMS too) and the audience's facts read a
+   yes only through its own key, never through the profile: a STOP from number
+   A stays in force for A after the guest says yes to service SMS on number B.
+   A no of the profile counts whatever contact it was given for. The weighing
+   of item 8 counts only the profile's own yes for the current contact.
+14. *Every writer records the contact it acted on* (Codex review of
+   `9ce42f96`, points 2 and 3; the lead, 2026-12-20). The trigger fills no key;
+   it refuses a yes without the key of its channel (`marketing`: an address or
+   a number; `marketing_sms`, `sms`, `review_sms`: a number; `review_email`: an
+   address), so no writer can forget it. A booking records the keys of what the
+   booking itself carried (no phone given: no `phone_key`, so no SMS yes); an
+   unsubscribe records the key of the address or number the message was
+   delivered to (kept on the recipient row), also after the profile's contact
+   changed, and is recorded even when the profile's latest event is a
+   withdrawal that binds only the profile (`contact_changed`); staff and
+   imports record the profile's contact at that moment (staff get
+   `no_contact` for a yes the profile has no contact for; an import records
+   no yes then); a STOP the number it came from; `contact_changed` the old
+   contact. A no without a key still binds its own profile.
+15. *`eventFact` is a tagged SQL expression* (Codex review of `9ce42f96`,
+   point 5): no `sql.raw`, as `sql-static.test.ts` requires.
+16. *Only anonymisation clears a key, and only a yes's* (Codex review of
+   `9ce42f96`, point 6; the lead, 2026-12-20). The application has no update
+   right on `consent_event`; anonymisation calls the SECURITY DEFINER function
+   `app_clear_consent_grant_keys`, which clears the keys of the yes events of
+   the given profiles in the caller's organisation and nothing else. A no's
+   keys cannot be changed.
+17. *A no never fails; a STOP binds its number* (the lead, 2026-12-21). The
+   trigger of item 14 refuses only a yes without a key: a no without one is
+   recorded and binds its own profile, so no withdrawal can fail. *Safety
+   net* (the lead, 2026-12-21, after the final Codex review of `190009de`): a
+   no that arrives with no key at all gets, from the same trigger and for the
+   same channels (`marketing` an address and a number, `review_email` an
+   address, the SMS kinds a number), the key of its profile's current
+   contact, so it binds that address or number as well; it can only block
+   too much, never too little. A no that carries a key is left as it is
+   (`contact_changed` and a STOP pass the old contact explicitly); a no whose
+   profile has no contact stays local to that profile; a yes without a key
+   stays refused. The no of a legacy unsubscribe link (a token without
+   `contact_key`) falls under this net too: it binds the profile's current
+   address. The SMS
+   opt-out reply checks whether the number it came from is opted out already
+   by that number's own latest event, not by the profile's latest SMS event:
+   a profile's no for its old number does not stand in for a STOP from its new
+   one, which is recorded with the new number's key and binds every profile
+   with that number.
+
+(k) **Lead decisions D1 and D2, 2026-12-20.**
+- *D1, a bookings column of another location can only be ignored.* The
+  analysis marks every "Bookings number <location>" column that is not the
+  import's own (another location's, or a name another location of the
+  organisation shares) as `otherLocation` on the source column. The mapping
+  screen offers it only "Do not import", with a short note, and the API
+  refuses any field for it, also a note field chosen by hand, with 422
+  `IMPORT_OTHER_LOCATION_COLUMN`. The server does not trust the stored flag
+  alone (Codex review of `3cc150ad`): it computes the columns again from
+  their names and the job's location at the mapping, at the request of the
+  dry run and at the commit (each 422 for such a mapping, also one saved
+  before D1), and the dry run itself leaves such a column out.
+  *The central filter* (the lead's design decision after the Codex review of
+  `0c6faf66`): the guarantee is a filter where a mapping is applied to rows,
+  not the checks at the entry points (those stay as early feedback). The dry
+  run strips every bookings column of another location from the mapping it
+  reads and from the columns a linked file of the batch takes from its
+  sibling (guest notes included); the commit worker, also a commit queued or
+  resumed, checks the mapping in force of the job and of its batch before
+  every batch and stops the commit as interrupted (`other_location_column`)
+  instead of writing a row; a resume of such a commit is refused (422). The
+  location's names are read once per job, outside the running transaction
+  (no second connection per transaction).
+  *The dry run's dependencies* (the lead's design after the Codex review of
+  `368e3ab1`): the commit writes the rows the dry run stored, so it may only
+  do so while the mappings that dry run read still hold. A dry run records
+  the mapping version of its own file and of every file of the batch it may
+  read (the same set the batch link reads: cancelled files are left out), in
+  the job's preview JSON (internal; a rewrite that loses it fails safe). A
+  commit or resume whose recorded versions no longer hold — a file of the
+  batch remapped since — or whose dry run predates the record, is refused
+  with 409 `IMPORT_DRY_RUN_STALE` ("run the dry run again") and writes
+  nothing; the commit worker stops such a commit as interrupted
+  (`dry_run_stale`). The location check uses exactly those recorded files at
+  their recorded versions, so a cancelled file of the batch blocks nothing.
+  An interrupted commit whose dry run predates the record can only be rolled
+  back. After the Codex review of `68096c27`: no file of a batch is remapped
+  while a file of that batch is queued or committing (409
+  `IMPORT_BATCH_COMMITTING`); the commit worker holds the files its dry run
+  read (its own job FOR UPDATE, the others FOR SHARE, in id order — the order
+  a remap takes its batch FOR UPDATE) through the transaction that checks
+  their versions and writes the batch; a commit with nothing left to write
+  completes without the check. The job's progress says whether an
+  interrupted commit can be resumed (`resumable`); when it cannot (stale, a
+  dry run from before the record, or a bookings column of another location)
+  the import screen offers no Resume, explains why and makes Roll back the
+  action. The record stays internal: the API parses the preview, so neither
+  the versions nor the files it names are sent.
+  After the Codex review of `1e57fef0`: one check (`commitBlocker`) decides
+  for the commit worker, the commit and resume requests and `resumable`
+  (`canResume`), including the location's names as they are now, so the
+  screen never offers a resume the API refuses; the main mapping editor
+  explains `IMPORT_BATCH_COMMITTING` too.
+- *D2, a review yes with an unreadable date* is dated by the import with the
+  cause `consent_date_unreadable`, as a marketing yes is. The unreadable date
+  keeps its notice `ignored_value`, so it is also counted without a yes.
+- *The AI and the built-in aliases* (Codex review of `4f42c459`): an AI value
+  mapping never overrides a value the normaliser reads without the AI, a
+  canonical value or a built-in salutation or rating alias (`Mx` is `none`,
+  never `mr`); such a value is held for the person.
+- *Anonymisation reaches the import* (final Codex review of `190009de`):
+  anonymising a guest, by staff or by the retention job, also erases the
+  values of its import rows: the rows the commit wrote for the guest or its
+  merge family, the rows whose plan points at them (a match or a merge), the
+  groups that have them as a candidate (an identity conflict or ambiguity),
+  the other rows of those groups, and the same source rows in every dry run of
+  that job (`import_record.normalised_json` becomes `{}`). The plan (ids,
+  actions, issue codes), the results and the job's figures stay. The sample
+  values of those jobs' columns (`import_source.schema_json`, the mapping
+  screen's examples) go as well. A row not yet carried out is refused by the
+  commit (`guest_anonymised`).
+  After the Codex delta on `cf2ee44a`: such a job is marked erased
+  (`import_job.erased_at`, migration `20270109100000`). Every later
+  analysis, dry run, decision, commit and resume of it is refused with 409
+  `IMPORT_SOURCE_ERASED`, and a worker run queued before fails or stops
+  (`source_erased`); a new upload of the file is a new import. Its preview
+  keeps only numbers and codes: the unmapped and status values of the source
+  and the names of new tags go.
+  *The central rule of erasure* (the lead, after the Codex delta on
+  `7fce66e0`): the marker covers every file of the batch, and a dry run
+  never reads an erased sibling. One check (`jobErased`, the job row FOR
+  UPDATE; `assertNotErased` in the API) runs on every path that reads the
+  source or writes results (analysis, dry run, mapping save, decisions,
+  commit, resume and their workers), inside the transaction that writes,
+  after the work. Anonymisation takes the same locks, in id order, before it
+  redacts and marks, so whoever comes second writes nothing. The value
+  mappings of erased jobs keep columns and targets, not source values
+  (`app_redact_import_value_mappings`, migration `20270109110000`; the
+  table stays append-only for the application).
+  After the Codex delta on `e5b4df9b`: that function keeps to the tenant
+  context exactly as the `import_mapping` policy does (the location too,
+  unless the context is organisation-wide); no file joins a batch that was
+  erased (409); and the dry run reads the guests it matched FOR SHARE when
+  it persists, so a guest anonymised between the match and the write gets a
+  skipped row without values and the job is marked erased (the first dry
+  run, when anonymisation finds no record yet).
+- *The DR-189 downs* (final Codex review of `190009de`): stepping down
+  `20270104100000` and `20270104110000` takes `shared_value`, `ignored_value`
+  and `too_long` out of the stored plans and the jobs' notice counts as well
+  as the issue lists, as the later notice migrations do.
+
+**Post-go-live (LOW, Codex review of `4f42c459`).** With two locations of the
+same name and a *partial* template, the template merge recounts the bookings
+columns and the notice `bookings_location_ambiguous` can disappear (its count
+becomes 0). The count itself stays safely left out; only the warning is lost.
+To fix after go-live: carry the first pass's ambiguous count into the merged
+result.
+
+**Post-go-live (privacy, final Codex review of `190009de`).** The uploaded
+file stays in the object store (area `quarantine`, key `import_source.file_ref`)
+after the analysis, the commit, a rollback or a cancel, with no end date; for
+a PDF or image the extracted rows are kept beside it (`extracted_ref`), a full
+copy of the rows. Nothing removes either, and anonymising a guest does not
+touch them; a new analysis of the job would read the guest's values again.
+The import rows of a job that never matched or created a profile (a `new`
+plan never committed, a cancelled job) have no link to a guest, so
+anonymisation cannot find them. To decide after go-live: a retention period
+for import files and for the rows of uncommitted jobs.
+
+**Post-go-live (Codex delta on `e5b4df9b`, point 4).** Anonymisation locks the
+guest row and then the import jobs; a commit worker locks its jobs and then
+writes guest rows. When the two meet on the same guest, PostgreSQL detects
+the deadlock and aborts one of them (no data is lost or leaked; the staff
+request fails or the worker retries). To fix after go-live: lock the jobs
+before the guest in anonymisation.
+
+**Open point DR-188.** Referred to as the gate for the no-show flag and the
+bookings number, but no branch has a row or text for it. Its content is not
+invented here; it stays open for the product owner.
 
 ## 3. Changes to the approved v1.0 requirements
 

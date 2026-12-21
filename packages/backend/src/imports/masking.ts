@@ -1,11 +1,10 @@
 import {
   AI_INSTRUCTIONS,
   type AiMappingRequest,
-  GUEST_LANGUAGES,
   IMPORT_LIMITS,
-  RESERVATION_STATUSES,
   type SourceSchema,
   TARGET_FIELD_KEYS,
+  VALUE_TARGETS,
 } from '@guestit/contracts';
 import { maskEmail } from '../notifications/render.ts';
 import type { SourceDocument } from './source.ts';
@@ -93,7 +92,7 @@ export function buildAiRequest(
     request: {
       instructions: AI_INSTRUCTIONS,
       targetFields: TARGET_FIELD_KEYS,
-      valueTargets: { 'reservation.status': RESERVATION_STATUSES, 'guest.language': GUEST_LANGUAGES },
+      valueTargets: VALUE_TARGETS,
       columns,
     },
     names,

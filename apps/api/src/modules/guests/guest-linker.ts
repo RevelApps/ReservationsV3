@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { Locale } from '@guestit/contracts';
+import { consentKeysOf } from '@guestit/backend';
 import type { Transaction } from 'kysely';
 import { ApiError } from '../../common/api-error';
 import type { DB } from '../../database/db.generated';
@@ -187,6 +188,9 @@ export class GuestLinker {
           source: options.consentSource,
           recorded_by: options.actor.actorType === 'staff' ? options.actor.actorId : null,
           occurred_at: options.now,
+          // DR-194 (j), Codex review of 9ce42f96, point 2: the contact this booking carried, not the profile's (no
+          // phone given: no number, so no SMS yes).
+          ...consentKeysOf(normalised),
         })
         .execute();
       await this.audit.tenant(

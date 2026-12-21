@@ -3526,6 +3526,73 @@
             "format": "uuid",
             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
           },
+          "salutation": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "mr",
+                  "mrs",
+                  "family",
+                  "company"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "firstName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "lastName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "companyName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "country": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "birthday": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "month": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "day": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "month",
+                  "day"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "language": {
             "anyOf": [
               {
@@ -3700,6 +3767,30 @@
                   "type": "integer",
                   "minimum": -9007199254740991,
                   "maximum": 9007199254740991
+                },
+                "importedBookings": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "importedNoShow": {
+                  "type": [
+                    "boolean",
+                    "null"
+                  ]
+                },
+                "importedSource": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
                 }
               },
               "required": [
@@ -3716,6 +3807,116 @@
             "type": "string",
             "format": "date-time",
             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+          },
+          "customerSince": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reviewConsent": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "review_email",
+                    "review_sms"
+                  ]
+                },
+                "granted": {
+                  "type": "boolean"
+                },
+                "since": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "kind",
+                "granted",
+                "since"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "allergies": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "allergens": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "gluten",
+                      "crustaceans",
+                      "eggs",
+                      "fish",
+                      "peanuts",
+                      "soybeans",
+                      "milk",
+                      "nuts",
+                      "celery",
+                      "mustard",
+                      "sesame",
+                      "sulphites",
+                      "lupin",
+                      "molluscs"
+                    ]
+                  }
+                },
+                "text": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "source": {
+                  "type": "string",
+                  "enum": [
+                    "import",
+                    "staff"
+                  ]
+                },
+                "confirmedAt": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "allergens",
+                "text",
+                "source",
+                "confirmedAt"
+              ],
+              "additionalProperties": false
+            }
           },
           "version": {
             "type": "integer",
@@ -3880,6 +4081,96 @@
             "minLength": 1,
             "maxLength": 200
           },
+          "salutation": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "mr",
+                  "mrs",
+                  "family",
+                  "company"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "firstName": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "lastName": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "companyName": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "country": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[A-Z]{2}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "birthday": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "month": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 12
+                  },
+                  "day": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 31
+                  }
+                },
+                "required": [
+                  "month",
+                  "day"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "email": {
             "anyOf": [
               {
@@ -3957,6 +4248,96 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 200
+          },
+          "salutation": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "mr",
+                  "mrs",
+                  "family",
+                  "company"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "firstName": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "lastName": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "companyName": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "country": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[A-Z]{2}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "birthday": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "month": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 12
+                  },
+                  "day": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 31
+                  }
+                },
+                "required": [
+                  "month",
+                  "day"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "email": {
             "anyOf": [
@@ -4290,6 +4671,73 @@
                 "format": "uuid",
                 "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
               },
+              "salutation": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "mr",
+                      "mrs",
+                      "family",
+                      "company"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "firstName": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "lastName": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "companyName": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "country": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "birthday": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "month": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      "day": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "required": [
+                      "month",
+                      "day"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
               "language": {
                 "anyOf": [
                   {
@@ -4464,6 +4912,30 @@
                       "type": "integer",
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991
+                    },
+                    "importedBookings": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "importedNoShow": {
+                      "type": [
+                        "boolean",
+                        "null"
+                      ]
+                    },
+                    "importedSource": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     }
                   },
                   "required": [
@@ -4480,6 +4952,116 @@
                 "type": "string",
                 "format": "date-time",
                 "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+              },
+              "customerSince": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date-time",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "reviewConsent": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "review_email",
+                        "review_sms"
+                      ]
+                    },
+                    "granted": {
+                      "type": "boolean"
+                    },
+                    "since": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "granted",
+                    "since"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "allergies": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "allergens": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "gluten",
+                          "crustaceans",
+                          "eggs",
+                          "fish",
+                          "peanuts",
+                          "soybeans",
+                          "milk",
+                          "nuts",
+                          "celery",
+                          "mustard",
+                          "sesame",
+                          "sulphites",
+                          "lupin",
+                          "molluscs"
+                        ]
+                      }
+                    },
+                    "text": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "source": {
+                      "type": "string",
+                      "enum": [
+                        "import",
+                        "staff"
+                      ]
+                    },
+                    "confirmedAt": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "allergens",
+                    "text",
+                    "source",
+                    "confirmedAt"
+                  ],
+                  "additionalProperties": false
+                }
               },
               "version": {
                 "type": "integer",
@@ -4587,6 +5169,73 @@
                 "format": "uuid",
                 "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
               },
+              "salutation": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "mr",
+                      "mrs",
+                      "family",
+                      "company"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "firstName": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "lastName": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "companyName": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "country": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "birthday": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "month": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      "day": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "required": [
+                      "month",
+                      "day"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
               "language": {
                 "anyOf": [
                   {
@@ -4761,6 +5410,30 @@
                       "type": "integer",
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991
+                    },
+                    "importedBookings": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "importedNoShow": {
+                      "type": [
+                        "boolean",
+                        "null"
+                      ]
+                    },
+                    "importedSource": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     }
                   },
                   "required": [
@@ -4777,6 +5450,116 @@
                 "type": "string",
                 "format": "date-time",
                 "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+              },
+              "customerSince": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date-time",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "reviewConsent": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "review_email",
+                        "review_sms"
+                      ]
+                    },
+                    "granted": {
+                      "type": "boolean"
+                    },
+                    "since": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "granted",
+                    "since"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "allergies": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "allergens": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "gluten",
+                          "crustaceans",
+                          "eggs",
+                          "fish",
+                          "peanuts",
+                          "soybeans",
+                          "milk",
+                          "nuts",
+                          "celery",
+                          "mustard",
+                          "sesame",
+                          "sulphites",
+                          "lupin",
+                          "molluscs"
+                        ]
+                      }
+                    },
+                    "text": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "source": {
+                      "type": "string",
+                      "enum": [
+                        "import",
+                        "staff"
+                      ]
+                    },
+                    "confirmedAt": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "allergens",
+                    "text",
+                    "source",
+                    "confirmedAt"
+                  ],
+                  "additionalProperties": false
+                }
               },
               "version": {
                 "type": "integer",
@@ -4860,6 +5643,73 @@
                 "format": "uuid",
                 "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
               },
+              "salutation": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "mr",
+                      "mrs",
+                      "family",
+                      "company"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "firstName": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "lastName": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "companyName": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "country": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "birthday": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "month": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      "day": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "required": [
+                      "month",
+                      "day"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
               "language": {
                 "anyOf": [
                   {
@@ -5034,6 +5884,30 @@
                       "type": "integer",
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991
+                    },
+                    "importedBookings": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "importedNoShow": {
+                      "type": [
+                        "boolean",
+                        "null"
+                      ]
+                    },
+                    "importedSource": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     }
                   },
                   "required": [
@@ -5050,6 +5924,116 @@
                 "type": "string",
                 "format": "date-time",
                 "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+              },
+              "customerSince": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date-time",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "reviewConsent": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "review_email",
+                        "review_sms"
+                      ]
+                    },
+                    "granted": {
+                      "type": "boolean"
+                    },
+                    "since": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "granted",
+                    "since"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "allergies": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "allergens": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "gluten",
+                          "crustaceans",
+                          "eggs",
+                          "fish",
+                          "peanuts",
+                          "soybeans",
+                          "milk",
+                          "nuts",
+                          "celery",
+                          "mustard",
+                          "sesame",
+                          "sulphites",
+                          "lupin",
+                          "molluscs"
+                        ]
+                      }
+                    },
+                    "text": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "source": {
+                      "type": "string",
+                      "enum": [
+                        "import",
+                        "staff"
+                      ]
+                    },
+                    "confirmedAt": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "allergens",
+                    "text",
+                    "source",
+                    "confirmedAt"
+                  ],
+                  "additionalProperties": false
+                }
               },
               "version": {
                 "type": "integer",
@@ -5148,6 +6132,73 @@
                 "format": "uuid",
                 "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
               },
+              "salutation": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "mr",
+                      "mrs",
+                      "family",
+                      "company"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "firstName": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "lastName": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "companyName": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "country": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "birthday": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "month": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      "day": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "required": [
+                      "month",
+                      "day"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
               "language": {
                 "anyOf": [
                   {
@@ -5322,6 +6373,30 @@
                       "type": "integer",
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991
+                    },
+                    "importedBookings": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "importedNoShow": {
+                      "type": [
+                        "boolean",
+                        "null"
+                      ]
+                    },
+                    "importedSource": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     }
                   },
                   "required": [
@@ -5338,6 +6413,116 @@
                 "type": "string",
                 "format": "date-time",
                 "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+              },
+              "customerSince": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date-time",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "reviewConsent": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "review_email",
+                        "review_sms"
+                      ]
+                    },
+                    "granted": {
+                      "type": "boolean"
+                    },
+                    "since": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "granted",
+                    "since"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "allergies": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "allergens": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "gluten",
+                          "crustaceans",
+                          "eggs",
+                          "fish",
+                          "peanuts",
+                          "soybeans",
+                          "milk",
+                          "nuts",
+                          "celery",
+                          "mustard",
+                          "sesame",
+                          "sulphites",
+                          "lupin",
+                          "molluscs"
+                        ]
+                      }
+                    },
+                    "text": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "source": {
+                      "type": "string",
+                      "enum": [
+                        "import",
+                        "staff"
+                      ]
+                    },
+                    "confirmedAt": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "allergens",
+                    "text",
+                    "source",
+                    "confirmedAt"
+                  ],
+                  "additionalProperties": false
+                }
               },
               "version": {
                 "type": "integer",
@@ -5422,6 +6607,73 @@
                   "type": "string",
                   "format": "uuid",
                   "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                "salutation": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "mr",
+                        "mrs",
+                        "family",
+                        "company"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "firstName": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "lastName": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "companyName": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "country": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "birthday": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "month": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "day": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "month",
+                        "day"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
                 },
                 "language": {
                   "anyOf": [
@@ -5597,6 +6849,30 @@
                         "type": "integer",
                         "minimum": -9007199254740991,
                         "maximum": 9007199254740991
+                      },
+                      "importedBookings": {
+                        "anyOf": [
+                          {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "importedNoShow": {
+                        "type": [
+                          "boolean",
+                          "null"
+                        ]
+                      },
+                      "importedSource": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
                       }
                     },
                     "required": [
@@ -5613,6 +6889,116 @@
                   "type": "string",
                   "format": "date-time",
                   "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                },
+                "customerSince": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "reviewConsent": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "review_email",
+                          "review_sms"
+                        ]
+                      },
+                      "granted": {
+                        "type": "boolean"
+                      },
+                      "since": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "granted",
+                      "since"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "allergies": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "allergens": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "enum": [
+                            "gluten",
+                            "crustaceans",
+                            "eggs",
+                            "fish",
+                            "peanuts",
+                            "soybeans",
+                            "milk",
+                            "nuts",
+                            "celery",
+                            "mustard",
+                            "sesame",
+                            "sulphites",
+                            "lupin",
+                            "molluscs"
+                          ]
+                        }
+                      },
+                      "text": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "source": {
+                        "type": "string",
+                        "enum": [
+                          "import",
+                          "staff"
+                        ]
+                      },
+                      "confirmedAt": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "allergens",
+                      "text",
+                      "source",
+                      "confirmedAt"
+                    ],
+                    "additionalProperties": false
+                  }
                 },
                 "version": {
                   "type": "integer",
@@ -5664,7 +7050,9 @@
                   "enum": [
                     "marketing",
                     "sms",
-                    "marketing_sms"
+                    "marketing_sms",
+                    "review_email",
+                    "review_sms"
                   ]
                 },
                 "granted": {
@@ -5676,7 +7064,10 @@
                     "staff",
                     "booking",
                     "import",
-                    "guest"
+                    "guest",
+                    "unsubscribe",
+                    "import_rollback",
+                    "contact_changed"
                   ]
                 },
                 "occurredAt": {
@@ -38186,7 +39577,8 @@
                     "zip_entry_skipped",
                     "zip_nested_skipped",
                     "document_pages_cut",
-                    "extraction_field_unsupported"
+                    "extraction_field_unsupported",
+                    "bookings_location_ambiguous"
                   ]
                 },
                 "count": {
@@ -38387,6 +39779,9 @@
                           "type": "number",
                           "minimum": 0,
                           "maximum": 1
+                        },
+                        "otherLocation": {
+                          "type": "boolean"
                         }
                       },
                       "required": [
@@ -38455,8 +39850,32 @@
                                 "guest.tags",
                                 "guest.notes",
                                 "guest.marketingConsent",
+                                "guest.marketingConsentAt",
+                                "guest.smsConsent",
+                                "guest.smsConsentAt",
                                 "guest.dietary",
                                 "guest.blocked",
+                                "guest.salutation",
+                                "guest.companyName",
+                                "guest.status",
+                                "guest.emailAlt",
+                                "guest.phoneAlt",
+                                "guest.lastActivityAt",
+                                "guest.reviewEmailConsent",
+                                "guest.reviewEmailConsentAt",
+                                "guest.reviewSmsConsent",
+                                "guest.reviewSmsConsentAt",
+                                "guest.customerSince",
+                                "guest.importedBookings",
+                                "guest.importedNoShow",
+                                "guest.allergens",
+                                "guest.allergyText",
+                                "guest.country",
+                                "guest.birthday",
+                                "guest.addressLine",
+                                "guest.postalCode",
+                                "guest.town",
+                                "guest.noteField",
                                 "reservation.externalId",
                                 "reservation.guestRef",
                                 "reservation.date",
@@ -38470,7 +39889,8 @@
                                 "reservation.tags",
                                 "reservation.cancelledAt",
                                 "reservation.noShow",
-                                "reservation.createdAt"
+                                "reservation.createdAt",
+                                "reservation.noteField"
                               ]
                             },
                             {
@@ -38593,8 +40013,32 @@
                         "guest.tags",
                         "guest.notes",
                         "guest.marketingConsent",
+                        "guest.marketingConsentAt",
+                        "guest.smsConsent",
+                        "guest.smsConsentAt",
                         "guest.dietary",
                         "guest.blocked",
+                        "guest.salutation",
+                        "guest.companyName",
+                        "guest.status",
+                        "guest.emailAlt",
+                        "guest.phoneAlt",
+                        "guest.lastActivityAt",
+                        "guest.reviewEmailConsent",
+                        "guest.reviewEmailConsentAt",
+                        "guest.reviewSmsConsent",
+                        "guest.reviewSmsConsentAt",
+                        "guest.customerSince",
+                        "guest.importedBookings",
+                        "guest.importedNoShow",
+                        "guest.allergens",
+                        "guest.allergyText",
+                        "guest.country",
+                        "guest.birthday",
+                        "guest.addressLine",
+                        "guest.postalCode",
+                        "guest.town",
+                        "guest.noteField",
                         "reservation.externalId",
                         "reservation.guestRef",
                         "reservation.date",
@@ -38608,7 +40052,8 @@
                         "reservation.tags",
                         "reservation.cancelledAt",
                         "reservation.noShow",
-                        "reservation.createdAt"
+                        "reservation.createdAt",
+                        "reservation.noteField"
                       ]
                     }
                   }
@@ -38746,6 +40191,11 @@
                         "type": "integer",
                         "minimum": 0,
                         "maximum": 9007199254740991
+                      },
+                      "beyondRetention": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
                       }
                     },
                     "required": [
@@ -38827,7 +40277,11 @@
                             "occupancy_clash",
                             "table_not_found",
                             "service_time_conflict",
-                            "dietary_skipped"
+                            "dietary_skipped",
+                            "consent_date_unreadable",
+                            "consent_other_contact",
+                            "consent_not_recorded",
+                            "consent_opted_out"
                           ]
                         },
                         "count": {
@@ -38883,7 +40337,9 @@
                           "type": "string",
                           "enum": [
                             "reservation.status",
-                            "guest.language"
+                            "guest.language",
+                            "guest.salutation",
+                            "guest.status"
                           ]
                         },
                         "value": {
@@ -38901,6 +40357,102 @@
                         "count"
                       ],
                       "additionalProperties": false
+                    }
+                  },
+                  "notices": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "field": {
+                          "type": "string",
+                          "enum": [
+                            "guest.externalId",
+                            "guest.name",
+                            "guest.firstName",
+                            "guest.lastName",
+                            "guest.email",
+                            "guest.phone",
+                            "guest.language",
+                            "guest.tags",
+                            "guest.notes",
+                            "guest.marketingConsent",
+                            "guest.marketingConsentAt",
+                            "guest.smsConsent",
+                            "guest.smsConsentAt",
+                            "guest.dietary",
+                            "guest.blocked",
+                            "guest.salutation",
+                            "guest.companyName",
+                            "guest.status",
+                            "guest.emailAlt",
+                            "guest.phoneAlt",
+                            "guest.lastActivityAt",
+                            "guest.reviewEmailConsent",
+                            "guest.reviewEmailConsentAt",
+                            "guest.reviewSmsConsent",
+                            "guest.reviewSmsConsentAt",
+                            "guest.customerSince",
+                            "guest.importedBookings",
+                            "guest.importedNoShow",
+                            "guest.allergens",
+                            "guest.allergyText",
+                            "guest.country",
+                            "guest.birthday",
+                            "guest.addressLine",
+                            "guest.postalCode",
+                            "guest.town",
+                            "guest.noteField",
+                            "reservation.externalId",
+                            "reservation.guestRef",
+                            "reservation.date",
+                            "reservation.time",
+                            "reservation.partySize",
+                            "reservation.status",
+                            "reservation.source",
+                            "reservation.areaOrTable",
+                            "reservation.durationMin",
+                            "reservation.note",
+                            "reservation.tags",
+                            "reservation.cancelledAt",
+                            "reservation.noShow",
+                            "reservation.createdAt",
+                            "reservation.noteField"
+                          ]
+                        },
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "required_field",
+                            "invalid_value",
+                            "unmapped_value",
+                            "nonexistent_time",
+                            "shared_value",
+                            "ignored_value",
+                            "too_long",
+                            "not_filled",
+                            "computed_value",
+                            "tag_limit"
+                          ]
+                        },
+                        "count": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "field",
+                        "code",
+                        "count"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "newGuestTags": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
                     }
                   },
                   "ready": {
@@ -39039,6 +40591,9 @@
                         "type": "null"
                       }
                     ]
+                  },
+                  "resumable": {
+                    "type": "boolean"
                   }
                 },
                 "required": [
@@ -39052,7 +40607,8 @@
                   "committedBy",
                   "startedAt",
                   "finishedAt",
-                  "stopReason"
+                  "stopReason",
+                  "resumable"
                 ],
                 "additionalProperties": false
               },
@@ -39686,7 +41242,8 @@
                           "zip_entry_skipped",
                           "zip_nested_skipped",
                           "document_pages_cut",
-                          "extraction_field_unsupported"
+                          "extraction_field_unsupported",
+                          "bookings_location_ambiguous"
                         ]
                       },
                       "count": {
@@ -39877,8 +41434,32 @@
                         "guest.tags",
                         "guest.notes",
                         "guest.marketingConsent",
+                        "guest.marketingConsentAt",
+                        "guest.smsConsent",
+                        "guest.smsConsentAt",
                         "guest.dietary",
                         "guest.blocked",
+                        "guest.salutation",
+                        "guest.companyName",
+                        "guest.status",
+                        "guest.emailAlt",
+                        "guest.phoneAlt",
+                        "guest.lastActivityAt",
+                        "guest.reviewEmailConsent",
+                        "guest.reviewEmailConsentAt",
+                        "guest.reviewSmsConsent",
+                        "guest.reviewSmsConsentAt",
+                        "guest.customerSince",
+                        "guest.importedBookings",
+                        "guest.importedNoShow",
+                        "guest.allergens",
+                        "guest.allergyText",
+                        "guest.country",
+                        "guest.birthday",
+                        "guest.addressLine",
+                        "guest.postalCode",
+                        "guest.town",
+                        "guest.noteField",
                         "reservation.externalId",
                         "reservation.guestRef",
                         "reservation.date",
@@ -39892,7 +41473,8 @@
                         "reservation.tags",
                         "reservation.cancelledAt",
                         "reservation.noShow",
-                        "reservation.createdAt"
+                        "reservation.createdAt",
+                        "reservation.noteField"
                       ]
                     },
                     {
@@ -40015,8 +41597,32 @@
                               "guest.tags",
                               "guest.notes",
                               "guest.marketingConsent",
+                              "guest.marketingConsentAt",
+                              "guest.smsConsent",
+                              "guest.smsConsentAt",
                               "guest.dietary",
                               "guest.blocked",
+                              "guest.salutation",
+                              "guest.companyName",
+                              "guest.status",
+                              "guest.emailAlt",
+                              "guest.phoneAlt",
+                              "guest.lastActivityAt",
+                              "guest.reviewEmailConsent",
+                              "guest.reviewEmailConsentAt",
+                              "guest.reviewSmsConsent",
+                              "guest.reviewSmsConsentAt",
+                              "guest.customerSince",
+                              "guest.importedBookings",
+                              "guest.importedNoShow",
+                              "guest.allergens",
+                              "guest.allergyText",
+                              "guest.country",
+                              "guest.birthday",
+                              "guest.addressLine",
+                              "guest.postalCode",
+                              "guest.town",
+                              "guest.noteField",
                               "reservation.externalId",
                               "reservation.guestRef",
                               "reservation.date",
@@ -40030,7 +41636,8 @@
                               "reservation.tags",
                               "reservation.cancelledAt",
                               "reservation.noShow",
-                              "reservation.createdAt"
+                              "reservation.createdAt",
+                              "reservation.noteField"
                             ]
                           },
                           {
@@ -40282,8 +41889,32 @@
                         "guest.tags",
                         "guest.notes",
                         "guest.marketingConsent",
+                        "guest.marketingConsentAt",
+                        "guest.smsConsent",
+                        "guest.smsConsentAt",
                         "guest.dietary",
                         "guest.blocked",
+                        "guest.salutation",
+                        "guest.companyName",
+                        "guest.status",
+                        "guest.emailAlt",
+                        "guest.phoneAlt",
+                        "guest.lastActivityAt",
+                        "guest.reviewEmailConsent",
+                        "guest.reviewEmailConsentAt",
+                        "guest.reviewSmsConsent",
+                        "guest.reviewSmsConsentAt",
+                        "guest.customerSince",
+                        "guest.importedBookings",
+                        "guest.importedNoShow",
+                        "guest.allergens",
+                        "guest.allergyText",
+                        "guest.country",
+                        "guest.birthday",
+                        "guest.addressLine",
+                        "guest.postalCode",
+                        "guest.town",
+                        "guest.noteField",
                         "reservation.externalId",
                         "reservation.guestRef",
                         "reservation.date",
@@ -40297,7 +41928,8 @@
                         "reservation.tags",
                         "reservation.cancelledAt",
                         "reservation.noShow",
-                        "reservation.createdAt"
+                        "reservation.createdAt",
+                        "reservation.noteField"
                       ]
                     },
                     {
@@ -40447,7 +42079,11 @@
                     "occupancy_clash",
                     "table_not_found",
                     "service_time_conflict",
-                    "dietary_skipped"
+                    "dietary_skipped",
+                    "consent_date_unreadable",
+                    "consent_other_contact",
+                    "consent_not_recorded",
+                    "consent_opted_out"
                   ]
                 },
                 "issues": {
@@ -40470,8 +42106,32 @@
                               "guest.tags",
                               "guest.notes",
                               "guest.marketingConsent",
+                              "guest.marketingConsentAt",
+                              "guest.smsConsent",
+                              "guest.smsConsentAt",
                               "guest.dietary",
                               "guest.blocked",
+                              "guest.salutation",
+                              "guest.companyName",
+                              "guest.status",
+                              "guest.emailAlt",
+                              "guest.phoneAlt",
+                              "guest.lastActivityAt",
+                              "guest.reviewEmailConsent",
+                              "guest.reviewEmailConsentAt",
+                              "guest.reviewSmsConsent",
+                              "guest.reviewSmsConsentAt",
+                              "guest.customerSince",
+                              "guest.importedBookings",
+                              "guest.importedNoShow",
+                              "guest.allergens",
+                              "guest.allergyText",
+                              "guest.country",
+                              "guest.birthday",
+                              "guest.addressLine",
+                              "guest.postalCode",
+                              "guest.town",
+                              "guest.noteField",
                               "reservation.externalId",
                               "reservation.guestRef",
                               "reservation.date",
@@ -40485,7 +42145,8 @@
                               "reservation.tags",
                               "reservation.cancelledAt",
                               "reservation.noShow",
-                              "reservation.createdAt"
+                              "reservation.createdAt",
+                              "reservation.noteField"
                             ]
                           },
                           {
@@ -40499,7 +42160,13 @@
                           "required_field",
                           "invalid_value",
                           "unmapped_value",
-                          "nonexistent_time"
+                          "nonexistent_time",
+                          "shared_value",
+                          "ignored_value",
+                          "too_long",
+                          "not_filled",
+                          "computed_value",
+                          "tag_limit"
                         ]
                       }
                     },
@@ -40999,8 +42666,32 @@
                             "guest.tags",
                             "guest.notes",
                             "guest.marketingConsent",
+                            "guest.marketingConsentAt",
+                            "guest.smsConsent",
+                            "guest.smsConsentAt",
                             "guest.dietary",
                             "guest.blocked",
+                            "guest.salutation",
+                            "guest.companyName",
+                            "guest.status",
+                            "guest.emailAlt",
+                            "guest.phoneAlt",
+                            "guest.lastActivityAt",
+                            "guest.reviewEmailConsent",
+                            "guest.reviewEmailConsentAt",
+                            "guest.reviewSmsConsent",
+                            "guest.reviewSmsConsentAt",
+                            "guest.customerSince",
+                            "guest.importedBookings",
+                            "guest.importedNoShow",
+                            "guest.allergens",
+                            "guest.allergyText",
+                            "guest.country",
+                            "guest.birthday",
+                            "guest.addressLine",
+                            "guest.postalCode",
+                            "guest.town",
+                            "guest.noteField",
                             "reservation.externalId",
                             "reservation.guestRef",
                             "reservation.date",
@@ -41014,7 +42705,8 @@
                             "reservation.tags",
                             "reservation.cancelledAt",
                             "reservation.noShow",
-                            "reservation.createdAt"
+                            "reservation.createdAt",
+                            "reservation.noteField"
                           ]
                         },
                         {
@@ -41156,6 +42848,11 @@
                         "type": "integer",
                         "minimum": 0,
                         "maximum": 9007199254740991
+                      },
+                      "beyondRetention": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
                       }
                     },
                     "required": [
@@ -41237,7 +42934,11 @@
                             "occupancy_clash",
                             "table_not_found",
                             "service_time_conflict",
-                            "dietary_skipped"
+                            "dietary_skipped",
+                            "consent_date_unreadable",
+                            "consent_other_contact",
+                            "consent_not_recorded",
+                            "consent_opted_out"
                           ]
                         },
                         "count": {
@@ -41293,7 +42994,9 @@
                           "type": "string",
                           "enum": [
                             "reservation.status",
-                            "guest.language"
+                            "guest.language",
+                            "guest.salutation",
+                            "guest.status"
                           ]
                         },
                         "value": {
@@ -41311,6 +43014,102 @@
                         "count"
                       ],
                       "additionalProperties": false
+                    }
+                  },
+                  "notices": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "field": {
+                          "type": "string",
+                          "enum": [
+                            "guest.externalId",
+                            "guest.name",
+                            "guest.firstName",
+                            "guest.lastName",
+                            "guest.email",
+                            "guest.phone",
+                            "guest.language",
+                            "guest.tags",
+                            "guest.notes",
+                            "guest.marketingConsent",
+                            "guest.marketingConsentAt",
+                            "guest.smsConsent",
+                            "guest.smsConsentAt",
+                            "guest.dietary",
+                            "guest.blocked",
+                            "guest.salutation",
+                            "guest.companyName",
+                            "guest.status",
+                            "guest.emailAlt",
+                            "guest.phoneAlt",
+                            "guest.lastActivityAt",
+                            "guest.reviewEmailConsent",
+                            "guest.reviewEmailConsentAt",
+                            "guest.reviewSmsConsent",
+                            "guest.reviewSmsConsentAt",
+                            "guest.customerSince",
+                            "guest.importedBookings",
+                            "guest.importedNoShow",
+                            "guest.allergens",
+                            "guest.allergyText",
+                            "guest.country",
+                            "guest.birthday",
+                            "guest.addressLine",
+                            "guest.postalCode",
+                            "guest.town",
+                            "guest.noteField",
+                            "reservation.externalId",
+                            "reservation.guestRef",
+                            "reservation.date",
+                            "reservation.time",
+                            "reservation.partySize",
+                            "reservation.status",
+                            "reservation.source",
+                            "reservation.areaOrTable",
+                            "reservation.durationMin",
+                            "reservation.note",
+                            "reservation.tags",
+                            "reservation.cancelledAt",
+                            "reservation.noShow",
+                            "reservation.createdAt",
+                            "reservation.noteField"
+                          ]
+                        },
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "required_field",
+                            "invalid_value",
+                            "unmapped_value",
+                            "nonexistent_time",
+                            "shared_value",
+                            "ignored_value",
+                            "too_long",
+                            "not_filled",
+                            "computed_value",
+                            "tag_limit"
+                          ]
+                        },
+                        "count": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "field",
+                        "code",
+                        "count"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "newGuestTags": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
                     }
                   },
                   "ready": {
@@ -41449,6 +43248,9 @@
                         "type": "null"
                       }
                     ]
+                  },
+                  "resumable": {
+                    "type": "boolean"
                   }
                 },
                 "required": [
@@ -41462,7 +43264,8 @@
                   "committedBy",
                   "startedAt",
                   "finishedAt",
-                  "stopReason"
+                  "stopReason",
+                  "resumable"
                 ],
                 "additionalProperties": false
               },
@@ -41865,6 +43668,9 @@
                 "type": "null"
               }
             ]
+          },
+          "resumable": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -41878,7 +43684,8 @@
           "committedBy",
           "startedAt",
           "finishedAt",
-          "stopReason"
+          "stopReason",
+          "resumable"
         ],
         "additionalProperties": false
       },
@@ -86490,7 +88297,7 @@
             }
           },
           "422": {
-            "description": "VALIDATION_FAILED (a field outside the allowlist), IMPORT_UNKNOWN_COLUMN, IMPORT_DUPLICATE_COLUMN, IMPORT_DUPLICATE_TARGET, IMPORT_VALUE_MAPPING",
+            "description": "VALIDATION_FAILED (a field outside the allowlist), IMPORT_UNKNOWN_COLUMN, IMPORT_DUPLICATE_COLUMN, IMPORT_DUPLICATE_TARGET, IMPORT_VALUE_MAPPING, IMPORT_OTHER_LOCATION_COLUMN (DR-194: a bookings column of another location)",
             "headers": {
               "X-Request-Id": {
                 "$ref": "#/components/headers/RequestId"
@@ -86704,7 +88511,11 @@
                 "occupancy_clash",
                 "table_not_found",
                 "service_time_conflict",
-                "dietary_skipped"
+                "dietary_skipped",
+                "consent_date_unreadable",
+                "consent_other_contact",
+                "consent_not_recorded",
+                "consent_opted_out"
               ]
             },
             "required": false,

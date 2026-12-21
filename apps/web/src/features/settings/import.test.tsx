@@ -307,6 +307,36 @@ describe('data import (block B23; AIMIG-001..004)', () => {
     expect(await screen.findByText('Koppeling opgeslagen.')).toBeVisible();
   });
 
+  it('DR-194 (D1): a bookings column of another location can only be ignored, and says why', async () => {
+    const elders = {
+      name: 'Bookings number Elders',
+      inferredType: 'integer' as const,
+      samples: ['12'],
+      nullRatio: 0,
+      uniqueRatio: 1,
+      otherLocation: true,
+    };
+    const withOther = job({
+      schema: { ...schema, columns: [...schema.columns, elders] },
+      mapping: {
+        ...job().mapping!,
+        entries: [
+          ...job().mapping!.entries,
+          entry({ sourceColumn: elders.name, targetField: null, confidence: null, level: 'high', sampleValid: null }),
+        ],
+      },
+    });
+    setup({ [`GET ${BASE}/imports/${JOB}`]: () => ok(withOther) });
+    await open();
+    const detail = await openJob();
+    const select = within(detail).getByRole('combobox', { name: 'Veld voor kolom Bookings number Elders' });
+    expect(select).toHaveValue('');
+    expect(select).toBeDisabled();
+    expect(within(select).getAllByRole('option')).toHaveLength(1);
+    const row = within(detail).getAllByTestId('import-column')[3]!;
+    expect(within(row).getByText('Boekingen van een andere locatie: worden niet geïmporteerd.')).toBeVisible();
+  });
+
   it('a field taken by one column cannot be chosen for another; a change is marked', async () => {
     setup();
     await open();
@@ -327,6 +357,14 @@ describe('data import (block B23; AIMIG-001..004)', () => {
     expect(await screen.findByText(/De import is intussen gewijzigd/)).toBeVisible();
   });
 
+  it('a save while a file of the upload is being imported says so', async () => {
+    setup({ [`POST ${BASE}/imports/${JOB}/map`]: () => error(409, 'IMPORT_BATCH_COMMITTING') });
+    await open();
+    const detail = await openJob();
+    fireEvent.click(within(detail).getByRole('button', { name: 'Koppeling opslaan' }));
+    expect(await screen.findByText(/Een bestand van deze upload wordt geïmporteerd/)).toBeVisible();
+  });
+
   it('a file that cannot be read shows why; the same file again is pointed out', async () => {
     setup({
       [`GET ${BASE}/imports/${JOB}`]: () =>
@@ -337,5 +375,57 @@ describe('data import (block B23; AIMIG-001..004)', () => {
     expect(within(detail).getByRole('alert')).toHaveTextContent('om veiligheidsredenen niet gelezen');
     expect(within(detail).getByText(/eerder geüpload/)).toBeVisible();
     expect(within(detail).queryByRole('button', { name: 'Koppeling opslaan' })).toBeNull();
+  });
+});
+
+describe('value mappings of the Zenchef guest fields (DR-189)', () => {
+  it('keeps the salutation and guest-status mappings of columns still mapped; drops those of a column taken off', async () => {
+    const columns = ['Naam', 'Civility', 'Guest Status'];
+    const zenchef = job({
+      schema: {
+        ...schema,
+        columns: columns.map((name) => ({ name, inferredType: 'text', samples: [], nullRatio: 0, uniqueRatio: 0.1 })),
+      },
+      mapping: {
+        version: 1,
+        origin: 'ai',
+        entries: [
+          entry({ sourceColumn: 'Naam', targetField: 'guest.name' }),
+          entry({ sourceColumn: 'Civility', targetField: 'guest.salutation' }),
+          entry({ sourceColumn: 'Guest Status', targetField: 'guest.status' }),
+        ],
+        valueMappings: [
+          { sourceColumn: 'Civility', sourceValue: 'Ms', targetValue: 'mrs' },
+          { sourceColumn: 'Guest Status', sourceValue: 'Normal', targetValue: 'none' },
+        ],
+        missing: [],
+      },
+    });
+    const api = setup({
+      [`GET ${BASE}/imports`]: () => ok({ items: [summary(zenchef)] }),
+      [`GET ${BASE}/imports/${JOB}`]: () => ok(zenchef),
+      [`POST ${BASE}/imports/${JOB}/map`]: () => ok({ ...zenchef, status: 'mapped', version: 3 }),
+    });
+    await open();
+    const detail = await openJob();
+    const civility = within(detail).getByRole('combobox', { name: 'Veld voor kolom Civility' });
+    expect(civility).toHaveValue('guest.salutation');
+    expect(within(civility).getByRole('option', { name: 'Aanhef' })).toBeInTheDocument();
+    expect(within(detail).getByRole('combobox', { name: 'Veld voor kolom Guest Status' })).toHaveValue('guest.status');
+    const saved = () =>
+      api.calls
+        .filter((c) => c.key === `POST ${BASE}/imports/${JOB}/map`)
+        .map((c) => (c.body as { valueMappings: unknown[] }).valueMappings);
+    fireEvent.click(within(detail).getByRole('button', { name: 'Koppeling opslaan' }));
+    await waitFor(() => expect(saved()).toHaveLength(1));
+    expect(saved()[0]).toEqual(zenchef.mapping!.valueMappings);
+
+    // The editor shows the saved job again: read the column's field anew.
+    fireEvent.change(await within(detail).findByRole('combobox', { name: 'Veld voor kolom Civility' }), {
+      target: { value: '' },
+    });
+    fireEvent.click(within(detail).getByRole('button', { name: 'Koppeling opslaan' }));
+    await waitFor(() => expect(saved()).toHaveLength(2));
+    expect(saved()[1]).toEqual([{ sourceColumn: 'Guest Status', sourceValue: 'Normal', targetValue: 'none' }]);
   });
 });

@@ -2473,6 +2473,7 @@
       "mapping": "Koppeling van de kolommen",
       "fieldFor": "Veld voor kolom {column}",
       "skip": "Niet importeren",
+      "otherLocation": "Boekingen van een andere locatie: worden niet geïmporteerd.",
       "guestFields": "Gast",
       "reservationFields": "Reservering",
       "changed": "Gewijzigd",
@@ -2513,10 +2514,12 @@
         "IMPORT_DUPLICATE_TARGET": "Een veld kan maar aan één kolom gekoppeld worden.",
         "IMPORT_UNKNOWN_COLUMN": "Een kolom bestaat niet in dit bestand.",
         "IMPORT_VALUE_MAPPING": "Een waardekoppeling past niet bij de gekozen velden.",
+        "IMPORT_OTHER_LOCATION_COLUMN": "Deze kolom telt de boekingen van een andere locatie en kan alleen worden overgeslagen.",
         "IMPORT_NOT_ANALYZED": "Het bestand is nog niet geanalyseerd.",
         "IMPORT_FILE_MISSING": "Het geüploade bestand is niet meer beschikbaar. Upload het opnieuw.",
         "IMPORT_BUSY": "Het bestand wordt nog geanalyseerd.",
         "IMPORT_FAILED": "Dit bestand kon niet gelezen worden. Upload een verbeterd bestand.",
+        "IMPORT_BATCH_COMMITTING": "Een bestand van deze upload wordt geïmporteerd. Wijzig de koppeling als dat klaar is.",
         "IMPORT_DOC": "Oude Word-bestanden (.doc) kunnen niet gelezen worden. Sla het bestand op als .docx of PDF en upload het opnieuw.",
         "IMPORT_ZIP": "Het ZIP-bestand kan niet veilig geopend worden.",
         "IMPORT_ZIP_EMPTY": "Het ZIP-bestand bevat geen bestand om te importeren.",
@@ -2533,6 +2536,9 @@
         "guest_tags": "Gastlabels",
         "guest_notes": "Notities over de gast",
         "guest_marketingConsent": "Toestemming nieuwsbrief",
+        "guest_marketingConsentAt": "Datum toestemming nieuwsbrief",
+        "guest_smsConsent": "Toestemming marketing-sms",
+        "guest_smsConsentAt": "Datum toestemming marketing-sms",
         "guest_dietary": "Dieetwensen en allergieën",
         "guest_blocked": "Geblokkeerd",
         "reservation_externalId": "Reserveringsnummer uit het oude systeem",
@@ -2548,7 +2554,29 @@
         "reservation_tags": "Reserveringslabels",
         "reservation_cancelledAt": "Geannuleerd op",
         "reservation_noShow": "No-show",
-        "reservation_createdAt": "Geboekt op"
+        "reservation_createdAt": "Geboekt op",
+        "guest_salutation": "Aanhef",
+        "guest_companyName": "Bedrijfsnaam",
+        "guest_status": "Gastwaardering (wordt een gasttag)",
+        "guest_emailAlt": "Tweede e-mail (alleen zonder eigen e-mail)",
+        "guest_phoneAlt": "Tweede telefoon (alleen zonder eigen telefoon)",
+        "guest_lastActivityAt": "Laatste activiteit",
+        "guest_country": "Land",
+        "guest_birthday": "Verjaardag (dag en maand, geen jaar)",
+        "guest_addressLine": "Adres (straat en huisnummer, voor factuurgegevens)",
+        "guest_postalCode": "Postcode (voor factuurgegevens)",
+        "guest_town": "Plaats (voor factuurgegevens)",
+        "guest_reviewEmailConsent": "Toestemming voor reviewverzoeken per e-mail",
+        "guest_reviewEmailConsentAt": "Datum toestemming reviewverzoeken per e-mail",
+        "guest_reviewSmsConsent": "Toestemming voor reviewverzoeken per sms",
+        "guest_reviewSmsConsentAt": "Datum toestemming reviewverzoeken per sms",
+        "guest_customerSince": "Klant sinds",
+        "guest_importedBookings": "Reserveringen in Zenchef (geïmporteerd)",
+        "guest_importedNoShow": "No-show in het oude systeem (geïmporteerd)",
+        "guest_allergens": "Allergieën (de 14 EU-allergenen)",
+        "guest_allergyText": "Allergieën (overig, zoals geschreven)",
+        "guest_noteField": "Regel in gastnotitie",
+        "reservation_noteField": "Regel in reserveringsnotitie"
       },
       "dry": {
         "title": "Proefimport",
@@ -2559,7 +2587,7 @@
           "skip": "Reservering overslaan"
         },
         "dietary": "Allergie- en dieetgegevens",
-        "dietaryInclude": "Allergie- en dieetgegevens in de gastnotities importeren",
+        "dietaryInclude": "Allergie- en dieetgegevens importeren (allergieën in de allergiegegevens van de gast, onbevestigd; dieetwensen in de gastnotities)",
         "dietaryHint": "Dit zijn bijzondere persoonsgegevens. Importeer ze alleen met een wettelijke grondslag; je toestemming wordt vastgelegd met je naam en het tijdstip.",
         "basis": {
           "consent": "De gasten gaven uitdrukkelijke toestemming",
@@ -2617,7 +2645,11 @@
           "occupancy_clash": "Tafel bezet",
           "table_not_found": "Tafel niet gevonden",
           "service_time_conflict": "Buiten openingstijden",
-          "dietary_skipped": "Dieetgegevens overgeslagen"
+          "dietary_skipped": "Dieetgegevens overgeslagen",
+          "consent_date_unreadable": "Toestemmingsdatum onleesbaar",
+          "consent_other_contact": "Toestemming zonder eigen contactgegeven",
+          "consent_not_recorded": "Toestemming van een bestaande gast",
+          "consent_opted_out": "Toestemming na een afmelding"
         },
         "causeHelp": {
           "identity_conflict": "Het e-mailadres en telefoonnummer van deze rijen wijzen naar verschillende bestaande gasten, of naar een gast met andere gegevens. Kies welke gast het is — Guestit kiest nooit zelf.",
@@ -2628,7 +2660,11 @@
           "occupancy_clash": "De tafel is op dat moment bezet, geblokkeerd of te klein. De reservering wordt zonder tafel geïmporteerd, of overgeslagen, zoals hierboven gekozen.",
           "table_not_found": "De tafel of het gebied bestaat niet op deze locatie. De reservering wordt zonder tafel geïmporteerd.",
           "service_time_conflict": "De tijd valt buiten elke service. Controleer hem voor het importeren.",
-          "dietary_skipped": "Deze rijen bevatten allergie- of dieetgegevens. Zonder toestemming worden die niet geïmporteerd."
+          "dietary_skipped": "Deze rijen bevatten allergie- of dieetgegevens. Zonder toestemming worden die niet geïmporteerd.",
+          "consent_date_unreadable": "De toestemmingsdatum in deze rijen kon niet worden gelezen. De rijen worden geïmporteerd; de toestemming van een nieuwe gast krijgt het moment van de import als datum.",
+          "consent_other_contact": "Deze rijen geven toestemming, maar niet het contactgegeven dat de gast uit het bestand krijgt: het e-mailadres voor de nieuwsbrief of reviewverzoeken, het telefoonnummer voor marketing- of review-sms (een andere rij van dezelfde gast geeft het, of geen). De toestemming wordt niet vastgelegd: het adres of nummer kan van iemand anders zijn. Vraag de gast zelf om toestemming.",
+          "consent_not_recorded": "Deze rijen geven toestemming voor een gast die al bestond. Die wordt niet vastgelegd: alleen gasten die de import nieuw aanmaakt krijgen toestemming uit een bestand, zodat een eerdere afmelding nooit wordt overschreven. Vraag de gast zelf om toestemming.",
+          "consent_opted_out": "Deze rijen geven toestemming voor een e-mailadres of telefoonnummer dat zich bij een ander gastprofiel heeft afgemeld, zonder datum na die afmelding (geen datum, een datum die niet te lezen is of in de toekomst ligt, of een eerdere). Die wordt niet vastgelegd: ze zou die afmelding overschrijven. Vraag de gast zelf om toestemming."
         },
         "unmapped": "Onbekende waarden",
         "unmappedHint": "Het bestand gebruikt waarden die Guestit niet kent. Kies wat elke waarde betekent, sla op en start de proefimport opnieuw.",
@@ -2643,7 +2679,13 @@
           "required_field": "ontbreekt",
           "invalid_value": "niet geldig",
           "unmapped_value": "onbekende waarde",
-          "nonexistent_time": "deze tijd bestaat niet (de klok gaat vooruit)"
+          "nonexistent_time": "deze tijd bestaat niet (de klok gaat vooruit)",
+          "shared_value": "een andere rij of een bestaande gast heeft deze waarde; weggelaten",
+          "ignored_value": "niet te lezen; weggelaten",
+          "too_long": "samen te lang voor de notitie; weggelaten",
+          "not_filled": "de gast heeft hier al een andere waarde; niet overgenomen",
+          "computed_value": "berekende tag van het vorige systeem (bezoekfrequentie); niet overgenomen",
+          "tag_limit": "meer dan 50 tags; de rest niet overgenomen"
         },
         "sameGuest": "Zelfde gast als rij {row}: daar beslist.",
         "whichGuest": "Welke gast is dit?",
@@ -2676,6 +2718,7 @@
           "IMPORT_BUSY": "De proefimport loopt nog.",
           "IMPORT_FAILED": "Dit bestand kon niet gelezen worden.",
           "IMPORT_NOT_MAPPED": "Sla eerst de koppeling op.",
+          "IMPORT_SOURCE_ERASED": "Een gast uit dit bestand is geanonimiseerd, dus deze import kan niet meer worden uitgevoerd. Upload het bestand opnieuw.",
           "IMPORT_MAPPING_INCOMPLETE": "Koppel eerst de verplichte velden.",
           "FORBIDDEN": "Je hebt hier geen rechten voor.",
           "IMPORT_NO_DRY_RUN": "Start eerst de proefimport.",
@@ -2683,10 +2726,23 @@
           "IMPORT_UNKNOWN_GROUP": "Een gast in je beslissingen staat niet meer in de proefimport.",
           "IMPORT_UNKNOWN_ROW": "Een rij in je beslissingen staat niet meer in de proefimport.",
           "IMPORT_VALUE_MAPPING": "Een waarde past niet bij het gekozen veld.",
-          "IMPORT_FILE_MISSING": "Het geüploade bestand is niet meer beschikbaar. Upload het opnieuw."
+          "IMPORT_FILE_MISSING": "Het geüploade bestand is niet meer beschikbaar. Upload het opnieuw.",
+          "IMPORT_BATCH_COMMITTING": "Een bestand van deze upload wordt geïmporteerd. Wijzig de koppeling als dat klaar is."
         },
         "invalidRows": "{count, plural, one {# rij kan niet worden geïmporteerd. Verbeter hem in het bronbestand, anders wordt hij weggelaten.} other {# rijen kunnen niet worden geïmporteerd. Verbeter ze in het bronbestand, anders worden ze weggelaten.}}",
-        "automatic": "{percent}% van de kolommen is gekoppeld zoals Guestit voorstelde."
+        "automatic": "{percent}% van de kolommen is gekoppeld zoals Guestit voorstelde.",
+        "beyondRetention": "{count, plural, one {# nieuw profiel krijgt een laatste activiteit van vóór de bewaartermijn; de bewaartaak telt het meteen als verlopen.} other {# nieuwe profielen krijgen een laatste activiteit van vóór de bewaartermijn; de bewaartaak telt ze meteen als verlopen.}}",
+        "notice": {
+          "shared_value": "{field}: {count, plural, one {# rij wordt zonder deze waarde geïmporteerd} other {# rijen worden zonder deze waarde geïmporteerd}}, omdat een andere rij of een bestaande gast dezelfde heeft.",
+          "ignored_value": "{field}: {count, plural, one {# rij wordt zonder deze waarde geïmporteerd} other {# rijen worden zonder deze waarde geïmporteerd}}, omdat de waarde niet te lezen is.",
+          "ignored_blocked": "{field}: {count, plural, one {# waarde is niet te lezen; die gast wordt geïmporteerd als niet geblokkeerd} other {# waarden zijn niet te lezen; die gasten worden geïmporteerd als niet geblokkeerd}}. Controleer ze voor de import.",
+          "ignored_consent": "{field}: {count, plural, one {# waarde is niet te lezen; voor die gast wordt geen toestemming vastgelegd} other {# waarden zijn niet te lezen; voor die gasten wordt geen toestemming vastgelegd}}.",
+          "too_long": "{field}: {count, plural, one {# rij wordt zonder deze regels geïmporteerd} other {# rijen worden zonder deze regels geïmporteerd}}, omdat de notitie dan te lang wordt.",
+          "not_filled": "{field}: {count, plural, one {# rij heeft een waarde die niet bij de gast komt} other {# rijen hebben een waarde die niet bij de gast komt}}, omdat de gast al een andere heeft (alleen lege velden worden aangevuld).",
+          "computed_value": "{field}: {count, plural, one {# rij wordt zonder een berekende tag geïmporteerd} other {# rijen worden zonder een berekende tag geïmporteerd}} (bezoekfrequentie van het vorige systeem, zoals Vaste gast of Verloren); de andere tags gaan mee.",
+          "tag_limit": "{field}: {count, plural, one {# rij wordt zonder een deel van de tags geïmporteerd} other {# rijen worden zonder een deel van de tags geïmporteerd}}, omdat een gast hoogstens 50 tags heeft; de eerste 50 gaan mee."
+        },
+        "newGuestTags": "{count, plural, one {# gasttag bestaat nog niet en komt bij de gasten} other {# gasttags bestaan nog niet en komen bij de gasten}}: {names}. Controleer of er geen verdwaalde labels tussen zitten."
       },
       "commit": {
         "title": "Importeren",
@@ -2699,6 +2755,7 @@
         "running": "Bezig met importeren: {done} van {total} rijen.",
         "interrupted": "De import is onderbroken na {done} van {total} rijen. Hervat hem: rijen die al geïmporteerd zijn worden niet opnieuw geschreven.",
         "resume": "Hervatten",
+        "notResumable": "Deze import kan niet worden hervat: hij stopte na {done} van {total} rijen en een bestand van deze import is na de proefimport gewijzigd. Draai hem terug en begin opnieuw.",
         "done": "Import klaar ({when}).",
         "fig": {
           "guestsCreated": "Nieuwe gasten",
@@ -2746,6 +2803,8 @@
           "IMPORT_COMMITTED": "Deze import is al gestart.",
           "IMPORT_BUSY": "De import loopt nog.",
           "IMPORT_NOT_INTERRUPTED": "Alleen een onderbroken import kan worden hervat.",
+          "IMPORT_DRY_RUN_STALE": "Een bestand van deze import is na de proefimport gewijzigd. Start de proefimport opnieuw.",
+          "IMPORT_SOURCE_ERASED": "Een gast uit dit bestand is geanonimiseerd, dus deze import kan niet meer worden uitgevoerd. Upload het bestand opnieuw.",
           "IMPORT_NOT_COMMITTED": "Alleen een geïmporteerd bestand kan worden teruggedraaid.",
           "IMPORT_ROLLED_BACK": "Deze import is al teruggedraaid.",
           "FORBIDDEN": "Je hebt hier geen rechten voor."
@@ -2802,7 +2861,8 @@
         "zip_entry_skipped": "Overgeslagen bestanden in de ZIP: {count} (mappen, verborgen of niet-ondersteunde bestanden).",
         "zip_nested_skipped": "ZIP-bestanden in de ZIP die niet geopend zijn: {count}.",
         "document_pages_cut": "Niet gelezen pagina’s: {count}.",
-        "extraction_field_unsupported": "Soorten gegevens die niet gelezen zijn (geen passend veld): {count}."
+        "extraction_field_unsupported": "Soorten gegevens die niet gelezen zijn (geen passend veld): {count}.",
+        "bookings_location_ambiguous": "Aantallen reserveringen niet geïmporteerd: een andere locatie van de organisatie heeft dezelfde naam, dus de kolom is niet toe te wijzen ({count})."
       },
       "categories": {
         "guests": "gasten",
@@ -2821,6 +2881,13 @@
       "usage": {
         "tokens": "AI: {tokens} tokens",
         "cost": "AI: {tokens} tokens, ongeveer ${cost}"
+      },
+      "rating": {
+        "excellent": "Excellent",
+        "very_good": "Very good",
+        "good": "Good",
+        "issue": "Issue",
+        "none": "Geen tag"
       }
     },
     "translations": {
@@ -4706,6 +4773,8 @@
         "title": "Afmelden voor nieuws en aanbiedingen",
         "body": "Wil je geen nieuws en aanbiedingen meer ontvangen van {restaurant}? Bevestig het hieronder.",
         "address": "Dit gaat over {address}.",
+        "yourEmail": "Dit gaat over je e-mailadres.",
+        "yourPhone": "Dit gaat over je telefoonnummer.",
         "button": "Afmelden bevestigen"
       },
       "sms": {
@@ -5932,7 +6001,40 @@
       "bxNotGiven": "nog niet verstrekt",
       "message": "Bericht sturen",
       "lastChanged": "Laatst gewijzigd — {at}",
-      "conflict": "Iemand anders heeft deze gast intussen gewijzigd; je ziet nu de nieuwste versie."
+      "conflict": "Iemand anders heeft deze gast intussen gewijzigd; je ziet nu de nieuwste versie.",
+      "noSalutation": "Geen",
+      "country": "Land",
+      "noCountry": "Geen",
+      "birthday": "Verjaardag",
+      "birthDay": "Dag",
+      "birthMonth": "Maand",
+      "birthdayOn": "Jarig op {date}",
+      "customerSince": "Klant sinds {date}",
+      "importedBookings": "Reserveringen in {source} (geïmporteerd): {count}",
+      "importedNoShow": "No-show in {source} (geïmporteerd)",
+      "oldSystem": "het oude systeem",
+      "reviewEmailYes": "Reviewverzoeken per e-mail: toegestaan",
+      "reviewEmailNo": "Reviewverzoeken per e-mail: ingetrokken",
+      "reviewSmsYes": "Reviewverzoeken per sms: toegestaan",
+      "reviewSmsNo": "Reviewverzoeken per sms: ingetrokken",
+      "allergies": "Allergieën",
+      "allergyUnconfirmed": "Geïmporteerd, niet bevestigd met de gast",
+      "allergen": {
+        "gluten": "Glutenbevattende granen",
+        "crustaceans": "Schaaldieren",
+        "eggs": "Eieren",
+        "fish": "Vis",
+        "peanuts": "Pinda’s",
+        "soybeans": "Soja",
+        "milk": "Melk",
+        "nuts": "Noten",
+        "celery": "Selderij",
+        "mustard": "Mosterd",
+        "sesame": "Sesamzaad",
+        "sulphites": "Sulfiet",
+        "lupin": "Lupine",
+        "molluscs": "Weekdieren"
+      }
     },
     "delete": {
       "title": "Gast verwijderen",
