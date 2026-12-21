@@ -207,6 +207,17 @@ a.card.todaycard:hover {
   .todaynew-label {
     display: none;
   }
+  /* Codex a81ed4c7: these belong to every phone (up to 560 px), not only the smallest */
+  .todaygrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .card.todaycard {
+    flex-direction: column;
+    gap: 6px;
+  }
+  .todaycard .todayicon {
+    display: none;
+  }
 }
 /* The smallest phones (320 px): the date box keeps the width of its widest date (useStableWidth), so it gives up its
    calendar icon and some padding instead; the plus then stays beside it, inside the screen (screen audit at 320). */
@@ -218,16 +229,6 @@ a.card.todaycard:hover {
     padding: 0 6px;
   }
   .todaydate .datebox svg {
-    display: none;
-  }
-  .todaygrid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .card.todaycard {
-    flex-direction: column;
-    gap: 6px;
-  }
-  .todaycard .todayicon {
     display: none;
   }
 }
