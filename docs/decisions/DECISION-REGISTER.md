@@ -829,9 +829,7 @@ skipped although usable. Alex decided:
 2. *Guest status.* Zenchef computes "Guest Status" from the visits (Normal 0,
    Good 1–2, Very good 3–8, Excellent more than 8; staff cannot change it).
    Like the frequency labels of DR-189 it would go stale: "Normal/Good/Very
-   good/Excellent customer" is left out with `computed_value`, never a tag,
-   as is any other spelling the normaliser reads as one of those ratings
-   ("Excellent", "Good", ...); "issue" is no visit count and stays a rating.
+   good/Excellent customer" is left out with `computed_value`, never a tag.
    This replaces the rating tags of (b) for these values.
 3. *Codes as tags.* `tags.new` and "New" are computed labels
    (`computed_value`); `tags.no_show` is the source's no-show flag
@@ -855,14 +853,20 @@ skipped although usable. Alex decided:
    file's records. The tests prove it on a synthetic file in exactly the
    export's format (`zenchef-template.test.ts`,
    `zenchef-template.integration.test.ts`).
-Scope (Codex review of `8f0b72f4`): points 2 and 3 apply in a file
-recognised as a Zenchef export (`recognisedSource`) only; in any other file
-"New" and a `tags.<code>` stay tags and a status keeps the rating of (b). The
-Dutch frequency labels of DR-189 stay left out everywhere. Point 6 also
-covers the professional email and phone of a Zenchef guest export. The
-location of "Bookings number <location>" may be in any script. A second
-import of the same file finds the guests with a contact again and makes the
-guests without one again (tested).
+*Explanation by the lead (2026-12-21, after the Codex reviews of
+`8f0b72f4` and `ce009403`; an explanation of Alex's decisions, which were
+about the Zenchef export, not a decision of Alex):*
+- Points 2 and 3 apply in a file recognised as a Zenchef export
+  (`recognisedSource`) only; in any other file "New" and a `tags.<code>`
+  stay tags and a status keeps the rating of (b). The Dutch frequency labels
+  of DR-189 stay left out everywhere.
+- Point 2 judges the file's own value (never a value mapping) in any
+  spelling the normaliser reads as Normal, Good, Very good or Excellent
+  ("Excellent", "Good", ...); "issue" is no visit count and stays a rating.
+- Point 6 also covers the professional email and phone of a Zenchef guest
+  export. The location of "Bookings number <location>" may be in any script.
+- A second import of the same file finds the guests with a contact again
+  and makes the guests without one again (tested).
 No migration: the notices use existing codes, the counts are optional fields
 of the preview.
 
