@@ -36512,6 +36512,32 @@
                 "minimum": -9007199254740991,
                 "maximum": 9007199254740991
               },
+              "signals": {
+                "type": "object",
+                "properties": {
+                  "calendar": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "weeks": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "allTimes": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "calendar",
+                  "weeks",
+                  "allTimes"
+                ],
+                "additionalProperties": false
+              },
               "fromOpened": {
                 "type": "object",
                 "properties": {
@@ -36587,6 +36613,7 @@
               "open",
               "pendingRequests",
               "cancelled",
+              "signals",
               "fromOpened",
               "fromSearched",
               "notMeasured"
@@ -37021,7 +37048,10 @@
               "form_started",
               "booking_submitted",
               "booking_failed",
-              "technical_error"
+              "technical_error",
+              "calendar_opened",
+              "week_browsed",
+              "all_times_opened"
             ]
           },
           "device": {

@@ -84,6 +84,8 @@ export interface Attempt {
   slotSelected: boolean;
   formStarted: boolean;
   submitted: boolean;
+  /** Signals that the shown days or times did not fit. */
+  signals: { calendar: boolean; weeks: boolean; allTimes: boolean };
   technicalError: boolean;
   /** A technical error after a valid answer, without a booking: the follow-up step failed. */
   followUpFailed: boolean;
@@ -197,6 +199,7 @@ export function summariseAttempt(
     slotSelected: has('slot_selected'),
     formStarted: has('form_started'),
     submitted: has('booking_submitted'),
+    signals: { calendar: has('calendar_opened'), weeks: has('week_browsed'), allTimes: has('all_times_opened') },
     technicalError,
     followUpFailed,
     reservation,
@@ -388,6 +391,11 @@ export function analyse(input: AnalysisInput): BookingAnalysis {
       open: count((attempt) => !attempt.closed),
       pendingRequests: count((attempt) => attempt.pendingRequest),
       cancelled: count((attempt) => attempt.cancelled),
+      signals: {
+        calendar: count((attempt) => attempt.signals.calendar),
+        weeks: count((attempt) => attempt.signals.weeks),
+        allTimes: count((attempt) => attempt.signals.allTimes),
+      },
       fromOpened: ratio(
         confirmed,
         count((attempt) => attempt.opened),

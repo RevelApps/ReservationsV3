@@ -5850,7 +5850,10 @@
         "technical": "{count, plural, one {# poging} other {# pogingen}} met een technische fout",
         "open": "{count, plural, one {# poging loopt} other {# pogingen lopen}} nog (minder dan 30 minuten stil)",
         "pending": "{count, plural, one {# aanvraag wacht} other {# aanvragen wachten}} op het restaurant",
-        "cancelled": "{count, plural, one {# boeking} other {# boekingen}} later geannuleerd"
+        "cancelled": "{count, plural, one {# boeking} other {# boekingen}} later geannuleerd",
+        "calendar": "{count, plural, one {# poging opende} other {# pogingen openden}} de maandkalender",
+        "weeks": "{count, plural, one {# poging bladerde} other {# pogingen bladerden}} naar een andere week",
+        "allTimes": "{count, plural, one {# poging klapte} other {# pogingen klapten}} alle tijden open"
       },
       "availability": {
         "title": "Beschikbaarheid",

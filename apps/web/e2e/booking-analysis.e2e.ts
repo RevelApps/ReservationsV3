@@ -39,7 +39,7 @@ async function book(page: Page, who: string) {
   const first = page.getByRole('group', { name: 'Beschikbare tijden' }).getByRole('button').first();
   await expect(first).toBeVisible();
   await first.click();
-  await page.getByRole('button', { name: /^Verder$/ }).click();
+  await page.getByRole('button', { name: /^Verder · / }).click();
   await page.getByLabel('Naam', { exact: true }).fill(who);
   await page.getByLabel('E-mailadres').fill(`${who.toLowerCase()}-${run}@e2e.invalid`);
   const phone = page.getByLabel('Mobiel nummer');
@@ -60,6 +60,8 @@ test.describe('booking analysis', () => {
     const phone = await guest(browser, '198.51.100.72', { width: 390, height: 844 });
     await phone.goto(`/book/${slug}?date=${DAY}`);
     await expect(phone.getByRole('group', { name: 'Beschikbare tijden' }).getByRole('button').first()).toBeVisible();
+    // The phone looks further: another week (a hint that the days shown did not fit).
+    await phone.getByRole('button', { name: 'Volgende week' }).click();
     const outage = await guest(browser, '198.51.100.73', { width: 1280, height: 900 });
     await outage.route('**/attempt-events', (route) => route.abort());
     await book(outage, 'Storing');
@@ -83,6 +85,7 @@ test.describe('booking analysis', () => {
     // Each share names its count and its base.
     await expect(page.locator('[data-ba="funnel"]')).toContainText(' van ');
     await expect(page.locator('.ba-sentence')).toContainText('de widget vraagt geen voorkeurstijd');
+    await expect(page.locator('.ba-notes').first()).toContainText('1 poging bladerde naar een andere week');
     await page.screenshot({ path: 'test-results/booking-analysis-1440.png', fullPage: true });
 
     await page.setViewportSize({ width: 1024, height: 768 });

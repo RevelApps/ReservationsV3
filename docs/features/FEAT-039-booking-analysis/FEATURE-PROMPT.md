@@ -37,6 +37,9 @@ Phases 2–4 (advice, experiments, automatic steering) are **not** part of this 
   server (`server`) or never reached it (`network`). A booking the server refused for a reason the guest can act
   on (time taken, captcha, expired hold, a missing field) is `booking_failed` with that code and is **not**
   technical.
+- **Looking further (no wish asked):** opening the month calendar, browsing to another week and opening all times
+  are counted per attempt. They say the days or times shown first did not fit; they are a hint, not the main
+  question. A tap on a time is "time chosen"; the hold follows with the fixed "Verder" button.
 - **The main question** (guests of two who did not get their preferred time and did not book) needs an explicit
   preferred time. The widget asks for none today, so the analysis says so and leaves that figure out
   (`preferenceMeasurable: false`). Adding a preferred-time question is a separate decision (see DR-199).

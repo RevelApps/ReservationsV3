@@ -242,6 +242,9 @@ function Funnel({ data }: { data: BookingAnalysis }) {
         <li>{t('reports.analysis.funnel.open', { count: f.open })}</li>
         <li>{t('reports.analysis.funnel.pending', { count: f.pendingRequests })}</li>
         <li>{t('reports.analysis.funnel.cancelled', { count: f.cancelled })}</li>
+        <li>{t('reports.analysis.funnel.calendar', { count: f.signals.calendar })}</li>
+        <li>{t('reports.analysis.funnel.weeks', { count: f.signals.weeks })}</li>
+        <li>{t('reports.analysis.funnel.allTimes', { count: f.signals.allTimes })}</li>
       </ul>
     </section>
   );

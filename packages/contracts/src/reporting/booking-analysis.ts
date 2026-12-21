@@ -25,6 +25,10 @@ export const ATTEMPT_CLIENT_KINDS = [
   'booking_submitted',
   'booking_failed',
   'technical_error',
+  // Signals that the shown days or times did not fit (no wish asked): the month calendar, other weeks, all times.
+  'calendar_opened',
+  'week_browsed',
+  'all_times_opened',
 ] as const;
 export const AttemptClientKind = z.enum(ATTEMPT_CLIENT_KINDS);
 export type AttemptClientKind = z.infer<typeof AttemptClientKind>;
@@ -145,6 +149,8 @@ export const BookingAnalysis = z.object({
     open: Count,
     pendingRequests: Count,
     cancelled: Count,
+    /** Attempts that opened the month calendar, browsed to other weeks, or opened all times. */
+    signals: z.object({ calendar: Count, weeks: Count, allTimes: Count }),
     fromOpened: Ratio,
     fromSearched: Ratio,
     /** Steps the widget does not report, or that were never seen in this period. */

@@ -5850,7 +5850,10 @@
         "technical": "{count, plural, one {# Versuch} other {# Versuche}} mit einem technischen Fehler",
         "open": "{count, plural, one {# Versuch läuft} other {# Versuche laufen}} noch (weniger als 30 Minuten still)",
         "pending": "{count, plural, one {# Anfrage wartet} other {# Anfragen warten}} auf das Restaurant",
-        "cancelled": "{count, plural, one {# Buchung} other {# Buchungen}} später storniert"
+        "cancelled": "{count, plural, one {# Buchung} other {# Buchungen}} später storniert",
+        "calendar": "{count, plural, one {# Versuch öffnete} other {# Versuche öffneten}} den Monatskalender",
+        "weeks": "{count, plural, one {# Versuch blätterte} other {# Versuche blätterten}} zu einer anderen Woche",
+        "allTimes": "{count, plural, one {# Versuch klappte} other {# Versuche klappten}} alle Zeiten auf"
       },
       "availability": {
         "title": "Verfügbarkeit",

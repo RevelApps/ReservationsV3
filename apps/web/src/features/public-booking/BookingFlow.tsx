@@ -25,6 +25,7 @@ import { DetailsForm, type GuestDetails } from './DetailsForm';
 import { type AppliedGiftCard, GiftCardCode } from './GiftCardCode';
 import { AgreedExperience, ExperienceCard, useRewardPhrase } from './ExperienceCard';
 import { useWidgetImages } from './widget-images';
+import { useAttempt } from './attempt';
 
 export interface FlowStart {
   pax: number;
@@ -151,6 +152,14 @@ export function BookingFlow({
   const images = useWidgetImages();
   const photoOf = (id: string) => (packages.photo === 'none' ? null : images.url(packageOf(id)?.photo));
   const queryClient = useQueryClient();
+  // FEAT-039 (DR-199): the booking analysis, only where the location measures; never in the editor's preview.
+  const attempt = useAttempt(slug, location.measureAttempts === true && !preview);
+  /** The booking call, telling the analysis when it never reached the server. */
+  const reserveMeasured: typeof publicApi.reserve = (...args) =>
+    publicApi.reserve(...args).catch((error: unknown) => {
+      if (!(error instanceof ApiError)) attempt.track('technical_error', { errorCode: 'network' });
+      throw error;
+    });
   const today = location.today;
 
   const [step, setStep] = useState<Step>('choose');
@@ -247,10 +256,20 @@ export function BookingFlow({
   const noTypeThisDay = !packageType && typesAsked.length > 0 && typesOfDay.length === 0;
   const dayQuery = useQuery({
     queryKey: ['pub', 'day', slug, date, pax, bookedType, packageCode],
-    queryFn: () => publicApi.day(slug, date!, pax, bookedType, packageCode),
+    queryFn: () => publicApi.day(slug, date!, pax, bookedType, packageCode, attempt.search(date!, pax)),
     enabled: step === 'choose' && date !== null && route !== 'too-large',
     staleTime: 0,
   });
+  // FEAT-039: the times the guest was offered for this search; a failure that never reached the server.
+  useEffect(() => {
+    if (step === 'choose' && dayQuery.data) {
+      attempt.track('offer_viewed', { offeredTimes: dayQuery.data.slots.map((option) => option.time).slice(0, 200) });
+    }
+  }, [dayQuery.data, step, attempt]);
+  useEffect(() => {
+    if (dayQuery.error && !(dayQuery.error instanceof ApiError))
+      attempt.track('technical_error', { errorCode: 'network' });
+  }, [dayQuery.error, attempt]);
 
   // A new step moves the focus to its heading, for keyboard and screen-reader users.
   // The editor's preview (FEAT-021) does not take the focus when it opens, only when the guest moves on.
@@ -532,6 +551,8 @@ export function BookingFlow({
   };
 
   const reset = () => {
+    // FEAT-039: another booking is a new attempt.
+    attempt.track('widget_opened', {}, true);
     setResult(null);
     setOffers(null);
     setPicked(null);
@@ -695,6 +716,7 @@ export function BookingFlow({
               onClick={() => {
                 setCalendarMonth(null);
                 setView('calendar');
+                attempt.track('calendar_opened');
               }}
             >
               <Icon name="cal" />
@@ -706,7 +728,10 @@ export function BookingFlow({
                 type="button"
                 aria-label={t('pub.week.previous')}
                 disabled={weekFrom === 0}
-                onClick={() => setWeekStart(Math.max(0, weekFrom - 7))}
+                onClick={() => {
+                  setWeekStart(Math.max(0, weekFrom - 7));
+                  attempt.track('week_browsed');
+                }}
               >
                 <Icon name="left" />
               </button>
@@ -714,7 +739,10 @@ export function BookingFlow({
                 type="button"
                 aria-label={t('pub.week.next')}
                 disabled={weekFrom + 7 >= dates.length}
-                onClick={() => setWeekStart(weekFrom + 7)}
+                onClick={() => {
+                  setWeekStart(weekFrom + 7);
+                  attempt.track('week_browsed');
+                }}
               >
                 <Icon name="right" />
               </button>
@@ -871,7 +899,10 @@ export function BookingFlow({
                   type="button"
                   className="pub-more"
                   aria-expanded={allTimes}
-                  onClick={() => setAllTimes(!allTimes)}
+                  onClick={() => {
+                    if (!allTimes) attempt.track('all_times_opened');
+                    setAllTimes(!allTimes);
+                  }}
                 >
                   {allTimes ? t('pub.time.fewer') : t('pub.time.all', { count: slots.length })}
                   <Icon name={allTimes ? 'chevup' : 'chev'} />
@@ -917,6 +948,7 @@ export function BookingFlow({
                           setOffers(null);
                           setPicked(null);
                           setSelected(option);
+                          attempt.track('slot_selected', { chosenTime: option.time });
                         }}
                       >
                         {on ? <Icon name="check" /> : null}
@@ -1008,7 +1040,7 @@ export function BookingFlow({
           />
         ) : null}
         {reholding && !challenge ? <p role="status">{t('pub.time.holding')}</p> : null}
-        <div hidden={challenge !== null || reholding}>
+        <div hidden={challenge !== null || reholding} onFocusCapture={() => attempt.track('form_started', {}, true)}>
           <DetailsForm
             location={location}
             date={date!}
@@ -1059,7 +1091,8 @@ export function BookingFlow({
                 go('done');
                 return;
               }
-              const { reservation } = await publicApi.reserve(
+              attempt.track('booking_submitted');
+              const { reservation } = await reserveMeasured(
                 slug,
                 {
                   holdId: hold?.id ?? null,
@@ -1080,8 +1113,9 @@ export function BookingFlow({
                   ...(start.ref ? { ref: start.ref } : {}),
                   ...(start.ref === 'campaign' && start.campaignId ? { campaignId: start.campaignId } : {}),
                 },
-                { idempotencyKey, ...(captchaToken ? { captchaToken } : {}) },
+                { idempotencyKey, ...(captchaToken ? { captchaToken } : {}), attempt: attempt.headers() },
               );
+              attempt.finish();
               setResult(reservation);
               go('done');
             }}

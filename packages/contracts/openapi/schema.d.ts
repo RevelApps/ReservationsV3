@@ -11768,6 +11768,11 @@ export interface components {
                 open: number;
                 pendingRequests: number;
                 cancelled: number;
+                signals: {
+                    calendar: number;
+                    weeks: number;
+                    allTimes: number;
+                };
                 fromOpened: {
                     numerator: number;
                     denominator: number;
@@ -11851,7 +11856,7 @@ export interface components {
             /** @default null */
             queryId: string | null;
             /** @enum {string} */
-            kind: "widget_opened" | "preference_selected" | "offer_viewed" | "slot_selected" | "form_started" | "booking_submitted" | "booking_failed" | "technical_error";
+            kind: "widget_opened" | "preference_selected" | "offer_viewed" | "slot_selected" | "form_started" | "booking_submitted" | "booking_failed" | "technical_error" | "calendar_opened" | "week_browsed" | "all_times_opened";
             /** @enum {string} */
             device: "mobile" | "tablet" | "desktop" | "unknown";
             /** @enum {string} */

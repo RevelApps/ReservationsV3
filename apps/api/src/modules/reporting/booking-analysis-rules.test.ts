@@ -345,6 +345,21 @@ describe('booking analysis: edge cases', () => {
     expect(as).toMatchObject({ preference: 1 });
   });
 
+  it('counts the attempts that looked further: the month calendar, other weeks, all times', () => {
+    clock = 0;
+    const events = [
+      event('w', 'widget_opened'),
+      event('w', 'week_browsed'),
+      event('w', 'week_browsed'),
+      event('w', 'calendar_opened'),
+      event('x', 'widget_opened'),
+      event('x', 'all_times_opened'),
+      event('y', 'widget_opened'),
+    ];
+    const result = analyse(input(events, { widgetBookingIds: [] }));
+    expect(result.funnel.signals).toEqual({ calendar: 1, weeks: 1, allTimes: 1 });
+  });
+
   it('a refused booking is the normal flow; only a server or network failure is technical', () => {
     clock = 0;
     const refused = [

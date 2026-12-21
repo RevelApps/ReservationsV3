@@ -37,7 +37,8 @@ CREATE TABLE booking_attempt_event (
   CONSTRAINT booking_attempt_event_location_fkey FOREIGN KEY (location_id) REFERENCES location (id) ON DELETE RESTRICT,
   CONSTRAINT booking_attempt_event_kind_check CHECK (kind IN (
     'widget_opened', 'preference_selected', 'availability_requested', 'availability_returned', 'offer_viewed',
-    'slot_selected', 'form_started', 'booking_submitted', 'booking_confirmed', 'booking_failed', 'technical_error')),
+    'slot_selected', 'form_started', 'booking_submitted', 'booking_confirmed', 'booking_failed', 'technical_error',
+    'calendar_opened', 'week_browsed', 'all_times_opened')),
   CONSTRAINT booking_attempt_event_device_check CHECK (device IN ('mobile', 'tablet', 'desktop', 'unknown')),
   CONSTRAINT booking_attempt_event_surface_check CHECK (surface IS NULL OR surface IN ('embed', 'page')),
   CONSTRAINT booking_attempt_event_preference_check CHECK (preference IS NULL OR preference IN ('explicit', 'period', 'unknown')),
