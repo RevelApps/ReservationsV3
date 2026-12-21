@@ -173,6 +173,7 @@ import {
   CancelReservationRequest,
   DeleteReservationRequest,
   ResendConfirmationRequest,
+  SetReservationOptionRequest,
   ReservationReminder,
   CreateAgreementRequest,
   ReservationAgreement,
@@ -2133,6 +2134,7 @@ function registerReservations(registry: OpenAPIRegistry): void {
     CancelReservationRequest,
     DeleteReservationRequest,
     ResendConfirmationRequest,
+    SetReservationOptionRequest,
     ReservationReminder,
     CreateAgreementRequest,
     ReservationAgreement,
@@ -2371,6 +2373,26 @@ function registerReservations(registry: OpenAPIRegistry): void {
       200: withRequestId('Queued', 'Reservation'),
       ...write,
       409: err('INVALID_TRANSITION, IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS'),
+    },
+  });
+  registry.registerPath({
+    method: 'post',
+    path: `${base}/{reservationId}/option`,
+    operationId: 'setReservationOption',
+    tags: ['reservations'],
+    summary:
+      'ZC item 2: hold a live, expected reservation "under option" until a moment after now and before its ' +
+      'arrival, or lift the option (until: null) (reservation.modify; version required). The table stays held; ' +
+      'an option that runs out is shown as expired, never cancelled by itself. Audited reservation.option_set / ' +
+      'reservation.option_cleared.',
+    security,
+    parameters: change('ReservationId'),
+    request: { body: body('SetReservationOptionRequest') },
+    responses: {
+      200: withRequestId('Set', 'Reservation'),
+      ...write,
+      409: err('STALE_VERSION, INVALID_TRANSITION, IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS'),
+      422: err('VALIDATION_FAILED (until/option_in_past, until/option_after_arrival)'),
     },
   });
   registry.registerPath({

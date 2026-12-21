@@ -406,7 +406,9 @@
       "confirm": "Aanvraag bevestigen",
       "resend": "Bevestiging opnieuw",
       "toWaitlist": "Naar wachtlijst",
-      "delete": "Verwijderen"
+      "delete": "Verwijderen",
+      "optionWeek": "Onder optie (1 week)",
+      "optionLift": "Optie opheffen"
     },
     "done": {
       "cancelled": "Reservering geannuleerd.",
@@ -414,7 +416,9 @@
       "restored": "Reservering teruggezet.",
       "confirmed": "Aanvraag bevestigd.",
       "resent": "Bevestiging opnieuw klaargezet voor verzending.",
-      "deleted": "Reservering verwijderd (geannuleerd en verborgen; blijft in de historie)."
+      "deleted": "Reservering verwijderd (geannuleerd en verborgen; blijft in de historie).",
+      "optionSet": "Reservering staat onder optie.",
+      "optionLifted": "Optie opgeheven."
     },
     "mode": {
       "label": "Weergave",
@@ -636,7 +640,9 @@
         "experienceDecision/required": "Kies bij de Booking Experience of de beloning blijft of vervalt.",
         "type-day": "Dit reserveringstype is op deze dag niet te reserveren.",
         "type-time": "Dit reserveringstype is op dit tijdstip niet te reserveren.",
-        "type-zone": "Dit reserveringstype is in deze zone niet te reserveren."
+        "type-zone": "Dit reserveringstype is in deze zone niet te reserveren.",
+        "until/option_in_past": "Een optie moet in de toekomst eindigen.",
+        "until/option_after_arrival": "Een optie kan niet na de aankomst eindigen."
       },
       "errors": {
         "STALE_VERSION": "Iemand anders heeft deze reservering intussen gewijzigd. De gegevens zijn ververst; controleer ze en probeer het opnieuw.",
@@ -832,6 +838,10 @@
       "allZones": "Alle ruimtes",
       "dayOnly": "Alleen in de dagweergave",
       "walkinTodayOnly": "Een walk-in kan alleen vandaag"
+    },
+    "option": {
+      "until": "Optie tot {when}",
+      "expired": "Optie verlopen"
     }
   },
   "wait": {
@@ -5746,7 +5756,9 @@
       "resent": "Bevestiging opnieuw verstuurd",
       "agreementAdded": "Afspraak toegevoegd",
       "agreementUsed": "Afspraak gebruikt",
-      "agreementRemoved": "Afspraak verwijderd"
+      "agreementRemoved": "Afspraak verwijderd",
+      "optionSet": "Onder optie gezet",
+      "optionCleared": "Optie opgeheven"
     },
     "via": "via {source}",
     "changed": "{field} gewijzigd",
@@ -5773,7 +5785,8 @@
       "channel": "kanaal",
       "deposit": "aanbetaling",
       "locked": "vastgezet",
-      "override": "grens"
+      "override": "grens",
+      "option": "optie"
     },
     "channel": {
       "online": "online",

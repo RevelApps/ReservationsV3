@@ -296,3 +296,29 @@ describe('the reservation editor as in the prototype', () => {
     expect(screen.queryByRole('button', { name: 'Afspraak 15% op de rekening verwijderen' })).toBeNull();
   });
 });
+
+describe('a reservation under option (ZC item 2, Codex finding 2)', () => {
+  it('after the arrival (seated, done) the option is no longer shown, in the list nor in the editor', async () => {
+    const seated = reservation(1, { visitStatus: 'seated', optionUntil: '2026-09-21T10:00:00.000Z' });
+    const done = reservation(2, { time: '20:00', visitStatus: 'done', optionUntil: '2026-09-21T10:00:00.000Z' });
+    setup([seated, done]);
+    renderApp(page(`&r=${seated.id}`));
+    await screen.findByRole('button', { name: 'Meer acties' });
+    expect(screen.queryAllByTestId('option-pill')).toEqual([]);
+  });
+
+  it('an expected reservation whose option ran out still shows it, and staff can lift it', async () => {
+    // The fixture's day lies in the past: the arrival has passed, the guest is still expected.
+    const r = reservation(1, { optionUntil: '2026-09-21T10:00:00.000Z' });
+    const api = setup([r], {
+      [`POST ${BASE}/reservations/${r.id}/option`]: () => ok({ ...r, optionUntil: null, version: 2 }),
+    });
+    renderApp(page(`&r=${r.id}`));
+    expect((await screen.findAllByTestId('option-pill')).map((p) => p.textContent)).toContain('Optie verlopen');
+    fireEvent.click(screen.getByRole('button', { name: 'Meer acties' }));
+    expect(screen.queryByRole('menuitem', { name: 'Onder optie (1 week)' })).toBeNull();
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Optie opheffen' }));
+    await waitFor(() => expect(api.count(`POST ${BASE}/reservations/${r.id}/option`)).toBe(1));
+    expect(api.calls.find((c) => c.key.endsWith('/option'))!.body).toEqual({ until: null, version: 1 });
+  });
+});

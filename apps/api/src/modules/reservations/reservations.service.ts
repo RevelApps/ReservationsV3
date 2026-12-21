@@ -1062,6 +1062,7 @@ export class ReservationsService extends ScopedRepository {
           ...(checked
             ? {
                 start_at: checked.candidate.startsAt,
+                option_until: optionNoLaterThan(checked.candidate.startsAt),
                 business_date: checked.businessDate as never,
                 duration_min: checked.candidate.durationMinutes,
                 party_size: checked.candidate.partySize,
@@ -1268,6 +1269,7 @@ export class ReservationsService extends ScopedRepository {
       .set((eb) => ({
         version: eb('version', '+', 1),
         start_at: checked.candidate.startsAt,
+        option_until: optionNoLaterThan(checked.candidate.startsAt),
         business_date: checked.businessDate as never,
         duration_min: checked.candidate.durationMinutes,
         party_size: checked.candidate.partySize,
@@ -1465,6 +1467,57 @@ export class ReservationsService extends ScopedRepository {
       });
       await this.notify(trx, scope, { kind: 'resend_confirmation', reservationId: id });
       return current;
+    });
+  }
+
+  /**
+   * ZC item 2 (Zenchef "option"): a live, expected reservation held under option
+   * until a moment after now and no later than its arrival; `until: null` lifts
+   * it. Capacity and the table do not change. An option that runs out is shown
+   * as expired; nothing cancels it by itself. Audited reservation.option_set /
+   * reservation.option_cleared.
+   */
+  async setOption(
+    scope: TenantContext,
+    id: string,
+    actor: AuditActor,
+    input: { until: Date | null; version: number },
+  ): Promise<Reservation> {
+    await this.authorise(scope, actor, 'reservation.modify');
+    const location = locationOf(scope);
+    return this.inScope(scope, async (trx) => {
+      const before = await this.locked(trx, scope, id, input.version);
+      const live =
+        (before.bookingStatus === 'confirmed' || before.bookingStatus === 'request') &&
+        before.visitStatus === 'expected';
+      if (!live) throw ApiError.invalidTransition('bookingStatus', 'not-live');
+      if (input.until !== null) {
+        if (input.until.getTime() <= this.clock.now().getTime()) {
+          throw ApiError.validation([{ field: 'until', code: 'option_in_past' }]);
+        }
+        if (input.until.getTime() > new Date(before.startAt).getTime()) {
+          throw ApiError.validation([{ field: 'until', code: 'option_after_arrival' }]);
+        }
+      }
+      const until = input.until === null ? null : input.until.toISOString();
+      if (until === before.optionUntil) return before;
+      await trx
+        .updateTable('reservation')
+        .set((eb) => ({ option_until: input.until, version: eb('version', '+', 1) }))
+        .where('location_id', '=', location)
+        .where('id', '=', id)
+        .execute();
+      const after = (await loadReservation(trx, location, id))!;
+      await this.record(
+        trx,
+        scope,
+        actor,
+        input.until === null ? 'reservation.option_cleared' : 'reservation.option_set',
+        id,
+        { optionUntil: before.optionUntil },
+        { optionUntil: after.optionUntil },
+      );
+      return after;
     });
   }
 
@@ -2373,7 +2426,18 @@ function snapshot(reservation: Reservation): Record<string, unknown> {
     phaseId: reservation.phaseId,
     reservationTypeId: reservation.reservationTypeId,
     deposit: reservation.deposit,
+    optionUntil: reservation.optionUntil,
   };
+}
+
+/**
+ * ZC item 2 (Codex finding 1): an option never runs past the arrival, also
+ * after a move (staff, swap or the guest's own change): a later arrival keeps
+ * it, an earlier one brings it back to the new arrival. No option stays none
+ * (LEAST alone would turn a null into the arrival).
+ */
+function optionNoLaterThan(startsAt: Date) {
+  return sql<Date | null>`CASE WHEN option_until IS NULL THEN NULL ELSE LEAST(option_until, ${startsAt}::timestamptz) END`;
 }
 
 function diff(before: Record<string, unknown>, after: Record<string, unknown>) {

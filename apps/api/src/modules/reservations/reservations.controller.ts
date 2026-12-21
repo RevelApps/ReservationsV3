@@ -3,6 +3,7 @@ import {
   CancelReservationRequest,
   DeleteReservationRequest,
   ResendConfirmationRequest,
+  SetReservationOptionRequest,
   AgreementVersionRequest,
   CreateAgreementRequest,
   type ReservationAgreement,
@@ -212,6 +213,23 @@ export class ReservationsController {
     @Body(new ZodBody(ResendConfirmationRequest)) _body: ResendConfirmationRequest,
   ): Promise<ReservationDto> {
     return toDto(await this.reservations.resendConfirmation(ctx.scope, idOf(id), staff(ctx)));
+  }
+
+  /** ZC item 2: under option until a moment, or lift it (until: null). */
+  @Post(':reservationId/option')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission('reservation.modify')
+  async setOption(
+    @Ctx() ctx: RequestContext,
+    @Param('reservationId') id: string,
+    @Body(new ZodBody(SetReservationOptionRequest)) body: SetReservationOptionRequest,
+  ): Promise<ReservationDto> {
+    return toDto(
+      await this.reservations.setOption(ctx.scope, idOf(id), staff(ctx), {
+        until: body.until === null ? null : new Date(body.until),
+        version: body.version,
+      }),
+    );
   }
 
   /** Block B17 (human review #2, finding 1): the domain has had these since block B13. */
@@ -424,5 +442,6 @@ export function toDto(r: Reservation): ReservationDto {
     createdAt: r.createdAt,
     updatedAt: r.updatedAt,
     cancelledAt: r.cancelledAt,
+    optionUntil: r.optionUntil,
   };
 }

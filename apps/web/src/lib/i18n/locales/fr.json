@@ -406,7 +406,9 @@
       "confirm": "Confirmer la demande",
       "resend": "Renvoyer la confirmation",
       "toWaitlist": "Vers la liste d’attente",
-      "delete": "Supprimer"
+      "delete": "Supprimer",
+      "optionWeek": "Sous option (1 semaine)",
+      "optionLift": "Lever l’option"
     },
     "done": {
       "cancelled": "Réservation annulée.",
@@ -414,7 +416,9 @@
       "restored": "Réservation rétablie.",
       "confirmed": "Demande confirmée.",
       "resent": "La confirmation sera renvoyée.",
-      "deleted": "Réservation supprimée (annulée et masquée ; elle reste dans l’historique)."
+      "deleted": "Réservation supprimée (annulée et masquée ; elle reste dans l’historique).",
+      "optionSet": "La réservation est sous option.",
+      "optionLifted": "Option levée."
     },
     "mode": {
       "label": "Affichage",
@@ -636,7 +640,9 @@
         "experienceDecision/required": "Choisissez pour la Booking Experience si la récompense est maintenue ou supprimée.",
         "type-day": "Ce type de réservation n’est pas proposé ce jour-là.",
         "type-time": "Ce type de réservation n’est pas proposé à cette heure.",
-        "type-zone": "Ce type de réservation n’est pas réservable dans cette zone."
+        "type-zone": "Ce type de réservation n’est pas réservable dans cette zone.",
+        "until/option_in_past": "Une option doit se terminer dans le futur.",
+        "until/option_after_arrival": "Une option ne peut pas se terminer après l’arrivée."
       },
       "errors": {
         "STALE_VERSION": "Quelqu'un d'autre a modifié cette réservation entre-temps. Les données ont été actualisées ; vérifiez-les et réessayez.",
@@ -832,6 +838,10 @@
       "allZones": "Toutes les salles",
       "dayOnly": "Uniquement en vue jour",
       "walkinTodayOnly": "Un walk-in, c'est seulement aujourd'hui"
+    },
+    "option": {
+      "until": "Option jusqu’au {when}",
+      "expired": "Option expirée"
     }
   },
   "wait": {
@@ -5746,7 +5756,9 @@
       "resent": "Confirmation renvoyée",
       "agreementAdded": "Accord ajouté",
       "agreementUsed": "Accord utilisé",
-      "agreementRemoved": "Accord supprimé"
+      "agreementRemoved": "Accord supprimé",
+      "optionSet": "Mise sous option",
+      "optionCleared": "Option levée"
     },
     "via": "via {source}",
     "changed": "{field} modifié(e)",
@@ -5773,7 +5785,8 @@
       "channel": "canal",
       "deposit": "acompte",
       "locked": "verrouillage",
-      "override": "limite"
+      "override": "limite",
+      "option": "option"
     },
     "channel": {
       "online": "en ligne",

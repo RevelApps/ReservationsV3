@@ -406,7 +406,9 @@
       "confirm": "Anfrage bestätigen",
       "resend": "Bestätigung erneut senden",
       "toWaitlist": "Auf die Warteliste",
-      "delete": "Löschen"
+      "delete": "Löschen",
+      "optionWeek": "Unter Option (1 Woche)",
+      "optionLift": "Option aufheben"
     },
     "done": {
       "cancelled": "Reservierung storniert.",
@@ -414,7 +416,9 @@
       "restored": "Reservierung wiederhergestellt.",
       "confirmed": "Anfrage bestätigt.",
       "resent": "Bestätigung wird erneut gesendet.",
-      "deleted": "Reservierung gelöscht (storniert und ausgeblendet; bleibt im Verlauf)."
+      "deleted": "Reservierung gelöscht (storniert und ausgeblendet; bleibt im Verlauf).",
+      "optionSet": "Die Reservierung steht unter Option.",
+      "optionLifted": "Option aufgehoben."
     },
     "mode": {
       "label": "Ansicht",
@@ -636,7 +640,9 @@
         "experienceDecision/required": "Wählen Sie bei der Booking Experience, ob die Belohnung bleibt oder entfällt.",
         "type-day": "Dieser Reservierungstyp ist an diesem Tag nicht buchbar.",
         "type-time": "Dieser Reservierungstyp ist zu dieser Uhrzeit nicht buchbar.",
-        "type-zone": "Dieser Reservierungstyp ist in diesem Bereich nicht buchbar."
+        "type-zone": "Dieser Reservierungstyp ist in diesem Bereich nicht buchbar.",
+        "until/option_in_past": "Eine Option muss in der Zukunft enden.",
+        "until/option_after_arrival": "Eine Option kann nicht nach der Ankunft enden."
       },
       "errors": {
         "STALE_VERSION": "Jemand anderes hat diese Reservierung inzwischen geändert. Die Daten wurden aktualisiert; prüfen Sie sie und versuchen Sie es erneut.",
@@ -832,6 +838,10 @@
       "allZones": "Alle Bereiche",
       "dayOnly": "Nur in der Tagesansicht",
       "walkinTodayOnly": "Ein Walk-in geht nur heute"
+    },
+    "option": {
+      "until": "Option bis {when}",
+      "expired": "Option abgelaufen"
     }
   },
   "wait": {
@@ -5746,7 +5756,9 @@
       "resent": "Bestätigung erneut gesendet",
       "agreementAdded": "Vereinbarung hinzugefügt",
       "agreementUsed": "Vereinbarung eingelöst",
-      "agreementRemoved": "Vereinbarung entfernt"
+      "agreementRemoved": "Vereinbarung entfernt",
+      "optionSet": "Unter Option gesetzt",
+      "optionCleared": "Option aufgehoben"
     },
     "via": "über {source}",
     "changed": "{field} geändert",
@@ -5773,7 +5785,8 @@
       "channel": "Kanal",
       "deposit": "Anzahlung",
       "locked": "Fixierung",
-      "override": "Grenze"
+      "override": "Grenze",
+      "option": "Option"
     },
     "channel": {
       "online": "online",

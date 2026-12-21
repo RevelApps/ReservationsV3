@@ -106,6 +106,34 @@ describe('Reports → Log (FEAT-016)', () => {
     expect(Object.fromEntries(first!.searchParams)).toMatchObject({ from: today, to: today, limit: '100' });
   });
 
+  it('an option set and lifted reads as such, with its deadline (ZC item 2)', async () => {
+    setup({
+      handlers: {
+        [`GET ${BASE}/activity`]: () =>
+          ok({
+            items: [
+              entry({
+                action: 'reservation.option_set',
+                kinds: ['status'],
+                changes: [{ field: 'option', from: null, to: '2026-09-22 14:00' }],
+              }),
+              entry({
+                id: '0192f0a0-0000-7000-8000-000000000a05',
+                action: 'reservation.option_cleared',
+                kinds: ['status'],
+                changes: [{ field: 'option', from: '2026-09-22 14:00', to: null }],
+              }),
+            ],
+            nextCursor: null,
+          }),
+      },
+    });
+    renderApp(`/l/${LOC_A}/reports/log`);
+    const rows = await screen.findAllByRole('button', { name: /Okonkwo/ });
+    expect(rows[0]).toHaveTextContent(/Onder optie gezet.*— → .*22 sep.*14:00/);
+    expect(rows[1]).toHaveTextContent(/Optie opgeheven.*22 sep.*14:00 → —/);
+  });
+
   it('period, kind, who and text go to the server together', async () => {
     setup();
     renderApp(`/l/${LOC_A}/reports/log`);

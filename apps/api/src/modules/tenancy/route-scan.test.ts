@@ -327,6 +327,7 @@ describe('route scan (blocks B04–B16)', () => {
       'POST /orgs/:orgId/locations/:locationId/reservations/:reservationId/confirm',
       'POST /orgs/:orgId/locations/:locationId/reservations/:reservationId/delete',
       'POST /orgs/:orgId/locations/:locationId/reservations/:reservationId/no-show',
+      'POST /orgs/:orgId/locations/:locationId/reservations/:reservationId/option',
       'POST /orgs/:orgId/locations/:locationId/reservations/:reservationId/phase',
       'POST /orgs/:orgId/locations/:locationId/reservations/:reservationId/redemptions',
       'POST /orgs/:orgId/locations/:locationId/reservations/:reservationId/redemptions/:redemptionId/reverse',

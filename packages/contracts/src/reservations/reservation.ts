@@ -242,6 +242,16 @@ export const ResendConfirmationRequest = z.strictObject({});
 export type ResendConfirmationRequest = z.infer<typeof ResendConfirmationRequest>;
 
 /**
+ * ZC item 2: POST /reservations/{id}/option — a live, expected reservation (a
+ * group, typically) held "under option" until a moment before its arrival;
+ * `until: null` lifts the option. The table and capacity stay held as for any
+ * live reservation; an option that runs out is only shown as expired, never
+ * cancelled by itself (reservation.modify; version required).
+ */
+export const SetReservationOptionRequest = z.strictObject({ until: Instant.nullable(), version: z.int().min(1) });
+export type SetReservationOptionRequest = z.infer<typeof SetReservationOptionRequest>;
+
+/**
  * FEAT-024 P5: GET /reservations/{id}/reminder — the reminder line of the
  * editor (prototype `herinneringVoor`). `planned`: a reminder is in the
  * message log (queued or sent); `sms`: also as a text. `daysAhead`: business
@@ -509,6 +519,8 @@ export const Reservation = z.object({
   createdAt: Instant,
   updatedAt: Instant,
   cancelledAt: Instant.nullable(),
+  /** ZC item 2: "under option" until this moment, or null. Always sent by the server; optional for older clients. */
+  optionUntil: Instant.nullable().optional(),
 });
 export type Reservation = z.infer<typeof Reservation>;
 

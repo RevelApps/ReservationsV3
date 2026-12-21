@@ -95,7 +95,8 @@ export type ActivityValue = z.infer<typeof ActivityValue>;
  * One changed field. `field` names what changed: `time`, `date`, `duration`,
  * `partySize`, `table`, `zone`, `status`, `visit`, `type`, `phase`, `offer`,
  * `guest`, `tags`, `note`, `occasion`, `contact`, `language`, `source`,
- * `channel`, `deposit`, `locked`, `override`; other fields keep their key.
+ * `channel`, `deposit`, `locked`, `override`, `option` (ZC item 2: the option's
+ * deadline as local `YYYY-MM-DD HH:mm`); other fields keep their key.
  */
 export const ActivityChange = z.object({ field: z.string(), from: ActivityValue, to: ActivityValue });
 export type ActivityChange = z.infer<typeof ActivityChange>;

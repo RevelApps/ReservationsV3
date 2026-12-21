@@ -285,6 +285,7 @@ describe('contracts smoke', () => {
       '/orgs/{orgId}/locations/{locationId}/reservations/{reservationId}/delete',
       '/orgs/{orgId}/locations/{locationId}/reservations/{reservationId}/gift-card',
       '/orgs/{orgId}/locations/{locationId}/reservations/{reservationId}/no-show',
+      '/orgs/{orgId}/locations/{locationId}/reservations/{reservationId}/option',
       '/orgs/{orgId}/locations/{locationId}/reservations/{reservationId}/phase',
       '/orgs/{orgId}/locations/{locationId}/reservations/{reservationId}/redemptions',
       '/orgs/{orgId}/locations/{locationId}/reservations/{reservationId}/redemptions/{redemptionId}/reverse',
