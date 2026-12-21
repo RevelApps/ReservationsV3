@@ -618,7 +618,10 @@ describe('engine and validation agree (acceptance 1, property-based)', () => {
 // ZC item 6 (Codex): a time proposal for a party with a table requirement needs a table it may actually take.
 describe('validateZone for a time proposal with a table requirement (ZC item 6, Codex)', () => {
   const accessible = (extra: Partial<EngineTable> = {}) =>
-    world({ tables: [table('tk', 'zk', 6, { attributes: ['wheelchair'], ...extra }), table('tc1', 'zc', 2)], combinations: [] });
+    world({
+      tables: [table('tk', 'zk', 6, { attributes: ['wheelchair'], ...extra }), table('tc1', 'zc', 2)],
+      combinations: [],
+    });
   const wheelchair = (extra: Partial<Candidate> = {}) =>
     candidate({ channel: 'online', partySize: 4, requiredAttributes: ['wheelchair'], ...extra });
 
