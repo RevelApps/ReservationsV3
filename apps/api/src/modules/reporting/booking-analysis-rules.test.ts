@@ -290,6 +290,36 @@ describe('booking analysis: edge cases', () => {
     expect(later.headline.refused).toBe(1);
   });
 
+  it('a refused booking is the normal flow; only a server or network failure is technical', () => {
+    clock = 0;
+    const refused = [
+      event('r', 'widget_opened'),
+      ...search('r', 'qr', null, ['19:00']),
+      event('r', 'booking_failed', { errorCode: 'reservation_slot_taken' }),
+      event('r', 'booking_failed', { errorCode: 'captcha_required' }),
+    ];
+    const failed = [
+      event('f', 'widget_opened'),
+      ...search('f', 'qf', null, ['19:00']),
+      event('f', 'booking_failed', { errorCode: 'server' }),
+    ];
+    const lost = [
+      event('n', 'widget_opened'),
+      ...search('n', 'qn', null, ['19:00']),
+      event('n', 'technical_error', { errorCode: 'network' }),
+    ];
+    const result = analyse(input([...refused, ...failed, ...lost], { widgetBookingIds: [] }));
+    expect(result.funnel.technicalErrors).toBe(2);
+  });
+
+  it('an attempt that searched counts as opened, also when its own "opened" step never arrived', () => {
+    clock = 0;
+    const result = analyse(input([...search('s', 'qs', null, ['19:00'])], { widgetBookingIds: [] }));
+    expect(result.funnel.opened).toBe(1);
+    expect(result.funnel.searched).toBe(1);
+    expect(result.funnel.fromOpened.denominator).toBe(1);
+  });
+
   it('puts an attempt on its local opening date across summer and winter time', () => {
     // 28 March 2027: clocks go forward in Amsterdam at 02:00; 31 October 2027 back at 03:00.
     expect(localDate(new Date('2027-03-27T23:30:00Z'), 'Europe/Amsterdam')).toBe('2027-03-28');

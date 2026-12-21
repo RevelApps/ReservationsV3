@@ -27,8 +27,16 @@ Phases 2–4 (advice, experiments, automatic steering) are **not** part of this 
 - **No double counting:** every event has its own id (a repeat changes nothing); a reservation is linked to one
   attempt at most (unique index); a step counts once per attempt.
 - **Measuring never stops a guest:** the page sends fire-and-forget; the server swallows and logs every failure.
-  Tested with the measurement route down: the booking still goes through.
+  Tested in the browser with the page's measurement route down (the booking still goes through, and the server
+  still records the search and the booking), and in a unit test with the measurement store failing on the server.
 - **Untouched:** table logic, minimums, prices, confirmations, screen order and fields. No external AI.
+- **Opened:** an attempt with any step. A search or a booking means the widget was open, also when the page's own
+  "opened" step never arrived. Without a date in the link the guest picks a date first, so "searched" is lower
+  than "opened"; with a date in the link the page searches on opening and both are equal.
+- **Technical failure:** the page or the server could not answer: a failed search, a booking that failed on the
+  server (`server`) or never reached it (`network`). A booking the server refused for a reason the guest can act
+  on (time taken, captcha, expired hold, a missing field) is `booking_failed` with that code and is **not**
+  technical.
 - **The main question** (guests of two who did not get their preferred time and did not book) needs an explicit
   preferred time. The widget asks for none today, so the analysis says so and leaves that figure out
   (`preferenceMeasurable: false`). Adding a preferred-time question is a separate decision (see DR-199).

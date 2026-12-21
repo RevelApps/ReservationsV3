@@ -829,6 +829,13 @@ security like every tenant table; every row carries `organisation_id` and
   `kind`, `created_at`; the primary key makes a repeat in the same session a
   no-op. No personal data. It replaces FEAT-007's
   `booking_experience_daily_stat`: the report counts these rows (DR-95).
+- `booking_attempt_event` — FEAT-039 (DR-199): one row per step of a booking
+  widget attempt (`attempt_id`, random, per tab; `query_id` per search),
+  insert-only (no UPDATE or DELETE for the app role), RLS per location.
+  Steps the page reports and steps the server records (searches, answers,
+  confirmations, with `reservation_id`, unique per location). No personal
+  data: the device is a category, times are local wall-clock times.
+  `public_request.kind` gains `attempt_event`.
 - `location_widget_settings.booking_experiences_enabled` — the master switch
   (P18; DR-95 d), default true; `public_request.kind` gains
   `experience_event`.

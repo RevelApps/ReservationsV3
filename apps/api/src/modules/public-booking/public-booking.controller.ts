@@ -72,8 +72,9 @@ import {
  * and the captcha check, and requires an Idempotency-Key on writes.
  */
 /** FEAT-039: a safe code for a failed step: the API's error code, never a message. */
+/** FEAT-039: a refusal keeps its code (not a technical failure); anything on the server's side is `server`. */
 function errorCodeOf(error: unknown): string {
-  return error instanceof ApiError ? error.code.toLowerCase() : 'server';
+  return error instanceof ApiError && error.status < 500 ? error.code.toLowerCase() : 'server';
 }
 
 @Controller('public/book/:slug')

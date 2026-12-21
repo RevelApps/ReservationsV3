@@ -120,6 +120,18 @@ function bookedAsOf(answer: Attempt['answer'], reservation: ReservationNow): Boo
 }
 
 /** Every event of one attempt → what happened in it. Events may come in any order and more than once. */
+/**
+ * A technical failure: the page or the server could not answer. A booking the server refused for a reason the
+ * guest can act on (time taken, captcha, expired hold, a missing field) is `booking_failed` with that reason's
+ * code and is not technical; a booking that failed on the server or the network has the code `server` or
+ * `network`.
+ */
+export const TECHNICAL_CODES = new Set(['server', 'network']);
+function isTechnical(event: AttemptEvent): boolean {
+  if (event.kind === 'technical_error') return true;
+  return event.kind === 'booking_failed' && event.errorCode !== null && TECHNICAL_CODES.has(event.errorCode);
+}
+
 export function summariseAttempt(
   events: readonly AttemptEvent[],
   reservations: ReadonlyMap<string, ReservationNow>,
@@ -167,14 +179,9 @@ export function summariseAttempt(
   const lastAt = sorted[sorted.length - 1]!.at;
   const quiet = now.getTime() - lastAt.getTime() >= MEASUREMENT.inactivityMinutes * 60_000;
   const closed = converted || declined || (!pendingRequest && quiet);
-  const technicalError = sorted.some((event) => event.kind === 'technical_error' || event.kind === 'booking_failed');
+  const technicalError = sorted.some(isTechnical);
   const answeredAt = firstAnswer?.at.getTime() ?? Infinity;
-  const followUpFailed =
-    !converted &&
-    sorted.some(
-      (event) =>
-        (event.kind === 'technical_error' || event.kind === 'booking_failed') && event.at.getTime() > answeredAt,
-    );
+  const followUpFailed = !converted && sorted.some((event) => isTechnical(event) && event.at.getTime() > answeredAt);
   const device = sorted.find((event) => event.device && event.device !== 'unknown')?.device ?? first.device ?? null;
   return {
     attemptId: first.attemptId,
