@@ -152,6 +152,29 @@ export interface BookingExperience {
   window_start: string;
 }
 
+export interface BookingAttemptEvent {
+  attempt_id: string;
+  booking_status: string | null;
+  chosen_time: string | null;
+  day_status: string | null;
+  desired_time: string | null;
+  device: string;
+  error_code: string | null;
+  event_id: string;
+  kind: string;
+  location_id: string;
+  measure_version: string;
+  occurred_at: Timestamp;
+  offered_times: string[] | null;
+  organisation_id: string;
+  party_size: number | null;
+  preference: string | null;
+  query_id: string | null;
+  reservation_id: string | null;
+  service_date: Timestamp | null;
+  surface: string | null;
+}
+
 export interface BookingExperienceEvent {
   alternative_time: string;
   chosen_time: string;
@@ -2477,6 +2500,7 @@ export interface DB {
   availability_demand: AvailabilityDemand;
   benefit_redemption: BenefitRedemption;
   booking_experience: BookingExperience;
+  booking_attempt_event: BookingAttemptEvent;
   booking_experience_event: BookingExperienceEvent;
   capacity_hold: CapacityHold;
   capacity_lock: CapacityLock;
