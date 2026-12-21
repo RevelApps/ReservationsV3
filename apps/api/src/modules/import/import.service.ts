@@ -772,7 +772,8 @@ export class ImportService extends ScopedRepository {
               ? { name: values.name, email: values.email, phone: values.phone }
               : null,
           reservation:
-            values.date || values.time || values.partySize !== null
+            // `!= null`: an anonymised guest's row keeps no values (eraseGuestTraces).
+            values.date || values.time || values.partySize != null
               ? { date: values.date, time: values.time, partySize: values.partySize, areaOrTable: values.areaOrTable }
               : null,
           candidates: own.map((c) => ({

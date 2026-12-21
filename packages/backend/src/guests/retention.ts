@@ -187,24 +187,30 @@ export async function eraseGuestTraces(
        AND m.id = t.recipient_id AND m.guest_id IN (SELECT id FROM family) AND t.contact_key IS NOT NULL`.execute(trx);
   // DR-194, final Codex review of 190009de, point 2: the import rows of the guest and its merge family keep no
   // personal data either (allergies, diet, name, contact): the rows the commit wrote for them, the rows whose plan
-  // points at them (a match or a merge), the other rows of their group in that run (a skipped or failed one has
-  // no guest), and the same source rows in every other dry run of that job. The normalised values go; the plan
-  // (ids, actions, issue codes: no values), the results and the job's figures stay. A row not yet carried out is
-  // refused by the commit (`guest_anonymised`). Both callers run at the organisation's level, so every location's
-  // rows are reached.
+  // points at them (a match or a merge), the groups that have them as a candidate (the row's email or phone is
+  // theirs), the other rows of those groups in that run (a skipped or failed one has no guest), and the same
+  // source rows in every other dry run of that job. The normalised values go; the plan (ids, actions, issue
+  // codes: no values), the results and the job's figures stay. A row not yet carried out is refused by the commit
+  // (`guest_anonymised`). Both callers run at the organisation's level, so every location's rows are reached.
   const redacted = await sql<{ import_job_id: string }>`
     WITH RECURSIVE family(id) AS (
       SELECT g.id FROM guest g WHERE g.organisation_id = ${organisationId} AND g.id = ANY (${ids}::uuid[])
       UNION
       SELECT g.id FROM guest g JOIN family f ON g.merged_into_id = f.id WHERE g.organisation_id = ${organisationId}
+    ), jobs AS (
+      SELECT j.id FROM import_job j WHERE j.organisation_id = ${organisationId}
     ), direct AS (
       SELECT r.import_job_id, r.run, r.row_number, r.group_key FROM import_record r
-       WHERE r.organisation_id = ${organisationId}
+       WHERE r.import_job_id IN (SELECT id FROM jobs)
          AND (r.guest_id IN (SELECT id FROM family)
               OR r.plan_json -> 'guest' ->> 'guestId' IN (SELECT id::text FROM family)
               OR r.plan_json -> 'guest' ->> 'mergeGuestId' IN (SELECT id::text FROM family))
+      UNION
+      -- A group with the guest among its candidates (an email or phone of the row is the guest's).
+      SELECT c.import_job_id, c.run, NULL, c.group_key FROM entity_resolution_candidate c
+       WHERE c.organisation_id = ${organisationId} AND c.candidate_guest_id IN (SELECT id FROM family)
     ), linked AS (
-      SELECT import_job_id, row_number FROM direct
+      SELECT import_job_id, row_number FROM direct WHERE row_number IS NOT NULL
       UNION
       SELECT r.import_job_id, r.row_number FROM import_record r
         JOIN direct d ON d.import_job_id = r.import_job_id AND d.run = r.run AND d.group_key = r.group_key

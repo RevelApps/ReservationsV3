@@ -762,7 +762,8 @@ the person's decision (the lead, 2026-12-20).**
   anonymising a guest, by staff or by the retention job, also erases the
   values of its import rows: the rows the commit wrote for the guest or its
   merge family, the rows whose plan points at them (a match or a merge), the
-  other rows of their group, and the same source rows in every dry run of
+  groups that have them as a candidate (an identity conflict or ambiguity),
+  the other rows of those groups, and the same source rows in every dry run of
   that job (`import_record.normalised_json` becomes `{}`). The plan (ids,
   actions, issue codes), the results and the job's figures stay. The sample
   values of those jobs' columns (`import_source.schema_json`, the mapping

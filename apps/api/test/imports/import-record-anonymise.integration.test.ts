@@ -9,6 +9,7 @@ import { idempotency } from '../support/authz';
 import { FakeClock, startTestApp } from '../support/test-app';
 import { startTestDatabase, type TestDatabase } from '../support/test-database';
 import {
+  exceptionsOf,
   getJob,
   requestAnalysis,
   requestCommit,
@@ -16,6 +17,7 @@ import {
   runAnalysis,
   runDryRun,
   saveMapping,
+  sendRollback,
   uploaded,
 } from './imports-setup';
 
@@ -64,7 +66,7 @@ const MAPPINGS = [
   ['Allergie notitie', 'guest.allergyText'],
   ['Dieet', 'guest.dietary'],
 ].map(([sourceColumn, targetField]) => ({ sourceColumn: sourceColumn!, targetField: targetField! }));
-const ANNA = /anna|pinda|peanuts|gluten|ernstig|veganistisch|612345001/i;
+const ANNA = /anna|pinda|peanuts|gluten|ernstig|veganistisch|612345001|1990-03-14/i;
 
 /** A file with an allergy, dry-run twice (two runs of records) with the dietary permission. */
 async function validated(r: Restaurant) {
@@ -94,8 +96,8 @@ async function committed(r: Restaurant) {
 }
 
 /** The first trace of Anna with its surroundings, or null. */
-const leak = (text: string) => {
-  const m = ANNA.exec(text);
+const leak = (text: string, pattern: RegExp = ANNA) => {
+  const m = pattern.exec(text);
   return m ? text.slice(Math.max(0, m.index - 80), m.index + 40) : null;
 };
 
@@ -119,6 +121,8 @@ describe('anonymisation redacts the import rows of the guest', () => {
     expect(before).toHaveLength(4);
     expect(before.map((x) => x.text).join('\n')).toMatch(ANNA);
     const jobBefore = await figures(job.id);
+    const reportBefore = await r.admin.send('get', r.path(`/imports/${job.id}/report`));
+    expect(reportBefore.status, JSON.stringify(reportBefore.body)).toBe(200);
     const org = r.scope.organisationId;
     const guest = Guest.parse((await r.admin.send('get', `/orgs/${org}/guests/${anna}`)).body);
     const res = await r.admin.send(
@@ -143,11 +147,16 @@ describe('anonymisation redacts the import rows of the guest', () => {
     expect(await figures(job.id)).toEqual(jobBefore);
     const report = await r.admin.send('get', r.path(`/imports/${job.id}/report`));
     expect(report.status, JSON.stringify(report.body)).toBe(200);
+    expect(report.body).toEqual(reportBefore.body);
     // The analysis's sample values of the job go as well (the column names stay).
     const detail = await r.admin.send('get', r.path(`/imports/${job.id}`));
     expect(detail.status).toBe(200);
     expect(leak(JSON.stringify(detail.body))).toBeNull();
     expect(JSON.stringify(detail.body)).toContain('Allergie notitie');
+    // The import can still be rolled back.
+    expect((await sendRollback(r, await getJob(r, job.id), 'Wrong file')).status).toBe(202);
+    expect(await commits.runRollback(r.scope, job.id)).toBe('rolled_back');
+    expect(leak((await records(job.id)).map((x) => x.text).join('\n'))).toBeNull();
     // DB-heavy integration test; under CI load up to ~16 s
   }, 30_000);
 
@@ -235,6 +244,38 @@ describe('anonymisation redacts the import rows of the guest', () => {
     const report = await r.admin.send('get', r.path(`/imports/${job.id}/report`));
     expect(report.status, JSON.stringify(report.body)).toBe(200);
     expect(JSON.stringify(report.body)).not.toMatch(ANNA);
+    // DB-heavy integration test; under CI load up to ~16 s
+  }, 30_000);
+  it('a group with the guest as a candidate: its rows are erased, the exceptions still read', async () => {
+    const r = await restaurant(app, 'final-2-candidate');
+    const org = r.scope.organisationId;
+    const insert = async (name: string, email: string, phone: string | null) =>
+      (
+        await owner.query<{ id: string }>(
+          `INSERT INTO guest (organisation_id, name, email, phone) VALUES ($1, $2, $3, $4) RETURNING id`,
+          [org, name, email, phone],
+        )
+      ).rows[0]!.id;
+    // Anna's email points at one profile, her phone at another: an identity conflict, held for a person.
+    const byEmail = await insert('Anna P.', 'anna.erase@example.test', null);
+    await insert('Bob Other', 'bob.other@example.test', '+31612345001');
+    const job = await validated(r);
+    const NAME = /anna|pinda|peanuts|gluten|ernstig|veganistisch|1990-03-14/i;
+    const before = await exceptionsOf(r, job.id);
+    expect(JSON.stringify(before)).toMatch(NAME);
+    const guest = Guest.parse((await r.admin.send('get', `/orgs/${org}/guests/${byEmail}`)).body);
+    const res = await r.admin.send(
+      'post',
+      `/orgs/${org}/guests/${byEmail}/anonymise`,
+      { version: guest.version, reason: 'Verzoek van de gast' },
+      { headers: idempotency() },
+    );
+    expect(res.status, JSON.stringify(res.body)).toBeLessThan(300);
+    expect(leak((await records(job.id)).map((x) => x.text).join('\n'))).toBeNull();
+    const read = await r.admin.send('get', r.path(`/imports/${job.id}/exceptions`));
+    expect(read.status, JSON.stringify(read.body)).toBe(200);
+    expect((read.body as { items: unknown[] }).items.length).toBeGreaterThan(0);
+    expect(leak(JSON.stringify(read.body), NAME)).toBeNull();
     // DB-heavy integration test; under CI load up to ~16 s
   }, 30_000);
 });

@@ -257,7 +257,8 @@ ReservationRow  { externalId, guestRef, date, time, partySize, status,
     and fills what it lacks, and its undo restores both; the rollback reverts
     what the import filled; anonymisation clears country and birthday.
   - Anonymising a guest (staff or retention) erases the values of its import
-    rows and of their group in every dry run of the job, and the column
+    rows (committed, matched, merged or a candidate) and of their group in
+    every dry run of the job, and the column
     samples of that job; plans, results and figures stay; the commit refuses
     such a row (`guest_anonymised`). The uploaded file is kept (DR-194,
     post-go-live).
