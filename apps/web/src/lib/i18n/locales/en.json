@@ -3425,6 +3425,7 @@
       "sec4Sub": "Put the same times on other days.",
       "copyTo": "Copy to {day}",
       "copied": "{name} copied to {day}.",
+      "copyCancelled": "Copy not made: a change was refused.",
       "archiveService": "Archive service",
       "restoreService": "Restore service",
       "deleteService": "Delete service",
@@ -3456,7 +3457,9 @@
       "cSec3": "3. Note",
       "cSec3Sub": "Visible to your team only.",
       "closureRemoved": "Closing day deleted.",
-      "closureFoot": "Closure"
+      "closureFoot": "Closure",
+      "onlineClosed": "Arrival times closed online",
+      "onlineClosedHint": "The booking page does not offer these times, every week, for example 19:00, 19:15. The desk can still book them. Empty = none."
     },
     "avail2": {
       "title": "Bookability",

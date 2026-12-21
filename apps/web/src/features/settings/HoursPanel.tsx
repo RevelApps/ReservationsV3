@@ -9,7 +9,7 @@ import type {
 } from '@guestit/contracts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { TFunction } from 'i18next';
-import { useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 import { useCurrent } from '../../app/LocationContext';
@@ -432,6 +432,86 @@ function TimeField({
   );
 }
 
+/**
+ * ZC item 14: the arrival times this service closes online, as "18:30, 19:00".
+ * Written on blur, sorted and without duplicates; a time that is not HH:MM is refused, not corrected.
+ */
+function ClosedTimesField({
+  value,
+  disabled,
+  onCommit,
+}: {
+  value: string[];
+  disabled?: boolean;
+  /** Resolves false when the save was refused: the field then shows the stored times again. */
+  onCommit: (times: string[]) => Promise<boolean>;
+}) {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const id = useId();
+  const shown = value.join(', ');
+  const [text, setText] = useState(shown);
+  const [seen, setSeen] = useState(shown);
+  /** Counts the edits, so a late refusal can tell whether the user typed on since (ZC item 14, Codex). */
+  const edits = useRef(0);
+  /** The times last confirmed by the server: a refusal goes back to these (ZC item 14, Codex: overlapping saves). */
+  const confirmed = useRef(shown);
+  useEffect(() => {
+    confirmed.current = shown;
+  }, [shown]);
+  if (seen !== shown) {
+    setSeen(shown);
+    setText(shown);
+  }
+  return (
+    <div className="field">
+      <label htmlFor={id}>{t('settings.hours2.onlineClosed')}</label>
+      <input
+        id={id}
+        type="text"
+        // No numeric keyboard (ZC item 14, Codex): phones often leave out the colon and comma of "19:00, 19:15".
+        placeholder="19:00, 19:15"
+        value={text}
+        disabled={disabled}
+        aria-describedby={`${id}-hint`}
+        onChange={(e) => {
+          edits.current += 1;
+          setText(e.target.value);
+        }}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') e.currentTarget.blur();
+        }}
+        onBlur={() => {
+          const times = text.split(/[\s,;]+/).filter(Boolean);
+          if (times.some((time) => !TIME.test(time))) {
+            toast.show(t('settings.hours2.badTime'));
+            setText(shown);
+            return;
+          }
+          const next = [...new Set(times)].sort();
+          if (next.join(', ') === shown) {
+            setText(shown);
+            return;
+          }
+          // ZC item 14 (Codex): a refused save must not look saved; show the stored times again,
+          // unless the user has typed on since (a late refusal never erases newer input).
+          // An edit counter, not the text: typing the same text again is still a newer edit.
+          // The reset uses the last confirmed times, not those shown at submission: an earlier
+          // overlapping save may have been confirmed in between.
+          const revision = edits.current;
+          void onCommit(next).then((saved) => {
+            if (saved) confirmed.current = next.join(', ');
+            else if (edits.current === revision) setText(confirmed.current);
+          });
+        }}
+      />
+      <p className="hint" id={`${id}-hint`}>
+        {t('settings.hours2.onlineClosedHint')}
+      </p>
+    </div>
+  );
+}
+
 function ServiceEditor({ service, readOnly, onClose }: { service: Service; readOnly: boolean; onClose: () => void }) {
   const { t } = useTranslation();
   const scope = useScope();
@@ -442,24 +522,38 @@ function ServiceEditor({ service, readOnly, onClose }: { service: Service; readO
   const auto = useAutosave(service);
   const capacity = useQuery({ queryKey: useSettingsKey('capacity'), queryFn: () => api.capacitySettings(scope) });
   const [name, setName] = useState(service.name);
+  // ZC item 14 (Codex): a cancelled copy says so until the next copy, even when a later save clears the refusal.
+  const [copyRefused, setCopyRefused] = useState(false);
   const s = auto.latest.current ?? service;
   const day = t(`settings.days.long.${s.weekday}`);
-  const send = (change: Partial<UpdateServiceRequest>) =>
-    void auto.save((current) => api.updateService(scope, current.id, { ...serviceBody(current), ...change }));
+  const save = (change: Partial<UpdateServiceRequest>) =>
+    auto.save((current) => api.updateService(scope, current.id, { ...serviceBody(current), ...change }));
+  const send = (change: Partial<UpdateServiceRequest>) => void save(change);
   const policy = (channel: 'online' | 'counter'): ChannelPolicy => s.channels[channel];
   const setPolicy = (channel: 'online' | 'counter', next: ChannelPolicy) =>
     send({ channels: { ...s.channels, [channel]: next } });
   const copy = useMutation({
-    mutationFn: (weekday: number) =>
-      api.createService(scope, {
+    mutationFn: async (weekday: number) => {
+      // ZC item 14 (Codex): a change still being saved (a field left by clicking Copy) is copied too;
+      // when that save is refused nothing is copied, and the refusal stays in the alert.
+      setCopyRefused(false);
+      const from = await auto.settled();
+      if (!from) {
+        setCopyRefused(true);
+        return null;
+      }
+      return api.createService(scope, {
         weekday,
-        name: s.name,
-        startTime: s.startTime,
-        endTime: s.endTime,
-        channels: s.channels,
-        capacity: s.capacity,
-      }),
-    onSuccess: async (_created, weekday) => {
+        name: from.name,
+        startTime: from.startTime,
+        endTime: from.endTime,
+        channels: from.channels,
+        capacity: from.capacity,
+        ...(from.onlineClosedTimes?.length ? { onlineClosedTimes: from.onlineClosedTimes } : {}),
+      });
+    },
+    onSuccess: async (created, weekday) => {
+      if (!created) return;
       await auto.refresh();
       toast.show(t('settings.hours2.copied', { name: s.name, day: t(`settings.days.long.${weekday}`).toLowerCase() }));
     },
@@ -481,6 +575,7 @@ function ServiceEditor({ service, readOnly, onClose }: { service: Service; readO
       });
     },
   });
+  const problems = copyRefused ? [...auto.problem, t('settings.hours2.copyCancelled')] : auto.problem;
   const cap = s.capacity;
   const generalCap = capacity.data?.serviceCap ?? null;
   return (
@@ -509,9 +604,9 @@ function ServiceEditor({ service, readOnly, onClose }: { service: Service; readO
         </p>
       </div>
       <div className="pbody">
-        {auto.problem.length ? (
+        {problems.length ? (
           <div className="vwrap" role="alert">
-            {auto.problem.map((message) => (
+            {problems.map((message) => (
               <div key={message} className="vmsg fout">
                 <Icon name="x" />
                 <span>{message}</span>
@@ -639,6 +734,14 @@ function ServiceEditor({ service, readOnly, onClose }: { service: Service; readO
             );
           })}
           <p className="hint">{t('settings.hours2.channelExample')}</p>
+          {/* ZC item 14 (Zenchef "close a slot online"): single arrival times the booking page skips, every week. */}
+          {policy('online').mode !== 'closed' ? (
+            <ClosedTimesField
+              value={s.onlineClosedTimes ?? []}
+              disabled={readOnly}
+              onCommit={async (onlineClosedTimes) => (await save({ onlineClosedTimes })) !== null}
+            />
+          ) : null}
         </div>
         <div className="edsec">
           <h3>{t('settings.hours2.sec3')}</h3>

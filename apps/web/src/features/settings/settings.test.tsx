@@ -621,6 +621,206 @@ describe('opening hours, closing days and bookability (FEAT-024 P8)', () => {
     expect(api.count(`PUT ${BASE}/services/${sid(2)}`)).toBe(0);
   });
 
+  it('copies the arrival times closed online that are still being saved (ZC item 14, Codex)', async () => {
+    let release = () => {};
+    const api = setup({
+      [`GET ${BASE}/services`]: () => ok({ items: week }),
+      // The save of the closed time answers only after Copy was clicked.
+      [`PUT ${BASE}/services/${sid(1)}`]: (body) =>
+        new Promise((resolve) => {
+          release = () => resolve(ok({ ...week[0], ...(body as object), version: 2 }));
+        }),
+      [`POST ${BASE}/services`]: (body) => ok({ ...week[0], ...(body as object), id: sid(9) }),
+    });
+    renderApp(`/l/${LOC_A}/settings/hours`);
+    fireEvent.click(await screen.findByRole('button', { name: 'Diner · 17:00–22:00' }));
+    const dialog = await screen.findByRole('dialog');
+    const closed = within(dialog).getByLabelText('Online gesloten aankomsttijden');
+    fireEvent.change(closed, { target: { value: '19:00' } });
+    fireEvent.blur(closed);
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Kopiëren naar Donderdag' }));
+    await waitFor(() => expect(api.count(`PUT ${BASE}/services/${sid(1)}`)).toBe(1));
+    release();
+    await waitFor(() => expect(api.count(`POST ${BASE}/services`)).toBe(1));
+    expect(api.calls.find((c) => c.key === `POST ${BASE}/services`)!.body).toMatchObject({
+      weekday: 4,
+      name: 'Diner',
+      onlineClosedTimes: ['19:00'],
+    });
+  });
+
+  it('the closed online times use a text keyboard, with the colon and comma (ZC item 14, Codex)', async () => {
+    setup({ [`GET ${BASE}/services`]: () => ok({ items: week }) });
+    renderApp(`/l/${LOC_A}/settings/hours`);
+    fireEvent.click(await screen.findByRole('button', { name: 'Diner · 17:00–22:00' }));
+    const dialog = await screen.findByRole('dialog');
+    // "19:00, 19:15" needs a colon and a comma, which numeric phone keyboards often leave out.
+    expect(within(dialog).getByLabelText('Online gesloten aankomsttijden')).not.toHaveAttribute('inputmode', 'numeric');
+  });
+
+  it('a refused closed time goes back to the saved times instead of looking saved (ZC item 14, Codex)', async () => {
+    const diner = svc(1, 2, 'Diner', '17:00', '22:00', { onlineClosedTimes: ['18:00'] });
+    const api = setup({
+      [`GET ${BASE}/services`]: () => ok({ items: [diner, ...week.slice(1)] }),
+      [`PUT ${BASE}/services/${sid(1)}`]: () => error(422, 'VALIDATION_FAILED'),
+    });
+    renderApp(`/l/${LOC_A}/settings/hours`);
+    fireEvent.click(await screen.findByRole('button', { name: 'Diner · 17:00–22:00' }));
+    const dialog = await screen.findByRole('dialog');
+    const closed = within(dialog).getByLabelText('Online gesloten aankomsttijden');
+    expect(closed).toHaveValue('18:00');
+    fireEvent.change(closed, { target: { value: '18:00, 19:00' } });
+    fireEvent.blur(closed);
+    await waitFor(() => expect(api.count(`PUT ${BASE}/services/${sid(1)}`)).toBe(1));
+    expect(api.calls.find((c) => c.key === `PUT ${BASE}/services/${sid(1)}`)!.body).toMatchObject({
+      onlineClosedTimes: ['18:00', '19:00'],
+    });
+    // The refusal is shown, and the field shows what is stored, not the refused times.
+    expect(await within(dialog).findByRole('alert')).toBeInTheDocument();
+    await waitFor(() => expect(closed).toHaveValue('18:00'));
+  });
+
+  it('does not copy the service when the save still running is refused (ZC item 14, Codex)', async () => {
+    let refuse = () => {};
+    const api = setup({
+      [`GET ${BASE}/services`]: () => ok({ items: week }),
+      // The save of the closed time is refused only after Copy was clicked.
+      [`PUT ${BASE}/services/${sid(1)}`]: () =>
+        new Promise((resolve) => {
+          refuse = () => resolve(error(422, 'VALIDATION_FAILED'));
+        }),
+      [`POST ${BASE}/services`]: (body) => ok({ ...week[0], ...(body as object), id: sid(9) }),
+    });
+    renderApp(`/l/${LOC_A}/settings/hours`);
+    fireEvent.click(await screen.findByRole('button', { name: 'Diner · 17:00–22:00' }));
+    const dialog = await screen.findByRole('dialog');
+    const closed = within(dialog).getByLabelText('Online gesloten aankomsttijden');
+    fireEvent.change(closed, { target: { value: '19:00' } });
+    fireEvent.blur(closed);
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Kopiëren naar Donderdag' }));
+    await waitFor(() => expect(api.count(`PUT ${BASE}/services/${sid(1)}`)).toBe(1));
+    refuse();
+    // The refusal is shown, and no copy is made of a service whose change was not saved.
+    expect(await within(dialog).findByRole('alert')).toBeInTheDocument();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(api.count(`POST ${BASE}/services`)).toBe(0);
+  });
+
+  it('a late refusal keeps the closed times typed since (ZC item 14, Codex)', async () => {
+    let refuse = () => {};
+    const api = setup({
+      [`GET ${BASE}/services`]: () => ok({ items: week }),
+      [`PUT ${BASE}/services/${sid(1)}`]: () =>
+        new Promise((resolve) => {
+          refuse = () => resolve(error(422, 'VALIDATION_FAILED'));
+        }),
+    });
+    renderApp(`/l/${LOC_A}/settings/hours`);
+    fireEvent.click(await screen.findByRole('button', { name: 'Diner · 17:00–22:00' }));
+    const dialog = await screen.findByRole('dialog');
+    const closed = within(dialog).getByLabelText('Online gesloten aankomsttijden');
+    fireEvent.change(closed, { target: { value: '19:00' } });
+    fireEvent.blur(closed);
+    await waitFor(() => expect(api.count(`PUT ${BASE}/services/${sid(1)}`)).toBe(1));
+    // The user types on before the first save answers; its refusal must not erase that.
+    fireEvent.change(closed, { target: { value: '20:00' } });
+    refuse();
+    expect(await within(dialog).findByRole('alert')).toBeInTheDocument();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(closed).toHaveValue('20:00');
+  });
+
+  it('a cancelled copy keeps its own message when a later save goes through (ZC item 14, Codex)', async () => {
+    let puts = 0;
+    const api = setup({
+      [`GET ${BASE}/services`]: () => ok({ items: week }),
+      // The closed time is refused; the rename after it is saved.
+      [`PUT ${BASE}/services/${sid(1)}`]: (body) =>
+        ++puts === 1 ? error(422, 'VALIDATION_FAILED') : ok({ ...week[0], ...(body as object), version: 2 }),
+      [`POST ${BASE}/services`]: (body) => ok({ ...week[0], ...(body as object), id: sid(9) }),
+    });
+    renderApp(`/l/${LOC_A}/settings/hours`);
+    fireEvent.click(await screen.findByRole('button', { name: 'Diner · 17:00–22:00' }));
+    const dialog = await screen.findByRole('dialog');
+    const closed = within(dialog).getByLabelText('Online gesloten aankomsttijden');
+    fireEvent.change(closed, { target: { value: '19:00' } });
+    fireEvent.blur(closed);
+    const name = within(dialog).getByLabelText(/^Naam van de dienst/);
+    fireEvent.change(name, { target: { value: 'Avond' } });
+    fireEvent.blur(name);
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Kopiëren naar Donderdag' }));
+    await waitFor(() => expect(api.count(`PUT ${BASE}/services/${sid(1)}`)).toBe(2));
+    // The rename's success does not hide that the copy was not made.
+    expect(
+      await within(dialog).findByText('Kopiëren niet uitgevoerd: een wijziging werd geweigerd.'),
+    ).toBeInTheDocument();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(within(dialog).getByText('Kopiëren niet uitgevoerd: een wijziging werd geweigerd.')).toBeInTheDocument();
+    expect(api.count(`POST ${BASE}/services`)).toBe(0);
+  });
+
+  it('a late refusal keeps closed times retyped to the refused text (ZC item 14, Codex)', async () => {
+    let refuse = () => {};
+    const api = setup({
+      [`GET ${BASE}/services`]: () => ok({ items: week }),
+      [`PUT ${BASE}/services/${sid(1)}`]: () =>
+        new Promise((resolve) => {
+          refuse = () => resolve(error(422, 'VALIDATION_FAILED'));
+        }),
+    });
+    renderApp(`/l/${LOC_A}/settings/hours`);
+    fireEvent.click(await screen.findByRole('button', { name: 'Diner · 17:00–22:00' }));
+    const dialog = await screen.findByRole('dialog');
+    const closed = within(dialog).getByLabelText('Online gesloten aankomsttijden');
+    fireEvent.change(closed, { target: { value: '19:00' } });
+    fireEvent.blur(closed);
+    await waitFor(() => expect(api.count(`PUT ${BASE}/services/${sid(1)}`)).toBe(1));
+    // Edited since, back to the same text: still a newer edit, which the refusal must not erase.
+    fireEvent.change(closed, { target: { value: '20:00' } });
+    fireEvent.change(closed, { target: { value: '19:00' } });
+    refuse();
+    expect(await within(dialog).findByRole('alert')).toBeInTheDocument();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(closed).toHaveValue('19:00');
+  });
+
+  it('a late refusal after an overlapping save shows the times that were saved (ZC item 14, Codex)', async () => {
+    const answers: Array<(body: unknown) => void> = [];
+    const api = setup({
+      [`GET ${BASE}/services`]: () => ok({ items: week }),
+      // Each save waits for the test: 19:00 is saved, 20:00 is refused after it.
+      [`PUT ${BASE}/services/${sid(1)}`]: (body) =>
+        new Promise((resolve) => {
+          answers.push(() =>
+            resolve(
+              answers.length === 1
+                ? ok({ ...week[0], ...(body as object), version: 2 })
+                : error(422, 'VALIDATION_FAILED'),
+            ),
+          );
+        }),
+    });
+    renderApp(`/l/${LOC_A}/settings/hours`);
+    fireEvent.click(await screen.findByRole('button', { name: 'Diner · 17:00–22:00' }));
+    const dialog = await screen.findByRole('dialog');
+    const closed = within(dialog).getByLabelText('Online gesloten aankomsttijden');
+    fireEvent.change(closed, { target: { value: '19:00' } });
+    fireEvent.blur(closed);
+    await waitFor(() => expect(api.count(`PUT ${BASE}/services/${sid(1)}`)).toBe(1));
+    fireEvent.change(closed, { target: { value: '20:00' } });
+    fireEvent.blur(closed);
+    answers[0]!(undefined);
+    await waitFor(() => expect(api.count(`PUT ${BASE}/services/${sid(1)}`)).toBe(2));
+    expect(api.calls.filter((c) => c.key === `PUT ${BASE}/services/${sid(1)}`)[1]!.body).toMatchObject({
+      onlineClosedTimes: ['20:00'],
+    });
+    answers[1]!(undefined);
+    // 20:00 is refused; 19:00 is what is stored, so the field shows 19:00, not the empty start.
+    expect(await within(dialog).findByRole('alert')).toBeInTheDocument();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(closed).toHaveValue('19:00');
+  });
+
   it('a closing day can close part of the day, with a notice for guests and a preview', async () => {
     let current = exc(1);
     const api = setup({

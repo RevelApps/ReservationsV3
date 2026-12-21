@@ -3425,6 +3425,7 @@
       "sec4Sub": "Zet dezelfde tijden op andere dagen neer.",
       "copyTo": "Kopiëren naar {day}",
       "copied": "{name} gekopieerd naar {day}.",
+      "copyCancelled": "Kopiëren niet uitgevoerd: een wijziging werd geweigerd.",
       "archiveService": "Dienst archiveren",
       "restoreService": "Dienst terugzetten",
       "deleteService": "Dienst verwijderen",
@@ -3456,7 +3457,9 @@
       "cSec3": "3. Notitie",
       "cSec3Sub": "Alleen voor je team zichtbaar.",
       "closureRemoved": "Sluitingsdag verwijderd.",
-      "closureFoot": "Sluiting"
+      "closureFoot": "Sluiting",
+      "onlineClosed": "Online gesloten aankomsttijden",
+      "onlineClosedHint": "Deze tijden biedt de boekingspagina elke week niet aan, bijvoorbeeld 19:00, 19:15. De balie kan ze wel boeken. Leeg = geen."
     },
     "avail2": {
       "title": "Boekbaarheid",

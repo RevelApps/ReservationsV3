@@ -7599,6 +7599,13 @@
                 "type": "null"
               }
             ]
+          },
+          "onlineClosedTimes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+            }
           }
         },
         "required": [
@@ -7860,6 +7867,13 @@
                       "type": "null"
                     }
                   ]
+                },
+                "onlineClosedTimes": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                  }
                 }
               },
               "required": [
@@ -8078,6 +8092,14 @@
           },
           "active": {
             "type": "boolean"
+          },
+          "onlineClosedTimes": {
+            "maxItems": 96,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+            }
           }
         },
         "required": [
@@ -8277,6 +8299,14 @@
           },
           "active": {
             "type": "boolean"
+          },
+          "onlineClosedTimes": {
+            "maxItems": 96,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+            }
           },
           "archived": {
             "type": "boolean"

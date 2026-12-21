@@ -21,6 +21,8 @@ export function useAutosave<T extends { version: number }>(item: T | null) {
   const queue = useRef<Promise<unknown>>(Promise.resolve());
   const [saving, setSaving] = useState(0);
   const [problem, setProblem] = useState<string[]>([]);
+  /** Changes refused so far: settled() tells whether one of those it waited for was refused. */
+  const refused = useRef(0);
   useEffect(() => {
     // A newer copy from the server (after a reload) replaces ours; an older one never does.
     if (item && (!latest.current || item.version >= latest.current.version)) latest.current = item;
@@ -48,6 +50,7 @@ export function useAutosave<T extends { version: number }>(item: T | null) {
         void refresh();
         return saved;
       } catch (error) {
+        refused.current += 1;
         if (isCode(error, 'STALE_VERSION')) {
           toast.show(t('settings.stale'));
           await refresh();
@@ -62,5 +65,14 @@ export function useAutosave<T extends { version: number }>(item: T | null) {
     queue.current = run;
     return run;
   };
-  return { save, saving: saving > 0, problem, latest, refresh };
+  /**
+   * Waits for every queued change; resolves with the newest saved copy (ZC item 14, Codex: copy after a blur),
+   * or null when one of the changes it waited for was refused (ZC item 14, Codex: never copy an unsaved change).
+   */
+  const settled = async (): Promise<T | null> => {
+    const before = refused.current;
+    await queue.current.catch(() => undefined);
+    return refused.current === before ? latest.current : null;
+  };
+  return { save, saving: saving > 0, problem, latest, refresh, settled };
 }

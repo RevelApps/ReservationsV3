@@ -607,6 +607,10 @@ function serviceColumns(body: CreateServiceRequest) {
     capacity_value: capacity.mode === 'own' ? capacity.value : null,
     sort_order: body.sortOrder ?? 0,
     active: body.active ?? true,
+    // ZC item 14: left out = unchanged on an update, none on a create (the column default).
+    ...(body.onlineClosedTimes !== undefined
+      ? { online_closed_times: [...new Set(body.onlineClosedTimes)].sort() }
+      : {}),
   };
 }
 

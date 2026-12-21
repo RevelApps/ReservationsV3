@@ -89,6 +89,8 @@ export async function loadServices(
       createdAt: iso(row.created_at),
       updatedAt: iso(row.updated_at),
       archivedAt: row.archived_at ? iso(row.archived_at) : null,
+      // ZC item 14: the arrival times closed online every week, ascending.
+      onlineClosedTimes: row.online_closed_times ?? [],
     };
   });
 }
@@ -105,6 +107,7 @@ export function toWeekService(service: Service): WeekService {
     sortOrder: service.sortOrder,
     active: service.active,
     archived: service.archived,
+    onlineClosedTimes: service.onlineClosedTimes ?? [],
   };
 }
 

@@ -51,7 +51,8 @@ export function partyRoute(input: Pick<AvailabilityInput, 'channel' | 'partySize
  * The arrival times a channel may book on one calendar date, ascending: each
  * open channel window of the date's services and of the previous day's
  * services past midnight, from its first arrival in steps (prototype
- * `aankomstMinuten`).
+ * `aankomstMinuten`). Online, a service's weekly closed arrival times are left
+ * out (ZC item 14); another open service at the same time still offers it.
  */
 export function arrivalTimes(
   date: string,
@@ -68,9 +69,13 @@ export function arrivalTimes(
     for (const day of servicesOfDay(serviceDay, services, exceptions)) {
       const window = day.windows[channel];
       if (!window.open || window.from === null || window.to === null) continue;
+      // ZC item 14: arrival times this service closes online every week (wall clock, also after midnight).
+      const closedOnline = channel === 'online' ? new Set(day.service.onlineClosedTimes ?? []) : null;
       for (let at = window.from; at <= window.to; at += step) {
         const minute = at + offset;
-        if (minute >= 0 && minute < 1440 && !closedAt(date, minute, exceptions, channel)) minutes.add(minute);
+        if (minute < 0 || minute >= 1440 || closedAt(date, minute, exceptions, channel)) continue;
+        if (closedOnline?.has(timeOf(minute))) continue;
+        minutes.add(minute);
       }
     }
   }

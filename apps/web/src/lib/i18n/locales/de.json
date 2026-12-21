@@ -3425,6 +3425,7 @@
       "sec4Sub": "Dieselben Zeiten an anderen Tagen eintragen.",
       "copyTo": "Nach {day} kopieren",
       "copied": "{name} nach {day} kopiert.",
+      "copyCancelled": "Nicht kopiert: eine Änderung wurde abgelehnt.",
       "archiveService": "Service archivieren",
       "restoreService": "Service wiederherstellen",
       "deleteService": "Service löschen",
@@ -3456,7 +3457,9 @@
       "cSec3": "3. Notiz",
       "cSec3Sub": "Nur für dein Team sichtbar.",
       "closureRemoved": "Schließtag gelöscht.",
-      "closureFoot": "Schließung"
+      "closureFoot": "Schließung",
+      "onlineClosed": "Online geschlossene Ankunftszeiten",
+      "onlineClosedHint": "Diese Zeiten bietet die Buchungsseite jede Woche nicht an, zum Beispiel 19:00, 19:15. An der Theke können Sie sie weiterhin buchen. Leer = keine."
     },
     "avail2": {
       "title": "Buchbarkeit",
