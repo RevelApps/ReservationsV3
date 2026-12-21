@@ -1,5 +1,8 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import css from './today.css?raw';
+
+// read from disk: the test setup does not load CSS, so a ?raw import is empty here
+const css = readFileSync('src/styles/today.css', 'utf8');
 
 /** The condition of the @media block that holds `selector {`, or null outside any. */
 function mediaOf(selector: string): string | null {
