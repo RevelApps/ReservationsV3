@@ -29,17 +29,20 @@ export function GiftCardCode({
   onApply,
   onRemove,
   preview,
+  startOpen = false,
 }: {
   slug: string;
   applied: AppliedGiftCard | null;
   onApply: (applied: AppliedGiftCard) => void;
   onRemove: () => void;
   preview: boolean;
+  /** B37 redesign: on its own step the field shows at once, without the "I have a gift card" link. */
+  startOpen?: boolean;
 }) {
   const { t, i18n } = useTranslation();
   const locale = (i18n.resolvedLanguage ?? 'nl') as Locale;
   const id = useId();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(startOpen);
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);

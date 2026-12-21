@@ -4620,7 +4620,8 @@
       "packageUntil": "Réservable jusqu'au {date} inclus.",
       "giftCard": "Bon cadeau avec un solde de {amount}.",
       "giftCardNoted": "Nous prévenons le restaurant que vous l'apportez ; vous l'utilisez lors de votre visite.",
-      "remove": "Retirer"
+      "remove": "Retirer",
+      "title": "Carte cadeau ou formule"
     },
     "documentTitle": "Réservez votre table · {name}",
     "loading": "Chargement de la page de réservation…",
@@ -4657,7 +4658,10 @@
         "full": "rien de libre pour ce groupe",
         "closed": "fermé",
         "outside": "hors période de réservation"
-      }
+      },
+      "title": "Choisir une date",
+      "today": "Aujourd’hui",
+      "tomorrow": "Demain"
     },
     "date": {
       "full": "Rien n’est disponible en ligne le {date} pour {guests}.",
@@ -4678,7 +4682,9 @@
       "shortened": "À {time}, la table peut être à vous pendant {minutes} minutes, jusqu’à {until}.",
       "request": "demande",
       "holding": "Réservation temporaire de la table…",
-      "noneDay": "Rien n’est libre ce jour-là pour ce groupe. Choisissez une autre date."
+      "noneDay": "Rien n’est libre ce jour-là pour ce groupe. Choisissez une autre date.",
+      "all": "Tous les horaires ({count})",
+      "fewer": "Moins d’horaires"
     },
     "offers": {
       "label": "Offres applicables",
@@ -4723,7 +4729,8 @@
         "failed": "La réservation n’a pas pu être finalisée. Veuillez réessayer.",
         "PUBLIC_BOOKING_CLOSED": "Ce restaurant n’accepte pas de réservations en ligne pour le moment.",
         "GOOGLE_PAUSED": "La réservation via Google n’est pas possible pour le moment. Veuillez appeler le restaurant."
-      }
+      },
+      "change": "Modifier"
     },
     "captcha": {
       "title": "Veuillez confirmer que vous n’êtes pas un robot",
@@ -5005,6 +5012,13 @@
       "block": "{opens}–{closes}",
       "blockNextDay": "{opens}–{closes} (le lendemain)",
       "hoursNote": "Les heures de réservation peuvent différer des horaires d'ouverture."
+    },
+    "continueAt": "{label} · {time}",
+    "week": {
+      "previous": "Semaine précédente",
+      "next": "Semaine suivante",
+      "open": "Ouvrir le calendrier, {month}",
+      "full": "complet"
     }
   },
   "admin": {

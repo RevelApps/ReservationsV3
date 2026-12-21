@@ -4620,7 +4620,8 @@
       "packageUntil": "Buchbar bis einschließlich {date}.",
       "giftCard": "Gutschein mit {amount} Guthaben.",
       "giftCardNoted": "Wir teilen dem Restaurant mit, dass Sie ihn mitbringen; Sie lösen ihn bei Ihrem Besuch ein.",
-      "remove": "Entfernen"
+      "remove": "Entfernen",
+      "title": "Gutschein oder Arrangement"
     },
     "documentTitle": "Tisch reservieren · {name}",
     "loading": "Buchungsseite wird geladen…",
@@ -4657,7 +4658,10 @@
         "full": "nichts frei für diese Gruppe",
         "closed": "geschlossen",
         "outside": "außerhalb des Buchungszeitraums"
-      }
+      },
+      "title": "Datum wählen",
+      "today": "Heute",
+      "tomorrow": "Morgen"
     },
     "date": {
       "full": "Am {date} ist online nichts frei für {guests}.",
@@ -4678,7 +4682,9 @@
       "shortened": "Um {time} gehört der Tisch {minutes} Minuten lang Ihnen, bis {until}.",
       "request": "Anfrage",
       "holding": "Tisch wird gehalten…",
-      "noneDay": "An diesem Tag ist für diese Gruppe nichts frei. Wählen Sie ein anderes Datum."
+      "noneDay": "An diesem Tag ist für diese Gruppe nichts frei. Wählen Sie ein anderes Datum.",
+      "all": "Alle Zeiten ({count})",
+      "fewer": "Weniger Zeiten"
     },
     "offers": {
       "label": "Geltende Angebote",
@@ -4723,7 +4729,8 @@
         "failed": "Die Reservierung konnte nicht abgeschlossen werden. Bitte versuchen Sie es erneut.",
         "PUBLIC_BOOKING_CLOSED": "Dieses Restaurant nimmt derzeit keine Online-Reservierungen an.",
         "GOOGLE_PAUSED": "Reservieren über Google ist derzeit nicht möglich. Bitte rufen Sie das Restaurant an."
-      }
+      },
+      "change": "Ändern"
     },
     "captcha": {
       "title": "Bitte bestätigen Sie, dass Sie kein Roboter sind",
@@ -5005,6 +5012,13 @@
       "block": "{opens}–{closes}",
       "blockNextDay": "{opens}–{closes} (am nächsten Tag)",
       "hoursNote": "Die Buchungszeiten können von den Öffnungszeiten abweichen."
+    },
+    "continueAt": "{label} · {time}",
+    "week": {
+      "previous": "Vorige Woche",
+      "next": "Nächste Woche",
+      "open": "Kalender öffnen, {month}",
+      "full": "voll"
     }
   },
   "admin": {

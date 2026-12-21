@@ -63,6 +63,10 @@ async function guestPage(browser: Browser, ip: string, viewport: { width: number
 
 async function pickSeven(page: Page, days: number) {
   await page.goto(`/book/${slug}?date=${amsterdam(days)}`);
+  // B37: the first screen shows a spread of times; every time is one tap away.
+  await expect(page.getByRole('group', { name: 'Beschikbare tijden' }).getByRole('button').first()).toBeVisible();
+  const all = page.getByRole('button', { name: /^Alle tijden/ });
+  if (await all.isVisible()) await all.click();
   await page.getByRole('group', { name: 'Beschikbare tijden' }).getByRole('button', { name: '19:00' }).click();
   await page.getByRole('button', { name: 'Verder' }).click();
 }

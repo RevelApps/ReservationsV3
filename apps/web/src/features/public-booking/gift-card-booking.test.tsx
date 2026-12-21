@@ -77,15 +77,15 @@ describe('the code on the booking page (FEAT-025 § 3.4)', () => {
     expect(calls.calls.find((c) => c.key === CHECK)!.body).toEqual({ code: CODE });
     // The package's type replaces the question; its guests are suggested.
     expect(screen.queryByRole('radiogroup', { name: /Waar kom je voor/ })).toBeNull();
-    expect(screen.getByRole('combobox', { name: 'Aantal personen' })).toHaveValue('4');
-    // The date list stops at the package's last day.
-    const dates = within(await screen.findByRole('combobox', { name: 'Datum' }))
-      .getAllByRole('option')
-      .map((o) => (o as HTMLOptionElement).value);
+    expect(screen.getByText('4 personen')).toBeVisible();
+    // The week row stops at the package's last day.
+    const dates = within(await screen.findByRole('group', { name: 'Datum' }))
+      .getAllByRole('button')
+      .map((b) => b.getAttribute('data-date'));
     expect(dates.at(-1)).toBe('2026-11-24');
     fireEvent.click(await screen.findByRole('button', { name: '19:00' }));
-    expect(screen.getByText('4 personen · 19:00 · Kerstarrangement')).toBeVisible();
-    const next = screen.getByRole('button', { name: 'Verder' });
+    expect(screen.getByRole('button', { name: 'Verder · 19:00' })).toBeInTheDocument();
+    const next = screen.getByRole('button', { name: /^(Verder|Kies een tijd)/ });
     await waitFor(() => expect(next).toBeEnabled());
     fireEvent.click(next);
     await screen.findByRole('heading', { name: 'Je gegevens', level: 1 });
@@ -115,7 +115,7 @@ describe('the code on the booking page (FEAT-025 § 3.4)', () => {
     expect(screen.getByRole('radiogroup', { name: /Waar kom je voor/ })).toBeVisible();
     fireEvent.click(screen.getByRole('radio', { name: 'Lunch' }));
     fireEvent.click(await screen.findByRole('button', { name: '19:00' }));
-    const next = screen.getByRole('button', { name: 'Verder' });
+    const next = screen.getByRole('button', { name: /^(Verder|Kies een tijd)/ });
     await waitFor(() => expect(next).toBeEnabled());
     fireEvent.click(next);
     await screen.findByRole('heading', { name: 'Je gegevens', level: 1 });
@@ -141,11 +141,13 @@ describe('the code on the booking page (FEAT-025 § 3.4)', () => {
     fireEvent.change(screen.getByLabelText('Code van je cadeaubon of arrangement'), { target: { value: CODE } });
     fireEvent.click(screen.getByRole('button', { name: 'Toepassen' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Deze code kennen we niet');
-    expect(screen.getByRole('radiogroup', { name: /Waar kom je voor/ })).toBeVisible();
+    expect(screen.getByLabelText('Code van je cadeaubon of arrangement')).toHaveValue(CODE);
     answer = error(429, 'RATE_LIMITED');
     fireEvent.click(screen.getByRole('button', { name: 'Toepassen' }));
     await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Te veel pogingen'));
     expect(calls.count(CHECK)).toBe(2);
+    fireEvent.click(screen.getByRole('button', { name: 'Terug' }));
+    expect(screen.getByRole('radiogroup', { name: /Waar kom je voor/ })).toBeVisible();
   });
 
   it('a code that can no longer be used at booking time books nothing and says why', async () => {
@@ -153,7 +155,7 @@ describe('the code on the booking page (FEAT-025 § 3.4)', () => {
     renderPublic(`/book/${SLUG}`);
     await enterCode();
     fireEvent.click(await screen.findByRole('button', { name: '19:00' }));
-    const next = screen.getByRole('button', { name: 'Verder' });
+    const next = screen.getByRole('button', { name: /^(Verder|Kies een tijd)/ });
     await waitFor(() => expect(next).toBeEnabled());
     fireEvent.click(next);
     await screen.findByRole('heading', { name: 'Je gegevens', level: 1 });
@@ -170,7 +172,8 @@ describe('the code on the booking page (FEAT-025 § 3.4)', () => {
     await enterCode();
     fireEvent.click(await screen.findByRole('button', { name: 'Weghalen' }));
     expect(await screen.findByRole('radiogroup', { name: /Waar kom je voor/ })).toBeVisible();
-    // The field stays open, empty, for another code.
+    // B37 redesign: the row comes back; it opens an empty field for another code.
+    fireEvent.click(screen.getByRole('button', { name: 'Ik heb een cadeaubon of arrangement' }));
     expect(screen.getByLabelText('Code van je cadeaubon of arrangement')).toHaveValue('');
   });
 });

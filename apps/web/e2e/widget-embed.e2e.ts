@@ -210,7 +210,8 @@ test('the embed code of each placement loads the published widget on an allowed 
   await expect(page.locator('.wde-status')).toHaveText(/^Gepubliceerd /);
   await page.context().close();
 
-  const bookingIn = (p: Page) => p.frameLocator('iframe[data-guestit-frame]').getByRole('button', { name: 'Verder' });
+  const bookingIn = (p: Page) =>
+    p.frameLocator('iframe[data-guestit-frame]').getByRole('button', { name: /^(Verder|Kies een tijd)/ });
 
   // Floating: a button in the corner, with the published label, opens the widget in a panel.
   const floating = await site(browser, ALLOWED, codes.floating!);

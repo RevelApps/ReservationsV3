@@ -4620,7 +4620,8 @@
       "packageUntil": "Bookable up to and including {date}.",
       "giftCard": "Gift card with {amount} balance.",
       "giftCardNoted": "We let the restaurant know you are bringing it; you use it at your visit.",
-      "remove": "Remove"
+      "remove": "Remove",
+      "title": "Gift card or package"
     },
     "documentTitle": "Reserve your table · {name}",
     "loading": "Loading the booking page…",
@@ -4657,7 +4658,10 @@
         "full": "nothing free for this group",
         "closed": "closed",
         "outside": "outside the booking period"
-      }
+      },
+      "title": "Choose a date",
+      "today": "Today",
+      "tomorrow": "Tomorrow"
     },
     "date": {
       "full": "Nothing is free online on {date} for {guests}.",
@@ -4678,7 +4682,9 @@
       "shortened": "At {time} the table can be yours for {minutes} minutes, until {until}.",
       "request": "request",
       "holding": "Holding the table…",
-      "noneDay": "Nothing is free on this day for this party. Choose another date."
+      "noneDay": "Nothing is free on this day for this party. Choose another date.",
+      "all": "All times ({count})",
+      "fewer": "Fewer times"
     },
     "offers": {
       "label": "Offers that apply",
@@ -4723,7 +4729,8 @@
         "failed": "The booking could not be completed. Please try again.",
         "PUBLIC_BOOKING_CLOSED": "This restaurant is not taking online bookings at the moment.",
         "GOOGLE_PAUSED": "Booking through Google is not possible right now. Please call the restaurant."
-      }
+      },
+      "change": "Change"
     },
     "captcha": {
       "title": "Please confirm you are not a robot",
@@ -5005,6 +5012,13 @@
       "block": "{opens}–{closes}",
       "blockNextDay": "{opens}–{closes} (next day)",
       "hoursNote": "Booking times may differ from the opening hours."
+    },
+    "continueAt": "{label} · {time}",
+    "week": {
+      "previous": "Previous week",
+      "next": "Next week",
+      "open": "Open the calendar, {month}",
+      "full": "full"
     }
   },
   "admin": {
