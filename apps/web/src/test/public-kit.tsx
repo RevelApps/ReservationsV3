@@ -128,7 +128,8 @@ export function day(date: string, pax: number, slots: unknown[], partyRoute: 'bo
 export function hold(time: string, pax: number) {
   const s = slot(time);
   return {
-    id: '0192f0a0-0000-7000-8000-0000000000e1',
+    // One id per time, so a test sees which hold a booking carries (DR-77, review round 4).
+    id: `0192f0a0-0000-7000-8000-0000000${time.replace(':', '')}e`,
     date: TODAY,
     time,
     startAt: s.startAt,

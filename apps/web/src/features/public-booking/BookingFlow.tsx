@@ -12,8 +12,9 @@ import { translated } from '@guestit/contracts';
 import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, type RefObject, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ApiError, NetworkError, newIdempotencyKey, randomId } from '../../lib/api/client';
-import { useSubmitKey } from '../../lib/api/submit-key';
+import { ApiError, newIdempotencyKey, randomId } from '../../lib/api/client';
+import { keepsSubmitKey, useSubmitKey } from '../../lib/api/submit-key';
+import { challengeWaits, refusedAnswers } from '../../lib/captcha/Turnstile';
 import { addDays, formatBusinessDate, formatMoney, formatTime } from '../../lib/i18n';
 import { LoadingState } from '../../ui/States';
 import { publicApi } from './api';
@@ -135,6 +136,12 @@ export function BookingFlow({
   const [notice, setNotice] = useState<Notice | null>(null);
   const [busy, setBusy] = useState(false);
   const [challenge, setChallenge] = useState<((token: string) => void) | null>(null);
+  // The guest's own time is being held again after an offer went (P5): the form waits for it.
+  const [reholding, setReholding] = useState(false);
+  // Every challenge mounts a fresh captcha widget: a Turnstile token verifies once (DR-77 a).
+  const [challengeRound, setChallengeRound] = useState(0);
+  const [challengeWaitsForGuest, setChallengeWaits] = useState(false);
+  const refused = useRef(0);
   const holdKey = useSubmitKey();
   const heading = useRef<HTMLHeadingElement>(null);
   // Block B32: the offers for the time the guest chose, what they picked, and the choice being booked.
@@ -213,15 +220,24 @@ export function BookingFlow({
 
   const go = (next: Step) => {
     setChallenge(null);
+    setReholding(false);
     setStep(next);
   };
 
-  /** After 403 CAPTCHA_REQUIRED: shows the challenge, then repeats the refused write with its answer. */
-  const requestCaptcha = (retry: (token: string) => void) =>
+  /**
+   * After 403 CAPTCHA_REQUIRED: shows the challenge, then repeats the refused write with its answer.
+   * `refusedWithAnswer`: the refused write carried an answer; after one automatic retry the guest
+   * starts each further widget (DR-77), so a widget that solves itself cannot loop into 429.
+   */
+  const requestCaptcha = (retry: (token: string) => void, refusedWithAnswer = false) => {
+    refused.current = refusedAnswers(refused.current, refusedWithAnswer);
+    setChallengeWaits(challengeWaits(refused.current));
+    setChallengeRound((round) => round + 1);
     setChallenge(() => (token: string) => {
       setChallenge(null);
       retry(token);
     });
+  };
 
   /** P13 (DR-19): "shown" and "selected", once per widget session and offer; a lost signal is no error. */
   const signal = (kind: 'shown' | 'selected', chosen: AvailabilitySlot, offer: ExperienceOffer) => {
@@ -324,6 +340,9 @@ export function BookingFlow({
     }
     holdKey.once(async () => {
       setBusy(true);
+      // A captcha token verifies once (Turnstile, DR-77 a): once the alternative's hold used it, the
+      // guest's own time goes without it, and a new challenge retries the own time only.
+      let offerTried = false;
       try {
         if (offer) {
           try {
@@ -349,19 +368,24 @@ export function BookingFlow({
           } catch (error) {
             if (!(error instanceof ApiError && (error.status === 409 || error.status === 422))) throw error;
             // P5: the alternative went meanwhile — the guest's own time instead, said plainly.
+            offerTried = true;
             holdKey.renew();
             setExperienceNotice({ alternative: offer.alternativeTime, own: option.time });
           }
         }
-        const taken = await holdAt(option.time, option.occurrence, {}, captchaToken);
+        const taken = await holdAt(option.time, option.occurrence, {}, offerTried ? undefined : captchaToken);
         setSlot(option);
         setHold(taken);
         setOffers(null);
         go('details');
       } catch (error) {
-        if (!(error instanceof NetworkError)) holdKey.renew();
+        // DR-77 (review round 3): a challenge keeps the key, so its answer repeats the same hold.
+        if (!keepsSubmitKey(error)) holdKey.renew();
         if (isCode(error, 'CAPTCHA_REQUIRED')) {
-          requestCaptcha((token) => takeHold(option, offer, token));
+          requestCaptcha(
+            (token) => takeHold(option, offerTried ? undefined : offer, token),
+            captchaToken !== undefined && !offerTried,
+          );
           return;
         }
         if (isCode(error, 'PUBLIC_BOOKING_CLOSED')) {
@@ -388,6 +412,23 @@ export function BookingFlow({
     const alternative = slot.time;
     setExperience(null);
     setExperienceNotice({ alternative, own: own.time });
+    await holdOwnTime(own, alternative);
+  };
+
+  /**
+   * The guest's own time after the offer went (P5). A 403 CAPTCHA_REQUIRED shows the challenge and holds the
+   * own time again with its answer, the form kept but hidden until that hold is there (DR-77, review rounds 2-4);
+   * a refusal of the time itself, or the guest leaving the challenge, sends the guest back to the times.
+   */
+  const holdOwnTime = async (
+    own: AvailabilitySlot,
+    alternative: string,
+    captchaToken?: string,
+    // DR-77 (review round 3): one key for this hold, also across its challenge (a lost answer is replayed).
+    idempotencyKey = newIdempotencyKey(),
+  ) => {
+    // Review round 3: no confirm until the own time is held (or refused).
+    setReholding(true);
     try {
       const taken = await publicApi.hold(
         slug,
@@ -398,14 +439,36 @@ export function BookingFlow({
           partySize: pax,
           ...(bookedType ? { reservationTypeId: bookedType } : {}),
         },
-        { idempotencyKey: newIdempotencyKey(), giftCardCode: packageCode },
+        { idempotencyKey, giftCardCode: packageCode, ...(captchaToken ? { captchaToken } : {}) },
       );
       setSlot(own);
       setHold(taken);
-    } catch {
+      setReholding(false);
+    } catch (error) {
+      if (isCode(error, 'CAPTCHA_REQUIRED')) {
+        // Until it is held the form stays hidden (review round 4: also behind the challenge, whose way back leads
+        // to the times), and no longer carries the alternative's spent hold.
+        setSlot(own);
+        setHold(null);
+        requestCaptcha(
+          (token) => void holdOwnTime(own, alternative, token, idempotencyKey),
+          captchaToken !== undefined,
+        );
+        return;
+      }
       setExperienceNotice({ alternative, own: null });
       backToTimes('taken');
     }
+  };
+
+  /** DR-77 (12), review round 4: the guest left the own time's challenge; nothing is held, so back to the times. */
+  const leaveRehold = () => {
+    setExperienceNotice(null);
+    setNotice(null);
+    setHold(null);
+    setSlot(null);
+    setSelected(null);
+    go('choose');
   };
 
   /** The hold ran out (or the time was taken meanwhile): back to fresh times of the same date, nothing booked. */
@@ -446,62 +509,65 @@ export function BookingFlow({
         </h1>
         {welcome ? <p className="pub-intro pub-welcome">{welcome}</p> : null}
         <Notices location={location} locale={locale} />
-        <div className="pub-row">
-          <label className="pub-sel">
-            <select
-              aria-label={t('pub.party.label')}
-              value={pax}
-              onChange={(event) => {
-                setPax(Number(event.target.value));
-                setSelected(null);
-                setOffers(null);
-              }}
-            >
-              {Array.from({ length: Math.max(maxPax, pax) }, (_, i) => i + 1).map((n) => (
-                <option key={n} value={n}>
-                  {t('pub.party.persons', { count: n })}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="pub-sel">
-            <select
-              aria-label={t('pub.date.label')}
-              value={date ?? ''}
-              onChange={(event) => {
-                setChosen(event.target.value);
-                setSelected(null);
-                setOffers(null);
-              }}
-            >
-              {date === null ? <option value="">{t('pub.date.label')}</option> : null}
-              {dates.map((d) => (
-                <option key={d} value={d} disabled={statuses ? !open(statuses[d]) : false}>
-                  {dateLabel(d, locale)}
-                  {statuses?.[d] === 'closed' ? ` · ${t('pub.date.closed')}` : ''}
-                </option>
-              ))}
-            </select>
-          </label>
-        </div>
-        <GiftCardCode
-          slug={slug}
-          preview={preview}
-          applied={giftCard}
-          onApply={(applied) => {
-            setGiftCard(applied);
-            setSelected(null);
-            setOffers(null);
-            // A package suggests its guests; the guest may still change the party.
-            const guestsOfPackage = applied.check.kind === 'package' ? applied.check.packageGuests : null;
-            if (guestsOfPackage && guestsOfPackage <= maxPax) setPax(guestsOfPackage);
-          }}
-          onRemove={() => {
-            setGiftCard(null);
-            setSelected(null);
-            setOffers(null);
-          }}
-        />
+        {/* Locked while a challenge is open (DR-77): its answer repeats exactly the hold the guest asked for. */}
+        <fieldset className="pub-choose-fields" disabled={challenge !== null}>
+          <div className="pub-row">
+            <label className="pub-sel">
+              <select
+                aria-label={t('pub.party.label')}
+                value={pax}
+                onChange={(event) => {
+                  setPax(Number(event.target.value));
+                  setSelected(null);
+                  setOffers(null);
+                }}
+              >
+                {Array.from({ length: Math.max(maxPax, pax) }, (_, i) => i + 1).map((n) => (
+                  <option key={n} value={n}>
+                    {t('pub.party.persons', { count: n })}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="pub-sel">
+              <select
+                aria-label={t('pub.date.label')}
+                value={date ?? ''}
+                onChange={(event) => {
+                  setChosen(event.target.value);
+                  setSelected(null);
+                  setOffers(null);
+                }}
+              >
+                {date === null ? <option value="">{t('pub.date.label')}</option> : null}
+                {dates.map((d) => (
+                  <option key={d} value={d} disabled={statuses ? !open(statuses[d]) : false}>
+                    {dateLabel(d, locale)}
+                    {statuses?.[d] === 'closed' ? ` · ${t('pub.date.closed')}` : ''}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+          <GiftCardCode
+            slug={slug}
+            preview={preview}
+            applied={giftCard}
+            onApply={(applied) => {
+              setGiftCard(applied);
+              setSelected(null);
+              setOffers(null);
+              // A package suggests its guests; the guest may still change the party.
+              const guestsOfPackage = applied.check.kind === 'package' ? applied.check.packageGuests : null;
+              if (guestsOfPackage && guestsOfPackage <= maxPax) setPax(guestsOfPackage);
+            }}
+            onRemove={() => {
+              setGiftCard(null);
+              setSelected(null);
+              setOffers(null);
+            }}
+          />
+        </fieldset>
         {route === 'request' ? (
           <p className="pub-note">{t('pub.party.request', { max: location.onlineMaxParty })}</p>
         ) : null}
@@ -524,7 +590,12 @@ export function BookingFlow({
                 {nextFree ? (
                   <p>
                     {t('pub.date.next')}{' '}
-                    <button type="button" className="pub-link" onClick={() => setChosen(nextFree)}>
+                    <button
+                      type="button"
+                      className="pub-link"
+                      disabled={challenge !== null}
+                      onClick={() => setChosen(nextFree)}
+                    >
                       {formatBusinessDate(nextFree, locale)}
                     </button>
                   </p>
@@ -571,6 +642,7 @@ export function BookingFlow({
                         role="radio"
                         className="pub-pkg"
                         aria-checked={chosenType === type.id}
+                        disabled={challenge !== null}
                         onClick={() => {
                           setTypeId(type.id);
                           setSelected(null);
@@ -627,10 +699,12 @@ export function BookingFlow({
             ) : null}
             {challenge ? (
               <CaptchaChallenge
-                provider={location.captcha.provider}
+                key={challengeRound}
+                captcha={location.captcha}
                 phone={location.phone}
                 onSolved={challenge}
                 onBack={() => setChallenge(null)}
+                waits={challengeWaitsForGuest}
               />
             ) : !statuses || (date && dayQuery.isPending) ? (
               <LoadingState />
@@ -702,13 +776,16 @@ export function BookingFlow({
         </h1>
         {challenge ? (
           <CaptchaChallenge
-            provider={location.captcha.provider}
+            key={challengeRound}
+            captcha={location.captcha}
             phone={location.phone}
             onSolved={challenge}
-            onBack={() => setChallenge(null)}
+            onBack={reholding ? leaveRehold : () => setChallenge(null)}
+            waits={challengeWaitsForGuest}
           />
         ) : null}
-        <div hidden={challenge !== null}>
+        {reholding && !challenge ? <p role="status">{t('pub.time.holding')}</p> : null}
+        <div hidden={challenge !== null || reholding}>
           <DetailsForm
             location={location}
             date={date!}

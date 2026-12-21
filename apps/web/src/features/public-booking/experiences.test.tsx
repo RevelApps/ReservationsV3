@@ -1,6 +1,7 @@
-import { ExperienceOffer } from '@guestit/contracts';
+import { CAPTCHA_HEADER, ExperienceOffer, IDEMPOTENCY_KEY_HEADER } from '@guestit/contracts';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { TurnstileApi } from '../../lib/captcha/Turnstile';
 import { error, fakeApi, ok } from '../../test/harness';
 import {
   booked,
@@ -97,6 +98,54 @@ beforeEach(() => {
 });
 
 describe('the Booking Experience card', () => {
+  it('with Turnstile, a token spent on a gone alternative is never sent again (DR-77 a)', async () => {
+    // The fake server consumes each token once, like Cloudflare; the alternative is gone (409).
+    const spent = new Set<string>();
+    let first = true;
+    const calls = api({
+      [`GET ${BOOK}`]: () =>
+        ok(publicLocation({ bookingExperiences: true, captcha: { provider: 'turnstile', siteKey: 'test-site-key' } })),
+      [HOLDS]: (body) => {
+        const token = calls.calls.at(-1)!.headers[CAPTCHA_HEADER];
+        if (first || !token || spent.has(token)) {
+          first = false;
+          return error(403, 'CAPTCHA_REQUIRED');
+        }
+        spent.add(token);
+        if ((body as { experienceId?: string }).experienceId) return error(409, 'CAPACITY_CHANGED');
+        return { status: 201, body: hold('19:00', 2) };
+      },
+    });
+    let solved = 0;
+    const render = vi.fn<TurnstileApi['render']>((_box, options) => {
+      solved += 1;
+      options.callback(`turnstile-token-${solved}`);
+      return `widget-${solved}`;
+    });
+    window.turnstile = { render, remove: vi.fn() };
+    try {
+      renderPublic(`/book/${SLUG}`);
+      await chooseSeven();
+      const card = await screen.findByRole('group', { name: 'Kom iets eerder' });
+      fireEvent.click(within(card).getByRole('button', { name: /17:30 – Inclusief/ }));
+      fireEvent.click(within(card).getByRole('button', { name: 'Verder' }));
+      expect(await screen.findByRole('heading', { name: 'Je gegevens', level: 1 })).toBeVisible();
+      // One solve for the challenge, one more after the alternative spent it; never a loop.
+      expect(render).toHaveBeenCalledTimes(2);
+      const sent = calls.calls.filter((c) => c.key === HOLDS).map((c) => c.headers[CAPTCHA_HEADER]);
+      const tokens = sent.filter((token) => token !== undefined);
+      expect(new Set(tokens).size).toBe(tokens.length);
+      expect(calls.calls.filter((c) => c.key === HOLDS).at(-1)!.body).toEqual({
+        date: TODAY,
+        time: '19:00',
+        occurrence: null,
+        partySize: 2,
+      });
+    } finally {
+      delete window.turnstile;
+    }
+  });
+
   it('appears below the times with the guest’s own time pre-selected, a labelled group (P4; acceptance 2, 19)', async () => {
     const calls = api();
     renderPublic(`/book/${SLUG}`);
@@ -219,6 +268,128 @@ describe('the Booking Experience card', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Reserveren' }));
     expect(await screen.findByRole('heading', { name: 'Je tafel staat klaar.' })).toBeVisible();
     expect(calls.calls.filter((c) => c.key === RESERVE)[1]!.body).toMatchObject({ time: '19:00' });
+  });
+
+  it('a challenge on holding the own time again shows the captcha and keeps the details (DR-77, review round 2)', async () => {
+    let holds = 0;
+    const calls = api({
+      [HOLDS]: (body) => {
+        holds += 1;
+        // The second hold is the own time after the offer went: the server asks for a captcha first.
+        if (holds === 2) return error(403, 'CAPTCHA_REQUIRED');
+        return { status: 201, body: hold((body as { time: string }).time, 2) };
+      },
+      [RESERVE]: (body) =>
+        (body as { experience?: unknown }).experience
+          ? error(409, 'EXPERIENCE_UNAVAILABLE', [{ field: 'experience', code: 'cap_reached' }])
+          : { status: 201, body: booked('19:00', 2) },
+    });
+    renderPublic(`/book/${SLUG}`);
+    await chooseSeven();
+    const card = await screen.findByRole('group', { name: 'Kom iets eerder' });
+    fireEvent.click(within(card).getByRole('button', { name: /17:30 – Inclusief/ }));
+    fireEvent.click(within(card).getByRole('button', { name: 'Verder' }));
+    await screen.findByRole('heading', { name: 'Je gegevens', level: 1 });
+    fillGuest();
+    fireEvent.click(screen.getByRole('button', { name: 'Reserveren' }));
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Ik ben geen robot' }));
+    await waitFor(() => expect(calls.count(HOLDS)).toBe(3));
+    const retried = calls.calls.filter((c) => c.key === HOLDS)[2]!;
+    expect(retried.body).toEqual({ date: TODAY, time: '19:00', occurrence: null, partySize: 2 });
+    expect(retried.headers[CAPTCHA_HEADER]).toBe('captcha-test-pass');
+    // Still the details step, with what the guest typed; never back to the times.
+    expect(await screen.findByLabelText('Naam')).toHaveValue('Sanne de Vries');
+    expect(screen.getByRole('heading', { name: 'Je gegevens', level: 1 })).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Reserveren' }));
+    expect(await screen.findByRole('heading', { name: 'Je tafel staat klaar.' })).toBeVisible();
+    expect(calls.calls.filter((c) => c.key === RESERVE).at(-1)!.body).toMatchObject({ time: '19:00' });
+  });
+
+  it('no confirm until the own time is held again; the challenge keeps its key (DR-77, review round 3)', async () => {
+    let holds = 0;
+    const gate: { open?: () => void } = {};
+    const calls = api({
+      [HOLDS]: (body) => {
+        holds += 1;
+        if (holds === 2) return error(403, 'CAPTCHA_REQUIRED');
+        const answer = { status: 201, body: hold((body as { time: string }).time, 2) };
+        // The third hold (the challenge's answer) waits until the test lets it through.
+        return holds === 3 ? new Promise<typeof answer>((done) => (gate.open = () => done(answer))) : answer;
+      },
+      [RESERVE]: (body) =>
+        (body as { experience?: unknown }).experience
+          ? error(409, 'EXPERIENCE_UNAVAILABLE', [{ field: 'experience', code: 'cap_reached' }])
+          : { status: 201, body: booked('19:00', 2) },
+    });
+    renderPublic(`/book/${SLUG}`);
+    await chooseSeven();
+    const card = await screen.findByRole('group', { name: 'Kom iets eerder' });
+    fireEvent.click(within(card).getByRole('button', { name: /17:30 – Inclusief/ }));
+    fireEvent.click(within(card).getByRole('button', { name: 'Verder' }));
+    await screen.findByRole('heading', { name: 'Je gegevens', level: 1 });
+    fillGuest();
+    fireEvent.click(screen.getByRole('button', { name: 'Reserveren' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Ik ben geen robot' }));
+    await waitFor(() => expect(calls.count(HOLDS)).toBe(3));
+    // While the own time is being held, there is nothing to confirm.
+    expect(screen.queryByRole('button', { name: 'Reserveren' })).toBeNull();
+    const [, refused, retried] = calls.calls.filter((c) => c.key === HOLDS);
+    expect(retried!.headers[IDEMPOTENCY_KEY_HEADER]).toBe(refused!.headers[IDEMPOTENCY_KEY_HEADER]);
+    gate.open!();
+    fireEvent.click(await screen.findByRole('button', { name: 'Reserveren' }));
+    expect(await screen.findByRole('heading', { name: 'Je tafel staat klaar.' })).toBeVisible();
+    // The own time's hold, never the alternative's spent one (each time has its own hold id, review round 4).
+    expect(calls.calls.filter((c) => c.key === RESERVE).at(-1)!.body).toMatchObject({
+      holdId: hold('19:00', 2).id,
+      time: '19:00',
+    });
+  });
+
+  it('leaving the own time’s challenge goes back to the times, never to a form without a hold (DR-77, review round 4)', async () => {
+    let holds = 0;
+    const calls = api({
+      [HOLDS]: (body) => {
+        holds += 1;
+        return holds === 2
+          ? error(403, 'CAPTCHA_REQUIRED')
+          : { status: 201, body: hold((body as { time: string }).time, 2) };
+      },
+      [RESERVE]: (body) =>
+        (body as { experience?: unknown }).experience
+          ? error(409, 'EXPERIENCE_UNAVAILABLE', [{ field: 'experience', code: 'cap_reached' }])
+          : { status: 201, body: booked('19:00', 2) },
+    });
+    renderPublic(`/book/${SLUG}`);
+    await chooseSeven();
+    const card = await screen.findByRole('group', { name: 'Kom iets eerder' });
+    fireEvent.click(within(card).getByRole('button', { name: /17:30 – Inclusief/ }));
+    fireEvent.click(within(card).getByRole('button', { name: 'Verder' }));
+    await screen.findByRole('heading', { name: 'Je gegevens', level: 1 });
+    fillGuest();
+    fireEvent.click(screen.getByRole('button', { name: 'Reserveren' }));
+    await screen.findByRole('button', { name: 'Ik ben geen robot' });
+    // Behind the challenge there is nothing to confirm either.
+    expect(screen.queryByRole('button', { name: 'Reserveren' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Terug' }));
+    // Back at the times: nothing is held, so there is no form to send.
+    expect(await screen.findByRole('button', { name: '19:00' })).toBeVisible();
+    expect(screen.queryByRole('heading', { name: 'Je gegevens', level: 1 })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Reserveren' })).toBeNull();
+    expect(calls.count(RESERVE)).toBe(1);
+    // A new choice takes a new hold and books with it.
+    await chooseSeven();
+    const again = await screen.findByRole('group', { name: 'Kom iets eerder' });
+    fireEvent.click(within(again).getByRole('button', { name: /19:00 – Gewone reservering/ }));
+    fireEvent.click(within(again).getByRole('button', { name: 'Verder' }));
+    await screen.findByRole('heading', { name: 'Je gegevens', level: 1 });
+    await waitFor(() => expect(calls.count(HOLDS)).toBe(3));
+    fillGuest();
+    fireEvent.click(screen.getByRole('button', { name: 'Reserveren' }));
+    expect(await screen.findByRole('heading', { name: 'Je tafel staat klaar.' })).toBeVisible();
+    const reserved = calls.calls.filter((c) => c.key === RESERVE);
+    expect(reserved).toHaveLength(2);
+    expect(reserved.at(-1)!.body).toMatchObject({ holdId: hold('19:00', 2).id, time: '19:00' });
   });
 
   it('without an offer the guest goes straight on, as before', async () => {

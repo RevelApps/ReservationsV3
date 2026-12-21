@@ -4719,7 +4719,9 @@
       "test": "Ik ben geen robot",
       "unconfigured": "We kunnen dit nu niet online bevestigen. Neem contact op met het restaurant.",
       "unconfiguredPhone": "We kunnen dit nu niet online bevestigen. Bel het restaurant: {phone}.",
-      "back": "Terug"
+      "back": "Terug",
+      "refused": "Je bevestiging werd niet aanvaard. Probeer het opnieuw.",
+      "retry": "Opnieuw bevestigen"
     },
     "done": {
       "booked": "Je tafel staat klaar.",
@@ -5382,7 +5384,9 @@
       "body": "We kregen veel registraties vanaf je verbinding. Bevestig om verder te gaan.",
       "test": "Ik ben geen robot",
       "unconfigured": "We kunnen dit nu niet online bevestigen. Probeer het later opnieuw.",
-      "back": "Terug"
+      "back": "Terug",
+      "refused": "Je bevestiging werd niet aanvaard. Probeer het opnieuw.",
+      "retry": "Opnieuw bevestigen"
     },
     "verify": {
       "title": "Bevestig je registratie",

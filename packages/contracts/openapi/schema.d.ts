@@ -4131,7 +4131,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** What the sign-up page needs first: the configured captcha provider and the countries a restaurant can register in. */
+        /** What the sign-up page needs first: the configured captcha provider (with the Turnstile site key) and the countries a restaurant can register in. */
         get: operations["getRegistrationSettings"];
         put?: never;
         post?: never;
@@ -8769,7 +8769,8 @@ export interface components {
             publicBooking: "open" | "closed";
             captcha: {
                 /** @enum {string} */
-                provider: "unconfigured" | "test";
+                provider: "unconfigured" | "test" | "turnstile";
+                siteKey?: string;
             };
             notices: {
                 /** Format: date */
@@ -13985,7 +13986,8 @@ export interface components {
         RegistrationSettings: {
             captcha: {
                 /** @enum {string} */
-                provider: "unconfigured" | "test";
+                provider: "unconfigured" | "test" | "turnstile";
+                siteKey?: string;
             };
             countries: ("NL" | "BE" | "DE" | "GB" | "FR")[];
         };

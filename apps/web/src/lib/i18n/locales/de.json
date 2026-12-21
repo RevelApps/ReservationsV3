@@ -4719,7 +4719,9 @@
       "test": "Ich bin kein Roboter",
       "unconfigured": "Wir können dies derzeit nicht online bestätigen. Bitte wenden Sie sich an das Restaurant.",
       "unconfiguredPhone": "Wir können dies derzeit nicht online bestätigen. Bitte rufen Sie das Restaurant an: {phone}.",
-      "back": "Zurück"
+      "back": "Zurück",
+      "refused": "Ihre Bestätigung wurde nicht angenommen. Bitte versuchen Sie es erneut.",
+      "retry": "Erneut bestätigen"
     },
     "done": {
       "booked": "Ihr Tisch ist reserviert.",
@@ -5382,7 +5384,9 @@
       "body": "Wir haben viele Registrierungen von Ihrer Verbindung erhalten. Bestätigen Sie, um fortzufahren.",
       "test": "Ich bin kein Roboter",
       "unconfigured": "Wir können dies derzeit nicht online bestätigen. Bitte versuchen Sie es später erneut.",
-      "back": "Zurück"
+      "back": "Zurück",
+      "refused": "Ihre Bestätigung wurde nicht angenommen. Bitte versuchen Sie es erneut.",
+      "retry": "Erneut bestätigen"
     },
     "verify": {
       "title": "Registrierung bestätigen",

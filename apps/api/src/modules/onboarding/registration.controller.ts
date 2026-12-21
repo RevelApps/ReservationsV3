@@ -11,7 +11,7 @@ import {
   REGISTRATION_COUNTRIES,
   type RegistrationSettings,
   VerifyRegistrationRequest,
-  type CaptchaProvider,
+  type CaptchaSettings,
 } from '@guestit/contracts';
 import type { Request, Response } from 'express';
 import { z } from 'zod';
@@ -19,7 +19,7 @@ import { ZodBody } from '../../common/zod-body';
 import { clientMeta, setSessionCookies } from '../identity/cookies';
 import { AuthService } from '../identity/auth.service';
 import type { IssuedSession } from '../identity/session.service';
-import { CAPTCHA_PROVIDER, PublicAbuseGuard } from '../public-booking/public-abuse';
+import { CAPTCHA_SETTINGS, PublicAbuseGuard } from '../public-booking/public-abuse';
 import { Public } from '../tenancy/access';
 import { RegistrationErrors, RegistrationService } from './registration.service';
 
@@ -43,13 +43,13 @@ export class RegistrationController {
     @Inject(RegistrationService) private readonly registrations: RegistrationService,
     @Inject(PublicAbuseGuard) private readonly abuse: PublicAbuseGuard,
     @Inject(AuthService) private readonly auth: AuthService,
-    @Inject(CAPTCHA_PROVIDER) private readonly captchaProvider: CaptchaProvider,
+    @Inject(CAPTCHA_SETTINGS) private readonly captcha: CaptchaSettings,
   ) {}
 
-  /** The configured captcha provider (register DR-67) and the countries, for the sign-up page. */
+  /** The configured captcha (register DR-67, DR-77 a: provider and Turnstile site key) and the countries. */
   @Get('settings')
   settings(): RegistrationSettings {
-    return { captcha: { provider: this.captchaProvider }, countries: [...REGISTRATION_COUNTRIES] };
+    return { captcha: { ...this.captcha }, countries: [...REGISTRATION_COUNTRIES] };
   }
 
   @Post('registrations')

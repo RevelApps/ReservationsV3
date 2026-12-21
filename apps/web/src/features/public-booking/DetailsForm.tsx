@@ -9,7 +9,7 @@ import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { translated } from '@guestit/contracts';
 import { useTranslation } from 'react-i18next';
 import { ApiError, NetworkError } from '../../lib/api/client';
-import { useSubmitKey } from '../../lib/api/submit-key';
+import { keepsSubmitKey, useSubmitKey } from '../../lib/api/submit-key';
 import { formatBusinessDate, formatMoney, formatTime } from '../../lib/i18n';
 import { TextField } from '../../ui/Field';
 import { GiftIcon } from './ExperienceCard';
@@ -31,7 +31,8 @@ interface Props {
   hold: PublicHold | null;
   /** Books; throws the API's error. */
   submit: (details: GuestDetails, idempotencyKey: string, captchaToken?: string) => Promise<void>;
-  requestCaptcha: (retry: (token: string) => void) => void;
+  /** `refusedWithAnswer`: the refused booking carried a captcha answer (DR-77: one automatic retry). */
+  requestCaptcha: (retry: (token: string) => void, refusedWithAnswer?: boolean) => void;
   onExpired: () => void;
   onTaken: () => void;
   onBack: () => void;
@@ -192,8 +193,10 @@ export function DetailsForm({
       try {
         await submit(details(), key.current(), captchaToken);
       } catch (error) {
-        if (!(error instanceof NetworkError)) key.renew();
-        handle(error);
+        // DR-77 (review round 3): the challenge's answer repeats the same booking with the same key, so a booking
+        // whose answer got lost is replayed, never made twice.
+        if (!keepsSubmitKey(error)) key.renew();
+        handle(error, captchaToken);
       } finally {
         setBusy(false);
       }
@@ -234,10 +237,10 @@ export function DetailsForm({
       });
   };
 
-  const handle = (error: unknown) => {
+  const handle = (error: unknown, captchaToken?: string) => {
     if (error instanceof NetworkError) return setFormError(t('pub.details.errors.NETWORK'));
     if (!(error instanceof ApiError)) return setFormError(t('pub.details.errors.failed'));
-    if (error.code === 'CAPTCHA_REQUIRED') return requestCaptcha((token) => book(token));
+    if (error.code === 'CAPTCHA_REQUIRED') return requestCaptcha((token) => book(token), captchaToken !== undefined);
     if (error.code === 'HOLD_EXPIRED') return onExpired();
     if (error.code === 'EXPERIENCE_UNAVAILABLE' && onExperienceGone) return onExperienceGone();
     if (error.code === 'CAPACITY_CHANGED' || error.fieldCodes()['partySize'] || error.fieldCodes()['time']) {

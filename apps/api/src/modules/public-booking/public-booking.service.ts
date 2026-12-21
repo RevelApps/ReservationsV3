@@ -1,7 +1,7 @@
 import { HttpStatus, Inject, Injectable, Logger, type OnModuleInit } from '@nestjs/common';
 import { MenusService } from '../menus/menus.service';
 import type {
-  CaptchaProvider,
+  CaptchaSettings,
   DayAvailability,
   ExperienceEventRequest,
   ExperienceOfferQuery,
@@ -60,7 +60,7 @@ import { loadWidgetRow, loadWidgetSettings } from '../settings/settings-records'
 import { publishedDesign } from '../widget-design/widget-design-records';
 import { openingHoursOf } from '../tenancy/opening-hours-records';
 import { ScopedRepository } from '../tenancy/scoped-repository';
-import { CAPTCHA_PROVIDER } from './public-abuse';
+import { CAPTCHA_SETTINGS } from './public-abuse';
 import type { ManageScope, PublicScope } from './public-scope';
 
 const HOUR = 3_600_000;
@@ -97,7 +97,7 @@ export class PublicBookingService extends ScopedRepository implements OnModuleIn
     @Inject(CapacityService) private readonly capacity: CapacityService,
     @Inject(ReservationsService) private readonly reservations: ReservationsService,
     @Inject(IdempotencyReplayers) private readonly replayers: IdempotencyReplayers,
-    @Inject(CAPTCHA_PROVIDER) private readonly captchaProvider: CaptchaProvider,
+    @Inject(CAPTCHA_SETTINGS) private readonly captcha: CaptchaSettings,
     @Inject(ExperienceOffersService) private readonly experiences: ExperienceOffersService,
     @Inject(MenusService) private readonly menus: MenusService,
     @Inject(GiftCardsService) private readonly giftCards: GiftCardsService,
@@ -183,7 +183,7 @@ export class PublicBookingService extends ScopedRepository implements OnModuleIn
         publicBooking: 'open',
         // Block B28b (DR-83 a): the trial ended its grace period; the page says so, holds and bookings are refused.
         bookingClosed: await bookingClosed(trx, scope.organisationId),
-        captcha: { provider: this.captchaProvider },
+        captcha: { ...this.captcha },
         // FEAT-024 P8 (DR-161 s): coming closures with a widget notice; no reason or note.
         notices: (
           await loadExceptions(trx, scope.locationId, {

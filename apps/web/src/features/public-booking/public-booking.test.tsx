@@ -1,6 +1,7 @@
 import { CAPTCHA_HEADER, defaultWidgetDesign, IDEMPOTENCY_KEY_HEADER } from '@guestit/contracts';
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { TURNSTILE_SCRIPT_URL, type TurnstileApi } from '../../lib/captcha/Turnstile';
 import { guestLanguage } from '../../public/language';
 import { error, fakeApi, ok } from '../../test/harness';
 import { booked, day, hold, month, publicLocation, renderPublic, SLUG, slot, TODAY } from '../../test/public-kit';
@@ -311,6 +312,55 @@ describe('the booking page', () => {
     expect(calls.calls.filter((c) => c.key === HOLDS)[1]!.headers[CAPTCHA_HEADER]).toBe('captcha-test-pass');
   });
 
+  it('the choices are locked while the challenge is open, so its answer holds what the guest sees (review round 2)', async () => {
+    let first = true;
+    const calls = api({
+      [HOLDS]: () => {
+        if (first) {
+          first = false;
+          return error(403, 'CAPTCHA_REQUIRED');
+        }
+        return { status: 201, body: hold('19:00', 2) };
+      },
+    });
+    renderPublic(`/book/${SLUG}`);
+    await chooseTime();
+    await screen.findByRole('button', { name: 'Ik ben geen robot' });
+    expect(screen.getByRole('combobox', { name: 'Aantal personen' })).toBeDisabled();
+    expect(screen.getByRole('combobox', { name: 'Datum' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Ik ben geen robot' }));
+    expect(await screen.findByRole('heading', { name: 'Je gegevens' })).toBeVisible();
+    expect(calls.calls.filter((c) => c.key === HOLDS)[1]!.body).toMatchObject({ partySize: 2 });
+  });
+
+  it('the answer to a challenge repeats the booking and the hold with the same key (DR-77, review round 3)', async () => {
+    // A booking whose answer got lost is then replayed by the server, never made twice.
+    const challenged = new Set<string>();
+    const once = (key: string, answer: () => { status: number; body?: unknown }) => () => {
+      if (challenged.has(key)) return answer();
+      challenged.add(key);
+      return error(403, 'CAPTCHA_REQUIRED');
+    };
+    const calls = api({
+      [HOLDS]: once(HOLDS, () => ({ status: 201, body: hold('19:00', 2) })),
+      [RESERVE]: once(RESERVE, () => ({ status: 201, body: booked('19:00', 2) })),
+    });
+    renderPublic(`/book/${SLUG}`);
+    await chooseTime();
+    fireEvent.click(await screen.findByRole('button', { name: 'Ik ben geen robot' }));
+    await screen.findByRole('heading', { name: 'Je gegevens' });
+    fillGuest();
+    fireEvent.click(screen.getByRole('button', { name: 'Reserveren' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Ik ben geen robot' }));
+    expect(await screen.findByRole('heading', { name: 'Je tafel staat klaar.' })).toBeVisible();
+    for (const key of [HOLDS, RESERVE]) {
+      const tries = calls.calls.filter((c) => c.key === key);
+      expect(tries, key).toHaveLength(2);
+      expect(tries[0]!.headers[IDEMPOTENCY_KEY_HEADER]).toMatch(/^[0-9a-f-]{36}$/);
+      expect(tries[1]!.headers[IDEMPOTENCY_KEY_HEADER], key).toBe(tries[0]!.headers[IDEMPOTENCY_KEY_HEADER]);
+    }
+  });
+
   it('without a configured captcha provider a challenge refers the guest to the restaurant', async () => {
     api({
       [`GET ${BOOK}`]: () => ok(publicLocation({ captcha: { provider: 'unconfigured' } })),
@@ -324,6 +374,124 @@ describe('the booking page', () => {
       await screen.findByText('We kunnen dit nu niet online bevestigen. Bel het restaurant: 030 123 4567.'),
     ).toBeVisible();
     expect(screen.queryByRole('button', { name: 'Ik ben geen robot' })).toBeNull();
+  });
+
+  describe('with Cloudflare Turnstile (DR-77 a)', () => {
+    const turnstile = { provider: 'turnstile' as const, siteKey: 'test-site-key' };
+    const scripts = () => [...document.querySelectorAll('script')].filter((s) => s.src === TURNSTILE_SCRIPT_URL);
+    const cleanUp = () => {
+      for (const script of scripts()) script.remove();
+      delete window.turnstile;
+    };
+    beforeEach(cleanUp);
+    afterEach(cleanUp);
+
+    it('an ordinary booking never loads the widget', async () => {
+      const calls = api({ [`GET ${BOOK}`]: () => ok(publicLocation({ captcha: turnstile })) });
+      renderPublic(`/book/${SLUG}`);
+      await toDetails();
+      fillGuest();
+      fireEvent.click(screen.getByRole('button', { name: 'Reserveren' }));
+      expect(await screen.findByRole('heading', { name: 'Je tafel staat klaar.' })).toBeVisible();
+      expect(scripts()).toHaveLength(0);
+      expect(screen.queryByTestId('turnstile-widget')).toBeNull();
+      expect(calls.calls.find((c) => c.key === RESERVE)!.headers[CAPTCHA_HEADER]).toBeUndefined();
+    });
+
+    it('a challenge loads the widget with the site key; its token goes in the captcha header', async () => {
+      let first = true;
+      const calls = api({
+        [`GET ${BOOK}`]: () => ok(publicLocation({ captcha: turnstile })),
+        [HOLDS]: () => {
+          if (first) {
+            first = false;
+            return error(403, 'CAPTCHA_REQUIRED');
+          }
+          return { status: 201, body: hold('19:00', 2) };
+        },
+      });
+      renderPublic(`/book/${SLUG}`);
+      await chooseTime();
+      expect(await screen.findByRole('heading', { name: 'Bevestig dat je geen robot bent' })).toBeVisible();
+      expect(screen.getByTestId('turnstile-widget')).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Ik ben geen robot' })).toBeNull();
+      // The script is added only now, once; Cloudflare is never reached: the test plays its part.
+      await waitFor(() => expect(scripts()).toHaveLength(1));
+      const render = vi.fn<TurnstileApi['render']>((_box, options) => {
+        options.callback('turnstile-token-1');
+        return 'widget-1';
+      });
+      window.turnstile = { render, remove: vi.fn() };
+      act(() => {
+        scripts()[0]!.dispatchEvent(new Event('load'));
+      });
+      expect(await screen.findByRole('heading', { name: 'Je gegevens' })).toBeVisible();
+      expect(render).toHaveBeenCalledTimes(1);
+      expect(render.mock.calls[0]![1]).toMatchObject({ sitekey: 'test-site-key', language: 'nl' });
+      const tries = calls.calls.filter((c) => c.key === HOLDS);
+      expect(tries[0]!.headers[CAPTCHA_HEADER]).toBeUndefined();
+      expect(tries[1]!.headers[CAPTCHA_HEADER]).toBe('turnstile-token-1');
+    });
+
+    it('a widget that solves itself is retried once automatically; then the guest starts it (no loop)', async () => {
+      let n = 0;
+      const render = vi.fn<TurnstileApi['render']>((_box, options) => {
+        n += 1;
+        options.callback(`turnstile-token-${n}`);
+        return `widget-${n}`;
+      });
+      window.turnstile = { render, remove: vi.fn() };
+      const calls = api({
+        [`GET ${BOOK}`]: () => ok(publicLocation({ captcha: turnstile })),
+        [HOLDS]: () => error(403, 'CAPTCHA_REQUIRED'),
+      });
+      renderPublic(`/book/${SLUG}`);
+      await chooseTime();
+      const retry = await screen.findByRole('button', { name: 'Opnieuw bevestigen' });
+      expect(screen.getByRole('status')).toHaveTextContent('Je bevestiging werd niet aanvaard.');
+      expect(render).toHaveBeenCalledTimes(2);
+      const sent = () => calls.calls.filter((c) => c.key === HOLDS).map((c) => c.headers[CAPTCHA_HEADER]);
+      expect(sent()).toEqual([undefined, 'turnstile-token-1', 'turnstile-token-2']);
+      // Each further widget waits for the guest.
+      fireEvent.click(retry);
+      await waitFor(() => expect(render).toHaveBeenCalledTimes(3));
+      expect(await screen.findByRole('button', { name: 'Opnieuw bevestigen' })).toBeVisible();
+      expect(sent()).toEqual([undefined, 'turnstile-token-1', 'turnstile-token-2', 'turnstile-token-3']);
+    });
+
+    it('a widget that throws while rendering shows the fallback text, and nothing is sent', async () => {
+      const render = vi.fn<TurnstileApi['render']>(() => {
+        throw new Error('Invalid sitekey');
+      });
+      window.turnstile = { render, remove: vi.fn() };
+      const calls = api({
+        [`GET ${BOOK}`]: () => ok(publicLocation({ captcha: turnstile })),
+        [HOLDS]: () => error(403, 'CAPTCHA_REQUIRED'),
+      });
+      renderPublic(`/book/${SLUG}`);
+      await chooseTime();
+      expect(
+        await screen.findByText('We kunnen dit nu niet online bevestigen. Bel het restaurant: 030 123 4567.'),
+      ).toBeVisible();
+      expect(render).toHaveBeenCalledTimes(1);
+      expect(calls.count(HOLDS)).toBe(1);
+      expect(screen.getByRole('button', { name: 'Terug' })).toBeVisible();
+    });
+
+    it('Turnstile without a site key refers the guest to the restaurant', async () => {
+      api({
+        [`GET ${BOOK}`]: () => ok(publicLocation({ captcha: { provider: 'turnstile' } })),
+        [RESERVE]: () => error(403, 'CAPTCHA_REQUIRED'),
+      });
+      renderPublic(`/book/${SLUG}`);
+      await toDetails();
+      fillGuest();
+      fireEvent.click(screen.getByRole('button', { name: 'Reserveren' }));
+      expect(
+        await screen.findByText('We kunnen dit nu niet online bevestigen. Bel het restaurant: 030 123 4567.'),
+      ).toBeVisible();
+      expect(scripts()).toHaveLength(0);
+    });
   });
 
   it('checks the guest details before booking; the widget decides the requested fields', async () => {
