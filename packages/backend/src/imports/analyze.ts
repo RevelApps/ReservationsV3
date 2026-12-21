@@ -16,6 +16,7 @@ import type { Transaction } from 'kysely';
 import type { Database } from '../database/database.ts';
 import type { DB } from '../database/db.generated.ts';
 import { withTenantContext } from '../database/tenant-context.ts';
+import { jobErased } from './erasure.ts';
 import type { ObjectStore } from '../files/object-store.ts';
 import type { AiUsage, ImportAiProvider } from './ai.ts';
 import { estimateCostMicros } from './anthropic.ts';
@@ -290,7 +291,13 @@ export async function analyzeImport(
   }
 
   const now = deps.now();
+  let erasedMeanwhile = false;
   const saved = await withTenantContext(db, scope, async (trx) => {
+    // DR-194 (k), the central rule: under the job's lock, after the work and before the write.
+    if (await jobErased(trx, job.id)) {
+      erasedMeanwhile = true;
+      return false;
+    }
     const updated = await trx
       .updateTable('import_job')
       .set({
@@ -370,6 +377,7 @@ export async function analyzeImport(
     );
     return true;
   });
+  if (erasedMeanwhile) return fail(deps, scope, job, 'file_missing');
   if (!saved) {
     logger.info('import analysis discarded: the job changed meanwhile', fields);
     return 'skipped';

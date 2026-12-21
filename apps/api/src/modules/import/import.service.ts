@@ -80,7 +80,7 @@ import type { DB } from '../../database/db.generated';
 import type { TenantContext } from '../../database/tenant-context';
 import { AuditWriter } from '../audit/audit-writer';
 import { PermissionChecker } from '../tenancy/access';
-import { COMMIT_STATES, commitParts, sourceErased, sourceErasedRefused } from './import-commit.records';
+import { assertNotErased, COMMIT_STATES, commitParts } from './import-commit.records';
 import { ScopedRepository } from '../tenancy/scoped-repository';
 
 export const IMPORT_STORE = Symbol('IMPORT_STORE');
@@ -424,7 +424,7 @@ export class ImportService extends ScopedRepository {
       const row = await this.row(trx, scope, id, true);
       checkVersion(row.version, version);
       refuseCommitted(row.status);
-      if (await sourceErased(trx, id)) throw sourceErasedRefused();
+      await assertNotErased(trx, id);
       if (row.status === 'analyzing') throw ApiError.conflict('IMPORT_BUSY', 'The file is being analysed.');
       if (row.status === 'failed') {
         throw ApiError.conflict('IMPORT_FAILED', 'This file could not be read; upload a corrected file.');
@@ -470,6 +470,8 @@ export class ImportService extends ScopedRepository {
       const row = await this.row(trx, scope, id);
       checkVersion(row.version, body.version);
       refuseCommitted(row.status);
+      // DR-194 (k): never load the source of an erased job (checked again under the write lock).
+      await assertNotErased(trx, id);
       if (!MAPPABLE.has(row.status)) {
         throw ApiError.conflict('IMPORT_NOT_ANALYZED', 'Map the columns once the file has been analysed.');
       }
@@ -586,6 +588,7 @@ export class ImportService extends ScopedRepository {
       const row = await this.row(trx, scope, id, true);
       // Checked again under the row lock: another save or an analysis may have finished in between.
       checkVersion(row.version, body.version);
+      await assertNotErased(trx, id);
       if (row.mapping_version !== before.mapping_version || !MAPPABLE.has(row.status)) {
         throw stale();
       }
@@ -655,7 +658,7 @@ export class ImportService extends ScopedRepository {
       checkVersion(row.version, body.version);
       refuseCommitted(row.status);
       // DR-194, Codex delta on cf2ee44a, point 1: never a dry run of a source whose guest was anonymised.
-      if (await sourceErased(trx, id)) throw sourceErasedRefused();
+      await assertNotErased(trx, id);
       if (row.status === 'analyzing' || row.status === 'validating') {
         throw ApiError.conflict('IMPORT_BUSY', 'The import is being processed.');
       }
@@ -820,7 +823,7 @@ export class ImportService extends ScopedRepository {
       const row = await this.row(trx, scope, id, true);
       checkVersion(row.version, body.version);
       // DR-194, Codex delta on cf2ee44a, point 3: the erased rows are not planned again (409, never a 500).
-      if (await sourceErased(trx, id)) throw sourceErasedRefused();
+      await assertNotErased(trx, id);
       const run = await this.currentRun(trx, id, row.status);
       const job = await trx
         .selectFrom('import_job')

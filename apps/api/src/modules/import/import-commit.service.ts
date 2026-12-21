@@ -59,6 +59,7 @@ import {
   COMMIT_STATES,
   commitBlocker,
   commitParts,
+  assertNotErased,
   sourceErasedRefused,
   type CommitColumns,
   provenanceCounts,
@@ -124,6 +125,7 @@ export class ImportCommitService extends ScopedRepository {
     await this.inScope(scope, async (trx) => {
       const job = await this.lockJob(trx, scope, id);
       if (job.version !== body.version) throw stale();
+      await assertNotErased(trx, id);
       if (COMMIT_STATES.has(job.status)) throw ApiError.conflict('IMPORT_COMMITTED', 'This import was committed.');
       if (job.status === 'validating' || job.status === 'analyzing') {
         throw ApiError.conflict('IMPORT_BUSY', 'The import is being processed.');
@@ -221,6 +223,7 @@ export class ImportCommitService extends ScopedRepository {
     await this.inScope(scope, async (trx) => {
       const job = await this.lockJob(trx, scope, id);
       if (job.version !== body.version) throw stale();
+      await assertNotErased(trx, id);
       if (job.status === 'committing') throw ApiError.conflict('IMPORT_BUSY', 'The commit is running.');
       if (job.status !== 'interrupted') {
         throw ApiError.conflict('IMPORT_NOT_INTERRUPTED', 'Only an interrupted commit can be resumed.');

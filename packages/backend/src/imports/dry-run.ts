@@ -13,6 +13,7 @@ import type { Logger } from '@guestit/observability/node';
 import { sql, type Transaction } from 'kysely';
 import type { Database } from '../database/database.ts';
 import type { DB } from '../database/db.generated.ts';
+import { jobErased } from './erasure.ts';
 import { withTenantContext } from '../database/tenant-context.ts';
 import type { ObjectStore } from '../files/object-store.ts';
 import { liveGuests, matchGuests, type MatchOutcome } from '../guests/matching.ts';
@@ -123,6 +124,8 @@ async function batchSiblings(
     .select(['j.id', 'j.mapping_version', 's.file_ref', 's.source_type', 's.part', 's.extracted_ref'])
     .where('j.batch_id', '=', job.batch_id)
     .where('j.id', '!=', job.id)
+    // DR-194 (k): an erased file is never read (the whole batch is marked; this is the second guard).
+    .where('j.erased_at', 'is', null)
     .where('j.status', 'in', ['analyzed', 'mapped', 'validating', 'validated', 'committing', 'committed'])
     .orderBy('j.batch_index')
     .execute();
@@ -367,7 +370,13 @@ export async function dryRunImport(
     dietaryIncluded: options.dietary && prepared.dietaryMapped,
   };
 
+  let erasedMeanwhile = false;
   const stored = await withTenantContext(db, located, async (trx) => {
+    // DR-194 (k), the central rule: under the job's lock, after the work and before the write.
+    if (await jobErased(trx, job.id)) {
+      erasedMeanwhile = true;
+      return null;
+    }
     const current = await trx
       .selectFrom('import_job')
       .select(['version', 'status'])
@@ -408,6 +417,7 @@ export async function dryRunImport(
     );
     return preview;
   });
+  if (erasedMeanwhile) return fail(deps, scope, job);
   if (!stored) {
     logger.info('import dry run discarded: the job changed meanwhile', fields);
     return 'skipped';

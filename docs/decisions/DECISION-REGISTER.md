@@ -787,6 +787,17 @@ the person's decision (the lead, 2026-12-20).**
   (`source_erased`); a new upload of the file is a new import. Its preview
   keeps only numbers and codes: the unmapped and status values of the source
   and the names of new tags go.
+  *The central rule of erasure* (the lead, after the Codex delta on
+  `7fce66e0`): the marker covers every file of the batch, and a dry run
+  never reads an erased sibling. One check (`jobErased`, the job row FOR
+  UPDATE; `assertNotErased` in the API) runs on every path that reads the
+  source or writes results (analysis, dry run, mapping save, decisions,
+  commit, resume and their workers), inside the transaction that writes,
+  after the work. Anonymisation takes the same locks, in id order, before it
+  redacts and marks, so whoever comes second writes nothing. The value
+  mappings of erased jobs keep columns and targets, not source values
+  (`app_redact_import_value_mappings`, migration `20270109110000`; the
+  table stays append-only for the application).
 - *The DR-189 downs* (final Codex review of `190009de`): stepping down
   `20270104100000` and `20270104110000` takes `shared_value`, `ignored_value`
   and `too_long` out of the stored plans and the jobs' notice counts as well

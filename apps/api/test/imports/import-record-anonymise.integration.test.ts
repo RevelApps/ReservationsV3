@@ -1,6 +1,6 @@
 import type { INestApplication } from '@nestjs/common';
 import { anonymiseOrganisation, createDatabase, type Database, memoryObjectStore } from '@guestit/backend';
-import { Guest } from '@guestit/contracts';
+import { Guest, ImportJob } from '@guestit/contracts';
 import { Client } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ImportCommitService } from '../../src/modules/import/import-commit.service';
@@ -337,6 +337,137 @@ describe('anonymisation redacts the import rows of the guest', () => {
     }
     // The same file uploaded again is a new import.
     await requestAnalysis(r, await uploaded(r, 'tags.csv', Buffer.from(file, 'utf8')));
+    // DB-heavy integration test; under CI load up to ~16 s
+  }, 30_000);
+});
+
+// DR-194 (k), the central rule of erasure (Codex delta on 7fce66e0): the marker covers the whole batch, every path
+// checks it under the job's lock before it writes, and the value mappings keep no source values.
+describe('the central rule of erasure', () => {
+  const upload = async (r: Restaurant, text: string, filename: string, query = ''): Promise<ImportJob> => {
+    const res = await r.admin.send(
+      'post',
+      r.path(`/imports?filename=${encodeURIComponent(filename)}${query}`),
+      Buffer.from(text, 'utf8'),
+      { headers: { ...idempotency(), 'Content-Type': 'application/octet-stream' } },
+    );
+    expect(res.status, JSON.stringify(res.body)).toBe(201);
+    return ImportJob.parse(res.body);
+  };
+  const analysedJob = async (r: Restaurant, job: ImportJob) => {
+    await requestAnalysis(r, job);
+    expect(await runAnalysis({ ...deps(), ai: null }, r, job.id)).toBe('analyzed');
+  };
+  const code = (res: { body: unknown }) => (res.body as { error?: { code?: string } }).error?.code;
+
+  it('a sibling file of the batch: its dry run and mapping save give 409; its value mappings lose the source values', async () => {
+    const r = await restaurant(app, 'final-4-batch');
+    const org = r.scope.organisationId;
+    const anna = (
+      await owner.query<{ id: string }>(
+        `INSERT INTO guest (organisation_id, name, email) VALUES ($1, 'Anna P.', 'anna.erase@example.test') RETURNING id`,
+        [org],
+      )
+    ).rows[0]!.id;
+    const guests = await upload(
+      r,
+      'Klantnummer;Naam;E-mail\nK-1;Anna Pinda;anna.erase@example.test\n',
+      'guests.csv',
+      '&group=true',
+    );
+    const bookings = await upload(
+      r,
+      'Klant;Datum;Tijd;Personen;Status\nK-1;14-10-2026;19:00;2;VIP Anna Pinda\n',
+      'bookings.csv',
+      `&batchId=${guests.batch!.id}`,
+    );
+    for (const job of [guests, bookings]) await analysedJob(r, job);
+    const mappedGuests = await saveMapping(r, await getJob(r, guests.id), {
+      mappings: [
+        { sourceColumn: 'Klantnummer', targetField: 'guest.externalId' },
+        { sourceColumn: 'Naam', targetField: 'guest.name' },
+        { sourceColumn: 'E-mail', targetField: 'guest.email' },
+      ],
+    });
+    await requestDryRun(r, mappedGuests);
+    expect(await runDryRun(deps(), r, guests.id)).toBe('validated');
+    const BOOKINGS = {
+      mappings: [
+        { sourceColumn: 'Klant', targetField: 'reservation.guestRef' },
+        { sourceColumn: 'Datum', targetField: 'reservation.date' },
+        { sourceColumn: 'Tijd', targetField: 'reservation.time' },
+        { sourceColumn: 'Personen', targetField: 'reservation.partySize' },
+        { sourceColumn: 'Status', targetField: 'reservation.status' },
+      ],
+      valueMappings: [{ sourceColumn: 'Status', sourceValue: 'VIP Anna Pinda', targetValue: 'confirmed' }],
+    };
+    await saveMapping(r, await getJob(r, bookings.id), BOOKINGS);
+    const guest = Guest.parse((await r.admin.send('get', `/orgs/${org}/guests/${anna}`)).body);
+    const res = await r.admin.send(
+      'post',
+      `/orgs/${org}/guests/${anna}/anonymise`,
+      { version: guest.version, reason: 'Verzoek van de gast' },
+      { headers: idempotency() },
+    );
+    expect(res.status, JSON.stringify(res.body)).toBeLessThan(300);
+    const sibling = await getJob(r, bookings.id);
+    const dry = await sendDryRun(r, sibling);
+    expect(dry.status, JSON.stringify(dry.body)).toBe(409);
+    expect(code(dry)).toBe('IMPORT_SOURCE_ERASED');
+    // The mapping save is refused before the source is loaded.
+    const map = await r.admin.send(
+      'post',
+      r.path(`/imports/${bookings.id}/map`),
+      { version: sibling.version, ...BOOKINGS },
+      { headers: idempotency() },
+    );
+    expect(map.status, JSON.stringify(map.body)).toBe(409);
+    expect(code(map)).toBe('IMPORT_SOURCE_ERASED');
+    const stored = await owner.query<{ text: string }>(
+      `SELECT value_mappings_json::text AS text FROM import_mapping WHERE import_job_id = ANY ($1::uuid[])`,
+      [[guests.id, bookings.id]],
+    );
+    expect(stored.rows.map((row) => row.text).join('\n')).not.toMatch(/anna|pinda/i);
+    expect(stored.rows.map((row) => row.text).join('\n')).toContain('confirmed');
+    const detail = await r.admin.send('get', r.path(`/imports/${bookings.id}`));
+    expect(detail.status, JSON.stringify(detail.body)).toBe(200);
+    expect(JSON.stringify(detail.body)).not.toMatch(/anna|pinda/i);
+    // DB-heavy integration test; under CI load up to ~16 s
+  }, 30_000);
+
+  it('an erasure while a dry run works: the dry run writes nothing when it persists', async () => {
+    const r = await restaurant(app, 'final-4-race');
+    const analysed = await requestAnalysis(r, await uploaded(r, 'file.csv', Buffer.from(FILE, 'utf8')));
+    await runAnalysis({ ...deps(), ai: null }, r, analysed.id);
+    const mapped = await saveMapping(r, await getJob(r, analysed.id), { mappings: MAPPINGS, valueMappings: [] });
+    const requested = await requestDryRun(r, mapped, { dietary: { lawfulBasis: 'consent' } });
+    // A second connection holds the job's row lock: the worker passes its first check, does the work and waits
+    // at its persist; meanwhile the job is erased (as eraseGuestTraces marks it, under the same lock).
+    const holder = new Client({ connectionString: tdb.migrationUrl });
+    const watcher = new Client({ connectionString: tdb.migrationUrl });
+    await holder.connect();
+    await watcher.connect();
+    try {
+      await holder.query('BEGIN');
+      await holder.query('SELECT id FROM import_job WHERE id = $1 FOR UPDATE', [requested.id]);
+      const running = runDryRun(deps(), r, requested.id);
+      for (let i = 0; i < 200; i++) {
+        const waiting = await watcher.query(
+          `SELECT 1 FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND query ILIKE '%import_job%'`,
+        );
+        if (waiting.rowCount) break;
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      }
+      await holder.query('UPDATE import_job SET erased_at = now() WHERE id = $1', [requested.id]);
+      await holder.query('COMMIT');
+      expect(await running).not.toBe('validated');
+    } finally {
+      await holder.end();
+      await watcher.end();
+    }
+    const written = await owner.query('SELECT 1 FROM import_record WHERE import_job_id = $1', [requested.id]);
+    expect(written.rowCount).toBe(0);
+    expect((await getJob(r, requested.id)).status).not.toBe('validated');
     // DB-heavy integration test; under CI load up to ~16 s
   }, 30_000);
 });

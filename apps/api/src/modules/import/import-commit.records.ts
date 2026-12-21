@@ -1,5 +1,5 @@
 import type { ImportProgress, ImportReconciliation, ImportRollback } from '@guestit/contracts';
-import { heldDependencies, type JobLocation, mappedOtherLocationColumns } from '@guestit/backend';
+import { heldDependencies, jobErased, type JobLocation, mappedOtherLocationColumns } from '@guestit/backend';
 import type { Transaction } from 'kysely';
 import type { DB } from '../../database/db.generated';
 import { ApiError } from '../../common/api-error';
@@ -84,6 +84,15 @@ export async function commitBlocker(
 export async function sourceErased(trx: Transaction<DB>, jobId: string): Promise<boolean> {
   const row = await trx.selectFrom('import_job').select('erased_at').where('id', '=', jobId).executeTakeFirst();
   return Boolean(row?.erased_at);
+}
+
+/**
+ * DR-194 (k), the central rule of erasure: the job row FOR UPDATE, then 409 IMPORT_SOURCE_ERASED when anonymising
+ * a guest erased it or a file of its batch. Called by every request that reads the source or writes results,
+ * inside the transaction that writes.
+ */
+export async function assertNotErased(trx: Transaction<DB>, jobId: string): Promise<void> {
+  if (await jobErased(trx, jobId)) throw sourceErasedRefused();
 }
 
 /** 409 IMPORT_SOURCE_ERASED: the job's source holds an anonymised guest; a new upload is the way on. */
