@@ -70,3 +70,43 @@ Rules used for every merge:
   - The fix: the sender now locks the reservation (`FOR KEY SHARE`) before the message.
   - Main `a7b03b22` has the same code, so it has this deadlock too. Take this commit into main together with this
     branch, or on its own.
+
+## Book_Final
+
+`Book_Final` is the one branch for the pilot go-live. Merge it into main as a
+whole: main (`a7b03b22`) is fully in it, so the merge is a fast-forward.
+
+It is built in two parts, one `--no-ff` merge commit per branch, with the same
+rules as above (generated files kept on the branch's own side and regenerated
+once at the end; locales merged three-way on the keys; code resolved line by line).
+
+Already in it at `334c287f`:
+
+| Tip | What |
+|---|---|
+| `a7b03b22` | main |
+| `6a00004b` | release/pilot-golive-2026-12-22 (this note, merges 1 to 17, and `080a6994`, the sender lock-order fix) |
+| `47ce31a3` | fix(import): built-in Zenchef guest template, every row one outcome (DR-194 l) |
+| `19df574a` | feature/guestit-one-toolbar (merge notes, guestit-one 1.4.11) |
+
+Merged on top, in order:
+
+| # | Branch (tip) | Conflicts and resolution |
+|---|---|---|
+| 18 | fix/import-drop-upload (`bf351ecc`) | `apps/web/src/features/settings/import.test.tsx`: the value-mapping block (DR-189) and the new "dropping a file on the upload box" block, both kept whole. |
+| 19 | feature/FEAT-026-marketing (`71942569`) | Docs only: DR-173 (a) to (d) in `DECISION-REGISTER.md` (one TransIP Ubuntu server with self-managed PostgreSQL). `index.html` (generated). |
+| 20 | fix/npm-audit (`03b9a07b`) | `index.html` (generated). `package-lock.json` merged without conflict; `npm install` afterwards changes nothing, and `npm audit` reports 0 vulnerabilities. |
+| 21 | fix/marketing-sent-count (`8402fc0e`) | None. |
+| 22 | fix/captcha-turnstile (`7ff0bf75`) | `BookingFlow.tsx` (own-time hold): the request keeps the challenge's `idempotencyKey` (one key across a captcha retry) and the package code: `{ idempotencyKey, giftCardCode: packageCode, ...captchaToken }`. `DetailsForm.tsx`: `reloadSettings` (ZC item 11) kept, then `handle(error, captchaToken)`. `DEVELOPMENT-STATUS.md`: both entries kept. `index.html` (generated). |
+| 23 | feature/zc-allergy-tags (`ef29e863`) | `index.html` (generated). |
+
+After the merges:
+
+- Kysely types from a throwaway PostgreSQL 16 with all 117 migrations applied by
+  `dbmate up`, `npm run contracts:build` and `python3 scripts/build_docs_site.py`:
+  only `index.html` changed; `db.generated.ts`, `openapi.json` and `schema.d.ts`
+  were already right.
+- `python3 scripts/check_migrations.py`: OK, no timestamp used twice.
+  `python3 scripts/validate_docs.py`: PASS.
+- Every tip in the two tables above is an ancestor of `Book_Final`, and
+  `git merge-tree` against main reports no conflicts.
