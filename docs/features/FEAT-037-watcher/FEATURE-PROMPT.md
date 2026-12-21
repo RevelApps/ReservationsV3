@@ -61,7 +61,13 @@ Before go-live the location has little history, so these signals stay quiet at f
 
 `GET …/reports/advice/summary?from&to&locale` (`report.read`) returns `{available, text}`. The card shows the text above the advice with the note that Claude summarised it. When `available` is false the card shows the computed advice only.
 
-**When it is on:** only when `AI_ADVICE_ENABLED=true` and `AI_PROVIDER=anthropic`. In production the latter also needs `AI_PROVIDER_VERIFIED=true` (DR-23: EU processing, no retention, processor agreement), which is the product owner's decision. Any configuration problem means off; it never stops the server.
+**When it is on:** only when `AI_ADVICE_ENABLED=true` and `ANTHROPIC_API_KEY` is set. In production it also needs one of two things:
+- `AI_PROVIDER_VERIFIED=true`, once DR-23 is verified;
+- `AI_ADVICE_TRIAL=true`, the internal trial.
+
+The trial was the product owner's decision on 21 Dec 2026: "Zet aan voor deze interne test. We gebruiken dit uitsluitend om te zien of het iets oplevert en vragen daarna de officiële zaken aan".
+
+The watcher does not use `AI_PROVIDER`, so the trial never opens the AI import, which keeps its own DR-23 gate. Any configuration problem means off; it never stops the server.
 
 **What is sent:** only `adviceFacts`: kinds, party sizes, dates, first and last time, table labels and counts. No ids, no guest data. A test pins the keys.
 

@@ -2,16 +2,15 @@ import Anthropic from '@anthropic-ai/sdk';
 import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod';
 import type { LocationAdvice, Locale } from '@guestit/contracts';
 import { z } from 'zod';
-import { importAiFromEnv } from '../imports/ai.ts';
 import { type AnthropicConfig, anthropicConfigFromEnv } from '../imports/anthropic.ts';
 
 /**
  * Claude words the watcher's advice (FEAT-037 part 4; register DR-197, DR-23).
  *
- * - Off unless `AI_ADVICE_ENABLED=true` and the AI provider is `anthropic`,
- *   which in production needs `AI_PROVIDER_VERIFIED=true` (DR-23: EU
- *   processing, no retention, processor agreement). Any configuration problem
- *   means off; it never stops the server and never blocks the card.
+ * - Off unless `AI_ADVICE_ENABLED=true` with an `ANTHROPIC_API_KEY`; in
+ *   production also DR-23 verified or the internal trial (`AI_ADVICE_TRIAL`).
+ *   Any configuration problem means off; it never stops the server and never
+ *   blocks the card.
  * - Only the facts the rules computed are sent: kinds, party sizes, dates,
  *   times, table labels and counts. No guest data, no ids, no free text.
  *   `adviceFacts` is the one place that decides what leaves; a test pins it.
@@ -70,11 +69,22 @@ export function adviceFacts(advice: LocationAdvice, locale: Locale): AdviceFacts
 /** Words the facts, or null when the model declined, was cut off or answered nothing usable. */
 export type AdviceWriter = (facts: AdviceFacts) => Promise<string | null>;
 
-/** Null = off. Never throws: a missing key or an unverified provider in production is simply off. */
+/**
+ * Null = off. Never throws: a missing key or a missing go-ahead in production is simply off.
+ *
+ * The watcher has its own switch, separate from the import's `AI_PROVIDER`, because it sends no
+ * personal data. In production it needs either DR-23 verified (`AI_PROVIDER_VERIFIED=true`) or the
+ * product owner's internal trial (`AI_ADVICE_TRIAL=true`, 21 Dec 2026, recorded in DR-197). The
+ * trial never opens the import: that keeps its own gate in `importAiFromEnv`.
+ */
 export function adviceWriterFromEnv(env: Record<string, string | undefined>): AdviceWriter | null {
   if (env.AI_ADVICE_ENABLED?.trim() !== 'true') return null;
+  const production = env.NODE_ENV === 'production';
+  const verified = env.AI_PROVIDER_VERIFIED?.trim() === 'true';
+  const trial = env.AI_ADVICE_TRIAL?.trim() === 'true';
+  if (production && !verified && !trial) return null;
+  if (!env.ANTHROPIC_API_KEY?.trim()) return null;
   try {
-    if (importAiFromEnv(env) !== 'anthropic') return null;
     return anthropicAdviceWriter(anthropicConfigFromEnv(env));
   } catch {
     return null;

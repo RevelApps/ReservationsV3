@@ -2,6 +2,7 @@ import type { LocationAdvice } from '@guestit/contracts';
 import { describe, expect, it } from 'vitest';
 import { adviceFacts, adviceWriterFromEnv, anthropicAdviceWriter } from './advice-wording.ts';
 import type { AnthropicConfig } from '../imports/anthropic.ts';
+import { importAiFromEnv } from '../imports/ai.ts';
 
 const ID = '00000000-0000-4000-8000-000000000001';
 const advice: LocationAdvice = {
@@ -76,21 +77,21 @@ describe('Claude words the watcher (FEAT-037 part 4)', () => {
     expect(facts.items[0]!.dates).toEqual([{ date: '2027-01-13', firstTime: '17:00', lastTime: '21:00', times: 3 }]);
   });
 
-  it('is off unless switched on with a usable provider, and never throws', () => {
+  it('is off unless switched on with a key and, in production, DR-23 or the internal trial; never throws', () => {
+    const on = { AI_ADVICE_ENABLED: 'true', ANTHROPIC_API_KEY: 'k' };
     expect(adviceWriterFromEnv({})).toBeNull();
     expect(adviceWriterFromEnv({ AI_ADVICE_ENABLED: 'true' })).toBeNull();
-    expect(adviceWriterFromEnv({ AI_ADVICE_ENABLED: 'true', AI_PROVIDER: 'anthropic' })).toBeNull();
-    expect(
-      adviceWriterFromEnv({
-        AI_ADVICE_ENABLED: 'true',
-        AI_PROVIDER: 'anthropic',
-        ANTHROPIC_API_KEY: 'k',
-        NODE_ENV: 'production',
-      }),
-    ).toBeNull();
-    expect(
-      adviceWriterFromEnv({ AI_ADVICE_ENABLED: 'true', AI_PROVIDER: 'anthropic', ANTHROPIC_API_KEY: 'k' }),
-    ).not.toBeNull();
+    expect(adviceWriterFromEnv({ ...on, NODE_ENV: 'production' })).toBeNull();
+    expect(adviceWriterFromEnv({ ...on, NODE_ENV: 'production', AI_ADVICE_TRIAL: 'true' })).not.toBeNull();
+    expect(adviceWriterFromEnv({ ...on, NODE_ENV: 'production', AI_PROVIDER_VERIFIED: 'true' })).not.toBeNull();
+    expect(adviceWriterFromEnv(on)).not.toBeNull();
+    expect(adviceWriterFromEnv({ ...on, ANTHROPIC_EFFORT: 'nonsense' })).toBeNull();
+  });
+
+  it('needs no AI_PROVIDER, so the trial never opens the import (its gate stays in importAiFromEnv)', () => {
+    const env = { AI_ADVICE_ENABLED: 'true', ANTHROPIC_API_KEY: 'k', NODE_ENV: 'production', AI_ADVICE_TRIAL: 'true' };
+    expect(adviceWriterFromEnv(env)).not.toBeNull();
+    expect(importAiFromEnv(env)).toBe('off');
   });
 
   it('returns the summary, and sends the facts as data inside a tag', async () => {
