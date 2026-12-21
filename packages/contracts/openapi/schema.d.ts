@@ -1615,7 +1615,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** The guest cancels free of charge up to and including exactly cancelHours before arrival; later the answer is 409 CANCEL_WINDOW_CLOSED and the guest contacts the restaurant. Cancelling twice is one cancellation. */
+        /** The guest cancels free of charge up to and including exactly cancelHours before arrival; later the answer is 409 CANCEL_WINDOW_CLOSED and the guest contacts the restaurant, unless the location allows late cancellation online: then it is cancelled and marked late, only with acceptLate (otherwise 409 LATE_CANCEL_NOT_CONFIRMED). Cancelling twice is one cancellation. */
         post: operations["cancelManagedReservation"];
         delete?: never;
         options?: never;
@@ -5838,6 +5838,7 @@ export interface components {
                 importedBookings?: number | null;
                 importedNoShow?: boolean | null;
                 importedSource?: string | null;
+                lateCancellations?: number;
             }[];
             /** Format: date-time */
             lastActivityAt: string;
@@ -6008,6 +6009,7 @@ export interface components {
                     importedBookings?: number | null;
                     importedNoShow?: boolean | null;
                     importedSource?: string | null;
+                    lateCancellations?: number;
                 }[];
                 /** Format: date-time */
                 lastActivityAt: string;
@@ -6086,6 +6088,7 @@ export interface components {
                     importedBookings?: number | null;
                     importedNoShow?: boolean | null;
                     importedSource?: string | null;
+                    lateCancellations?: number;
                 }[];
                 /** Format: date-time */
                 lastActivityAt: string;
@@ -6159,6 +6162,7 @@ export interface components {
                     importedBookings?: number | null;
                     importedNoShow?: boolean | null;
                     importedSource?: string | null;
+                    lateCancellations?: number;
                 }[];
                 /** Format: date-time */
                 lastActivityAt: string;
@@ -6236,6 +6240,7 @@ export interface components {
                     importedBookings?: number | null;
                     importedNoShow?: boolean | null;
                     importedSource?: string | null;
+                    lateCancellations?: number;
                 }[];
                 /** Format: date-time */
                 lastActivityAt: string;
@@ -6309,6 +6314,7 @@ export interface components {
                     importedBookings?: number | null;
                     importedNoShow?: boolean | null;
                     importedSource?: string | null;
+                    lateCancellations?: number;
                 }[];
                 /** Format: date-time */
                 lastActivityAt: string;
@@ -7559,6 +7565,7 @@ export interface components {
             updatedAt: string;
             cancelledAt: string | null;
             optionUntil?: string | null;
+            cancelledLate?: boolean;
         };
         ReservationList: {
             items: {
@@ -7693,6 +7700,7 @@ export interface components {
                 updatedAt: string;
                 cancelledAt: string | null;
                 optionUntil?: string | null;
+                cancelledLate?: boolean;
             }[];
         };
         ReservationResult: {
@@ -7828,6 +7836,7 @@ export interface components {
                 updatedAt: string;
                 cancelledAt: string | null;
                 optionUntil?: string | null;
+                cancelledLate?: boolean;
             };
             overridden: ("outside-service" | "arrival-cap" | "service-cap" | "type-day" | "type-time" | "type-zone")[];
             /** @enum {string} */
@@ -7989,6 +7998,7 @@ export interface components {
         };
         CancelReservationRequest: {
             version?: number;
+            late?: boolean;
         };
         DeleteReservationRequest: {
             version?: number;
@@ -8223,6 +8233,7 @@ export interface components {
                 updatedAt: string;
                 cancelledAt: string | null;
                 optionUntil?: string | null;
+                cancelledLate?: boolean;
             };
             other: {
                 /** Format: uuid */
@@ -8356,6 +8367,7 @@ export interface components {
                 updatedAt: string;
                 cancelledAt: string | null;
                 optionUntil?: string | null;
+                cancelledLate?: boolean;
             };
         };
         NoShowRequest: {
@@ -8418,6 +8430,8 @@ export interface components {
                 askPhone: boolean;
                 askOccasion: boolean;
                 askNote: boolean;
+                requireOccasion?: boolean;
+                requireNote?: boolean;
                 askMarketing: boolean;
                 fullerTimesHint: boolean;
                 showOffers: boolean;
@@ -8751,10 +8765,13 @@ export interface components {
             /** Format: date-time */
             cancelUntil: string;
             canCancel: boolean;
+            lateCancel?: boolean;
             canChange: boolean;
             maxPartySize: number;
         };
-        ManageCancelRequest: Record<string, never>;
+        ManageCancelRequest: {
+            acceptLate?: boolean;
+        };
         ManageChangeRequest: {
             /** Format: date */
             date: string;
@@ -9004,6 +9021,7 @@ export interface components {
                 updatedAt: string;
                 cancelledAt: string | null;
                 optionUntil?: string | null;
+                cancelledLate?: boolean;
             } | null;
         };
         CreateWaitlistEntryRequest: {
@@ -9580,6 +9598,7 @@ export interface components {
                 updatedAt: string;
                 cancelledAt: string | null;
                 optionUntil?: string | null;
+                cancelledLate?: boolean;
             }[];
         };
         OptimizerDecision: {
@@ -10079,6 +10098,9 @@ export interface components {
             reviewRequestEnabled: boolean;
             reviewLink: string | null;
             waitlistMaxParties?: number | null;
+            lateCancelOnline?: boolean;
+            widgetRequireOccasion?: boolean;
+            widgetRequireNote?: boolean;
             version: number;
         };
         UpdateLocationSettingsRequest: {
@@ -10124,6 +10146,9 @@ export interface components {
             reviewRequestEnabled?: boolean;
             reviewLink?: string | null;
             waitlistMaxParties?: number | null;
+            lateCancelOnline?: boolean;
+            widgetRequireOccasion?: boolean;
+            widgetRequireNote?: boolean;
             version: number;
         };
         Offer: {
@@ -18658,7 +18683,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description MERGE_ALREADY_UNDONE, MERGE_CHANGED_SINCE or GUEST_EMAIL_EXISTS */
+            /** @description MERGE_ALREADY_UNDONE, MERGE_CHANGED_SINCE, MERGE_UNDO_LEGACY or GUEST_EMAIL_EXISTS */
             409: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
@@ -23892,7 +23917,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description CANCEL_WINDOW_CLOSED, INVALID_TRANSITION (the visit started), IDEMPOTENCY_MISMATCH */
+            /** @description CANCEL_WINDOW_CLOSED, LATE_CANCEL_NOT_CONFIRMED (late, without acceptLate), INVALID_TRANSITION (the visit started), IDEMPOTENCY_MISMATCH */
             409: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
