@@ -10,6 +10,7 @@ import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 import { api } from '../../lib/api/endpoints';
+import { isCode } from '../../lib/api/messages';
 import { Icon } from '../../ui/Icon';
 import { SlideOver } from '../../ui/SlideOver';
 import { DockedLayout } from '../../ui/Docked';
@@ -403,47 +404,122 @@ function TypeEditor({
   );
   // The newest draft, so changes made while the new type is being created are not lost.
   const newest = useRef(draft);
+  // A new type is created once: two commits in one tick (leaving the name and a click) both see `isPending` false.
+  const creating = useRef(false);
+  // The last save queued for an existing type: its number and the body it leaves on the server. Numbered, not
+  // compared by body: an earlier save may carry the same body, and a refused one must not drop later changes.
+  const queued = useRef<{ seq: number; body: string } | null>(null);
+  const seq = useRef(0);
+  // The new type once the server created it, with the body it holds: a refused follow-up save keeps it, so the next
+  // change updates it with its id and version and never creates it a second time.
+  const created = useRef<{ saved: ReservationType; sent: string } | null>(null);
+  const [createdId, setCreatedId] = useState<string | null>(null);
+  // Someone else changed the new type meanwhile: the draft became the server copy; shown until the next edit.
+  const [stale, setStale] = useState(false);
   const create = useMutation({
     mutationFn: async (d: Draft) => {
-      const saved = await api.createReservationType(scope, bodyOf(d));
-      const latest = newest.current;
-      const valid = latest.name.trim() !== '' && !latest.availability.days.some(badWindow);
-      return valid && JSON.stringify(bodyOf(latest)) !== JSON.stringify(bodyOf(d))
-        ? api.updateReservationType(scope, saved.id, { ...bodyOf(latest), version: saved.version })
-        : saved;
+      let state = created.current;
+      if (!state) {
+        const saved = await api.createReservationType(scope, bodyOf(d));
+        state = created.current = { saved, sent: JSON.stringify(bodyOf(d)) };
+        setCreatedId(saved.id);
+      }
+      // Every change made meanwhile is saved — also during these saves and the list refresh — before the editor
+      // reopens on the stored type, which would otherwise drop them.
+      for (;;) {
+        const latest = newest.current;
+        const body = JSON.stringify(bodyOf(latest));
+        const valid = latest.name.trim() !== '' && !latest.availability.days.some(badWindow);
+        if (valid && body !== state.sent) {
+          let saved: ReservationType;
+          try {
+            saved = await api.updateReservationType(scope, state.saved.id, {
+              ...bodyOf(latest),
+              version: state.saved.version,
+            });
+          } catch (error) {
+            if (isCode(error, 'STALE_VERSION')) {
+              // Someone else changed the type: the whole draft becomes the server copy, with its version, so nothing
+              // old is left to send over the other change. The user enters the last change again.
+              const id = state.saved.id;
+              const fresh = (await api.reservationTypes(scope)).items.find((x) => x.id === id);
+              if (fresh) {
+                const copy: Draft = { ...fresh };
+                created.current = { saved: fresh, sent: JSON.stringify(bodyOf(copy)) };
+                newest.current = copy;
+                setDraft(copy);
+              }
+              setStale(true);
+              throw error;
+            }
+            // A change made while the refused save was on its way gets its own save.
+            if (newest.current !== latest) continue;
+            throw error;
+          }
+          state = created.current = { saved, sent: body };
+          continue;
+        }
+        // The list holds the new type before the editor reopens on it.
+        await auto.refresh();
+        if (newest.current === latest) return state.saved;
+      }
     },
-    // The list holds the new type before the editor reopens on it.
-    onSuccess: async (saved) => {
-      await auto.refresh();
-      onCreated(saved.id);
+    onSuccess: (saved) => onCreated(saved.id),
+    onSettled: () => {
+      creating.current = false;
     },
   });
   const remove = useSettingsMutation((id: string) => api.deleteReservationType(scope, id));
   const zones = useZones();
   const name = draft.name.trim();
   const empty = name === '';
-  const taken = !empty && others.some((x) => x.name.trim().toLowerCase() === name.toLowerCase());
+  // The new type itself, once created and listed, is not another type with its name.
+  const rivals = (id: string | null) => others.filter((x) => x.id !== id);
+  const taken = !empty && rivals(createdId).some((x) => x.name.trim().toLowerCase() === name.toLowerCase());
   const used = (type?.usage ?? 0) > 0;
   const commit = (next: Draft) => {
     if (readOnly || next.name.trim() === '' || next.availability.days.some(badWindow)) return;
-    if (others.some((x) => x.name.trim().toLowerCase() === next.name.trim().toLowerCase())) return;
+    const rival = rivals(created.current?.saved.id ?? null);
+    if (rival.some((x) => x.name.trim().toLowerCase() === next.name.trim().toLowerCase())) return;
     if (!type) {
-      if (!create.isPending) create.mutate(next);
+      // Nothing new to save for the created type (e.g. leaving the name after the server copy was taken over).
+      if (created.current && JSON.stringify(bodyOf(next)) === created.current.sent) return;
+      // While it is being created, the create saves `newest` itself.
+      if (!creating.current) {
+        creating.current = true;
+        create.mutate(next);
+      }
       return;
     }
+    // Compared with what the server holds once the queued saves are done, not with the last answer: a change set
+    // back while its save is on its way is a change too.
     const stored = auto.latest.current ?? type;
-    if (JSON.stringify(bodyOf(next)) === JSON.stringify(bodyOf({ ...stored }))) return;
-    void auto.save((current) =>
-      api.updateReservationType(scope, current.id, { ...bodyOf(next), version: current.version }),
-    );
+    const body = JSON.stringify(bodyOf(next));
+    if (body === (queued.current?.body ?? JSON.stringify(bodyOf({ ...stored })))) return;
+    const mine = (seq.current += 1);
+    queued.current = { seq: mine, body };
+    void auto
+      .save((current) => api.updateReservationType(scope, current.id, { ...bodyOf(next), version: current.version }))
+      .then(() => {
+        // Only the last queued save, done or refused, lets the next change compare with the stored copy again. An
+        // earlier one, even refused, leaves the later saves on their way.
+        if (queued.current?.seq === mine) queued.current = null;
+      });
   };
   const change = (patch: Partial<Draft>, now = true) => {
     const next = { ...draft, ...patch };
     newest.current = next;
     setDraft(next);
+    // The next edit ends the stale message; from then on errors show as usual.
+    setStale(false);
     if (now) commit(next);
   };
-  const problem = [...auto.problem, ...(create.error ? settingsProblem(create.error, t) : [])];
+  const problem = stale
+    ? [t('settings.rtypes.staleType')]
+    : [
+        ...auto.problem,
+        ...(create.error && !isCode(create.error, 'STALE_VERSION') ? settingsProblem(create.error, t) : []),
+      ];
   return (
     <div className="edcard">
       <div className="edbar">
@@ -452,7 +528,11 @@ function TypeEditor({
         ) : taken ? (
           <span className="saved err">{t('settings.rtypes.nameExists')}</span>
         ) : (
-          <SavedState saving={auto.saving || create.isPending} error={null} creating={!type} />
+          <SavedState
+            saving={auto.saving || create.isPending}
+            error={stale ? t('settings.autosave.notSaved') : null}
+            creating={!type}
+          />
         )}
         <button type="button" className="icbtn" aria-label={t('common.close')} onClick={onClose}>
           <Icon name="x" />

@@ -2016,6 +2016,7 @@
     },
     "rtypes": {
       "title": "Reservierungstypen",
+      "staleType": "Dieser Typ wurde inzwischen von jemand anderem geändert. Ihre letzte Änderung wurde nicht gespeichert; bitte geben Sie sie erneut ein.",
       "count": "{total} Typen · {active} aktiv",
       "add": "Typ",
       "type": "Typ",
@@ -3361,6 +3362,7 @@
     },
     "autosave": {
       "saving": "Speichern…",
+      "notSaved": "Nicht gespeichert",
       "saved": "Gespeichert",
       "new": "Neu — wird gespeichert, sobald es vollständig ist"
     },
