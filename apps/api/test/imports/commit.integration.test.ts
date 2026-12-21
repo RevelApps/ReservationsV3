@@ -423,10 +423,13 @@ describe('the rollback (block B25; ADR 0006)', () => {
     expect(err(await sendRollback(r, state)).code).toBe('IMPORT_ROLLED_BACK');
   });
 
-  it('a merge from before the late-cancellation counter is skipped and reported; the rest is reverted (ZC item 1)', async () => {
+  it.each([
+    ['with location rows', true],
+    ['with no location data (empty arrays)', false],
+  ])('a merge from before the late-cancellation counter, %s, is skipped and reported; the rest is reverted (ZC item 1)', async (_label, withLocations) => {
     const { r, guests, job } = await prepared();
-    // Both guests have location data here, so the merge audit has location rows (the counter is in them).
-    for (const guestId of [guests.dirk, guests.eva]) {
+    // With location data the merge audit has location rows (the counter is in them); without, empty arrays.
+    for (const guestId of withLocations ? [guests.dirk, guests.eva] : []) {
       await owner.query(
         `INSERT INTO guest_location_data (guest_id, organisation_id, location_id, late_cancellations)
          VALUES ($1, $2, $3, 1)`,
@@ -434,7 +437,8 @@ describe('the rollback (block B25; ADR 0006)', () => {
       );
     }
     const done = await committed(r, job);
-    // The import's merge (Eva into Dirk), audited as main's code wrote it: location rows without the counter.
+    // The import's merge (Eva into Dirk), audited as main's code wrote it: no format marker, location rows
+    // (if any) without the counter.
     const { rows: merges } = await owner.query<{ id: string }>(
       'SELECT id FROM guest_merge WHERE source_guest_id = $1 AND undone_at IS NULL',
       [guests.eva],
@@ -446,7 +450,7 @@ describe('the rollback (block B25; ADR 0006)', () => {
          FROM jsonb_array_elements(${doc}->'${field}') e))`;
     const updated = await owner.query(
       `UPDATE audit_event
-          SET before_json = ${strip(strip('before_json', 'targetLocations'), 'sourceLocations')},
+          SET before_json = ${strip(strip('before_json', 'targetLocations'), 'sourceLocations')} - 'format',
               after_json = ${strip('after_json', 'targetLocations')}
         WHERE entity_id = $1 AND action = 'guest.merged'`,
       [mergeId],
