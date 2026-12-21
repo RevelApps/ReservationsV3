@@ -657,10 +657,13 @@ span.g1s-chooser {
    the spacer may close, so "Teams" and "Zuid" are whole at 375 px instead of "Z…" */
 .g1s[data-layout='phone'] .g1s-chooser {
   gap: 4px;
-  padding: 0 6px;
+  /* 1.4.12: 4 px each side (was 6) gives the names 8 px; at 390 px "Centrum" was 2 px short (Teams' measurement) */
+  padding: 0 4px;
 }
 .g1s[data-layout='phone'] .g1s-chooser > .g1s-glyph:last-child {
   width: 14px;
+  /* 1.4.12: the chevron keeps its size; a full bar squeezed it to 12.5 and 13.7 px */
+  flex: none;
 }
 .g1s[data-layout='phone'] .g1s-spacer {
   min-width: 0;
@@ -677,6 +680,9 @@ span.g1s-chooser {
 .g1s[data-layout='phone'] .g1s-main {
   border-radius: 0;
   padding-bottom: calc(64px + 24px + var(--g1s-safe-bottom, env(safe-area-inset-bottom, 0px)));
+  /* 1.4.13: a field that gets the focus (Tab, the keyboard's next) scrolls into view above the floating tab bar,
+     not behind it (Teams, step 6f at 390) */
+  scroll-padding-bottom: calc(64px + 24px + var(--g1s-safe-bottom, env(safe-area-inset-bottom, 0px)));
 }
 .g1s[data-layout='phone'] .g1s-drawer {
   top: var(--g1s-top);

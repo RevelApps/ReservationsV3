@@ -530,10 +530,32 @@ function Count({ item }: { item: ShellResolvedItem }) {
   ) : null
 }
 
+/** 1.4.14: opening a group that is not the active one goes straight to its first destination. The shell has no router
+ *  of its own, so it activates that destination's own link; `auto` tells the popover this was not the user's choice. */
+function useOpenFirst(open: boolean, list: RefObject<HTMLElement | null>) {
+  const wanted = useRef(false)
+  const auto = useRef(false)
+  useEffect(() => {
+    if (!open || !wanted.current) return
+    wanted.current = false
+    auto.current = true
+    list.current?.querySelector<HTMLAnchorElement>('a[href]')?.click()
+    auto.current = false
+  }, [open, list])
+  return { wanted, auto }
+}
+
 function ExpandedGroup({ item, open, onToggle, ...p }: PanelProps & { item: ShellResolvedItem; open: boolean; onToggle: () => void }) {
   const Link = p.link
   const id = useId()
   const active = p.trail.group === item.id
+  const sub = useRef<HTMLDivElement>(null)
+  const first = useOpenFirst(open, sub)
+  const toggle = () => {
+    // not while favourites are being edited: the user opens a group to pin, not to leave the page
+    first.wanted.current = !open && !active && !p.editing
+    onToggle()
+  }
   if (!item.children)
     return (
       <li className="g1s-li">
@@ -554,7 +576,7 @@ function ExpandedGroup({ item, open, onToggle, ...p }: PanelProps & { item: Shel
     )
   return (
     <li className="g1s-li">
-      <button type="button" className="g1s-row g1s-group" data-active={active || undefined} aria-expanded={open} aria-controls={id} onClick={onToggle}>
+      <button type="button" className="g1s-row g1s-group" data-active={active || undefined} aria-expanded={open} aria-controls={id} onClick={toggle}>
         {item.icon ? <span className="g1s-icon">{p.icon(item.icon)}</span> : null}
         <span className="g1s-label">{item.label}</span>
         <Count item={item} />
@@ -563,7 +585,7 @@ function ExpandedGroup({ item, open, onToggle, ...p }: PanelProps & { item: Shel
         </span>
       </button>
       {open ? (
-        <div id={id} className="g1s-sub">
+        <div ref={sub} id={id} className="g1s-sub">
           <SubList item={item} {...p} />
         </div>
       ) : null}
@@ -644,6 +666,7 @@ function CompactGroup({ item, ...p }: PanelProps & { item: ShellResolvedItem }) 
   const pop = usePopover()
   const style = usePlacement(pop.open, pop.trigger, pop.panel, 'right')
   const active = p.trail.group === item.id
+  const first = useOpenFirst(pop.open, pop.panel)
   if (!item.children)
     return (
       <li className="g1s-li">
@@ -677,7 +700,10 @@ function CompactGroup({ item, ...p }: PanelProps & { item: ShellResolvedItem }) 
         aria-label={item.label}
         aria-haspopup="true"
         aria-expanded={pop.open}
-        onClick={() => pop.setOpen(!pop.open)}
+        onClick={() => {
+          first.wanted.current = !pop.open && !active
+          pop.setOpen(!pop.open)
+        }}
       >
         {item.icon ? <span className="g1s-icon">{p.icon(item.icon)}</span> : null}
         <span className="g1s-label">{item.shortLabel}</span>
@@ -693,7 +719,7 @@ function CompactGroup({ item, ...p }: PanelProps & { item: ShellResolvedItem }) 
           style={style}
           onKeyDown={menuKeys}
           onClick={(event) => {
-            if ((event.target as HTMLElement).closest('a')) pop.close()
+            if (!first.auto.current && (event.target as HTMLElement).closest('a')) pop.close()
           }}
         >
           <p className="g1s-popover-title">{item.label}</p>

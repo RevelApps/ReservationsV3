@@ -66,6 +66,8 @@ test('the menu: every group opens, names its destinations, gives the focus back;
     const group = page.getByRole('group', { name, exact: true }).first();
     const links = group.getByRole('link');
     expect(await links.count(), `${name} has destinations`).toBeGreaterThan(0);
+    // guestit-one 1.4.14: opening a group goes to its first page (Planning is the current group: Boekingen stays).
+    await expect(page).toHaveURL(new RegExp(`${await links.first().getAttribute('href')}$`));
     for (const label of await links.allTextContents())
       expect(label.trim(), `${name}: a destination without a name`).not.toBe('');
     await targetsAtLeast44(page, '.g1s-popover a.g1s-child');
@@ -76,7 +78,8 @@ test('the menu: every group opens, names its destinations, gives the focus back;
     await expect(button).toBeFocused();
   }
 
-  // The tree: expanded, the current group (Planning) opens itself.
+  // The tree: expanded, the current group (Planning) opens itself. The groups above left us on Beheer's first page.
+  await page.goto(`/l/${UTRECHT}/reservations`);
   await page.getByRole('button', { name: 'Menu uitklappen' }).click();
   await expect(page.getByRole('button', { name: 'Menu inklappen' })).toBeVisible();
   await expect(nav.getByRole('link', { name: 'Boekingen' })).toHaveAttribute('aria-current', 'page');

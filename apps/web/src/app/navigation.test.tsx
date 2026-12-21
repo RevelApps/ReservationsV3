@@ -82,12 +82,17 @@ describe('guestit. one navigation in the reservation workspace', () => {
     const menu = await mainMenu();
     expect(within(menu).getByRole('button', { name: 'Planning' })).toHaveAttribute('aria-expanded', 'true');
     expect(within(menu).getByRole('link', { name: 'Tafels' })).toHaveAttribute('aria-current', 'page');
+    // guestit-one 1.4.14: opening a group that is not the active one goes straight to its first page.
     fireEvent.click(within(menu).getByRole('button', { name: 'Beheer' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/l/${LOC_A}/settings/general`));
+    expect(within(menu).getByRole('link', { name: 'Restaurantgegevens' })).toHaveAttribute('aria-current', 'page');
     expect(within(menu).getByRole('button', { name: 'Planning' })).toHaveAttribute('aria-expanded', 'false');
     expect(within(menu).getByText('Restaurant')).toBeInTheDocument();
     fireEvent.click(within(menu).getByRole('link', { name: 'Reserveringsfases' }));
     await waitFor(() => expect(router.state.location.pathname).toBe(`/l/${LOC_A}/settings/phases`));
     expect(within(menu).getByRole('link', { name: 'Reserveringsfases' })).toHaveAttribute('aria-current', 'page');
+    await act(() => router.navigate(-1));
+    expect(router.state.location.pathname).toBe(`/l/${LOC_A}/settings/general`);
     await act(() => router.navigate(-1));
     expect(within(menu).getByRole('button', { name: 'Planning' })).toHaveAttribute('aria-expanded', 'true');
     expect(within(menu).getByRole('link', { name: 'Tafels' })).toHaveAttribute('aria-current', 'page');
