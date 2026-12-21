@@ -278,13 +278,17 @@ export function recognisedSource(header: readonly string[]): AiSourceRecognition
  */
 export function isZenchefGuestExport(header: readonly string[]): boolean {
   if (header.length !== ZENCHEF_GUEST_EXPORT_HEADERS.length) return false;
-  const keys = header.map((name) => valueKey(name));
-  const bookings = keys.filter((key) => key.startsWith(BOOKINGS_PREFIX) && key !== BOOKINGS_PREFIX);
+  // Codex review of 8f0b72f4, point 2: the location is read from the name itself, in any script
+  // (valueKey keeps Latin letters and digits only: "Bookings number Скопје" would lose it).
+  const bookings = header.filter((name) => isBookingsColumn(name) && BOOKINGS_LOCATION.exec(name)?.[1]);
   if (bookings.length !== 1) return false;
-  const rest = new Set(keys.filter((key) => !key.startsWith(BOOKINGS_PREFIX)));
+  const rest = new Set(header.filter((name) => !isBookingsColumn(name)).map((name) => valueKey(name)));
   const expected = ZENCHEF_GUEST_EXPORT_HEADERS.map((name) => valueKey(name)).filter((key) => key !== BOOKINGS_PREFIX);
   return rest.size === expected.length && expected.every((key) => rest.has(key));
 }
+
+/** The location part of a "Bookings number <location>" column: anything but spaces after the words. */
+const BOOKINGS_LOCATION = /^\s*bookings\s*number\s*(\S.*)$/i;
 
 /** DR-194 (l): the name of the built-in template, in the audit and the source recognition (never a value). */
 export const ZENCHEF_BUILTIN_TEMPLATE = 'zenchef-guest-export';

@@ -504,11 +504,10 @@ describe('a guest file stays a guest file (Zenchef guest export)', () => {
     expect(await runDryRun({ db: worker, store, now: () => clock.now() }, r, job.id)).toBe('validated');
     const preview = (await getJob(r, job.id)).preview!;
     expect(preview).toMatchObject({ records: 3, invalid: 0, guests: { new: 3 } });
-    // DR-194 (l), Alex 2026-12-21: Zenchef's computed guest status is left out as computed_value.
-    expect(preview.notices).toHaveLength(4);
+    // DR-194: "Good customer" is the rating good now, no notice.
+    expect(preview.notices).toHaveLength(3);
     expect(preview.notices).toEqual(
       expect.arrayContaining([
-        { field: 'guest.status', code: 'computed_value', count: 3 },
         { field: 'guest.blocked', code: 'ignored_value', count: 1 },
         { field: 'guest.marketingConsent', code: 'ignored_value', count: 1 },
         { field: 'guest.salutation', code: 'ignored_value', count: 1 },

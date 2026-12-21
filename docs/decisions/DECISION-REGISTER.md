@@ -853,6 +853,12 @@ skipped although usable. Alex decided:
    file's records. The tests prove it on a synthetic file in exactly the
    export's format (`zenchef-template.test.ts`,
    `zenchef-template.integration.test.ts`).
+Scope (Codex review of `8f0b72f4`): points 2 and 3 apply in a file
+recognised as a Zenchef export (`recognisedSource`) only; in any other file
+"New" and a `tags.<code>` stay tags and a status keeps the rating of (b). The
+Dutch frequency labels of DR-189 stay left out everywhere. Point 6 also
+covers the professional email and phone of a Zenchef guest export. The
+location of "Bookings number <location>" may be in any script.
 No migration: the notices use existing codes, the counts are optional fields
 of the preview.
 

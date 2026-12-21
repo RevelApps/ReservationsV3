@@ -51,9 +51,6 @@ export const ZENCHEF_COMPUTED_TAGS: readonly string[] = [
   'Vaste gast',
   'Te reactiveren',
   'Verloren',
-  // DR-194 (l), Alex 2026-12-21: the English label and the untranslated code of an English export.
-  'New',
-  'tags.new',
 ];
 const COMPUTED_TAG_KEYS = new Set(ZENCHEF_COMPUTED_TAGS.map((tag) => tagKey(tag)));
 function tagKey(tag: string): string {
@@ -63,8 +60,20 @@ function tagKey(tag: string): string {
 export const isComputedTag = (tag: string) => COMPUTED_TAG_KEYS.has(tagKey(tag));
 
 /**
+ * DR-194 (l), Alex 2026-12-21: in a file recognised as a Zenchef export
+ * (`recognisedSource`) also the English label and the untranslated code of an
+ * English export. Only there (Codex review of 8f0b72f4, point 1): in any
+ * other file "New" may be a label staff chose.
+ */
+export const ZENCHEF_EXPORT_COMPUTED_TAGS: readonly string[] = ['New', 'tags.new'];
+const EXPORT_COMPUTED_TAG_KEYS = new Set(ZENCHEF_EXPORT_COMPUTED_TAGS.map((tag) => tagKey(tag)));
+/** Whether a tag of a Zenchef export is one of its computed labels (the Dutch ones or the export's own). */
+export const isExportComputedTag = (tag: string) => isComputedTag(tag) || EXPORT_COMPUTED_TAG_KEYS.has(tagKey(tag));
+
+/**
  * DR-194 (l), Alex 2026-12-21: Zenchef writes its own labels into an export as
- * untranslated codes ("tags.<code>"). A code never becomes a guest tag:
+ * untranslated codes ("tags.<code>"). In a Zenchef export (`recognisedSource`;
+ * elsewhere a tag stays a tag) a code never becomes a guest tag:
  * `tags.new` is a computed label (above), `tags.no_show` is the source's
  * no-show flag (`importedNoShow`), any other code is left out with the
  * notice ignored_value.
@@ -78,6 +87,7 @@ export const isSourceTagCode = (tag: string) => SOURCE_TAG_CODE.test(tag.trim())
  * Zenchef from the number of visits (Normal 0, Good 1–2, Very good 3–8,
  * Excellent more than 8; staff cannot change it). Like the frequency labels it
  * would go stale: it is left out with the notice computed_value, never a tag.
+ * Only in a Zenchef export (`recognisedSource`); elsewhere the rating of (b).
  */
 export const ZENCHEF_COMPUTED_STATUSES: readonly string[] = [
   'Normal customer',
@@ -318,7 +328,9 @@ export function parseRows(
   const readCell = cellReader(document.header);
   const { guest: hasGuest, reservation: hasReservation } = entitiesOf(columns);
   // DR-194 (l): the rows of a Zenchef guest export (recognised by its columns, a guest file).
-  const zenchefGuests = hasGuest && !hasReservation && recognisedSource(document.header) !== null;
+  // Codex review of 8f0b72f4, point 1: the export's own status, labels and codes only in a Zenchef export.
+  const zenchefFile = recognisedSource(document.header) !== null;
+  const zenchefGuests = hasGuest && !hasReservation && zenchefFile;
   const mappedFields = new Set(columns.map((c) => c.targetField));
   const countryColumn = columns.find((c) => c.targetField === 'guest.country');
   return document.rows.map((cells, i) => {
@@ -352,7 +364,7 @@ export function parseRows(
       const field = column.targetField;
       given.add(field);
       // DR-194 (l), Alex 2026-12-21: Zenchef's computed guest status is left out, never a rating tag.
-      if (field === 'guest.status' && isComputedStatus(raw)) {
+      if (field === 'guest.status' && zenchefFile && isComputedStatus(raw)) {
         issues.push({ field, code: 'computed_value' });
         continue;
       }
@@ -411,9 +423,9 @@ export function parseRows(
           let computed = false;
           let code = false;
           for (const tag of value.split(',')) {
-            if (isComputedTag(tag)) computed = true;
-            else if (tagKey(tag) === ZENCHEF_NO_SHOW_TAG) noShowTag = true;
-            else if (isSourceTagCode(tag)) code = true;
+            if (zenchefFile ? isExportComputedTag(tag) : isComputedTag(tag)) computed = true;
+            else if (zenchefFile && tagKey(tag) === ZENCHEF_NO_SHOW_TAG) noShowTag = true;
+            else if (zenchefFile && isSourceTagCode(tag)) code = true;
             else kept.push(tag);
           }
           values.tags = kept;
@@ -645,7 +657,8 @@ export function parseRows(
       if (given.has(own) || !(alt in alternative)) continue;
       const value = alternative[alt];
       if (value) second[key] = value;
-      else issues.push({ field: alt, code: 'invalid_value' });
+      // Codex review of 8f0b72f4, point 3: in a Zenchef guest export left out like the guest's own (DR-194 l).
+      else issues.push({ field: alt, code: zenchefGuests ? 'ignored_value' : 'invalid_value' });
     }
     if (hasReservation) {
       if (values.status === null) values.status = values.cancelledAt ? 'cancelled' : 'confirmed';

@@ -41,7 +41,14 @@ describe('the built-in Zenchef template (recognised by the header alone)', () =>
     ['a column twice', [...HEADER.slice(0, 31), 'Email']],
     ['two bookings columns', [...HEADER.slice(0, 31), 'Bookings number elders']],
     ['a bookings column without a location', [...HEADER.slice(0, 29), 'Bookings number', ...HEADER.slice(30)]],
+    ['a bookings column without a location next to one', [...HEADER.slice(0, 31), 'Bookings number']],
   ])('is not the standard export with %s', (_, header) => expect(isZenchefGuestExport(header)).toBe(false));
+
+  // Codex review of 8f0b72f4, point 2.
+  it.each(['Скопје', 'Ресторан 1', 'Ζεν', 'é'])('recognises a location named %s', (location) => {
+    const header = HEADER.map((h) => (h === 'Bookings number pilotklant' ? `Bookings number ${location}` : h));
+    expect(isZenchefGuestExport(header)).toBe(true);
+  });
 });
 
 // The edge cases of the trial (job 01a297f8): computed labels and codes, rows without a contact, an unreadable
@@ -145,6 +152,50 @@ describe('every row of a Zenchef guest export', () => {
       'same_guest',
     ]);
     expect(outcome).toHaveLength(ROWS.length);
+  });
+
+  // Codex review of 8f0b72f4, point 3.
+  it('an unreadable professional email or phone is left out too; the guest is imported', () => {
+    const [zenchef] = parseRows(
+      csv([
+        row({ 'First Name': 'Fien', 'Last Name': 'Proef', 'Professional email': 'geen', 'Professional phone': 'x' }),
+      ]),
+      COLUMNS,
+      [],
+      'NL',
+    );
+    expect(zenchef!.issues).toEqual(
+      expect.arrayContaining([
+        { field: 'guest.emailAlt', code: 'ignored_value' },
+        { field: 'guest.phoneAlt', code: 'ignored_value' },
+      ]),
+    );
+    expect(blockingIssues(zenchef!.issues)).toEqual([]);
+    expect(zenchef!.values).toMatchObject({ name: 'Fien Proef', email: null, phone: null });
+  });
+
+  // Codex review of 8f0b72f4, point 1: the export's own rules never touch another file.
+  it('outside a Zenchef export "New", codes and a status stay as they were', () => {
+    const doc = readSource(
+      Buffer.from('Name;Email;Tags;Status\nAnn;ann@example.test;New,tags.no_show,tags.vip;Good customer'),
+      'csv',
+    );
+    const [generic] = parseRows(
+      doc,
+      [
+        { sourceColumn: 'Name', targetField: 'guest.name' },
+        { sourceColumn: 'Email', targetField: 'guest.email' },
+        { sourceColumn: 'Tags', targetField: 'guest.tags' },
+        { sourceColumn: 'Status', targetField: 'guest.status' },
+      ],
+      [],
+      'NL',
+    );
+    expect(generic!.values.tags).toEqual(expect.arrayContaining(['New', 'tags.no_show', 'tags.vip']));
+    expect(generic!.values.importedNoShow).not.toBe(true);
+    expect(
+      generic!.issues.filter((issue) => issue.code === 'computed_value' || issue.code === 'ignored_value'),
+    ).toEqual([]);
   });
 
   it('outside a Zenchef export a name-only row stays contact only and a nameless row invalid', () => {
