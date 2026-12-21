@@ -2519,9 +2519,6 @@ select.selin {
   }
 }
 @container daybar (max-width: 1000px) {
-  .ph-mid > .btn-secondary:disabled {
-    display: none;
-  }
   /* The search folds to its magnifier and opens when used or filled. */
   .ph-right .srch.klein {
     position: relative;
@@ -3170,10 +3167,14 @@ select.selin {
   cursor: pointer;
 }
 .filterchips .chip .n {
+  /* room for two figures: a count going from 9 to 10 never widens the chip (product owner 20-12: nothing jumps) */
+  display: inline-block;
+  min-width: 2ch;
   margin-left: 4px;
   color: var(--text-secondary);
   font-size: 12px;
   font-variant-numeric: tabular-nums;
+  text-align: end;
 }
 .filterchips .chip.on .n {
   color: inherit;
@@ -3836,4 +3837,140 @@ select.selin {
   border: 1px solid var(--critical);
   border-radius: 10px;
   padding: 12px;
+}
+
+/* ============================================================
+   OS-002 § 8.2 (the product owner's design 20-12-2026): one toolbar for the day view.
+   Left the date, Vandaag and the period; in the middle zones, "zonder tafel", Filters and the view;
+   right search, full screen, Walk-in and + Reservering in the guestit. one action blue.
+   ============================================================ */
+.dayhead-bar .newresbtn {
+  background: var(--g1-primary);
+  border-color: var(--g1-primary);
+  color: var(--g1-on-primary);
+}
+.dayhead-bar .newresbtn:hover {
+  background: var(--g1-primary-hover, var(--g1-primary));
+  border-color: var(--g1-primary-hover, var(--g1-primary));
+}
+.dayhead-bar .newresbtn:focus-visible {
+  outline: 2px solid var(--g1-focus, var(--g1-primary));
+  outline-offset: 2px;
+}
+.dayhead-bar .todaybtn {
+  flex: none;
+  white-space: nowrap;
+}
+/* The view switch belongs with the zones: never cut off, the zones scroll first. */
+.dayhead-bar > .ph-mid > .iconseg {
+  flex: none;
+}
+/* The chosen period, zone and view in the same action blue as + Reservering (one accent in the toolbar). */
+.dayhead-bar :is(.iconseg, .zoneseg) button.on {
+  background: var(--g1-primary);
+  color: var(--g1-on-primary);
+}
+/* OS-002 § 8.2: on a narrower screen the toolbar wraps by whole groups; nothing is cut off or hidden. */
+@media (min-width: 641px) {
+  .resscreen > .planhead.dayhead-bar {
+    flex-wrap: wrap;
+    row-gap: 8px;
+  }
+  .resscreen > .dayhead-bar > .ph-mid {
+    flex: 0 1 auto;
+    min-width: max-content;
+    overflow: visible;
+  }
+}
+/* OS-002 § 8.2, product owner 20-12: one compact toolbar that never jumps (their example). */
+.dayhead-bar .datenav .iconbtn {
+  border-color: transparent;
+  background: transparent;
+}
+.dayhead-bar .datenav .datebox {
+  border-color: transparent;
+  background: transparent;
+  font-weight: 700;
+  /* one width for a day, a week and a month: the controls after it never move. The width itself is the widest
+     label in this language, reserved by useStableWidth (product owner 20-12: "nothing jumps"). */
+  flex: none;
+  padding-inline: 4px;
+  justify-content: center;
+}
+.dayhead-bar .datenav .datebox svg {
+  display: none;
+}
+/* a day (time) and a week or month (span) in one weight, so the three share one measured width */
+.dayhead-bar .datenav .datebox time {
+  font-weight: inherit;
+}
+.dayhead-bar .todaybtn {
+  flex: none;
+  white-space: nowrap;
+  color: var(--ink);
+  padding-inline: 8px;
+}
+.dayhead-bar .todaybtn:disabled {
+  color: var(--ink-2);
+  opacity: 0.7;
+  cursor: default;
+}
+.dayhead-bar .tbselect {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+}
+.dayhead-bar .tbselect select {
+  appearance: none;
+  height: var(--btn-h);
+  min-height: 44px;
+  padding: 0 34px 0 12px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-btn);
+  background: var(--surface-1);
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+.dayhead-bar .periodselect select {
+  width: 5.75rem;
+}
+.dayhead-bar .zoneselect select {
+  width: 8.75rem;
+}
+.dayhead-bar .tbselect select:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.dayhead-bar .tbselect select:focus-visible {
+  outline: 2px solid var(--g1-focus);
+  outline-offset: 2px;
+}
+.dayhead-bar .tbselect svg {
+  position: absolute;
+  right: 10px;
+  width: 16px;
+  height: 16px;
+  pointer-events: none;
+}
+/* the chosen view: a light action-blue background, the icon in action blue */
+.dayhead-bar .iconseg button.on {
+  background: color-mix(in srgb, var(--g1-primary) 12%, transparent);
+  color: var(--g1-primary);
+}
+.dayhead-bar .iconseg button:disabled {
+  opacity: 0.55;
+}
+@media (min-width: 641px) {
+  .resscreen > .dayhead-bar > .ph-mid {
+    flex: 1 1 auto;
+    min-width: 0;
+    gap: 8px;
+  }
+}
+
+/* the text button Vandaag is a 44 px target like every control in the toolbar */
+.dayhead-bar .todaybtn {
+  min-height: 44px;
 }

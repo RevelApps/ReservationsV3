@@ -74,6 +74,7 @@ describe('the day and the service (acceptances 4 and 6)', () => {
     expect(within(lines[1]!).getByText('Verjaardag')).toBeInTheDocument();
     // FEAT-014 item 1: the counters left the toolbar.
     expect(screen.queryByText(/3 reserveringen · 6 gasten/)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /^Meer opties/ }));
     expect(screen.getByRole('button', { name: '2 zonder tafel' })).toBeInTheDocument();
   });
 
@@ -516,6 +517,7 @@ describe('the time matrix', () => {
     renderApp(page('&view=matrix'));
     fireEvent.click(await screen.findByRole('button', { name: 'Kamer', expanded: true }));
     // FEAT-024 P2: the search opens from its icon.
+    fireEvent.click(screen.getByRole('button', { name: /^Meer opties/ }));
     fireEvent.click(screen.getByRole('button', { name: /gast of/i }));
     const search = screen.getByRole('searchbox', { name: /gast of/i });
     fireEvent.change(search, { target: { value: 'Gast 1' } });
@@ -593,8 +595,8 @@ describe('reservation types (block B29; FEAT-003 C5, C9–C12)', () => {
     const table = await screen.findByRole('table', { name: 'Reserveringen' });
     // FEAT-014 item 2: the counts per type are in the Filters menu, no longer a row above the list.
     expect(screen.queryByRole('group', { name: 'Reserveringen per type' })).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Filters' }));
-    const bar = screen.getByRole('group', { name: 'Filters' });
+    fireEvent.click(screen.getByRole('button', { name: /^Meer opties/ }));
+    const bar = screen.getByRole('group', { name: 'Meer opties' });
     // Cancelled bookings are not counted, as in the period report; a switched-off type without bookings is hidden.
     expect(within(bar).getByRole('button', { name: /Lunch 2/ })).toBeVisible();
     expect(within(bar).getByRole('button', { name: /Borrel 1/ })).toBeVisible();
@@ -618,8 +620,8 @@ describe('reservation types (block B29; FEAT-003 C5, C9–C12)', () => {
     setup({ rows: [reservation(1)] });
     renderApp(page(`&r=${reservation(1).id}`));
     await screen.findByRole('table', { name: 'Reserveringen' });
-    fireEvent.click(screen.getByRole('button', { name: 'Filters' }));
-    expect(within(screen.getByRole('group', { name: 'Filters' })).queryByText('Type')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /^Meer opties/ }));
+    expect(within(screen.getByRole('group', { name: 'Meer opties' })).queryByText('Type')).toBeNull();
     expect(await screen.findByText(/Nog geen reserveringstypes/)).toBeVisible();
   });
 

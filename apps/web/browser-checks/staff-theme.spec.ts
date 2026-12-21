@@ -603,17 +603,25 @@ for (const width of [320, 390, 430, 640]) {
     expect(Math.abs((await top('.c-time')) - (await top('.c-guest')))).toBeLessThan(8);
     const head = page.locator('.dayhead-bar');
     expect((await head.boundingBox())!.height).toBeLessThan(220);
-    for (const name of ['Vorige dag', 'Volgende dag', 'Filters', 'Lijst'])
+    // OS-002 § 8.2: search, full screen and the filters sit behind Meer opties.
+    for (const name of ['Vorige dag', 'Volgende dag', 'Lijst'])
       await expect(head.getByRole('button', { name, exact: true })).toBeInViewport();
-    await expect(head.getByRole('searchbox')).toBeInViewport();
+    const more = head.getByRole('button', { name: /^Meer opties/ });
+    await expect(more).toBeInViewport();
     const title = await page.locator('#day-title').evaluate((el) => el.scrollWidth - el.clientWidth);
     expect(title).toBeLessThanOrEqual(0);
     const date = await head.locator('.datebox').evaluate((el) => el.scrollWidth - el.clientWidth);
     expect(date).toBeLessThanOrEqual(0);
     await nothingSticksOut(page);
     await noOverflow(page);
-    await head.getByRole('button', { name: 'Filters', exact: true }).click();
+    await more.click();
     await expect(page.locator('#res-filters')).toBeVisible();
+    await nothingSticksOut(page);
+    await page
+      .locator('#res-filters')
+      .getByRole('button', { name: /gast of tafel/i })
+      .click();
+    await expect(page.getByRole('searchbox')).toBeInViewport();
     await nothingSticksOut(page);
     if (width <= 560) {
       const line = await page.locator('.cms-module[aria-current]').evaluate((el) => {

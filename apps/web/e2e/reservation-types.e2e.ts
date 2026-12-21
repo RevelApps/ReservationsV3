@@ -157,8 +157,8 @@ test('a guest chooses a type; the team sees, counts, filters and changes it', as
   await expect(row).toContainText('High Wine');
   await expect(row).toHaveClass(/typed/);
   // FEAT-014 item 2: the counts per type are in the Filters menu.
-  await page.getByRole('button', { name: 'Filters', exact: true }).click();
-  const bar = page.getByRole('group', { name: 'Filters' });
+  await page.getByRole('button', { name: 'Meer opties', exact: true }).click();
+  const bar = page.getByRole('group', { name: 'Meer opties' });
   await expect(bar.getByRole('button', { name: /High Wine 1/ })).toBeVisible();
   await shot(page, '04-list-types.desktop.nl');
   await bar.getByRole('button', { name: /Lunch 0/ }).click();

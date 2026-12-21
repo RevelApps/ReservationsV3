@@ -195,7 +195,7 @@ describe('prediction indicators in the day view and the editor (advisory; DR-89)
     setup({ permissions: [...ALL_PERMISSIONS, 'prediction.read'] });
     renderApp(page());
     // FEAT-024 P2: the forecast sits in the Filters popover, so the toolbar keeps the prototype's look.
-    fireEvent.click(await screen.findByRole('button', { name: 'Filters' }));
+    fireEvent.click(await screen.findByRole('button', { name: /^Meer opties/ }));
     expect(await screen.findByTestId('day-forecast')).toHaveTextContent('Verwacht: ~0,6 no-shows · ~1,2 annuleringen');
   });
 
@@ -209,7 +209,7 @@ describe('prediction indicators in the day view and the editor (advisory; DR-89)
     });
     const api = calls;
     renderApp(page());
-    fireEvent.click(await screen.findByRole('button', { name: 'Filters' }));
+    fireEvent.click(await screen.findByRole('button', { name: /^Meer opties/ }));
     await waitFor(() => expect(api.count(`GET ${BASE}/predictions`)).toBeGreaterThan(0));
     await screen.findAllByText('Gast 1');
     expect(screen.queryByTestId('day-forecast')).not.toBeInTheDocument();

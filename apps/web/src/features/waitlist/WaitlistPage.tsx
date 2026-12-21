@@ -15,6 +15,7 @@ import { SlideOver } from '../../ui/SlideOver';
 import { DockedLayout } from '../../ui/Docked';
 import { ErrorState, LoadingState } from '../../ui/States';
 import { useToast } from '../../ui/Toast';
+import { sampleDates, useStableWidth } from '../../ui/useStableWidth';
 import { describeProblem } from '../reservations/labels';
 import { seatIndex } from '../reservations/model';
 import { useFloor, useRefreshReservations, useScope, useSubmitKey } from '../reservations/queries';
@@ -59,6 +60,7 @@ export function WaitlistPage() {
       return next;
     });
   const label = formatBusinessDate(date, locale);
+  const dateBox = useStableWidth({ time: sampleDates(today).map((d) => formatBusinessDate(d, locale)) });
 
   return (
     <div className="resscreen">
@@ -76,7 +78,7 @@ export function WaitlistPage() {
           >
             <Icon name="left" />
           </button>
-          <span className="datebox" aria-live="polite">
+          <span className="datebox" aria-live="polite" ref={dateBox}>
             <time dateTime={date}>{label}</time>
           </span>
           <button

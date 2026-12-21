@@ -1,4 +1,12 @@
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ComponentProps,
+  type CSSProperties,
+  type ReactNode,
+} from 'react';
 import { useTranslation } from 'react-i18next';
 import { Icon } from '../../ui/Icon';
 
@@ -8,6 +16,9 @@ interface Props {
   /** The number of active filters, shown on the button (FEAT-014 AC-2). */
   active: number;
   onClear: () => void;
+  /** The button's icon and name; by default the Filters button. */
+  icon?: ComponentProps<typeof Icon>['name'];
+  label?: string;
   children: ReactNode;
 }
 
@@ -17,7 +28,7 @@ interface Props {
  * focus to the button; a click outside closes it; the rest of the screen stays
  * usable while it is open.
  */
-export function FiltersMenu({ open, onOpenChange, active, onClear, children }: Props) {
+export function FiltersMenu({ open, onOpenChange, active, onClear, icon = 'sliders', label, children }: Props) {
   const { t } = useTranslation();
   const wrap = useRef<HTMLSpanElement>(null);
   const button = useRef<HTMLButtonElement>(null);
@@ -64,7 +75,9 @@ export function FiltersMenu({ open, onOpenChange, active, onClear, children }: P
     };
   }, [open]);
 
-  const name = active ? t('res.filter.labelActive', { count: active }) : t('res.filter.label');
+  const base = label ?? t('res.filter.label');
+  const filters = active ? t('res.filter.labelActive', { count: active }) : t('res.filter.label');
+  const name = label ? (active ? `${label}, ${filters}` : label) : filters;
   return (
     <span className="filterwrap" ref={wrap}>
       <button
@@ -77,7 +90,7 @@ export function FiltersMenu({ open, onOpenChange, active, onClear, children }: P
         aria-controls="res-filters"
         onClick={() => onOpenChange(!open)}
       >
-        <Icon name="sliders" />
+        <Icon name={icon} />
       </button>
       {active ? (
         <i className="filtercount" aria-hidden="true">
@@ -85,7 +98,7 @@ export function FiltersMenu({ open, onOpenChange, active, onClear, children }: P
         </i>
       ) : null}
       {open ? (
-        <div className="filtermenu" id="res-filters" role="group" aria-label={t('res.filter.label')} style={place}>
+        <div className="filtermenu" id="res-filters" role="group" aria-label={base} style={place}>
           {children}
           {active ? (
             <div className="filtermenu-foot">

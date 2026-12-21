@@ -16,6 +16,7 @@ import { DockedLayout } from '../../ui/Docked';
 import { Icon } from '../../ui/Icon';
 import { SlideOver } from '../../ui/SlideOver';
 import { ErrorState, LoadingState } from '../../ui/States';
+import { sampleDates, useStableWidth } from '../../ui/useStableWidth';
 import { isLive, seatIndex } from '../reservations/model';
 import { useFloor, useOperationalDay, useReservations } from '../reservations/queries';
 import { guestLabel } from '../reservations/labels';
@@ -46,6 +47,11 @@ export function FloorPage() {
   const date = isBusinessDate(requested) ? requested : today;
   const isToday = date === today;
   const [walkIn, setWalkIn] = useState(false);
+  const samples = sampleDates(today);
+  const dateBox = useStableWidth({
+    '.date-full': samples.map((d) => formatBusinessDate(d, locale)),
+    '.date-short': samples.map((d) => formatBusinessDateShort(d, locale, today)),
+  });
 
   const go = (patch: Record<string, string | null>) =>
     setParams((current) => {
@@ -114,7 +120,7 @@ export function FloorPage() {
             >
               <Icon name="left" />
             </button>
-            <span className="datebox" aria-live="polite">
+            <span className="datebox" aria-live="polite" ref={dateBox}>
               <time dateTime={date}>
                 <span className="date-full">{formatBusinessDate(date, locale)}</span>
                 <span className="date-short" aria-hidden="true">
@@ -152,12 +158,12 @@ export function FloorPage() {
         <div className="ph-right">
           {canWalkIn ? (
             <button type="button" className="btn-secondary walkinbtn" onClick={() => setWalkIn(true)}>
-              {t('walkin.button')}
+              <Icon name="plus" /> {t('walkin.button')}
             </button>
           ) : null}
           {can('reservation.create') ? (
-            <button type="button" className="btn-primary" onClick={() => go({ r: 'new', table: null })}>
-              <span className="btn-label">{t('res.new')}</span> <Icon name="plus" />
+            <button type="button" className="btn-primary newresbtn" onClick={() => go({ r: 'new', table: null })}>
+              <Icon name="plus" /> <span className="btn-label">{t('res.new')}</span>
             </button>
           ) : null}
         </div>

@@ -2,10 +2,10 @@ import { expect, type Locator, type Page, test } from '@playwright/test';
 import { chooseLanguage, inLanguage, signIn } from './support/actions';
 import { type Person, readEnvironment } from './support/environment';
 
-/** FEAT-024 P2: Whole day / Per service sit in the Filters popover, as in the prototype. */
-async function chooseView(page: Page, filters: string, view: string) {
-  await page.getByRole('button', { name: filters, exact: true }).click();
-  await page.getByRole('group', { name: filters }).getByRole('button', { name: view, exact: true }).click();
+/** OS-002 § 8.2: Whole day / Per service sit in Meer opties (FEAT-024 P2: once the Filters popover). */
+async function chooseView(page: Page, menu: string, view: string) {
+  await page.getByRole('button', { name: new RegExp(`^${menu}`) }).click();
+  await page.getByRole('group', { name: menu }).getByRole('button', { name: view, exact: true }).click();
   await page.keyboard.press('Escape');
 }
 
@@ -211,7 +211,7 @@ test.describe('the reservation workflow (Dutch)', () => {
     await expect(row(page, 'E2E Nacht').getByRole('cell').first()).toHaveText('00:30+1');
 
     await closePanel(page);
-    await chooseView(page, 'Filters', 'Per dienst');
+    await chooseView(page, 'Meer opties', 'Per dienst');
     await page.getByRole('button', { name: /^Laat · 22:00–01:00 \+1/ }).click();
     await expect(row(page, 'E2E Nacht')).toContainText('00:30+1');
     await expect(row(page, 'E2E Nacht')).toContainText('Afscheid');
@@ -347,7 +347,7 @@ test('Floor Staff see the day and service views with visit actions only; the API
   await expect(editor(page).getByRole('button', { name: 'Gezeten' })).toBeVisible();
 
   await closePanel(page);
-  await chooseView(page, 'Filters', 'Per dienst');
+  await chooseView(page, 'Meer opties', 'Per dienst');
   await page.getByRole('button', { name: /^Diner · 17:00–21:45/ }).click();
   await expect(row(page, 'E2E Vloer')).toHaveCount(1);
 
@@ -443,12 +443,12 @@ test('every screen of the block in English (acceptance 9)', async ({ page }) => 
   await expect(row(page, 'E2E English')).toContainText('Anniversary');
   await expect(row(page, 'E2E English')).toContainText('Confirmed');
   await closePanel(page);
-  await chooseView(page, 'Filters', 'Per service');
+  await chooseView(page, 'More options', 'Per service');
   await expect(page.getByRole('button', { name: /^Laat · 22:00–01:00 \+1/ })).toBeVisible();
   // The time matrix shows one day: in the service view its button is disabled.
   const views = page.getByRole('group', { name: 'List or time matrix' });
   await expect(views.getByRole('button', { name: 'Time matrix' })).toBeDisabled();
-  await chooseView(page, 'Filters', 'All day');
+  await chooseView(page, 'More options', 'All day');
   await views.getByRole('button', { name: 'Time matrix' }).click();
   await expect(page.getByRole('button', { name: /^E2E English, 21:00/ })).toBeVisible();
   await page.goto(`/l/${UTRECHT}/waitlist`);
@@ -574,13 +574,18 @@ test('at 1024 px with the forecast and "zonder tafel" pills the header wraps ins
   if ((await row(page, name).count()) === 0) await create(page, { name, time: '19:00', request: true });
   else await row(page, name).getByRole('button', { name, exact: true }).click();
   await page.setViewportSize({ width: 1024, height: 768 });
-  // FEAT-024 P2: "N without table" sits in the toolbar, the forecast in the Filters popover (prototype layout).
-  await expect(page.locator('.planhead .pill.cau')).toBeVisible();
-  // Nothing of the reservations screen sticks out sideways, and the pill and the forecast stay readable.
+  // OS-002 § 8.2: one compact row; "N without table" and the forecast are in Meer opties.
   expect(await page.locator('.resscreen').evaluate((e) => e.scrollWidth <= e.clientWidth + 1)).toBe(true);
-  await expect(page.locator('.planhead .pill.cau')).toBeInViewport({ ratio: 1 });
   await closePanel(page);
-  await page.getByRole('button', { name: 'Filters' }).click();
+  await page.getByRole('button', { name: /^Meer opties/ }).click();
+  await expect(
+    page
+      .getByRole('group', { name: 'Meer opties' })
+      .getByRole('button', { name: /zonder tafel/ })
+      .first(),
+  ).toBeInViewport({ ratio: 1 });
+  // The forecast is the last row of a long menu: it scrolls into view inside the menu and is then whole.
+  await page.getByTestId('day-forecast').scrollIntoViewIfNeeded();
   await expect(page.getByTestId('day-forecast')).toBeInViewport({ ratio: 1 });
 });
 
@@ -589,8 +594,9 @@ test('Week and Month show the figures per day from the server; a day opens the d
   await signedIn(page, env.people.manager);
   await page.goto(day(UTRECHT, DATE));
   await expect(page.locator('#day-title')).toBeVisible();
-  const period = page.getByRole('group', { name: 'Periode' });
-  await period.getByRole('button', { name: 'Week' }).click();
+  // OS-002 § 8.2: Dag/Week/Maand is a select list.
+  const period = page.getByRole('combobox', { name: 'Periode' });
+  await period.selectOption('week');
   const week = page.getByTestId('period-week');
   await expect(week.locator('.pw-dag')).toHaveCount(7);
   // The flow date has bookings from the other tests: its card counts them.
@@ -599,15 +605,15 @@ test('Week and Month show the figures per day from the server; a day opens the d
     .filter({ hasText: /[1-9]\d* gast/ })
     .first();
   await expect(card).toBeVisible();
-  // The day-only controls leave the toolbar.
+  // The search is a day action in Meer opties, not in the toolbar.
   await expect(page.getByRole('button', { name: 'Zoek een gast of tafel' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Volgende week' }).click();
   await page.getByRole('button', { name: 'Vorige week' }).click();
-  await period.getByRole('button', { name: 'Maand' }).click();
+  await period.selectOption('month');
   const month = page.getByTestId('period-month');
   await expect(month.locator('.pw-cel').first()).toBeVisible();
   expect((await month.locator('.pw-cel').count()) % 7).toBe(0);
   await month.locator('.pw-cel:not(.buiten)').first().click();
-  await expect(period.getByRole('button', { name: 'Dag' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(period).toHaveValue('day');
   await expect(page.getByTestId('period-month')).toHaveCount(0);
 });

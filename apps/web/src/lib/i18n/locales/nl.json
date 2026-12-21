@@ -825,6 +825,13 @@
       "plannedSms": "Herinnering: 24 uur vooraf per e-mail en sms.",
       "off": "Geen herinnering: herinneringen staan uit voor deze locatie.",
       "none": "{count, plural, one {Geen herinnering: # dag vooruit geboekt, de drempel is {min}.} other {Geen herinnering: # dagen vooruit geboekt, de drempel is {min}.}}"
+    },
+    "toolbar": {
+      "more": "Meer opties",
+      "actions": "Acties",
+      "allZones": "Alle ruimtes",
+      "dayOnly": "Alleen in de dagweergave",
+      "walkinTodayOnly": "Een walk-in kan alleen vandaag"
     }
   },
   "wait": {

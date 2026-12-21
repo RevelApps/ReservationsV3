@@ -99,7 +99,8 @@ test.describe('invoice details and the paperclip', () => {
 
     await page.goto(list());
     const table = page.getByRole('table', { name: 'Reserveringen' });
-    // FEAT-024 P2: the search opens from its icon.
+    // OS-002 § 8.2: the search is an action in Meer opties.
+    await page.getByRole('button', { name: /^Meer opties/ }).click();
     await page.getByRole('button', { name: 'Zoek een gast of tafel' }).click();
     await page.getByRole('searchbox', { name: 'Zoek een gast of tafel' }).fill('haton');
     await expect(table.getByRole('row')).toHaveCount(2);
@@ -109,7 +110,7 @@ test.describe('invoice details and the paperclip', () => {
     await book(page, { name: 'Zonder Factuur' }, '18:00');
     await page.reload();
     await expect(table).toContainText('Zonder Factuur');
-    await page.getByRole('button', { name: /^Filters/ }).click();
+    await page.getByRole('button', { name: /^Meer opties/ }).click();
     await page.getByRole('button', { name: 'Met factuurgegevens' }).click();
     await expect(table).not.toContainText('Zonder Factuur');
     await expect(table).toContainText('Factuur Femke');

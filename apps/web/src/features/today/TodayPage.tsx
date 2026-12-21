@@ -9,6 +9,7 @@ import { addDays, businessDate, formatBusinessDate, formatBusinessDateShort, isB
 import { useCan } from '../../lib/session/permissions';
 import { Icon, type IconName } from '../../ui/Icon';
 import { ErrorState, LoadingState } from '../../ui/States';
+import { sampleDates, useStableWidth } from '../../ui/useStableWidth';
 import { number, percent } from '../reports/format';
 import { useFloor, useScope } from '../reservations/queries';
 import { useReservationTypes, useReviews } from '../settings/queries';
@@ -78,12 +79,19 @@ export function TodayPage() {
           return h * 60 + m;
         })()
       : null;
-  const longDate = new Intl.DateTimeFormat(locale, {
+  const longFormat = new Intl.DateTimeFormat(locale, {
     weekday: 'long',
     day: 'numeric',
     month: 'long',
     timeZone: 'UTC',
-  }).format(new Date(`${date}T12:00:00Z`));
+  });
+  const longOf = (d: string) => longFormat.format(new Date(`${d}T12:00:00Z`));
+  const longDate = longOf(date);
+  const samples = sampleDates(today);
+  const dateBox = useStableWidth<HTMLLabelElement>({
+    '.date-full': samples.map(longOf),
+    '.date-short': samples.map((d) => formatBusinessDateShort(d, locale, today)),
+  });
   const hour = Number(
     new Intl.DateTimeFormat('en-GB', { timeZone: location.timezone, hour: '2-digit', hourCycle: 'h23' }).format(
       new Date(),
@@ -110,7 +118,7 @@ export function TodayPage() {
             <Icon name="left" />
           </button>
           {/* FEAT-024 P7: the date (without the year, as the prototype) opens the browser's date picker. */}
-          <label className="datebox datepick">
+          <label className="datebox datepick" ref={dateBox}>
             <Icon name="calendar" />
             <time dateTime={date} aria-live="polite">
               <span className="date-full">{longDate}</span>
