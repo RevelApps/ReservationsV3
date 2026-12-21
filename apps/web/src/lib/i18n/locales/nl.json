@@ -5744,7 +5744,17 @@
       "combinationDo": "Advies: zet het maximum op {seats}.",
       "largeTitle": "{tables}: online te boeken voor kleine groepen",
       "largeBody": "Een stel kan online een tafel van 20 plaatsen of meer krijgen als de rest vol is.",
-      "largeDo": "Advies: zet online boeken daar uit, of het minimum hoger."
+      "largeDo": "Advies: zet online boeken daar uit, of het minimum hoger.",
+      "apply": "Advies toepassen",
+      "confirmTitle": "{count, plural, one {Deze wijziging wordt doorgevoerd:} other {Deze # wijzigingen worden doorgevoerd:}}",
+      "confirm": "Bevestigen",
+      "cancel": "Annuleren",
+      "applied": "Doorgevoerd. Het advies wordt opnieuw berekend.",
+      "stale": "Niet doorgevoerd: de tafels zijn intussen gewijzigd. Laad de pagina opnieuw.",
+      "failed": "Niet gelukt. Probeer het opnieuw of pas het aan bij Tafels & zones.",
+      "changeMin": "{label}: minimum {from} → {to}",
+      "changeSeats": "{label}: maximum {from} → {to}",
+      "changeOnline": "{label}: niet meer online te boeken"
     }
   },
   "predict": {

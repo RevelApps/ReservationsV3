@@ -27,6 +27,23 @@ export const AdviceDay = z.object({
 });
 export type AdviceDay = z.infer<typeof AdviceDay>;
 
+/**
+ * One change that carries the advice out (FEAT-037 part 2, one click): a
+ * field of a table or combination from its current value to the advised one.
+ * The screen applies it through the ordinary floor routes, with their own
+ * permission (settings.modify) and version check, and only after staff
+ * confirmed the list; a value that changed in the meantime stops it.
+ */
+export const AdviceChange = z.object({
+  target: z.enum(['table', 'combination']),
+  id: z.uuid(),
+  label: z.string(),
+  field: z.enum(['minParty', 'seats', 'onlineBookable']),
+  from: z.union([z.int(), z.boolean()]),
+  to: z.union([z.int(), z.boolean()]),
+});
+export type AdviceChange = z.infer<typeof AdviceChange>;
+
 export const AdviceItem = z.object({
   kind: AdviceKind,
   /** minimum-blocks: the party size. */
@@ -40,6 +57,8 @@ export const AdviceItem = z.object({
   seats: z.int().nullable(),
   /** minimum-blocks: online searches for this party size in the 28 days before today, and those with no time that day. */
   demand: z.object({ requests: z.int(), rejected: z.int() }).nullable(),
+  /** The changes that carry the advice out; empty when there is nothing to apply by one click. */
+  changes: z.array(AdviceChange),
 });
 export type AdviceItem = z.infer<typeof AdviceItem>;
 

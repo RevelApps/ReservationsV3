@@ -113,6 +113,8 @@ describe('minimumAdvice', () => {
     });
     const items = minimumAdvice(input(w), [D], [2], new Map());
     expect(items[0]!.subjects).toEqual(['T4']);
+    // FEAT-037 part 2: the one-click change lowers that table's minimum to the party, nothing else.
+    expect(items[0]!.changes).toEqual([{ target: 'table', id: 't4', label: 'T4', field: 'minParty', from: 3, to: 2 }]);
   });
 
   it('gives no advice while a pair still finds a table', () => {
@@ -136,6 +138,9 @@ describe('settingsAdvice', () => {
     expect(items).toEqual([
       expect.objectContaining({ kind: 'combination-seats', subjects: ['K'], maxParty: 12, seats: 6 }),
     ]);
+    expect(items[0]!.changes).toEqual([
+      { target: 'combination', id: 'k', label: 'K', field: 'seats', from: 12, to: 6 },
+    ]);
   });
 
   it('accepts a combination within its seats', () => {
@@ -147,5 +152,8 @@ describe('settingsAdvice', () => {
       world({ tables: [table('zaal', 100), table('feest', 100, { onlineBookable: false })] }),
     );
     expect(items).toEqual([expect.objectContaining({ kind: 'large-table-online', subjects: ['ZAAL'] })]);
+    expect(items[0]!.changes).toEqual([
+      { target: 'table', id: 'zaal', label: 'ZAAL', field: 'onlineBookable', from: true, to: false },
+    ]);
   });
 });

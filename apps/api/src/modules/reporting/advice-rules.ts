@@ -1,4 +1,4 @@
-import type { AdviceDay, AdviceItem } from '@guestit/contracts';
+import type { AdviceChange, AdviceDay, AdviceItem } from '@guestit/contracts';
 import type { EngineCombination, EngineTable, World } from '../constraints/constraint-engine';
 import { type AvailabilityInput, daySlots, partyRoute, worldAround } from '../availability/availability-rules';
 
@@ -39,13 +39,27 @@ export function settingsAdvice(world: World): AdviceItem[] {
   for (const combination of world.combinations.filter((c) => !c.archived)) {
     const seats = combination.tableIds.reduce((sum, id) => sum + (seatsOf.get(id) ?? 0), 0);
     if (seats > 0 && combination.seats > seats) {
-      items.push(item('combination-seats', { subjects: [combination.name], maxParty: combination.seats, seats }));
+      items.push(
+        item('combination-seats', {
+          subjects: [combination.name],
+          maxParty: combination.seats,
+          seats,
+          changes: [change('combination', combination.id, combination.name, 'seats', combination.seats, seats)],
+        }),
+      );
     }
   }
   const large = live(world)
     .tables.filter((t) => t.seats >= LARGE_TABLE_SEATS && t.minParty <= SMALL_PARTY)
     .sort(bySort);
-  if (large.length > 0) items.push(item('large-table-online', { subjects: large.map((t) => t.label) }));
+  if (large.length > 0) {
+    items.push(
+      item('large-table-online', {
+        subjects: large.map((t) => t.label),
+        changes: large.map((t) => change('table', t.id, t.label, 'onlineBookable', true, false)),
+      }),
+    );
+  }
   return items;
 }
 
@@ -65,18 +79,31 @@ export function minimumAdvice(
     const party = { ...input, partySize };
     if (party.channel !== 'online' || partyRoute(party) !== 'book') continue;
     const days: AdviceDay[] = [];
+    const blockers = new Map<string, Blocker>();
     for (const date of dates) {
-      const day = minimumDay(party, date);
-      if (day) days.push(day);
+      const found = minimumDay(party, date);
+      if (!found) continue;
+      days.push(found.day);
+      for (const blocker of found.blockers) blockers.set(blocker.id, blocker);
     }
     if (days.length === 0) continue;
     const subjects = [...new Set(days.flatMap((d) => d.tables))];
-    items.push(item('minimum-blocks', { partySize, days, subjects, demand: demand.get(partySize) ?? null }));
+    const changes = [...blockers.values()].map((b) =>
+      change(b.target, b.id, b.label, 'minParty', b.minParty, partySize),
+    );
+    items.push(item('minimum-blocks', { partySize, days, subjects, demand: demand.get(partySize) ?? null, changes }));
   }
   return items;
 }
 
-function minimumDay(input: AvailabilityInput, date: string): AdviceDay | null {
+interface Blocker {
+  target: 'table' | 'combination';
+  id: string;
+  label: string;
+  minParty: number;
+}
+
+function minimumDay(input: AvailabilityInput, date: string): { day: AdviceDay; blockers: Blocker[] } | null {
   const world = worldAround(input.world, date, input.timeZone);
   const real = daySlots({ ...input, world }, date);
   const lower = <T extends EngineTable | EngineCombination>(seat: T): T =>
@@ -100,23 +127,47 @@ function minimumDay(input: AvailabilityInput, date: string): AdviceDay | null {
   // Only the closest fit is advice: lowering the minimum of a table for twelve does not help a pair.
   const free = tables.filter((t) => !busy.has(t.id) && t.seats >= input.partySize && t.minParty > input.partySize);
   const closest = Math.min(...free.map((t) => t.seats));
-  const blocking =
+  const blockers: Blocker[] =
     free.length > 0
       ? free
           .filter((t) => t.seats === closest)
           .sort(bySort)
-          .map((t) => t.label)
+          .map((t) => ({ target: 'table', id: t.id, label: t.label, minParty: t.minParty }))
       : combinations
           .filter(
             (c) =>
               c.seats >= input.partySize && c.minParty > input.partySize && c.tableIds.every((id) => !busy.has(id)),
           )
-          .map((c) => c.name);
-  return { date, times: missing.map((slot) => slot.time), tables: blocking };
+          .map((c) => ({ target: 'combination', id: c.id, label: c.name, minParty: c.minParty }));
+  return {
+    day: { date, times: missing.map((slot) => slot.time), tables: blockers.map((b) => b.label) },
+    blockers,
+  };
 }
 
 const bySort = (a: EngineTable, b: EngineTable) => a.label.localeCompare(b.label, 'nl', { numeric: true });
 
+function change(
+  target: AdviceChange['target'],
+  id: string,
+  label: string,
+  field: AdviceChange['field'],
+  from: number | boolean,
+  to: number | boolean,
+): AdviceChange {
+  return { target, id, label, field, from, to };
+}
+
 function item(kind: AdviceItem['kind'], extra: Partial<AdviceItem>): AdviceItem {
-  return { kind, partySize: null, days: [], subjects: [], maxParty: null, seats: null, demand: null, ...extra };
+  return {
+    kind,
+    partySize: null,
+    days: [],
+    subjects: [],
+    maxParty: null,
+    seats: null,
+    demand: null,
+    changes: [],
+    ...extra,
+  };
 }

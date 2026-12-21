@@ -1,9 +1,12 @@
-import type { AdviceItem, Locale } from '@guestit/contracts';
-import { useQuery } from '@tanstack/react-query';
+import type { AdviceChange, AdviceItem, Locale } from '@guestit/contracts';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api } from '../../lib/api/endpoints';
-import { addDays, formatBusinessDate } from '../../lib/i18n';
 import type { Scope } from '../../lib/api/endpoints';
+import { addDays, formatBusinessDate } from '../../lib/i18n';
+import { useCan } from '../../lib/session/permissions';
+import { applyAdvice } from './adviceApply';
 
 /** The watcher looks this many days ahead, today included. */
 export const ADVICE_DAYS = 31;
@@ -12,11 +15,13 @@ const NAMED_DATES = 4;
 
 /**
  * The watcher (FEAT-037; register DR-197): advice on the tables and their
- * rules, computed by the booking engine for the coming weeks. Read only:
- * nothing changes until staff change it themselves.
+ * rules, computed by the booking engine for the coming weeks. Nothing changes
+ * by itself: staff who may change the floor can carry a piece of advice out
+ * with one click, after they saw and confirmed every change.
  */
 export function AdviceCard({ scope, today, locale }: { scope: Scope; today: string; locale: Locale }) {
   const { t } = useTranslation();
+  const can = useCan();
   const to = addDays(today, ADVICE_DAYS - 1);
   const advice = useQuery({
     queryKey: ['reports', scope.locationId, 'advice', today, to],
@@ -24,6 +29,7 @@ export function AdviceCard({ scope, today, locale }: { scope: Scope; today: stri
   });
   if (!advice.data) return null;
   const { items, datesChecked } = advice.data;
+  const mayApply = can('settings.modify');
   return (
     <section className="card reportcard advicecard" aria-labelledby="rep-advice">
       <h2 id="rep-advice">{t('reports.advice.title')}</h2>
@@ -35,12 +41,78 @@ export function AdviceCard({ scope, today, locale }: { scope: Scope; today: stri
           {items.map((item) => (
             <li key={`${item.kind}-${item.partySize ?? item.subjects.join(',')}`} className="adviceitem">
               <AdviceText item={item} locale={locale} />
+              {mayApply && item.changes.length > 0 ? <AdviceApply scope={scope} changes={item.changes} /> : null}
             </li>
           ))}
         </ul>
       )}
     </section>
   );
+}
+
+type Step = 'idle' | 'confirm' | 'busy' | 'applied' | 'stale' | 'failed';
+
+/** One click to see the changes, one to confirm them. Nothing is written before the second. */
+function AdviceApply({ scope, changes }: { scope: Scope; changes: AdviceChange[] }) {
+  const { t } = useTranslation();
+  const client = useQueryClient();
+  const [step, setStep] = useState<Step>('idle');
+  const run = async () => {
+    setStep('busy');
+    try {
+      const outcome = await applyAdvice(scope, changes);
+      setStep(outcome);
+      void client.invalidateQueries({ queryKey: ['reports', scope.locationId, 'advice'] });
+    } catch {
+      setStep('failed');
+    }
+  };
+  if (step === 'applied')
+    return (
+      <p className="advicenote" role="status">
+        {t('reports.advice.applied')}
+      </p>
+    );
+  if (step === 'stale' || step === 'failed') {
+    return (
+      <p className="advicenote" role="alert">
+        {t(step === 'stale' ? 'reports.advice.stale' : 'reports.advice.failed')}
+      </p>
+    );
+  }
+  if (step === 'idle') {
+    return (
+      <div className="adviceactions">
+        <button type="button" className="btn-secondary" onClick={() => setStep('confirm')}>
+          {t('reports.advice.apply')}
+        </button>
+      </div>
+    );
+  }
+  return (
+    <div className="adviceconfirm">
+      <p>{t('reports.advice.confirmTitle', { count: changes.length })}</p>
+      <ul>
+        {changes.map((change) => (
+          <li key={`${change.target}-${change.id}-${change.field}`}>{changeText(change, t)}</li>
+        ))}
+      </ul>
+      <div className="adviceactions">
+        <button type="button" className="btn-primary" disabled={step === 'busy'} onClick={() => void run()}>
+          {t('reports.advice.confirm')}
+        </button>
+        <button type="button" className="btn-secondary" disabled={step === 'busy'} onClick={() => setStep('idle')}>
+          {t('reports.advice.cancel')}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function changeText(change: AdviceChange, t: (key: string, values?: Record<string, unknown>) => string): string {
+  if (change.field === 'onlineBookable') return t('reports.advice.changeOnline', { label: change.label });
+  const key = change.field === 'seats' ? 'reports.advice.changeSeats' : 'reports.advice.changeMin';
+  return t(key, { label: change.label, from: change.from, to: change.to });
 }
 
 function AdviceText({ item, locale }: { item: AdviceItem; locale: Locale }) {

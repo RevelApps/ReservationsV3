@@ -5744,7 +5744,17 @@
       "combinationDo": "Empfehlung: Maximum auf {seats} setzen.",
       "largeTitle": "{tables}: online für kleine Gruppen buchbar",
       "largeBody": "Ein Paar kann online einen Tisch mit 20 Plätzen oder mehr bekommen, wenn der Rest voll ist.",
-      "largeDo": "Empfehlung: Onlinebuchung dort ausschalten oder das Minimum erhöhen."
+      "largeDo": "Empfehlung: Onlinebuchung dort ausschalten oder das Minimum erhöhen.",
+      "apply": "Empfehlung übernehmen",
+      "confirmTitle": "{count, plural, one {Diese Änderung wird vorgenommen:} other {Diese # Änderungen werden vorgenommen:}}",
+      "confirm": "Bestätigen",
+      "cancel": "Abbrechen",
+      "applied": "Übernommen. Die Empfehlung wird neu berechnet.",
+      "stale": "Nicht übernommen: Die Tische wurden inzwischen geändert. Laden Sie die Seite neu.",
+      "failed": "Das hat nicht geklappt. Versuchen Sie es erneut oder ändern Sie es unter Tische & Zonen.",
+      "changeMin": "{label}: Minimum {from} → {to}",
+      "changeSeats": "{label}: Maximum {from} → {to}",
+      "changeOnline": "{label}: nicht mehr online buchbar"
     }
   },
   "predict": {

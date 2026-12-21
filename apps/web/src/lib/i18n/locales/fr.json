@@ -5744,7 +5744,17 @@
       "combinationDo": "Conseil : mettez le maximum à {seats}.",
       "largeTitle": "{tables} : réservable en ligne par de petits groupes",
       "largeBody": "Un couple peut obtenir en ligne une table de 20 places ou plus une fois le reste complet.",
-      "largeDo": "Conseil : désactivez la réservation en ligne ici, ou augmentez le minimum."
+      "largeDo": "Conseil : désactivez la réservation en ligne ici, ou augmentez le minimum.",
+      "apply": "Appliquer le conseil",
+      "confirmTitle": "{count, plural, one {Cette modification sera appliquée :} other {Ces # modifications seront appliquées :}}",
+      "confirm": "Confirmer",
+      "cancel": "Annuler",
+      "applied": "Appliqué. Le conseil est recalculé.",
+      "stale": "Non appliqué : les tables ont changé entre-temps. Rechargez la page.",
+      "failed": "Cela n’a pas fonctionné. Réessayez ou modifiez-le dans Tables et zones.",
+      "changeMin": "{label} : minimum {from} → {to}",
+      "changeSeats": "{label} : maximum {from} → {to}",
+      "changeOnline": "{label} : plus réservable en ligne"
     }
   },
   "predict": {

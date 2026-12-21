@@ -5744,7 +5744,17 @@
       "combinationDo": "Advice: set the maximum to {seats}.",
       "largeTitle": "{tables}: bookable online by small parties",
       "largeBody": "A couple can get a table of 20 places or more online once the rest is full.",
-      "largeDo": "Advice: turn online booking off there, or raise the minimum."
+      "largeDo": "Advice: turn online booking off there, or raise the minimum.",
+      "apply": "Apply advice",
+      "confirmTitle": "{count, plural, one {This change will be made:} other {These # changes will be made:}}",
+      "confirm": "Confirm",
+      "cancel": "Cancel",
+      "applied": "Done. The advice is being recalculated.",
+      "stale": "Not applied: the tables changed in the meantime. Reload the page.",
+      "failed": "That did not work. Try again or change it under Tables & zones.",
+      "changeMin": "{label}: minimum {from} → {to}",
+      "changeSeats": "{label}: maximum {from} → {to}",
+      "changeOnline": "{label}: no longer bookable online"
     }
   },
   "predict": {
