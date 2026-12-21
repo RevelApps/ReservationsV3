@@ -1608,64 +1608,87 @@ describe('reservation types (block B29; FEAT-003 C4, C8, C13; register DR-78 c)'
     expect(api.calls.filter((c) => c.key === PUT).at(-1)!.body).toMatchObject({ colour: '#7D7B57', version: 1 });
   });
 
-  // Codex (autosave, round 3): someone else changed the new type meanwhile. The stale save is refused, the editor
-  // reads the type again and takes over the server's version; the draft stays, marked as not saved, with a lasting
-  // message, and is never sent on its own. The next change saves with the new version.
-  it('a stale save after the create takes over the server version and says the change is not saved', async () => {
+  // Codex (autosave, last round): someone else changed the new type meanwhile. The stale save is refused, the
+  // editor reads the type again and replaces the whole draft with the server copy, so nothing old is left to send.
+  const staleAfterCreate = (refuseNext: boolean) => {
     const NEW = '0192f0a0-0000-7000-8000-00000000c023';
-    const POST = `POST ${BASE}/reservation-types`;
-    const PUT = `PUT ${BASE}/reservation-types/${NEW}`;
-    const LIST = `GET ${BASE}/reservation-types`;
-    let release: (() => void) | null = null;
-    let stored: (typeof types)[number] | null = null;
+    const paths = {
+      POST: `POST ${BASE}/reservation-types`,
+      PUT: `PUT ${BASE}/reservation-types/${NEW}`,
+      LIST: `GET ${BASE}/reservation-types`,
+    };
+    const state: { release: (() => void) | null; stored: (typeof types)[number] | null } = {
+      release: null,
+      stored: null,
+    };
     const api = typesApi({
-      [LIST]: () => ok({ items: stored ? [...types, stored] : types }),
-      [POST]: (body) =>
-        new Promise(
-          (done) =>
-            (release = () => {
-              stored = { ...types[1]!, ...(body as object), id: NEW, usage: 0, version: 1 } as (typeof types)[number];
-              // Someone else saves the new type before our follow-up save arrives.
-              const answer = ok(stored);
-              stored = { ...stored, name: 'High Wine', colour: '#4D8A8C', version: 2 };
-              done(answer);
-            }),
-        ),
+      [paths.LIST]: () => ok({ items: state.stored ? [...types, state.stored] : types }),
+      [paths.POST]: (body) =>
+        new Promise((done) => {
+          state.release = () => {
+            const created = { ...types[1]!, ...(body as object), id: NEW, usage: 0, version: 1 };
+            // Someone else saves the new type before our follow-up save arrives.
+            state.stored = { ...created, name: 'Afternoon Tea', colour: '#4D8A8C', version: 2 };
+            done(ok(created));
+          };
+        }),
       // The server checks the version.
-      [PUT]: (body) => {
+      [paths.PUT]: (body) => {
         const { version, ...rest } = body as { version: number };
-        if (version !== stored!.version) return error(409, 'STALE_VERSION');
-        stored = { ...stored!, ...rest, version: version + 1 } as (typeof types)[number];
-        return ok(stored);
+        if (version !== state.stored!.version) return error(409, 'STALE_VERSION');
+        if (refuseNext) return error(422, 'VALIDATION_FAILED', [{ field: 'name', code: 'too_long' }]);
+        state.stored = { ...state.stored!, ...rest, version: version + 1 } as (typeof types)[number];
+        return ok(state.stored);
       },
     });
+    return { api, paths, state };
+  };
+  const STALE_TEXT =
+    'Dit type is intussen door iemand anders gewijzigd. Jouw laatste wijziging is niet opgeslagen; voer hem opnieuw in.';
+  const reachStale = async (state: { release: (() => void) | null }) => {
     renderApp(`/l/${LOC_A}/settings/rtypes`);
     fireEvent.click(await screen.findByRole('button', { name: /^Type/ }));
     const name = screen.getByLabelText(/^Naam\b(?! ·)/);
     fireEvent.change(name, { target: { value: 'High Wine' } });
     fireEvent.blur(name);
-    await waitFor(() => expect(release).not.toBeNull());
+    await waitFor(() => expect(state.release).not.toBeNull());
     fireEvent.click(screen.getByRole('button', { name: '#5B7290' }));
-    const lists = api.count(LIST);
-    release!();
-    const message =
-      'Dit type is intussen door iemand anders gewijzigd. Jouw wijziging is niet opgeslagen; controleer en sla opnieuw op.';
-    expect(await screen.findByText(message)).toBeVisible();
-    expect(api.count(PUT)).toBe(1);
-    // The type was read again; the draft is kept, not overwritten, and not sent on its own.
-    expect(api.count(LIST)).toBeGreaterThan(lists);
-    expect(screen.getByText('Niet opgeslagen')).toBeVisible();
-    expect(screen.getByRole('button', { name: '#5B7290' })).toHaveAttribute('aria-pressed', 'true');
-    // The message lasts until the next save goes through.
+    state.release!();
+    expect(await screen.findByText(STALE_TEXT)).toBeVisible();
+    return name;
+  };
+
+  it('a stale save after the create replaces the draft with the server copy; leaving the name sends nothing', async () => {
+    const { api, paths, state } = staleAfterCreate(false);
+    const name = await reachStale(state);
+    expect(api.count(paths.PUT)).toBe(1);
+    expect(api.count(paths.LIST)).toBeGreaterThan(0);
+    // The draft is the server copy.
+    expect(name).toHaveValue('Afternoon Tea');
+    expect(screen.getByRole('button', { name: '#4D8A8C' })).toHaveAttribute('aria-pressed', 'true');
+    // Leaving the name sends nothing: nothing old is left to overwrite the other change.
+    fireEvent.blur(name);
     await new Promise((done) => setTimeout(done, 50));
-    expect(screen.getByText(message)).toBeVisible();
-    expect(api.count(PUT)).toBe(1);
+    expect(api.count(paths.PUT)).toBe(1);
+    expect(screen.getByText(STALE_TEXT)).toBeVisible();
+    // The next edit clears the message and saves with the server's version.
     fireEvent.click(screen.getByRole('button', { name: '#7D7B57' }));
-    await waitFor(() => expect(stored?.version).toBe(3));
-    expect(api.count(POST)).toBe(1);
-    expect(api.calls.filter((c) => c.key === PUT).map((c) => (c.body as { version: number }).version)).toEqual([1, 2]);
-    expect(stored).toMatchObject({ colour: '#7D7B57', version: 3 });
-    await waitFor(() => expect(screen.queryByText(message)).toBeNull());
+    expect(screen.queryByText(STALE_TEXT)).toBeNull();
+    await waitFor(() => expect(state.stored?.version).toBe(3));
+    expect(api.count(paths.POST)).toBe(1);
+    expect(api.calls.filter((c) => c.key === paths.PUT).map((c) => (c.body as { version: number }).version)).toEqual([
+      1, 2,
+    ]);
+    expect(state.stored).toMatchObject({ name: 'Afternoon Tea', colour: '#7D7B57', version: 3 });
+  });
+
+  it('an error after the stale save is shown, not hidden by the stale message', async () => {
+    const { api, paths, state } = staleAfterCreate(true);
+    await reachStale(state);
+    fireEvent.click(screen.getByRole('button', { name: '#7D7B57' }));
+    await waitFor(() => expect(api.count(paths.PUT)).toBe(2));
+    await waitFor(() => expect(screen.getByRole('alert')).not.toHaveTextContent(STALE_TEXT));
+    expect(screen.getByRole('alert').textContent).not.toBe('');
   });
 
   it('FEAT-020: zones, days and arrival times with quick picks, copies and a summary', async () => {

@@ -1972,7 +1972,7 @@
     },
     "rtypes": {
       "title": "Types de réservation",
-      "staleType": "Ce type a été modifié entre-temps par quelqu’un d’autre. Votre modification n’a pas été enregistrée ; veuillez la vérifier et enregistrer à nouveau.",
+      "staleType": "Ce type a été modifié entre-temps par quelqu’un d’autre. Votre dernière modification n’a pas été enregistrée ; veuillez la saisir à nouveau.",
       "count": "{total} types · {active} actifs",
       "add": "Type",
       "type": "Type",

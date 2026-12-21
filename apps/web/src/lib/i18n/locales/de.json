@@ -1972,7 +1972,7 @@
     },
     "rtypes": {
       "title": "Reservierungstypen",
-      "staleType": "Dieser Typ wurde inzwischen von jemand anderem geändert. Ihre Änderung wurde nicht gespeichert; prüfen Sie sie und speichern Sie erneut.",
+      "staleType": "Dieser Typ wurde inzwischen von jemand anderem geändert. Ihre letzte Änderung wurde nicht gespeichert; bitte geben Sie sie erneut ein.",
       "count": "{total} Typen · {active} aktiv",
       "add": "Typ",
       "type": "Typ",

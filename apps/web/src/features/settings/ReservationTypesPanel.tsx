@@ -414,7 +414,7 @@ function TypeEditor({
   // change updates it with its id and version and never creates it a second time.
   const created = useRef<{ saved: ReservationType; sent: string } | null>(null);
   const [createdId, setCreatedId] = useState<string | null>(null);
-  // Someone else changed the new type meanwhile: the draft is not saved until the next change goes through.
+  // Someone else changed the new type meanwhile: the draft became the server copy; shown until the next edit.
   const [stale, setStale] = useState(false);
   const create = useMutation({
     mutationFn: async (d: Draft) => {
@@ -439,11 +439,16 @@ function TypeEditor({
             });
           } catch (error) {
             if (isCode(error, 'STALE_VERSION')) {
-              // Someone else changed the type: take over the server's copy and version. The draft stays as it is,
-              // marked as not saved; it is never sent over the other change on its own.
+              // Someone else changed the type: the whole draft becomes the server copy, with its version, so nothing
+              // old is left to send over the other change. The user enters the last change again.
               const id = state.saved.id;
               const fresh = (await api.reservationTypes(scope)).items.find((x) => x.id === id);
-              if (fresh) created.current = { saved: fresh, sent: JSON.stringify(bodyOf({ ...fresh })) };
+              if (fresh) {
+                const copy: Draft = { ...fresh };
+                created.current = { saved: fresh, sent: JSON.stringify(bodyOf(copy)) };
+                newest.current = copy;
+                setDraft(copy);
+              }
               setStale(true);
               throw error;
             }
@@ -452,7 +457,6 @@ function TypeEditor({
             throw error;
           }
           state = created.current = { saved, sent: body };
-          setStale(false);
           continue;
         }
         // The list holds the new type before the editor reopens on it.
@@ -478,6 +482,8 @@ function TypeEditor({
     const rival = rivals(created.current?.saved.id ?? null);
     if (rival.some((x) => x.name.trim().toLowerCase() === next.name.trim().toLowerCase())) return;
     if (!type) {
+      // Nothing new to save for the created type (e.g. leaving the name after the server copy was taken over).
+      if (created.current && JSON.stringify(bodyOf(next)) === created.current.sent) return;
       // While it is being created, the create saves `newest` itself.
       if (!creating.current) {
         creating.current = true;
@@ -504,11 +510,16 @@ function TypeEditor({
     const next = { ...draft, ...patch };
     newest.current = next;
     setDraft(next);
+    // The next edit ends the stale message; from then on errors show as usual.
+    setStale(false);
     if (now) commit(next);
   };
   const problem = stale
     ? [t('settings.rtypes.staleType')]
-    : [...auto.problem, ...(create.error ? settingsProblem(create.error, t) : [])];
+    : [
+        ...auto.problem,
+        ...(create.error && !isCode(create.error, 'STALE_VERSION') ? settingsProblem(create.error, t) : []),
+      ];
   return (
     <div className="edcard">
       <div className="edbar">
