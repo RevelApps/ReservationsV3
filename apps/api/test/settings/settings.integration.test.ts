@@ -543,6 +543,50 @@ describe('offers (SET-004)', () => {
   });
 });
 
+describe('the waitlist maximum (ZC item 7)', () => {
+  it('saved and read back; left out keeps it; null clears it; out of range is 422; the other location keeps none', async () => {
+    expect((await settings()).waitlistMaxParties ?? null).toBeNull();
+    try {
+      expect((await putSettings({ waitlistMaxParties: 20 })).waitlistMaxParties).toBe(20);
+      expect((await settings()).waitlistMaxParties).toBe(20);
+      // Left out of the update: unchanged.
+      const { waitlistMaxParties: _w, ...withoutMax } = bodyOf(await settings());
+      const kept = await send('put', r.path('/settings'), withoutMax);
+      expect(kept.status, JSON.stringify(kept.body)).toBe(200);
+      expect(LocationSettings.parse(kept.body).waitlistMaxParties).toBe(20);
+      expect((await settings(second.path)).waitlistMaxParties ?? null).toBeNull();
+      for (const bad of [0, 501, 2.5, '10']) {
+        const res = await send('put', r.path('/settings'), { ...bodyOf(await settings()), waitlistMaxParties: bad });
+        expect(res.status, `${String(bad)}: ${JSON.stringify(res.body)}`).toBe(422);
+      }
+      expect((await settings()).waitlistMaxParties).toBe(20);
+      expect((await putSettings({ waitlistMaxParties: null })).waitlistMaxParties).toBeNull();
+      expect((await settings()).waitlistMaxParties ?? null).toBeNull();
+    } finally {
+      await putSettings({ waitlistMaxParties: null });
+    }
+  });
+
+  it('each location counts its own waitlist: full at one, the other still adds', async () => {
+    const businessDate = '2026-10-05';
+    const add = (path: (suffix: string) => string, name: string) =>
+      send('post', path('/waitlist'), { name, partySize: 2, businessDate });
+    await putSettings({ waitlistMaxParties: 1 });
+    try {
+      expect((await add(r.path, 'Eerste')).status).toBe(201);
+      const full = await add(r.path, 'Tweede');
+      expect(full.status, JSON.stringify(full.body)).toBe(409);
+      expect(errorOf(full).code).toBe('WAITLIST_FULL');
+      for (const name of ['Eerste', 'Tweede']) {
+        const res = await add(second.path, name);
+        expect(res.status, JSON.stringify(res.body)).toBe(201);
+      }
+    } finally {
+      await putSettings({ waitlistMaxParties: null });
+    }
+  });
+});
+
 describe('phases (SET-006; labels only, DR-73 b)', () => {
   let phases: Phase[];
 

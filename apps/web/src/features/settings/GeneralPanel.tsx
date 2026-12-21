@@ -187,6 +187,18 @@ export function GeneralPanel({ readOnly }: { readOnly: boolean }) {
               onChange={(v) => void loc.store(() => ({ waitlistQuotedMinutes: v === 'none' ? null : v }))}
             />
           </Row>
+          <Row title={t('settings.general2.maxParties')} hint={t('settings.general2.maxPartiesHint')}>
+            <Choice<number | 'none'>
+              label={t('settings.general2.maxParties')}
+              value={s.waitlistMaxParties ?? 'none'}
+              options={['none', 10, 20, 30, 50]}
+              disabled={readOnly}
+              format={(v) =>
+                v === 'none' ? t('settings.general2.noLimit') : t('settings.general2.parties', { count: v })
+              }
+              onChange={(v) => void loc.store(() => ({ waitlistMaxParties: v === 'none' ? null : v }))}
+            />
+          </Row>
         </div>
         <div className="edsec">
           <h3>{t('settings.general2.w2')}</h3>

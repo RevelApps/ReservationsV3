@@ -657,7 +657,8 @@
         "EXPERIENCE_REDEEMED": "Part of the reward was already given; correct that first.",
         "REDEMPTION_IN_POS": "This use was recorded in the POS; correct it there.",
         "RESERVATION_NOT_LIVE": "Not possible on a cancelled reservation or a no-show.",
-        "GUEST_EMAIL_EXISTS": "A guest with this email address already exists. Look them up in Guests."
+        "GUEST_EMAIL_EXISTS": "A guest with this email address already exists. Look them up in Guests.",
+        "WAITLIST_FULL": "The waiting list for this day is full. Raise the maximum in the settings or take someone off the list first."
       }
     },
     "history": {
@@ -3861,7 +3862,11 @@
       "d2": "2. Account",
       "d2Sub": "Closing erases everything for good. Export first.",
       "close": "Close account",
-      "closeContact": "Contact Guestit to close your account."
+      "closeContact": "Contact Guestit to close your account.",
+      "maxParties": "Waiting list maximum",
+      "maxPartiesHint": "How many parties may be on the waiting list at the same time per day. After that, no one else can be added.",
+      "noLimit": "No maximum",
+      "parties": "{count, plural, one {# party} other {# parties}}"
     },
     "widgetOverview": {
       "title": "Booking widget",

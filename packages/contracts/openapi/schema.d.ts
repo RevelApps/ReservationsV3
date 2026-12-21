@@ -10073,6 +10073,7 @@ export interface components {
             changeEmailEnabled: boolean;
             reviewRequestEnabled: boolean;
             reviewLink: string | null;
+            waitlistMaxParties?: number | null;
             version: number;
         };
         UpdateLocationSettingsRequest: {
@@ -10117,6 +10118,7 @@ export interface components {
             changeEmailEnabled?: boolean;
             reviewRequestEnabled?: boolean;
             reviewLink?: string | null;
+            waitlistMaxParties?: number | null;
             version: number;
         };
         Offer: {
@@ -24281,7 +24283,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description STALE_VERSION, INVALID_TRANSITION, CAPACITY_CHANGED, IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS */
+            /** @description WAITLIST_FULL (the date already holds the location’s maximum of open entries; ZC item 7), IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS */
             409: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];

@@ -2768,7 +2768,14 @@ function registerWaitlist(registry: OpenAPIRegistry): void {
     security,
     parameters: change(),
     request: { body: body('CreateWaitlistEntryRequest') },
-    responses: { 201: withRequestId('Added', 'WaitlistEntry'), ...write },
+    responses: {
+      201: withRequestId('Added', 'WaitlistEntry'),
+      ...write,
+      409: err(
+        'WAITLIST_FULL (the date already holds the location’s maximum of open entries; ZC item 7), ' +
+          'IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS',
+      ),
+    },
   });
   registry.registerPath({
     method: 'patch',

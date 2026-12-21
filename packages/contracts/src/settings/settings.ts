@@ -129,6 +129,13 @@ const MessageFields = {
   reviewLink: ReviewLink.nullable(),
 };
 
+/**
+ * ZC item 7: the most open waitlist entries (waiting or offered) one business
+ * date may hold; a new entry beyond it is refused (409 WAITLIST_FULL). Null =
+ * no limit. Optional in the response and the update (left out: unchanged).
+ */
+export const WaitlistMaxParties = z.int().min(1).max(500).nullable();
+
 export const LocationSettings = z.object({
   locationId: z.uuid(),
   inherited: z.object({
@@ -143,6 +150,7 @@ export const LocationSettings = z.object({
   }),
   ...LocalFields,
   ...MessageFields,
+  waitlistMaxParties: WaitlistMaxParties.optional(),
   version: Version,
 });
 export type LocationSettings = z.infer<typeof LocationSettings>;
@@ -163,6 +171,7 @@ export const UpdateLocationSettingsRequest = z.strictObject({
   changeEmailEnabled: MessageFields.changeEmailEnabled.optional(),
   reviewRequestEnabled: MessageFields.reviewRequestEnabled.optional(),
   reviewLink: MessageFields.reviewLink.optional(),
+  waitlistMaxParties: WaitlistMaxParties.optional(),
   version: Version,
 });
 export type UpdateLocationSettingsRequest = z.infer<typeof UpdateLocationSettingsRequest>;

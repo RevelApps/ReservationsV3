@@ -1095,6 +1095,10 @@ export interface LocationReservationSettings {
    * The waitlist is in use (prototype rules.waitlist; block B17).
    */
   waitlist_enabled: Generated<boolean>;
+  /**
+   * Most open waitlist entries (waiting or offered) per business date; null = no limit (ZC item 7).
+   */
+  waitlist_max_parties: number | null;
   waitlist_offer_email_enabled: Generated<boolean>;
   /**
    * Wait time quoted to a new waitlist guest; null = not mentioned (prototype gen.quotedWait).

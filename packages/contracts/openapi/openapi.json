@@ -27392,6 +27392,18 @@
               }
             ]
           },
+          "waitlistMaxParties": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 500
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "version": {
             "type": "integer",
             "minimum": 0,
@@ -27718,6 +27730,18 @@
                 "type": "string",
                 "maxLength": 500,
                 "pattern": "^https:\\/\\/\\S+$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "waitlistMaxParties": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 500
               },
               {
                 "type": "null"
@@ -71779,7 +71803,7 @@
             }
           },
           "409": {
-            "description": "STALE_VERSION, INVALID_TRANSITION, CAPACITY_CHANGED, IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS",
+            "description": "WAITLIST_FULL (the date already holds the location’s maximum of open entries; ZC item 7), IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS",
             "headers": {
               "X-Request-Id": {
                 "$ref": "#/components/headers/RequestId"

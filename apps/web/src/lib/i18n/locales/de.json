@@ -657,7 +657,8 @@
         "EXPERIENCE_REDEEMED": "Ein Teil der Belohnung wurde bereits ausgegeben; korrigieren Sie das zuerst.",
         "REDEMPTION_IN_POS": "Diese Ausgabe wurde in der Kasse erfasst; korrigieren Sie sie dort.",
         "RESERVATION_NOT_LIVE": "Das ist bei einer stornierten Reservierung oder einem No-Show nicht möglich.",
-        "GUEST_EMAIL_EXISTS": "Es gibt bereits einen Gast mit dieser E-Mail-Adresse. Suchen Sie ihn unter Gäste."
+        "GUEST_EMAIL_EXISTS": "Es gibt bereits einen Gast mit dieser E-Mail-Adresse. Suchen Sie ihn unter Gäste.",
+        "WAITLIST_FULL": "Die Warteliste für diesen Tag ist voll. Erhöhen Sie das Maximum in den Einstellungen oder nehmen Sie zuerst jemanden von der Liste."
       }
     },
     "history": {
@@ -3861,7 +3862,11 @@
       "d2": "2. Konto",
       "d2Sub": "Schließen löscht alles unwiderruflich. Exportiere zuerst.",
       "close": "Konto schließen",
-      "closeContact": "Kontaktiere Guestit, um dein Konto zu schließen."
+      "closeContact": "Kontaktiere Guestit, um dein Konto zu schließen.",
+      "maxParties": "Maximum auf der Warteliste",
+      "maxPartiesHint": "Wie viele Gruppen pro Tag gleichzeitig auf der Warteliste stehen dürfen. Danach kann niemand mehr hinzugefügt werden.",
+      "noLimit": "Kein Maximum",
+      "parties": "{count, plural, one {# Gruppe} other {# Gruppen}}"
     },
     "widgetOverview": {
       "title": "Buchungs-Widget",

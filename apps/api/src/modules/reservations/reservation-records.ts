@@ -303,6 +303,8 @@ export interface ReservationSettings {
   waitlistEnabled: boolean;
   waitlistQuotedMinutes: number | null;
   waitlistAnswerMinutes: number;
+  /** ZC item 7: the most open waitlist entries per business date; null = no limit. */
+  waitlistMaxParties: number | null;
   /** Walk-ins can be registered (block B18; DR-71 d). */
   walkinsEnabled: boolean;
   /** A deposit from this party size, per guest (block B22a; SET-007): shown to the guest, never charged (decision B19). */
@@ -328,6 +330,7 @@ export const DEFAULT_RESERVATION_SETTINGS: ReservationSettings = {
   waitlistEnabled: true,
   waitlistQuotedMinutes: null,
   waitlistAnswerMinutes: 15,
+  waitlistMaxParties: null,
   walkinsEnabled: true,
   deposit: null,
   smsEnabled: false,
@@ -359,6 +362,7 @@ export async function loadReservationSettings(trx: Transaction<DB>, locationId: 
       's.waitlist_enabled',
       's.waitlist_quoted_minutes',
       's.waitlist_answer_minutes',
+      's.waitlist_max_parties',
       's.walkins_enabled',
       's.deposit_from_party',
       's.deposit_per_guest',
@@ -392,6 +396,7 @@ export async function loadReservationSettings(trx: Transaction<DB>, locationId: 
     waitlistEnabled: row?.waitlist_enabled ?? d.waitlistEnabled,
     waitlistQuotedMinutes: row?.waitlist_quoted_minutes ?? null,
     waitlistAnswerMinutes: row?.waitlist_answer_minutes ?? d.waitlistAnswerMinutes,
+    waitlistMaxParties: row?.waitlist_max_parties ?? null,
     walkinsEnabled: row?.walkins_enabled ?? d.walkinsEnabled,
     deposit:
       row?.deposit_from_party != null && row.deposit_per_guest != null && row.deposit_currency != null
