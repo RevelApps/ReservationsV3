@@ -1,0 +1,834 @@
+/* guestit. one shell (react/GuestitShell.tsx, OS-002). Load after guestit-one.css. Colours only var(--g1-*) and
+   var(--guestit-*): the chrome carries data-guestit-style="bediening" (the dark style), the work area keeps the app's.
+   Touch sizes (the product owner's design 20-12-2026): main rows 50 px, sub rows 48 px with 4 px between, compact tiles 63 px,
+   every control at least 44 x 44. An app may set --g1s-work-background and --g1s-work-radius. */
+
+.g1s {
+  --g1s-top: 64px;
+  --g1s-gap: 8px;
+  --g1s-panel-expanded: 238px;
+  --g1s-panel-compact: 82px;
+  --g1s-radius: 14px;
+  --g1s-control-radius: 8px;
+  --g1s-line: color-mix(in srgb, var(--g1-text) 11%, transparent);
+  --g1s-ease: cubic-bezier(0.2, 0, 0, 1);
+  display: grid;
+  /* one column that never grows to its content: a wide strip in the work area scrolls inside it */
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: var(--g1s-top) minmax(0, 1fr);
+  height: 100vh;
+  height: 100dvh;
+  background: var(--guestit-graphite);
+  font-family: var(--guestit-font);
+  overflow: hidden;
+}
+.g1s *,
+.g1s *::before,
+.g1s *::after {
+  box-sizing: border-box;
+}
+
+.g1s-skip {
+  position: absolute;
+  left: 8px;
+  top: -60px;
+  z-index: 100;
+  padding: 10px 14px;
+  border-radius: var(--g1s-control-radius);
+  background: var(--guestit-white);
+  color: var(--guestit-graphite);
+}
+.g1s-skip:focus {
+  top: 8px;
+}
+
+/* ---- the top bar ---- */
+.g1s-top {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  padding: 0 12px 0 10px;
+  background: var(--g1-background);
+  color: var(--g1-text-subtle);
+}
+.g1s-divider {
+  flex: none;
+  width: 1px;
+  height: 20px;
+  margin: 0 8px;
+  background: var(--g1s-line);
+}
+.g1s-spacer {
+  flex: 1;
+  min-width: 8px;
+}
+/* 1.4.6: the middle slot. Exact middle while both sides fit in equal halves; otherwise the wider side keeps its
+   content width and the middle sits beside it with 16 px space; the middle scrolls sideways and never wraps. */
+.g1s-top[data-center] {
+  display: grid;
+  grid-template-columns: minmax(max-content, 1fr) minmax(0, auto) minmax(max-content, 1fr);
+  align-items: stretch;
+  column-gap: 16px;
+}
+.g1s-top-start,
+.g1s-top-end {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.g1s-top-end {
+  justify-content: flex-end;
+}
+.g1s-top-end > .g1s-help-divider:first-child {
+  display: none;
+}
+.g1s-center {
+  display: flex;
+  align-items: stretch;
+  min-width: 0;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  white-space: nowrap;
+}
+.g1s-center::-webkit-scrollbar {
+  display: none;
+}
+.g1s-spacer + .g1s-help-divider {
+  display: none;
+}
+.g1s-icon-button,
+.g1s-chooser,
+.g1s-account,
+.g1s-home {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--g1s-control-radius);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 14px;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color 150ms var(--g1s-ease), color 150ms var(--g1s-ease);
+}
+.g1s-icon-button {
+  position: relative;
+  width: 44px;
+  padding: 0;
+}
+.g1s-icon-button:hover,
+.g1s-chooser:hover:not(:disabled),
+.g1s-account:hover {
+  background: var(--g1-hover);
+  color: var(--g1-text);
+}
+.g1s-icon-button:active,
+.g1s-chooser:active:not(:disabled) {
+  background: var(--g1-field);
+}
+.g1s :focus-visible {
+  outline: 2px solid var(--g1-focus);
+  outline-offset: 2px;
+}
+.g1s-home {
+  padding: 0 6px;
+}
+.g1s-home img {
+  display: block;
+}
+.g1s-chooser {
+  font-weight: var(--guestit-weight-heading);
+  color: var(--g1-text);
+  white-space: nowrap;
+}
+.g1s-chooser:disabled {
+  cursor: default;
+}
+.g1s-chooser .g1s-glyph {
+  color: var(--g1-text-muted);
+}
+.g1s-chooser > .g1s-glyph:last-child {
+  width: 16px;
+  height: 16px;
+}
+.g1s-app-name {
+  display: inline-flex;
+  align-items: center;
+}
+span.g1s-chooser {
+  cursor: default;
+}
+.g1s-context-name {
+  max-width: 22ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.g1s-extra {
+  display: inline-flex;
+  align-items: center;
+  margin: 0 8px;
+}
+.g1s-account {
+  padding: 0;
+  width: 44px;
+}
+.g1s-avatar {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--g1-field);
+  border: 1px solid var(--g1s-line);
+  color: var(--g1-text);
+  font-size: 12px;
+  font-weight: var(--guestit-weight-heading);
+  letter-spacing: 0.02em;
+}
+.g1s-dot-count {
+  position: absolute;
+  top: 6px;
+  right: 4px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: var(--g1-primary);
+  color: var(--g1-on-primary);
+  font-size: 12px; /* TM-014: no text under 12 px (1.4.0) */
+  font-weight: var(--guestit-weight-heading);
+  line-height: 18px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- body: the floating panel and the work area ---- */
+.g1s-body {
+  position: relative;
+  display: flex;
+  gap: var(--g1s-gap);
+  min-height: 0;
+  padding: 0 var(--g1s-gap) var(--g1s-gap);
+}
+.g1s-panel {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  width: var(--g1s-panel-expanded);
+  min-height: 0;
+  border-radius: var(--g1s-radius);
+  background: var(--g1-surface);
+  border: 1px solid var(--g1s-line);
+  color: var(--g1-text-subtle);
+  overflow: hidden;
+  transition: width 200ms var(--g1s-ease);
+}
+.g1s-panel[data-mode='compact'] {
+  width: var(--g1s-panel-compact);
+}
+.g1s-panel-inner {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  padding: 10px 8px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.g1s-main {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  border-radius: var(--g1s-work-radius, var(--g1s-radius));
+  background: var(--g1s-work-background, var(--guestit-white));
+  outline: none;
+}
+
+.g1s-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.g1s-li {
+  margin: 0;
+}
+
+/* a whole row is the target: icon, words, count, chevron */
+.g1s-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 50px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 15px;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color 150ms var(--g1s-ease), color 150ms var(--g1s-ease);
+}
+.g1s-row:hover {
+  background: var(--g1-hover);
+  color: var(--g1-text);
+}
+.g1s-group {
+  font-weight: var(--guestit-weight-heading);
+  color: var(--g1-text);
+}
+.g1s-group[aria-current='page'],
+.g1s-group[data-active] {
+  background: var(--g1-overlay);
+}
+.g1s-group[aria-current='page']::before,
+.g1s-group[data-active]::before,
+.g1s-tile[aria-current='page']::before,
+.g1s-tile[data-active]::before {
+  content: '';
+  position: absolute;
+  left: -8px;
+  top: 12px;
+  bottom: 12px;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: var(--g1-primary);
+}
+.g1s-icon {
+  display: inline-flex;
+  flex: none;
+  width: 22px;
+  height: 22px;
+  align-items: center;
+  justify-content: center;
+}
+.g1s-icon svg {
+  width: 22px;
+  height: 22px;
+}
+.g1s-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.g1s-chevron {
+  display: inline-flex;
+  color: var(--g1-text-muted);
+}
+.g1s-chevron .g1s-glyph {
+  width: 16px;
+  height: 16px;
+}
+/* 1.4.8: a count that asks for action now; same size, so nothing moves (error colour, never coral: coral is the brand accent) */
+.g1s-count[data-tone='alarm'] {
+  background: var(--g1-error);
+  color: var(--g1-background);
+}
+.g1s-count {
+  flex: none;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 7px;
+  border-radius: 11px;
+  background: var(--g1-primary);
+  color: var(--g1-on-primary);
+  font-size: 12px;
+  font-weight: var(--guestit-weight-heading);
+  line-height: 22px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.g1s-sub {
+  margin: 4px 0 6px;
+  padding-left: 16px;
+}
+.g1s-sub-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.g1s-child {
+  min-height: 48px;
+  font-size: 14px;
+}
+.g1s-child[aria-current='page'] {
+  background: var(--g1-selected);
+  color: var(--g1-text);
+  font-weight: var(--guestit-weight-heading);
+}
+.g1s-section {
+  margin: 10px 12px 4px;
+  color: var(--g1-text-muted);
+  font-size: 12px;
+  font-weight: var(--guestit-weight-heading);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.g1s-pin {
+  flex: none;
+  color: var(--g1-text-muted);
+}
+.g1s-pin[aria-pressed='true'] {
+  color: var(--g1-primary);
+}
+
+/* favourites and Beheer */
+.g1s-favourites {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--g1s-line);
+}
+.g1s-favourites-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 0 4px 12px;
+  color: var(--g1-text-muted);
+  font-size: 13px;
+}
+.g1s-small {
+  width: 44px;
+  height: 44px;
+}
+.g1s-fav {
+  font-size: 14px;
+}
+.g1s-fav[aria-current='page'] {
+  background: var(--g1-selected);
+  color: var(--g1-text);
+}
+.g1s-hint {
+  margin: 0 12px 4px;
+  color: var(--g1-text-muted);
+  font-size: 13px;
+  line-height: 1.4;
+}
+.g1s-favourites-mark {
+  display: flex;
+  justify-content: center;
+  padding: 4px 0 8px;
+  color: var(--g1-text-muted);
+}
+.g1s-admin {
+  margin-top: auto;
+  padding-top: 12px;
+  border-top: 1px solid var(--g1s-line);
+}
+.g1s-favourites + .g1s-admin,
+.g1s-list + .g1s-admin {
+  margin-top: auto;
+}
+.g1s-panel-inner > .g1s-admin:first-child {
+  border-top: 0;
+}
+
+/* compact: icon with a short word under it */
+.g1s-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  width: 100%;
+  min-height: 63px;
+  padding: 6px 2px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 12px;
+  line-height: 1.15;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color 150ms var(--g1s-ease);
+}
+.g1s-tile:hover {
+  background: var(--g1-hover);
+  color: var(--g1-text);
+}
+.g1s-tile[aria-current='page'],
+.g1s-tile[data-active] {
+  background: var(--g1-overlay);
+  color: var(--g1-text);
+  font-weight: var(--guestit-weight-heading);
+}
+.g1s-tile .g1s-label {
+  flex: none;
+  max-width: 100%;
+  white-space: normal;
+  /* 1.4.4: never "Plattegron-d". A word wraps only at a proper hyphenation point of the document's language;
+     a word that still does not fit needs a shorter shortLabel (the intended remedy). */
+  overflow-wrap: normal;
+  hyphens: auto;
+  font-size: 12px;
+}
+.g1s-tile .g1s-count {
+  position: absolute;
+  top: 4px;
+  right: 6px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  font-size: 12px; /* TM-014: no text under 12 px (1.4.0) */
+  line-height: 18px;
+}
+.g1s-tile.g1s-fav {
+  min-height: 56px;
+}
+
+/* ---- popovers: menus, the compact flyout, help ---- */
+.g1s-popover {
+  position: fixed;
+  z-index: 60;
+  min-width: 220px;
+  max-width: min(360px, calc(100vw - 16px));
+  max-height: calc(100vh - 16px);
+  max-height: calc(100dvh - 16px);
+  padding: 6px;
+  border-radius: 12px;
+  background: var(--g1-overlay);
+  border: 1px solid var(--g1s-line);
+  color: var(--g1-text-subtle);
+  box-shadow: 0 16px 40px color-mix(in srgb, var(--guestit-graphite) 45%, transparent);
+  overflow-y: auto;
+  animation: g1s-pop 140ms var(--g1s-ease);
+}
+@keyframes g1s-pop {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+.g1s-flyout {
+  min-width: 240px;
+  padding: 8px;
+}
+.g1s-popover-title {
+  margin: 4px 12px 8px;
+  color: var(--g1-text);
+  font-size: 14px;
+  font-weight: var(--guestit-weight-heading);
+}
+.g1s-flyout .g1s-child {
+  min-height: 48px;
+}
+.g1s-menu-item,
+.g1s-account-menu [role^='menuitem'] {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 48px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+.g1s-menu-item > span {
+  flex: 1;
+}
+.g1s-menu-item:hover,
+.g1s-account-menu [role^='menuitem']:hover {
+  background: var(--g1-hover);
+  color: var(--g1-text);
+}
+.g1s-menu-item[data-current],
+.g1s-menu-item[aria-checked='true'] {
+  color: var(--g1-text);
+  font-weight: var(--guestit-weight-heading);
+}
+.g1s-menu-item[data-current] {
+  cursor: default;
+}
+.g1s-account-menu [role='menuitemradio'][aria-checked='true'],
+.g1s-account-menu [role='menuitemcheckbox'][aria-checked='true'] {
+  color: var(--g1-text);
+  font-weight: var(--guestit-weight-heading);
+}
+.g1s-account-head {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 12px 12px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid var(--g1s-line);
+  font-size: 13px;
+}
+.g1s-account-head b {
+  color: var(--g1-text);
+  font-size: 14px;
+}
+.g1s-dialog {
+  width: min(380px, calc(100vw - 16px));
+  padding: 16px;
+  background: var(--g1-surface);
+  border-color: var(--g1-line);
+  color: var(--g1-text);
+}
+
+/* ---- narrow and phone: the menu over the page ---- */
+.g1s-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  background: color-mix(in srgb, var(--guestit-graphite) 55%, transparent);
+  animation: g1s-fade 160ms var(--g1s-ease);
+}
+@keyframes g1s-fade {
+  from {
+    opacity: 0;
+  }
+}
+.g1s-drawer {
+  position: fixed;
+  z-index: 50;
+  top: calc(var(--g1s-top) + 0px);
+  left: var(--g1s-gap);
+  bottom: var(--g1s-gap);
+  width: min(300px, calc(100vw - 2 * var(--g1s-gap)));
+  box-shadow: 0 20px 48px color-mix(in srgb, var(--guestit-graphite) 50%, transparent);
+  animation: g1s-slide 180ms var(--g1s-ease);
+}
+@keyframes g1s-slide {
+  from {
+    transform: translateX(-12px);
+    opacity: 0;
+  }
+}
+.g1s-drawer-head {
+  display: flex;
+  justify-content: flex-end;
+  padding: 6px 6px 0;
+}
+.g1s-drawer > nav {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.g1s[data-layout='narrow'] .g1s-divider:not(.g1s-help-divider),
+.g1s[data-layout='phone'] .g1s-divider {
+  margin: 0 4px;
+}
+.g1s[data-layout='phone'] {
+  --g1s-top: 56px;
+}
+.g1s[data-layout='phone'] .g1s-top {
+  gap: 0;
+  padding: 0 4px;
+}
+.g1s[data-layout='phone'] .g1s-divider {
+  display: none;
+}
+.g1s[data-layout='phone'] .g1s-context-name {
+  max-width: 12ch;
+}
+/* 1.4.9: five 44 px buttons leave little room on a phone; the two choosers tighten (padding, gap, chevron) and
+   the spacer may close, so "Teams" and "Zuid" are whole at 375 px instead of "Z…" */
+.g1s[data-layout='phone'] .g1s-chooser {
+  gap: 4px;
+  padding: 0 6px;
+}
+.g1s[data-layout='phone'] .g1s-chooser > .g1s-glyph:last-child {
+  width: 14px;
+}
+.g1s[data-layout='phone'] .g1s-spacer {
+  min-width: 0;
+}
+.g1s[data-layout='phone'] .g1s-context > .g1s-glyph:first-child {
+  display: none;
+}
+.g1s[data-layout='phone'] .g1s-extra {
+  display: none;
+}
+.g1s[data-layout='phone'] .g1s-body {
+  padding: 0;
+}
+.g1s[data-layout='phone'] .g1s-main {
+  border-radius: 0;
+  padding-bottom: calc(64px + 24px + var(--g1s-safe-bottom, env(safe-area-inset-bottom, 0px)));
+}
+.g1s[data-layout='phone'] .g1s-drawer {
+  top: var(--g1s-top);
+  left: 0;
+  bottom: 0;
+  width: 100vw;
+  border-radius: 0;
+}
+
+/* the phone's floating bottom bar (from Teams' TabBar, product owner 20-12-2026) */
+.g1s-tabbar {
+  position: fixed;
+  left: 50%;
+  bottom: calc(12px + var(--g1s-safe-bottom, env(safe-area-inset-bottom, 0px)));
+  transform: translateX(-50%);
+  z-index: 30;
+  display: flex;
+  gap: 2px;
+  width: min(100% - 24px, 520px);
+  height: 64px;
+  padding: 6px;
+  background: var(--g1-bar);
+  border: 1px solid var(--g1s-line);
+  border-radius: 32px;
+  box-shadow: 0 8px 24px color-mix(in srgb, var(--guestit-graphite) 30%, transparent);
+}
+.g1s-tab {
+  position: relative;
+  flex: 1 1 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-width: 0;
+  min-height: 44px;
+  border-radius: 26px;
+  color: var(--g1-text-muted);
+  font-size: 12px;
+  text-decoration: none;
+  transition: background-color 150ms var(--g1s-ease);
+}
+.g1s-tab svg {
+  width: 22px;
+  height: 22px;
+}
+.g1s-tab[aria-current='page'] {
+  /* 1.4.3: the light pill and the full text colour mark the current tab; the weight stays normal, so a label that
+     fits stays fitting when it becomes current (bold "Vandaag" was 2 px wider than its tab at 320 px). */
+  background: var(--g1-hover);
+  color: var(--g1-text);
+}
+.g1s-tab > span:not(.g1s-count) {
+  white-space: nowrap;
+  /* 1.4.2: a label never runs into its neighbour. A label wider than its tab ends in an ellipsis inside the tab
+     (the full word stays in the DOM, so the accessible name is unchanged); an app gives a shorter shortLabel. */
+  max-width: 100%;
+  padding-inline: 2px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* The main action in the middle (Teams' Inklokken, product owner 20-12-2026): always a filled pill, the same height as the
+   other tabs, never raised, a quarter wider so "Inklokken" fits at 12 px down to 320 px. With a live status
+   (clocked in) the word changes and a static dot replaces the icon, on --g1-success. When current: a 2 px ring
+   outside the pill and a bold label instead of the light pill of the other tabs. */
+.g1s-tab[data-emphasis='primary'] {
+  flex-grow: 1.25;
+  padding: 0 8px;
+  background: var(--g1-primary);
+  color: var(--g1-on-primary);
+  font-weight: normal;
+}
+.g1s-tab[data-emphasis='primary'][data-tone='live'] {
+  background: var(--g1-success);
+  color: var(--g1-on-status);
+}
+.g1s-tab[data-emphasis='primary'][aria-current='page'] {
+  background: var(--g1-primary);
+  outline: 2px solid var(--g1-text);
+  outline-offset: 2px;
+  font-weight: var(--guestit-weight-heading);
+}
+.g1s-tab[data-emphasis='primary'][data-tone='live'][aria-current='page'] {
+  background: var(--g1-success);
+}
+.g1s-tab-dot {
+  width: 10px;
+  height: 10px;
+  margin: 6px 0;
+  border-radius: 50%;
+  background: currentColor;
+}
+.g1s-tab:focus-visible {
+  outline: 2px solid var(--g1-focus);
+  outline-offset: -2px;
+}
+/* (F) the live status in the panel as well (1.4.1): wide, a pill after the label; compact, the word and the dot
+   replace the short label and the icon, as in the phone bar. */
+.g1s-status {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--g1-success);
+  color: var(--g1-on-status);
+  font-size: 12px;
+  font-weight: var(--guestit-weight-heading);
+  white-space: nowrap;
+}
+.g1s-status .g1s-tab-dot {
+  width: 8px;
+  height: 8px;
+  margin: 0;
+}
+.g1s-tile[data-tone='live'] .g1s-tab-dot {
+  background: var(--g1-success);
+  margin: 0;
+}
+.g1s-tab .g1s-count {
+  position: absolute;
+  top: 2px;
+  right: calc(50% - 22px);
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  font-size: 12px; /* TM-014: no text under 12 px (1.4.0) */
+  line-height: 18px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .g1s *,
+  .g1s *::before,
+  .g1s *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+@media print {
+  .g1s {
+    display: block;
+    height: auto;
+    background: none;
+  }
+  .g1s-top,
+  .g1s-panel,
+  .g1s-tabbar {
+    display: none;
+  }
+  .g1s-main {
+    overflow: visible;
+    border-radius: 0;
+  }
+}

@@ -1,7 +1,7 @@
 import { mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { type Browser, expect, type Page, test } from '@playwright/test';
-import { signIn } from './support/actions';
+import { openMenuGroup, signIn } from './support/actions';
 import { readEnvironment, ROOT, sql, startWorker, stopWorker } from './support/environment';
 
 // Block B33 end to end, against the real api, worker and database: Google
@@ -101,7 +101,8 @@ test('the admin finds the tagged link and records that it is on Google', async (
 // FEAT-024 P10 (DR-161 ae): the Integrations overview leads to Google and back; unbuilt connectors say so.
 test('the Integrations overview shows Google with its status and leads to its page and back', async ({ browser }) => {
   const page = await admin(browser);
-  await page.getByRole('link', { name: 'Integraties' }).first().click();
+  // OS-002: the settings pages are in the menu group Beheer.
+  await (await openMenuGroup(page, 'Beheer')).getByRole('link', { name: 'Integraties' }).click();
   await expect(page.getByRole('heading', { name: 'Integraties', level: 1 })).toBeVisible();
   const google = page.locator('#intg-google');
   await expect(google.locator('.pill')).not.toHaveText('');
@@ -110,7 +111,7 @@ test('the Integrations overview shows Google with its status and leads to its pa
   }
   await google.getByRole('button').click();
   await expect(page.getByRole('heading', { name: 'Google Reservations', level: 1 })).toBeVisible();
-  await page.getByRole('navigation').getByRole('link', { name: 'Meer uit Guestit' }).click();
+  await (await openMenuGroup(page, 'Beheer')).getByRole('link', { name: 'Meer uit Guestit' }).click();
   await expect(page.getByRole('heading', { name: 'Meer uit Guestit', level: 1 })).toBeVisible();
   await page.context().close();
 });

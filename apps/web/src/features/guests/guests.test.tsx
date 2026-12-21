@@ -1,6 +1,7 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fakeApi, LOC_A, location, me, ok, ORG, renderApp } from '../../test/harness';
+import { openMenuGroup } from '../../test/menu';
 import { ALL_PERMISSIONS } from '../../test/reservation-fixtures';
 
 // FEAT-014 item 6 (DR-145): Guests lists the guest profiles, and New guest
@@ -81,7 +82,8 @@ describe('Guests', () => {
     expect(within(list).getByText('VIP')).toBeInTheDocument();
     expect(within(list).getByText('Geblokkeerd')).toBeInTheDocument();
     expect(within(list).getByText('Geen contactgegevens')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Gasten' })).toBeInTheDocument();
+    // OS-002: the guest list is "Gastenbestand" in the menu group Gasten.
+    expect(within((await openMenuGroup('Gasten'))!).getByRole('link', { name: 'Gastenbestand' })).toBeInTheDocument();
   });
 
   it('New guest asks for a name, then creates the profile once, with an Idempotency-Key', async () => {
@@ -132,8 +134,8 @@ describe('Guests', () => {
   it('without guest.read the navigation has no Guests', async () => {
     setup({}, ALL_PERMISSIONS);
     renderApp(`/l/${LOC_A}/reservations`);
-    await screen.findByRole('navigation', { name: /hoofd/i });
-    expect(screen.queryByRole('link', { name: 'Gasten' })).toBeNull();
+    const group = await openMenuGroup('Gasten');
+    expect(group && within(group).queryByRole('link', { name: 'Gastenbestand' })).toBeNull();
   });
 
   it('a row opens the profile; a typed change is saved when the field is left, with the version (FEAT-024 P6)', async () => {

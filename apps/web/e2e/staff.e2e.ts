@@ -29,10 +29,8 @@ test('sign-in → empty day view for a manager of one location (acceptance 4)', 
   await expect(page).toHaveURL(new RegExp(`/l/${env.locations.utrecht}/reservations$`));
   await expect(page.getByRole('region', { name: 'Tijdmatrix' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Wissel van locatie' })).toContainText('Utrecht');
-  // The switcher offers only the manager's own location.
-  await page.getByRole('button', { name: 'Wissel van locatie' }).click();
-  await expect(page.getByRole('menuitemradio')).toHaveCount(1);
-  await page.keyboard.press('Escape');
+  // OS-002: with only the manager's own location there is nothing to switch to; the switch is disabled.
+  await expect(page.getByRole('button', { name: 'Wissel van locatie' })).toBeDisabled();
   // Another location of the same organisation answers "not found".
   await page.goto(`/l/${env.locations.amersfoort}/reservations`);
   await expect(page.getByRole('heading', { name: 'Pagina niet gevonden' })).toBeVisible();

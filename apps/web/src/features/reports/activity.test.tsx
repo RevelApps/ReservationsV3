@@ -2,6 +2,7 @@ import type { ActivityEntry } from '@guestit/contracts';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fakeApi, type Handler, LOC_A, location, me, ok, ORG, renderApp } from '../../test/harness';
+import { openMenuGroup } from '../../test/menu';
 
 // FEAT-016 component tests: Reports → Log against a fake API. The server
 // filters and resolves names (apps/api/test/audit/activity.integration.test.ts);
@@ -188,8 +189,7 @@ describe('Reports → Log (FEAT-016)', () => {
   it('a user who may only view the log reaches it from the menu', async () => {
     setup({ permissions: ['location.read', 'reservation.read', 'audit.activity_read'] });
     const { router } = renderApp(`/l/${LOC_A}/reservations`);
-    const rail = await screen.findByRole('navigation', { name: 'Hoofdmenu' });
-    fireEvent.click(within(rail).getByRole('link', { name: 'Rapportage' }));
+    fireEvent.click(within((await openMenuGroup('Inzichten'))!).getByRole('link', { name: 'Rapportage' }));
     await waitFor(() => expect(router.state.location.pathname).toBe(`/l/${LOC_A}/reports/log`));
     expect((await screen.findAllByText('Tafel gewijzigd')).length).toBe(2);
     expect(screen.queryByRole('link', { name: 'Overzicht' })).not.toBeInTheDocument();

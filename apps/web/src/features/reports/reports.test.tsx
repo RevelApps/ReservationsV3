@@ -2,6 +2,7 @@ import type { LocationReport, ReportFigures } from '@guestit/contracts';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fakeApi, type Handler, LOC_A, LOC_B, location, me, ok, ORG, renderApp } from '../../test/harness';
+import { openMenuGroup } from '../../test/menu';
 
 // Block B21a component tests: the reports page (REP-001..003) and the
 // cross-location report in the HQ area (REP-004), against a fake API. The
@@ -233,8 +234,8 @@ describe('the reports page (REP-001..003)', () => {
   it('the menu shows Rapportage with report.read only', async () => {
     setup({ permissions: ['location.read', 'reservation.read'] });
     renderApp(`/l/${LOC_A}/reservations`);
-    await screen.findByRole('navigation', { name: 'Hoofdmenu' });
-    expect(screen.queryByRole('link', { name: 'Rapportage' })).not.toBeInTheDocument();
+    const insights = await openMenuGroup('Inzichten');
+    expect(insights && within(insights).queryByRole('link', { name: 'Rapportage' })).toBeNull();
   });
 });
 
@@ -264,7 +265,7 @@ describe('the cross-location report (REP-004)', () => {
     expect(rows[1]).toMatch(/^Amersfoort10/);
     expect(rows[2]).toMatch(/^Noord Utrecht40/);
     expect(rows[3]).toMatch(/^Totaal50104/);
-    const hqMenu = screen.getByRole('group', { name: 'Hoofdkantoor' });
+    const hqMenu = within((await openMenuGroup('Inzichten'))!).getByRole('group', { name: 'Hoofdkantoor' });
     expect(within(hqMenu).getByRole('link', { name: 'Rapportage' })).toBeInTheDocument();
   });
 });

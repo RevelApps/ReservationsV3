@@ -600,7 +600,7 @@
   }
 }
 
-/* guestit. one (Alex 19-12-2026, OS-002): the staff shell's brand roles come from vendor/guestit-one. Only here,
+/* guestit. one (product owner 19-12-2026, OS-002): the staff shell's brand roles come from vendor/guestit-one. Only here,
    under .cms-shell: theme-tokens.css is shared with the booking pages, which keep the restaurant's style.
    Status colours (error, success, warning) stay as they are: coral is a brand accent, never an error.
    .auth is the staff sign-in (AuthLayout), part of the same app. */

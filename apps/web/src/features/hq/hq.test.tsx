@@ -1,6 +1,7 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fakeApi, type Handler, LOC_A, LOC_B, location, me, ok, ORG, renderApp } from '../../test/harness';
+import { openMenuGroup } from '../../test/menu';
 import { DATE } from '../../test/reservation-fixtures';
 
 // Block B22c component tests: the HQ area (register DR-75 c–f).
@@ -79,7 +80,8 @@ describe('the HQ area', () => {
   it('an organisation membership gets the HQ menu; the overview shows every location and opens a booking in its own', async () => {
     setup();
     renderApp(`/l/${LOC_A}/hq?date=${DATE}`);
-    const nav = await screen.findByRole('group', { name: 'Hoofdkantoor' });
+    // OS-002: HQ is a section of the menu group Inzichten.
+    const nav = within((await openMenuGroup('Inzichten'))!).getByRole('group', { name: 'Hoofdkantoor' });
     expect(
       within(nav)
         .getAllByRole('link')
@@ -100,8 +102,8 @@ describe('the HQ area', () => {
   it('a location membership has no HQ menu', async () => {
     setup({}, { locationId: LOC_A, permissions: ['reservation.read', 'reservation.create'] });
     renderApp(`/l/${LOC_A}/reservations?date=${DATE}`);
-    await screen.findByRole('navigation', { name: 'Hoofdmenu' });
-    expect(screen.queryByRole('group', { name: 'Hoofdkantoor' })).not.toBeInTheDocument();
+    const insights = await openMenuGroup('Inzichten');
+    expect(insights && within(insights).queryByRole('group', { name: 'Hoofdkantoor' })).toBeNull();
   });
 
   it('creates a location with one submit and reloads the list', async () => {

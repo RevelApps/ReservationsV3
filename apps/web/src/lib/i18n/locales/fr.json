@@ -198,7 +198,10 @@
       "guests": "Clients",
       "waitingCount": "{count, plural, one {# client attend} other {# clients attendent}}",
       "marketing": "Marketing",
-      "campaigns": "Campagnes"
+      "campaigns": "Campagnes",
+      "planning": "Planning",
+      "insights": "Analyses",
+      "guestList": "Fichier clients"
     },
     "location": {
       "label": "Établissement",

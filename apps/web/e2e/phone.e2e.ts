@@ -127,11 +127,11 @@ test('Bookings: Calendar and Tables, scrolling, the full-screen reservation (AC-
   expect(inCalendar).toEqual(expect.arrayContaining([...ids].sort()));
 
   // AC-4: scrolled down, the header has gone under the navigation and the last row is fully in view.
-  const main = page.locator('#main');
+  // OS-002: the screens scroll in Book's work area inside the shell's #main.
+  const main = page.locator('#main > .work-main');
   await main.evaluate((el) => el.scrollTo(0, el.scrollHeight));
-  const navBottom = await page
-    .getByRole('navigation', { name: 'Hoofdmenu' })
-    .evaluate((el) => el.getBoundingClientRect().bottom);
+  // OS-002: the top bar of the shell; the menu itself is the tab bar at the bottom on a phone.
+  const navBottom = await page.locator('header.g1s-top').evaluate((el) => el.getBoundingClientRect().bottom);
   const headBottom = await page.locator('.pb-head').evaluate((el) => el.getBoundingClientRect().bottom);
   expect(headBottom).toBeLessThanOrEqual(navBottom);
   const last = calendar.locator('[data-reservation]').last();

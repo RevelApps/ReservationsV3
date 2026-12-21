@@ -364,7 +364,8 @@ describe('locations (acceptance 4)', () => {
     const { router } = renderApp('/');
     expect(await screen.findByRole('heading', { name: 'Geen reserveringen' })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe(`/l/${LOC_A}/reservations`);
-    expect(screen.getByRole('button', { name: 'Wissel van locatie' })).toHaveTextContent('Noord Utrecht');
+    // OS-002: the shell names the switch "<location>, Wissel van locatie".
+    expect(screen.getByRole('button', { name: /Wissel van locatie$/ })).toHaveTextContent('Noord Utrecht');
   });
 
   it('several locations: the picker lists exactly the API’s locations, the last used one marked', async () => {

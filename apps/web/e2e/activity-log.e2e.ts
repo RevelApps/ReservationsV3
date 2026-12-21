@@ -68,7 +68,9 @@ test.describe('the activity log', () => {
     await signedIn(page, env.people.manager);
     const moved = await bookAndMove(page);
 
-    await page.getByRole('link', { name: 'Rapportage' }).click();
+    // OS-002: Rapportage is in the menu group Inzichten.
+    await page.getByRole('navigation', { name: 'Hoofdmenu' }).getByRole('button', { name: 'Inzichten' }).click();
+    await page.getByRole('group', { name: 'Inzichten' }).getByRole('link', { name: 'Rapportage' }).click();
     await page.getByRole('link', { name: 'Logboek' }).click();
     await expect(page).toHaveURL(new RegExp(`/l/${UTRECHT}/reports/log$`));
     await expect(page.getByText(/Elke wijziging aan een reservering wordt vastgelegd/)).toBeVisible();

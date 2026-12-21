@@ -1,4 +1,4 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 import type { Person } from './environment';
 import { mailsTo, readEnvironment, SMTP_PORT, WEB_BASE_URL } from './environment';
 import { decoded } from './mail';
@@ -75,8 +75,11 @@ const LANGUAGE_CODES: Record<string, string> = { Nederlands: 'nl', English: 'en'
 export async function inLanguage(page: Page, name: string): Promise<boolean> {
   // index.html starts as `lang="nl"` and the app applies a signed-in user's language after its first
   // render; a guest page shows its choice at once.
-  await page.locator('button.cms-who, button.cms-avatar, button.av, button[lang]:has(.lang-short)').first().waitFor();
-  if (await page.locator('button.cms-who, button.cms-avatar, button.av').count()) {
+  await page
+    .locator('button.g1s-account, button.cms-who, button.cms-avatar, button.av, button[lang]:has(.lang-short)')
+    .first()
+    .waitFor();
+  if (await page.locator('button.g1s-account, button.cms-who, button.cms-avatar, button.av').count()) {
     const me = await page.request.get('/api/me');
     if (me.ok()) {
       const locale = ((await me.json()) as { user: { locale: string } }).user.locale;
@@ -103,8 +106,18 @@ export async function chooseLanguage(page: Page, name: string): Promise<void> {
   if (await button.isVisible().catch(() => false)) {
     await button.click();
   } else {
-    await page.locator('button.cms-who, button.cms-avatar, button.av').first().click();
+    await page.locator('button.g1s-account, button.cms-who, button.cms-avatar, button.av').first().click();
     await page.getByRole('menuitemradio', { name, exact: true }).click();
   }
   await expect(page.locator('html')).toHaveAttribute('lang', LANGUAGE_CODES[name]!);
+}
+
+/** OS-002: opens a main group of the guestit. one menu (a popover in the compact panel, the tree when wide) and
+ *  returns the group, so a spec finds a destination the way a person does. */
+export async function openMenuGroup(page: Page, name: string): Promise<Locator> {
+  const button = page.locator('nav').getByRole('button', { name, exact: true }).first();
+  if ((await button.getAttribute('aria-expanded')) !== 'true') await button.click();
+  const group = page.getByRole('group', { name, exact: true });
+  await expect(group).toBeVisible();
+  return group;
 }

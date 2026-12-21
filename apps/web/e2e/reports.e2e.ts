@@ -17,7 +17,9 @@ async function signedIn(page: Page, person: Person) {
 test.describe('reports', () => {
   test('a manager opens the reports: figures, charts, days; another period; English', async ({ page }) => {
     await signedIn(page, env.people.manager);
-    await page.getByRole('link', { name: 'Rapportage' }).click();
+    // OS-002: Rapportage is in the menu group Inzichten.
+    await page.getByRole('navigation', { name: 'Hoofdmenu' }).getByRole('button', { name: 'Inzichten' }).click();
+    await page.getByRole('group', { name: 'Inzichten' }).getByRole('link', { name: 'Rapportage' }).click();
     await expect(page).toHaveURL(new RegExp(`/l/${UTRECHT}/reports$`));
     const tiles = page.getByRole('list', { name: 'Kerncijfers' });
     await expect(tiles.getByRole('listitem')).toHaveCount(8);
@@ -48,7 +50,10 @@ test.describe('reports', () => {
 
   test('Floor Staff have no reports in the menu, and the server refuses them', async ({ page }) => {
     await signedIn(page, env.people.floorStaff);
-    await expect(page.getByRole('navigation', { name: 'Hoofdmenu' })).toBeVisible();
+    const nav = page.getByRole('navigation', { name: 'Hoofdmenu' });
+    await expect(nav).toBeVisible();
+    // OS-002: without reports (and without HQ) there is no group Inzichten at all.
+    await expect(nav.getByRole('button', { name: 'Inzichten' })).toHaveCount(0);
     await expect(page.getByRole('link', { name: 'Rapportage' })).toHaveCount(0);
     await page.goto(`/l/${UTRECHT}/reports`);
     await expect(page.getByRole('alert')).toBeVisible();
