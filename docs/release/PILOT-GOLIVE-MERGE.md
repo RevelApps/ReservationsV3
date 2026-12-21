@@ -58,3 +58,15 @@ Rules used for every merge:
 - `packages/contracts/src/widget/widget-design.ts`: one `storableWidgetDesign` that applies both filters: empty welcome entries are dropped, and the welcome key when none is left (item 10); a package without a price basis is stored without the key (item 9).
 - `widget-design.test.ts`: both sides' tests kept. The base test "a chosen price basis of a later release (item 9) is the only thing dropped" stays removed, as zc-type-price removed it on purpose (`4e95cdd8`).
 - `widget-design.integration.test.ts`: both pairs of tests kept whole, each rebuilt from its own side.
+
+## Also needed on main
+
+- **Notification send / reservation cancel deadlock** (commit `080a6994`, branch `fix/next4-sender-lock-order`):
+  `packages/backend/src/notifications/sender.ts` (`NotificationSender.send`) and the regression test
+  `apps/api/test/notifications/send-cancel-lock-order.integration.test.ts`.
+  - The problem: a reservation writer (for example a staff cancel) locks the reservation and then drops its
+    queued messages. The sender locked the message first and then inserted the manage-link token, whose foreign
+    key needs the reservation. The opposite lock order deadlocked, and the cancel answered 500.
+  - The fix: the sender now locks the reservation (`FOR KEY SHARE`) before the message.
+  - Main `a7b03b22` has the same code, so it has this deadlock too. Take this commit into main together with this
+    branch, or on its own.
