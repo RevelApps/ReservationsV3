@@ -423,3 +423,18 @@
   font-weight: 600;
   color: var(--ink);
 }
+
+/* FEAT-037 part 4: Claude's wording of the advice. */
+.advicesummary {
+  margin-top: 12px;
+  padding: 12px 16px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-btn);
+  background: var(--surface-0);
+}
+.advicesummary p {
+  margin: 0;
+}
+.advicesummary p + p {
+  margin-top: 6px;
+}

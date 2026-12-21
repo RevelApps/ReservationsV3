@@ -442,7 +442,7 @@ import {
   WidgetEmbed,
 } from '../widget/widget-design.ts';
 import { OptimizerKpis } from '../reporting/optimizer-kpis.ts';
-import { LocationAdvice } from '../reporting/advice.ts';
+import { AdviceSummary, AdviceSummaryQuery, LocationAdvice } from '../reporting/advice.ts';
 import { PredictionQuery, Predictions } from '../predictions/predictions.ts';
 import {
   Attachment,
@@ -4226,6 +4226,7 @@ function registerReporting(registry: OpenAPIRegistry): void {
     OrganisationReport,
     OptimizerKpis,
     LocationAdvice,
+    AdviceSummary,
     Predictions,
     TodayOverview,
     DayStrip,
@@ -4364,6 +4365,19 @@ function registerReporting(registry: OpenAPIRegistry): void {
     parameters: params('OrgId', 'LocationId'),
     request: { query: ReportQuery as never },
     responses: { 200: withRequestId('The advice', 'LocationAdvice'), ...read } as never,
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/orgs/{orgId}/locations/{locationId}/reports/advice/summary',
+    operationId: 'getLocationAdviceSummary',
+    tags: ['reporting'],
+    summary:
+      'The watcher worded by Claude (report.read; FEAT-037, DR-197): only the computed facts are sent, no guest data. ' +
+      '`available` is false while the AI is off (DR-23) or gave no usable answer.',
+    security,
+    parameters: params('OrgId', 'LocationId'),
+    request: { query: AdviceSummaryQuery as never },
+    responses: { 200: withRequestId('The summary', 'AdviceSummary'), ...read } as never,
   });
   registry.registerPath({
     method: 'get',

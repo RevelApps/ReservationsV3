@@ -5763,7 +5763,8 @@
       "idleDo": "{count, plural, one {Empfehlung: Prüfen Sie, ob dieser Tisch ein zu hohes Minimum hat, ungünstig steht oder besser anders eingerichtet wird.} other {Empfehlung: Prüfen Sie, ob diese Tische ein zu hohes Minimum haben, ungünstig stehen oder besser anders eingerichtet werden.}}",
       "noShowTitle": "Viele No-Shows am {day} ({share})",
       "noShowBody": "Von den {of} abgeschlossenen Buchungen am {day} in den letzten 90 Tagen erschienen {count} nicht.",
-      "noShowDo": "Empfehlung: Senden Sie an diesem Tag eine zusätzliche Erinnerung oder verlangen Sie eine Anzahlung."
+      "noShowDo": "Empfehlung: Senden Sie an diesem Tag eine zusätzliche Erinnerung oder verlangen Sie eine Anzahlung.",
+      "summaryBy": "Von Claude zusammengefasst auf Basis der berechneten Zahlen unten. Prüfen Sie die Empfehlung selbst."
     }
   },
   "predict": {

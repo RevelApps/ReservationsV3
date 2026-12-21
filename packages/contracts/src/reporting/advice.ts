@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { Locale } from '../common/locale.ts';
 import { LocalDateString } from '../services/service.ts';
 
 /**
@@ -87,3 +88,16 @@ export const LocationAdvice = z.object({
   items: z.array(AdviceItem),
 });
 export type LocationAdvice = z.infer<typeof LocationAdvice>;
+
+/**
+ * FEAT-037 part 4: Claude words the advice of the same period, in the given
+ * language. `available` is false while the AI is off (DR-23) or the call did
+ * not give a usable answer; the card then shows the computed advice only.
+ *
+ *   GET /orgs/{orgId}/locations/{locationId}/reports/advice/summary?from&to&locale   (report.read)
+ */
+export const AdviceSummaryQuery = z.strictObject({ from: LocalDateString, to: LocalDateString, locale: Locale });
+export type AdviceSummaryQuery = z.infer<typeof AdviceSummaryQuery>;
+
+export const AdviceSummary = z.object({ available: z.boolean(), text: z.string().nullable() });
+export type AdviceSummary = z.infer<typeof AdviceSummary>;

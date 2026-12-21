@@ -1,6 +1,6 @@
-import { Inject, Injectable } from '@nestjs/common';
-import type { LocationAdvice, ReportQuery } from '@guestit/contracts';
-import { addDays } from '@guestit/backend';
+import { Inject, Injectable, Logger } from '@nestjs/common';
+import type { AdviceSummary, AdviceSummaryQuery, LocationAdvice, ReportQuery } from '@guestit/contracts';
+import { addDays, adviceFacts, type AdviceWriter, adviceWriterFromEnv } from '@guestit/backend';
 import { sql, type Transaction } from 'kysely';
 import { ApiError } from '../../common/api-error';
 import { Clock } from '../../common/clock';
@@ -14,6 +14,8 @@ import { type Demand, minimumAdvice, settingsAdvice, signalAdvice } from './advi
 
 /** The searches of the four weeks before today stand next to the advice. */
 const DEMAND_DAYS = 28;
+/** A worded summary is kept this long per location, period and set of facts, so a page load costs no call. */
+const SUMMARY_TTL_MS = 6 * 60 * 60_000;
 /** No-shows are judged per weekday over this many days before today. */
 const NO_SHOW_DAYS = 90;
 /** No party size above this is looked at, whatever the online maximum. */
@@ -27,6 +29,11 @@ const MAX_PARTY = 20;
  */
 @Injectable()
 export class AdviceService extends ScopedRepository {
+  private readonly logger = new Logger(AdviceService.name);
+  /** FEAT-037 part 4: null = Claude is off (the default; DR-23). Read once; a bad setting is simply off. */
+  private readonly writer: AdviceWriter | null = adviceWriterFromEnv(process.env);
+  private readonly summaries = new Map<string, { at: number; text: string | null }>();
+
   constructor(
     @Inject(DATABASE) database: Database | null,
     @Inject(Clock) private readonly clock: Clock,
@@ -89,6 +96,30 @@ export class AdviceService extends ScopedRepository {
       const items = [...minimum, ...settingsAdvice(input.world), ...signalAdvice(input.world, history, advised)];
       return { locationId, from: query.from, to: query.to, datesChecked: dates.length, items };
     });
+  }
+
+  /**
+   * FEAT-037 part 4: Claude words the advice. Off, failed or declined = not
+   * available; it never fails the request and never blocks the card. Only the
+   * allowlisted facts are sent (`adviceFacts`).
+   */
+  async summary(scope: TenantContext, query: AdviceSummaryQuery): Promise<AdviceSummary> {
+    if (!this.writer) return { available: false, text: null };
+    const advice = await this.location(scope, { from: query.from, to: query.to });
+    const facts = adviceFacts(advice, query.locale);
+    const key = `${advice.locationId}|${JSON.stringify(facts)}`;
+    const now = this.clock.now().getTime();
+    const kept = this.summaries.get(key);
+    if (kept && now - kept.at < SUMMARY_TTL_MS) return { available: kept.text !== null, text: kept.text };
+    let text: string | null = null;
+    try {
+      text = await this.writer(facts);
+    } catch (error) {
+      this.logger.warn(`watcher summary failed: ${error instanceof Error ? error.name : 'error'}`);
+    }
+    if (this.summaries.size > 500) this.summaries.clear();
+    this.summaries.set(key, { at: now, text });
+    return { available: text !== null, text };
   }
 
   /** What happened before today, as counts only (FEAT-037 part 3): bookings and used tables, no-shows per weekday. */

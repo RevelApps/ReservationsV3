@@ -5763,7 +5763,8 @@
       "idleDo": "{count, plural, one {Conseil : vérifiez si cette table a un minimum trop élevé, un mauvais emplacement ou mérite une autre configuration.} other {Conseil : vérifiez si ces tables ont un minimum trop élevé, un mauvais emplacement ou méritent une autre configuration.}}",
       "noShowTitle": "Beaucoup de no-shows le {day} ({share})",
       "noShowBody": "Sur les {of} réservations terminées le {day} ces 90 derniers jours, {count} ne se sont pas présentées.",
-      "noShowDo": "Conseil : envoyez un rappel supplémentaire ce jour-là ou demandez un acompte."
+      "noShowDo": "Conseil : envoyez un rappel supplémentaire ce jour-là ou demandez un acompte.",
+      "summaryBy": "Résumé par Claude à partir des chiffres calculés ci-dessous. Vérifiez le conseil vous-même."
     }
   },
   "predict": {

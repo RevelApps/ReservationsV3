@@ -34,6 +34,7 @@ export function AdviceCard({ scope, today, locale }: { scope: Scope; today: stri
     <section className="card reportcard advicecard" aria-labelledby="rep-advice">
       <h2 id="rep-advice">{t('reports.advice.title')}</h2>
       <p className="t-sm ink3">{t('reports.advice.sub', { count: ADVICE_DAYS })}</p>
+      <AdviceSummaryText scope={scope} from={today} to={to} locale={locale} />
       {items.length === 0 ? (
         <p className="t-sm ink3">{t('reports.advice.none', { count: datesChecked })}</p>
       ) : (
@@ -200,5 +201,23 @@ function AdviceText({ item, locale }: { item: AdviceItem; locale: Locale }) {
       ) : null}
       <p className="advicedo">{t('reports.advice.minimumDo', { count: party })}</p>
     </>
+  );
+}
+
+/** FEAT-037 part 4: Claude's wording of the same advice, shown only when the AI is on and answered. Plain text. */
+function AdviceSummaryText({ scope, from, to, locale }: { scope: Scope; from: string; to: string; locale: Locale }) {
+  const { t } = useTranslation();
+  const summary = useQuery({
+    queryKey: ['reports', scope.locationId, 'advice', 'summary', from, to, locale],
+    queryFn: () => api.locationAdviceSummary(scope, from, to, locale),
+    staleTime: 60 * 60_000,
+    retry: false,
+  });
+  if (!summary.data?.available || !summary.data.text) return null;
+  return (
+    <div className="advicesummary">
+      <p>{summary.data.text}</p>
+      <p className="t-sm ink3">{t('reports.advice.summaryBy')}</p>
+    </div>
   );
 }

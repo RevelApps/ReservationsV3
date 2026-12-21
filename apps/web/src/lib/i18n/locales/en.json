@@ -5763,7 +5763,8 @@
       "idleDo": "{count, plural, one {Advice: check whether this table has too high a minimum, a poor spot, or is better set up differently.} other {Advice: check whether these tables have too high a minimum, a poor spot, or are better set up differently.}}",
       "noShowTitle": "Many no-shows on {day} ({share})",
       "noShowBody": "Of the {of} settled bookings on {day} in the past 90 days, {count} did not show up.",
-      "noShowDo": "Advice: send an extra reminder on that day or ask for a deposit."
+      "noShowDo": "Advice: send an extra reminder on that day or ask for a deposit.",
+      "summaryBy": "Summarised by Claude from the computed figures below. Check the advice yourself."
     }
   },
   "predict": {

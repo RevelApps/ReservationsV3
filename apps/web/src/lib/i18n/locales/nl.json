@@ -5763,7 +5763,8 @@
       "idleDo": "{count, plural, one {Advies: kijk of deze tafel een te hoog minimum heeft, slecht ligt of beter anders ingedeeld kan worden.} other {Advies: kijk of deze tafels een te hoog minimum hebben, slecht liggen of beter anders ingedeeld kunnen worden.}}",
       "noShowTitle": "Veel no-shows op {day} ({share})",
       "noShowBody": "Van de {of} afgeronde boekingen op {day} in de afgelopen 90 dagen kwamen er {count} niet opdagen.",
-      "noShowDo": "Advies: stuur op die dag een extra herinnering of vraag een aanbetaling."
+      "noShowDo": "Advies: stuur op die dag een extra herinnering of vraag een aanbetaling.",
+      "summaryBy": "Samengevat door Claude op basis van de berekende cijfers hieronder. Controleer het advies zelf."
     }
   },
   "predict": {

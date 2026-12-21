@@ -3,6 +3,8 @@ import {
   type DayStrip,
   DayStripQuery,
   type GiftCardReport,
+  type AdviceSummary,
+  AdviceSummaryQuery,
   type LocationAdvice,
   type LocationReport,
   type OptimizerKpis,
@@ -69,6 +71,16 @@ export class ReportingController {
   @RequirePermission('report.read')
   adviceFor(@Ctx() ctx: RequestContext, @Query(new ZodBody(ReportQuery)) query: ReportQuery): Promise<LocationAdvice> {
     return this.advice.location(ctx.scope, query);
+  }
+
+  /** FEAT-037 part 4: Claude words the advice; `available: false` while the AI is off (DR-23). */
+  @Get('locations/:locationId/reports/advice/summary')
+  @RequirePermission('report.read')
+  adviceSummary(
+    @Ctx() ctx: RequestContext,
+    @Query(new ZodBody(AdviceSummaryQuery)) query: AdviceSummaryQuery,
+  ): Promise<AdviceSummary> {
+    return this.advice.summary(ctx.scope, query);
   }
 
   @Get('reports/summary')
