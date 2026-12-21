@@ -543,8 +543,9 @@ describe('a time proposed for a large request in a zone too small for it (ZC ite
 // Codex (ZC item 6): a zone picked instead of the request's own one must have a table the party may sit at. A
 // stored table requirement (block B19), such as a wheelchair-accessible table, is never dropped by the move.
 describe('a time proposed for a large request that needs an accessible table (ZC item 6, Codex)', () => {
+  // Each test has its own restaurant, zones and tables, so it also runs alone.
   let a: Restaurant;
-  const accessSlug = 'pub-proposal-access';
+  let accessSlug = '';
   const get = async (id: string) => Reservation.parse((await a.admin.send('get', a.path(`/reservations/${id}`))).body);
   const proposeIn = (id: string, body: object) =>
     a.admin.send('post', a.path(`/reservations/${id}/proposal`), body, { headers: idempotency() });
@@ -576,11 +577,9 @@ describe('a time proposed for a large request that needs an accessible table (ZC
     await owner.query(`UPDATE reservation SET required_attributes = ARRAY['wheelchair'] WHERE id = $1`, [asked.id]);
     return { asked, token: tokenOf(asked.manageUrl) };
   };
-  let terrasId = '';
-  let t1Id = '';
-
-  beforeAll(async () => {
-    a = await restaurant(app, 'proposal-access');
+  const fresh = async (name: string) => {
+    a = await restaurant(app, name);
+    accessSlug = `pub-${name}`;
     await owner.query(
       `INSERT INTO location_reservation_settings (organisation_id, location_id, online_max_party, lead_minutes)
        VALUES ($1, $2, 2, 60)
@@ -590,9 +589,10 @@ describe('a time proposed for a large request that needs an accessible table (ZC
     );
     // Kamer, the first zone, takes the large request (20 seats) but has no table for 14.
     await table(a.kamer.id, 'K3', 12);
-  }, 60_000);
+  };
 
   it('the only zone with a table for the party has no accessible table: 422 no-zone; a zone with one takes it', async () => {
+    await fresh('proposal-access');
     // Zaal comes first in zone order and seats 14 at one table, but not at a wheelchair-accessible one.
     const zaal = await zone('Zaal', 2);
     await table(zaal, 'Z1', 16);
@@ -618,8 +618,7 @@ describe('a time proposed for a large request that needs an accessible table (ZC
 
     // Terras, later in zone order, has an accessible table for 14: the proposal and the acceptance land there.
     const terras = await zone('Terras', 3);
-    terrasId = terras;
-    t1Id = await table(terras, 'T1', 16, ['wheelchair']);
+    await table(terras, 'T1', 16, ['wheelchair']);
     const proposed = await proposeIn(asked.id, { date: '2026-10-05', time: '20:00', version: before.version });
     expect(proposed.status, JSON.stringify(proposed.body)).toBe(200);
     const shown = await view(token);
@@ -636,6 +635,9 @@ describe('a time proposed for a large request that needs an accessible table (ZC
 
   // Codex (ZC item 6): the request's own zone is judged by the same rule when it is kept.
   it('the request’s own zone has no accessible table for the party: the proposal moves it to a zone with one', async () => {
+    await fresh('proposal-access-own');
+    const terras = await zone('Terras', 3);
+    await table(terras, 'T1', 16, ['wheelchair']);
     const { asked, token } = await askWheelchair('rolstoel-eigen-zone@test.nl', '2026-10-06', 4);
     const before = await get(asked.id);
     // Kamer seats 4 at one table, but at no wheelchair-accessible table.
@@ -644,11 +646,14 @@ describe('a time proposed for a large request that needs an accessible table (ZC
     expect(proposed.status, JSON.stringify(proposed.body)).toBe(200);
     const ok = await accept(token, (await view(token)).proposal!);
     expect(ok.status, JSON.stringify(ok.body)).toBe(200);
-    expect(await get(asked.id)).toMatchObject({ bookingStatus: 'confirmed', time: '20:00', zoneId: terrasId });
+    expect(await get(asked.id)).toMatchObject({ bookingStatus: 'confirmed', time: '20:00', zoneId: terras });
   });
 
   // Codex (ZC item 6): an accessible table that is taken at the proposed time does not count.
   it('the only accessible table for the party is taken at the proposed time: 422 no-zone, nothing proposed', async () => {
+    await fresh('proposal-access-taken');
+    const terras = await zone('Terras', 3);
+    const t1Id = await table(terras, 'T1', 16, ['wheelchair']);
     await a.reservations.create(a.scope, booking({ date: '2026-10-07', time: '20:00', partySize: 2, seatId: t1Id }), {
       actorType: 'staff',
       actorId: a.adminId,
