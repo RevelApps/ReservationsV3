@@ -627,6 +627,26 @@
   --color-brand-primary-hover: var(--action-hover);
   font-family: var(--guestit-font);
 }
+/* OS-002 (21-12-2026): the staff screens now sit in the guestit. one shell, whose root is .g1s; .cms-shell no longer
+   exists in the app, so without this block they fell back on the olive of theme-tokens.css. The same brand roles as
+   above, without the --navigation-* of the old rail (the g1s navigation styles itself). The other .cms-shell rules
+   wait for the UIX round after the go-live. The booking pages have no .g1s and keep the restaurant's style. */
+.g1s {
+  --brand-coral: var(--guestit-coral);
+  --workspace-bg: var(--guestit-linen);
+  --panel-bg: var(--guestit-white);
+  --text-primary: var(--guestit-graphite);
+  --focus-ring: var(--guestit-action);
+  --focus-on-dark: var(--g1-focus);
+  --action-bg: var(--guestit-action);
+  --action-hover: var(--g1-primary-hover);
+  --action-text: var(--g1-on-primary);
+  --signal: var(--action-bg);
+  --signal-press: var(--action-hover);
+  --color-brand-primary: var(--action-bg);
+  --color-brand-primary-hover: var(--action-hover);
+  font-family: var(--guestit-font);
+}
 /* the sign-in page's dark surround (login.css writes #1e1e1b) */
 .auth.auth-login {
   background: var(--guestit-graphite);
