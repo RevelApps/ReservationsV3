@@ -17,6 +17,9 @@ import {
   runAnalysis,
   runDryRun,
   saveMapping,
+  sendCommit,
+  sendDryRun,
+  sendResolve,
   sendRollback,
   uploaded,
 } from './imports-setup';
@@ -203,7 +206,7 @@ describe('anonymisation redacts the import rows of the guest', () => {
     // DB-heavy integration test; under CI load up to ~16 s
   }, 30_000);
 
-  it('a job not yet committed that matched the guest: readable afterwards, the commit refuses the row', async () => {
+  it('a job not yet committed that matched the guest: readable afterwards, its commit is refused', async () => {
     const r = await restaurant(app, 'final-2-pending');
     const org = r.scope.organisationId;
     const existing = (
@@ -231,19 +234,11 @@ describe('anonymisation redacts the import rows of the guest', () => {
       expect(read.status, `${path} ${JSON.stringify(read.body)}`).toBe(200);
       expect(JSON.stringify(read.body)).not.toMatch(ANNA);
     }
-    await requestCommit(r, await getJob(r, job.id));
-    expect(await commits.runCommit(r.scope, job.id)).toBe('committed');
-    const rows = await owner.query<{ row_number: number; result: string; result_code: string | null }>(
-      `SELECT row_number, result, result_code FROM import_record x
-        WHERE import_job_id = $1 AND run = (SELECT commit_run FROM import_job WHERE id = x.import_job_id)
-        ORDER BY row_number`,
-      [job.id],
-    );
-    expect(rows.rows[0]).toMatchObject({ row_number: 1, result: 'error', result_code: 'guest_anonymised' });
-    expect(rows.rows[1]).toMatchObject({ row_number: 2, result: 'created' });
-    const report = await r.admin.send('get', r.path(`/imports/${job.id}/report`));
-    expect(report.status, JSON.stringify(report.body)).toBe(200);
-    expect(JSON.stringify(report.body)).not.toMatch(ANNA);
+    // Codex delta on cf2ee44a, point 1: the job is erased, so its commit is refused (a commit already running
+    // refuses the row instead: guest_anonymised).
+    const commit = await sendCommit(r, await getJob(r, job.id));
+    expect(commit.status, JSON.stringify(commit.body)).toBe(409);
+    expect(commit.body).toMatchObject({ error: { code: 'IMPORT_SOURCE_ERASED' } });
     // DB-heavy integration test; under CI load up to ~16 s
   }, 30_000);
   it('a group with the guest as a candidate: its rows are erased, the exceptions still read', async () => {
@@ -276,6 +271,72 @@ describe('anonymisation redacts the import rows of the guest', () => {
     expect(read.status, JSON.stringify(read.body)).toBe(200);
     expect((read.body as { items: unknown[] }).items.length).toBeGreaterThan(0);
     expect(leak(JSON.stringify(read.body), NAME)).toBeNull();
+    // Codex delta on cf2ee44a, point 3: a decision on the erased group is refused, never a 500.
+    const group = (read.body as { items: { group: string | null }[] }).items[0]!.group!;
+    const resolved = await sendResolve(r, await getJob(r, job.id), [{ kind: 'identity', group, resolution: 'new' }]);
+    expect(resolved.status, JSON.stringify(resolved.body)).toBe(409);
+    expect(resolved.body).toMatchObject({ error: { code: 'IMPORT_SOURCE_ERASED' } });
+    // DB-heavy integration test; under CI load up to ~16 s
+  }, 30_000);
+
+  // Codex delta on cf2ee44a, points 1 and 2: the job's source is never read again, and its preview keeps no values.
+  it('an erased job is never run again and its preview keeps no tag names; a new upload works', async () => {
+    const r = await restaurant(app, 'final-3-erased');
+    const org = r.scope.organisationId;
+    const existing = (
+      await owner.query<{ id: string }>(
+        `INSERT INTO guest (organisation_id, name, email) VALUES ($1, 'Anna P.', 'anna.erase@example.test') RETURNING id`,
+        [org],
+      )
+    ).rows[0]!.id;
+    const file = [
+      'Naam;E-mail;Tags',
+      'Anna Pinda;anna.erase@example.test;Annatag pindaroom',
+      'Bram Blijft;bram.stays@example.test;',
+    ].join('\n');
+    const analysed = await requestAnalysis(r, await uploaded(r, 'tags.csv', Buffer.from(file, 'utf8')));
+    await runAnalysis({ ...deps(), ai: null }, r, analysed.id);
+    const mapped = await saveMapping(r, await getJob(r, analysed.id), {
+      mappings: [
+        { sourceColumn: 'Naam', targetField: 'guest.name' },
+        { sourceColumn: 'E-mail', targetField: 'guest.email' },
+        { sourceColumn: 'Tags', targetField: 'guest.tags' },
+      ],
+      valueMappings: [],
+    });
+    const requested = await requestDryRun(r, mapped);
+    expect(await runDryRun(deps(), r, requested.id)).toBe('validated');
+    const before = await r.admin.send('get', r.path(`/imports/${requested.id}`));
+    expect(JSON.stringify(before.body)).toContain('Annatag pindaroom');
+    const guest = Guest.parse((await r.admin.send('get', `/orgs/${org}/guests/${existing}`)).body);
+    const res = await r.admin.send(
+      'post',
+      `/orgs/${org}/guests/${existing}/anonymise`,
+      { version: guest.version, reason: 'Verzoek van de gast' },
+      { headers: idempotency() },
+    );
+    expect(res.status, JSON.stringify(res.body)).toBeLessThan(300);
+    const after = await r.admin.send('get', r.path(`/imports/${requested.id}`));
+    expect(after.status, JSON.stringify(after.body)).toBe(200);
+    expect(leak(JSON.stringify(after.body))).toBeNull();
+    const job = await getJob(r, requested.id);
+    const refused = [
+      await sendDryRun(r, job),
+      await r.admin.send(
+        'post',
+        r.path(`/imports/${job.id}/analyze`),
+        { version: job.version },
+        { headers: idempotency() },
+      ),
+      await sendCommit(r, job),
+      await sendResolve(r, job, [{ kind: 'identity', group: 'g1', resolution: 'new' }]),
+    ];
+    for (const answer of refused) {
+      expect(answer.status, JSON.stringify(answer.body)).toBe(409);
+      expect(answer.body).toMatchObject({ error: { code: 'IMPORT_SOURCE_ERASED' } });
+    }
+    // The same file uploaded again is a new import.
+    await requestAnalysis(r, await uploaded(r, 'tags.csv', Buffer.from(file, 'utf8')));
     // DB-heavy integration test; under CI load up to ~16 s
   }, 30_000);
 });

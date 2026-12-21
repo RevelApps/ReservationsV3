@@ -2718,6 +2718,7 @@
           "IMPORT_BUSY": "L’import d’essai est encore en cours.",
           "IMPORT_FAILED": "Ce fichier n’a pas pu être lu.",
           "IMPORT_NOT_MAPPED": "Enregistrez d’abord l’association.",
+          "IMPORT_SOURCE_ERASED": "Un client de ce fichier a été anonymisé : cet import ne peut plus être exécuté. Téléversez à nouveau le fichier.",
           "IMPORT_MAPPING_INCOMPLETE": "Associez d’abord les champs obligatoires.",
           "FORBIDDEN": "Vous n’avez pas l’autorisation pour cela.",
           "IMPORT_NO_DRY_RUN": "Lancez d’abord l’import d’essai.",
@@ -2803,6 +2804,7 @@
           "IMPORT_BUSY": "L’import est toujours en cours.",
           "IMPORT_NOT_INTERRUPTED": "Seul un import interrompu peut être repris.",
           "IMPORT_DRY_RUN_STALE": "Un fichier de cet import a changé depuis l’import d’essai. Relancez l’import d’essai.",
+          "IMPORT_SOURCE_ERASED": "Un client de ce fichier a été anonymisé : cet import ne peut plus être exécuté. Téléversez à nouveau le fichier.",
           "IMPORT_NOT_COMMITTED": "Seul un fichier importé peut être annulé.",
           "IMPORT_ROLLED_BACK": "Cet import a déjà été annulé.",
           "FORBIDDEN": "Vous n’avez pas l’autorisation pour cela."

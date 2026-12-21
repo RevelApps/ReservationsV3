@@ -102,6 +102,12 @@ export async function analyzeImport(
     });
     return 'skipped';
   }
+  // DR-194, Codex delta on cf2ee44a, point 1: anonymising a guest erased rows of this job; its source is never
+  // read again (the request is refused too; this is a run queued before).
+  const erased = await withTenantContext(db, scope, (trx) =>
+    trx.selectFrom('import_job').select('erased_at').where('id', '=', importJobId).executeTakeFirst(),
+  );
+  if (erased?.erased_at) return fail(deps, scope, job, 'file_missing');
   // FEAT-027 part 7: the platform's AI import switch — off means no AI call at all.
   if ((deps.ai || deps.documents) && !(await importAiSwitchOn(db))) {
     logger.info('import AI switched off by Guestit: the mapping is manual', fields);

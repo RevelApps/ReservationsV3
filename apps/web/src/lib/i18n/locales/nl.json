@@ -2718,6 +2718,7 @@
           "IMPORT_BUSY": "De proefimport loopt nog.",
           "IMPORT_FAILED": "Dit bestand kon niet gelezen worden.",
           "IMPORT_NOT_MAPPED": "Sla eerst de koppeling op.",
+          "IMPORT_SOURCE_ERASED": "Een gast uit dit bestand is geanonimiseerd, dus deze import kan niet meer worden uitgevoerd. Upload het bestand opnieuw.",
           "IMPORT_MAPPING_INCOMPLETE": "Koppel eerst de verplichte velden.",
           "FORBIDDEN": "Je hebt hier geen rechten voor.",
           "IMPORT_NO_DRY_RUN": "Start eerst de proefimport.",
@@ -2803,6 +2804,7 @@
           "IMPORT_BUSY": "De import loopt nog.",
           "IMPORT_NOT_INTERRUPTED": "Alleen een onderbroken import kan worden hervat.",
           "IMPORT_DRY_RUN_STALE": "Een bestand van deze import is na de proefimport gewijzigd. Start de proefimport opnieuw.",
+          "IMPORT_SOURCE_ERASED": "Een gast uit dit bestand is geanonimiseerd, dus deze import kan niet meer worden uitgevoerd. Upload het bestand opnieuw.",
           "IMPORT_NOT_COMMITTED": "Alleen een geïmporteerd bestand kan worden teruggedraaid.",
           "IMPORT_ROLLED_BACK": "Deze import is al teruggedraaid.",
           "FORBIDDEN": "Je hebt hier geen rechten voor."

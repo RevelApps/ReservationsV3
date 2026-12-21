@@ -80,7 +80,7 @@ import type { DB } from '../../database/db.generated';
 import type { TenantContext } from '../../database/tenant-context';
 import { AuditWriter } from '../audit/audit-writer';
 import { PermissionChecker } from '../tenancy/access';
-import { COMMIT_STATES, commitParts } from './import-commit.records';
+import { COMMIT_STATES, commitParts, sourceErased, sourceErasedRefused } from './import-commit.records';
 import { ScopedRepository } from '../tenancy/scoped-repository';
 
 export const IMPORT_STORE = Symbol('IMPORT_STORE');
@@ -424,6 +424,7 @@ export class ImportService extends ScopedRepository {
       const row = await this.row(trx, scope, id, true);
       checkVersion(row.version, version);
       refuseCommitted(row.status);
+      if (await sourceErased(trx, id)) throw sourceErasedRefused();
       if (row.status === 'analyzing') throw ApiError.conflict('IMPORT_BUSY', 'The file is being analysed.');
       if (row.status === 'failed') {
         throw ApiError.conflict('IMPORT_FAILED', 'This file could not be read; upload a corrected file.');
@@ -653,6 +654,8 @@ export class ImportService extends ScopedRepository {
       const row = await this.row(trx, scope, id, true);
       checkVersion(row.version, body.version);
       refuseCommitted(row.status);
+      // DR-194, Codex delta on cf2ee44a, point 1: never a dry run of a source whose guest was anonymised.
+      if (await sourceErased(trx, id)) throw sourceErasedRefused();
       if (row.status === 'analyzing' || row.status === 'validating') {
         throw ApiError.conflict('IMPORT_BUSY', 'The import is being processed.');
       }
@@ -816,6 +819,8 @@ export class ImportService extends ScopedRepository {
     return this.inScope(scope, async (trx) => {
       const row = await this.row(trx, scope, id, true);
       checkVersion(row.version, body.version);
+      // DR-194, Codex delta on cf2ee44a, point 3: the erased rows are not planned again (409, never a 500).
+      if (await sourceErased(trx, id)) throw sourceErasedRefused();
       const run = await this.currentRun(trx, id, row.status);
       const job = await trx
         .selectFrom('import_job')

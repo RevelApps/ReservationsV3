@@ -780,6 +780,13 @@ the person's decision (the lead, 2026-12-20).**
   values of those jobs' columns (`import_source.schema_json`, the mapping
   screen's examples) go as well. A row not yet carried out is refused by the
   commit (`guest_anonymised`).
+  After the Codex delta on `cf2ee44a`: such a job is marked erased
+  (`import_job.erased_at`, migration `20270109100000`). Every later
+  analysis, dry run, decision, commit and resume of it is refused with 409
+  `IMPORT_SOURCE_ERASED`, and a worker run queued before fails or stops
+  (`source_erased`); a new upload of the file is a new import. Its preview
+  keeps only numbers and codes: the unmapped and status values of the source
+  and the names of new tags go.
 - *The DR-189 downs* (final Codex review of `190009de`): stepping down
   `20270104100000` and `20270104110000` takes `shared_value`, `ignored_value`
   and `too_long` out of the stored plans and the jobs' notice counts as well

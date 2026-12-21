@@ -194,6 +194,12 @@ export async function dryRunImport(
     logger.info('import dry run skipped: the job is not waiting for one', { ...fields, status: job?.status ?? null });
     return 'skipped';
   }
+  // DR-194, Codex delta on cf2ee44a, point 1: anonymising a guest erased rows of this job; its source is never
+  // read again (the request is refused too; this is a run queued before).
+  const erased = await withTenantContext(db, scope, (trx) =>
+    trx.selectFrom('import_job').select('erased_at').where('id', '=', importJobId).executeTakeFirst(),
+  );
+  if (erased?.erased_at) return fail(deps, scope, job);
   if (!deps.store) throw new Error('the import dry run needs object storage (OBJECT_STORAGE_*)');
   let document: SourceDocument | null;
   try {

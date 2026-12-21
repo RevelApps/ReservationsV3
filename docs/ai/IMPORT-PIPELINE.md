@@ -262,6 +262,9 @@ ReservationRow  { externalId, guestRef, date, time, partySize, status,
     samples of that job; plans, results and figures stay; the commit refuses
     such a row (`guest_anonymised`). The uploaded file is kept (DR-194,
     post-go-live).
+  - Such a job is marked erased (`import_job.erased_at`): analysis, dry run,
+    decisions, commit and resume give 409 `IMPORT_SOURCE_ERASED`; its preview
+    loses the unmapped values, status values and new tag names.
   - The simulated AI never maps a column named "Has no show" (a guest fact of
     Zenchef's guest export) to `reservation.noShow`, nor the review opt-ins
     ("Mail optin review", "SMS optin review") and their dates ("Registration

@@ -59,6 +59,7 @@ import {
   COMMIT_STATES,
   commitBlocker,
   commitParts,
+  sourceErasedRefused,
   type CommitColumns,
   provenanceCounts,
 } from './import-commit.records';
@@ -486,6 +487,7 @@ export class ImportCommitService extends ScopedRepository {
 
   private async refuseUnsound(trx: Transaction<DB>, id: string, location: JobLocation): Promise<void> {
     const unsound = await commitBlocker(trx, id, location);
+    if (unsound === 'source_erased') throw sourceErasedRefused();
     if (unsound === 'dry_run_stale') {
       throw ApiError.conflict('IMPORT_DRY_RUN_STALE', 'A file of this import changed since the dry run: run it again.');
     }

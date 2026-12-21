@@ -2718,6 +2718,7 @@
           "IMPORT_BUSY": "Der Probeimport läuft noch.",
           "IMPORT_FAILED": "Diese Datei konnte nicht gelesen werden.",
           "IMPORT_NOT_MAPPED": "Speichern Sie zuerst die Zuordnung.",
+          "IMPORT_SOURCE_ERASED": "Ein Gast aus dieser Datei wurde anonymisiert, daher kann dieser Import nicht mehr ausgeführt werden. Laden Sie die Datei erneut hoch.",
           "IMPORT_MAPPING_INCOMPLETE": "Ordnen Sie zuerst die Pflichtfelder zu.",
           "FORBIDDEN": "Sie haben keine Berechtigung dafür.",
           "IMPORT_NO_DRY_RUN": "Führen Sie zuerst den Probeimport durch.",
@@ -2803,6 +2804,7 @@
           "IMPORT_BUSY": "Der Import läuft noch.",
           "IMPORT_NOT_INTERRUPTED": "Nur ein unterbrochener Import kann fortgesetzt werden.",
           "IMPORT_DRY_RUN_STALE": "Eine Datei dieses Imports wurde nach dem Probeimport geändert. Führen Sie den Probeimport erneut durch.",
+          "IMPORT_SOURCE_ERASED": "Ein Gast aus dieser Datei wurde anonymisiert, daher kann dieser Import nicht mehr ausgeführt werden. Laden Sie die Datei erneut hoch.",
           "IMPORT_NOT_COMMITTED": "Nur eine importierte Datei kann rückgängig gemacht werden.",
           "IMPORT_ROLLED_BACK": "Dieser Import wurde bereits rückgängig gemacht.",
           "FORBIDDEN": "Dafür haben Sie keine Berechtigung."

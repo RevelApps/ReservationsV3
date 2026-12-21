@@ -2,6 +2,7 @@ import type { ImportProgress, ImportReconciliation, ImportRollback } from '@gues
 import { heldDependencies, type JobLocation, mappedOtherLocationColumns } from '@guestit/backend';
 import type { Transaction } from 'kysely';
 import type { DB } from '../../database/db.generated';
+import { ApiError } from '../../common/api-error';
 
 /**
  * Reading the commit of an import job (block B25; AIMIG-010..013,
@@ -65,7 +66,9 @@ export async function commitBlocker(
   trx: Transaction<DB>,
   jobId: string,
   location: JobLocation,
-): Promise<'dry_run_stale' | 'other_location_column' | null> {
+): Promise<'source_erased' | 'dry_run_stale' | 'other_location_column' | null> {
+  // DR-194, Codex delta on cf2ee44a, point 1: a job whose rows anonymisation erased is never carried out further.
+  if (await sourceErased(trx, jobId)) return 'source_erased';
   const dependencies = await heldDependencies(trx, jobId);
   if (!dependencies) return 'dry_run_stale';
   if ((await mappedOtherLocationColumns(trx, dependencies, location)).length > 0) return 'other_location_column';
@@ -77,6 +80,20 @@ export async function commitBlocker(
  * checks after its status. Without the location (a caller that never sees
  * an interrupted job), false.
  */
+/** DR-194: whether anonymising a guest erased rows of this job (import_job.erased_at). */
+export async function sourceErased(trx: Transaction<DB>, jobId: string): Promise<boolean> {
+  const row = await trx.selectFrom('import_job').select('erased_at').where('id', '=', jobId).executeTakeFirst();
+  return Boolean(row?.erased_at);
+}
+
+/** 409 IMPORT_SOURCE_ERASED: the job's source holds an anonymised guest; a new upload is the way on. */
+export function sourceErasedRefused(): ApiError {
+  return ApiError.conflict(
+    'IMPORT_SOURCE_ERASED',
+    'A guest of this file was anonymised: this import can no longer be run. Upload the file again.',
+  );
+}
+
 export async function canResume(
   trx: Transaction<DB>,
   row: { id: string; status: string },

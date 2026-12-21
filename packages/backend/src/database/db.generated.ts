@@ -810,6 +810,10 @@ export interface ImportJob {
   dry_run: Generated<number>;
   dry_run_at: Timestamp | null;
   duplicate_confirmed_by: string | null;
+  /**
+   * DR-194: when anonymising a guest erased rows of this job; the job then reads its source never again.
+   */
+  erased_at: Timestamp | null;
   extraction_consent_at: Timestamp | null;
   extraction_consent_by: string | null;
   extraction_json: Json | null;

@@ -226,6 +226,16 @@ export async function eraseGuestTraces(
   // this guest's, so they go too (import_source.schema_json). The column names, types and ratios stay.
   const jobs = [...new Set(redacted.rows.map((r) => r.import_job_id))];
   if (jobs.length > 0) {
+    // Codex delta on cf2ee44a, points 1 and 2: the job is marked erased (no analysis, dry run, decision, commit or
+    // resume reads its source again), and its preview keeps only numbers and codes: the source's unmapped and
+    // status values and the names of new tags go.
+    await sql`
+      UPDATE import_job j
+         SET erased_at = COALESCE(j.erased_at, ${now}),
+             counts_json = CASE WHEN jsonb_typeof(j.counts_json) = 'object'
+               THEN j.counts_json || '{"unmappedValues": [], "statusConversions": [], "newGuestTags": []}'::jsonb
+               ELSE j.counts_json END
+       WHERE j.organisation_id = ${organisationId} AND j.id = ANY (${jobs}::uuid[])`.execute(trx);
     await sql`
       UPDATE import_source j
          SET schema_json = jsonb_set(j.schema_json, '{columns}', (

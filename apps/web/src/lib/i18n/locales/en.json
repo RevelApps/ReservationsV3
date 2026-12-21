@@ -2718,6 +2718,7 @@
           "IMPORT_BUSY": "The dry run is still running.",
           "IMPORT_FAILED": "This file could not be read.",
           "IMPORT_NOT_MAPPED": "Save the mapping first.",
+          "IMPORT_SOURCE_ERASED": "A guest of this file was anonymised, so this import can no longer be run. Upload the file again.",
           "IMPORT_MAPPING_INCOMPLETE": "Map the required fields first.",
           "FORBIDDEN": "You do not have permission for this.",
           "IMPORT_NO_DRY_RUN": "Run the dry run first.",
@@ -2803,6 +2804,7 @@
           "IMPORT_BUSY": "The import is still running.",
           "IMPORT_NOT_INTERRUPTED": "Only an interrupted import can be resumed.",
           "IMPORT_DRY_RUN_STALE": "A file of this import changed since the dry run. Run the dry run again.",
+          "IMPORT_SOURCE_ERASED": "A guest of this file was anonymised, so this import can no longer be run. Upload the file again.",
           "IMPORT_NOT_COMMITTED": "Only an imported file can be rolled back.",
           "IMPORT_ROLLED_BACK": "This import was already rolled back.",
           "FORBIDDEN": "You do not have permission for this."
