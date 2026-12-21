@@ -5728,6 +5728,23 @@
         "soldPackages": "Packages sold",
         "file": "gift-cards"
       }
+    },
+    "advice": {
+      "title": "Watcher",
+      "sub": "{count, plural, one {Advice on your tables and their rules, worked out from what the widget offers guests online, today. Book changes nothing itself.} other {Advice on your tables and their rules, worked out from what the widget offers guests online, the next # days. Book changes nothing itself.}}",
+      "none": "{count, plural, one {Nothing found. Looked at: # day with bookings.} other {Nothing found. Looked at: # days with bookings.}}",
+      "minimumTitle": "{count, plural, one {Single guests cannot book online ({days}×)} other {Parties of # cannot book online ({days}×)}}",
+      "minimumBody": "{count, plural, one {A single guest gets no time online on {dates}.} other {Parties of # get no time online on {dates}.}}",
+      "moreDates": "{count, plural, one {And # more day.} other {And # more days.}}",
+      "minimumTables": "{count, plural, one {Table {tables} is free and big enough then, but has a higher minimum.} other {Tables {tables} are free and big enough then, but have a higher minimum.}}",
+      "demand": "Last 4 weeks: {count} searches for {party}, {rejected} of them with no time at all that day.",
+      "minimumDo": "{count, plural, one {Advice: set the minimum there to 1, or add a small table.} other {Advice: set the minimum there to #, or add more tables for # that can be pushed together.}}",
+      "combinationTitle": "Combination {name} promises more places than there are chairs",
+      "combinationBody": "{name} takes at most {max} guests, but its tables have {seats} chairs together.",
+      "combinationDo": "Advice: set the maximum to {seats}.",
+      "largeTitle": "{tables}: bookable online by small parties",
+      "largeBody": "A couple can get a table of 20 places or more online once the rest is full.",
+      "largeDo": "Advice: turn online booking off there, or raise the minimum."
     }
   },
   "predict": {

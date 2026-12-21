@@ -5728,6 +5728,23 @@
         "soldPackages": "Verkaufte Arrangements",
         "file": "gutscheine"
       }
+    },
+    "advice": {
+      "title": "Mitdenker",
+      "sub": "{count, plural, one {Hinweise zu Ihren Tischen und ihren Regeln, berechnet aus dem, was das Widget Gästen online anbietet, heute. Book ändert selbst nichts.} other {Hinweise zu Ihren Tischen und ihren Regeln, berechnet aus dem, was das Widget Gästen online anbietet, in den nächsten # Tagen. Book ändert selbst nichts.}}",
+      "none": "{count, plural, one {Nichts gefunden. Geprüft: # Tag mit Reservierungen.} other {Nichts gefunden. Geprüft: # Tage mit Reservierungen.}}",
+      "minimumTitle": "{count, plural, one {Einzelne Gäste können online nicht buchen ({days}×)} other {Gruppen von # können online nicht buchen ({days}×)}}",
+      "minimumBody": "{count, plural, one {Ein einzelner Gast bekommt online keine Zeit am {dates}.} other {Gruppen von # bekommen online keine Zeit am {dates}.}}",
+      "moreDates": "{count, plural, one {Und noch # Tag.} other {Und noch # Tage.}}",
+      "minimumTables": "{count, plural, one {Tisch {tables} ist dann frei und groß genug, hat aber ein höheres Minimum.} other {Die Tische {tables} sind dann frei und groß genug, haben aber ein höheres Minimum.}}",
+      "demand": "Letzte 4 Wochen: {count} Suchen für {party}, davon {rejected} ohne jede Zeit an dem Tag.",
+      "minimumDo": "{count, plural, one {Empfehlung: dort das Minimum auf 1 setzen oder einen kleinen Tisch hinzufügen.} other {Empfehlung: dort das Minimum auf # setzen oder mehr Tische für # schaffen, die man zusammenschieben kann.}}",
+      "combinationTitle": "Kombination {name} verspricht mehr Plätze als Stühle",
+      "combinationBody": "{name} nimmt höchstens {max} Gäste, die Tische haben zusammen aber {seats} Stühle.",
+      "combinationDo": "Empfehlung: Maximum auf {seats} setzen.",
+      "largeTitle": "{tables}: online für kleine Gruppen buchbar",
+      "largeBody": "Ein Paar kann online einen Tisch mit 20 Plätzen oder mehr bekommen, wenn der Rest voll ist.",
+      "largeDo": "Empfehlung: Onlinebuchung dort ausschalten oder das Minimum erhöhen."
     }
   },
   "predict": {

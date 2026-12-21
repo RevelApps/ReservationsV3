@@ -5728,6 +5728,23 @@
         "soldPackages": "Formules vendues",
         "file": "bons-cadeaux"
       }
+    },
+    "advice": {
+      "title": "Veilleur",
+      "sub": "{count, plural, one {Conseils sur vos tables et leurs règles, calculés à partir de ce que le widget propose en ligne, aujourd’hui. Book ne modifie rien lui-même.} other {Conseils sur vos tables et leurs règles, calculés à partir de ce que le widget propose en ligne, les # prochains jours. Book ne modifie rien lui-même.}}",
+      "none": "{count, plural, one {Rien trouvé. Examiné : # jour avec réservations.} other {Rien trouvé. Examiné : # jours avec réservations.}}",
+      "minimumTitle": "{count, plural, one {Les clients seuls ne peuvent pas réserver en ligne ({days}×)} other {Les groupes de # ne peuvent pas réserver en ligne ({days}×)}}",
+      "minimumBody": "{count, plural, one {Un client seul n’obtient aucun horaire en ligne le {dates}.} other {Les groupes de # n’obtiennent aucun horaire en ligne le {dates}.}}",
+      "moreDates": "{count, plural, one {Et encore # jour.} other {Et encore # jours.}}",
+      "minimumTables": "{count, plural, one {La table {tables} est alors libre et assez grande, mais a un minimum plus élevé.} other {Les tables {tables} sont alors libres et assez grandes, mais ont un minimum plus élevé.}}",
+      "demand": "4 dernières semaines : {count} recherches pour {party}, dont {rejected} sans aucun horaire ce jour-là.",
+      "minimumDo": "{count, plural, one {Conseil : mettez-y le minimum à 1, ou ajoutez une petite table.} other {Conseil : mettez-y le minimum à #, ou créez plus de tables pour # que l’on peut rapprocher.}}",
+      "combinationTitle": "La combinaison {name} promet plus de places qu’il n’y a de chaises",
+      "combinationBody": "{name} accepte au plus {max} clients, mais ses tables ont {seats} chaises ensemble.",
+      "combinationDo": "Conseil : mettez le maximum à {seats}.",
+      "largeTitle": "{tables} : réservable en ligne par de petits groupes",
+      "largeBody": "Un couple peut obtenir en ligne une table de 20 places ou plus une fois le reste complet.",
+      "largeDo": "Conseil : désactivez la réservation en ligne ici, ou augmentez le minimum."
     }
   },
   "predict": {

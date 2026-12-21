@@ -14,6 +14,7 @@ import { usePredictions } from '../predictions/queries';
 import { ExperienceReportCard } from '../experiences/ExperienceReportCard';
 import { GoogleChannelCard } from '../integrations/GoogleChannelCard';
 import { ActivityLog } from './ActivityLog';
+import { AdviceCard } from './AdviceCard';
 import { FigureTiles } from './FigureTiles';
 import { GiftCardReportCard } from './GiftCardReportCard';
 import { DemandCard, OptimizerCard } from './OptimizerCard';
@@ -135,6 +136,8 @@ function OverviewPage() {
         <div className="modegrid repgrid">
           <div className="reportstack">
             <FigureTiles figures={report.data.figures} locale={locale} />
+            {/* FEAT-037: the watcher's advice for the coming weeks, first because it asks for action. */}
+            <AdviceCard scope={scope} today={to} locale={locale} />
             <div className="reportpair">
               <WeekdayCard report={report.data} />
               <ArrivalsCard report={report.data} />

@@ -3,6 +3,7 @@ import {
   type DayStrip,
   DayStripQuery,
   type GiftCardReport,
+  type LocationAdvice,
   type LocationReport,
   type OptimizerKpis,
   type OrganisationReport,
@@ -13,6 +14,7 @@ import {
 import { ZodBody } from '../../common/zod-body';
 import { RequirePermission } from '../tenancy/access';
 import { Ctx, type RequestContext } from '../tenancy/request-context';
+import { AdviceService } from './advice.service';
 import { GiftCardReportService } from './gift-card-report.service';
 import { OptimizerKpiService } from './optimizer-kpis.service';
 import { ReportingService } from './reporting.service';
@@ -32,6 +34,7 @@ export class ReportingController {
     @Inject(OptimizerKpiService) private readonly kpis: OptimizerKpiService,
     @Inject(TodayService) private readonly today: TodayService,
     @Inject(GiftCardReportService) private readonly giftCards: GiftCardReportService,
+    @Inject(AdviceService) private readonly advice: AdviceService,
   ) {}
 
   /** The Today screen (FEAT-014 item 4, FEAT-017; DR-144, DR-154): every staff member who sees reservations. */
@@ -59,6 +62,13 @@ export class ReportingController {
   @RequirePermission('report.read')
   optimizer(@Ctx() ctx: RequestContext, @Query(new ZodBody(ReportQuery)) query: ReportQuery): Promise<OptimizerKpis> {
     return this.kpis.location(ctx.scope, query);
+  }
+
+  /** The watcher (FEAT-037; register DR-197): read-only advice on tables and their rules for the period. */
+  @Get('locations/:locationId/reports/advice')
+  @RequirePermission('report.read')
+  adviceFor(@Ctx() ctx: RequestContext, @Query(new ZodBody(ReportQuery)) query: ReportQuery): Promise<LocationAdvice> {
+    return this.advice.location(ctx.scope, query);
   }
 
   @Get('reports/summary')

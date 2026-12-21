@@ -373,3 +373,28 @@
     display: none;
   }
 }
+
+/* FEAT-037: the watcher's advice; one item per finding, the advice itself as the last line. */
+.advicelist {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.adviceitem {
+  border: 1px solid var(--hairline);
+  border-left: 3px solid var(--color-brand-primary);
+  border-radius: var(--r-btn);
+  padding: 10px 12px;
+  background: var(--surface-0);
+}
+.adviceitem p {
+  margin: 4px 0 0;
+  color: var(--ink-2);
+}
+.adviceitem .advicedo {
+  color: var(--ink);
+  font-weight: 700;
+}
