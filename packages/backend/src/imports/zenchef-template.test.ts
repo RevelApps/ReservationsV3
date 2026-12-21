@@ -225,6 +225,25 @@ describe('every row of a Zenchef guest export', () => {
     expect(parsed[2]!.values.tags).toHaveLength(1);
   });
 
+  it("judges the file's own status, not the value a person mapped it to", () => {
+    const parsed = parseRows(
+      csv([
+        row({ 'First Name': 'Joop', Email: 'joop@example.test', 'Guest Status': 'Excellent' }),
+        row({ 'First Name': 'Kees', Email: 'kees@example.test', 'Guest Status': 'Preferred' }),
+      ]),
+      COLUMNS,
+      [
+        { sourceColumn: 'Guest Status', sourceValue: 'Excellent', targetValue: 'issue' },
+        { sourceColumn: 'Guest Status', sourceValue: 'Preferred', targetValue: 'good' },
+      ],
+      'NL',
+    );
+    expect(parsed[0]!.issues).toEqual([{ field: 'guest.status', code: 'computed_value' }]);
+    expect(parsed[0]!.values.tags).toEqual([]);
+    expect(parsed[1]!.issues).toEqual([]);
+    expect(parsed[1]!.values.tags).toHaveLength(1);
+  });
+
   // Codex review of 8f0b72f4, point 1: the export's own rules never touch another file.
   it('outside a Zenchef export "New", codes and a status stay as they were', () => {
     const doc = readSource(

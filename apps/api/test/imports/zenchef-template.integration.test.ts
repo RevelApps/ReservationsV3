@@ -326,9 +326,30 @@ describe('the standard Zenchef guest export (DR-194 l)', () => {
     expect(second.records).toBe(ROWS.length);
     const secondOutcomes = second.rowOutcomes!;
     expect(Object.values(secondOutcomes).reduce((sum, count) => sum + count, 0)).toBe(second.records);
-    expect(secondOutcomes).toMatchObject({ newProfile: 4, sameGuest: 0, contactOnly: 0, skipped: 1, noGuest: 0 });
-    expect(secondOutcomes.existing + secondOutcomes.pending).toBe(5);
-    expect(secondOutcomes.existing).toBeGreaterThan(0);
+    expect(secondOutcomes).toEqual({
+      newProfile: 4,
+      sameGuest: 0,
+      existing: 5,
+      contactOnly: 0,
+      pending: 0,
+      skipped: 1,
+      noGuest: 0,
+    });
+    // The rows with a contact are found again as the very guests the first import made.
+    const { rows: found } = await owner.query<{ row_number: number; name: string | null }>(
+      `SELECT r.row_number, g.name FROM import_record r
+         LEFT JOIN guest g ON g.id::text = r.plan_json->'guest'->>'guestId'
+        WHERE r.import_job_id = $1 AND r.run = $2 AND r.guest_action IN ('existing', 'update')
+        ORDER BY r.row_number`,
+      [againRequested.id, second.run],
+    );
+    expect(found).toEqual([
+      { row_number: 1, name: 'Anna Proef' },
+      { row_number: 3, name: 'Cas Proef' },
+      { row_number: 6, name: 'Onbekend' },
+      { row_number: 8, name: 'Eva Proef' },
+      { row_number: 9, name: 'Anna Proef' },
+    ]);
     expect(second.guests).toMatchObject({ withoutContact: 4 });
   });
 });

@@ -103,6 +103,17 @@ export const isComputedStatus = (status: string) => COMPUTED_STATUS_KEYS.has(tag
  * left out. "issue" is no visit count and stays the rating of (b).
  */
 const ZENCHEF_COMPUTED_RATINGS: ReadonlySet<string> = new Set(['excellent', 'very_good', 'good', 'none']);
+/**
+ * Whether a status of a Zenchef export is one Zenchef computed: the file's own
+ * value, read without the column's value mappings (Codex delta review of
+ * ce009403, point 1): a computed "Excellent" mapped to "issue" is still left
+ * out, an own "Preferred" mapped to "good" stays the rating.
+ */
+function isZenchefComputedStatus(raw: string, country: string): boolean {
+  if (isComputedStatus(raw)) return true;
+  const own = normaliseField('guest.status', raw, { country });
+  return 'ok' in own && own.ok && ZENCHEF_COMPUTED_RATINGS.has(own.value);
+}
 
 /** DR-194 (l), Alex 2026-12-21: the name of a Zenchef guest with a contact but neither a name nor a company. */
 export const UNKNOWN_GUEST_NAME = 'Onbekend';
@@ -370,7 +381,7 @@ export function parseRows(
       const field = column.targetField;
       given.add(field);
       // DR-194 (l), Alex 2026-12-21: Zenchef's computed guest status is left out, never a rating tag.
-      if (field === 'guest.status' && zenchefFile && isComputedStatus(raw)) {
+      if (field === 'guest.status' && zenchefFile && isZenchefComputedStatus(raw, rowCountry)) {
         issues.push({ field, code: 'computed_value' });
         continue;
       }
@@ -472,11 +483,6 @@ export function parseRows(
           else values.companyName = value;
           break;
         case 'guest.status':
-          // DR-194 (l): in a Zenchef export also a computed rating spelled otherwise than its four labels.
-          if (zenchefFile && ZENCHEF_COMPUTED_RATINGS.has(value)) {
-            issues.push({ field, code: 'computed_value' });
-            break;
-          }
           ratingTag = GUEST_RATING_TAGS[value as (typeof GUEST_RATINGS)[number]] ?? null;
           break;
         case 'guest.lastActivityAt':
