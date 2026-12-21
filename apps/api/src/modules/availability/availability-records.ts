@@ -5,7 +5,7 @@ import type { TenantContext } from '../../database/tenant-context';
 import { loadCapacitySettings, loadLiveBookings, toRuleSettings } from '../capacity/capacity-records';
 import { loadWorldRange } from '../constraints/constraints.service';
 import { loadReservationSettings } from '../reservations/reservation-records';
-import { typeRuleOf } from '../reservation-types/reservation-type-records';
+import { typeDurationOf, typeRuleOf } from '../reservation-types/reservation-type-records';
 import type { ChannelKey } from '../services/service-rules';
 import type { AvailabilityInput } from './availability-rules';
 
@@ -28,6 +28,8 @@ export async function loadAvailabilityInput(
   const loaded = await loadWorldRange(trx, scope, first, last, []);
   const { services, exceptions } = loaded.world;
   const typeRule = await typeRuleOf(trx, locationId, query.type);
+  // ZC item 8: a type with a fixed stay is offered at that stay only.
+  const typeDuration = await typeDurationOf(trx, locationId, query.type);
   const [capacity, reservation, live] = await Promise.all([
     loadCapacitySettings(trx, locationId),
     loadReservationSettings(trx, locationId),
@@ -58,6 +60,7 @@ export async function loadAvailabilityInput(
     settings: reservation,
     slotMinutes: capacity.arrivalSlotMinutes,
     ...(typeRule ? { typeRule } : {}),
+    ...(typeDuration !== null ? { typeDurationMinutes: typeDuration } : {}),
   };
 }
 

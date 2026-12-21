@@ -377,3 +377,15 @@ describe('the reservation type asked for (FEAT-020)', () => {
     expect(daySlots(input({ world: open, typeRule: { zoneIds: ['elsewhere'], days: [] } }), D)).toEqual([]);
   });
 });
+
+describe('a reservation type with a fixed stay (ZC item 8)', () => {
+  const open = world([], { services: [service(2, '17:00', '22:00')] });
+
+  it('every time is offered at the type’s stay and never shortened; without it the usual stay (90) applies', () => {
+    const typed = daySlots(input({ world: open, slotMinutes: 15, typeDurationMinutes: 150 }), D);
+    expect(typed.length).toBeGreaterThan(0);
+    expect(typed.every((slot) => slot.durationMinutes === 150 && !slot.shortened)).toBe(true);
+    const usual = daySlots(input({ world: open, slotMinutes: 15 }), D);
+    expect(usual.every((slot) => slot.durationMinutes <= 90)).toBe(true);
+  });
+});

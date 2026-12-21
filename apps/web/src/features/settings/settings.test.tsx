@@ -1596,6 +1596,26 @@ describe('reservation types (block B29; FEAT-003 C4, C8, C13; register DR-78 c)'
       translations: { de: { name: 'Mittagessen' } },
       // FEAT-020: a new type starts without restrictions.
       availability: { zoneIds: [], days: [] },
+      // ZC item 8: and with the usual stay rule.
+      durationMinutes: null,
+    });
+  });
+
+  it('ZC item 8: a type’s length of stay is chosen and saved on its own', async () => {
+    const api = typesApi({
+      [`GET ${BASE}/floor`]: () => ok(floor()),
+      [`PUT ${BASE}/reservation-types/${T1}`]: () => ok({ ...types[0], durationMinutes: 150, version: 2 }),
+    });
+    renderApp(`/l/${LOC_A}/settings/rtypes`);
+    fireEvent.click(await screen.findByRole('button', { name: 'Lunch' }));
+    const stay = await screen.findByRole('combobox', { name: 'Verblijfsduur' });
+    expect(stay).toHaveValue('rule');
+    fireEvent.change(stay, { target: { value: '150' } });
+    await waitFor(() => expect(api.count(`PUT ${BASE}/reservation-types/${T1}`)).toBe(1));
+    expect(api.calls.find((c) => c.key === `PUT ${BASE}/reservation-types/${T1}`)!.body).toMatchObject({
+      name: 'Lunch',
+      durationMinutes: 150,
+      version: 1,
     });
   });
 

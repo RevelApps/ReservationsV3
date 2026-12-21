@@ -2115,7 +2115,10 @@
       "onDaySub": "Reservations with this type on the open day.",
       "andMore": "And {count} more.",
       "noneOnDay": "No reservation has this type on this day.",
-      "neverUsed": "Never used"
+      "neverUsed": "Never used",
+      "durationSec": "Length of stay",
+      "durationHint": "How long a reservation of this type holds the table. A length chosen on the reservation itself comes first. Existing reservations do not change.",
+      "durationRule": "As the stay rules"
     },
     "bx": {
       "title": "Booking Experiences",

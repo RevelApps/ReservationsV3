@@ -30128,6 +30128,18 @@
             ],
             "additionalProperties": false
           },
+          "durationMinutes": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 15,
+                "maximum": 720
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "position": {
             "type": "integer",
             "minimum": -9007199254740991,
@@ -30265,6 +30277,18 @@
                   ],
                   "additionalProperties": false
                 },
+                "durationMinutes": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 15,
+                      "maximum": 720
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
                 "position": {
                   "type": "integer",
                   "minimum": -9007199254740991,
@@ -30398,6 +30422,18 @@
               "days"
             ],
             "additionalProperties": false
+          },
+          "durationMinutes": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 15,
+                "maximum": 720
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -30504,6 +30540,18 @@
               "days"
             ],
             "additionalProperties": false
+          },
+          "durationMinutes": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 15,
+                "maximum": 720
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "version": {
             "type": "integer",

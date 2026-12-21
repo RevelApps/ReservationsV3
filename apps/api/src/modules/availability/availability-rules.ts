@@ -39,6 +39,8 @@ export interface AvailabilityInput {
   slotMinutes: number;
   /** FEAT-020: the rules of the reservation type asked for; the engine applies them to every time. */
   typeRule?: TypeRule;
+  /** ZC item 8: the fixed stay of the reservation type asked for; no shorter stay is offered. */
+  typeDurationMinutes?: number;
 }
 
 /** How the party books: online above the maximum it is a request, or nothing when requests are off (RES-014). */
@@ -221,9 +223,8 @@ function tableSlot(
   reading: Reading,
   fixedMinutes?: number,
 ): AvailabilitySlot | null {
-  const rule = fixedMinutes
-    ? { minMinutes: fixedMinutes, maxMinutes: fixedMinutes }
-    : stayRule(input.stay, input.partySize, date, time);
+  const fixed = fixedMinutes ?? input.typeDurationMinutes;
+  const rule = fixed ? { minMinutes: fixed, maxMinutes: fixed } : stayRule(input.stay, input.partySize, date, time);
   for (let minutes = rule.maxMinutes; minutes >= rule.minMinutes; minutes -= input.slotMinutes) {
     const set = feasibleSet(input.world, candidateAt(input, date, time, reading.at, minutes));
     // The service limit and arrival pacing do not depend on the stay: no shorter stay helps.
@@ -237,7 +238,7 @@ function tableSlot(
 
 /** A large-party request (RES-014): no table, but a zone open for the channel with room for it. */
 function requestSlot(input: AvailabilityInput, date: string, time: string, reading: Reading): AvailabilitySlot | null {
-  const minutes = stayRule(input.stay, input.partySize, date, time).maxMinutes;
+  const minutes = input.typeDurationMinutes ?? stayRule(input.stay, input.partySize, date, time).maxMinutes;
   const candidate = { ...candidateAt(input, date, time, reading.at, minutes), groupRequest: true };
   const fits = input.world.zones.some((zone) => validateZone(input.world, candidate, zone.id).ok);
   return fits ? slotOf(time, reading, minutes, false, 'request') : null;

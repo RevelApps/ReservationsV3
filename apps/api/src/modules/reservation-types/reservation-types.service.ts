@@ -286,6 +286,7 @@ export class ReservationTypesService extends ScopedRepository {
       active: row.active,
       translations: (row.translations ?? {}) as ReservationType['translations'],
       availability: rules.get(row.id) ?? { zoneIds: [], days: [] },
+      durationMinutes: row.duration_minutes ?? null,
       position: row.position,
       usage: row.usage ?? 0,
       version: row.version,
@@ -341,6 +342,8 @@ function columns(body: CreateReservationTypeRequest) {
     active: body.active,
     // Left out: unchanged (Kysely skips undefined); a new type then starts with none.
     translations: body.translations === undefined ? undefined : JSON.stringify(cleanTranslations(body.translations)),
+    // ZC item 8: left out = unchanged; null = the usual stay rule.
+    duration_minutes: body.durationMinutes,
   };
 }
 

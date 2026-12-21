@@ -2115,7 +2115,10 @@
       "onDaySub": "Réservations de ce type le jour ouvert.",
       "andMore": "Et {count} de plus.",
       "noneOnDay": "Aucune réservation n'a ce type ce jour-là.",
-      "neverUsed": "Jamais utilisé"
+      "neverUsed": "Jamais utilisé",
+      "durationSec": "Durée du séjour",
+      "durationHint": "Combien de temps une réservation de ce type occupe la table. Une durée choisie sur la réservation elle-même est prioritaire. Les réservations existantes ne changent pas.",
+      "durationRule": "Selon les règles de séjour"
     },
     "bx": {
       "title": "Booking Experiences",

@@ -20,6 +20,7 @@ import { businessDate } from '../../lib/i18n';
 import { useToast } from '../../ui/Toast';
 import { useFloor, useReservations, useScope } from '../reservations/queries';
 import { useAutosave } from './autosave';
+import { Choice } from './parts';
 import { Problems, SavedState, settingsProblem, Switch } from './controls';
 import { useLocationSettings, useReservationTypes, useSettingsMutation } from './queries';
 import { TranslationFields } from './TranslationFields';
@@ -67,6 +68,8 @@ interface Draft {
   active: boolean;
   translations: Partial<Record<Locale, { name?: string }>>;
   availability: ReservationTypeAvailability;
+  /** ZC item 8: the type's fixed stay; null = the usual stay rule. */
+  durationMinutes: number | null;
 }
 
 /** FEAT-020: the location's live zones, from today's floor plan. */
@@ -365,6 +368,7 @@ const bodyOf = (d: Draft) => ({
   active: d.active,
   translations: d.translations,
   availability: normalised(d.availability),
+  durationMinutes: d.durationMinutes,
 });
 
 /**
@@ -399,8 +403,15 @@ function TypeEditor({
   const auto = useAutosave(type);
   const [draft, setDraft] = useState<Draft>(
     type
-      ? { ...type }
-      : { name: '', colour: TYPE_COLOURS[0]!, active: true, translations: {}, availability: { zoneIds: [], days: [] } },
+      ? { ...type, durationMinutes: type.durationMinutes ?? null }
+      : {
+          name: '',
+          colour: TYPE_COLOURS[0]!,
+          active: true,
+          translations: {},
+          availability: { zoneIds: [], days: [] },
+          durationMinutes: null,
+        },
   );
   // The newest draft, so changes made while the new type is being created are not lost.
   const newest = useRef(draft);
@@ -444,7 +455,7 @@ function TypeEditor({
               const id = state.saved.id;
               const fresh = (await api.reservationTypes(scope)).items.find((x) => x.id === id);
               if (fresh) {
-                const copy: Draft = { ...fresh };
+                const copy: Draft = { ...fresh, durationMinutes: fresh.durationMinutes ?? null };
                 created.current = { saved: fresh, sent: JSON.stringify(bodyOf(copy)) };
                 newest.current = copy;
                 setDraft(copy);
@@ -495,7 +506,11 @@ function TypeEditor({
     // back while its save is on its way is a change too.
     const stored = auto.latest.current ?? type;
     const body = JSON.stringify(bodyOf(next));
-    if (body === (queued.current?.body ?? JSON.stringify(bodyOf({ ...stored })))) return;
+    if (
+      body ===
+      (queued.current?.body ?? JSON.stringify(bodyOf({ ...stored, durationMinutes: stored.durationMinutes ?? null })))
+    )
+      return;
     const mine = (seq.current += 1);
     queued.current = { seq: mine, body };
     void auto
@@ -619,6 +634,22 @@ function TypeEditor({
               checked={draft.active}
               disabled={readOnly}
               onChange={(v) => change({ active: v })}
+            />
+          </div>
+        </div>
+        <div className="edsec">
+          <h3>{t('settings.rtypes.durationSec')}</h3>
+          <p className="sub">{t('settings.rtypes.durationHint')}</p>
+          <div className="field">
+            <Choice<number | 'rule'>
+              label={t('settings.rtypes.durationSec')}
+              value={draft.durationMinutes ?? 'rule'}
+              options={['rule', 60, 90, 120, 150, 180, 240]}
+              disabled={readOnly}
+              format={(v) =>
+                v === 'rule' ? t('settings.rtypes.durationRule') : t('settings.units.minutes', { count: v })
+              }
+              onChange={(v) => change({ durationMinutes: v === 'rule' ? null : v })}
             />
           </div>
         </div>

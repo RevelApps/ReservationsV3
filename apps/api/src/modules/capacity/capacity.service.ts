@@ -30,7 +30,7 @@ import { type ChannelKey, serviceAt, servicesOfDay, stayFor, wallClock } from '.
 import { PermissionChecker } from '../tenancy/access';
 import { ScopedRepository } from '../tenancy/scoped-repository';
 import { loadReservationSettings } from '../reservations/reservation-records';
-import { typeRuleOf } from '../reservation-types/reservation-type-records';
+import { typeDurationOf, typeRuleOf } from '../reservation-types/reservation-type-records';
 import { loadCapacitySettings, loadLiveBookings, toRuleSettings } from './capacity-records';
 
 /** What to check: a table or combination, or a zone without a table (CAP-008). */
@@ -296,11 +296,15 @@ export class CapacityService extends ScopedRepository {
     }
     const typeRule = await typeRuleOf(trx, location, request.reservationTypeId);
     const applies = request.typeRules ?? { days: true, zones: true };
+    // ZC item 8: a length the request names wins, then the type's fixed stay, then the usual rule.
+    const typeMinutes =
+      request.durationMinutes === undefined ? await typeDurationOf(trx, location, request.reservationTypeId) : null;
     const candidate: Candidate = {
       date: request.date,
       time: request.time,
       startsAt: arrival.at,
-      durationMinutes: request.durationMinutes ?? stayFor(loaded.stay, request.partySize, request.date, request.time),
+      durationMinutes:
+        request.durationMinutes ?? typeMinutes ?? stayFor(loaded.stay, request.partySize, request.date, request.time),
       partySize: request.partySize,
       channel: request.channel,
       requiredAttributes: request.requiredAttributes ?? [],

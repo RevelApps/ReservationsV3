@@ -43,10 +43,15 @@ import {
   type Reservation,
   type ReservationSettings,
 } from '../reservations/reservation-records';
-import { loadExceptions } from '../services/service-records';
+import { loadExceptions, loadSettings, toStaySettings } from '../services/service-records';
+import { stayRule } from '../services/service-rules';
 import { type CreateReservationInput, guestMayChange, ReservationsService } from '../reservations/reservations.service';
 import { currentOnlineOffers } from '../settings/offer-records';
-import { askedReservationTypes, reservationTypeName } from '../reservation-types/reservation-type-records';
+import {
+  askedReservationTypes,
+  reservationTypeName,
+  typeDurationOf,
+} from '../reservation-types/reservation-type-records';
 import { googleState } from '../integrations/google/google-records';
 import { loadWidgetRow, loadWidgetSettings } from '../settings/settings-records';
 import { publishedDesign } from '../widget-design/widget-design-records';
@@ -377,10 +382,27 @@ export class PublicBookingService extends ScopedRepository implements OnModuleIn
     if (body.holdId) Object.assign(input, await this.fromHold(trx, scope, body, body.holdId));
     else input.autoSeat = true;
     // Block B32 (FEAT-007 P5, P8): the offer is decided under the lock in the write path; its stay is needed first.
+    let experienceMinutes: number | null = null;
     if (body.experience) {
       const experience = await chosenExperience(trx, scope.locationId, body.experience.id);
       input.experience = body.experience;
+      experienceMinutes = experience.durationMinutes;
       if (!body.holdId && experience.durationMinutes !== null) input.durationMinutes = experience.durationMinutes;
+    }
+    // ZC item 8 (Codex): a hold carries the stay it was made for, and that stay wins. A hold made without the
+    // type, or with another, must not book at a length the booked type does not allow: a type with a fixed
+    // stay needs exactly that stay; otherwise the stay may not be shorter than the usual rule allows. An
+    // experience's own length still comes first.
+    if (body.holdId && experienceMinutes === null) {
+      const held = input.durationMinutes;
+      const fixed = await typeDurationOf(trx, scope.locationId, input.reservationTypeId);
+      const shortest =
+        fixed ??
+        stayRule(toStaySettings(await loadSettings(trx, scope.locationId)), body.partySize, body.date, body.time)
+          .minMinutes;
+      if (held === undefined || (fixed !== null ? held !== fixed : held < shortest)) {
+        throw ApiError.validation([{ field: 'holdId', code: 'hold-mismatch' }]);
+      }
     }
   }
 
