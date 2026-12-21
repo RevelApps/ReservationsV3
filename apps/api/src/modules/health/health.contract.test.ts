@@ -83,7 +83,7 @@ describe('GET /client-config (block B26; register DR-107 c)', () => {
       const server = (await start(true)).getHttpServer();
       delete process.env.ERROR_MONITORING_DSN;
       const res = await request(server).get('/client-config').expect(200);
-      expect(ClientConfig.parse(res.body)).toEqual({ errorMonitoring: null });
+      expect(ClientConfig.parse(res.body)).toEqual({ errorMonitoring: null, demoEmailOnlySignIn: false });
       expect(res.headers['cache-control']).toBe('no-store');
     } finally {
       if (saved === undefined) delete process.env.ERROR_MONITORING_DSN;
@@ -105,6 +105,7 @@ describe('GET /client-config (block B26; register DR-107 c)', () => {
           environment: process.env.NODE_ENV ?? null,
           release: 'abc1234',
         },
+        demoEmailOnlySignIn: false,
       });
     } finally {
       for (const [key, value] of [

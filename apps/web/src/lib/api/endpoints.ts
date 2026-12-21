@@ -1,3 +1,4 @@
+import { ClientConfig } from '@guestit/contracts';
 import {
   type CreateMarketingAudienceRequest,
   type CreateMarketingCampaignRequest,
@@ -489,6 +490,14 @@ export const api = {
       schema: EmailCodeChallenge,
       anonymous: true,
       ...(signal ? { signal } : {}),
+    }),
+  /** Demo switch (DR-195): whether the sign-in page may skip the email code. */
+  clientConfig: () => apiRequest('GET', '/client-config', { schema: ClientConfig, anonymous: true }),
+  signInWithoutCode: (email: string, remember: boolean) =>
+    apiRequest('POST', '/auth/email-only/sign-in', {
+      body: { email, remember },
+      schema: SessionResponse,
+      anonymous: true,
     }),
   verifyEmailCode: (challengeId: string, loginCode: string) =>
     apiRequest('POST', '/auth/email-code/verify', {

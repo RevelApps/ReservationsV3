@@ -100,6 +100,7 @@ describe('contracts smoke', () => {
       '/auth/devices/{deviceId}/staff',
       '/auth/email-code/request',
       '/auth/email-code/verify',
+      '/auth/email-only/sign-in',
       '/auth/email/verify',
       '/auth/invitations/accept',
       '/auth/locale',
@@ -456,6 +457,8 @@ describe('contracts smoke', () => {
       '/auth/login',
       '/auth/email-code/request',
       '/auth/email-code/verify',
+      // Demo switch (DR-195): a pre-session sign-in like the code's.
+      '/auth/email-only/sign-in',
       '/auth/password/forgot',
       '/auth/password/reset',
       '/auth/email/verify',
