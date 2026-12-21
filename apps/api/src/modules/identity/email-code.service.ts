@@ -10,6 +10,7 @@ import { EmailOutbox } from '../notifications/email-outbox';
 import type { AuthContext } from '../tenancy/request-context';
 import type { ClientMeta } from './cookies';
 import { requireDatabase } from './database-access';
+import { demoEmailOnlySignIn } from './demo-sign-in';
 import { AuthErrors } from './errors';
 import { RateLimiter } from './rate-limiter';
 import { matchesHash, newToken, SecretHasher, sha256 } from './secrets';
@@ -147,6 +148,73 @@ export class EmailCodeService {
         resendAt: new Date(now.getTime() + EMAIL_CODE_LIMITS.resend).toISOString(),
       },
     };
+  }
+
+  /**
+   * Demo switch (DR-195): signs an active, verified, unlocked account in by its address alone. Not found while the
+   * switch is off. Every refusal is the same 401 as a wrong code; attempts count per network like code requests.
+   */
+  async signInWithoutCode(input: EmailCodeRequest, meta: ClientMeta) {
+    if (!demoEmailOnlySignIn()) throw ApiError.notFound();
+    const db = requireDatabase(this.database);
+    const now = this.clock.now();
+    const issued = await db.transaction().execute(async (trx) => {
+      await sql`SELECT pg_advisory_xact_lock(20261123, 1)`.execute(trx);
+      const recent = new Date(now.getTime() - 15 * MINUTE);
+      const count = await this.limiter.count(
+        trx,
+        'email_code_request',
+        recent,
+        { ip: meta.ip },
+        { failuresOnly: false },
+      );
+      if (count >= EMAIL_CODE_LIMITS.perNetwork) return 'limited' as const;
+      await this.limiter.record(trx, { kind: 'email_code_request', ip: meta.ip, succeeded: true }, now);
+      const user = await trx
+        .selectFrom('user_')
+        .selectAll()
+        .where('email', '=', input.email.trim().toLowerCase())
+        .forUpdate()
+        .executeTakeFirst();
+      if (
+        !user ||
+        user.status !== 'active' ||
+        !user.email_verified_at ||
+        (user.locked_until && user.locked_until > now)
+      )
+        return null;
+      const opened = await this.sessions.open(
+        trx,
+        {
+          userId: user.id,
+          authMethod: 'email',
+          persistent: input.remember,
+          absoluteExpiresAt: new Date(
+            now.getTime() + (input.remember ? EMAIL_CODE_LIMITS.remember : EMAIL_CODE_LIMITS.temporary),
+          ),
+        },
+        meta,
+        now,
+      );
+      if (!opened) return null;
+      await trx.updateTable('user_').set({ last_login_at: now }).where('id', '=', user.id).execute();
+      await this.audit.platform(
+        trx,
+        {
+          action: 'auth.login',
+          actorType: 'staff',
+          actorId: user.id,
+          ip: meta.ip,
+          after: { method: 'email_only_demo' },
+        },
+        now,
+      );
+      return opened;
+    });
+    // Committed first, so the attempt counts even when it is refused.
+    if (issued === 'limited') throw AuthErrors.rateLimited();
+    if (!issued) throw codeInvalid();
+    return issued;
   }
 
   async verify(input: EmailCodeVerify, browserToken: string | undefined, meta: ClientMeta, auth?: AuthContext) {

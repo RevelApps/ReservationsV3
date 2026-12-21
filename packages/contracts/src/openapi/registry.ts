@@ -1293,6 +1293,14 @@ function registerAuth(registry: OpenAPIRegistry): void {
     },
     {
       method: 'post',
+      path: '/auth/email-only/sign-in',
+      operationId: 'signInWithoutCode',
+      summary: 'Demo switch (DR-195): sign in by address alone; 404 unless DEMO_EMAIL_ONLY_SIGN_IN=on',
+      request: { body: body('EmailCodeRequest') },
+      responses: { 200: sessionOpened, 401: err('CODE_INVALID'), 404: err('NOT_FOUND'), ...invalid, ...limited },
+    },
+    {
+      method: 'post',
       path: '/auth/step-up/email-code/request',
       operationId: 'requestStepUpEmailCode',
       summary: 'Send a code to the signed-in user, bound to this session',

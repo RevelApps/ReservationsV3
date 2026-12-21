@@ -56,6 +56,32 @@ describe('the auth guard (acceptance 1)', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Mijn account' })).toBeInTheDocument();
   });
 
+  // Demo switch (DR-195): with the server's switch on, the address alone signs in; no code is requested.
+  it('with the demo switch on, the e-mail address alone signs in and returns to where the user wanted to go', async () => {
+    let signedIn = false;
+    const api = fakeApi({
+      'GET /me': () => (signedIn ? ok(me({ locationId: LOC_A })) : error(401, 'UNAUTHENTICATED')),
+      'GET /client-config': () => ok({ errorMonitoring: null, demoEmailOnlySignIn: true }),
+      'POST /auth/email-only/sign-in': () => {
+        signedIn = true;
+        return ok({ csrfToken: 'x', session: session() });
+      },
+      [`GET /orgs/${ORG}/locations`]: () => locations(location(LOC_A, 'Noord Utrecht')),
+    });
+    renderApp(`/l/${LOC_A}/account`);
+    await screen.findByRole('heading', { name: 'Welkom bij guestit. one Book' });
+    await waitFor(() => expect(api.count('GET /client-config')).toBeGreaterThan(0));
+    fireEvent.click(await screen.findByRole('button', { name: /^Inloggen/ }));
+    fireEvent.change(screen.getByLabelText('E-mailadres'), { target: { value: 'manager@test.invalid' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Doorgaan met e-mail' }));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Mijn account' })).toBeInTheDocument();
+    expect(api.calls.find((c) => c.key === 'POST /auth/email-only/sign-in')?.body).toEqual({
+      email: 'manager@test.invalid',
+      remember: false,
+    });
+    expect(api.count('POST /auth/email-code/request')).toBe(0);
+  });
+
   it('a session that ends while working sends the user to sign-in with a message', async () => {
     let alive = true;
     fakeApi({

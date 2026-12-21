@@ -35,6 +35,8 @@ export const ClientConfig = z.object({
       release: z.string().nullable(),
     })
     .nullable(),
+  /** Demo switch (DR-195): the sign-in page signs in by address alone, without an email code. */
+  demoEmailOnlySignIn: z.boolean().optional(),
 });
 export type ClientConfig = z.infer<typeof ClientConfig>;
 

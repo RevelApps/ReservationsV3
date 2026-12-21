@@ -7,6 +7,7 @@ import { ApiError } from '../../common/api-error';
 import { Clock } from '../../common/clock';
 import { matchesHash } from '../identity/secrets';
 import { AUTH_LIMITS } from '../identity/auth-limits';
+import { demoEmailOnlySignIn } from '../identity/demo-sign-in';
 import {
   ACCESS_RULE,
   type AccessRule,
@@ -146,6 +147,8 @@ export class AccessGuard implements CanActivate {
   }
 
   private steppedUp(session: SessionPrincipal): boolean {
+    // Demo switch (DR-195): no step-up while a sign-in needs no proof either.
+    if (demoEmailOnlySignIn()) return true;
     return session.stepUpAt !== null && this.clock.now().getTime() - session.stepUpAt.getTime() < AUTH_LIMITS.stepUpMs;
   }
 }

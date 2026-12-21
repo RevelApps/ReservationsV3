@@ -1,5 +1,5 @@
 import type { EmailCodeChallenge } from '@guestit/contracts';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useSearchParams } from 'react-router';
@@ -82,6 +82,9 @@ export function SignInPage() {
   // Codex 1585c92: the browser keeps the verification cookie of whichever answer lands last, so while a code request is
   // on its way the user cannot leave for the password step (as before the shared sign-in).
   const [requesting, setRequesting] = useState(false);
+  // Demo switch (DR-195): while the server has no real email, the address alone signs in.
+  const demoEmailOnly = useQuery({ queryKey: ['client-config'], queryFn: api.clientConfig, staleTime: Infinity }).data
+    ?.demoEmailOnlySignIn;
   const notice = NOTICES[params.get('reason') ?? ''];
   const next = () => safeNext(params.get('next')) ?? '/';
 
@@ -123,6 +126,13 @@ export function SignInPage() {
       initialStep={mode === 'back' ? 'email' : 'welcome'}
       initialEmail={email}
       requestCode={async (address, remember) => {
+        if (demoEmailOnly) {
+          await api.signInWithoutCode(address, remember);
+          queryClient.clear();
+          await navigate(next(), { replace: true });
+          // The page is left: the code step never shows.
+          return new Promise<never>(() => {});
+        }
         setEmail(address);
         setRequestedAt(new Date());
         setRequesting(true);

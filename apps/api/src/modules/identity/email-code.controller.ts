@@ -30,6 +30,18 @@ export class EmailCodeController {
     return this.challenge(response, await this.codes.request(body, clientMeta(request)));
   }
 
+  /** Demo switch (DR-195): sign in by address alone; 404 while DEMO_EMAIL_ONLY_SIGN_IN is not `on`. */
+  @Post('email-only/sign-in')
+  @HttpCode(200)
+  @Public()
+  async signInWithoutCode(
+    @Body(new ZodBody(EmailCodeRequest)) body: EmailCodeRequest,
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    return this.issue(response, await this.codes.signInWithoutCode(body, clientMeta(request)));
+  }
+
   @Post('email-code/verify')
   @HttpCode(200)
   @Public()
