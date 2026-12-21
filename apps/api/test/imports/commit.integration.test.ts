@@ -423,6 +423,77 @@ describe('the rollback (block B25; ADR 0006)', () => {
     expect(err(await sendRollback(r, state)).code).toBe('IMPORT_ROLLED_BACK');
   });
 
+  it('a merge from before the late-cancellation counter is skipped and reported; the rest is reverted (ZC item 1)', async () => {
+    const { r, guests, job } = await prepared();
+    // Both guests have location data here, so the merge audit has location rows (the counter is in them).
+    for (const guestId of [guests.dirk, guests.eva]) {
+      await owner.query(
+        `INSERT INTO guest_location_data (guest_id, organisation_id, location_id, late_cancellations)
+         VALUES ($1, $2, $3, 1)`,
+        [guestId, r.scope.organisationId, r.scope.locationId],
+      );
+    }
+    const done = await committed(r, job);
+    // The import's merge (Eva into Dirk), audited as main's code wrote it: location rows without the counter.
+    const { rows: merges } = await owner.query<{ id: string }>(
+      'SELECT id FROM guest_merge WHERE source_guest_id = $1 AND undone_at IS NULL',
+      [guests.eva],
+    );
+    expect(merges).toHaveLength(1);
+    const mergeId = merges[0]!.id;
+    const strip = (doc: string, field: string) =>
+      `jsonb_set(${doc}, '{${field}}', (SELECT coalesce(jsonb_agg(e - 'lateCancellations'), '[]'::jsonb)
+         FROM jsonb_array_elements(${doc}->'${field}') e))`;
+    const updated = await owner.query(
+      `UPDATE audit_event
+          SET before_json = ${strip(strip('before_json', 'targetLocations'), 'sourceLocations')},
+              after_json = ${strip('after_json', 'targetLocations')}
+        WHERE entity_id = $1 AND action = 'guest.merged'`,
+      [mergeId],
+    );
+    expect(updated.rowCount).toBe(1);
+    const { rows: mergeRows } = await owner.query<{ source_row: number }>(
+      `SELECT source_row FROM provenance WHERE import_job_id = $1 AND merge_id = $2`,
+      [job.id, mergeId],
+    );
+    expect(mergeRows).toHaveLength(1);
+    const mergeRow = mergeRows[0]!.source_row;
+    const rows = await recordsOf(job.id);
+
+    expect((await sendRollback(r, done, 'Wrong export file')).status).toBe(202);
+    // Not aborted: the rollback completes.
+    expect(await commits.runRollback(r.scope, job.id)).toBe('rolled_back');
+    const state = await getJob(r, job.id);
+    expect(state.status).toBe('rolled_back');
+    expect(state.rollback).toMatchObject({ skipped: 1, failed: 0 });
+
+    // The merge stays (409 MERGE_UNDO_LEGACY inside), skipped and reported as merge_changed.
+    const { rows: eva } = await owner.query(`SELECT merged_into_id FROM guest WHERE id = $1`, [guests.eva]);
+    expect(eva[0].merged_into_id).toBe(guests.dirk);
+    const { rows: merge } = await owner.query('SELECT undone_at FROM guest_merge WHERE id = $1', [mergeId]);
+    expect(merge[0].undone_at).toBeNull();
+    const outcome = await recordsOf(job.id);
+    expect(outcome.get(mergeRow)).toMatchObject({ rollback_result: 'skipped', rollback_code: 'merge_changed' });
+    // Every other row is rolled back as normal: nothing else skipped or failed.
+    for (const [rowNumber, record] of outcome) {
+      if (rowNumber === mergeRow) continue;
+      expect(['reverted', 'unchanged', null], `row ${rowNumber}`).toContain(record.rollback_result);
+    }
+    expect(outcome.get(1)).toMatchObject({ rollback_result: 'reverted' });
+    const after = new Map((await reservations(r)).map((x) => [x.id, x]));
+    expect(after.get(rows.get(1)!.reservation_id!)).toMatchObject({ booking_status: 'cancelled' });
+
+    // The report counts it and lists the row with its code.
+    const report = await r.admin.send('get', r.path(`/imports/${job.id}/report`));
+    expect(report.status).toBe(200);
+    const parsed = ImportReport.parse(report.body);
+    expect(parsed.rows.filter((x) => x.rollback === 'skipped').map((x) => x.rowNumber)).toEqual([mergeRow]);
+    expect(parsed.rows.find((x) => x.rowNumber === mergeRow)).toMatchObject({
+      rollback: 'skipped',
+      rollbackCode: 'merge_changed',
+    });
+  }, 30_000);
+
   it('only a committed import can be rolled back, with a reason', async () => {
     const { r, job } = await prepared();
     let res = await sendRollback(r, job);
