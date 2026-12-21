@@ -280,15 +280,18 @@ export function isZenchefGuestExport(header: readonly string[]): boolean {
   if (header.length !== ZENCHEF_GUEST_EXPORT_HEADERS.length) return false;
   // Codex review of 8f0b72f4, point 2: the location is read from the name itself, in any script
   // (valueKey keeps Latin letters and digits only: "Bookings number Скопје" would lose it).
-  const bookings = header.filter((name) => isBookingsColumn(name) && BOOKINGS_LOCATION.exec(name)?.[1]);
+  // Codex delta review of f81cc1f3, point 1: the same words and spacing as isOwnBookingsColumn.
+  const bookings = header.filter(
+    (name) => isBookingsColumn(name) && locationKey(BOOKINGS_LOCATION.exec(name.normalize('NFC'))?.[1] ?? '') !== '',
+  );
   if (bookings.length !== 1) return false;
   const rest = new Set(header.filter((name) => !isBookingsColumn(name)).map((name) => valueKey(name)));
   const expected = ZENCHEF_GUEST_EXPORT_HEADERS.map((name) => valueKey(name)).filter((key) => key !== BOOKINGS_PREFIX);
   return rest.size === expected.length && expected.every((key) => rest.has(key));
 }
 
-/** The location part of a "Bookings number <location>" column: anything but spaces after the words. */
-const BOOKINGS_LOCATION = /^\s*bookings\s*number\s*(\S.*)$/i;
+/** The location part of a "Bookings number <location>" column, read as isOwnBookingsColumn reads it. */
+const BOOKINGS_LOCATION = /^\s*bookings\s+number\s+(.+)$/iu;
 
 /** DR-194 (l): the name of the built-in template, in the audit and the source recognition (never a value). */
 export const ZENCHEF_BUILTIN_TEMPLATE = 'zenchef-guest-export';

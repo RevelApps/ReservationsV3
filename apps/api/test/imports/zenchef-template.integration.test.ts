@@ -307,5 +307,28 @@ describe('the standard Zenchef guest export (DR-194 l)', () => {
       [job.id, preview.run],
     );
     expect(results.reduce((sum, result) => sum + result.n, 0)).toBe(ROWS.length);
+
+    // The same file a second time: the guests with a contact are found again, the four without one become
+    // profiles again (nothing can join them, DR-194 l point 4); every row still has exactly one outcome.
+    const again = await requestAnalysis(r, await uploaded(r, 'gastenexport-opnieuw.csv', await fileFor(r)));
+    expect(await runAnalysis({ ...deps(), ai }, r, again.id)).toBe('analyzed');
+    const againProposed = await getJob(r, again.id);
+    const againMapped = await saveMapping(r, againProposed, {
+      mappings: (againProposed.mapping?.entries ?? []).map((entry) => ({
+        sourceColumn: entry.sourceColumn,
+        targetField: entry.targetField,
+      })),
+      valueMappings: [],
+    });
+    const againRequested = await requestDryRun(r, againMapped, { dietary: { lawfulBasis: 'consent' } });
+    expect(await runDryRun(deps(), r, againRequested.id)).toBe('validated');
+    const second = (await getJob(r, againRequested.id)).preview!;
+    expect(second.records).toBe(ROWS.length);
+    const secondOutcomes = second.rowOutcomes!;
+    expect(Object.values(secondOutcomes).reduce((sum, count) => sum + count, 0)).toBe(second.records);
+    expect(secondOutcomes).toMatchObject({ newProfile: 4, sameGuest: 0, contactOnly: 0, skipped: 1, noGuest: 0 });
+    expect(secondOutcomes.existing + secondOutcomes.pending).toBe(5);
+    expect(secondOutcomes.existing).toBeGreaterThan(0);
+    expect(second.guests).toMatchObject({ withoutContact: 4 });
   });
 });

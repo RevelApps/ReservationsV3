@@ -42,13 +42,25 @@ describe('the built-in Zenchef template (recognised by the header alone)', () =>
     ['two bookings columns', [...HEADER.slice(0, 31), 'Bookings number elders']],
     ['a bookings column without a location', [...HEADER.slice(0, 29), 'Bookings number', ...HEADER.slice(30)]],
     ['a bookings column without a location next to one', [...HEADER.slice(0, 31), 'Bookings number']],
+    [
+      'a location glued to the words',
+      HEADER.map((h) => (h === 'Bookings number pilotklant' ? 'Bookings numberСкопје' : h)),
+    ],
   ])('is not the standard export with %s', (_, header) => expect(isZenchefGuestExport(header)).toBe(false));
 
   // Codex review of 8f0b72f4, point 2.
-  it.each(['Скопје', 'Ресторан 1', 'Ζεν', 'é'])('recognises a location named %s', (location) => {
-    const header = HEADER.map((h) => (h === 'Bookings number pilotklant' ? `Bookings number ${location}` : h));
-    expect(isZenchefGuestExport(header)).toBe(true);
-  });
+  it.each(['Скопје', 'Ресторан 1', 'Ζεν', 'é'])(
+    'recognises a location named %s and maps all 32 columns',
+    (location) => {
+      const header = HEADER.map((h) => (h === 'Bookings number pilotklant' ? `Bookings number ${location}` : h));
+      expect(isZenchefGuestExport(header)).toBe(true);
+      const mapped = dictionaryChoices(header, { locationName: location }).filter((choice) => choice.targetField);
+      expect(mapped).toHaveLength(32);
+      expect(mapped.find((choice) => choice.sourceColumn === `Bookings number ${location}`)?.targetField).toBe(
+        'guest.importedBookings',
+      );
+    },
+  );
 });
 
 // The edge cases of the trial (job 01a297f8): computed labels and codes, rows without a contact, an unreadable
@@ -172,6 +184,45 @@ describe('every row of a Zenchef guest export', () => {
     );
     expect(blockingIssues(zenchef!.issues)).toEqual([]);
     expect(zenchef!.values).toMatchObject({ name: 'Fien Proef', email: null, phone: null });
+    // Next to a readable contact of the guest's own the unreadable professional one is counted too.
+    const [own] = parseRows(
+      csv([
+        row({
+          'First Name': 'Fien',
+          Email: 'fien@example.test',
+          Phone: '+31612345679',
+          'Professional email': 'geen',
+          'Professional phone': 'x',
+        }),
+      ]),
+      COLUMNS,
+      [],
+      'NL',
+    );
+    expect(own!.issues).toEqual([
+      { field: 'guest.emailAlt', code: 'ignored_value' },
+      { field: 'guest.phoneAlt', code: 'ignored_value' },
+    ]);
+    expect(own!.values).toMatchObject({ email: 'fien@example.test', phone: '+31612345679' });
+  });
+
+  it('a computed status spelled otherwise is left out too; "Issue" stays the rating', () => {
+    const parsed = parseRows(
+      csv([
+        row({ 'First Name': 'Gijs', Email: 'gijs@example.test', 'Guest Status': 'Excellent' }),
+        row({ 'First Name': 'Hans', Email: 'hans@example.test', 'Guest Status': 'very good' }),
+        row({ 'First Name': 'Ilse', Email: 'ilse@example.test', 'Guest Status': 'Issue' }),
+      ]),
+      COLUMNS,
+      [],
+      'NL',
+    );
+    for (const r of parsed.slice(0, 2)) {
+      expect(r.issues).toEqual([{ field: 'guest.status', code: 'computed_value' }]);
+      expect(r.values.tags).toEqual([]);
+    }
+    expect(parsed[2]!.issues).toEqual([]);
+    expect(parsed[2]!.values.tags).toHaveLength(1);
   });
 
   // Codex review of 8f0b72f4, point 1: the export's own rules never touch another file.

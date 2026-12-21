@@ -97,6 +97,12 @@ export const ZENCHEF_COMPUTED_STATUSES: readonly string[] = [
 ];
 const COMPUTED_STATUS_KEYS = new Set(ZENCHEF_COMPUTED_STATUSES.map((status) => tagKey(status)));
 export const isComputedStatus = (status: string) => COMPUTED_STATUS_KEYS.has(tagKey(status));
+/**
+ * The ratings Zenchef computes from the visits, however the status is spelled
+ * ("Excellent", "Good customer", ...): in a Zenchef export every one of them is
+ * left out. "issue" is no visit count and stays the rating of (b).
+ */
+const ZENCHEF_COMPUTED_RATINGS: ReadonlySet<string> = new Set(['excellent', 'very_good', 'good', 'none']);
 
 /** DR-194 (l), Alex 2026-12-21: the name of a Zenchef guest with a contact but neither a name nor a company. */
 export const UNKNOWN_GUEST_NAME = 'Onbekend';
@@ -466,6 +472,11 @@ export function parseRows(
           else values.companyName = value;
           break;
         case 'guest.status':
+          // DR-194 (l): in a Zenchef export also a computed rating spelled otherwise than its four labels.
+          if (zenchefFile && ZENCHEF_COMPUTED_RATINGS.has(value)) {
+            issues.push({ field, code: 'computed_value' });
+            break;
+          }
           ratingTag = GUEST_RATING_TAGS[value as (typeof GUEST_RATINGS)[number]] ?? null;
           break;
         case 'guest.lastActivityAt':
@@ -654,7 +665,13 @@ export function parseRows(
       ['guest.phone', 'guest.phoneAlt', 'phone'],
     ] as const) {
       professional[key] = alternative[alt] ?? null;
-      if (given.has(own) || !(alt in alternative)) continue;
+      if (given.has(own) || !(alt in alternative)) {
+        // Codex delta review of f81cc1f3, point 2: in a Zenchef guest export an unreadable professional contact
+        // next to the guest's own is counted too (left out with the notice), never dropped without one.
+        if (zenchefGuests && alt in alternative && !alternative[alt])
+          issues.push({ field: alt, code: 'ignored_value' });
+        continue;
+      }
       const value = alternative[alt];
       if (value) second[key] = value;
       // Codex review of 8f0b72f4, point 3: in a Zenchef guest export left out like the guest's own (DR-194 l).
