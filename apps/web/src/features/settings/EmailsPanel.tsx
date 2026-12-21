@@ -22,8 +22,24 @@ import { useAutosave } from './autosave';
 import { Problems, SavedState, Switch } from './controls';
 import { NotYet, useLocationAutosave } from './parts';
 import { useSettingsKey } from './queries';
+import type { TFunction } from 'i18next';
 
-const REMINDER_DAYS = [1, 2, 3, 7] as const;
+/** ZC item 4: 0 = always, only the hours window counts. */
+const REMINDER_DAYS = [0, 1, 2, 3, 7] as const;
+/** ZC item 4: the reminder's lead in hours (Zenchef: 4 hours before). */
+const REMINDER_HOURS: readonly number[] = [2, 4, 24, 48];
+
+/** ZC item 4: the lead's buttons; a lead set otherwise (the API allows 1 to 168) shows as one more. */
+function reminderHourOptions(current: number): readonly number[] {
+  return REMINDER_HOURS.includes(current) ? REMINDER_HOURS : [...REMINDER_HOURS, current].sort((a, b) => a - b);
+}
+
+/** ZC item 4: the moment's words; the reminder names the location's lead (default 24 hours). */
+function whenText(t: TFunction, key: string, reminderHours: number | undefined): string {
+  return key === 'reminder'
+    ? t('settings.templates.when.reminder', { count: reminderHours ?? 24 })
+    : t(`settings.templates.when.${key}`);
+}
 
 type Toggle =
   | 'reminderEnabled'
@@ -118,7 +134,7 @@ export function EmailsPanel({ readOnly }: { readOnly: boolean }) {
                         <b>{t(`settings.templates.key.${m.key}`)}</b>
                       </button>
                     </td>
-                    <td className="ink2 t-sm">{t(`settings.templates.when.${m.key}`)}</td>
+                    <td className="ink2 t-sm">{whenText(t, m.key, settings.reminderHours)}</td>
                     <td className="ink2 t-sm">{t('settings.emails.channelMail')}</td>
                     <td style={{ width: 66 }} onClick={(e) => e.stopPropagation()}>
                       <ActiveSwitch message={m} settings={settings} store={loc.store} readOnly={readOnly} />
@@ -246,7 +262,7 @@ function MessageEditor({
           <div style={{ minWidth: 0 }}>
             <h2>{name}</h2>
             <p className="meta">
-              {t(`settings.templates.when.${message.key}`)} · {t('settings.emails.channelMail')}
+              {whenText(t, message.key, settings.reminderHours)} · {t('settings.emails.channelMail')}
             </p>
           </div>
           <span className="pill sig">{t('settings.emails.automatic')}</span>
@@ -268,7 +284,7 @@ function MessageEditor({
             <span className="tx">
               <b>{t('settings.emails.moment')}</b>
               <span>
-                {t(`settings.templates.when.${message.key}`)}
+                {whenText(t, message.key, settings.reminderHours)}
                 {message.key === 'reminder' ? ` · ${t('settings.emails.reminderDays.hint')}` : ''}
               </span>
             </span>
@@ -282,12 +298,33 @@ function MessageEditor({
                     disabled={readOnly || !settings.reminderEnabled}
                     onClick={() => void store(() => ({ reminderMinDays: n }))}
                   >
-                    {t('settings.emails.days', { count: n })}
+                    {n === 0 ? t('settings.emails.reminderDays.always') : t('settings.emails.days', { count: n })}
                   </button>
                 ))}
               </span>
             ) : null}
           </div>
+          {message.key === 'reminder' ? (
+            <div className="linkrow">
+              <span className="tx">
+                <b>{t('settings.emails.reminderHours.title')}</b>
+                <span>{t('settings.emails.reminderHours.hint')}</span>
+              </span>
+              <span className="seg" role="group" aria-label={t('settings.emails.reminderHours.title')}>
+                {reminderHourOptions(settings.reminderHours ?? 24).map((n) => (
+                  <button
+                    key={n}
+                    type="button"
+                    aria-pressed={(settings.reminderHours ?? 24) === n}
+                    disabled={readOnly || !settings.reminderEnabled}
+                    onClick={() => void store(() => ({ reminderHours: n }))}
+                  >
+                    {t('settings.emails.hours', { count: n })}
+                  </button>
+                ))}
+              </span>
+            </div>
+          ) : null}
           <div className="linkrow">
             <span className="tx">
               <b>{t('settings.emails.channel')}</b>

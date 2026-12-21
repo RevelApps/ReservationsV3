@@ -827,10 +827,12 @@
       "openProfile": "Gästeprofil öffnen"
     },
     "reminder": {
-      "planned": "Erinnerung: 24 Stunden vorher per E-Mail.",
-      "plannedSms": "Erinnerung: 24 Stunden vorher per E-Mail und SMS.",
+      "planned": "Erinnerung: {count, plural, one {# Stunde} other {# Stunden}} vorher per E-Mail.",
+      "plannedSms": "Erinnerung: {count, plural, one {# Stunde} other {# Stunden}} vorher per E-Mail und SMS.",
+      "plannedSmsOnly": "Erinnerung: nur per SMS.",
       "off": "Keine Erinnerung: Erinnerungen sind für diesen Standort aus.",
-      "none": "{count, plural, one {Keine Erinnerung: # Tag im Voraus gebucht, die Schwelle ist {min}.} other {Keine Erinnerung: # Tage im Voraus gebucht, die Schwelle ist {min}.}}"
+      "none": "{count, plural, one {Keine Erinnerung: # Tag im Voraus gebucht, die Schwelle ist {min}.} other {Keine Erinnerung: # Tage im Voraus gebucht, die Schwelle ist {min}.}}",
+      "noneNeutral": "Keine Erinnerung für diese Reservierung geplant."
     },
     "toolbar": {
       "more": "Weitere Optionen",
@@ -1861,14 +1863,15 @@
       "confirm": "1. Bestätigung",
       "confirmSub": "Eine E-Mail wird immer versendet: bei jeder Reservierung und bei einer Anfrage eine beim Eingang und eine bei der Bestätigung.",
       "reminder": "2. Erinnerung",
-      "reminderSub": "24 Stunden vor der Ankunft, nur für Gäste, die weit genug im Voraus buchen.",
+      "reminderSub": "So viele Stunden vor der Ankunft, wie Sie einstellen (standardmäßig 24), nur für Gäste, die weit genug im Voraus buchen.",
       "reminderEnabled": {
         "title": "Erinnerungs-E-Mail",
         "hint": "Ändert sich die Ankunft, verschiebt sich die Erinnerung mit; bei einer Stornierung entfällt sie."
       },
       "reminderDays": {
         "title": "Ab wie vielen Tagen im Voraus gebucht",
-        "hint": "Nur wer weiter im Voraus bucht, erhält eine Erinnerung. Wer heute für heute Abend bucht, nicht."
+        "hint": "Nur wer weiter im Voraus bucht, erhält eine Erinnerung. Wer heute für heute Abend bucht, nicht, außer Sie wählen Immer.",
+        "always": "Immer (nur das Stundenfenster)"
       },
       "days": "{count, plural, one {# Tag} other {# Tage}}",
       "other": "3. Stornierung und Warteliste",
@@ -1930,7 +1933,12 @@
       "subjectSec": "1. Betreff",
       "subjectSub": "Die erste Zeile, die der Gast in seinem Posteingang sieht. Kurz wirkt besser als vollständig.",
       "bodySec": "2. Nachricht",
-      "required": "Pflicht"
+      "required": "Pflicht",
+      "reminderHours": {
+        "title": "Wie lange vorher",
+        "hint": "Die Erinnerung geht so viele Stunden vor der Ankunft; standardmäßig 24 Stunden."
+      },
+      "hours": "{count, plural, one {# Stunde} other {# Stunden}}"
     },
     "templates": {
       "title": "E-Mail-Texte",
@@ -1948,11 +1956,12 @@
         "review_request": "Danke & Bewertung",
         "staff_reply": "Antwort eines Mitarbeiters"
       },
+      "whenReminderHq": "Vor der Ankunft, so viele Stunden, wie jeder Standort einstellt",
       "when": {
         "confirmation": "Direkt nach der Buchung",
         "request_received": "Direkt nach einer Anfrage",
         "request_confirmed": "Wenn Sie eine Anfrage bestätigen",
-        "reminder": "24 Stunden vorher",
+        "reminder": "{count, plural, one {# Stunde vorher} other {# Stunden vorher}}",
         "cancellation": "Nach einer Stornierung",
         "waitlist_offer": "Wenn Sie einen Tisch anbieten",
         "change": "Wenn du Datum oder Uhrzeit einer bestätigten Reservierung änderst",

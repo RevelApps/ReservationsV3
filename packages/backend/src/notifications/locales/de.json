@@ -14,7 +14,7 @@
     },
     "reminder": {
       "subject": "Erinnerung: Ihre Reservierung am {date} um {time}",
-      "body": "Guten Tag {name},\n\nmorgen um {time} steht Ihr Tisch bei {restaurant} für {party} Personen bereit.\nAnlass: {type}\nBooking Experience: {experience}\n\nKönnen Sie nicht kommen? Geben Sie uns über diesen Link Bescheid:\n{link}\n\nBis morgen!\n{restaurant}"
+      "body": "Guten Tag {name},\n\nam {date} um {time} steht Ihr Tisch bei {restaurant} für {party} Personen bereit.\nAnlass: {type}\nBooking Experience: {experience}\n\nKönnen Sie nicht kommen? Geben Sie uns über diesen Link Bescheid:\n{link}\n\nBis dann!\n{restaurant}"
     },
     "cancellation": {
       "subject": "Ihre Reservierung bei {restaurant} wurde storniert",
@@ -45,7 +45,7 @@
     "confirmation": "{restaurant}: Ihre Reservierung für {party} Personen am {date} um {time} ist notiert. Ändern oder stornieren: {link}",
     "request_received": "{restaurant}: Ihre Anfrage für {party} Personen am {date} um {time} ist eingegangen. Wir melden uns bald. {link}",
     "request_confirmed": "{restaurant}: Ihre Reservierung für {party} Personen am {date} um {time} ist bestätigt. Ändern oder stornieren: {link}",
-    "reminder": "{restaurant}: Bis morgen um {time} mit {party} Personen! Klappt es nicht? {link}",
+    "reminder": "{restaurant}: Bis {date} um {time} mit {party} Personen! Klappt es nicht? {link}",
     "waitlist_offer": "{restaurant}: Für {party} Personen ist um {time} ein Tisch frei. Rufen Sie innerhalb von {minutes} Minuten an, um ihn zu nehmen.",
     "change": "{restaurant}: Ihre Reservierung wurde auf {date} um {time} für {party} Personen geändert. Ändern oder stornieren: {link}",
     "optOut": "Keine SMS mehr? Antworten Sie STOP."

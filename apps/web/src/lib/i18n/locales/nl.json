@@ -827,10 +827,12 @@
       "openProfile": "Open gastprofiel"
     },
     "reminder": {
-      "planned": "Herinnering: 24 uur vooraf per e-mail.",
-      "plannedSms": "Herinnering: 24 uur vooraf per e-mail en sms.",
+      "planned": "Herinnering: {count, plural, one {# uur} other {# uur}} vooraf per e-mail.",
+      "plannedSms": "Herinnering: {count, plural, one {# uur} other {# uur}} vooraf per e-mail en sms.",
+      "plannedSmsOnly": "Herinnering: alleen per sms.",
       "off": "Geen herinnering: herinneringen staan uit voor deze locatie.",
-      "none": "{count, plural, one {Geen herinnering: # dag vooruit geboekt, de drempel is {min}.} other {Geen herinnering: # dagen vooruit geboekt, de drempel is {min}.}}"
+      "none": "{count, plural, one {Geen herinnering: # dag vooruit geboekt, de drempel is {min}.} other {Geen herinnering: # dagen vooruit geboekt, de drempel is {min}.}}",
+      "noneNeutral": "Geen herinnering gepland voor deze reservering."
     },
     "toolbar": {
       "more": "Meer opties",
@@ -1861,14 +1863,15 @@
       "confirm": "1. Bevestiging",
       "confirmSub": "Een e-mail gaat altijd: bij elke reservering, en bij een aanvraag één bij ontvangst en één bij bevestiging.",
       "reminder": "2. Herinnering",
-      "reminderSub": "24 uur voor aankomst, alleen voor wie ver genoeg vooruit boekt.",
+      "reminderSub": "Zoveel uur voor aankomst als je instelt (standaard 24), alleen voor wie ver genoeg vooruit boekt.",
       "reminderEnabled": {
         "title": "Herinneringsmail",
         "hint": "Verandert de aankomst, dan schuift de herinnering mee; bij annuleren vervalt hij."
       },
       "reminderDays": {
         "title": "Vanaf hoeveel dagen vooruit geboekt",
-        "hint": "Alleen wie verder vooruit boekt krijgt een herinnering. Wie vandaag voor vanavond boekt niet."
+        "hint": "Alleen wie verder vooruit boekt krijgt een herinnering. Wie vandaag voor vanavond boekt niet, tenzij je Altijd kiest.",
+        "always": "Altijd (alleen het urenvenster)"
       },
       "days": "{count, plural, one {# dag} other {# dagen}}",
       "other": "3. Annulering en wachtlijst",
@@ -1930,7 +1933,12 @@
       "subjectSec": "1. Onderwerp",
       "subjectSub": "De eerste regel die de gast in zijn inbox ziet. Kort werkt beter dan volledig.",
       "bodySec": "2. Bericht",
-      "required": "Verplicht"
+      "required": "Verplicht",
+      "reminderHours": {
+        "title": "Hoe lang vooraf",
+        "hint": "De herinnering gaat zoveel uur voor de aankomst; standaard 24 uur."
+      },
+      "hours": "{count, plural, one {# uur} other {# uur}}"
     },
     "templates": {
       "title": "E-mailteksten",
@@ -1948,11 +1956,12 @@
         "review_request": "Bedankt & review",
         "staff_reply": "Antwoord van een medewerker"
       },
+      "whenReminderHq": "Voor aankomst, zoveel uur als elke locatie instelt",
       "when": {
         "confirmation": "Direct na de boeking",
         "request_received": "Direct na een aanvraag",
         "request_confirmed": "Als je een aanvraag bevestigt",
-        "reminder": "24 uur van tevoren",
+        "reminder": "{count, plural, one {# uur van tevoren} other {# uur van tevoren}}",
         "cancellation": "Na annuleren",
         "waitlist_offer": "Als je een tafel aanbiedt",
         "change": "Als je de datum of tijd van een bevestigde reservering wijzigt",

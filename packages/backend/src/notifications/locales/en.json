@@ -14,7 +14,7 @@
     },
     "reminder": {
       "subject": "Reminder: your reservation on {date} at {time}",
-      "body": "Dear {name},\n\nTomorrow at {time} your table at {restaurant} is ready for {party} guests.\nBooked for: {type}\nBooking Experience: {experience}\n\nCan't make it? Let us know with this link:\n{link}\n\nSee you tomorrow!\n{restaurant}"
+      "body": "Dear {name},\n\nOn {date} at {time} your table at {restaurant} is ready for {party} guests.\nBooked for: {type}\nBooking Experience: {experience}\n\nCan't make it? Let us know with this link:\n{link}\n\nSee you then!\n{restaurant}"
     },
     "cancellation": {
       "subject": "Your reservation at {restaurant} has been cancelled",
@@ -45,7 +45,7 @@
     "confirmation": "{restaurant}: your reservation for {party} guests on {date} at {time} is booked. Change or cancel: {link}",
     "request_received": "{restaurant}: your request for {party} guests on {date} at {time} was received. We will let you know soon. {link}",
     "request_confirmed": "{restaurant}: your reservation for {party} guests on {date} at {time} is confirmed. Change or cancel: {link}",
-    "reminder": "{restaurant}: see you tomorrow at {time} with {party} guests! Can't make it? {link}",
+    "reminder": "{restaurant}: see you on {date} at {time} with {party} guests! Can't make it? {link}",
     "waitlist_offer": "{restaurant}: a table is free for {party} guests at {time}. Call within {minutes} minutes to take it.",
     "change": "{restaurant}: your reservation has changed to {date} at {time} for {party} guests. Change or cancel: {link}",
     "optOut": "No more texts? Reply STOP."

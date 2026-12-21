@@ -153,6 +153,8 @@ export class SettingsService extends ScopedRepository {
         walkins_enabled: body.walkinsEnabled,
         reminder_enabled: body.reminderEnabled,
         reminder_min_days: body.reminderMinDays,
+        // ZC item 4: left out = unchanged.
+        reminder_hours: body.reminderHours,
         cancellation_email_enabled: body.cancellationEmailEnabled,
         waitlist_offer_email_enabled: body.waitlistOfferEmailEnabled,
         // FEAT-019 item 7: left out = unchanged (Kysely skips undefined).
@@ -299,6 +301,7 @@ export async function loadLocationSettings(
     smsEnabled: effective.smsEnabled,
     reminderEnabled: effective.reminderEnabled,
     reminderMinDays: effective.reminderMinDays,
+    reminderHours: effective.reminderHours,
     cancellationEmailEnabled: effective.cancellationEmailEnabled,
     waitlistOfferEmailEnabled: effective.waitlistOfferEmailEnabled,
     // FEAT-019 item 7 (DR-148).

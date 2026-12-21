@@ -236,6 +236,22 @@ describe('the reminder rule (DR-74 e)', () => {
   });
 });
 
+describe('the reminder lead in hours (ZC item 4)', () => {
+  const start = new Date('2026-09-29T17:00:00.000Z');
+  it('4 hours before arrival when the location set 4, next to the N-days rule', () => {
+    expect(reminderDue(start, new Date('2026-09-24T10:00:00.000Z'), 2, 4 * 3_600_000)).toEqual(
+      new Date('2026-09-29T13:00:00.000Z'),
+    );
+    // Booked too late for the N-days rule: none, whatever the lead.
+    expect(reminderDue(start, new Date('2026-09-28T17:00:00.000Z'), 2, 4 * 3_600_000)).toBeNull();
+    // The moment has already passed when booked: none.
+    expect(reminderDue(start, new Date('2026-09-29T14:00:00.000Z'), 0, 4 * 3_600_000)).toBeNull();
+  });
+  it('the default stays 24 hours', () => {
+    expect(reminderDue(start, new Date('2026-09-24T10:00:00.000Z'), 2)).toEqual(new Date('2026-09-28T17:00:00.000Z'));
+  });
+});
+
 describe('send errors in the log', () => {
   it('are a short class, never the provider’s text', () => {
     expect(sendErrorCode(new Error('550 mailbox unavailable for jan@example.nl'))).toBe('provider_rejected');

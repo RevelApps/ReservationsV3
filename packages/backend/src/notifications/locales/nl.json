@@ -14,7 +14,7 @@
     },
     "reminder": {
       "subject": "Herinnering: je reservering op {date} om {time}",
-      "body": "Beste {name},\n\nMorgen om {time} staat je tafel bij {restaurant} klaar voor {party} personen.\nWaarvoor: {type}\nBooking Experience: {experience}\n\nLukt het niet? Laat het ons weten via deze link:\n{link}\n\nTot morgen!\n{restaurant}"
+      "body": "Beste {name},\n\nOp {date} om {time} staat je tafel bij {restaurant} klaar voor {party} personen.\nWaarvoor: {type}\nBooking Experience: {experience}\n\nLukt het niet? Laat het ons weten via deze link:\n{link}\n\nTot dan!\n{restaurant}"
     },
     "cancellation": {
       "subject": "Je reservering bij {restaurant} is geannuleerd",
@@ -45,7 +45,7 @@
     "confirmation": "{restaurant}: je reservering voor {party} personen op {date} om {time} staat genoteerd. Wijzigen of annuleren: {link}",
     "request_received": "{restaurant}: je aanvraag voor {party} personen op {date} om {time} is ontvangen. We laten snel van ons horen. {link}",
     "request_confirmed": "{restaurant}: je reservering voor {party} personen op {date} om {time} is bevestigd. Wijzigen of annuleren: {link}",
-    "reminder": "{restaurant}: tot morgen om {time} met {party} personen! Lukt het niet? {link}",
+    "reminder": "{restaurant}: tot {date} om {time} met {party} personen! Lukt het niet? {link}",
     "waitlist_offer": "{restaurant}: er is een tafel vrij voor {party} personen om {time}. Bel binnen {minutes} minuten om hem te nemen.",
     "change": "{restaurant}: je reservering is aangepast naar {date} om {time} voor {party} personen. Wijzigen of annuleren: {link}",
     "optOut": "Geen sms meer? Antwoord STOP."

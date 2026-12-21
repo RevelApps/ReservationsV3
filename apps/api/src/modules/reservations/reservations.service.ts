@@ -494,12 +494,21 @@ export class ReservationsService extends ScopedRepository {
   /**
    * FEAT-024 P5: the reminder line (prototype `herinneringVoor`): whether a
    * reminder is planned or sent (from the message log), and else why not —
-   * booked `daysAhead` days ahead against the threshold.
+   * booked `daysAhead` days ahead against the threshold. ZC item 4: `dueAt` is
+   * the stored moment of the e-mail reminder (the location's lead when it was
+   * planned), never an assumed 24 hours.
    */
   reminder(
     scope: TenantContext,
     id: string,
-  ): Promise<{ planned: boolean; sms: boolean; daysAhead: number; minDays: number; enabled: boolean }> {
+  ): Promise<{
+    planned: boolean;
+    sms: boolean;
+    daysAhead: number;
+    minDays: number;
+    enabled: boolean;
+    dueAt: string | null;
+  }> {
     const location = locationOf(scope);
     return this.inScope(scope, async (trx) => {
       const found = await loadReservation(trx, location, id);
@@ -507,12 +516,17 @@ export class ReservationsService extends ScopedRepository {
       const settings = await loadReservationSettings(trx, location);
       const rows = await trx
         .selectFrom('notification')
-        .select('channel')
+        .select(['channel', 'status', 'due_at'])
         .where('location_id', '=', location)
         .where('reservation_id', '=', id)
         .where('template', '=', 'reminder')
         .where('status', 'in', ['queued', 'sent'])
+        .orderBy('due_at', 'desc')
         .execute();
+      // The e-mail reminder still to go comes first, else the one already sent.
+      const email =
+        rows.find((row) => row.channel === 'email' && row.status === 'queued') ??
+        rows.find((row) => row.channel === 'email');
       const booked = localDateAt(new Date(found.createdAt), found.timeZone);
       const daysAhead = Math.round((Date.parse(found.businessDate) - Date.parse(booked)) / 86_400_000);
       return {
@@ -521,6 +535,7 @@ export class ReservationsService extends ScopedRepository {
         daysAhead,
         minDays: settings.reminderMinDays,
         enabled: settings.reminderEnabled,
+        dueAt: email ? new Date(email.due_at).toISOString() : null,
       };
     });
   }
