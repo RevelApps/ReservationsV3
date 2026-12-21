@@ -442,6 +442,7 @@ import {
   WidgetEmbed,
 } from '../widget/widget-design.ts';
 import { OptimizerKpis } from '../reporting/optimizer-kpis.ts';
+import { LocationAdvice } from '../reporting/advice.ts';
 import { PredictionQuery, Predictions } from '../predictions/predictions.ts';
 import {
   Attachment,
@@ -4224,6 +4225,7 @@ function registerReporting(registry: OpenAPIRegistry): void {
     LocationReport,
     OrganisationReport,
     OptimizerKpis,
+    LocationAdvice,
     Predictions,
     TodayOverview,
     DayStrip,
@@ -4348,6 +4350,20 @@ function registerReporting(registry: OpenAPIRegistry): void {
     parameters: params('OrgId', 'LocationId'),
     request: { query: ReportQuery as never },
     responses: { 200: withRequestId('The KPIs', 'OptimizerKpis'), ...read } as never,
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/orgs/{orgId}/locations/{locationId}/reports/advice',
+    operationId: 'getLocationAdvice',
+    tags: ['reporting'],
+    summary:
+      'The watcher over business dates `from`–`to` (report.read; FEAT-037, DR-197): per party size the dates on ' +
+      'which online times are missing only because of a minimum, combinations that take more guests than their ' +
+      'seats, and large tables bookable online by small parties. Read only; no guest data.',
+    security,
+    parameters: params('OrgId', 'LocationId'),
+    request: { query: ReportQuery as never },
+    responses: { 200: withRequestId('The advice', 'LocationAdvice'), ...read } as never,
   });
   registry.registerPath({
     method: 'get',

@@ -157,6 +157,7 @@ describe('route scan (blocks B04–B16)', () => {
       'GET /orgs/:orgId/locations/:locationId/reports/channels',
       'GET /orgs/:orgId/locations/:locationId/reports/gift-cards',
       'GET /orgs/:orgId/locations/:locationId/reports/optimizer',
+      'GET /orgs/:orgId/locations/:locationId/reports/advice',
       'GET /orgs/:orgId/locations/:locationId/reports/reservation-types',
       'GET /orgs/:orgId/locations/:locationId/reports/summary',
       'GET /orgs/:orgId/locations/:locationId/reservation-types',

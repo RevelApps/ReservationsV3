@@ -65,6 +65,7 @@ build block. A gap in a column is visible work. Feature descriptions:
 | OPT-005..006 | Recommendations panel | `GET /assignments/recommendations`, `POST /apply` | Optimizer | OptimizerDecision | `table.assign` | new | B20 |
 | OPT-007 | Floor map, editor | `POST /assignments/:id/lock\|unlock` | Optimizer | TableAssignment | `table.lock` | new | B20 |
 | OPT-008..009 | Explanation view, reporting | `GET /assignments/:id/explain`, `GET /optimizer/decisions` | Optimizer + Audit | OptimizerDecision | `reservation.read`, `audit.read` | new | B20 |
+| OPT-011 | Reports → Watcher (FEAT-037) | `GET /reports/advice` | Reporting | Availability, AvailabilityDemand | `report.read` | new | B21 |
 | OPT-010 | Reports → Table planner | `GET /reports/optimizer` | Reporting | OptimizerDecision, Prediction, AvailabilityDemand | `report.read` | new | B21b |
 | OPT-011 | Settings → optimization | `PUT /optimizer/config` | Optimizer | OptimizerConfig | `optimizer.configure` | new | B19 |
 | OPT-012 | Tables & zones | `CRUD /table-blocks` | Tables | TableBlock | `settings.modify` | new | B10 |
