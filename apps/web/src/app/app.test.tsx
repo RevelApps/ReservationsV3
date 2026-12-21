@@ -268,6 +268,39 @@ describe('the shared sign-in GuestitLogin (OS-003)', () => {
     expect(await screen.findByRole('link', { name: 'Wisselen met pincode' })).toHaveAttribute('href', '/pin');
   });
 
+  it('a password sign-in that is left behind is cancelled and its late answer ignored (Codex a81ed4c7)', async () => {
+    // On a shared device: A starts a password sign-in and walks away (here: Wachtwoord vergeten); A's late answer must
+    // never sign anyone in or move the screen of whoever uses the device next.
+    let release: ((value: ReturnType<typeof ok>) => void) | undefined;
+    fakeApi({
+      'GET /me': () => error(401, 'UNAUTHENTICATED'),
+      'POST /auth/login': () =>
+        new Promise((resolve) => {
+          release = resolve;
+        }),
+    });
+    const { router } = renderApp('/login');
+    fireEvent.click(await screen.findByRole('button', { name: /^Inloggen/ }));
+    fireEvent.change(screen.getByLabelText('E-mailadres'), { target: { value: 'a@test.invalid' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Inloggen met wachtwoord' }));
+    fireEvent.change(screen.getByLabelText('Wachtwoord', { exact: true }), { target: { value: 'geheim wachtwoord' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Inloggen' }));
+    await waitFor(() => expect(release).toBeDefined());
+    const call = vi.mocked(globalThis.fetch).mock.calls.find(([input]) => String(input).endsWith('/auth/login'));
+    const signal = (call?.[1] as RequestInit | undefined)?.signal;
+    expect(signal?.aborted).toBe(false);
+    fireEvent.click(screen.getByRole('link', { name: /vergeten/i }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/forgot-password'));
+    expect(signal?.aborted).toBe(true);
+    const meCalls = vi.mocked(globalThis.fetch).mock.calls.filter(([input]) => String(input).endsWith('/me')).length;
+    release!(ok(session()));
+    await new Promise((done) => setTimeout(done, 50));
+    expect(router.state.location.pathname).toBe('/forgot-password');
+    expect(vi.mocked(globalThis.fetch).mock.calls.filter(([input]) => String(input).endsWith('/me'))).toHaveLength(
+      meCalls,
+    );
+  });
+
   it('a code request that times out is cancelled, so a late answer cannot replace a newer code (Codex f8bba602)', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'], shouldAdvanceTime: true });
     try {
