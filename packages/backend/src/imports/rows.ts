@@ -14,7 +14,7 @@ import {
   type ValueMappedField,
   type ValueMapping,
 } from '@guestit/contracts';
-import { cellReader } from './dictionary.ts';
+import { cellReader, recognisedSource } from './dictionary.ts';
 import { isPhoneCountry } from '../guests/identity-keys.ts';
 import { countryCode, normaliseDateTime, normaliseField, valueMapsOf } from './normalise.ts';
 import type { SourceDocument } from './source.ts';
@@ -51,6 +51,9 @@ export const ZENCHEF_COMPUTED_TAGS: readonly string[] = [
   'Vaste gast',
   'Te reactiveren',
   'Verloren',
+  // DR-194 (l), Alex 2026-12-21: the English label and the untranslated code of an English export.
+  'New',
+  'tags.new',
 ];
 const COMPUTED_TAG_KEYS = new Set(ZENCHEF_COMPUTED_TAGS.map((tag) => tagKey(tag)));
 function tagKey(tag: string): string {
@@ -58,6 +61,35 @@ function tagKey(tag: string): string {
 }
 /** Whether a tag is one of the source's computed labels (left out with the notice computed_value). */
 export const isComputedTag = (tag: string) => COMPUTED_TAG_KEYS.has(tagKey(tag));
+
+/**
+ * DR-194 (l), Alex 2026-12-21: Zenchef writes its own labels into an export as
+ * untranslated codes ("tags.<code>"). A code never becomes a guest tag:
+ * `tags.new` is a computed label (above), `tags.no_show` is the source's
+ * no-show flag (`importedNoShow`), any other code is left out with the
+ * notice ignored_value.
+ */
+export const ZENCHEF_NO_SHOW_TAG = 'tags.no_show';
+const SOURCE_TAG_CODE = /^tags\.[a-z0-9_.-]+$/i;
+export const isSourceTagCode = (tag: string) => SOURCE_TAG_CODE.test(tag.trim());
+
+/**
+ * DR-194 (l), Alex 2026-12-21: Zenchef's "Guest Status" is computed by
+ * Zenchef from the number of visits (Normal 0, Good 1–2, Very good 3–8,
+ * Excellent more than 8; staff cannot change it). Like the frequency labels it
+ * would go stale: it is left out with the notice computed_value, never a tag.
+ */
+export const ZENCHEF_COMPUTED_STATUSES: readonly string[] = [
+  'Normal customer',
+  'Good customer',
+  'Very good customer',
+  'Excellent customer',
+];
+const COMPUTED_STATUS_KEYS = new Set(ZENCHEF_COMPUTED_STATUSES.map((status) => tagKey(status)));
+export const isComputedStatus = (status: string) => COMPUTED_STATUS_KEYS.has(tagKey(status));
+
+/** DR-194 (l), Alex 2026-12-21: the name of a Zenchef guest with a contact but neither a name nor a company. */
+export const UNKNOWN_GUEST_NAME = 'Onbekend';
 
 /**
  * DR-189: optional guest fields whose unreadable value is left out with the
@@ -127,6 +159,12 @@ export interface RowValues {
   firstName: string | null;
   lastName: string | null;
   companyName: string | null;
+  /**
+   * DR-194 (l), Alex 2026-12-21: a Zenchef guest without a name was given one:
+   * its company's (`company`) or "Onbekend" (`unknown`, a contact without a
+   * company). Counted in the preview; absent otherwise and in records stored before.
+   */
+  nameFrom?: 'company' | 'unknown';
   /**
    * DR-189: the source's last change of the guest, the last activity of a new
    * profile (`YYYY-MM-DD HH:MM` local, or an ISO instant).
@@ -199,6 +237,11 @@ export interface ParsedRow {
   statusFrom: string | null;
   hasGuest: boolean;
   hasReservation: boolean;
+  /**
+   * DR-194 (l): the row is a guest of a Zenchef guest export (a guest file, no reservation): with a name
+   * and without email and phone it still becomes a profile of its own (`contactlessGroups`).
+   */
+  zenchefGuest?: boolean;
   /** DR-189: the fields this row has a value for (to name a value that did not reach the guest). */
   given?: readonly TargetField[];
 }
@@ -274,6 +317,8 @@ export function parseRows(
   // DR-194: a Zenchef export's empty marker is an empty cell.
   const readCell = cellReader(document.header);
   const { guest: hasGuest, reservation: hasReservation } = entitiesOf(columns);
+  // DR-194 (l): the rows of a Zenchef guest export (recognised by its columns, a guest file).
+  const zenchefGuests = hasGuest && !hasReservation && recognisedSource(document.header) !== null;
   const mappedFields = new Set(columns.map((c) => c.targetField));
   const countryColumn = columns.find((c) => c.targetField === 'guest.country');
   return document.rows.map((cells, i) => {
@@ -290,6 +335,10 @@ export function parseRows(
     const given = new Set<TargetField>();
     // DR-194: an unreadable phone; decided after the loop, when the row's email is known.
     let phoneUnreadable = false;
+    // DR-194 (l), Alex 2026-12-21: as the phone, an unreadable email; decided after the loop, when the phone is known.
+    let emailUnreadable = false;
+    // DR-194 (l): the source's no-show code among the guest tags.
+    let noShowTag = false;
     const alternative: Partial<Record<'guest.emailAlt' | 'guest.phoneAlt', string | null>> = {};
     // DR-189 (part 2): a phone without a country code is read in the row's country, else the organisation's.
     const cellOf = (column: MappedColumn) => readCell(cells[index.get(column.sourceColumn) ?? -1]);
@@ -302,6 +351,11 @@ export function parseRows(
       if (raw === '') continue;
       const field = column.targetField;
       given.add(field);
+      // DR-194 (l), Alex 2026-12-21: Zenchef's computed guest status is left out, never a rating tag.
+      if (field === 'guest.status' && isComputedStatus(raw)) {
+        issues.push({ field, code: 'computed_value' });
+        continue;
+      }
       const result = normaliseField(field, raw, { country: rowCountry, values: valueMaps.get(column.sourceColumn) });
       if (field === 'guest.emailAlt' || field === 'guest.phoneAlt') {
         alternative[field] = 'ok' in result && result.ok ? result.value : null;
@@ -326,6 +380,7 @@ export function parseRows(
         if (field === 'guest.marketingConsentAt') values.marketingConsentAtUnreadable = true;
         else if (field === 'guest.smsConsentAt') values.smsConsentAtUnreadable = true;
         else if (field === 'guest.phone') phoneUnreadable = true;
+        else if (field === 'guest.email') emailUnreadable = true;
         else issues.push({ field, code: 'invalid_value' });
         continue;
       }
@@ -351,9 +406,19 @@ export function parseRows(
           break;
         case 'guest.tags': {
           // DR-189: the source's computed frequency labels are left out, with one notice for the row.
-          const tags = value.split(',');
-          values.tags = tags.filter((tag) => !isComputedTag(tag));
-          if (values.tags.length < tags.length) issues.push({ field, code: 'computed_value' });
+          // DR-194 (l): a source code is never a tag either; the no-show code is the source's no-show flag.
+          const kept: string[] = [];
+          let computed = false;
+          let code = false;
+          for (const tag of value.split(',')) {
+            if (isComputedTag(tag)) computed = true;
+            else if (tagKey(tag) === ZENCHEF_NO_SHOW_TAG) noShowTag = true;
+            else if (isSourceTagCode(tag)) code = true;
+            else kept.push(tag);
+          }
+          values.tags = kept;
+          if (computed) issues.push({ field, code: 'computed_value' });
+          if (code) issues.push({ field, code: 'ignored_value' });
           break;
         }
         case 'guest.notes':
@@ -496,6 +561,22 @@ export function parseRows(
     // DR-189: the parts are kept too, when they fit their columns (FEAT-023 limits).
     if (firstName && firstName.length <= NAME_PART_MAX.firstName) values.firstName = firstName;
     if (lastName && lastName.length <= NAME_PART_MAX.lastName) values.lastName = lastName;
+    // DR-194 (l), Alex 2026-12-21: a Zenchef guest without a name takes its company's, else (with a contact of
+    // its own) "Onbekend"; the preview counts both. A row with neither a name, a company nor a contact stays invalid.
+    if (zenchefGuests && values.name === null) {
+      if (values.companyName) {
+        values.name = values.companyName;
+        values.nameFrom = 'company';
+      } else if (values.email || values.phone) {
+        values.name = UNKNOWN_GUEST_NAME;
+        values.nameFrom = 'unknown';
+      }
+    }
+    // DR-194 (l): the source's no-show code is its no-show flag, never a tag.
+    if (noShowTag) {
+      values.importedNoShow = true;
+      given.add('guest.importedNoShow');
+    }
     // DR-189 (review 2026-12-19): a profile holds at most GUEST_TAG_LIMIT tags (guest_tags_check). The file's
     // own tags count once each; past the limit the first are kept and the row gets the notice tag_limit.
     values.tags = [...new Set(values.tags)];
@@ -544,7 +625,15 @@ export function parseRows(
     }
     // DR-194 (lead, 2026-12-20): with a valid email of its own the row is imported without the unreadable phone
     // (a notice, counted); without one it stays invalid, as before. Guest and reservation files alike.
-    if (phoneUnreadable) issues.push({ field: 'guest.phone', code: values.email ? 'ignored_value' : 'invalid_value' });
+    // DR-194 (l), Alex 2026-12-21: the same for an unreadable email next to a readable phone of the row's own. In a
+    // Zenchef guest export every guest with a name becomes a profile, also without a contact: there an unreadable
+    // email or phone is always left out with the notice, never the row.
+    if (phoneUnreadable) {
+      issues.push({ field: 'guest.phone', code: values.email || zenchefGuests ? 'ignored_value' : 'invalid_value' });
+    }
+    if (emailUnreadable) {
+      issues.push({ field: 'guest.email', code: values.phone || zenchefGuests ? 'ignored_value' : 'invalid_value' });
+    }
     // A row without its own email (phone) may use the second one; useAlternatives decides whether it is unique.
     const second: ParsedRow['alternative'] = { email: null, phone: null };
     const professional: ParsedRow['alternative'] = { email: null, phone: null };
@@ -585,6 +674,7 @@ export function parseRows(
       statusFrom,
       hasGuest,
       hasReservation,
+      ...(zenchefGuests ? { zenchefGuest: true } : {}),
       given: [...given],
     };
   });
@@ -696,6 +786,24 @@ export function alternativesOf(rows: readonly ParsedRow[]): { emails: string[]; 
     if (row.alternative.phone) phones.add(row.alternative.phone);
   }
   return { emails: [...emails], phones: [...phones] };
+}
+
+/**
+ * DR-194 (l), Alex 2026-12-21 ("Allemaal importeren"): a guest of a Zenchef
+ * guest export with a name but without email and phone becomes a profile of its
+ * own, as it is in Zenchef. Without a contact nothing can join it to another
+ * row or a live profile (matching is never on the name), so each such row is a
+ * group of one (`g<row number>`, a key no other group has) and the preview
+ * counts them (`guests.withoutContact`). Every other row keeps its group.
+ */
+export function contactlessGroups(rows: readonly ParsedRow[], groups: readonly (string | null)[]): (string | null)[] {
+  return groups.map((group, i) => {
+    const row = rows[i]!;
+    if (group !== null || !row.zenchefGuest || !row.hasGuest || row.hasReservation) return group;
+    if (row.values.name === null || row.values.email || row.values.phone) return group;
+    if (blockingIssues(row.issues).length > 0) return group;
+    return `g${row.rowNumber}`;
+  });
 }
 
 /**

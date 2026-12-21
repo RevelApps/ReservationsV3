@@ -278,6 +278,14 @@ function PreviewSummary({
         ['merged', preview.guests.merged],
         ['contactOnly', preview.guests.contactOnly],
         ['possibleDuplicates', preview.guests.possibleDuplicates],
+        // DR-194 (l): shown only when the dry run counted them (a Zenchef guest export).
+        ...(
+          [
+            ['withoutContact', preview.guests.withoutContact],
+            ['nameFromCompany', preview.guests.nameFromCompany],
+            ['nameUnknown', preview.guests.nameUnknown],
+          ] as const
+        ).flatMap(([key, value]): [string, number][] => (value ? [[key, value]] : [])),
       ],
     ],
     [

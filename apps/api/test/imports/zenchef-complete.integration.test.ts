@@ -255,6 +255,8 @@ describe('a Zenchef guest export, completely (DR-194)', () => {
         { field: 'guest.reviewEmailConsentAt', code: 'ignored_value', count: 1 },
         { field: 'guest.salutation', code: 'ignored_value', count: 1 },
         { field: 'guest.status', code: 'ignored_value', count: 1 },
+        // DR-194 (l), Alex 2026-12-21: Zenchef's computed status (Anna's and Bram's) is left out.
+        { field: 'guest.status', code: 'computed_value', count: 2 },
       ]),
     );
   });
@@ -281,7 +283,8 @@ describe('a Zenchef guest export, completely (DR-194)', () => {
       ['Chris Test', null],
     ]);
     const anna = guests[0]!.id;
-    expect(guests[0]!.tags).toEqual(expect.arrayContaining(['Good']));
+    // DR-194 (l), Alex 2026-12-21: the computed status is no tag.
+    expect(guests[0]!.tags).not.toContain('Good');
     const history = await owner.query(
       `SELECT g.name, d.imported_bookings, d.imported_no_show, d.imported_source, d.visits, d.no_shows
          FROM guest_location_data d JOIN guest g ON g.id = d.guest_id

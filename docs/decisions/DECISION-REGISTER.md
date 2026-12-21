@@ -811,6 +811,51 @@ the person's decision (the lead, 2026-12-20).**
   and `too_long` out of the stored plans and the jobs' notice counts as well
   as the issue lists, as the later notice migrations do.
 
+(l) **The standard Zenchef guest export, row for row (decisions by Alex,
+owner, 2026-12-21; built on `fix/zenchef-guest-template`).** The trial dry
+run of the pilot's export (job `01a297f8`, counts only) showed the header pass
+working but the AI still called first (an AI answer replaced the
+recognition), English labels and untranslated codes arriving as guest tags,
+2,769 guests with a name only that would become no profile, and 11 rows
+skipped although usable. Alex decided:
+1. *Built-in template.* A file with exactly the 32 columns of the export
+   (case and spacing aside, any order, each once, one "Bookings number
+   <location>") is mapped by the header pass alone: no AI call, also with
+   the AI on, and before a template the organisation learned (it may carry an
+   earlier AI answer). `ai_outcome` is `template`, the mapping's origin
+   `template`, the source Zenchef; there are no value mappings, every value
+   is read by the normaliser's own rules. A person may still change the
+   mapping.
+2. *Guest status.* Zenchef computes "Guest Status" from the visits (Normal 0,
+   Good 1–2, Very good 3–8, Excellent more than 8; staff cannot change it).
+   Like the frequency labels of DR-189 it would go stale: "Normal/Good/Very
+   good/Excellent customer" is left out with `computed_value`, never a tag.
+   This replaces the rating tags of (b) for these values.
+3. *Codes as tags.* `tags.new` and "New" are computed labels
+   (`computed_value`); `tags.no_show` is the source's no-show flag
+   (`imported_no_show`), never a tag; any other `tags.<code>` is left out with
+   `ignored_value`.
+4. *Guests without a contact* ("import them all"). A guest of a Zenchef guest
+   export with a name and without email and phone becomes a profile, as in
+   Zenchef. Without a contact nothing can join it to another row or profile
+   (matching is never on the name), so there is no duplicate check; the
+   preview counts them (`guests.withoutContact`).
+5. *Guests without a name.* The company's name, else with a contact of its
+   own "Onbekend"; the preview counts both (`guests.nameFromCompany`,
+   `guests.nameUnknown`). With neither a company nor a contact the row stays
+   skipped (`required_field`).
+6. *An unreadable email* is left out with `ignored_value` and the row is
+   imported, as the phone in (g); in a Zenchef guest export an unreadable
+   email or phone never stops the row.
+7. *Row for row.* The preview's `rowOutcomes` give every row exactly one
+   guest outcome (new profile, same guest as an earlier row, existing
+   profile, contact only, pending, skipped, no guest); together they are the
+   file's records. The tests prove it on a synthetic file in exactly the
+   export's format (`zenchef-template.test.ts`,
+   `zenchef-template.integration.test.ts`).
+No migration: the notices use existing codes, the counts are optional fields
+of the preview.
+
 **Post-go-live (LOW, Codex review of `4f42c459`).** With two locations of the
 same name and a *partial* template, the template merge recounts the bookings
 columns and the notice `bookings_location_ambiguous` can disappear (its count

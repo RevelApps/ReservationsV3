@@ -269,6 +269,26 @@ export function recognisedSource(header: readonly string[]): AiSourceRecognition
   };
 }
 
+/**
+ * DR-194 (l), Alex 2026-12-21: the standard Zenchef guest export, recognised
+ * by its header alone: exactly the 32 columns (case and spacing aside, in any
+ * order), each once, with one "Bookings number <location>" column. Such a file
+ * is mapped by the built-in template (`dictionaryChoices`) without any AI call,
+ * also when the AI is on, and before a template the organisation learned.
+ */
+export function isZenchefGuestExport(header: readonly string[]): boolean {
+  if (header.length !== ZENCHEF_GUEST_EXPORT_HEADERS.length) return false;
+  const keys = header.map((name) => valueKey(name));
+  const bookings = keys.filter((key) => key.startsWith(BOOKINGS_PREFIX) && key !== BOOKINGS_PREFIX);
+  if (bookings.length !== 1) return false;
+  const rest = new Set(keys.filter((key) => !key.startsWith(BOOKINGS_PREFIX)));
+  const expected = ZENCHEF_GUEST_EXPORT_HEADERS.map((name) => valueKey(name)).filter((key) => key !== BOOKINGS_PREFIX);
+  return rest.size === expected.length && expected.every((key) => rest.has(key));
+}
+
+/** DR-194 (l): the name of the built-in template, in the audit and the source recognition (never a value). */
+export const ZENCHEF_BUILTIN_TEMPLATE = 'zenchef-guest-export';
+
 /** DR-194: what a Zenchef export writes in an empty cell (an apostrophe and a dash). */
 export const ZENCHEF_EMPTY_MARKER = "'-";
 

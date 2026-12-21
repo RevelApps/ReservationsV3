@@ -12656,6 +12656,18 @@ export interface components {
                     contactOnly: number;
                     possibleDuplicates: number;
                     beyondRetention?: number;
+                    withoutContact?: number;
+                    nameFromCompany?: number;
+                    nameUnknown?: number;
+                };
+                rowOutcomes?: {
+                    newProfile: number;
+                    sameGuest: number;
+                    existing: number;
+                    contactOnly: number;
+                    pending: number;
+                    skipped: number;
+                    noGuest: number;
                 };
                 reservations: {
                     importable: number;
@@ -13038,6 +13050,18 @@ export interface components {
                     contactOnly: number;
                     possibleDuplicates: number;
                     beyondRetention?: number;
+                    withoutContact?: number;
+                    nameFromCompany?: number;
+                    nameUnknown?: number;
+                };
+                rowOutcomes?: {
+                    newProfile: number;
+                    sameGuest: number;
+                    existing: number;
+                    contactOnly: number;
+                    pending: number;
+                    skipped: number;
+                    noGuest: number;
                 };
                 reservations: {
                     importable: number;

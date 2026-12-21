@@ -136,7 +136,8 @@ describe('Zenchef guest status and salutation values', () => {
     expect(row!.values.tags).toEqual([]);
   });
 
-  it('"Good customer" becomes the staff-only tag Good', () => {
+  // DR-194 (l), Alex 2026-12-21: Zenchef computes the status from the visits; it is left out, never a tag.
+  it('"Good customer" is a computed status: left out with computed_value, no tag', () => {
     const doc = csv([
       ['Name', 'Guest Status'],
       ['Ann Test', 'Good customer'],
@@ -150,7 +151,8 @@ describe('Zenchef guest status and salutation values', () => {
       [],
       'NL',
     );
-    expect(row!.values.tags).toEqual(['Good']);
+    expect(row!.values.tags).toEqual([]);
+    expect(row!.issues).toEqual([{ field: 'guest.status', code: 'computed_value' }]);
   });
 });
 

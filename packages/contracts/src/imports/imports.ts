@@ -568,7 +568,36 @@ export const ImportPreview = z.object({
      * previews of dry runs made before DR-189.
      */
     beyondRetention: z.int().min(0).optional(),
+    /**
+     * DR-194 (l), Alex 2026-12-21: of the new profiles, how many have neither
+     * an email nor a phone (a Zenchef guest with a name only). Without a contact
+     * nothing joins them to another row or profile: no duplicate check.
+     * Absent in previews of dry runs made before.
+     */
+    withoutContact: z.int().min(0).optional(),
+    /** DR-194 (l): rows of guests without a name that take their company's name. */
+    nameFromCompany: z.int().min(0).optional(),
+    /** DR-194 (l): rows of guests without a name or company, with a contact, named "Onbekend". */
+    nameUnknown: z.int().min(0).optional(),
   }),
+  /**
+   * DR-194 (l): the guest outcome of every row, exactly one each, so the
+   * parts add up to `records`: a new profile (its first row), another row of
+   * the same guest in the file, an existing profile (linked, filled or
+   * merged), contact only, waiting for a decision, skipped, no guest data.
+   * Absent in previews of dry runs made before.
+   */
+  rowOutcomes: z
+    .object({
+      newProfile: z.int().min(0),
+      sameGuest: z.int().min(0),
+      existing: z.int().min(0),
+      contactOnly: z.int().min(0),
+      pending: z.int().min(0),
+      skipped: z.int().min(0),
+      noGuest: z.int().min(0),
+    })
+    .optional(),
   reservations: z.object({
     importable: z.int().min(0),
     withoutTable: z.int().min(0),

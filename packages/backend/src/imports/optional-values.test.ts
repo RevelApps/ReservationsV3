@@ -104,7 +104,8 @@ describe('an unreadable optional value is a notice, not a rejected row', () => {
 
   it('a readable row has no issues', () => {
     const [row] = parse([['Dana Voorbeeld', 'dana@example.test', 'Oui', 'Non', 'Yes', 'Excellent customer', 'Mx']]);
-    expect(row!.issues).toEqual([]);
+    // DR-194 (l), Alex 2026-12-21: Zenchef's computed status is left out (computed_value), never a tag.
+    expect(row!.issues).toEqual([{ field: 'guest.status', code: 'computed_value' }]);
     expect(row!.values).toMatchObject({ blocked: true, marketingConsent: false, smsConsent: true, salutation: null });
   });
 

@@ -51,7 +51,15 @@ import {
   type RecordFacts,
   type RowPlan,
 } from './plan.ts';
-import { alternativesOf, groupRows, type MappedColumn, type ParsedRow, parseRows, useAlternatives } from './rows.ts';
+import {
+  alternativesOf,
+  contactlessGroups,
+  groupRows,
+  type MappedColumn,
+  type ParsedRow,
+  parseRows,
+  useAlternatives,
+} from './rows.ts';
 import type { SourceDocument } from './source.ts';
 import {
   consentOptOuts,
@@ -261,7 +269,8 @@ export async function dryRunImport(
     const rows = parseRows(table, columns, valueMappings, job.country, { dietary: options.dietary });
     useAlternatives(rows, await takenAlternatives(trx, scope.organisationId, rows), deps.sharedPhoneThreshold);
     const readings = await readTimes(trx, job, rows, now);
-    const groups = groupRows(rows, deps.sharedPhoneThreshold);
+    // DR-194 (l): a Zenchef guest with a name and no contact is a profile of its own (a group of one).
+    const groups = contactlessGroups(rows, groupRows(rows, deps.sharedPhoneThreshold));
     const groupFacts = await matchGroups(trx, scope.organisationId, rows, groups, deps.sharedPhoneThreshold);
     // DR-189: a value that will not reach the guest is said so (notice not_filled),
     // never dropped silently. A group waiting for a decision is marked when it is decided.
@@ -512,6 +521,18 @@ export async function computePreview(
       count(*) FILTER (WHERE guest_action = 'new' AND group_key = 'g' || row_number
                          AND (facts_json->>'retentionDue')::boolean) AS beyond_retention,
       count(*) FILTER (WHERE guest_action = 'contact_only') AS contact_only,
+      count(*) FILTER (WHERE guest_action = 'new' AND group_key = 'g' || row_number
+                         AND normalised_json->>'email' IS NULL AND normalised_json->>'phone' IS NULL) AS without_contact,
+      count(*) FILTER (WHERE guest_action NOT IN ('skip', 'none')
+                         AND normalised_json->>'nameFrom' = 'company') AS name_from_company,
+      count(*) FILTER (WHERE guest_action NOT IN ('skip', 'none')
+                         AND normalised_json->>'nameFrom' = 'unknown') AS name_unknown,
+      count(*) FILTER (WHERE guest_action = 'new' AND group_key = 'g' || row_number) AS rows_new_profile,
+      count(*) FILTER (WHERE guest_action = 'new' AND group_key IS DISTINCT FROM 'g' || row_number) AS rows_same_guest,
+      count(*) FILTER (WHERE guest_action IN ('existing', 'update', 'merge')) AS rows_existing,
+      count(*) FILTER (WHERE guest_action = 'skip') AS rows_skipped,
+      count(*) FILTER (WHERE guest_action = 'none') AS rows_no_guest,
+      count(*) FILTER (WHERE guest_action = 'pending') AS rows_pending_guest,
       count(*) FILTER (WHERE group_key IS NOT NULL AND group_key <> 'g' || row_number
                          AND guest_action NOT IN ('skip', 'pending')) AS possible_duplicates,
       count(*) FILTER (WHERE reservation_action IN ('create', 'create_without_table')) AS importable,
@@ -559,6 +580,19 @@ export async function computePreview(
       contactOnly: n('contact_only'),
       possibleDuplicates: n('possible_duplicates'),
       beyondRetention: n('beyond_retention'),
+      withoutContact: n('without_contact'),
+      nameFromCompany: n('name_from_company'),
+      nameUnknown: n('name_unknown'),
+    },
+    // DR-194 (l): every row has exactly one guest outcome; together they are the records.
+    rowOutcomes: {
+      newProfile: n('rows_new_profile'),
+      sameGuest: n('rows_same_guest'),
+      existing: n('rows_existing'),
+      contactOnly: n('contact_only'),
+      pending: n('rows_pending_guest'),
+      skipped: n('rows_skipped'),
+      noGuest: n('rows_no_guest'),
     },
     reservations: {
       importable: n('importable'),

@@ -95,9 +95,12 @@ describe('DR-194: the trial file, with the value shapes of a real Zenchef guest 
     );
     const rows = parseRows(document, columns, mapping.valueMappings, 'NL');
     expect(rows.map((r) => blockingIssues(r.issues))).toEqual([[], [], [], []]);
-    expect(rows.slice(0, 3).map((r) => r.issues)).toEqual([[], [], []]);
+    // DR-194 (l), Alex 2026-12-21: Zenchef's computed status is left out (computed_value); no other notice.
+    const own = (r: (typeof rows)[number]) =>
+      r.issues.filter((i) => !(i.field === 'guest.status' && i.code === 'computed_value'));
+    expect(rows.slice(0, 3).map(own)).toEqual([[], [], []]);
     // Only the unreadable birthday of row 4 is a notice.
-    expect(rows[3]!.issues).toEqual([{ field: 'guest.birthday', code: 'ignored_value' }]);
+    expect(own(rows[3]!)).toEqual([{ field: 'guest.birthday', code: 'ignored_value' }]);
     expect(rows.map((r) => [r.values.blocked, r.values.importedNoShow, r.values.marketingConsent])).toEqual([
       [false, false, true],
       [false, false, true],

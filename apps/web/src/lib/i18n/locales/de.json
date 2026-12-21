@@ -2733,7 +2733,10 @@
             "updated": "Bestehend, leere Felder ergänzt",
             "merged": "Zusammengeführt",
             "contactOnly": "Kontakt nur bei der Reservierung",
-            "possibleDuplicates": "Mögliche Duplikate"
+            "possibleDuplicates": "Mögliche Duplikate",
+            "withoutContact": "Neu, ohne Kontaktdaten (keine Dublettenprüfung)",
+            "nameFromCompany": "Name vom Unternehmen übernommen",
+            "nameUnknown": "Name „Onbekend“ (unbekannt) vergeben"
           },
           "reservations": {
             "importable": "Zu importieren",

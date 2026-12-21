@@ -25,7 +25,9 @@ import {
   dictionaryChoices,
   isBookingsColumn,
   isOtherLocationColumn,
+  isZenchefGuestExport,
   recognisedSource,
+  ZENCHEF_BUILTIN_TEMPLATE,
 } from './dictionary.ts';
 import { ImportFileError, NeedsExtractionError } from './errors.ts';
 import { importAiSwitchOn } from './ai-switch.ts';
@@ -178,12 +180,16 @@ export async function analyzeImport(
   );
 
   // FEAT-027: a learned template of the organisation — the same columns need no AI call at all.
+  // DR-194 (l), Alex 2026-12-21: the standard Zenchef guest export is mapped by the built-in template, without
+  // any AI call and before a template the organisation learned (which may carry an earlier AI answer).
+  const builtin = !extracted && isZenchefGuestExport(document.header);
   const print = fingerprintOf(document.header);
-  const stored = await withTenantContext(db, scope, (trx) => loadTemplates(trx, scope.organisationId, print));
+  const stored = builtin
+    ? { exact: null, candidates: [] }
+    : await withTenantContext(db, scope, (trx) => loadTemplates(trx, scope.organisationId, print));
   // An extracted document is already in target fields: no template, no mapping call.
-  const matched: TemplateMatch | null = extracted
-    ? null
-    : matchTemplate(document.header, print, stored.exact, stored.candidates);
+  const matched: TemplateMatch | null =
+    extracted || builtin ? null : matchTemplate(document.header, print, stored.exact, stored.candidates);
 
   let outcome: ImportAiOutcome = 'off';
   let rejection: ImportAiRejection | null = null;
@@ -205,7 +211,7 @@ export async function analyzeImport(
       }),
       valueMappings: [],
     };
-  } else if (deps.ai && matched?.match !== 'exact') {
+  } else if (deps.ai && !builtin && matched?.match !== 'exact') {
     const { request, names } = buildAiRequest(document, schema);
     // Throws before anything is sent when a value slipped through the masking.
     assertMasked(request);
@@ -246,6 +252,13 @@ export async function analyzeImport(
     proposal = withDictionary(proposal, dictionaryChoices(document.header, { locationName: job.location_name }));
     source ??= recognisedSource(document.header);
   }
+  if (builtin) {
+    // DR-194 (l): the built-in template is the whole proposal: no AI value mappings, every value is read by the
+    // normaliser's own rules; the source is Zenchef by the header alone.
+    outcome = 'template';
+    const recognised = recognisedSource(document.header)!;
+    source = { ...recognised, evidence: [...recognised.evidence, `built-in template ${ZENCHEF_BUILTIN_TEMPLATE}`] };
+  }
   // DR-194 (Codex review, point 4): a bookings column of another location is never this location's, also when
   // the AI chose it for a file the header pass did not recognise.
   if (proposal) {
@@ -278,7 +291,14 @@ export async function analyzeImport(
       ),
     };
   } else if (proposal) {
-    mapping = evaluateMapping(document, schema, proposal.choices, proposal.valueMappings, 'ai', options);
+    mapping = evaluateMapping(
+      document,
+      schema,
+      proposal.choices,
+      proposal.valueMappings,
+      builtin ? 'template' : 'ai',
+      options,
+    );
     if (extracted) {
       // The page column is a reference for the person, not something to review.
       mapping = {
@@ -372,6 +392,7 @@ export async function analyzeImport(
         mappingVersion: mapping?.version ?? null,
         templateId: matched?.template.id ?? null,
         templateMatch: matched?.match ?? null,
+        builtinTemplate: builtin ? ZENCHEF_BUILTIN_TEMPLATE : null,
       },
       now,
     );

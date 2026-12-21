@@ -2733,7 +2733,10 @@
             "updated": "Bestaand, lege velden aangevuld",
             "merged": "Samengevoegd",
             "contactOnly": "Alleen contact op de reservering",
-            "possibleDuplicates": "Mogelijke dubbele gasten"
+            "possibleDuplicates": "Mogelijke dubbele gasten",
+            "withoutContact": "Nieuw, zonder contactgegevens (geen dubbelcontrole)",
+            "nameFromCompany": "Naam van het bedrijf overgenomen",
+            "nameUnknown": "Naam \"Onbekend\" gegeven"
           },
           "reservations": {
             "importable": "Te importeren",

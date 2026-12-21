@@ -213,9 +213,10 @@ ReservationRow  { externalId, guestRef, date, time, partySize, status,
   gets the notice `computed_value` for `guest.tags` (counted per field in the
   summary); its other tags are imported. Only whole values match (case,
   surrounding and repeated spaces ignored): "Nieuwjaar" or "Vaste gast VIP"
-  stay. Only the Dutch labels are listed (one constant,
-  `ZENCHEF_COMPUTED_TAGS` in `rows.ts`): no English, French or German ones
-  are known from our own documents or tests. The dry-run summary also lists
+  stay. The Dutch labels are listed (one constant,
+  `ZENCHEF_COMPUTED_TAGS` in `rows.ts`), and since DR-194 (l) the English
+  "New" and the code `tags.new` of an English export; no other English,
+  French or German labels are known from our own documents or tests. The dry-run summary also lists
   the guest tag names the import brings that the location has not defined as
   a guest tag yet (`newGuestTags`), so a stray label shows before the
   commit; the import itself creates no tag definitions.
@@ -316,6 +317,23 @@ ReservationRow  { externalId, guestRef, date, time, partySize, status,
   `dietary_skipped`, and the values are dropped when the row is read, so
   they are not in `import_record.normalised_json` either). Naive dates are read in the location's time zone.
   Open: register DR-188 (no content on any branch).
+- **The standard Zenchef guest export (register DR-194 (l), Alex
+  2026-12-21).** A file with exactly the 32 columns (`isZenchefGuestExport`:
+  case and spacing aside, any order, each once, one "Bookings number
+  <location>") is mapped by the built-in template: the header pass alone, no
+  AI call (also with the AI on), before a template the organisation learned;
+  `ai_outcome` `template`, mapping origin `template`, source Zenchef, no
+  value mappings (the audit names `builtinTemplate`). Its rows: Zenchef's
+  computed "Guest Status" (`Normal/Good/Very good/Excellent customer`) is
+  left out with `computed_value`, never a tag; the codes Zenchef writes as
+  tags (`tags.<code>`) are never tags (`tags.new` is a computed label,
+  `tags.no_show` the source's no-show flag, any other code `ignored_value`);
+  a guest with a name and without email and phone becomes a profile of its
+  own (no duplicate check; `guests.withoutContact`); a guest without a name
+  takes its company's name (`guests.nameFromCompany`) or, with a contact,
+  "Onbekend" (`guests.nameUnknown`); an unreadable email or phone is left out
+  with `ignored_value`. The preview's `rowOutcomes` give every row exactly one
+  outcome; together they are `records`.
 
 ## Validation and duplicates
 
@@ -327,6 +345,8 @@ ReservationRow  { externalId, guestRef, date, time, partySize, status,
 | Unknown guest rating (`status`) or salutation | notice `ignored_value`: the row is imported without it |
 | Customer since, the source's booking count or no-show flag, a review consent or its date that cannot be read (DR-194) | notice `ignored_value`: the row is imported without it; an unreadable review consent records nothing |
 | A phone that cannot be read, on a row with a valid email of its own (DR-194), in a guest or a reservations file | notice `ignored_value`: the row is imported without the phone; without a valid email the row stays invalid (`invalid_value`) |
+| An email that cannot be read, on a row with a valid phone of its own (DR-194 l); in a Zenchef guest export an unreadable email or phone always | notice `ignored_value`: the row is imported without it; elsewhere without a valid phone the row stays invalid (`invalid_value`) |
+| A Zenchef guest without a name (DR-194 l) | the company's name, else with a contact "Onbekend" (counted in the preview); with neither a company nor a contact `required_field` |
 | Allergy text over 2,000 characters (DR-194) | notice `too_long`: the allergies of the row are imported without that text, never cut |
 | Blocked, marketing or SMS consent that cannot be read | notice `ignored_value`: the row is imported without it; an unreadable block imports the guest as **not blocked** and the dry run says so per field before the commit; an unreadable consent records **no consent**, never a yes. Yes/no reads `true/false`, `yes/no`, `ja/nee`, `oui/non`, `1/0`, `y/n`, `j`, `waar/onwaar`, `x` (case and surrounding spaces ignored) |
 | Second email or phone another row or a live guest has (DR-189) | notice `shared_value`: the row is imported without that value |
