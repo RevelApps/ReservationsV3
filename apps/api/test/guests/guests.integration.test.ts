@@ -425,10 +425,12 @@ describe('merge and undo (acceptances 1 and 4)', () => {
         )
       ).body,
     );
-    const { rows } = await owner.query<{ before_json: Record<string, unknown[]>; after_json: Record<string, unknown[]> }>(
-      "SELECT before_json, after_json FROM audit_event WHERE entity_id = $1 AND action = 'guest.merged'",
-      [merged.mergeId],
-    );
+    const { rows } = await owner.query<{
+      before_json: Record<string, unknown[]>;
+      after_json: Record<string, unknown[]>;
+    }>("SELECT before_json, after_json FROM audit_event WHERE entity_id = $1 AND action = 'guest.merged'", [
+      merged.mergeId,
+    ]);
     expect(rows[0]!.before_json.targetLocations).toEqual([]);
     expect(rows[0]!.before_json.sourceLocations).toEqual([]);
     expect(rows[0]!.after_json.targetLocations).toEqual([]);
