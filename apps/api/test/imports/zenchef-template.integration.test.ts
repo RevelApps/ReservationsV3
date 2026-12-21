@@ -74,6 +74,17 @@ const E = "'-";
 /** One row of the export: every cell empty ("'-") but the given columns. */
 const row = (values: Partial<Record<string, string>>) => HEADER.map((column) => values[column] ?? E);
 const base = { 'Has no show': 'Non', 'Is blacklisted': 'Non', 'Created at': '2024-03-02 09:08:07' };
+/** Every opt-in a yes, with its date: on a row without a contact of its own none may be recorded. */
+const optedIn = {
+  'Email optin market': 'Oui',
+  'Registration date optin mail': '2025-05-06 05:08:09',
+  'SMS optin market': 'Oui',
+  'Registration date optin SMS': '2025-05-06 05:08:09',
+  'Mail optin review': 'Oui',
+  'Registration date optin review mail': '2025-05-06 05:08:09',
+  'SMS optin review': 'Oui',
+  'Registration date optin review SMS': '2025-05-06 05:08:09',
+};
 
 const ROWS = [
   // 1. Complete; the computed status and the frequency code are left out.
@@ -87,9 +98,11 @@ const ROWS = [
     'Guest tags': 'tags.new,Terras',
     'Bookings number pilotklant': '12',
   }),
-  // 2. A name only, with a note: a profile without contact; the no-show code is the no-show flag.
+  // 2. A name only, with a note and every opt-in a yes: a profile without contact and without
+  //    consent (consent_other_contact); the no-show code is the no-show flag.
   row({
     ...base,
+    ...optedIn,
     'First Name': 'Bram',
     'Last Name': 'Proef',
     'Guest notes': 'Komt altijd te laat',
@@ -101,8 +114,8 @@ const ROWS = [
   row({ ...base, 'First Name': 'Cas', 'Last Name': 'Proef', Email: 'geen-adres', Phone: '+31612345673' }),
   // 4. An unreadable email and no phone: a profile without contact.
   row({ ...base, 'First Name': 'Dirk', 'Last Name': 'Proef', Email: 'ook geen adres' }),
-  // 5. No name, a company: the company's name (and no contact).
-  row({ ...base, Company: 'Bakkerij Proef', 'Guest Status': 'Good customer' }),
+  // 5. No name, a company: the company's name (and no contact, so its opt-ins record nothing).
+  row({ ...base, ...optedIn, Company: 'Bakkerij Proef', 'Guest Status': 'Good customer' }),
   // 6. No name, no company, a phone: "Onbekend".
   row({ ...base, Phone: '+31612345676', 'Guest Status': 'Very good customer' }),
   // 7. Nothing to make a guest of.
@@ -115,8 +128,15 @@ const ROWS = [
     Email: 'eva@example.test',
     'Guest tags': 'New,tags.vip_code,Nieuw,Wijnliefhebber',
   }),
-  // 9. The same email as row 1: the same guest.
-  row({ ...base, 'First Name': 'Anna', 'Last Name': 'Proef', Email: 'anna@example.test' }),
+  // 9. The same email as row 1: the same guest; its computed status and label are left out too.
+  row({
+    ...base,
+    'First Name': 'Anna',
+    'Last Name': 'Proef',
+    Email: 'anna@example.test',
+    'Guest Status': 'Excellent customer',
+    'Guest tags': 'tags.new',
+  }),
   // 10. A second guest with only a name: another profile (no duplicate check without a contact).
   row({ ...base, 'First Name': 'Bram', 'Last Name': 'Proef' }),
 ];
@@ -232,11 +252,17 @@ describe('the standard Zenchef guest export (DR-194 l)', () => {
     expect(preview.notices).toEqual(
       expect.arrayContaining([
         { field: 'guest.email', code: 'ignored_value', count: 2 },
-        { field: 'guest.status', code: 'computed_value', count: 5 },
-        { field: 'guest.tags', code: 'computed_value', count: 2 },
+        { field: 'guest.status', code: 'computed_value', count: 6 },
+        { field: 'guest.tags', code: 'computed_value', count: 3 },
         { field: 'guest.tags', code: 'ignored_value', count: 1 },
       ]),
     );
+    // The computed status is no field left unfilled on the row that joins an earlier one.
+    expect(preview.notices ?? []).not.toContainEqual(
+      expect.objectContaining({ field: 'guest.status', code: 'not_filled' }),
+    );
+    // The opt-ins of the two rows without a contact of their own are counted, not recorded.
+    expect(preview.causes).toContainEqual({ cause: 'consent_other_contact', count: 2 });
 
     await requestCommit(r, job);
     expect(await commits.runCommit(r.scope, job.id)).toBe('committed');
@@ -269,6 +295,11 @@ describe('the standard Zenchef guest export (DR-194 l)', () => {
     expect(history.rows).toEqual([
       { name: 'Bram Proef', imported_bookings: 1, imported_no_show: true, imported_source: 'Zenchef' },
     ]);
+    // No consent without a contact of its own (DR-187): the yeses of rows 2 and 5 recorded nothing.
+    const consent = await owner.query('SELECT 1 FROM consent_event WHERE organisation_id = $1', [
+      r.scope.organisationId,
+    ]);
+    expect(consent.rowCount).toBe(0);
     // Every row has one result after the commit too.
     const { rows: results } = await owner.query<{ result: string; n: number }>(
       `SELECT result, count(*)::int AS n FROM import_record

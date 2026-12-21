@@ -2719,7 +2719,8 @@
         "group": {
           "rows": "Rijen",
           "guests": "Gasten",
-          "reservations": "Reserveringen"
+          "reservations": "Reserveringen",
+          "outcome": "Uitkomst per rij"
         },
         "fig": {
           "rows": {
@@ -2744,6 +2745,15 @@
             "history": "Waarvan historie",
             "duplicate": "Dubbel",
             "skipped": "Overgeslagen"
+          },
+          "outcome": {
+            "newProfile": "Nieuw gastprofiel",
+            "sameGuest": "Zelfde gast als een eerdere rij",
+            "existing": "Bestaande gast",
+            "contactOnly": "Alleen contact op de reservering",
+            "pending": "Wacht op beslissing",
+            "skipped": "Overgeslagen",
+            "noGuest": "Zonder gast"
           }
         },
         "dietaryIncluded": "Allergie- en dieetgegevens worden geïmporteerd (grondslag: {basis}).",
@@ -2930,7 +2940,9 @@
       "template": {
         "exact": "Opgeslagen koppeling v{version} gebruikt voor alle {total} kolommen.",
         "partial": "Opgeslagen koppeling v{version} gebruikt voor {matched} van {total} kolommen; het bestand is veranderd, controleer de nieuwe kolommen.",
-        "origin": "Uit opgeslagen koppeling"
+        "origin": "Uit opgeslagen koppeling",
+        "builtin": "Standaard Zenchef-gastenexport herkend: vaste koppeling voor alle {total} kolommen, zonder AI.",
+        "builtinOrigin": "Vaste Zenchef-koppeling"
       },
       "source": {
         "recognised": "Herkende bron: {platform} ({confidence}% zeker)",

@@ -2719,7 +2719,8 @@
         "group": {
           "rows": "Zeilen",
           "guests": "Gäste",
-          "reservations": "Reservierungen"
+          "reservations": "Reservierungen",
+          "outcome": "Ergebnis pro Zeile"
         },
         "fig": {
           "rows": {
@@ -2744,6 +2745,15 @@
             "history": "Davon Verlauf",
             "duplicate": "Duplikate",
             "skipped": "Übersprungen"
+          },
+          "outcome": {
+            "newProfile": "Neues Gastprofil",
+            "sameGuest": "Gleicher Gast wie eine frühere Zeile",
+            "existing": "Bestehender Gast",
+            "contactOnly": "Nur Kontakt an der Reservierung",
+            "pending": "Wartet auf Entscheidung",
+            "skipped": "Übersprungen",
+            "noGuest": "Ohne Gast"
           }
         },
         "dietaryIncluded": "Allergie- und Ernährungsdaten werden importiert (Grundlage: {basis}).",
@@ -2930,7 +2940,9 @@
       "template": {
         "exact": "Gespeicherte Zuordnung v{version} für alle {total} Spalten verwendet.",
         "partial": "Gespeicherte Zuordnung v{version} für {matched} von {total} Spalten verwendet; die Datei hat sich geändert, prüfen Sie die neuen Spalten.",
-        "origin": "Aus gespeicherter Zuordnung"
+        "origin": "Aus gespeicherter Zuordnung",
+        "builtin": "Standard-Gästeexport von Zenchef erkannt: feste Zuordnung für alle {total} Spalten, ohne KI.",
+        "builtinOrigin": "Feste Zenchef-Zuordnung"
       },
       "source": {
         "recognised": "Erkannte Quelle: {platform} ({confidence} % sicher)",

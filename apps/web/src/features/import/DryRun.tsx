@@ -298,6 +298,25 @@ function PreviewSummary({
         ['skipped', preview.reservations.skipped],
       ],
     ],
+    // DR-194 (l): one outcome per input row; the figures add up to the rows in the file.
+    ...(preview.rowOutcomes
+      ? [
+          [
+            'outcome',
+            (
+              [
+                ['newProfile', preview.rowOutcomes.newProfile],
+                ['sameGuest', preview.rowOutcomes.sameGuest],
+                ['existing', preview.rowOutcomes.existing],
+                ['contactOnly', preview.rowOutcomes.contactOnly],
+                ['pending', preview.rowOutcomes.pending],
+                ['skipped', preview.rowOutcomes.skipped],
+                ['noGuest', preview.rowOutcomes.noGuest],
+              ] as [string, number][]
+            ).filter(([, value]) => value > 0),
+          ] as [string, [string, number][]],
+        ]
+      : []),
   ];
   return (
     <div className="imppreview" data-testid="import-preview">
