@@ -117,7 +117,7 @@ export function sendErrorCode(error: unknown): string {
 /**
  * Sends one guest message (block B22b; DR-74), as the tenant job
  * `notification.send`. One transaction in the message's tenant scope: the row
- * is locked, the message is checked to be still current (a cancelled booking
+ * is locked (after its reservation, see `send`), the message is checked to be still current (a cancelled booking
  * gets no reminder), the manage link is minted (its own token, DR-74 b), the
  * e-mail goes out and the row is marked sent. A failure rolls all of that
  * back — no token survives — and is recorded on the row in a second
@@ -167,6 +167,25 @@ export class NotificationSender {
     id: string,
     now: Date,
   ): Promise<SendOutcome> {
+    // Lock order: the reservation first, then its message, as every reservation writer does (it locks the
+    // reservation, then drops or plans its messages). The manage link below inserts a token whose foreign key
+    // takes FOR KEY SHARE on the reservation; taken after the message's lock, that crossed a staff cancel
+    // holding the reservation and waiting for this message: a deadlock, and a 500 on the cancel.
+    const head = await trx
+      .selectFrom('notification')
+      .select('reservation_id')
+      .where('location_id', '=', tenant.locationId)
+      .where('id', '=', id)
+      .executeTakeFirst();
+    if (head?.reservation_id) {
+      await trx
+        .selectFrom('reservation')
+        .select('id')
+        .where('location_id', '=', tenant.locationId)
+        .where('id', '=', head.reservation_id)
+        .forKeyShare()
+        .execute();
+    }
     const row = await trx
       .selectFrom('notification')
       .selectAll()
