@@ -2720,7 +2720,8 @@
         "group": {
           "rows": "Rows",
           "guests": "Guests",
-          "reservations": "Reservations"
+          "reservations": "Reservations",
+          "outcome": "Outcome per row"
         },
         "fig": {
           "rows": {
@@ -2745,6 +2746,15 @@
             "history": "Of which history",
             "duplicate": "Duplicates",
             "skipped": "Skipped"
+          },
+          "outcome": {
+            "newProfile": "New guest profile",
+            "sameGuest": "Same guest as an earlier row",
+            "existing": "Existing guest",
+            "contactOnly": "Contact on the reservation only",
+            "pending": "Awaiting decision",
+            "skipped": "Skipped",
+            "noGuest": "No guest"
           }
         },
         "dietaryIncluded": "Allergy and dietary data are imported (basis: {basis}).",
@@ -2931,7 +2941,9 @@
       "template": {
         "exact": "Saved mapping v{version} used for all {total} columns.",
         "partial": "Saved mapping v{version} used for {matched} of {total} columns; the file has changed, check the new columns.",
-        "origin": "From saved mapping"
+        "origin": "From saved mapping",
+        "builtin": "Standard Zenchef guest export recognised: fixed mapping for all {total} columns, without AI.",
+        "builtinOrigin": "Fixed Zenchef mapping"
       },
       "source": {
         "recognised": "Recognised source: {platform} ({confidence}% certain)",

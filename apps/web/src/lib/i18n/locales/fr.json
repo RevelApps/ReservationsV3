@@ -2720,7 +2720,8 @@
         "group": {
           "rows": "Lignes",
           "guests": "Clients",
-          "reservations": "Réservations"
+          "reservations": "Réservations",
+          "outcome": "Résultat par ligne"
         },
         "fig": {
           "rows": {
@@ -2745,6 +2746,15 @@
             "history": "Dont historique",
             "duplicate": "Doublons",
             "skipped": "Ignorées"
+          },
+          "outcome": {
+            "newProfile": "Nouveau profil client",
+            "sameGuest": "Même client qu'une ligne précédente",
+            "existing": "Client existant",
+            "contactOnly": "Contact sur la réservation uniquement",
+            "pending": "En attente de décision",
+            "skipped": "Ignorée",
+            "noGuest": "Sans client"
           }
         },
         "dietaryIncluded": "Les données d’allergies et de régime alimentaire sont importées (base : {basis}).",
@@ -2931,7 +2941,9 @@
       "template": {
         "exact": "Correspondance enregistrée v{version} utilisée pour les {total} colonnes.",
         "partial": "Correspondance enregistrée v{version} utilisée pour {matched} des {total} colonnes ; le fichier a changé, vérifiez les nouvelles colonnes.",
-        "origin": "De la correspondance enregistrée"
+        "origin": "De la correspondance enregistrée",
+        "builtin": "Export clients standard de Zenchef reconnu : correspondance fixe pour les {total} colonnes, sans IA.",
+        "builtinOrigin": "Correspondance Zenchef fixe"
       },
       "source": {
         "recognised": "Source reconnue : {platform} (certitude {confidence} %)",

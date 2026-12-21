@@ -198,7 +198,9 @@ describe('"Bookings number <location>" only for the import\'s own location', () 
     // The organisation's templates are shared by its locations: the same export imported where the name differs.
     await owner.query('UPDATE location SET name = $2 WHERE id = $1', [r.scope.locationId, 'Elders']);
     const { proposed, job } = await dryRun(r, csv([`Bookings number ${name}`], ['4321']), null);
-    expect(proposed.template).toMatchObject({ match: 'exact' });
+    // DR-194 (l), Alex 2026-12-21: the standard export is mapped by the built-in template, never the learned one.
+    expect(proposed.template).toBeNull();
+    expect(proposed.ai.outcome).toBe('template');
     const entry = (proposed.mapping?.entries ?? []).find((e) => e.sourceColumn === `Bookings number ${name}`);
     expect(entry?.targetField).toBeNull();
     const rows = await owner.query('SELECT normalised_json FROM import_record WHERE import_job_id = $1', [job.id]);

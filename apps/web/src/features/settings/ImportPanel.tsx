@@ -396,6 +396,11 @@ function JobDetail({ id, onClose, onOpen }: { id: string; onClose: () => void; o
   );
 }
 
+/** DR-194 (l): the standard Zenchef guest export was mapped by the built-in template, without AI. */
+function isBuiltinTemplate(job: ImportJob): boolean {
+  return !job.template && job.ai.outcome === 'template' && job.source?.recognised === 'Zenchef';
+}
+
 /** FEAT-027: the recognised source system and the learned template the analysis used. */
 function SourceAndTemplate({ job }: { job: ImportJob }) {
   const { t } = useTranslation();
@@ -403,6 +408,11 @@ function SourceAndTemplate({ job }: { job: ImportJob }) {
   if (!source && !template) return null;
   return (
     <div className="t-sm ink3" data-testid="import-source">
+      {isBuiltinTemplate(job) ? (
+        <p data-testid="import-template-builtin">
+          {t('settings.import.template.builtin', { total: job.schema?.columns.length ?? 0 })}
+        </p>
+      ) : null}
       {template ? (
         <p data-testid="import-template">
           {t(`settings.import.template.${template.match}`, {
@@ -558,7 +568,13 @@ function MappingEditor({ job }: { job: ImportJob }) {
                           {t(`settings.import.level.${entry.level}`)}
                         </span>
                         {entry.origin === 'template' ? (
-                          <div className="t-sm ink3">{t('settings.import.template.origin')}</div>
+                          <div className="t-sm ink3">
+                            {t(
+                              isBuiltinTemplate(job)
+                                ? 'settings.import.template.builtinOrigin'
+                                : 'settings.import.template.origin',
+                            )}
+                          </div>
                         ) : null}
                         {entry.issues.length > 0 ? (
                           <div className="t-sm ink3">

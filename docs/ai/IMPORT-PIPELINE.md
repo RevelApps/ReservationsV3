@@ -214,8 +214,9 @@ ReservationRow  { externalId, guestRef, date, time, partySize, status,
   summary); its other tags are imported. Only whole values match (case,
   surrounding and repeated spaces ignored): "Nieuwjaar" or "Vaste gast VIP"
   stay. The Dutch labels are listed (one constant,
-  `ZENCHEF_COMPUTED_TAGS` in `rows.ts`), and since DR-194 (l) the English
-  "New" and the code `tags.new` of an English export; no other English,
+  `ZENCHEF_COMPUTED_TAGS` in `rows.ts`), and since DR-194 (l), in a file
+  recognised as a Zenchef export only, the English "New" and the code
+  `tags.new` of an English export (`ZENCHEF_EXPORT_COMPUTED_TAGS`); no other English,
   French or German labels are known from our own documents or tests. The dry-run summary also lists
   the guest tag names the import brings that the location has not defined as
   a guest tag yet (`newGuestTags`), so a stray label shows before the
@@ -331,8 +332,10 @@ ReservationRow  { externalId, guestRef, date, time, partySize, status,
   a guest with a name and without email and phone becomes a profile of its
   own (no duplicate check; `guests.withoutContact`); a guest without a name
   takes its company's name (`guests.nameFromCompany`) or, with a contact,
-  "Onbekend" (`guests.nameUnknown`); an unreadable email or phone is left out
-  with `ignored_value`. The preview's `rowOutcomes` give every row exactly one
+  "Onbekend" (`guests.nameUnknown`); an unreadable email or phone, also a
+  professional one, is left out with `ignored_value`. The status, label and
+  code rules hold in a file recognised as a Zenchef export only; elsewhere a
+  tag stays a tag. The preview's `rowOutcomes` give every row exactly one
   outcome; together they are `records`.
 
 ## Validation and duplicates
