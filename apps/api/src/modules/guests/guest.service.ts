@@ -611,11 +611,25 @@ export class GuestService extends ScopedRepository {
         .executeTakeFirst();
     const marketing = await latest('marketing');
     const sms = await latest('marketing_sms');
+    // The final Codex review of the assembled branch (190009de): the old number keeps no SMS yes, whatever the
+    // e-mail did meanwhile. The general yes that counts for SMS is read as the SMS decision reads it (mayMarket,
+    // consent_for_sms): without an e-mail change's withdrawal, so an earlier e-mail change cannot hide it.
+    const forSms = await trx
+      .selectFrom('consent_event')
+      .select(['granted', 'source'])
+      .where('organisation_id', '=', organisationId)
+      .where('guest_id', '=', guestId)
+      .where('kind', '=', 'marketing')
+      .where('source', '<>', 'contact_changed')
+      .orderBy('occurred_at', 'desc')
+      .orderBy('id', 'desc')
+      .limit(1)
+      .executeTakeFirst();
     const kinds: ('marketing' | 'marketing_sms')[] = [];
     if (changed(before.email_key, after.email_key) && marketing?.granted) kinds.push('marketing');
     if (
       changed(before.phone, after.phone) &&
-      (sms?.granted || (sms?.granted !== false && marketing?.granted && marketing.source !== 'import'))
+      (sms?.granted || (sms?.granted !== false && forSms?.granted && forSms.source !== 'import'))
     ) {
       kinds.push('marketing_sms');
     }

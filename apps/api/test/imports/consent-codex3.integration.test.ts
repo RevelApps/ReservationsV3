@@ -415,14 +415,15 @@ describe('round 4, point 2: a yes counts only for its own contact', () => {
     const r = await restaurant(app, 'codex4-2-sequence');
     const nora = await guest(r, { name: 'Nora', email: 'nora@example.test', phone: '+31612345002' }, yes('marketing'));
     expect(await decide(r, nora, 'sms')).toMatchObject({ send: true });
-    // First the address (the e-mail yes is withdrawn), then the number: the second edit finds no yes in force.
+    // First the address (the e-mail yes is withdrawn), then the number: the second edit withdraws the old number's
+    // SMS yes (contact_changed; the final Codex review of the assembled branch, 190009de).
     await put(r, nora, { email: 'nora.nieuw@example.test', phone: '+31612345002' });
     expect(await decide(r, nora, 'sms')).toMatchObject({ send: true });
     const toOld = await queued(r, nora, 'sms');
     await put(r, nora, { email: 'nora.nieuw@example.test', phone: '+31612345003' });
     // The audience, the batch and the delivery worker: the yes was for the old number.
-    expect(await decide(r, nora, 'sms')).toEqual({ send: false, reason: 'no_consent' });
-    expect(await batched(r, nora, 'sms')).toEqual({ status: 'skipped', skip_reason: 'no_consent' });
+    expect(await decide(r, nora, 'sms')).toEqual({ send: false, reason: 'unsubscribed' });
+    expect(await batched(r, nora, 'sms')).toEqual({ status: 'skipped', skip_reason: 'unsubscribed' });
     expect(await delivered(r, toOld)).toEqual({ outcome: 'skipped', skipReason: 'opted_out' });
     expect(sms.to('+31612345003')).toHaveLength(0);
   });
@@ -655,6 +656,26 @@ describe('round 5, A: every writer records the contact it acted on', () => {
       [r.scope.organisationId, vos],
     );
     expect(await decide(r, vos, 'email')).toEqual({ send: false, reason: 'unsubscribed' });
+  });
+});
+
+// The final Codex review of the assembled branch (190009de): a number the guest leaves loses its SMS yes, also
+// when an e-mail change came first; returning to the number does not revive it.
+describe('final review: phone A, an e-mail change, phone B, back to A', () => {
+  it('after returning to A there is no SMS yes for A, and no SMS goes to A', async () => {
+    const r = await restaurant(app, 'codexf-aba');
+    const zoe = await guest(
+      r,
+      { name: 'Zoe', email: 'zoe@example.test', phone: '+31612345001' },
+      yes('marketing', '2026-09-01T10:00:00Z'),
+    );
+    expect(await decide(r, zoe, 'sms')).toMatchObject({ send: true });
+    await put(r, zoe, { email: 'zoe.nieuw@example.test', phone: '+31612345001' });
+    await put(r, zoe, { email: 'zoe.nieuw@example.test', phone: '+31612345002' });
+    await put(r, zoe, { email: 'zoe.nieuw@example.test', phone: '+31612345001' });
+    expect(await decide(r, zoe, 'sms')).toMatchObject({ send: false });
+    const outcome = await delivered(r, await queued(r, zoe, 'sms'));
+    expect(outcome.outcome).toBe('skipped');
   });
 });
 
