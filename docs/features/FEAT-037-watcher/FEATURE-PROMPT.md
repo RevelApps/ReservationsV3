@@ -10,11 +10,11 @@ Register entry: DR-197.
 
 A card at the top of **Inzichten** (Reports → Overview). It gives advice on the tables and their rules for the next 31 days, together with the numbers behind it.
 
-It is **read only**. Book changes nothing; staff decide.
+Book changes nothing by itself. Staff decide, and can carry a piece of advice out with one click after confirming it (part 2).
 
-It is **not a language model yet**. Every piece of advice is computed by the booking engine itself, the same engine that gives the widget its times. That makes the advice exact and repeatable, and no data leaves Book.
+The advice itself is **not a language model**. Every piece of advice is computed by the booking engine itself, the same engine that gives the widget its times. That makes the advice exact and repeatable, and no data leaves Book.
 
-FEAT-030 (the Claude connection) can later word the advice or answer questions about it. It would get only these aggregates: party sizes, times, table labels and counts. It would never get guest data.
+Claude can word it (part 4). It gets only these aggregates: party sizes, times, table labels and counts. It never gets guest data.
 
 ## 2. The advice (first version)
 
@@ -34,17 +34,48 @@ What came out on the pilot customer's profile, with a 70 % evening of 46 booking
 - The service is `advice.service.ts`. It loads the availability input once for the period, then asks for party sizes 1 up to the online maximum (at most 20). It looks only at dates that have bookings.
 - There is no migration and no new setting.
 
-## 4. Not in this version
+## 4. One click (part 2)
 
-- Applying advice with one click.
-- Advice that is learned from history. This version uses the counted demand only as context next to its advice.
-- A "soft minimum": seat a party below the minimum online once no smaller table is free.
-  - This is the product owner's preference for the pilot customer.
-  - It is an engine change, so it gets its own decision.
+Every item carries `changes`. Each change names a table or combination, a field (`minParty`, `seats` or `onlineBookable`), the value the advice saw, and the advised value.
+
+Staff with `settings.modify` see **Advies toepassen**. The flow:
+1. That button lists the changes.
+2. **Bevestigen** applies them through the ordinary floor routes (`PUT /tables/:id`, `PUT /table-combinations/:id`), with their own permission and version check.
+3. If any value is no longer what the advice saw, the screen writes nothing and says so.
+
+`report.read` alone never changes anything.
+
+## 5. Signals from what happened (part 3)
+
+Each signal uses counts only. Below its threshold the watcher says nothing. The thresholds are set in one place (`SIGNALS` in `advice-rules.ts`).
+
+| Kind | Period | Threshold |
+|---|---|---|
+| `searches-without-time` | 28 days | at least 5 searches of one party size that found no time that whole day, unless the minimum advice already covers that size |
+| `idle-tables` | 28 days | live online tables that no booking used, directly or in a combination, while the location had at least 20 bookings |
+| `no-shows` | 90 days | a weekday with at least 20 settled bookings and 8 % or more no-shows |
+
+Before go-live the location has little history, so these signals stay quiet at first. That is intended.
+
+## 6. Claude words it (part 4)
+
+`GET …/reports/advice/summary?from&to&locale` (`report.read`) returns `{available, text}`. The card shows the text above the advice with the note that Claude summarised it. When `available` is false the card shows the computed advice only.
+
+**When it is on:** only when `AI_ADVICE_ENABLED=true` and `AI_PROVIDER=anthropic`. In production the latter also needs `AI_PROVIDER_VERIFIED=true` (DR-23: EU processing, no retention, processor agreement), which is the product owner's decision. Any configuration problem means off; it never stops the server.
+
+**What is sent:** only `adviceFacts`: kinds, party sizes, dates, first and last time, table labels and counts. No ids, no guest data. A test pins the keys.
+
+**What Claude does:** it words and orders the facts, in the user's language, in at most 120 words. It adds no numbers and triggers nothing. A refusal, a cut-off answer or an unreadable answer gives no summary.
+
+**Cost:** each summary is kept for six hours per location and set of facts, so loading the page does not call the model each time. The call uses effort low, a 30-second timeout and one retry.
+
+## 7. Not in this version
+
+- Learning from history beyond the signals above.
 - A notification when new advice appears.
-- Wording the advice with Claude (FEAT-030).
+- The funnel measurement of the AI Revenue Manager brief, phase 1: widget opened, searched, offered, booked.
 
-## 5. Verified
+## 8. Verified
 
 - Unit tests cover the rules (`advice-rules.test.ts`).
 - I ran it end to end on a throwaway database. It held the pilot customer's settings profile (no guest data) plus 46 online bookings on one Wednesday evening, filling about 70 % of the online seats. The results are in the hand-over message of the branch.
