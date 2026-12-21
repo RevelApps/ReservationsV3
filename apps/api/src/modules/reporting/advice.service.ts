@@ -1,18 +1,21 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { LocationAdvice, ReportQuery } from '@guestit/contracts';
 import { addDays } from '@guestit/backend';
-import { sql } from 'kysely';
+import { sql, type Transaction } from 'kysely';
 import { ApiError } from '../../common/api-error';
 import { Clock } from '../../common/clock';
 import { DATABASE } from '../../database/database.module';
 import type { Database } from '../../database/database';
+import type { DB } from '../../database/db.generated';
 import type { TenantContext } from '../../database/tenant-context';
 import { loadAvailabilityInput } from '../availability/availability-records';
 import { ScopedRepository } from '../tenancy/scoped-repository';
-import { type Demand, minimumAdvice, settingsAdvice } from './advice-rules';
+import { type Demand, minimumAdvice, settingsAdvice, signalAdvice } from './advice-rules';
 
 /** The searches of the four weeks before today stand next to the advice. */
 const DEMAND_DAYS = 28;
+/** No-shows are judged per weekday over this many days before today. */
+const NO_SHOW_DAYS = 90;
 /** No party size above this is looked at, whatever the online maximum. */
 const MAX_PARTY = 20;
 
@@ -80,8 +83,45 @@ export class AdviceService extends ScopedRepository {
       const largest = Math.min(input.settings.onlineMaxParty, MAX_PARTY);
       // From two: what holds a single guest back holds a pair back too, and the advice would repeat.
       const sizes = Array.from({ length: Math.max(0, largest - 1) }, (_, i) => i + 2);
-      const items = [...minimumAdvice(input, dates, sizes, demand), ...settingsAdvice(input.world)];
+      const minimum = minimumAdvice(input, dates, sizes, demand);
+      const history = await this.history(trx, locationId, today, demand);
+      const advised = new Set(minimum.map((item) => item.partySize ?? 0));
+      const items = [...minimum, ...settingsAdvice(input.world), ...signalAdvice(input.world, history, advised)];
       return { locationId, from: query.from, to: query.to, datesChecked: dates.length, items };
     });
+  }
+
+  /** What happened before today, as counts only (FEAT-037 part 3): bookings and used tables, no-shows per weekday. */
+  private async history(trx: Transaction<DB>, locationId: string, today: string, demand: Map<number, Demand>) {
+    const since = addDays(today, -DEMAND_DAYS);
+    const [bookings, used, weekdays] = await Promise.all([
+      sql<{ n: number }>`
+        SELECT count(*)::int AS n FROM reservation
+         WHERE location_id = ${locationId} AND business_date >= ${since}::date AND business_date < ${today}::date
+           AND booking_status NOT IN ('cancelled')`.execute(trx),
+      sql<{ id: string }>`
+        SELECT a.table_id AS id FROM table_assignment a
+         WHERE a.location_id = ${locationId} AND a.active AND a.table_id IS NOT NULL
+           AND a.starts_at >= ${since}::date AND a.starts_at < ${today}::date
+        UNION
+        SELECT ct.table_id FROM table_assignment a JOIN combination_table ct ON ct.combination_id = a.combination_id
+         WHERE a.location_id = ${locationId} AND a.active
+           AND a.starts_at >= ${since}::date AND a.starts_at < ${today}::date`.execute(trx),
+      sql<{ weekday: number; noShows: number; settled: number }>`
+        SELECT extract(isodow FROM business_date)::int AS weekday,
+               (count(*) FILTER (WHERE booking_status = 'no_show'))::int AS "noShows",
+               count(*)::int AS settled
+          FROM reservation
+         WHERE location_id = ${locationId}
+           AND business_date >= ${addDays(today, -NO_SHOW_DAYS)}::date AND business_date < ${today}::date
+           AND (booking_status = 'no_show' OR (booking_status = 'confirmed' AND visit_status IN ('arrived', 'seated', 'done')))
+         GROUP BY 1`.execute(trx),
+    ]);
+    return {
+      demand,
+      bookings: bookings.rows[0]?.n ?? 0,
+      usedTableIds: new Set(used.rows.map((row) => row.id)),
+      weekdays: weekdays.rows,
+    };
   }
 }

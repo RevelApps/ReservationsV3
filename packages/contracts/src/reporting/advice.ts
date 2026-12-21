@@ -14,8 +14,20 @@ import { LocalDateString } from '../services/service.ts';
  *                       big enough and free has a higher minimum: the times appear once the minimum allows it
  *   combination-seats   a combination takes more guests than its tables have seats together
  *   large-table-online  a very large table (20 seats or more) is bookable online by a small party
+ *
+ * Signals from what happened (FEAT-037 part 3), each only above a minimum amount of data:
+ *   searches-without-time  online, a party of this size often searched a whole day without any time (28 days)
+ *   idle-tables            tables bookable online that no booking used in 28 days, while the location was busy
+ *   no-shows               a weekday with a high share of no-shows among its settled bookings (90 days)
  */
-export const AdviceKind = z.enum(['minimum-blocks', 'combination-seats', 'large-table-online']);
+export const AdviceKind = z.enum([
+  'minimum-blocks',
+  'combination-seats',
+  'large-table-online',
+  'searches-without-time',
+  'idle-tables',
+  'no-shows',
+]);
 export type AdviceKind = z.infer<typeof AdviceKind>;
 
 export const AdviceDay = z.object({
@@ -57,6 +69,10 @@ export const AdviceItem = z.object({
   seats: z.int().nullable(),
   /** minimum-blocks: online searches for this party size in the 28 days before today, and those with no time that day. */
   demand: z.object({ requests: z.int(), rejected: z.int() }).nullable(),
+  /** Signals: the ISO weekday (1 = Monday), and the count over its denominator (no-shows of settled, rejected of searches). */
+  weekday: z.int().min(1).max(7).nullable(),
+  count: z.int().nullable(),
+  of: z.int().nullable(),
   /** The changes that carry the advice out; empty when there is nothing to apply by one click. */
   changes: z.array(AdviceChange),
 });

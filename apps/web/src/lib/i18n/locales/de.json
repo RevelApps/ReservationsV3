@@ -5754,7 +5754,16 @@
       "failed": "Das hat nicht geklappt. Versuchen Sie es erneut oder ändern Sie es unter Tische & Zonen.",
       "changeMin": "{label}: Minimum {from} → {to}",
       "changeSeats": "{label}: Maximum {from} → {to}",
-      "changeOnline": "{label}: nicht mehr online buchbar"
+      "changeOnline": "{label}: nicht mehr online buchbar",
+      "searchesTitle": "{count, plural, one {Gruppen von # finden online oft gar keine Zeit} other {Gruppen von # finden online oft gar keine Zeit}}",
+      "searchesBody": "{count, plural, one {# Mal} other {# Mal}} suchte in den letzten 4 Wochen eine Gruppe von {party} einen ganzen Tag ohne eine freie Zeit, von {of} Suchen für diese Größe.",
+      "searchesDo": "Empfehlung: Prüfen Sie, ob Tische oder Kombinationen für diese Größe möglich sind, oder nehmen Sie solche Gruppen als Anfrage an.",
+      "idleTitle": "{count, plural, one {# Tisch wurde 4 Wochen nicht genutzt} other {# Tische wurden 4 Wochen nicht genutzt}}",
+      "idleBody": "{count, plural, one {Tisch {tables} ist online buchbar, bekam aber keine der {bookings} Buchungen der letzten 4 Wochen.} other {Die Tische {tables} sind online buchbar, bekamen aber keine der {bookings} Buchungen der letzten 4 Wochen.}}",
+      "idleDo": "{count, plural, one {Empfehlung: Prüfen Sie, ob dieser Tisch ein zu hohes Minimum hat, ungünstig steht oder besser anders eingerichtet wird.} other {Empfehlung: Prüfen Sie, ob diese Tische ein zu hohes Minimum haben, ungünstig stehen oder besser anders eingerichtet werden.}}",
+      "noShowTitle": "Viele No-Shows am {day} ({share})",
+      "noShowBody": "Von den {of} abgeschlossenen Buchungen am {day} in den letzten 90 Tagen erschienen {count} nicht.",
+      "noShowDo": "Empfehlung: Senden Sie an diesem Tag eine zusätzliche Erinnerung oder verlangen Sie eine Anzahlung."
     }
   },
   "predict": {

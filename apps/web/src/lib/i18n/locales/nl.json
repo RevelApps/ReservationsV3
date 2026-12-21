@@ -5754,7 +5754,16 @@
       "failed": "Niet gelukt. Probeer het opnieuw of pas het aan bij Tafels & zones.",
       "changeMin": "{label}: minimum {from} → {to}",
       "changeSeats": "{label}: maximum {from} → {to}",
-      "changeOnline": "{label}: niet meer online te boeken"
+      "changeOnline": "{label}: niet meer online te boeken",
+      "searchesTitle": "{count, plural, one {Groepen van # vinden online vaak geen enkele tijd} other {Groepen van # vinden online vaak geen enkele tijd}}",
+      "searchesBody": "{count, plural, one {# keer} other {# keer}} zocht een groep van {party} de afgelopen 4 weken een hele dag zonder één vrije tijd, van de {of} zoekopdrachten voor die grootte.",
+      "searchesDo": "Advies: kijk of er tafels of combinaties voor deze grootte bij kunnen, of zet zulke groepen op aanvraag.",
+      "idleTitle": "{count, plural, one {# tafel werd 4 weken niet gebruikt} other {# tafels werden 4 weken niet gebruikt}}",
+      "idleBody": "{count, plural, one {Tafel {tables} is online te boeken, maar kreeg geen enkele van de {bookings} boekingen van de afgelopen 4 weken.} other {De tafels {tables} zijn online te boeken, maar kregen geen enkele van de {bookings} boekingen van de afgelopen 4 weken.}}",
+      "idleDo": "{count, plural, one {Advies: kijk of deze tafel een te hoog minimum heeft, slecht ligt of beter anders ingedeeld kan worden.} other {Advies: kijk of deze tafels een te hoog minimum hebben, slecht liggen of beter anders ingedeeld kunnen worden.}}",
+      "noShowTitle": "Veel no-shows op {day} ({share})",
+      "noShowBody": "Van de {of} afgeronde boekingen op {day} in de afgelopen 90 dagen kwamen er {count} niet opdagen.",
+      "noShowDo": "Advies: stuur op die dag een extra herinnering of vraag een aanbetaling."
     }
   },
   "predict": {

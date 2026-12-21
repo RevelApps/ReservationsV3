@@ -5754,7 +5754,16 @@
       "failed": "That did not work. Try again or change it under Tables & zones.",
       "changeMin": "{label}: minimum {from} → {to}",
       "changeSeats": "{label}: maximum {from} → {to}",
-      "changeOnline": "{label}: no longer bookable online"
+      "changeOnline": "{label}: no longer bookable online",
+      "searchesTitle": "{count, plural, one {Parties of # often find no time at all online} other {Parties of # often find no time at all online}}",
+      "searchesBody": "{count, plural, one {# time} other {# times}} in the past 4 weeks a party of {party} searched a whole day without a single free time, out of {of} searches for that size.",
+      "searchesDo": "Advice: see whether tables or combinations for this size can be added, or take such parties as requests.",
+      "idleTitle": "{count, plural, one {# table was not used for 4 weeks} other {# tables were not used for 4 weeks}}",
+      "idleBody": "{count, plural, one {Table {tables} is bookable online but got none of the {bookings} bookings of the past 4 weeks.} other {Tables {tables} are bookable online but got none of the {bookings} bookings of the past 4 weeks.}}",
+      "idleDo": "{count, plural, one {Advice: check whether this table has too high a minimum, a poor spot, or is better set up differently.} other {Advice: check whether these tables have too high a minimum, a poor spot, or are better set up differently.}}",
+      "noShowTitle": "Many no-shows on {day} ({share})",
+      "noShowBody": "Of the {of} settled bookings on {day} in the past 90 days, {count} did not show up.",
+      "noShowDo": "Advice: send an extra reminder on that day or ask for a deposit."
     }
   },
   "predict": {

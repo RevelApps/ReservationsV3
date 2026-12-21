@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { EngineCombination, EngineTable, World } from '../constraints/constraint-engine';
 import type { StaySettings, WeekService } from '../services/service-rules';
 import type { AvailabilityInput } from '../availability/availability-rules';
-import { minimumAdvice, settingsAdvice } from './advice-rules';
+import { type History, minimumAdvice, settingsAdvice, signalAdvice } from './advice-rules';
 
 // FEAT-037 (register DR-197): the watcher's advice from the booking engine itself.
 
@@ -154,6 +154,53 @@ describe('settingsAdvice', () => {
     expect(items).toEqual([expect.objectContaining({ kind: 'large-table-online', subjects: ['ZAAL'] })]);
     expect(items[0]!.changes).toEqual([
       { target: 'table', id: 'zaal', label: 'ZAAL', field: 'onlineBookable', from: true, to: false },
+    ]);
+  });
+});
+
+describe('signalAdvice (FEAT-037 part 3)', () => {
+  const history = (extra: Partial<History> = {}): History => ({
+    demand: new Map(),
+    bookings: 0,
+    usedTableIds: new Set(),
+    weekdays: [],
+    ...extra,
+  });
+
+  it('says nothing below the thresholds', () => {
+    const quiet = history({
+      demand: new Map([[2, { requests: 40, rejected: 4 }]]),
+      bookings: 19,
+      weekdays: [{ weekday: 5, noShows: 5, settled: 19 }],
+    });
+    expect(signalAdvice(world(), quiet, new Set())).toEqual([]);
+  });
+
+  it('names searches without any time, unless the minimum advice already covers that party', () => {
+    const h = history({
+      demand: new Map([
+        [2, { requests: 40, rejected: 6 }],
+        [6, { requests: 9, rejected: 5 }],
+      ]),
+    });
+    const items = signalAdvice(world(), h, new Set([2]));
+    expect(items).toEqual([expect.objectContaining({ kind: 'searches-without-time', partySize: 6, count: 5, of: 9 })]);
+  });
+
+  it('names live tables nobody used while the location was busy', () => {
+    const items = signalAdvice(world(), history({ bookings: 30, usedTableIds: new Set(['t2']) }), new Set());
+    expect(items).toEqual([expect.objectContaining({ kind: 'idle-tables', subjects: ['T4'], count: 1, of: 30 })]);
+  });
+
+  it('names a weekday with many no-shows among enough settled bookings', () => {
+    const h = history({
+      weekdays: [
+        { weekday: 6, noShows: 3, settled: 25 },
+        { weekday: 5, noShows: 1, settled: 40 },
+      ],
+    });
+    expect(signalAdvice(world(), h, new Set())).toEqual([
+      expect.objectContaining({ kind: 'no-shows', weekday: 6, count: 3, of: 25 }),
     ]);
   });
 });

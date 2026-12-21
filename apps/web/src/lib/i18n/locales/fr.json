@@ -5754,7 +5754,16 @@
       "failed": "Cela n’a pas fonctionné. Réessayez ou modifiez-le dans Tables et zones.",
       "changeMin": "{label} : minimum {from} → {to}",
       "changeSeats": "{label} : maximum {from} → {to}",
-      "changeOnline": "{label} : plus réservable en ligne"
+      "changeOnline": "{label} : plus réservable en ligne",
+      "searchesTitle": "{count, plural, one {Les groupes de # ne trouvent souvent aucun horaire en ligne} other {Les groupes de # ne trouvent souvent aucun horaire en ligne}}",
+      "searchesBody": "{count, plural, one {# fois} other {# fois}} ces 4 dernières semaines, un groupe de {party} a cherché une journée entière sans aucun horaire libre, sur {of} recherches pour cette taille.",
+      "searchesDo": "Conseil : voyez si des tables ou combinaisons pour cette taille sont possibles, ou prenez ces groupes sur demande.",
+      "idleTitle": "{count, plural, one {# table n’a pas servi pendant 4 semaines} other {# tables n’ont pas servi pendant 4 semaines}}",
+      "idleBody": "{count, plural, one {La table {tables} est réservable en ligne mais n’a reçu aucune des {bookings} réservations des 4 dernières semaines.} other {Les tables {tables} sont réservables en ligne mais n’ont reçu aucune des {bookings} réservations des 4 dernières semaines.}}",
+      "idleDo": "{count, plural, one {Conseil : vérifiez si cette table a un minimum trop élevé, un mauvais emplacement ou mérite une autre configuration.} other {Conseil : vérifiez si ces tables ont un minimum trop élevé, un mauvais emplacement ou méritent une autre configuration.}}",
+      "noShowTitle": "Beaucoup de no-shows le {day} ({share})",
+      "noShowBody": "Sur les {of} réservations terminées le {day} ces 90 derniers jours, {count} ne se sont pas présentées.",
+      "noShowDo": "Conseil : envoyez un rappel supplémentaire ce jour-là ou demandez un acompte."
     }
   },
   "predict": {

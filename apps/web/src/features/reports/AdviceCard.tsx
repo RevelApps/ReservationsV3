@@ -127,6 +127,47 @@ function AdviceText({ item, locale }: { item: AdviceItem; locale: Locale }) {
       </>
     );
   }
+  if (item.kind === 'searches-without-time') {
+    return (
+      <>
+        <strong>{t('reports.advice.searchesTitle', { count: item.partySize ?? 0 })}</strong>
+        <p>
+          {t('reports.advice.searchesBody', { count: item.count ?? 0, of: item.of ?? 0, party: item.partySize ?? 0 })}
+        </p>
+        <p className="advicedo">{t('reports.advice.searchesDo')}</p>
+      </>
+    );
+  }
+  if (item.kind === 'idle-tables') {
+    return (
+      <>
+        <strong>{t('reports.advice.idleTitle', { count: item.count ?? 0 })}</strong>
+        <p>
+          {t('reports.advice.idleBody', {
+            count: item.count ?? 0,
+            tables: list(item.subjects),
+            bookings: item.of ?? 0,
+          })}
+        </p>
+        <p className="advicedo">{t('reports.advice.idleDo', { count: item.count ?? 0 })}</p>
+      </>
+    );
+  }
+  if (item.kind === 'no-shows') {
+    const day = new Intl.DateTimeFormat(locale, { weekday: 'long' }).format(
+      new Date(Date.UTC(2024, 0, item.weekday ?? 1)),
+    );
+    const share = new Intl.NumberFormat(locale, { style: 'percent' }).format(
+      (item.count ?? 0) / Math.max(1, item.of ?? 1),
+    );
+    return (
+      <>
+        <strong>{t('reports.advice.noShowTitle', { day, share })}</strong>
+        <p>{t('reports.advice.noShowBody', { count: item.count ?? 0, of: item.of ?? 0, day })}</p>
+        <p className="advicedo">{t('reports.advice.noShowDo')}</p>
+      </>
+    );
+  }
   if (item.kind === 'large-table-online') {
     return (
       <>

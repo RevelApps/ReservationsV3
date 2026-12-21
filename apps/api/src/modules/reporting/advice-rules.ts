@@ -15,6 +15,21 @@ export const LARGE_TABLE_SEATS = 20;
 /** Small enough to be advice at a large table. */
 export const SMALL_PARTY = 4;
 
+/**
+ * Signals need enough data to mean something (FEAT-037 part 3). One place, so a
+ * pilot can tune them; below a threshold the watcher says nothing.
+ */
+export const SIGNALS = {
+  /** Searches of one party size that found no time that whole day, over the demand period. */
+  minRejected: 5,
+  /** Bookings in the period before a table that stood empty is worth naming. */
+  minBookingsForIdle: 20,
+  /** Settled bookings on one weekday before its no-show share is judged. */
+  minSettled: 20,
+  /** A no-show share at or above this is advice. */
+  noShowShare: 0.08,
+} as const;
+
 export interface Demand {
   requests: number;
   rejected: number;
@@ -59,6 +74,39 @@ export function settingsAdvice(world: World): AdviceItem[] {
         changes: large.map((t) => change('table', t.id, t.label, 'onlineBookable', true, false)),
       }),
     );
+  }
+  return items;
+}
+
+export interface History {
+  /** Searches per party size over the demand period. */
+  demand: Map<number, Demand>;
+  /** Bookings over the idle period, and the tables any of them used (directly or in a combination). */
+  bookings: number;
+  usedTableIds: Set<string>;
+  /** Per ISO weekday over the no-show period: no-shows and settled bookings (arrived or no-show). */
+  weekdays: { weekday: number; noShows: number; settled: number }[];
+}
+
+/** Signals from what happened: searches without any time, tables nobody used, weekdays with many no-shows. */
+export function signalAdvice(world: World, history: History, alreadyAdvised: Set<number>): AdviceItem[] {
+  const items: AdviceItem[] = [];
+  for (const [partySize, d] of [...history.demand].sort((a, b) => a[0] - b[0])) {
+    // A party size the minimum advice already covers is not repeated.
+    if (d.rejected < SIGNALS.minRejected || alreadyAdvised.has(partySize)) continue;
+    items.push(item('searches-without-time', { partySize, count: d.rejected, of: d.requests, demand: d }));
+  }
+  if (history.bookings >= SIGNALS.minBookingsForIdle) {
+    const idle = live(world)
+      .tables.filter((t) => !history.usedTableIds.has(t.id))
+      .sort(bySort);
+    if (idle.length > 0) {
+      items.push(item('idle-tables', { subjects: idle.map((t) => t.label), count: idle.length, of: history.bookings }));
+    }
+  }
+  for (const day of [...history.weekdays].sort((a, b) => a.weekday - b.weekday)) {
+    if (day.settled < SIGNALS.minSettled || day.noShows / day.settled < SIGNALS.noShowShare) continue;
+    items.push(item('no-shows', { weekday: day.weekday, count: day.noShows, of: day.settled }));
   }
   return items;
 }
@@ -167,6 +215,9 @@ function item(kind: AdviceItem['kind'], extra: Partial<AdviceItem>): AdviceItem 
     maxParty: null,
     seats: null,
     demand: null,
+    weekday: null,
+    count: null,
+    of: null,
     changes: [],
     ...extra,
   };
