@@ -4872,7 +4872,7 @@
       }
     },
     "continue": "Weiter",
-    "poweredBy": "bereitgestellt von",
+    "poweredBy": "by",
     "shop": {
       "documentTitle": "Gutscheine · {name}",
       "loading": "Der Shop wird geladen…",

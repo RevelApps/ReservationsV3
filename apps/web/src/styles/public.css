@@ -1331,15 +1331,15 @@
   margin: 10px 0 0;
   opacity: 0.75;
 }
-.pub-foot .seg {
+.pub-langbar .seg {
   display: flex;
   gap: 6px;
   border: 0;
   background: none;
   padding: 0;
 }
-.pub-foot .seg button,
-.pub-foot .seg button + button {
+.pub-langbar .seg button,
+.pub-langbar .seg button + button {
   min-width: 38px;
   min-height: 38px;
   padding: 0 8px;
@@ -1353,15 +1353,15 @@
   letter-spacing: 0.02em;
   cursor: pointer;
 }
-.pub-foot .seg button[aria-pressed='true'] {
+.pub-langbar .seg button[aria-pressed='true'] {
   background: var(--pub-btn, var(--pub-accent));
   border-color: var(--pub-btn, var(--pub-accent));
   color: var(--pub-btn-ink, #fff);
 }
-.pub-foot .lang-full {
+.pub-langbar .lang-full {
   display: none;
 }
-.pub-foot .lang-short {
+.pub-langbar .lang-short {
   display: inline;
 }
 .pub-door {
@@ -1370,9 +1370,27 @@
   text-align: center;
   opacity: 0.75;
 }
-.pub-door b {
-  font-weight: 800;
-  letter-spacing: -0.02em;
+/* B37: "by" and the guestit. one mark (the original SVG, never text). */
+.pub-door {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.pub-door-mark {
+  display: block;
+  width: 128px;
+  height: auto;
+}
+/* B37 (product owner, 21-12-2026): the language choice at the top of the widget. */
+.pub-langbar {
+  display: flex;
+  justify-content: flex-end;
+  padding: 10px 14px;
+}
+/* In the panel of embed.js the close button sits top right: the languages go left. */
+.pub-embed .pub-langbar {
+  justify-content: flex-start;
+  padding-right: 64px;
 }
 /* /embed/<slug>: the restaurant's site gives the space; the card sits at the top of its frame. */
 .pub-embed .pub-widget {
