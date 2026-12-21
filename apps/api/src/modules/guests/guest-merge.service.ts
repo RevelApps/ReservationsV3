@@ -45,7 +45,15 @@ interface LocationSnapshot {
   lateCancellations?: number;
 }
 
+/**
+ * ZC item 1: the audit format of a merge. 2 = the location rows carry lateCancellations. Main's audit
+ * has no format (legacy, never undone automatically).
+ */
+const MERGE_AUDIT_FORMAT = 2;
+
 interface MergeBefore {
+  /** Absent in a merge audited before ZC item 1. */
+  format?: number;
   target: ProfileSnapshot;
   source: ProfileSnapshot;
   targetLocations: LocationSnapshot[];
@@ -114,6 +122,7 @@ export class GuestMergeService extends ScopedRepository {
       const targetLocations = await this.locations(trx, scope.organisationId, targetId);
       const sourceLocations = await this.locations(trx, scope.organisationId, source.id);
       const before: MergeBefore = {
+        format: MERGE_AUDIT_FORMAT,
         target: snapshot(target),
         source: snapshot(source),
         targetLocations: targetLocations.map(locationSnapshot),
@@ -491,11 +500,16 @@ function locationSnapshot(row: LocationDataRecord): LocationSnapshot {
   };
 }
 
-/** A merge audited by code without the late-cancellation counter (main before ZC item 1). */
+/**
+ * A merge audited by code without the late-cancellation counter (main before ZC item 1). Told by the
+ * audit's format marker, not by the location rows (main's audit of guests without location data has
+ * empty arrays). Without the marker (audits of this branch before the marker) the merge counts as
+ * current only when it has location rows and every one carries the counter; otherwise it is refused.
+ */
 function isLegacy(before: MergeBefore, after: MergeAfter): boolean {
-  return [...before.targetLocations, ...before.sourceLocations, ...after.targetLocations].some(
-    (row) => row.lateCancellations === undefined,
-  );
+  if (before.format !== undefined && before.format >= MERGE_AUDIT_FORMAT) return false;
+  const rows = [...before.targetLocations, ...before.sourceLocations, ...after.targetLocations];
+  return rows.length === 0 || rows.some((row) => row.lateCancellations === undefined);
 }
 
 function sameLocations(current: LocationSnapshot[], recorded: LocationSnapshot[]): boolean {

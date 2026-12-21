@@ -381,7 +381,7 @@ describe('merge and undo (acceptances 1 and 4)', () => {
          FROM jsonb_array_elements(${doc}->'${field}') e))`;
     const updated = await owner.query(
       `UPDATE audit_event
-          SET before_json = ${strip(strip('before_json', 'targetLocations'), 'sourceLocations')},
+          SET before_json = ${strip(strip('before_json', 'targetLocations'), 'sourceLocations')} - 'format',
               after_json = ${strip('after_json', 'targetLocations')}
         WHERE entity_id = $1 AND action = 'guest.merged'`,
       [merged.mergeId],
@@ -408,6 +408,46 @@ describe('merge and undo (acceptances 1 and 4)', () => {
     expect(survivor.get(secondLocation)).toMatchObject({ lateCancellations: 3 });
     const { rows: still } = await owner.query('SELECT undone_at FROM guest_merge WHERE id = $1', [merged.mergeId]);
     expect(still[0]!.undone_at).toBeNull();
+  });
+
+  it('refuses to undo a legacy merge with no location data at all (empty arrays): 409 MERGE_UNDO_LEGACY', async () => {
+    // ZC item 1 (Codex): legacy is told by the audit's format marker, not by the location rows: main's
+    // audit of two guests without location data has empty arrays and no counter key to miss.
+    const target = await create({ name: 'Leeg Legacy', email: nextEmail('leeg') });
+    const source = await create({ name: 'L. Leeg', phone: '0612345623' });
+    const merged = MergeResult.parse(
+      (
+        await admin.send(
+          'post',
+          `${base()}/guests/${target.id}/merge`,
+          { sourceGuestId: source.id, version: 1, sourceVersion: 1, reason: 'Dubbel profiel' },
+          { headers: idempotency() },
+        )
+      ).body,
+    );
+    const { rows } = await owner.query<{
+      before_json: Record<string, unknown[]>;
+      after_json: Record<string, unknown[]>;
+    }>("SELECT before_json, after_json FROM audit_event WHERE entity_id = $1 AND action = 'guest.merged'", [
+      merged.mergeId,
+    ]);
+    expect(rows[0]!.before_json.targetLocations).toEqual([]);
+    expect(rows[0]!.before_json.sourceLocations).toEqual([]);
+    expect(rows[0]!.after_json.targetLocations).toEqual([]);
+    // The audit as main's code wrote it: no format marker.
+    await owner.query(
+      "UPDATE audit_event SET before_json = before_json - 'format' WHERE entity_id = $1 AND action = 'guest.merged'",
+      [merged.mergeId],
+    );
+    const undo = await admin.send(
+      'post',
+      `${base()}/guest-merges/${merged.mergeId}/undo`,
+      { reason: 'Twee mensen' },
+      { headers: idempotency() },
+    );
+    expect(undo.status, JSON.stringify(undo.body)).toBe(409);
+    expect(errorOf(undo).code).toBe('MERGE_UNDO_LEGACY');
+    expect(await fetchGuest(source.id)).toMatchObject({ status: 'merged', mergedIntoId: target.id });
   });
 
   it('an undo is refused once the surviving profile changed after the merge', async () => {
