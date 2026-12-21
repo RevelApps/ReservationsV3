@@ -1,7 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { Locale, MarketingChannel, PublicUnsubscribe } from '@guestit/contracts';
-import { campaignTarget, maskEmail, maskPhone, parseCta, profileConsentKeys, sha256 } from '@guestit/backend';
-import { sql, type RawBuilder, type Transaction } from 'kysely';
+import { campaignTarget, maskEmail, maskPhone, parseCta, sha256 } from '@guestit/backend';
+import { sql, type Transaction } from 'kysely';
 import { ApiError } from '../../common/api-error';
 import { Clock } from '../../common/clock';
 import { DATABASE } from '../../database/database.module';
@@ -62,7 +62,7 @@ export class MarketingPublicService extends ScopedRepository {
             guestId,
             kindOf(channel),
             channel,
-            await contactKeyOf(trx, scope.organisationId, token, guestId, channel),
+            await contactKeyOf(trx, scope.organisationId, token),
           )
         : null;
       return {
@@ -89,9 +89,10 @@ export class MarketingPublicService extends ScopedRepository {
       // A test went to a staff member: nothing to withdraw, the page still answers.
       const guestId = recipient.guest_id ? await liveGuest(trx, scope.organisationId, recipient.guest_id) : null;
       // DR-194 (j), Codex review of 9ce42f96, point 3: the opt-out is for the address or number the message went
-      // to (kept on its token), also after the profile's contact changed; a token from before has none, then the
-      // profile's current contact. Recorded unless the guest's own latest event for it on the profile is a no already.
-      const contactKey = guestId ? await contactKeyOf(trx, scope.organisationId, token, guestId, channel) : null;
+      // to (kept on its token), also after the profile's contact changed; a token from before has none, then it
+      // binds the profile only (Codex review of 796b08d2, point 1). Recorded unless the guest's own latest event for
+      // it on the profile is a no already.
+      const contactKey = guestId ? await contactKeyOf(trx, scope.organisationId, token) : null;
       if (guestId && (await latest(trx, scope.organisationId, guestId, kind, channel, contactKey)) !== false) {
         await trx
           .insertInto('consent_event')
@@ -253,21 +254,19 @@ async function maskedAddress(
     .select(['g.email', 'g.phone'])
     .where('g.organisation_id', '=', organisationId)
     .where('g.id', '=', guestId)
+    // Codex review of 796b08d2, point 1: only on a positive match; a link without a contact shows none.
     .where((eb) =>
-      eb.not(
-        eb.exists(
-          eb
-            .selectFrom('marketing_unsubscribe_token as t')
-            .select('t.token_hash')
-            .where('t.organisation_id', '=', organisationId)
-            .where('t.token_hash', '=', sha256(token))
-            .where('t.contact_key', 'is not', null)
-            .where(
-              sql<boolean>`t.contact_key IS DISTINCT FROM ${
-                channel === 'sms' ? sql`consent_phone_key(g.phone)` : sql`consent_email_key(g.email_key)`
-              }`,
-            ),
-        ),
+      eb.exists(
+        eb
+          .selectFrom('marketing_unsubscribe_token as t')
+          .select('t.token_hash')
+          .where('t.organisation_id', '=', organisationId)
+          .where('t.token_hash', '=', sha256(token))
+          .where(
+            sql<boolean>`t.contact_key = ${
+              channel === 'sms' ? sql`consent_phone_key(g.phone)` : sql`consent_email_key(g.email_key)`
+            }`,
+          ),
       ),
     )
     .executeTakeFirst();
@@ -276,25 +275,19 @@ async function maskedAddress(
 }
 
 /**
- * The key of the address or number the message went to (kept on its token); a token from before the key has
- * none, then the profile's current contact (DR-194 (j), Codex review of 9ce42f96, point 3).
+ * The key of the address or number the message went to (kept on its token; DR-194 (j), Codex review of
+ * 9ce42f96, point 3); NULL for a token from before the key.
  */
-async function contactKeyOf(
-  trx: Transaction<DB>,
-  organisationId: string,
-  token: string,
-  guestId: string,
-  channel: MarketingChannel,
-): Promise<string | RawBuilder<string> | null> {
+async function contactKeyOf(trx: Transaction<DB>, organisationId: string, token: string): Promise<string | null> {
   const minted = await trx
     .selectFrom('marketing_unsubscribe_token')
     .select('contact_key')
     .where('organisation_id', '=', organisationId)
     .where('token_hash', '=', sha256(token))
     .executeTakeFirst();
-  if (minted?.contact_key) return minted.contact_key;
-  const profile = profileConsentKeys(organisationId, guestId);
-  return channel === 'sms' ? profile.phone_key : profile.email_key;
+  // Codex review of 796b08d2, point 1: a link from before has no contact; its opt-out then binds its own profile
+  // only (guest_id), never the profile's current contact, which the message may not have gone to.
+  return minted?.contact_key ?? null;
 }
 
 /** The profile's latest event of this kind; with a contact, only the events for that contact (unsubscribe). */
@@ -304,7 +297,7 @@ async function latest(
   guestId: string,
   kind: ConsentKindRow,
   channel?: MarketingChannel,
-  contactKey?: string | RawBuilder<string> | null,
+  contactKey?: string | null,
 ): Promise<boolean | null> {
   let query = trx
     .selectFrom('consent_event')

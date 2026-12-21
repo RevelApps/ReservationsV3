@@ -551,6 +551,63 @@ describe('round 5, A: every writer records the contact it acted on', () => {
     expect(PublicUnsubscribe.parse(again.body).state).toBe('unsubscribed');
   });
 
+  /** A sent campaign e-mail's unsubscribe link for this recipient: keyed by the profile's address, or without a key. */
+  let links = 0;
+  async function link(r: Restaurant, guestId: string, key: 'address' | null): Promise<string> {
+    const org = r.scope.organisationId;
+    const token = `CodexLink${String((links += 1)).padStart(13, '0')}`;
+    const consentEvent = (
+      await owner.query<{ id: string }>(
+        `SELECT id FROM consent_event WHERE guest_id = $1 AND granted ORDER BY occurred_at DESC LIMIT 1`,
+        [guestId],
+      )
+    ).rows[0]?.id;
+    await owner.query(
+      `WITH c AS (
+         INSERT INTO marketing_campaign (organisation_id, location_id, name, status, default_language, channel, content,
+                                         scheduled_at, next_batch_at, started_at)
+         VALUES ($1, $2, 'Lente', 'sending', 'nl', 'email', $5, now(), now(), now()) RETURNING id
+       ), m AS (
+         INSERT INTO marketing_recipient (organisation_id, location_id, campaign_id, guest_id, language, basis, status,
+                                          consent_event_id)
+         SELECT $1, $2, c.id, $3, 'nl', CASE WHEN $4::uuid IS NULL THEN 'soft_opt_in' ELSE 'consent' END, 'queued', $4
+           FROM c RETURNING id
+       )
+       INSERT INTO marketing_unsubscribe_token (token_hash, organisation_id, location_id, recipient_id, created_at,
+                                                contact_key)
+       SELECT sha256(convert_to($6, 'UTF8')), $1, $2, m.id, now(),
+              CASE WHEN $7 THEN (SELECT consent_email_key(g.email_key) FROM guest g WHERE g.id = $3) END
+         FROM m`,
+      [org, r.scope.locationId, guestId, consentEvent ?? null, JSON.stringify(content), token, key === 'address'],
+    );
+    return token;
+  }
+  const page = async (token: string) => {
+    const res = await request(app.getHttpServer()).get(`/public/unsubscribe/${token}`);
+    expect(res.status).toBe(200);
+    return PublicUnsubscribe.parse(res.body);
+  };
+  const confirm = async (token: string) => {
+    const res = await request(app.getHttpServer()).post(`/public/unsubscribe/${token}`);
+    expect(res.status).toBe(200);
+    return PublicUnsubscribe.parse(res.body);
+  };
+
+  // Codex review of 796b08d2, point 1: a link from before the contact was kept on it.
+  it('a link without a contact key shows no address, and its opt-out binds its own profile only', async () => {
+    const r = await restaurant(app, 'codex7-1-legacy');
+    const tia = await guest(r, { name: 'Tia', email: 'tia@example.test' }, yes('marketing'));
+    const token = await link(r, tia, null);
+    expect(await page(token)).toMatchObject({ state: 'subscribed', addressMasked: null });
+    expect((await confirm(token)).state).toBe('unsubscribed');
+    const { rows } = await owner.query<{ email_key: string | null; phone_key: string | null }>(
+      `SELECT email_key, phone_key FROM consent_event WHERE guest_id = $1 AND source = 'unsubscribe'`,
+      [tia],
+    );
+    expect(rows).toEqual([{ email_key: null, phone_key: null }]);
+    expect((await page(token)).state).toBe('unsubscribed');
+  });
+
   it('the database refuses a yes without the key of its contact', async () => {
     const r = await restaurant(app, 'codex5-a-refuse');
     const vos = await guest(r, { name: 'Vos', email: 'vos@example.test', phone: '+31612345001' });
