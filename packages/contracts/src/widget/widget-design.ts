@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { Locale } from '../common/locale.ts';
 import { translationsOf } from '../common/translations.ts';
+import { RewardBasis } from '../experiences/experiences.ts';
 import { HexColour } from '../settings/settings.ts';
 
 /**
@@ -60,6 +61,15 @@ export const WidgetPackage = z.strictObject({
   description: z.partialRecord(Locale, z.string().trim().max(200)),
   /** In cents of the location's currency; null shows no price. */
   priceCents: z.int().min(0).max(10_000_000).nullable(),
+  /**
+   * ZC item 9: what the price is for — per person ("€ 65,00 p.p.") or per
+   * reservation. Absent (or null) shows the amount alone, as before.
+   * Informational only: nothing is charged. Optional and without a default: a
+   * package without a basis is stored without the key (see
+   * storableWidgetDesign), so the release before item 9, whose strict schema
+   * refuses unknown keys, still reads it.
+   */
+  priceBasis: RewardBasis.nullable().optional(),
   /** Part (b): the package photo. */
   photo: AssetRef.default(null),
 });
@@ -172,17 +182,26 @@ export type WidgetDesign = z.infer<typeof WidgetDesign>;
 export type WidgetEmailDesign = WidgetDesign['email'];
 
 /**
- * ZC item 10 (Codex finding 1): the design as it is stored — welcome entries
- * that are empty are left out, and the welcome key itself when no text is
- * left, so a design without welcome text stays readable by the previous
- * release during a rolling deploy or a rollback.
+ * ZC items 10 and 9: the design as it is stored, so it stays readable by the
+ * previous release during a rolling deploy or a rollback. Both filters apply:
+ * - item 10 (Codex finding 1): welcome entries that are empty are left out,
+ *   and the welcome key itself when no text is left;
+ * - item 9: a package without a price basis (absent or null) is stored
+ *   without the key.
  */
 export function storableWidgetDesign(design: WidgetDesign): WidgetDesign {
   const { welcome, ...rest } = design;
   const kept = Object.fromEntries(
     Object.entries(welcome ?? {}).filter(([, value]) => typeof value === 'string' && value.trim() !== ''),
   ) as NonNullable<WidgetDesign['welcome']>;
-  return Object.keys(kept).length > 0 ? { ...rest, welcome: kept } : rest;
+  const items = Object.fromEntries(
+    Object.entries(rest.packages.items).map(([id, { priceBasis, ...item }]) => [
+      id,
+      priceBasis ? { ...item, priceBasis } : item,
+    ]),
+  );
+  const stored = { ...rest, packages: { ...rest.packages, items } };
+  return Object.keys(kept).length > 0 ? { ...stored, welcome: kept } : stored;
 }
 
 /**

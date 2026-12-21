@@ -8458,6 +8458,7 @@ export interface components {
                                 [key: string]: string;
                             };
                             priceCents: number | null;
+                            priceBasis?: ("per_person" | "per_reservation") | null;
                             /** @default null */
                             photo: string | null;
                         };
@@ -11467,6 +11468,7 @@ export interface components {
                             [key: string]: string;
                         };
                         priceCents: number | null;
+                        priceBasis?: ("per_person" | "per_reservation") | null;
                         /** @default null */
                         photo: string | null;
                     };
@@ -11609,6 +11611,7 @@ export interface components {
                                 [key: string]: string;
                             };
                             priceCents: number | null;
+                            priceBasis?: ("per_person" | "per_reservation") | null;
                             /** @default null */
                             photo: string | null;
                         };
@@ -11750,6 +11753,7 @@ export interface components {
                                 [key: string]: string;
                             };
                             priceCents: number | null;
+                            priceBasis?: ("per_person" | "per_reservation") | null;
                             /** @default null */
                             photo: string | null;
                         };
@@ -11900,6 +11904,7 @@ export interface components {
                                 [key: string]: string;
                             };
                             priceCents: number | null;
+                            priceBasis?: ("per_person" | "per_reservation") | null;
                             /** @default null */
                             photo: string | null;
                         };

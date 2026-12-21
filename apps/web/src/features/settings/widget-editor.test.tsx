@@ -282,13 +282,27 @@ describe('the widget editor (FEAT-021)', () => {
     expect(price).toHaveAttribute('aria-invalid', 'true');
     expect(screen.getByText('Vul een bedrag in, bijvoorbeeld 39,50.')).toBeVisible();
     fireEvent.change(price, { target: { value: '39,50' } });
+    // ZC item 9: what the price is for.
+    fireEvent.change(screen.getByLabelText('Prijs geldt'), { target: { value: 'per_person' } });
     await waitFor(
       () =>
         expect(api.calls.filter((c) => c.key === `PUT ${BASE}/widget-design/draft`).at(-1)?.body).toMatchObject({
-          design: { packages: { items: { [LUNCH]: { description: { nl: 'Drie gangen' }, priceCents: 3950 } } } },
+          design: {
+            packages: {
+              items: { [LUNCH]: { description: { nl: 'Drie gangen' }, priceCents: 3950, priceBasis: 'per_person' } },
+            },
+          },
         }),
       { timeout: 2000 },
     );
+    // Back to "not stated": the basis is left out of the saved package, not sent as null.
+    const saves = () => api.calls.filter((c) => c.key === `PUT ${BASE}/widget-design/draft`);
+    const before = saves().length;
+    fireEvent.change(screen.getByLabelText('Prijs geldt'), { target: { value: '' } });
+    await waitFor(() => expect(saves().length).toBeGreaterThan(before), { timeout: 2000 });
+    const item = (saves().at(-1)!.body as { design: WidgetDesign }).design.packages.items[LUNCH]!;
+    expect(item).toMatchObject({ description: { nl: 'Drie gangen' }, priceCents: 3950 });
+    expect('priceBasis' in item).toBe(false);
   });
 
   it('a welcome text is written per language and saved with the draft (ZC item 10)', async () => {

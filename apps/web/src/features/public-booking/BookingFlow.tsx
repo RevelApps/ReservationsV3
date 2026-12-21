@@ -96,6 +96,13 @@ export function BookingFlow({
   const welcome = location.design.welcome?.[locale]?.trim();
   const packages = location.design.packages;
   const packageOf = (id: string) => packages.items[id];
+  // ZC item 9: the price with what it is for; no basis shows the amount alone. Nothing is charged.
+  const priceText = (cents: number, basis: 'per_person' | 'per_reservation' | null | undefined) => {
+    const price = formatMoney(cents, 'EUR', locale);
+    if (basis === 'per_person') return t('pub.type.pricePerPerson', { price });
+    if (basis === 'per_reservation') return t('pub.type.pricePerReservation', { price });
+    return price;
+  };
   // Part (b): the package photo, when the layout shows photos and the image can be shown.
   const images = useWidgetImages();
   const photoOf = (id: string) => (packages.photo === 'none' ? null : images.url(packageOf(id)?.photo));
@@ -542,7 +549,7 @@ export function BookingFlow({
                         <span className="pub-pkg-name">{type.name}</span>
                         {description ? <span className="pub-pkg-desc">{description}</span> : null}
                         {item?.priceCents != null ? (
-                          <span className="pub-pkg-price">{formatMoney(item.priceCents, 'EUR', locale)}</span>
+                          <span className="pub-pkg-price">{priceText(item.priceCents, item.priceBasis)}</span>
                         ) : null}
                       </span>
                     );

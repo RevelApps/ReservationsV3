@@ -592,7 +592,11 @@ describe('the reservation type question (block B29; FEAT-003 C1, C2, C6, C7)', (
               packages: {
                 columns: 2,
                 photo: 'none',
-                items: { [LUNCH]: { description: { nl: 'Drie gangen' }, priceCents: 3950 } },
+                items: {
+                  [LUNCH]: { description: { nl: 'Drie gangen' }, priceCents: 3950, priceBasis: 'per_person' },
+                  // ZC item 9: no basis stored (the key is absent).
+                  [HIGH_WINE]: { description: {}, priceCents: 6500 },
+                },
               },
             },
           }),
@@ -615,6 +619,11 @@ describe('the reservation type question (block B29; FEAT-003 C1, C2, C6, C7)', (
     const lunch = within(group).getByRole('radio', { name: /Lunch/ });
     expect(lunch).toHaveTextContent('Drie gangen');
     expect(lunch).toHaveTextContent(/€\s?39,50/);
+    // ZC item 9: the price says it is per person.
+    expect(lunch).toHaveTextContent(/€\s?39,50 p\.p\./);
+    // Without a basis the amount shows alone.
+    const highWine = within(group).getByRole('radio', { name: /High Wine/ });
+    expect(highWine.querySelector('.pub-pkg-price')?.textContent).toMatch(/^€\s?65,00$/);
     expect(group).toHaveClass('pub-pkgs');
     expect(group).toHaveAttribute('data-cols', '2');
     fireEvent.click(lunch);

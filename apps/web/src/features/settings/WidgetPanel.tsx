@@ -10,6 +10,7 @@ import {
   type WidgetFont,
   type WidgetHeadings,
   type WidgetLayout,
+  type WidgetPackage,
   type WidgetPackagePhoto,
   type WidgetStyle,
   type WidgetTextKey,
@@ -1030,7 +1031,10 @@ function PackagesCard({ design, set, assets, language }: PaneProps & { assets: A
   const packages = design.packages;
   const setItem = (typeId: string, patch: Partial<WidgetDesign['packages']['items'][string]>) => {
     const current = packages.items[typeId] ?? { description: {}, priceCents: null, photo: null };
-    set({ packages: { ...packages, items: { ...packages.items, [typeId]: { ...current, ...patch } } } });
+    // ZC item 9: "not stated" leaves the price basis out, as it is stored.
+    const { priceBasis, ...rest } = { ...current, ...patch };
+    const next = priceBasis ? { ...rest, priceBasis } : rest;
+    set({ packages: { ...packages, items: { ...packages.items, [typeId]: next } } });
   };
   return (
     <div className="card">
@@ -1071,6 +1075,11 @@ function PackagesCard({ design, set, assets, language }: PaneProps & { assets: A
                     cents={item?.priceCents ?? null}
                     onChange={(priceCents) => setItem(type.id, { priceCents })}
                   />
+                  <PriceBasisField
+                    value={item?.priceBasis ?? null}
+                    disabled={item?.priceCents == null}
+                    onChange={(priceBasis) => setItem(type.id, { priceBasis })}
+                  />
                 </div>
               </li>
             );
@@ -1081,6 +1090,35 @@ function PackagesCard({ design, set, assets, language }: PaneProps & { assets: A
         {t(active.length ? 'settings.wed.packages.fromTypes' : 'settings.wed.packages.noTypes')}{' '}
         <Link to={`/l/${location.id}/settings/rtypes`}>{t('settings.wed.packages.manage')}</Link>
       </p>
+    </div>
+  );
+}
+
+/** ZC item 9: what the package price is for; "not stated" shows the amount alone. Informational only. */
+function PriceBasisField({
+  value,
+  disabled,
+  onChange,
+}: {
+  value: WidgetPackage['priceBasis'];
+  disabled: boolean;
+  onChange: (basis: WidgetPackage['priceBasis']) => void;
+}) {
+  const { t } = useTranslation();
+  const id = useId();
+  return (
+    <div className="field">
+      <label htmlFor={id}>{t('settings.widgetEditor.packages.priceBasis')}</label>
+      <select
+        id={id}
+        value={value ?? ''}
+        disabled={disabled}
+        onChange={(e) => onChange(e.target.value === '' ? null : (e.target.value as 'per_person' | 'per_reservation'))}
+      >
+        <option value="">{t('settings.widgetEditor.packages.basisNone')}</option>
+        <option value="per_person">{t('settings.widgetEditor.packages.basisPerPerson')}</option>
+        <option value="per_reservation">{t('settings.widgetEditor.packages.basisPerReservation')}</option>
+      </select>
     </div>
   );
 }

@@ -3200,6 +3200,10 @@
         "description": "Short description ({language})",
         "price": "Price (optional)",
         "priceInvalid": "Enter an amount, for example 39.50.",
+        "priceBasis": "Price applies",
+        "basisNone": "Not stated",
+        "basisPerPerson": "Per person",
+        "basisPerReservation": "Per reservation",
         "photo": "Photo",
         "photoAt": {
           "left": "Left",
@@ -4640,7 +4644,9 @@
       "required": "(required)",
       "choose": "Choose what you come for to continue.",
       "summary": "Booked for",
-      "noneThisDay": "Nothing can be booked online on this day. Choose another day."
+      "noneThisDay": "Nothing can be booked online on this day. Choose another day.",
+      "pricePerPerson": "{price} per person",
+      "pricePerReservation": "{price} per reservation"
     },
     "experience": {
       "label": "Booking Experience",

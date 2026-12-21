@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { z } from 'zod';
 import { buildOpenApiDocument } from '../openapi/registry.ts';
 import {
   buttonTextColour,
@@ -11,6 +12,7 @@ import {
   WidgetDesignResponse,
   WidgetDesignState,
   WidgetDesignStateResponse,
+  WidgetPackage,
 } from './widget-design.ts';
 
 // FEAT-021: the design document, its starting value and the automatic button text (AC-5).
@@ -101,6 +103,81 @@ describe('the widget design', () => {
     expect(schemas.WidgetDesign!.required).not.toContain('welcome');
   });
 
+  it('a package price may say per person or per reservation; an older package reads without it (ZC item 9)', () => {
+    const design = defaultWidgetDesign({ accent: '#7D7B57', headings: 'sans', corners: 12 });
+    const TYPE = '0190a000-0000-7000-8000-000000000001';
+    const withItem = (item: Record<string, unknown>) => ({
+      ...design,
+      packages: { ...design.packages, items: { [TYPE]: item } },
+    });
+    const old = WidgetDesign.parse(withItem({ description: {}, priceCents: 6500, photo: null }));
+    // An older package reads without a basis: the key stays absent (no default).
+    expect('priceBasis' in old.packages.items[TYPE]!).toBe(false);
+    const perPerson = WidgetDesign.parse(withItem({ description: {}, priceCents: 6500, priceBasis: 'per_person' }));
+    expect(perPerson.packages.items[TYPE]).toEqual({
+      description: {},
+      priceCents: 6500,
+      priceBasis: 'per_person',
+      photo: null,
+    });
+    const unknown = withItem({ description: {}, priceCents: 6500, priceBasis: 'per_table' });
+    expect(WidgetDesign.safeParse(unknown).success).toBe(false);
+  });
+
+  it('a package without a basis is stored without the key, so a release without item 9 still reads it (ZC item 9)', () => {
+    const design = defaultWidgetDesign({ accent: '#7D7B57', headings: 'sans', corners: 12 });
+    // The starting design names no basis anywhere.
+    expect(JSON.stringify(storableWidgetDesign(design))).not.toContain('priceBasis');
+    const [NONE, NULL, PER_PERSON] = [
+      '0190a000-0000-7000-8000-000000000001',
+      '0190a000-0000-7000-8000-000000000002',
+      '0190a000-0000-7000-8000-000000000003',
+    ];
+    const parsed = WidgetDesign.parse({
+      ...design,
+      packages: {
+        ...design.packages,
+        items: {
+          [NONE]: { description: {}, priceCents: 6500 },
+          [NULL]: { description: {}, priceCents: 6500, priceBasis: null },
+          [PER_PERSON]: { description: {}, priceCents: 6500, priceBasis: 'per_person' },
+        },
+      },
+    });
+    const stored = JSON.parse(JSON.stringify(storableWidgetDesign(parsed))) as WidgetDesign;
+    expect(stored.packages.items[NONE]).toEqual({ description: {}, priceCents: 6500, photo: null });
+    expect(stored.packages.items[NULL]).toEqual({ description: {}, priceCents: 6500, photo: null });
+    expect(stored.packages.items[PER_PERSON]).toEqual({
+      description: {},
+      priceCents: 6500,
+      priceBasis: 'per_person',
+      photo: null,
+    });
+    // The previous release's strict reader reads the packages without a basis.
+    const { priceBasis: _p, ...previousPackage } = WidgetPackage.shape;
+    const previous = z.strictObject(previousPackage);
+    expect(previous.safeParse(stored.packages.items[NONE]).success).toBe(true);
+    expect(previous.safeParse(stored.packages.items[NULL]).success).toBe(true);
+    expect(previous.safeParse(parsed.packages.items[NULL]).success).toBe(false);
+  });
+
+  it('the API contract does not require a price basis (ZC item 9)', () => {
+    const found: string[][] = [];
+    const walk = (node: unknown) => {
+      if (Array.isArray(node)) return node.forEach(walk);
+      if (!node || typeof node !== 'object') return;
+      const schema = node as { properties?: Record<string, unknown>; required?: string[] };
+      if (schema.properties && 'priceBasis' in schema.properties) found.push(schema.required ?? []);
+      Object.values(node).forEach(walk);
+    };
+    walk(buildOpenApiDocument('test'));
+    expect(found.length).toBeGreaterThan(0);
+    for (const required of found) {
+      expect(required).toContain('priceCents');
+      expect(required).not.toContain('priceBasis');
+    }
+  });
+
   describe('reading a stored design (ZC tolerant read)', () => {
     // A design with a value other than the default nearly everywhere, so that
     // "kept" cannot pass by falling back to the starting design.
@@ -165,7 +242,7 @@ describe('the widget design', () => {
     });
 
     it('keeps every known value when a package has an unknown field', () => {
-      const value = withExtra(['packages', 'items', PACKAGE], { priceBasis: 'per_person' });
+      const value = withExtra(['packages', 'items', PACKAGE], { deposit: 1000 });
       expect(WidgetDesign.safeParse(value).success).toBe(false);
       expect(parseStoredWidgetDesign(value)).toEqual(stored());
     });
@@ -186,7 +263,7 @@ describe('the widget design', () => {
       at(['logo'], { shadow: true });
       at(['top'], { blur: 2 });
       at(['packages'], { order: [] });
-      at(['packages', 'items', PACKAGE], { priceBasis: 'per_person' });
+      at(['packages', 'items', PACKAGE], { deposit: 1000 });
       at(['palette'], { border: '#FFFFFF' });
       at(['texts', 'en'], { subtitle: 'Hello' });
       at(['identity'], { tagline: 'x' });
@@ -208,7 +285,7 @@ describe('the widget design', () => {
       expect(parseStoredWidgetDesign({ ...design, corners: 99 })).toBeNull();
       expect(parseStoredWidgetDesign({ ...design, corners: 99, later: 1 })).toBeNull();
       expect(parseStoredWidgetDesign({ ...design, layout: 'grid' })).toBeNull();
-      const badPackage = withExtra(['packages', 'items', PACKAGE], { priceCents: -1, priceBasis: 'per_person' });
+      const badPackage = withExtra(['packages', 'items', PACKAGE], { priceCents: -1, deposit: 1000 });
       expect(parseStoredWidgetDesign(badPackage)).toBeNull();
       const badText = withExtra(['texts', 'nl'], { title: 'x'.repeat(81), subtitle: 'x' });
       expect(parseStoredWidgetDesign(badText)).toBeNull();
@@ -222,17 +299,20 @@ describe('the widget design', () => {
       expect(parseStoredWidgetDesign([])).toBeNull();
     });
 
-    it('a chosen price basis of a later release (item 9) is the only thing dropped', () => {
-      for (const priceBasis of ['per_person', 'per_reservation']) {
+    it('a chosen price basis is kept here (item 9 knows it); main drops only that field', () => {
+      // On main (fix/widget-design-tolerant-read) the same input is an unknown package field and
+      // only it is dropped; see the test of that name there. On this branch it is a known value.
+      for (const priceBasis of ['per_person', 'per_reservation'] as const) {
         const value = withExtra(['packages', 'items', PACKAGE], { priceBasis });
-        expect(WidgetDesign.safeParse(value).success).toBe(false);
-        expect(parseStoredWidgetDesign(value)).toEqual(stored());
-        expect(WidgetDesignResponse.parse(value)).toEqual(stored());
+        const kept = stored();
+        kept.packages.items[PACKAGE] = { ...kept.packages.items[PACKAGE]!, priceBasis };
+        expect(parseStoredWidgetDesign(value)).toEqual(kept);
+        expect(WidgetDesignResponse.parse(value)).toEqual(kept);
       }
     });
 
     it('API responses read by the web app are tolerant the same way; an invalid known value still fails', () => {
-      const later = withExtra(['packages', 'items', PACKAGE], { priceBasis: 'per_person', deposit: 1000 });
+      const later = withExtra(['packages', 'items', PACKAGE], { deposit: 1000 });
       Object.assign(later, { later: true });
       const state = {
         draft: later,
@@ -256,7 +336,7 @@ describe('the widget design', () => {
     it('requests stay strict at every level', () => {
       for (const value of [
         withExtra([], { later: 1 }),
-        withExtra(['packages', 'items', PACKAGE], { priceBasis: 'per_person' }),
+        withExtra(['packages', 'items', PACKAGE], { deposit: 1000 }),
         withExtra(['texts', 'nl'], { subtitle: 'x' }),
         withExtra(['email', 'promotion'], { colour: '#000000' }),
       ]) {
