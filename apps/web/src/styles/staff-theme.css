@@ -599,3 +599,94 @@
     min-width: 0;
   }
 }
+
+/* guestit. one (Alex 19-12-2026, OS-002): the staff shell's brand roles come from vendor/guestit-one. Only here,
+   under .cms-shell: theme-tokens.css is shared with the booking pages, which keep the restaurant's style.
+   Status colours (error, success, warning) stay as they are: coral is a brand accent, never an error.
+   .auth is the staff sign-in (AuthLayout), part of the same app. */
+.cms-shell,
+.auth {
+  --navigation-bg: var(--guestit-graphite);
+  --navigation-hover: var(--g1-overlay);
+  --navigation-selected: var(--g1-selected);
+  --navigation-text: var(--g1-text);
+  --navigation-muted: var(--g1-text-muted);
+  --navigation-border: var(--g1-line);
+  --brand-coral: var(--guestit-coral);
+  --workspace-bg: var(--guestit-linen);
+  --panel-bg: var(--guestit-white);
+  --text-primary: var(--guestit-graphite);
+  --focus-ring: var(--guestit-action);
+  --focus-on-dark: var(--g1-focus);
+  --action-bg: var(--guestit-action);
+  --action-hover: var(--g1-primary-hover);
+  --action-text: var(--g1-on-primary);
+  --signal: var(--action-bg);
+  --signal-press: var(--action-hover);
+  --color-brand-primary: var(--action-bg);
+  --color-brand-primary-hover: var(--action-hover);
+  font-family: var(--guestit-font);
+}
+/* the sign-in page's dark surround (login.css writes #1e1e1b) */
+.auth.auth-login {
+  background: var(--guestit-graphite);
+}
+
+/* the mark: the package's SVG, the module name in Inter 700 beside it (data-guestit-* only exists on that mark) */
+.guestit-brand > [data-guestit-mark] {
+  display: block;
+  height: auto;
+  flex: none;
+}
+.guestit-brand > [data-guestit-module] {
+  font-family: var(--guestit-font);
+  font-weight: 700;
+  font-size: 15px;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.guestit-brand:has(> [data-guestit-mark]) {
+  align-items: center;
+  gap: 12px;
+}
+.cms-shell .cms-topbar .guestit-brand > [data-guestit-module] {
+  color: var(--navigation-text);
+}
+
+/* the sign-in steps: cms.css and login.css write olive (#646246, #56543b) on the main button, the focus ring, the
+   remember box and the links; guestit. one makes them the action blue (BOOK-A 19-12-2026) */
+.auth .auth-submit {
+  background: var(--action-bg);
+  color: var(--action-text);
+}
+.auth .auth-submit:hover {
+  background: var(--action-hover);
+}
+.auth.auth-login :is(button, a, input):focus-visible {
+  outline-color: var(--focus-ring);
+}
+.auth .login-remember input {
+  accent-color: var(--action-bg);
+}
+.auth {
+  --signal-ink: var(--action-bg);
+}
+
+/* the slow background of the sign-in: login.css draws it olive (#77775d22, #a4a485, #a4a48526); guestit. one gives
+   it the selection tint at the same low opacity and a dot in the selection blue (BOOK-A 19-12-2026) */
+.auth .login-orbit {
+  border-color: color-mix(in srgb, var(--guestit-selected-outline) 10%, transparent);
+}
+.auth .login-orbit::after {
+  background: var(--guestit-selected-outline);
+}
+.auth .login-ring {
+  border-color: color-mix(in srgb, var(--guestit-selected-outline) 15%, transparent);
+}
+
+/* the guestit. one sign-in (vendor GuestitLogin, OS-003) is not inside .auth: Book's language switch in it
+   takes the action blue too */
+.g1-login {
+  --color-brand-primary: var(--guestit-action);
+  --color-brand-primary-hover: var(--g1-primary-hover);
+}

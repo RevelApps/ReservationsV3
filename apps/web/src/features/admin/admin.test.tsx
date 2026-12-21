@@ -93,6 +93,31 @@ function setup(role: 'support' | 'platform_admin', handlers: Record<string, Hand
   });
 }
 
+describe('the console rail (Codex 1585c92)', () => {
+  const media = (narrow: boolean) =>
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: narrow && query.includes('820px'),
+      media: query,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    }));
+  it.each([
+    [true, 'bow', 30],
+    [false, 'wordmark', 132],
+  ])('narrow %s: the mark is the %s at %i px', async (narrow, kind, width) => {
+    media(narrow);
+    setup('platform_admin');
+    renderApp('/admin');
+    const mark = await waitFor(() => {
+      const found = document.querySelector('.guestit-admin-brand img[data-guestit-mark]');
+      expect(found).not.toBeNull();
+      return found!;
+    });
+    expect(mark).toHaveAttribute('data-guestit-mark', kind);
+    expect(mark).toHaveAttribute('width', String(width));
+  });
+});
+
 describe('model', () => {
   it('reads the console rights from the platform memberships only', () => {
     const admin = consoleRights(platformMe('platform_admin') as never);

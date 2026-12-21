@@ -1,8 +1,8 @@
 {
   "app": {
     "brand": "Guestit",
-    "documentTitle": "Guestit Book",
-    "productName": "Guestit Book",
+    "documentTitle": "Book · guestit. one",
+    "productName": "guestit. one Book",
     "skipToContent": "Naar de inhoud"
   },
   "language": {
@@ -60,7 +60,7 @@
   "auth": {
     "code": {
       "stepUpTitle": "Bevestig met een e-mailcode",
-      "welcomeTitle": "Welkom bij Guestit Book",
+      "welcomeTitle": "Welkom bij guestit. one Book",
       "welcomeIntro": "Log in op je reserveringen of meld je restaurant aan.",
       "emailTitle": "Inloggen",
       "emailIntro": "We sturen je een eenmalige code per e-mail. Een wachtwoord heb je niet nodig.",
@@ -72,7 +72,7 @@
       "codeIntro": "Als {email} een actief account heeft, ontvang je een code.",
       "signIn": "Inloggen",
       "signInHint": "Je hebt al een account. Ontvang een code per e-mail.",
-      "signUpHint": "Nieuw hier? Probeer Guestit Book 30 dagen gratis.",
+      "signUpHint": "Nieuw hier? Probeer guestit. one Book 30 dagen gratis.",
       "label": "Code van 6 cijfers",
       "remember": "7 dagen aangemeld blijven",
       "rememberHint": "Alleen op je eigen computer. Zonder deze keuze geldt een sessie van maximaal 12 uur.",
@@ -87,7 +87,9 @@
       "resend": "Nieuwe code",
       "resendIn": "Nieuwe code over {seconds} s",
       "safety": "Deel je code met niemand. Guestit vraagt je nooit om je code door te geven.",
-      "stepUpIntro": "Bevestig deze handeling met een code die we naar je eigen e-mailadres sturen."
+      "stepUpIntro": "Bevestig deze handeling met een code die we naar je eigen e-mailadres sturen.",
+      "enteredTitle": "Je bent binnen",
+      "enteredBody": "We zetten alles voor je klaar."
     },
     "sessionEnded": "Je sessie is verlopen of beëindigd. Log opnieuw in.",
     "signedOut": "Je bent uitgelogd.",
@@ -121,7 +123,7 @@
     },
     "invitation": {
       "title": "Uitnodiging accepteren",
-      "intro": "Je bent uitgenodigd voor Guestit Book.",
+      "intro": "Je bent uitgenodigd voor guestit. one Book.",
       "newAccount": "Nieuw bij Guestit? Kies een wachtwoord.",
       "existingAccount": "Heb je al een account? Vul je huidige wachtwoord in.",
       "name": "Je naam (optioneel)",
@@ -212,13 +214,13 @@
       "pinSession": "Ingelogd met pincode",
       "manageStaff": "Medewerkers beheren",
       "sessions": "Actieve sessies",
-      "version": "Guestit Book · prototype v48"
+      "version": "guestit. one Book · prototype v48"
     },
     "emptyPanel": {
       "title": "Niets geselecteerd",
       "body": "Kies een reservering om de details te zien."
     },
-    "toToday": "Guestit Book, naar Vandaag",
+    "toToday": "guestit. one Book, naar Vandaag",
     "help": {
       "button": "Hulp",
       "title": "Hulp",
@@ -4028,7 +4030,7 @@
         "desc": "Boekingen uit het portaal komen binnen in dezelfde agenda."
       },
       "pos": {
-        "name": "Guestit Kassa",
+        "name": "guestit. one POS",
         "desc": "Koppel de kassa aan je reserveringen: walk-ins van de kassa komen binnen in dezelfde agenda."
       },
       "payments": {
@@ -4039,7 +4041,7 @@
       "viaGoogle": "Boekingen via Google deze maand",
       "viaLink": "Waarvan via je Google-link",
       "posCardTitle": "Koppel je kassa",
-      "posCard": "Met Guestit Kassa opent de reservering de tafel automatisch, ziet de keuken de allergie en weet je per gast wat er besteed is."
+      "posCard": "Met guestit. one POS opent de reservering de tafel automatisch, ziet de keuken de allergie en weet je per gast wat er besteed is."
     },
     "more": {
       "title": "Meer uit Guestit",
@@ -5145,7 +5147,7 @@
   },
   "signup": {
     "title": "Registreer je restaurant",
-    "intro": "Probeer Guestit Book 30 dagen gratis. We sturen je een link om je e-mailadres te bevestigen; je restaurant wordt ingericht zodra je die opent.",
+    "intro": "Probeer guestit. one Book 30 dagen gratis. We sturen je een link om je e-mailadres te bevestigen; je restaurant wordt ingericht zodra je die opent.",
     "restaurant": "Je restaurant",
     "restaurantName": "Naam van het restaurant",
     "town": "Plaats",

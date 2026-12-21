@@ -31,7 +31,9 @@ describe('the auth guard (acceptance 1)', () => {
     async (path) => {
       fakeApi({ 'GET /me': () => error(401, 'UNAUTHENTICATED') });
       const { router } = renderApp(path);
-      expect(await screen.findByRole('heading', { level: 1, name: 'Welkom bij Guestit Book' })).toBeInTheDocument();
+      expect(
+        await screen.findByRole('heading', { level: 1, name: 'Welkom bij guestit. one Book' }),
+      ).toBeInTheDocument();
       expect(router.state.location.pathname).toBe('/login');
     },
   );
@@ -48,7 +50,7 @@ describe('the auth guard (acceptance 1)', () => {
       [`GET /orgs/${ORG}/locations`]: () => locations(location(LOC_A, 'Noord Utrecht')),
     });
     const { router } = renderApp(`/l/${LOC_A}/account`);
-    await screen.findByRole('heading', { name: 'Welkom bij Guestit Book' });
+    await screen.findByRole('heading', { name: 'Welkom bij guestit. one Book' });
     expect(router.state.location.search).toContain(encodeURIComponent(`/l/${LOC_A}/account`));
     await enterCode('manager@test.invalid');
     expect(await screen.findByRole('heading', { level: 1, name: 'Mijn account' })).toBeInTheDocument();
@@ -137,6 +139,219 @@ describe('the auth guard (acceptance 1)', () => {
     await enterCode('a@test.invalid');
     await screen.findByRole('heading', { name: 'Reserveringen' });
     expect(router.state.location.pathname).toBe(`/l/${LOC_A}/reservations`);
+  });
+});
+
+describe('the shared sign-in GuestitLogin (OS-003)', () => {
+  it('sends "remember me" with the code request when ticked', async () => {
+    const api = fakeApi({
+      'GET /me': () => error(401, 'UNAUTHENTICATED'),
+      'POST /auth/email-code/request': codeChallenge,
+    });
+    renderApp('/login');
+    fireEvent.click(await screen.findByRole('button', { name: /^Inloggen/ }));
+    fireEvent.change(screen.getByLabelText('E-mailadres'), { target: { value: 'a@test.invalid' } });
+    fireEvent.click(screen.getByRole('checkbox'));
+    fireEvent.click(screen.getByRole('button', { name: 'Doorgaan met e-mail' }));
+    await screen.findByLabelText('Code van 6 cijfers');
+    expect(api.calls.find((c) => c.key === 'POST /auth/email-code/request')?.body).toEqual({
+      email: 'a@test.invalid',
+      remember: true,
+    });
+  });
+
+  it('too many requests: the rate-limit message on the email step, the address kept, no code step', async () => {
+    fakeApi({
+      'GET /me': () => error(401, 'UNAUTHENTICATED'),
+      'POST /auth/email-code/request': () => error(429, 'RATE_LIMITED'),
+    });
+    renderApp('/login');
+    fireEvent.click(await screen.findByRole('button', { name: /^Inloggen/ }));
+    fireEvent.change(screen.getByLabelText('E-mailadres'), { target: { value: 'a@test.invalid' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Doorgaan met e-mail' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Te veel pogingen');
+    expect(screen.getByLabelText('E-mailadres')).toHaveValue('a@test.invalid');
+    expect(screen.queryByLabelText('Code van 6 cijfers')).not.toBeInTheDocument();
+  });
+
+  it('no switch to the password step while a code request is on its way (Codex 1585c92)', async () => {
+    let release: (() => void) | undefined;
+    fakeApi({
+      'GET /me': () => error(401, 'UNAUTHENTICATED'),
+      'POST /auth/email-code/request': () =>
+        new Promise((resolve) => {
+          release = () => resolve(codeChallenge());
+        }),
+    });
+    renderApp('/login');
+    fireEvent.click(await screen.findByRole('button', { name: /^Inloggen/ }));
+    fireEvent.change(screen.getByLabelText('E-mailadres'), { target: { value: 'a@test.invalid' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Doorgaan met e-mail' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Inloggen met wachtwoord' })).toBeDisabled());
+    release!();
+    await screen.findByLabelText('Code van 6 cijfers');
+  });
+
+  it('no PIN switch either while a code request is on its way (Codex e9c9b29)', async () => {
+    localStorage.setItem('guestit.trustedDeviceId', '0192f0a0-0000-7000-8000-0000000000f1');
+    let release: (() => void) | undefined;
+    fakeApi({
+      'GET /me': () => error(401, 'UNAUTHENTICATED'),
+      'POST /auth/email-code/request': () =>
+        new Promise((resolve) => {
+          release = () => resolve(codeChallenge());
+        }),
+    });
+    renderApp('/login');
+    fireEvent.click(await screen.findByRole('button', { name: /^Inloggen/ }));
+    fireEvent.change(screen.getByLabelText('E-mailadres'), { target: { value: 'a@test.invalid' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Doorgaan met e-mail' }));
+    await waitFor(() => expect(screen.queryByRole('link', { name: 'Wisselen met pincode' })).not.toBeInTheDocument());
+    expect(screen.getByText('Wisselen met pincode')).toHaveAttribute('aria-disabled', 'true');
+    release!();
+    expect(await screen.findByRole('link', { name: 'Wisselen met pincode' })).toHaveAttribute('href', '/pin');
+  });
+
+  it('a code request that hangs fails after 15 s and the other ways in come back (Codex e9c9b29)', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'], shouldAdvanceTime: true });
+    try {
+      fakeApi({
+        'GET /me': () => error(401, 'UNAUTHENTICATED'),
+        'POST /auth/email-code/request': () => new Promise(() => undefined),
+      });
+      renderApp('/login');
+      fireEvent.click(await screen.findByRole('button', { name: /^Inloggen/ }));
+      fireEvent.change(screen.getByLabelText('E-mailadres'), { target: { value: 'a@test.invalid' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Doorgaan met e-mail' }));
+      await waitFor(() => expect(screen.getByRole('button', { name: 'Inloggen met wachtwoord' })).toBeDisabled());
+      await vi.advanceTimersByTimeAsync(15_000);
+      expect(await screen.findByRole('alert')).toHaveTextContent('Geen verbinding');
+      expect(screen.getByRole('button', { name: 'Inloggen met wachtwoord' })).toBeEnabled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('a failure follows a change of language (Codex 505bde0)', async () => {
+    fakeApi({
+      'GET /me': () => error(401, 'UNAUTHENTICATED'),
+      'POST /auth/email-code/request': codeChallenge,
+      'POST /auth/email-code/verify': () => error(401, 'CODE_INVALID'),
+    });
+    renderApp('/login');
+    await enterCode('a@test.invalid');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Deze code is onjuist');
+    fireEvent.click(screen.getByRole('button', { name: 'English' }));
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('This code is incorrect'));
+  });
+
+  it('no PIN switch while a password sign-in is on its way (Codex f8bba602)', async () => {
+    // On a shared device a late password answer must never land after another employee switched in with a PIN.
+    localStorage.setItem('guestit.trustedDeviceId', '0192f0a0-0000-7000-8000-0000000000f1');
+    let release: (() => void) | undefined;
+    fakeApi({
+      'GET /me': () => error(401, 'UNAUTHENTICATED'),
+      'POST /auth/login': () =>
+        new Promise((resolve) => {
+          release = () => resolve(error(401, 'INVALID_CREDENTIALS'));
+        }),
+    });
+    renderApp('/login');
+    fireEvent.click(await screen.findByRole('button', { name: /^Inloggen/ }));
+    fireEvent.change(screen.getByLabelText('E-mailadres'), { target: { value: 'a@test.invalid' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Inloggen met wachtwoord' }));
+    fireEvent.change(screen.getByLabelText('Wachtwoord', { exact: true }), { target: { value: 'geheim wachtwoord' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Inloggen' }));
+    await waitFor(() => expect(screen.queryByRole('link', { name: 'Wisselen met pincode' })).not.toBeInTheDocument());
+    expect(screen.getByText('Wisselen met pincode')).toHaveAttribute('aria-disabled', 'true');
+    release!();
+    expect(await screen.findByRole('link', { name: 'Wisselen met pincode' })).toHaveAttribute('href', '/pin');
+  });
+
+  it('a password sign-in that is left behind is cancelled and its late answer ignored (Codex a81ed4c7)', async () => {
+    // On a shared device: A starts a password sign-in and walks away (here: Wachtwoord vergeten); A's late answer must
+    // never sign anyone in or move the screen of whoever uses the device next.
+    let release: ((value: ReturnType<typeof ok>) => void) | undefined;
+    fakeApi({
+      'GET /me': () => error(401, 'UNAUTHENTICATED'),
+      'POST /auth/login': () =>
+        new Promise((resolve) => {
+          release = resolve;
+        }),
+    });
+    const { router } = renderApp('/login');
+    fireEvent.click(await screen.findByRole('button', { name: /^Inloggen/ }));
+    fireEvent.change(screen.getByLabelText('E-mailadres'), { target: { value: 'a@test.invalid' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Inloggen met wachtwoord' }));
+    fireEvent.change(screen.getByLabelText('Wachtwoord', { exact: true }), { target: { value: 'geheim wachtwoord' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Inloggen' }));
+    await waitFor(() => expect(release).toBeDefined());
+    const call = vi.mocked(globalThis.fetch).mock.calls.find(([input]) => String(input).endsWith('/auth/login'));
+    const signal = (call?.[1] as RequestInit | undefined)?.signal;
+    expect(signal?.aborted).toBe(false);
+    fireEvent.click(screen.getByRole('link', { name: /vergeten/i }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/forgot-password'));
+    expect(signal?.aborted).toBe(true);
+    const meCalls = vi.mocked(globalThis.fetch).mock.calls.filter(([input]) => String(input).endsWith('/me')).length;
+    release!(ok(session()));
+    await new Promise((done) => setTimeout(done, 50));
+    expect(router.state.location.pathname).toBe('/forgot-password');
+    expect(vi.mocked(globalThis.fetch).mock.calls.filter(([input]) => String(input).endsWith('/me'))).toHaveLength(
+      meCalls,
+    );
+  });
+
+  it('a code request that times out is cancelled, so a late answer cannot replace a newer code (Codex f8bba602)', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'], shouldAdvanceTime: true });
+    try {
+      fakeApi({
+        'GET /me': () => error(401, 'UNAUTHENTICATED'),
+        'POST /auth/email-code/request': () => new Promise(() => undefined),
+      });
+      renderApp('/login');
+      fireEvent.click(await screen.findByRole('button', { name: /^Inloggen/ }));
+      fireEvent.change(screen.getByLabelText('E-mailadres'), { target: { value: 'a@test.invalid' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Doorgaan met e-mail' }));
+      await waitFor(() => expect(screen.getByRole('button', { name: 'Inloggen met wachtwoord' })).toBeDisabled());
+      const request = vi
+        .mocked(globalThis.fetch)
+        .mock.calls.find(([input]) => String(input).endsWith('/auth/email-code/request'));
+      const signal = (request?.[1] as RequestInit | undefined)?.signal;
+      expect(signal?.aborted).toBe(false);
+      await vi.advanceTimersByTimeAsync(15_000);
+      expect(await screen.findByRole('alert')).toHaveTextContent('Geen verbinding');
+      // the request itself is cancelled: its answer can no longer set an older verification cookie
+      expect(signal?.aborted).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('a trusted shared device keeps its PIN shortcut on the password step (Codex 505bde0)', async () => {
+    localStorage.setItem('guestit.trustedDeviceId', '0192f0a0-0000-7000-8000-0000000000f1');
+    fakeApi({ 'GET /me': () => error(401, 'UNAUTHENTICATED') });
+    renderApp('/login');
+    fireEvent.click(await screen.findByRole('button', { name: /^Inloggen/ }));
+    expect(screen.getByRole('link', { name: 'Wisselen met pincode' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Inloggen met wachtwoord' }));
+    expect(await screen.findByRole('link', { name: 'Wisselen met pincode' })).toHaveAttribute('href', '/pin');
+  });
+
+  it('a failure is read out, tied to its field and puts the focus back there; no welcome follows', async () => {
+    fakeApi({
+      'GET /me': () => error(401, 'UNAUTHENTICATED'),
+      'POST /auth/email-code/request': codeChallenge,
+      'POST /auth/email-code/verify': () => error(401, 'CODE_INVALID'),
+    });
+    renderApp('/login');
+    await enterCode('a@test.invalid');
+    const alert = await screen.findByRole('alert');
+    const code = screen.getByLabelText('Code van 6 cijfers');
+    expect(alert.id).not.toBe('');
+    expect(code).toHaveAttribute('aria-describedby', alert.id);
+    expect(code).toHaveAttribute('aria-invalid', 'true');
+    await waitFor(() => expect(code).toHaveFocus());
+    expect(screen.queryByText('Je bent binnen')).not.toBeInTheDocument();
   });
 });
 

@@ -9,6 +9,7 @@ import { Icon } from '../../ui/Icon';
 import { LanguageMenuItems } from '../../ui/LanguageSwitch';
 import { Menu } from '../../ui/Menu';
 import { ErrorState, LoadingState } from '../../ui/States';
+import { useMedia } from '../../ui/useMedia';
 import { Wordmark } from '../../ui/Wordmark';
 import { NotFoundPage } from '../system/NotFoundPage';
 import { consoleOnly, consoleRights } from './model';
@@ -22,6 +23,8 @@ import { consoleOnly, consoleRights } from './model';
  */
 export function AdminLayout() {
   const { t } = useTranslation();
+  // Codex 1585c92: the rail is 68 px wide up to 820 px (56 px on a small phone), so the mark becomes the bow there
+  const narrowRail = useMedia('(width <= 820px)');
   const me = useMe();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -52,7 +55,7 @@ export function AdminLayout() {
       </a>
       <nav className="gnav" aria-label={t('admin.nav.label')}>
         <div className="gnav-brand guestit-admin-brand">
-          <Wordmark />
+          <Wordmark width={narrowRail ? 30 : 132} />
           <small>{t('admin.title')}</small>
         </div>
         <div className="gnav-scroll">

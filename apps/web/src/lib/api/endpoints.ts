@@ -329,8 +329,13 @@ export const MARKETING_ANSWERS = [
 
 /** One function per API route the staff app uses (blocks B05, B06, B16). */
 export const api = {
-  login: (email: string, password: string) =>
-    apiRequest('POST', '/auth/login', { body: { email, password }, schema: SessionResponse, anonymous: true }),
+  login: (email: string, password: string, signal?: AbortSignal) =>
+    apiRequest('POST', '/auth/login', {
+      body: { email, password },
+      schema: SessionResponse,
+      anonymous: true,
+      ...(signal ? { signal } : {}),
+    }),
   logout: () => apiRequest('POST', '/auth/logout'),
   // Anonymous: a 401 here means "nobody signed in"; the auth guard decides what to show.
   me: () => apiRequest('GET', '/me', { schema: Me, anonymous: true }),
@@ -472,11 +477,12 @@ export const api = {
       schema: PosEventList,
     }),
   stepUp: (password: string) => apiRequest('POST', '/auth/step-up', { body: { password }, schema: SessionResponse }),
-  requestEmailCode: (email: string, remember: boolean) =>
+  requestEmailCode: (email: string, remember: boolean, signal?: AbortSignal) =>
     apiRequest('POST', '/auth/email-code/request', {
       body: { email, remember },
       schema: EmailCodeChallenge,
       anonymous: true,
+      ...(signal ? { signal } : {}),
     }),
   verifyEmailCode: (challengeId: string, loginCode: string) =>
     apiRequest('POST', '/auth/email-code/verify', {

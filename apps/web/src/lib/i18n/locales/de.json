@@ -1,8 +1,8 @@
 {
   "app": {
     "brand": "Guestit",
-    "documentTitle": "Guestit Book",
-    "productName": "Guestit Book",
+    "documentTitle": "Book · guestit. one",
+    "productName": "guestit. one Book",
     "skipToContent": "Zum Inhalt springen"
   },
   "language": {
@@ -60,7 +60,7 @@
   "auth": {
     "code": {
       "stepUpTitle": "Mit einem E-Mail-Code bestätigen",
-      "welcomeTitle": "Willkommen bei Guestit Book",
+      "welcomeTitle": "Willkommen bei guestit. one Book",
       "welcomeIntro": "Melden Sie sich bei Ihren Reservierungen an oder registrieren Sie Ihr Restaurant.",
       "emailTitle": "Anmelden",
       "emailIntro": "Wir senden Ihnen einen Einmalcode per E-Mail. Sie benötigen kein Passwort.",
@@ -72,7 +72,7 @@
       "codeIntro": "Wenn {email} ein aktives Konto hat, erhalten Sie einen Code.",
       "signIn": "Anmelden",
       "signInHint": "Sie haben bereits ein Konto? Erhalten Sie einen Code per E-Mail.",
-      "signUpHint": "Neu hier? Testen Sie Guestit Book 30 Tage kostenlos.",
+      "signUpHint": "Neu hier? Testen Sie guestit. one Book 30 Tage kostenlos.",
       "label": "6-stelliger Code",
       "remember": "7 Tage angemeldet bleiben",
       "rememberHint": "Nur auf Ihrem eigenen Computer. Ohne diese Option dauert Ihre Sitzung höchstens 12 Stunden.",
@@ -87,7 +87,9 @@
       "resend": "Neuer Code",
       "resendIn": "Neuer Code in {seconds} s",
       "safety": "Geben Sie Ihren Code niemals weiter. Guestit wird Sie nie bitten, ihn preiszugeben.",
-      "stepUpIntro": "Bestätigen Sie diese Aktion mit einem Code, der an Ihre eigene E-Mail-Adresse gesendet wird."
+      "stepUpIntro": "Bestätigen Sie diese Aktion mit einem Code, der an Ihre eigene E-Mail-Adresse gesendet wird.",
+      "enteredTitle": "Du bist drin",
+      "enteredBody": "Wir bereiten alles für dich vor."
     },
     "sessionEnded": "Ihre Sitzung ist abgelaufen oder wurde beendet. Melden Sie sich erneut an.",
     "signedOut": "Sie sind abgemeldet.",
@@ -121,7 +123,7 @@
     },
     "invitation": {
       "title": "Einladung annehmen",
-      "intro": "Sie wurden zu Guestit Book eingeladen.",
+      "intro": "Sie wurden zu guestit. one Book eingeladen.",
       "newAccount": "Neu bei Guestit? Wählen Sie ein Passwort.",
       "existingAccount": "Sie haben bereits ein Konto? Geben Sie Ihr aktuelles Passwort ein.",
       "name": "Ihr Name (optional)",
@@ -212,13 +214,13 @@
       "pinSession": "Mit PIN angemeldet",
       "manageStaff": "Mitarbeitende verwalten",
       "sessions": "Aktive Sitzungen",
-      "version": "Guestit Book · Prototyp v48"
+      "version": "guestit. one Book · Prototyp v48"
     },
     "emptyPanel": {
       "title": "Nichts ausgewählt",
       "body": "Wählen Sie eine Reservierung, um die Details zu sehen."
     },
-    "toToday": "Guestit Book, zu Heute",
+    "toToday": "guestit. one Book, zu Heute",
     "help": {
       "button": "Hilfe",
       "title": "Hilfe",
@@ -4028,7 +4030,7 @@
         "desc": "Buchungen aus dem Portal kommen im selben Kalender an."
       },
       "pos": {
-        "name": "Guestit Kasse",
+        "name": "guestit. one POS",
         "desc": "Verbinden Sie die Kasse mit Ihren Reservierungen: Walk-ins von der Kasse kommen im selben Kalender an."
       },
       "payments": {
@@ -4039,7 +4041,7 @@
       "viaGoogle": "Buchungen über Google diesen Monat",
       "viaLink": "Davon über Ihren Google-Link",
       "posCardTitle": "Verbinden Sie Ihre Kasse",
-      "posCard": "Mit der Guestit Kasse öffnet die Reservierung den Tisch automatisch, die Küche sieht die Allergie und Sie wissen, was jeder Gast ausgegeben hat."
+      "posCard": "Mit guestit. one POS öffnet die Reservierung den Tisch automatisch, die Küche sieht die Allergie und Sie wissen, was jeder Gast ausgegeben hat."
     },
     "more": {
       "title": "Mehr von Guestit",
@@ -5145,7 +5147,7 @@
   },
   "signup": {
     "title": "Restaurant registrieren",
-    "intro": "Testen Sie Guestit Book 30 Tage kostenlos. Wir senden Ihnen einen Link zur Bestätigung Ihrer E-Mail-Adresse; Ihr Restaurant wird eingerichtet, sobald Sie ihn öffnen.",
+    "intro": "Testen Sie guestit. one Book 30 Tage kostenlos. Wir senden Ihnen einen Link zur Bestätigung Ihrer E-Mail-Adresse; Ihr Restaurant wird eingerichtet, sobald Sie ihn öffnen.",
     "restaurant": "Ihr Restaurant",
     "restaurantName": "Name des Restaurants",
     "town": "Ort",

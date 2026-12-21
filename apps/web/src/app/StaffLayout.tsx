@@ -184,7 +184,7 @@ export function StaffLayout() {
       </a>
       <header className="topbar cms-topbar">
         <Link className="cms-brand" to={`${base}/today`} aria-label={t('shell.toToday')} onClick={pageChosen}>
-          <Wordmark product="book" />
+          <Wordmark product="book" background="dark" width={phoneBar ? 30 : 132} />
         </Link>
         <Menu
           label={t('shell.location.switch')}
