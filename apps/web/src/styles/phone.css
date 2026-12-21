@@ -170,6 +170,16 @@
   white-space: nowrap;
   text-overflow: ellipsis;
 }
+/* The smallest phones (320 px): the date box gives up its calendar icon and some padding, so a date with a year
+   ("Tue, 5 Jan 2027", "Di., 5. Jan. 2027") stays whole (no-jump at 320). */
+@media (max-width: 360px) {
+  .pb-datebox {
+    padding: 0 6px;
+  }
+  .pb-datebox svg {
+    display: none;
+  }
+}
 .pb-dateinput {
   position: absolute;
   inset: 0;

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { SUPPORTED_LOCALES } from '../common/locale.ts';
+import { Salutation } from '../common/salutation.ts';
 
 /**
  * Import: source, parsing and AI-assisted mapping (block B23; AIMIG-001..004,
@@ -137,8 +138,18 @@ export type FieldKind =
   | 'party'
   | 'minutes'
   | 'boolean'
+  // DR-194: a whole number 0 or more (Zenchef "Bookings number").
+  | 'count'
+  // DR-194: a yes/no or a count (Zenchef "Has no show"): more than 0 is yes.
+  | 'flag'
+  // DR-194: allergy tags, read onto the 14 EU allergens; other words are kept as text.
+  | 'allergens'
   | 'status'
   | 'language'
+  | 'salutation'
+  | 'rating'
+  | 'country'
+  | 'birthday'
   | 'list';
 
 interface TargetFieldSpec {
@@ -172,8 +183,52 @@ export const TARGET_FIELDS = {
   'guest.tags': { entity: 'guest', kind: 'list', fits: ['text'] },
   'guest.notes': { entity: 'guest', kind: 'text', fits: TEXTISH },
   'guest.marketingConsent': { entity: 'guest', kind: 'boolean', fits: ['boolean', 'integer', 'text'] },
+  // DR-187: when the guest gave the consent above (the source system's opt-in date).
+  'guest.marketingConsentAt': { entity: 'guest', kind: 'datetime', fits: ['datetime', 'date', 'text'] },
+  // DR-189 (under the DR-187 rules): a source's marketing-SMS opt-in and its date; recorded as marketing_sms.
+  'guest.smsConsent': { entity: 'guest', kind: 'boolean', fits: ['boolean', 'integer', 'text'] },
+  'guest.smsConsentAt': { entity: 'guest', kind: 'datetime', fits: ['datetime', 'date', 'text'] },
   'guest.dietary': { entity: 'guest', kind: 'text', fits: ['text'] },
   'guest.blocked': { entity: 'guest', kind: 'boolean', fits: ['boolean', 'integer', 'text'] },
+  // DR-189: fields of a Zenchef guest export whose columns already exist on the profile.
+  'guest.salutation': { entity: 'guest', kind: 'salutation', fits: ['text'] },
+  'guest.companyName': { entity: 'guest', kind: 'text', fits: TEXTISH },
+  /** The source's guest rating (Zenchef "Guest Status"), kept as a staff-only guest tag. */
+  'guest.status': { entity: 'guest', kind: 'rating', fits: ['text'] },
+  /** A second email (Zenchef "Professional email"), used only when the row has no email of its own. */
+  'guest.emailAlt': { entity: 'guest', kind: 'email', fits: ['email', 'text'] },
+  /** A second phone (Zenchef "Professional phone"), used only when the row has no phone of its own. */
+  'guest.phoneAlt': { entity: 'guest', kind: 'phone', fits: ['phone', 'integer', 'text'] },
+  /** The source's last change of the guest (Zenchef "Updated at"): the last activity of a new profile. */
+  'guest.lastActivityAt': { entity: 'guest', kind: 'datetime', fits: ['datetime', 'date', 'text'] },
+  // DR-194 (the complete Zenchef guest export).
+  /** Consent to review requests by e-mail (Zenchef "Mail optin review"), never marketing consent. */
+  'guest.reviewEmailConsent': { entity: 'guest', kind: 'boolean', fits: ['boolean', 'integer', 'text'] },
+  'guest.reviewEmailConsentAt': { entity: 'guest', kind: 'datetime', fits: ['datetime', 'date', 'text'] },
+  /** Consent to review requests by SMS (Zenchef "SMS optin review"); stored, not used to send yet. */
+  'guest.reviewSmsConsent': { entity: 'guest', kind: 'boolean', fits: ['boolean', 'integer', 'text'] },
+  'guest.reviewSmsConsentAt': { entity: 'guest', kind: 'datetime', fits: ['datetime', 'date', 'text'] },
+  /** Customer since (Zenchef "Created at" of a guest file); a new profile only. */
+  'guest.customerSince': { entity: 'guest', kind: 'datetime', fits: ['datetime', 'date', 'text'] },
+  /** The source's own count of bookings at this location ("Bookings number <location>"), kept as given. */
+  'guest.importedBookings': { entity: 'guest', kind: 'count', fits: ['integer', 'text'] },
+  /** Whether the guest ever did not turn up, in the source ("Has no show"); never one of our no-shows. */
+  'guest.importedNoShow': { entity: 'guest', kind: 'flag', fits: ['boolean', 'integer', 'text'] },
+  /** Allergy tags ("Allergies tags"): health data, only with the dry run's dietary permission. */
+  'guest.allergens': { entity: 'guest', kind: 'allergens', fits: ['text'] },
+  /** Allergy notes ("Allergies notes"): as above, free text. */
+  'guest.allergyText': { entity: 'guest', kind: 'text', fits: TEXTISH },
+  // DR-189 (part 2): new profile fields and what the import makes of the rest of a Zenchef export.
+  /** A country code or name (NL, Netherlands, Nederland…); also the country of a phone without a country code. */
+  'guest.country': { entity: 'guest', kind: 'country', fits: ['text'] },
+  /** A birth date or day and month; only day and month are kept, never the year. */
+  'guest.birthday': { entity: 'guest', kind: 'birthday', fits: ['date', 'datetime', 'text'] },
+  /** Street and number; with postal code and town the address of the guest's invoice details. */
+  'guest.addressLine': { entity: 'guest', kind: 'text', fits: TEXTISH },
+  'guest.postalCode': { entity: 'guest', kind: 'text', fits: TEXTISH },
+  'guest.town': { entity: 'guest', kind: 'text', fits: ['text'] },
+  /** Any column kept as a line "<column>: <value>" in the guest's notes; several columns may map here. */
+  'guest.noteField': { entity: 'guest', kind: 'text', fits: TEXTISH },
   'reservation.externalId': { entity: 'reservation', kind: 'text', fits: TEXTISH },
   'reservation.guestRef': { entity: 'reservation', kind: 'text', fits: TEXTISH },
   'reservation.date': { entity: 'reservation', kind: 'date', fits: ['date', 'datetime', 'text'] },
@@ -188,6 +243,8 @@ export const TARGET_FIELDS = {
   'reservation.cancelledAt': { entity: 'reservation', kind: 'datetime', fits: ['datetime', 'date', 'text'] },
   'reservation.noShow': { entity: 'reservation', kind: 'boolean', fits: ['boolean', 'integer', 'text'] },
   'reservation.createdAt': { entity: 'reservation', kind: 'datetime', fits: ['datetime', 'date', 'text'] },
+  /** DR-189 (part 2): any column kept as a line "<column>: <value>" in the reservation's note. */
+  'reservation.noteField': { entity: 'reservation', kind: 'text', fits: TEXTISH },
 } as const satisfies Record<string, TargetFieldSpec>;
 
 export type TargetField = keyof typeof TARGET_FIELDS;
@@ -198,10 +255,43 @@ export function targetSpec(field: TargetField): TargetFieldSpec {
   return TARGET_FIELDS[field];
 }
 
+/** DR-189 (part 2): the fields several columns may map to (each value becomes one note line). */
+export const MULTI_COLUMN_FIELDS: readonly TargetField[] = ['guest.noteField', 'reservation.noteField'];
+
+/** The longest notes the import writes (the database checks): guest notes 4000, a reservation note 1000. */
+export const IMPORT_NOTE_LIMITS = { guest: 4000, reservation: 1000 } as const;
+
 /** Fields whose values are converted through a value mapping (`IMPORT-PIPELINE.md`: statuses never guessed). */
-export const VALUE_MAPPED_FIELDS = ['reservation.status', 'guest.language'] as const satisfies readonly TargetField[];
+export const VALUE_MAPPED_FIELDS = [
+  'reservation.status',
+  'guest.language',
+  'guest.salutation',
+  'guest.status',
+] as const satisfies readonly TargetField[];
+export type ValueMappedField = (typeof VALUE_MAPPED_FIELDS)[number];
 export const RESERVATION_STATUSES = ['confirmed', 'request', 'cancelled', 'no_show'] as const;
 export const GUEST_LANGUAGES = SUPPORTED_LOCALES;
+/** DR-189: the salutations of the profile (FEAT-023). */
+export const GUEST_SALUTATIONS = Salutation.options;
+/** DR-189: the salutation values a source may map to; `none` imports no salutation. */
+export const GUEST_SALUTATION_TARGETS = [...GUEST_SALUTATIONS, 'none'] as const;
+/** DR-189: a source's guest rating; each but `none` becomes a staff-only guest tag (`GUEST_RATING_TAGS`). */
+export const GUEST_RATINGS = ['excellent', 'very_good', 'good', 'issue', 'none'] as const;
+export const GUEST_RATING_TAGS: Record<(typeof GUEST_RATINGS)[number], string | null> = {
+  excellent: 'Excellent',
+  very_good: 'Very good',
+  // DR-194: Zenchef's "Good customer".
+  good: 'Good',
+  issue: 'Issue',
+  none: null,
+};
+/** The allowed target values of each value-mapped field: the one list every layer checks against. */
+export const VALUE_TARGETS: Record<ValueMappedField, readonly string[]> = {
+  'reservation.status': RESERVATION_STATUSES,
+  'guest.language': GUEST_LANGUAGES,
+  'guest.salutation': GUEST_SALUTATION_TARGETS,
+  'guest.status': GUEST_RATINGS,
+};
 
 /**
  * Mandatory fields (AI-MIGRATION-ARCHITECTURE § 4.2): a file with reservation
@@ -237,6 +327,11 @@ export const SourceColumn = z.object({
   samples: z.array(z.string()),
   nullRatio: z.number().min(0).max(1),
   uniqueRatio: z.number().min(0).max(1),
+  /**
+   * DR-194 (D1): a "Bookings number <location>" column that is not this location's own (another location's,
+   * or one whose name another location shares). It can only be ignored: the API refuses any field for it.
+   */
+  otherLocation: z.boolean().optional(),
 });
 export type SourceColumn = z.infer<typeof SourceColumn>;
 
@@ -308,6 +403,8 @@ export const ImportAiRejection = z.enum([
   'unknown_field',
   'unknown_column',
   'duplicate_target',
+  // No longer produced since register DR-178 (i): an invalid value mapping is dropped on its own.
+  // Kept for the jobs analysed before (historic rows, the database check) and for API compatibility.
   'invalid_value_mapping',
 ]);
 export type ImportAiRejection = z.infer<typeof ImportAiRejection>;
@@ -351,12 +448,42 @@ export const DryRunImportRequest = z.strictObject({
 });
 export type DryRunImportRequest = z.infer<typeof DryRunImportRequest>;
 
-/** Why a row cannot be imported as it is. */
-export const RowIssueCode = z.enum(['required_field', 'invalid_value', 'unmapped_value', 'nonexistent_time']);
+/** Why a row cannot be imported as it is, or (a notice) which of its values it is imported without. */
+export const RowIssueCode = z.enum([
+  'required_field',
+  'invalid_value',
+  'unmapped_value',
+  'nonexistent_time',
+  // DR-189: a second email or phone another row of the file or a live profile has; left out.
+  'shared_value',
+  // DR-189 (part 2): a value that could not be read (country, birthday, address); left out.
+  'ignored_value',
+  // DR-189 (part 2): notes over their limit together; the note lines are left out, never cut.
+  'too_long',
+  // DR-189: a value the profile already has otherwise (fill only where empty); it does not reach the guest.
+  'not_filled',
+  // DR-189: a value the source computes itself (Zenchef's visit-frequency tags); left out.
+  'computed_value',
+  // DR-189 (review 2026-12-19): tags past the 50 a guest holds; the first 50 are kept.
+  'tag_limit',
+]);
 export type RowIssueCode = z.infer<typeof RowIssueCode>;
 
 export const RowIssue = z.object({ field: TargetField.nullable(), code: RowIssueCode });
 export type RowIssue = z.infer<typeof RowIssue>;
+
+/** DR-189: the issue codes that leave one value out and still import the row. */
+export const NOTICE_ROW_ISSUES: readonly RowIssueCode[] = [
+  'shared_value',
+  'ignored_value',
+  'too_long',
+  'not_filled',
+  'computed_value',
+  'tag_limit',
+];
+/** The issues that keep a row from being imported (every issue but a notice). */
+export const blockingIssues = <T extends { code: RowIssueCode }>(issues: readonly T[]): T[] =>
+  issues.filter((issue) => !NOTICE_ROW_ISSUES.includes(issue.code));
 
 /** The causes the exception review groups rows by. */
 export const EXCEPTION_CAUSES = [
@@ -372,6 +499,15 @@ export const EXCEPTION_CAUSES = [
   'table_not_found',
   'service_time_conflict',
   'dietary_skipped',
+  // DR-187 (review 2026-12-19): the consent date could not be read; the import moment dates the consent.
+  'consent_date_unreadable',
+  // DR-187 (review 2026-12-19): a consent yes from a row without the profile's own email; it is not recorded.
+  'consent_other_contact',
+  // DR-187: a consent yes for a profile that existed; an import never records it (no override of an opt-out).
+  'consent_not_recorded',
+  // DR-187/DR-189 (review 2026-12-19), DR-194 (h): a consent yes for an email or number that opted out on another
+  // profile, not dated after that no; it is not recorded (an import never overrides an opt-out).
+  'consent_opted_out',
 ] as const;
 export const ExceptionCause = z.enum(EXCEPTION_CAUSES);
 export type ExceptionCause = z.infer<typeof ExceptionCause>;
@@ -425,7 +561,43 @@ export const ImportPreview = z.object({
     contactOnly: z.int().min(0),
     /** Rows folded into another row's guest within the file. */
     possibleDuplicates: z.int().min(0),
+    /**
+     * DR-189: of the new profiles, how many take a last activity from the file
+     * (guest.lastActivityAt) older than the guest retention period, so the
+     * retention job would find them due at once. Counts only; absent in
+     * previews of dry runs made before DR-189.
+     */
+    beyondRetention: z.int().min(0).optional(),
+    /**
+     * DR-194 (l), Alex 2026-12-21: of the new profiles, how many have neither
+     * an email nor a phone (a Zenchef guest with a name only). Without a contact
+     * nothing joins them to another row or profile: no duplicate check.
+     * Absent in previews of dry runs made before.
+     */
+    withoutContact: z.int().min(0).optional(),
+    /** DR-194 (l): rows of guests without a name that take their company's name. */
+    nameFromCompany: z.int().min(0).optional(),
+    /** DR-194 (l): rows of guests without a name or company, with a contact, named "Onbekend". */
+    nameUnknown: z.int().min(0).optional(),
   }),
+  /**
+   * DR-194 (l): the guest outcome of every row, exactly one each, so the
+   * parts add up to `records`: a new profile (its first row), another row of
+   * the same guest in the file, an existing profile (linked, filled or
+   * merged), contact only, waiting for a decision, skipped, no guest data.
+   * Absent in previews of dry runs made before.
+   */
+  rowOutcomes: z
+    .object({
+      newProfile: z.int().min(0),
+      sameGuest: z.int().min(0),
+      existing: z.int().min(0),
+      contactOnly: z.int().min(0),
+      pending: z.int().min(0),
+      skipped: z.int().min(0),
+      noGuest: z.int().min(0),
+    })
+    .optional(),
   reservations: z.object({
     importable: z.int().min(0),
     withoutTable: z.int().min(0),
@@ -441,8 +613,20 @@ export const ImportPreview = z.object({
   mappedAutomatically: z.number().min(0).max(1),
   causes: z.array(z.object({ cause: ExceptionCause, count: z.int().min(1) })),
   statusConversions: z.array(z.object({ from: z.string(), to: z.enum(RESERVATION_STATUSES), count: z.int().min(1) })),
-  /** Status and language values without a value mapping (map them, then run the dry run again). */
+  /** Values of a value-mapped field without a value mapping (map them, then run the dry run again). */
   unmappedValues: z.array(z.object({ field: z.enum(VALUE_MAPPED_FIELDS), value: z.string(), count: z.int().min(1) })),
+  /**
+   * DR-189: values the rows are imported without (`NOTICE_ROW_ISSUES`), per
+   * field and code; absent in previews of dry runs made before DR-189.
+   */
+  notices: z.array(z.object({ field: TargetField, code: RowIssueCode, count: z.int().min(1) })).optional(),
+  /**
+   * DR-189: the guest tag names the import brings that the location has no
+   * guest tag (TagDefinition) for yet, sorted; so a stray label shows before
+   * the commit. The import itself creates no TagDefinitions: the tags are
+   * stored on the profiles. Absent in previews of dry runs made before.
+   */
+  newGuestTags: z.array(z.string()).optional(),
   /** True when nothing is pending: the commit (block B25) may run. */
   ready: z.boolean(),
 });
@@ -551,6 +735,13 @@ export const ImportProgress = z.object({
   finishedAt: z.iso.datetime().nullable(),
   /** Why the commit stopped (`interrupted`); resume continues it. */
   stopReason: ImportCode.nullable(),
+  /**
+   * DR-194 (D1): whether an interrupted commit can be resumed. Not when the
+   * files its dry run read changed since, or that dry run predates the
+   * record of them (`dry_run_stale`), or a mapping gives a bookings column
+   * of another location a field: such an import can only be rolled back.
+   */
+  resumable: z.boolean(),
 });
 export type ImportProgress = z.infer<typeof ImportProgress>;
 
@@ -744,6 +935,9 @@ export const ImportNoteCode = z.enum([
   'zip_nested_skipped',
   'document_pages_cut',
   'extraction_field_unsupported',
+  // DR-194 (Codex delta review of ff79e6be, point 2): two locations of the organisation share the name in a
+  // "Bookings number <location>" column; the column is not imported.
+  'bookings_location_ambiguous',
 ]);
 export const ImportNote = z.object({ code: ImportNoteCode, count: z.int().min(1) });
 export type ImportNote = z.infer<typeof ImportNote>;
@@ -899,7 +1093,7 @@ export type MapImportRequest = z.infer<typeof MapImportRequest>;
 export interface AiMappingRequest {
   instructions: string;
   targetFields: readonly TargetField[];
-  valueTargets: Record<(typeof VALUE_MAPPED_FIELDS)[number], readonly string[]>;
+  valueTargets: Record<ValueMappedField, readonly string[]>;
   columns: { name: string; inferredType: InferredType; samples: string[] }[];
 }
 

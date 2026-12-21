@@ -391,7 +391,11 @@ export class MarketingAutomationsService extends ScopedRepository {
     return 'nl';
   }
 
-  /** The card's figures: messages queued in the last 30 days, and reservations through those runs' button. */
+  /**
+   * The card's figures: messages queued in the last 30 days, and reservations through those runs' button.
+   * A message counts at the moment the sender queued it (notification.created_at, the job's clock, as the
+   * frequency cap counts it), never by marketing_recipient.updated_at, which a click or an unsubscribe moves.
+   */
   private async summary(
     trx: Transaction<DB>,
     location: string,
@@ -399,12 +403,15 @@ export class MarketingAutomationsService extends ScopedRepository {
     since: Date,
   ): Promise<{ sent: number; reservations: number }> {
     const sent = await trx
-      .selectFrom('marketing_recipient')
-      .select((eb) => eb.fn.countAll<string>().as('n'))
-      .where('location_id', '=', location)
-      .where('automation_id', '=', automationId)
-      .where('status', '=', 'queued')
-      .where('updated_at', '>=', since)
+      .selectFrom('marketing_recipient as r')
+      .innerJoin('notification as n', (join) =>
+        join.onRef('n.marketing_recipient_id', '=', 'r.id').onRef('n.location_id', '=', 'r.location_id'),
+      )
+      .select((eb) => eb.fn.count<string>('r.id').distinct().as('n'))
+      .where('r.location_id', '=', location)
+      .where('r.automation_id', '=', automationId)
+      .where('r.status', '=', 'queued')
+      .where('n.created_at', '>=', since)
       .executeTakeFirstOrThrow();
     const booked = await trx
       .selectFrom('reservation as b')

@@ -21,6 +21,8 @@ async function syntheticApi(page: Page, signedIn = true, account = false) {
     phone: null,
     email: null,
     defaultLanguage: 'nl',
+    hidePhoneInGuestMessages: false,
+    openingHours: [],
     vatNumber: null,
     cocNumber: null,
     externallyOwned: false,
@@ -267,30 +269,36 @@ for (const width of [1440, 390, 320]) {
     await page.setViewportSize({ width, height: 900 });
     const check = await syntheticApi(page, false);
     await page.goto('/login');
-    await expect(page.getByRole('heading', { name: 'Welkom bij Guestit Book' })).toBeVisible();
-    await expect(page).toHaveTitle('Inloggen · Guestit Book');
-    const brand = page.getByRole('img', { name: 'Guestit Book', exact: true });
+    await expect(page.getByRole('heading', { name: 'Welkom bij guestit. one Book' })).toBeVisible();
+    await expect(page).toHaveTitle('Inloggen · Book · guestit. one');
+    const brand = page.getByRole('img', { name: 'guestit. one Book', exact: true });
     await expect(brand).toHaveCount(1);
-    await expect(brand).toMatchAriaSnapshot('- img "Guestit Book"');
+    await expect(brand).toMatchAriaSnapshot('- img "guestit. one Book"');
     await expect(brand).toBeInViewport();
     await page.evaluate(() => document.fonts.ready);
-    const typography = await brand.evaluate((el) => {
-      const word = el.querySelector('.guestit-wordmark')!;
-      const product = el.querySelector('.guestit-product')!;
-      const w = word.getBoundingClientRect();
+    // guestit. one (OS-002): the original wordmark SVG on its true ratio, never lettering, with Book beside it.
+    const mark = await brand.evaluate((el) => {
+      const img = el.querySelector<HTMLImageElement>('[data-guestit-mark]')!;
+      const product = el.querySelector('[data-guestit-module]')!;
+      const w = img.getBoundingClientRect();
       const p = product.getBoundingClientRect();
       return {
         singleRow: p.left > w.right && p.top < w.bottom && p.bottom > w.top,
         visible: el.getBoundingClientRect().right <= innerWidth,
-        wordWeight: Number(getComputedStyle(word).fontWeight),
+        kind: img.dataset.guestitMark,
+        width: w.width,
+        ratio: w.width / w.height,
+        product: product.textContent,
         productWeight: Number(getComputedStyle(product).fontWeight),
-        dot: getComputedStyle(el.querySelector('.guestit-wordmark-dot')!).color,
       };
     });
-    expect(typography.singleRow).toBe(true);
-    expect(typography.visible).toBe(true);
-    expect(typography.productWeight).toBeLessThan(typography.wordWeight);
-    expect(typography.dot).toBe('rgb(240, 114, 106)');
+    expect(mark.singleRow).toBe(true);
+    expect(mark.visible).toBe(true);
+    expect(mark.kind).toBe('wordmark');
+    expect(mark.width).toBeGreaterThanOrEqual(128);
+    expect(Math.abs(mark.ratio - 825 / 146)).toBeLessThan(0.1);
+    expect(mark.product).toBe('Book');
+    expect(mark.productWeight).toBe(700);
     // Phones show no photo on the login screen (owner 2026-11-26); wider screens keep it.
     if (width < 761) {
       await expect(page.locator('.auth-over')).toBeHidden();
@@ -303,7 +311,7 @@ for (const width of [1440, 390, 320]) {
     await noPageOverflow(page);
     await page.screenshot({ path: info.outputPath(`login-${width}.png`), fullPage: true });
     await page.getByRole('button', { name: 'English', exact: true }).click();
-    await expect(page.getByRole('heading', { name: 'Welcome to Guestit Book' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Welcome to guestit. one Book' })).toBeVisible();
     await expect(brand).toHaveCount(1);
     await noPageOverflow(page);
     check();
@@ -341,7 +349,7 @@ for (const width of [1600, 768, 390, 320]) {
       .getByRole('button', { name: 'English', exact: true })
       .click();
     await expect(page.getByLabel('New password', { exact: true })).toHaveValue('a unique password phrase');
-    await expect(page).toHaveTitle('Guestit Demo · Guestit Book');
+    await expect(page).toHaveTitle('Guestit Demo · Book · guestit. one');
     await noPageOverflow(page);
     check();
   });

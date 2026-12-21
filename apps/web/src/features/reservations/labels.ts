@@ -11,6 +11,24 @@ export const BOOKING_PILL: Record<BookingStatus, string> = {
   no_show: 'neg',
 };
 
+const WEEK = 7 * 24 * 60 * 60_000;
+
+/** ZC item 2: a week of option from now, never past the arrival. */
+export function optionUntilFor(r: Pick<Reservation, 'startAt'>, now: number): string {
+  return new Date(Math.min(now + WEEK, Date.parse(r.startAt))).toISOString();
+}
+
+/** ZC item 2: whether a reservation's option has run out at `now`. */
+export function optionExpired(r: Pick<Reservation, 'optionUntil'>, now: number): boolean {
+  return !!r.optionUntil && Date.parse(r.optionUntil) <= now;
+}
+
+/** The status pill's text; a late cancellation (ZC item 1) says so. */
+export function bookingLabel(t: TFunction, r: Pick<Reservation, 'bookingStatus' | 'cancelledLate'>): string {
+  if (r.bookingStatus === 'cancelled' && r.cancelledLate) return t('res.booking.cancelledLate');
+  return t(`res.booking.${r.bookingStatus}`);
+}
+
 /** The block colour in the time matrix (the prototype's blokKlasse). */
 export function blockClass(r: Reservation): string {
   if (r.bookingStatus === 'cancelled') return 'gean';
@@ -44,6 +62,9 @@ export const OVERRIDABLE = [
   'type-day',
   'type-time',
   'type-zone',
+  'service-zone',
+  'blocked',
+  'type-period',
 ] as const;
 export type OverridableCode = (typeof OVERRIDABLE)[number];
 

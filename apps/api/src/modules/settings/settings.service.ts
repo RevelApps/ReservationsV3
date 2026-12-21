@@ -153,12 +153,20 @@ export class SettingsService extends ScopedRepository {
         walkins_enabled: body.walkinsEnabled,
         reminder_enabled: body.reminderEnabled,
         reminder_min_days: body.reminderMinDays,
+        // ZC item 4: left out = unchanged.
+        reminder_hours: body.reminderHours,
         cancellation_email_enabled: body.cancellationEmailEnabled,
         waitlist_offer_email_enabled: body.waitlistOfferEmailEnabled,
         // FEAT-019 item 7: left out = unchanged (Kysely skips undefined).
         change_email_enabled: body.changeEmailEnabled,
         review_request_enabled: body.reviewRequestEnabled,
         review_link: body.reviewLink === undefined ? undefined : body.reviewLink || null,
+        // ZC item 7: left out = unchanged; null = no limit.
+        waitlist_max_parties: body.waitlistMaxParties,
+        // ZC item 1: left out = unchanged.
+        late_cancel_online: body.lateCancelOnline,
+        // ZC item 3: left out = unchanged; null = the same as the cancellation window.
+        change_hours: body.changeHours,
       };
       if (current) {
         await trx
@@ -187,6 +195,9 @@ export class SettingsService extends ScopedRepository {
         ask_phone: body.widgetAskPhone,
         ask_occasion: body.widgetAskOccasion,
         ask_note: body.widgetAskNote,
+        // ZC item 11: left out = unchanged (Kysely skips undefined; an insert takes the column default).
+        require_occasion: body.widgetRequireOccasion,
+        require_note: body.widgetRequireNote,
         ask_marketing: body.widgetAskMarketing,
         fuller_times_hint: body.widgetFullerTimesHint,
         show_offers: body.widgetShowOffers,
@@ -287,10 +298,13 @@ export async function loadLocationSettings(
     waitlistEnabled: effective.waitlistEnabled,
     waitlistQuotedMinutes: effective.waitlistQuotedMinutes,
     waitlistAnswerMinutes: effective.waitlistAnswerMinutes,
+    waitlistMaxParties: effective.waitlistMaxParties,
     walkinsEnabled: effective.walkinsEnabled,
     widgetAskPhone: widget.askPhone,
     widgetAskOccasion: widget.askOccasion,
     widgetAskNote: widget.askNote,
+    widgetRequireOccasion: widget.requireOccasion,
+    widgetRequireNote: widget.requireNote,
     widgetAskMarketing: widget.askMarketing,
     widgetFullerTimesHint: widget.fullerTimesHint,
     widgetShowOffers: widget.showOffers,
@@ -299,12 +313,17 @@ export async function loadLocationSettings(
     smsEnabled: effective.smsEnabled,
     reminderEnabled: effective.reminderEnabled,
     reminderMinDays: effective.reminderMinDays,
+    reminderHours: effective.reminderHours,
     cancellationEmailEnabled: effective.cancellationEmailEnabled,
     waitlistOfferEmailEnabled: effective.waitlistOfferEmailEnabled,
     // FEAT-019 item 7 (DR-148).
     changeEmailEnabled: local?.change_email_enabled ?? true,
     reviewRequestEnabled: local?.review_request_enabled ?? false,
     reviewLink: local?.review_link ?? null,
+    // ZC item 1.
+    lateCancelOnline: effective.lateCancelOnline,
+    // ZC item 3.
+    changeHours: effective.changeHours,
     version: local?.version ?? 0,
   };
 }

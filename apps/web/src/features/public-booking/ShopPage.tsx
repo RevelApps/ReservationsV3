@@ -1,5 +1,5 @@
 import {
-  type CaptchaProvider,
+  type CaptchaSettings,
   type CreateGiftCardOrderRequest,
   giftCardTerms,
   type Locale,
@@ -8,11 +8,12 @@ import {
   SUPPORTED_LOCALES,
 } from '@guestit/contracts';
 import { useQuery } from '@tanstack/react-query';
-import { type FormEvent, useEffect, useMemo, useState } from 'react';
+import { type FormEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useParams } from 'react-router';
 import { ApiError, NetworkError } from '../../lib/api/client';
-import { useSubmitKey } from '../../lib/api/submit-key';
+import { keepsSubmitKey, useSubmitKey } from '../../lib/api/submit-key';
+import { challengeWaits, refusedAnswers } from '../../lib/captcha/Turnstile';
 import { formatMoney } from '../../lib/i18n';
 import { guestLanguage } from '../../public/language';
 import { TextField } from '../../ui/Field';
@@ -70,7 +71,7 @@ export function ShopPage() {
 function ShopPageBody({ slug }: { slug: string }) {
   const { t, i18n } = useTranslation();
   const shop = useQuery({ queryKey: ['pub', 'shop', slug], queryFn: () => publicApi.shop(slug), retry: false });
-  // The booking page's design and captcha provider; the shop works without it.
+  // The booking page's design and captcha settings; the shop works without it.
   const location = useQuery({
     queryKey: ['pub', 'location', slug],
     queryFn: () => publicApi.location(slug),
@@ -128,7 +129,7 @@ function ShopPageBody({ slug }: { slug: string }) {
       <ShopForm
         slug={slug}
         shop={data}
-        captcha={location.data?.captcha.provider ?? 'unconfigured'}
+        captcha={location.data?.captcha ?? { provider: 'unconfigured' }}
         phone={location.data?.phone ?? null}
       />
     </PublicShell>
@@ -143,7 +144,7 @@ function ShopForm({
 }: {
   slug: string;
   shop: PublicShop;
-  captcha: CaptchaProvider;
+  captcha: CaptchaSettings;
   phone: string | null;
 }) {
   const { t, i18n } = useTranslation();
@@ -162,6 +163,11 @@ function ShopForm({
   const [busy, setBusy] = useState(false);
   const [attempted, setAttempted] = useState(false);
   const [challenge, setChallenge] = useState<((token: string) => void) | null>(null);
+  // Every challenge mounts a fresh captcha widget: a Turnstile token verifies once (DR-77 a).
+  const [challengeRound, setChallengeRound] = useState(0);
+  // DR-77: answers the server refused in a row; after one automatic retry the guest starts the widget.
+  const refused = useRef(0);
+  const [waits, setWaits] = useState(false);
   const product = shop.products.find((p) => p.id === productId) ?? null;
   const free = product?.customMinCents != null && product.customMaxCents != null;
   const otherCents = choice === 'other' ? cents(other) : null;
@@ -228,20 +234,25 @@ function ShopForm({
         // Busy until the browser has left for the provider's page.
         checkout.go(answer.redirectUrl);
       } catch (error) {
-        if (!(error instanceof NetworkError)) key.renew();
+        // DR-77 (review round 3): the challenge's answer repeats this order with the same key.
+        if (!keepsSubmitKey(error)) key.renew();
         setBusy(false);
-        handle(error);
+        handle(error, captchaToken);
       }
     });
 
-  const handle = (error: unknown) => {
+  const handle = (error: unknown, captchaToken?: string) => {
     if (error instanceof NetworkError) return setFormError(t('pub.shop.errors.NETWORK'));
     if (!(error instanceof ApiError)) return setFormError(t('pub.shop.errors.failed'));
-    if (error.code === 'CAPTCHA_REQUIRED')
+    if (error.code === 'CAPTCHA_REQUIRED') {
+      refused.current = refusedAnswers(refused.current, captchaToken !== undefined);
+      setWaits(challengeWaits(refused.current));
+      setChallengeRound((round) => round + 1);
       return setChallenge(() => (token: string) => {
         setChallenge(null);
         pay(token);
       });
+    }
     if (EXPLAINED.has(error.code)) return setFormError(t(`pub.shop.errors.${error.code}`));
     if (error.status === 422) return setFormError(t('pub.shop.errors.fixFields'));
     setFormError(t('pub.shop.errors.failed'));
@@ -276,187 +287,195 @@ function ShopForm({
       ) : null}
       <p className="pub-hint">{t('pub.shop.sub')}</p>
 
-      <h2 className="pub-h" id="pub-shop-products">
-        {t('pub.shop.products')}
-      </h2>
-      <div className="pub-pkgs" role="radiogroup" aria-labelledby="pub-shop-products" aria-required="true">
-        {shop.products.map((p) => (
-          <button
-            key={p.id}
-            type="button"
-            role="radio"
-            className="pub-pkg"
-            aria-checked={productId === p.id}
-            data-product={p.id}
-            onClick={() => pick(p)}
-          >
-            <span className="pub-dot" aria-hidden="true" />
-            <span className="pub-pkg-body">
-              <span className="pub-pkg-name">{p.name}</span>
-              <span className="pub-pkg-desc">
-                {t(p.kind === 'package' ? 'pub.shop.package' : 'pub.shop.giftCard')}
-                {' · '}
-                {t('pub.shop.validity', { count: p.validityMonths })}
-              </span>
-              {p.description ? <span className="pub-pkg-desc">{p.description}</span> : null}
-              {p.kind === 'package' ? (
-                <>
-                  <span className="pub-pkg-price">
-                    {t('pub.shop.packageLine', { count: p.guests ?? 0, price: money(p.priceCents ?? 0) })}
-                  </span>
-                  {p.includes ? <span className="pub-pkg-desc">{p.includes}</span> : null}
-                </>
-              ) : p.amountsCents.length || p.customMinCents != null ? (
-                <span className="pub-pkg-price">
-                  {t('pub.shop.from', { amount: money(Math.min(...p.amountsCents, p.customMinCents ?? Infinity)) })}
+      {/* Locked while a challenge is open (DR-77): its answer repeats exactly the order the guest sent. */}
+      <fieldset className="pub-shop-fields" disabled={challenge !== null}>
+        <h2 className="pub-h" id="pub-shop-products">
+          {t('pub.shop.products')}
+        </h2>
+        <div className="pub-pkgs" role="radiogroup" aria-labelledby="pub-shop-products" aria-required="true">
+          {shop.products.map((p) => (
+            <button
+              key={p.id}
+              type="button"
+              role="radio"
+              className="pub-pkg"
+              aria-checked={productId === p.id}
+              data-product={p.id}
+              onClick={() => pick(p)}
+            >
+              <span className="pub-dot" aria-hidden="true" />
+              <span className="pub-pkg-body">
+                <span className="pub-pkg-name">{p.name}</span>
+                <span className="pub-pkg-desc">
+                  {t(p.kind === 'package' ? 'pub.shop.package' : 'pub.shop.giftCard')}
+                  {' · '}
+                  {t('pub.shop.validity', { count: p.validityMonths })}
                 </span>
-              ) : null}
-              {p.shared ? <span className="pub-pkg-desc">{t('pub.shop.shared')}</span> : null}
-            </span>
-          </button>
-        ))}
-      </div>
-      {errors.product ? (
-        <p className="pub-hint pub-shop-error" role="alert">
-          {errors.product}
-        </p>
-      ) : null}
-
-      {product?.kind === 'gift_card' ? (
-        <>
-          <h2 className="pub-h" id="pub-shop-amount">
-            {t('pub.shop.amount')}
-          </h2>
-          <div className="pub-times pub-amounts" role="group" aria-labelledby="pub-shop-amount">
-            {product.amountsCents.map((value) => (
-              <button
-                key={value}
-                type="button"
-                className="pub-time"
-                aria-pressed={choice === value}
-                onClick={() => {
-                  setChoice(value);
-                  recheck({ values, terms, choice: value, other });
-                }}
-              >
-                {money(value)}
-              </button>
-            ))}
-            {free ? (
-              <button
-                type="button"
-                className="pub-time pub-amount-other"
-                aria-pressed={choice === 'other'}
-                onClick={() => {
-                  setChoice('other');
-                  recheck({ values, terms, choice: 'other', other });
-                }}
-              >
-                {t('pub.shop.other')}
-              </button>
-            ) : null}
-          </div>
-          {choice === 'other' && free ? (
-            <TextField
-              label={t('pub.shop.otherLabel')}
-              inputMode="decimal"
-              autoComplete="off"
-              value={other}
-              onChange={(event) => {
-                setOther(event.target.value);
-                recheck({ values, terms, choice, other: event.target.value });
-              }}
-              hint={t('pub.shop.otherHint', {
-                min: money(product.customMinCents!),
-                max: money(product.customMaxCents!),
-              })}
-              errors={errors.amount ? [errors.amount] : []}
-            />
-          ) : errors.amount ? (
-            <p className="pub-hint pub-shop-error" role="alert">
-              {errors.amount}
-            </p>
-          ) : null}
-        </>
-      ) : null}
-
-      <h2 className="pub-h">{t('pub.shop.details')}</h2>
-      <TextField
-        label={t('pub.shop.buyerName')}
-        autoComplete="name"
-        required
-        maxLength={120}
-        value={values.name}
-        onChange={set('name')}
-        errors={errors.name ? [errors.name] : []}
-      />
-      <TextField
-        label={t('pub.shop.buyerEmail')}
-        type="email"
-        autoComplete="email"
-        required
-        maxLength={254}
-        value={values.email}
-        onChange={set('email')}
-        hint={t('pub.shop.buyerEmailHint')}
-        errors={errors.email ? [errors.email] : []}
-      />
-      <TextField label={t('pub.shop.recipient')} maxLength={120} value={values.recipient} onChange={set('recipient')} />
-      {product?.messageEnabled ? (
-        <div className="field">
-          <label htmlFor="pub-shop-message">{t('pub.shop.message')}</label>
-          <textarea
-            id="pub-shop-message"
-            className="pub-textarea"
-            rows={3}
-            maxLength={500}
-            value={values.message}
-            aria-describedby="pub-shop-message-hint"
-            onChange={set('message')}
-          />
-          <p id="pub-shop-message-hint" className="field-hint">
-            {t('pub.shop.messageHint')}
+                {p.description ? <span className="pub-pkg-desc">{p.description}</span> : null}
+                {p.kind === 'package' ? (
+                  <>
+                    <span className="pub-pkg-price">
+                      {t('pub.shop.packageLine', { count: p.guests ?? 0, price: money(p.priceCents ?? 0) })}
+                    </span>
+                    {p.includes ? <span className="pub-pkg-desc">{p.includes}</span> : null}
+                  </>
+                ) : p.amountsCents.length || p.customMinCents != null ? (
+                  <span className="pub-pkg-price">
+                    {t('pub.shop.from', { amount: money(Math.min(...p.amountsCents, p.customMinCents ?? Infinity)) })}
+                  </span>
+                ) : null}
+                {p.shared ? <span className="pub-pkg-desc">{t('pub.shop.shared')}</span> : null}
+              </span>
+            </button>
+          ))}
+        </div>
+        {errors.product ? (
+          <p className="pub-hint pub-shop-error" role="alert">
+            {errors.product}
           </p>
-        </div>
-      ) : null}
-      <div className="field">
-        <label htmlFor="pub-shop-language">{t('pub.shop.language')}</label>
-        <span className="pub-sel">
-          <select id="pub-shop-language" value={language} onChange={(e) => setLanguage(e.target.value as Locale)}>
-            {SUPPORTED_LOCALES.map((l) => (
-              <option key={l} value={l}>
-                {t(`language.${l}`)}
-              </option>
-            ))}
-          </select>
-        </span>
-      </div>
+        ) : null}
 
-      {amount != null && product ? (
-        <div className="pub-sam pub-shop-total">
-          <span>{t('pub.shop.total')}</span>
-          <b>{money(amount)}</b>
-        </div>
-      ) : null}
-      <GiftCardTerms lines={termLines} extra={shop.termsExtra} className="pub-terms" />
-      <label className="pub-check">
-        <input
-          type="checkbox"
-          checked={terms}
-          aria-invalid={errors.terms ? true : undefined}
-          onChange={(event) => {
-            setTerms(event.target.checked);
-            recheck({ values, terms: event.target.checked, choice, other });
-          }}
+        {product?.kind === 'gift_card' ? (
+          <>
+            <h2 className="pub-h" id="pub-shop-amount">
+              {t('pub.shop.amount')}
+            </h2>
+            <div className="pub-times pub-amounts" role="group" aria-labelledby="pub-shop-amount">
+              {product.amountsCents.map((value) => (
+                <button
+                  key={value}
+                  type="button"
+                  className="pub-time"
+                  aria-pressed={choice === value}
+                  onClick={() => {
+                    setChoice(value);
+                    recheck({ values, terms, choice: value, other });
+                  }}
+                >
+                  {money(value)}
+                </button>
+              ))}
+              {free ? (
+                <button
+                  type="button"
+                  className="pub-time pub-amount-other"
+                  aria-pressed={choice === 'other'}
+                  onClick={() => {
+                    setChoice('other');
+                    recheck({ values, terms, choice: 'other', other });
+                  }}
+                >
+                  {t('pub.shop.other')}
+                </button>
+              ) : null}
+            </div>
+            {choice === 'other' && free ? (
+              <TextField
+                label={t('pub.shop.otherLabel')}
+                inputMode="decimal"
+                autoComplete="off"
+                value={other}
+                onChange={(event) => {
+                  setOther(event.target.value);
+                  recheck({ values, terms, choice, other: event.target.value });
+                }}
+                hint={t('pub.shop.otherHint', {
+                  min: money(product.customMinCents!),
+                  max: money(product.customMaxCents!),
+                })}
+                errors={errors.amount ? [errors.amount] : []}
+              />
+            ) : errors.amount ? (
+              <p className="pub-hint pub-shop-error" role="alert">
+                {errors.amount}
+              </p>
+            ) : null}
+          </>
+        ) : null}
+
+        <h2 className="pub-h">{t('pub.shop.details')}</h2>
+        <TextField
+          label={t('pub.shop.buyerName')}
+          autoComplete="name"
+          required
+          maxLength={120}
+          value={values.name}
+          onChange={set('name')}
+          errors={errors.name ? [errors.name] : []}
         />
-        <span>{t('pub.shop.terms')}</span>
-      </label>
-      {errors.terms ? (
-        <p className="pub-hint pub-shop-error" role="alert">
-          {errors.terms}
-        </p>
-      ) : null}
-      <p className="pub-hint">{t('pub.shop.mailNote')}</p>
+        <TextField
+          label={t('pub.shop.buyerEmail')}
+          type="email"
+          autoComplete="email"
+          required
+          maxLength={254}
+          value={values.email}
+          onChange={set('email')}
+          hint={t('pub.shop.buyerEmailHint')}
+          errors={errors.email ? [errors.email] : []}
+        />
+        <TextField
+          label={t('pub.shop.recipient')}
+          maxLength={120}
+          value={values.recipient}
+          onChange={set('recipient')}
+        />
+        {product?.messageEnabled ? (
+          <div className="field">
+            <label htmlFor="pub-shop-message">{t('pub.shop.message')}</label>
+            <textarea
+              id="pub-shop-message"
+              className="pub-textarea"
+              rows={3}
+              maxLength={500}
+              value={values.message}
+              aria-describedby="pub-shop-message-hint"
+              onChange={set('message')}
+            />
+            <p id="pub-shop-message-hint" className="field-hint">
+              {t('pub.shop.messageHint')}
+            </p>
+          </div>
+        ) : null}
+        <div className="field">
+          <label htmlFor="pub-shop-language">{t('pub.shop.language')}</label>
+          <span className="pub-sel">
+            <select id="pub-shop-language" value={language} onChange={(e) => setLanguage(e.target.value as Locale)}>
+              {SUPPORTED_LOCALES.map((l) => (
+                <option key={l} value={l}>
+                  {t(`language.${l}`)}
+                </option>
+              ))}
+            </select>
+          </span>
+        </div>
+
+        {amount != null && product ? (
+          <div className="pub-sam pub-shop-total">
+            <span>{t('pub.shop.total')}</span>
+            <b>{money(amount)}</b>
+          </div>
+        ) : null}
+        <GiftCardTerms lines={termLines} extra={shop.termsExtra} className="pub-terms" />
+        <label className="pub-check">
+          <input
+            type="checkbox"
+            checked={terms}
+            aria-invalid={errors.terms ? true : undefined}
+            onChange={(event) => {
+              setTerms(event.target.checked);
+              recheck({ values, terms: event.target.checked, choice, other });
+            }}
+          />
+          <span>{t('pub.shop.terms')}</span>
+        </label>
+        {errors.terms ? (
+          <p className="pub-hint pub-shop-error" role="alert">
+            {errors.terms}
+          </p>
+        ) : null}
+        <p className="pub-hint">{t('pub.shop.mailNote')}</p>
+      </fieldset>
 
       {formError ? (
         <p className="pub-note pub-warn" role="alert">
@@ -464,7 +483,14 @@ function ShopForm({
         </p>
       ) : null}
       {challenge ? (
-        <CaptchaChallenge provider={captcha} phone={phone} onSolved={challenge} onBack={() => setChallenge(null)} />
+        <CaptchaChallenge
+          key={challengeRound}
+          captcha={captcha}
+          phone={phone}
+          onSolved={challenge}
+          onBack={() => setChallenge(null)}
+          waits={waits}
+        />
       ) : (
         <button type="submit" className="pub-cta" disabled={busy} aria-disabled={busy}>
           {busy ? t('pub.shop.busy') : t('pub.shop.pay')}

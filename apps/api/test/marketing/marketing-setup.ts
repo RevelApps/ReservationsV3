@@ -88,16 +88,16 @@ export async function seedGuest(
   let consentEventId: string | null = null;
   if (options.consent !== undefined && options.consent !== null) {
     const consent = await owner.query<{ id: string }>(
-      `INSERT INTO consent_event (organisation_id, guest_id, kind, granted, source, occurred_at)
-       VALUES ($1, $2, 'marketing', $3, 'booking', now() - interval '1 day') RETURNING id`,
+      `INSERT INTO consent_event (organisation_id, guest_id, kind, granted, source, occurred_at, email_key, phone_key)
+       VALUES ($1, $2, 'marketing', $3, 'booking', now() - interval '1 day', (SELECT consent_email_key(email_key) FROM guest WHERE id = $2), (SELECT consent_phone_key(phone) FROM guest WHERE id = $2)) RETURNING id`,
       [organisationId, id, options.consent],
     );
     consentEventId = consent.rows[0]!.id;
   }
   if (options.smsConsent !== undefined && options.smsConsent !== null) {
     await owner.query(
-      `INSERT INTO consent_event (organisation_id, guest_id, kind, granted, source, occurred_at)
-       VALUES ($1, $2, 'sms', $3, 'booking', now() - interval '1 day')`,
+      `INSERT INTO consent_event (organisation_id, guest_id, kind, granted, source, occurred_at, email_key, phone_key)
+       VALUES ($1, $2, 'sms', $3, 'booking', now() - interval '1 day', (SELECT consent_email_key(email_key) FROM guest WHERE id = $2), (SELECT consent_phone_key(phone) FROM guest WHERE id = $2))`,
       [organisationId, id, options.smsConsent],
     );
   }

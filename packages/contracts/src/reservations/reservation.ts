@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { Locale } from '../common/locale.ts';
+import { Salutation } from '../common/salutation.ts';
 import { InvoiceDetails, InvoiceDetailsInput } from './invoice-details.ts';
 import { ReservationTypeFilter } from './reservation-types.ts';
 import { ExperienceDecision, ReservationExperience } from '../experiences/experiences.ts';
@@ -57,9 +58,8 @@ export const CreateSeatChoice = z.discriminatedUnion('type', [
 ]);
 export type CreateSeatChoice = z.infer<typeof CreateSeatChoice>;
 
-/** FEAT-023 (DR-160 b): Mr, Mrs, Fam., Company — display only. */
-export const Salutation = z.enum(['mr', 'mrs', 'family', 'company']);
-export type Salutation = z.infer<typeof Salutation>;
+/** FEAT-023 (DR-160 b): Mr, Mrs, Fam., Company — display only (kept in `common/` since DR-189). */
+export { Salutation };
 
 /** The contact as the booker gives it; matched to a guest profile on email or phone, never on the name. */
 export const GuestContact = z.strictObject({
@@ -91,11 +91,16 @@ export const OverridableCode = z.enum([
   'type-day',
   'type-time',
   'type-zone',
+  'service-zone',
+  // DR-191 (T): a blocked table, staff only.
+  'blocked',
+  // DR-191 (K): an arrival date outside the type's period.
+  'type-period',
 ]);
 export type OverridableCode = z.infer<typeof OverridableCode>;
 
 export const OverrideRequest = z.strictObject({
-  codes: z.array(OverridableCode).min(1).max(6),
+  codes: z.array(OverridableCode).min(1).max(9),
   reason: z.string().trim().min(3).max(500),
 });
 
@@ -152,6 +157,13 @@ export const CreateReservationRequest = z.strictObject({
   override: OverrideRequest.optional(),
   /** Block B31 (FEAT-006): optional invoice details; a set without any value stores nothing. */
   invoiceDetails: InvoiceDetailsInput.nullable().optional(),
+  /**
+   * DR-191 (NM): `false` = a booking re-entered from another system (the guest
+   * already has its confirmation there): no confirmation, request_received or
+   * reminder is planned at creation; later changes and cancellations follow the
+   * normal rules. Default true. Staff only; the public request refuses it.
+   */
+  notifyGuest: z.boolean().optional(),
 });
 export type CreateReservationRequest = z.infer<typeof CreateReservationRequest>;
 
@@ -221,7 +233,11 @@ export const SwapTablesRequest = z.strictObject({
 });
 export type SwapTablesRequest = z.infer<typeof SwapTablesRequest>;
 
-export const CancelReservationRequest = z.strictObject({ version: z.int().min(1).optional() });
+/** ZC item 1: `late` marks a staff cancellation as a late cancellation (reservation.cancel; audited). */
+export const CancelReservationRequest = z.strictObject({
+  version: z.int().min(1).optional(),
+  late: z.boolean().optional(),
+});
 export type CancelReservationRequest = z.infer<typeof CancelReservationRequest>;
 
 /**
@@ -242,11 +258,24 @@ export const ResendConfirmationRequest = z.strictObject({});
 export type ResendConfirmationRequest = z.infer<typeof ResendConfirmationRequest>;
 
 /**
+ * ZC item 2: POST /reservations/{id}/option — a live, expected reservation (a
+ * group, typically) held "under option" until a moment before its arrival;
+ * `until: null` lifts the option. The table and capacity stay held as for any
+ * live reservation; an option that runs out is only shown as expired, never
+ * cancelled by itself (reservation.modify; version required).
+ */
+export const SetReservationOptionRequest = z.strictObject({ until: Instant.nullable(), version: z.int().min(1) });
+export type SetReservationOptionRequest = z.infer<typeof SetReservationOptionRequest>;
+
+/**
  * FEAT-024 P5: GET /reservations/{id}/reminder — the reminder line of the
  * editor (prototype `herinneringVoor`). `planned`: a reminder is in the
  * message log (queued or sent); `sms`: also as a text. `daysAhead`: business
  * date minus the local date it was booked; `minDays`: the location's
- * threshold; `enabled`: the location sends reminders at all.
+ * threshold; `enabled`: the location sends reminders at all. `dueAt` (ZC
+ * item 4): the stored moment of the planned or sent e-mail reminder, null when
+ * none; the lead is the location's and a planned reminder keeps its moment
+ * when the setting changes, so the screen never assumes 24 hours.
  */
 export const ReservationReminder = z.strictObject({
   planned: z.boolean(),
@@ -254,6 +283,7 @@ export const ReservationReminder = z.strictObject({
   daysAhead: z.int(),
   minDays: z.int().min(0),
   enabled: z.boolean(),
+  dueAt: Instant.nullable(),
 });
 export type ReservationReminder = z.infer<typeof ReservationReminder>;
 
@@ -364,6 +394,19 @@ export const ConfirmRequestRequest = z.strictObject({
 });
 export type ConfirmRequestRequest = z.infer<typeof ConfirmRequestRequest>;
 
+/**
+ * ZC item 6 (Zenchef: propose a new time on a request): staff propose another
+ * arrival on the location's wall clock; the guest gets the `time_proposal`
+ * message and accepts it from the manage link. A new proposal replaces the old.
+ */
+export const ProposeTimeRequest = z.strictObject({
+  date: LocalDateString,
+  time: LocalTimeOfDay,
+  occurrence: Occurrence.optional(),
+  version: z.int().min(1),
+});
+export type ProposeTimeRequest = z.infer<typeof ProposeTimeRequest>;
+
 /** POST /reservations/{id}/visit — arrived, seated, done; back to an earlier state is allowed (RES-006). */
 export const VisitRequest = z.strictObject({ visitStatus: VisitStatus, version: z.int().min(1).optional() });
 export type VisitRequest = z.infer<typeof VisitRequest>;
@@ -461,7 +504,15 @@ export const Reservation = z.object({
   channel: z.enum(['online', 'counter']),
   source: ReservationSource,
   sourceDetail: z.string().nullable(),
+  /** DR-191 (NM): created with `notifyGuest: false` (transferred): no confirmation was sent at creation. */
+  transferred: z.boolean(),
   guestId: z.uuid().nullable(),
+  /**
+   * DR-191 (BG): the linked guest is blocked now (its own profile or one merged
+   * into it). Staff only: never on a public answer. An online booking by a
+   * blocked guest is stored as a request without a table.
+   */
+  guestBlocked: z.boolean(),
   guest: z
     .object({
       name: z.string(),
@@ -509,6 +560,15 @@ export const Reservation = z.object({
   createdAt: Instant,
   updatedAt: Instant,
   cancelledAt: Instant.nullable(),
+  /** ZC item 2: "under option" until this moment, or null. Always sent by the server; optional for older clients. */
+  optionUntil: Instant.nullable().optional(),
+  /**
+   * ZC item 1: the guest cancelled online after the free-cancellation deadline ("late cancellation").
+   * Only true on a cancelled reservation. Always sent by the server; optional for older clients.
+   */
+  cancelledLate: z.boolean().optional(),
+  /** ZC item 6: the time staff proposed for this request, or null. Optional for older clients. */
+  proposal: z.object({ date: LocalDateString, time: LocalTimeOfDay, startAt: Instant }).nullable().optional(),
 });
 export type Reservation = z.infer<typeof Reservation>;
 

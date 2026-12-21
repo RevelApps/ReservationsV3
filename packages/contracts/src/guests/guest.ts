@@ -1,6 +1,9 @@
 import { z } from 'zod';
 import { Locale } from '../common/locale.ts';
+import { Salutation } from '../common/salutation.ts';
 import { InvoiceDetails } from '../reservations/invoice-details.ts';
+import { CountryCode } from '../tenancy/location.ts';
+import { Allergen } from './allergens.ts';
 
 /**
  * Guests (block B08; GUEST-001..004, HQ-005; docs/database/DATA-MODEL.md
@@ -37,9 +40,26 @@ export type ConsentKind = z.infer<typeof ConsentKind>;
  * The kinds in the consent history (the data export): also `marketing_sms`, the withdrawal of marketing SMS
  * only that the SMS opt-out link records (FEAT-026; DR-176, product owner 2026-12-12). Staff record only the two above.
  */
-export const ConsentHistoryKind = z.enum(['marketing', 'sms', 'marketing_sms']);
+export const ConsentHistoryKind = z.enum(['marketing', 'sms', 'marketing_sms', 'review_email', 'review_sms']);
 export type ConsentHistoryKind = z.infer<typeof ConsentHistoryKind>;
 export const ConsentSource = z.enum(['staff', 'booking', 'import', 'guest']);
+/**
+ * The sources in the consent history (the data export): also `unsubscribe`, the opt-out a guest gives through
+ * the link in a campaign e-mail or SMS (FEAT-026; DR-176), and `import_rollback`, the withdrawal the rollback of
+ * an import writes for the consent that import recorded (DR-187), and `contact_changed`, the withdrawal of the
+ * consent of a channel whose email address or phone number staff changed (DR-194 (j)). Staff record only the
+ * sources above.
+ */
+export const ConsentHistorySource = z.enum([
+  'staff',
+  'booking',
+  'import',
+  'guest',
+  'unsubscribe',
+  'import_rollback',
+  'contact_changed',
+]);
+export type ConsentHistorySource = z.infer<typeof ConsentHistorySource>;
 
 /** A reason for a merge, an undo or an export: stored in the audit (decision B21 audit rules). */
 export const AuditReason = z
@@ -57,8 +77,37 @@ export const PhoneInput = z.string().min(3).max(40);
 
 const Tags = z.array(trimmed(40)).max(50);
 
+/** Days in each month of a birthday; February has 29 (a birthday has no year). */
+export const BIRTHDAY_MONTH_DAYS = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31] as const;
+/** Whether day and month form a birthday (29 February allowed). */
+export const isBirthday = (month: number, day: number): boolean =>
+  Number.isInteger(month) &&
+  Number.isInteger(day) &&
+  month >= 1 &&
+  month <= 12 &&
+  day >= 1 &&
+  day <= BIRTHDAY_MONTH_DAYS[month - 1]!;
+
+/** DR-189 (part 2): a birthday as day and month only; the year is never stored, so no age either. */
+export const Birthday = z
+  .object({ month: z.int().min(1).max(12), day: z.int().min(1).max(31) })
+  .refine((value) => isBirthday(value.month, value.day), { message: 'No such day in that month.', path: ['day'] });
+export type Birthday = z.infer<typeof Birthday>;
+
 const GuestFields = {
   name: trimmed(200),
+  /**
+   * DR-189 (FEAT-023 columns): the salutation and the name in parts, beside
+   * the full name. Omitted on a PUT keeps the stored value (older clients);
+   * only an explicit null clears it.
+   */
+  salutation: Salutation.nullable().optional(),
+  firstName: trimmed(100).nullable().optional(),
+  lastName: trimmed(200).nullable().optional(),
+  companyName: trimmed(200).nullable().optional(),
+  /** DR-189 (part 2): as the parts above, omitted keeps and null clears. */
+  country: CountryCode.nullable().optional(),
+  birthday: Birthday.nullable().optional(),
   email: z.email().max(254).nullable().optional(),
   phone: PhoneInput.nullable().optional(),
   language: GuestLanguage.nullable().optional(),
@@ -83,12 +132,47 @@ export const ConsentState = z.object({
 });
 export type ConsentState = z.infer<typeof ConsentState>;
 
+/**
+ * DR-194: consent to review requests, separate from marketing consent:
+ * `review_email` (a review request by e-mail; a withdrawal stops it) and
+ * `review_sms` (stored only). Recorded by an import; read-only on the profile.
+ */
+export const ReviewConsentKind = z.enum(['review_email', 'review_sms']);
+export type ReviewConsentKind = z.infer<typeof ReviewConsentKind>;
+export const ReviewConsentState = z.object({
+  kind: ReviewConsentKind,
+  granted: z.boolean(),
+  /** When the deciding event happened; null when no event exists (not recorded). */
+  since: Instant.nullable(),
+});
+export type ReviewConsentState = z.infer<typeof ReviewConsentState>;
+
+/**
+ * DR-194 (FEAT-029, DR-181): a guest's allergies — health data. Only in the
+ * guest detail (GET /guests/{guestId}, `guest.read`); never in a summary,
+ * list or search. `confirmedAt` null: from an import, not checked with the guest.
+ */
+export const GuestAllergy = z.object({
+  allergens: z.array(Allergen),
+  text: z.string().nullable(),
+  source: z.enum(['import', 'staff']),
+  confirmedAt: Instant.nullable(),
+});
+export type GuestAllergy = z.infer<typeof GuestAllergy>;
+
 export const GuestLocationData = z.object({
   locationId: z.uuid(),
   notes: z.string().nullable(),
   tags: z.array(z.string()),
   visits: z.int(),
   noShows: z.int(),
+  /** DR-194: the source system's own booking count here and its no-show flag, as imported; never ours. */
+  importedBookings: z.int().min(0).nullable().optional(),
+  importedNoShow: z.boolean().nullable().optional(),
+  /** DR-194: the system they came from (e.g. `zenchef`). */
+  importedSource: z.string().nullable().optional(),
+  /** ZC item 1: late cancellations at this location. Staff only; optional for older clients. */
+  lateCancellations: z.int().min(0).optional(),
 });
 export type GuestLocationData = z.infer<typeof GuestLocationData>;
 
@@ -110,6 +194,14 @@ export type GuestSummary = z.infer<typeof GuestSummary>;
 
 export const Guest = GuestSummary.extend({
   organisationId: z.uuid(),
+  /** DR-189: the FEAT-023 name parts; optional so answers of older servers still parse. */
+  salutation: Salutation.nullable().optional(),
+  firstName: z.string().nullable().optional(),
+  lastName: z.string().nullable().optional(),
+  companyName: z.string().nullable().optional(),
+  /** DR-189 (part 2): country and birthday (day and month only); optional for older servers. */
+  country: z.string().nullable().optional(),
+  birthday: z.object({ month: z.int(), day: z.int() }).nullable().optional(),
   language: GuestLanguage.nullable(),
   notes: z.string().nullable(),
   /**
@@ -124,6 +216,12 @@ export const Guest = GuestSummary.extend({
   /** Only the locations the caller reaches. */
   locations: z.array(GuestLocationData),
   lastActivityAt: Instant,
+  /** DR-194: customer since, from an imported guest export; optional for older servers. */
+  customerSince: Instant.nullable().optional(),
+  /** DR-194: review-request consent (read-only); optional for older servers. */
+  reviewConsent: z.array(ReviewConsentState).optional(),
+  /** DR-194: allergies of the guest and of profiles merged into it; detail only. */
+  allergies: z.array(GuestAllergy).optional(),
   version: z.int().min(1),
   createdAt: Instant,
   updatedAt: Instant,
@@ -215,7 +313,7 @@ export type UndoMergeResult = z.infer<typeof UndoMergeResult>;
 export const ConsentEvent = z.object({
   kind: ConsentHistoryKind,
   granted: z.boolean(),
-  source: ConsentSource,
+  source: ConsentHistorySource,
   occurredAt: Instant,
 });
 

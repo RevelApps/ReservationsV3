@@ -10,6 +10,7 @@ import { uiLocale } from '../../lib/session/browser-memory';
 import { LoadingState } from '../../ui/States';
 import { publicApi } from '../public-booking/api';
 import { AgreedExperience } from '../public-booking/ExperienceCard';
+import { LocationInfo } from '../public-booking/LocationInfo';
 import { PublicShell } from '../public-booking/PublicShell';
 import { ManageChange } from './ManageChange';
 
@@ -79,6 +80,7 @@ export function ManagePage() {
         onChanged={(next) => queryClient.setQueryData(['pub', 'manage', token], next)}
         onStale={() => void view.refetch()}
       />
+      <LocationInfo openingHours={view.data.location.openingHours} />
     </PublicShell>
   );
 }
@@ -97,7 +99,18 @@ function ManageDetails({
   const { t, i18n } = useTranslation();
   const locale = (i18n.resolvedLanguage ?? 'nl') as Locale;
   const key = useSubmitKey();
-  const [confirming, setConfirming] = useState(false);
+  // ZC item 1 (Codex): the confirmation belongs to the eligibility the guest saw when asked (late or free).
+  // A refresh that flips lateCancel (the deadline passed while the page was open) closes it, so the
+  // guest is asked again with the right text and an old button can never send acceptLate.
+  const late = data.lateCancel === true;
+  const [askedLate, setAskedLate] = useState<boolean | null>(null);
+  // A stale confirmation is dropped (adjusting state while rendering), so it never comes back by itself.
+  if (askedLate !== null && askedLate !== late) setAskedLate(null);
+  const confirming = askedLate === late;
+  const setConfirming = (on: boolean) => setAskedLate(on ? late : null);
+  const acceptKey = useSubmitKey();
+  const [accepting, setAccepting] = useState(false);
+  const [acceptFailed, setAcceptFailed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<'cancelled' | 'failed' | null>(null);
   const confirmRef = useRef<HTMLButtonElement>(null);
@@ -121,21 +134,72 @@ function ManageDetails({
     key.once(async () => {
       setBusy(true);
       try {
-        const next = await publicApi.manageCancel(token, key.current());
+        // ZC item 1: a late cancellation only when the guest saw the warning; else 409 and they are asked again.
+        const next = await publicApi.manageCancel(token, key.current(), late);
         key.renew();
         setConfirming(false);
         setMessage('cancelled');
+        setAcceptFailed(false);
         onChanged(next);
       } catch (error) {
         if (!(error instanceof NetworkError)) key.renew();
         setConfirming(false);
-        // 409 CANCEL_WINDOW_CLOSED: the deadline passed while the page was open; show the fresh state.
+        // 409 CANCEL_WINDOW_CLOSED or LATE_CANCEL_NOT_CONFIRMED: the deadline passed while the page was
+        // open; show the fresh state (the late warning, to confirm again).
         if (error instanceof ApiError && error.status === 409) onStale();
         else setMessage('failed');
       } finally {
         setBusy(false);
       }
     });
+
+  // ZC item 6: the restaurant proposed another time for this request; accepting moves and confirms it.
+  // The proposal as shown: the server refuses it when staff replaced it meanwhile.
+  const shown = data.proposal;
+  const accept = () =>
+    acceptKey.once(async () => {
+      if (!shown) return;
+      setAccepting(true);
+      setAcceptFailed(false);
+      try {
+        const next = await publicApi.manageAcceptProposal(
+          token,
+          { date: shown.date, time: shown.time },
+          acceptKey.current(),
+        );
+        acceptKey.renew();
+        onChanged(next);
+      } catch (error) {
+        if (!(error instanceof NetworkError)) acceptKey.renew();
+        // 409 NO_PROPOSAL or CAPACITY_CHANGED: the proposal no longer stands; show the fresh state.
+        if (error instanceof ApiError && error.status === 409) onStale();
+        setAcceptFailed(true);
+      } finally {
+        setAccepting(false);
+      }
+    });
+  // The note stays when the fresh state no longer shows the proposal (Codex: e.g. staff locked the table).
+  const acceptNote =
+    acceptFailed && reservation.bookingStatus === 'request' ? (
+      <p className="pub-note pub-warn" role="alert">
+        {t('pub.manage.proposal.failed')} {contact}
+      </p>
+    ) : null;
+  const proposal = data.proposal ? (
+    <div className="pub-confirm" role="group" aria-label={t('pub.manage.proposal.title')}>
+      <p>
+        {t('pub.manage.proposal.body', {
+          when: `${formatBusinessDate(data.proposal.date, locale)} · ${data.proposal.time}`,
+        })}
+      </p>
+      {acceptNote}
+      <button type="button" className="pub-cta" disabled={accepting} onClick={accept}>
+        {accepting ? t('pub.details.busy') : t('pub.manage.proposal.accept')}
+      </button>
+    </div>
+  ) : (
+    acceptNote
+  );
 
   let action;
   if (reservation.bookingStatus === 'cancelled') {
@@ -147,7 +211,14 @@ function ManageDetails({
   } else if (data.canCancel) {
     action = (
       <>
-        <p>{t('pub.manage.cancelUntil', { when: cancelUntil })}</p>
+        {/* ZC item 1: past the deadline the restaurant still allows it; the guest is told it counts as late. */}
+        {late ? (
+          <p className="pub-note pub-warn" role="status">
+            {t('pub.manage.lateCancel', { when: cancelUntil })}
+          </p>
+        ) : (
+          <p>{t('pub.manage.cancelUntil', { when: cancelUntil })}</p>
+        )}
         {message === 'failed' ? (
           <p className="pub-note pub-warn" role="alert">
             {t('pub.manage.failed')}
@@ -229,6 +300,7 @@ function ManageDetails({
           <dd>{t(`pub.manage.status.${reservation.bookingStatus}`)}</dd>
         </div>
       </dl>
+      {proposal}
       <ManageChange token={token} data={data} onChanged={onChanged} onStale={onStale} contact={contact} />
       {action}
     </div>

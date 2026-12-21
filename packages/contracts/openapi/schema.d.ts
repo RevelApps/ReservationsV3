@@ -1402,6 +1402,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/orgs/{orgId}/locations/{locationId}/reservations/{reservationId}/option": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** ZC item 2: hold a live, expected reservation "under option" until a moment after now and before its arrival, or lift the option (until: null) (reservation.modify; version required). The table stays held; an option that runs out is shown as expired, never cancelled by itself. Audited reservation.option_set / reservation.option_cleared. */
+        post: operations["setReservationOption"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/orgs/{orgId}/locations/{locationId}/reservations/{reservationId}/cancel": {
         parameters: {
             query?: never;
@@ -1464,6 +1481,23 @@ export interface paths {
         put?: never;
         /** Confirm a booking request (reservation.modify; table.assign when naming a table; reservation.overbook for an override; RES-014, block B17). The full check runs without the large-party exemption. */
         post: operations["confirmRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/locations/{locationId}/reservations/{reservationId}/proposal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Propose another arrival for a booking request (reservation.modify; version required). The new time is checked like the request itself; nothing is held. The guest gets the time_proposal message; a new proposal replaces the old one. 422 until/proposal_in_past, nonexistent or ambiguous local time. */
+        post: operations["proposeTime"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1598,8 +1632,25 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** The guest cancels free of charge up to and including exactly cancelHours before arrival; later the answer is 409 CANCEL_WINDOW_CLOSED and the guest contacts the restaurant. Cancelling twice is one cancellation. */
+        /** The guest cancels free of charge up to and including exactly cancelHours before arrival; later the answer is 409 CANCEL_WINDOW_CLOSED and the guest contacts the restaurant, unless the location allows late cancellation online: then it is cancelled and marked late, only with acceptLate (otherwise 409 LATE_CANCEL_NOT_CONFIRMED). Cancelling twice is one cancellation. */
         post: operations["cancelManagedReservation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/manage/{token}/proposal/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** The guest accepts the proposed time: the request moves to it and is confirmed in one step, checked by the engine again (nothing was held). The body names the proposal the page showed; another one standing now is refused (NO_PROPOSAL). The guest gets the "request confirmed" message. Accepting twice answers the confirmed reservation. */
+        post: operations["acceptProposedTime"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4080,7 +4131,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** What the sign-up page needs first: the configured captcha provider and the countries a restaurant can register in. */
+        /** What the sign-up page needs first: the configured captcha provider (with the Turnstile site key) and the countries a restaurant can register in. */
         get: operations["getRegistrationSettings"];
         put?: never;
         post?: never;
@@ -5291,6 +5342,13 @@ export interface components {
             email: string | null;
             /** @enum {string} */
             defaultLanguage: "nl" | "en" | "de" | "fr";
+            hidePhoneInGuestMessages: boolean;
+            openingHours: {
+                weekday: number;
+                opens: string;
+                closes: string;
+                closesNextDay: boolean;
+            }[];
             vatNumber: string | null;
             cocNumber: string | null;
             externallyOwned: boolean;
@@ -5321,6 +5379,13 @@ export interface components {
                 email: string | null;
                 /** @enum {string} */
                 defaultLanguage: "nl" | "en" | "de" | "fr";
+                hidePhoneInGuestMessages: boolean;
+                openingHours: {
+                    weekday: number;
+                    opens: string;
+                    closes: string;
+                    closesNextDay: boolean;
+                }[];
                 vatNumber: string | null;
                 cocNumber: string | null;
                 externallyOwned: boolean;
@@ -5347,6 +5412,13 @@ export interface components {
             email?: string | null;
             /** @enum {string} */
             defaultLanguage?: "nl" | "en" | "de" | "fr";
+            hidePhoneInGuestMessages?: boolean;
+            openingHours?: {
+                weekday: number;
+                opens: string;
+                closes: string;
+                closesNextDay: boolean;
+            }[];
         };
         UpdateLocationRequest: {
             name: string;
@@ -5363,6 +5435,13 @@ export interface components {
             email?: string | null;
             /** @enum {string} */
             defaultLanguage?: "nl" | "en" | "de" | "fr";
+            hidePhoneInGuestMessages?: boolean;
+            openingHours?: {
+                weekday: number;
+                opens: string;
+                closes: string;
+                closesNextDay: boolean;
+            }[];
             version: number;
         };
         EmailCodeRequest: {
@@ -5782,6 +5861,15 @@ export interface components {
             tags: string[];
             /** Format: uuid */
             organisationId: string;
+            salutation?: ("mr" | "mrs" | "family" | "company") | null;
+            firstName?: string | null;
+            lastName?: string | null;
+            companyName?: string | null;
+            country?: string | null;
+            birthday?: {
+                month: number;
+                day: number;
+            } | null;
             language: ("nl" | "en" | "de" | "fr") | null;
             notes: string | null;
             invoiceDetails: {
@@ -5809,9 +5897,27 @@ export interface components {
                 tags: string[];
                 visits: number;
                 noShows: number;
+                importedBookings?: number | null;
+                importedNoShow?: boolean | null;
+                importedSource?: string | null;
+                lateCancellations?: number;
             }[];
             /** Format: date-time */
             lastActivityAt: string;
+            customerSince?: string | null;
+            reviewConsent?: {
+                /** @enum {string} */
+                kind: "review_email" | "review_sms";
+                granted: boolean;
+                since: string | null;
+            }[];
+            allergies?: {
+                allergens: ("gluten" | "crustaceans" | "eggs" | "fish" | "peanuts" | "soybeans" | "milk" | "nuts" | "celery" | "mustard" | "sesame" | "sulphites" | "lupin" | "molluscs")[];
+                text: string | null;
+                /** @enum {string} */
+                source: "import" | "staff";
+                confirmedAt: string | null;
+            }[];
             version: number;
             /** Format: date-time */
             createdAt: string;
@@ -5839,6 +5945,15 @@ export interface components {
         };
         CreateGuestRequest: {
             name: string;
+            salutation?: ("mr" | "mrs" | "family" | "company") | null;
+            firstName?: string | null;
+            lastName?: string | null;
+            companyName?: string | null;
+            country?: string | null;
+            birthday?: {
+                month: number;
+                day: number;
+            } | null;
             email?: string | null;
             phone?: string | null;
             language?: ("nl" | "en" | "de" | "fr") | null;
@@ -5848,6 +5963,15 @@ export interface components {
         };
         UpdateGuestRequest: {
             name: string;
+            salutation?: ("mr" | "mrs" | "family" | "company") | null;
+            firstName?: string | null;
+            lastName?: string | null;
+            companyName?: string | null;
+            country?: string | null;
+            birthday?: {
+                month: number;
+                day: number;
+            } | null;
             email?: string | null;
             phone?: string | null;
             language?: ("nl" | "en" | "de" | "fr") | null;
@@ -5908,6 +6032,15 @@ export interface components {
                 tags: string[];
                 /** Format: uuid */
                 organisationId: string;
+                salutation?: ("mr" | "mrs" | "family" | "company") | null;
+                firstName?: string | null;
+                lastName?: string | null;
+                companyName?: string | null;
+                country?: string | null;
+                birthday?: {
+                    month: number;
+                    day: number;
+                } | null;
                 language: ("nl" | "en" | "de" | "fr") | null;
                 notes: string | null;
                 invoiceDetails: {
@@ -5935,9 +6068,27 @@ export interface components {
                     tags: string[];
                     visits: number;
                     noShows: number;
+                    importedBookings?: number | null;
+                    importedNoShow?: boolean | null;
+                    importedSource?: string | null;
+                    lateCancellations?: number;
                 }[];
                 /** Format: date-time */
                 lastActivityAt: string;
+                customerSince?: string | null;
+                reviewConsent?: {
+                    /** @enum {string} */
+                    kind: "review_email" | "review_sms";
+                    granted: boolean;
+                    since: string | null;
+                }[];
+                allergies?: {
+                    allergens: ("gluten" | "crustaceans" | "eggs" | "fish" | "peanuts" | "soybeans" | "milk" | "nuts" | "celery" | "mustard" | "sesame" | "sulphites" | "lupin" | "molluscs")[];
+                    text: string | null;
+                    /** @enum {string} */
+                    source: "import" | "staff";
+                    confirmedAt: string | null;
+                }[];
                 version: number;
                 /** Format: date-time */
                 createdAt: string;
@@ -5960,6 +6111,15 @@ export interface components {
                 tags: string[];
                 /** Format: uuid */
                 organisationId: string;
+                salutation?: ("mr" | "mrs" | "family" | "company") | null;
+                firstName?: string | null;
+                lastName?: string | null;
+                companyName?: string | null;
+                country?: string | null;
+                birthday?: {
+                    month: number;
+                    day: number;
+                } | null;
                 language: ("nl" | "en" | "de" | "fr") | null;
                 notes: string | null;
                 invoiceDetails: {
@@ -5987,9 +6147,27 @@ export interface components {
                     tags: string[];
                     visits: number;
                     noShows: number;
+                    importedBookings?: number | null;
+                    importedNoShow?: boolean | null;
+                    importedSource?: string | null;
+                    lateCancellations?: number;
                 }[];
                 /** Format: date-time */
                 lastActivityAt: string;
+                customerSince?: string | null;
+                reviewConsent?: {
+                    /** @enum {string} */
+                    kind: "review_email" | "review_sms";
+                    granted: boolean;
+                    since: string | null;
+                }[];
+                allergies?: {
+                    allergens: ("gluten" | "crustaceans" | "eggs" | "fish" | "peanuts" | "soybeans" | "milk" | "nuts" | "celery" | "mustard" | "sesame" | "sulphites" | "lupin" | "molluscs")[];
+                    text: string | null;
+                    /** @enum {string} */
+                    source: "import" | "staff";
+                    confirmedAt: string | null;
+                }[];
                 version: number;
                 /** Format: date-time */
                 createdAt: string;
@@ -6007,6 +6185,15 @@ export interface components {
                 tags: string[];
                 /** Format: uuid */
                 organisationId: string;
+                salutation?: ("mr" | "mrs" | "family" | "company") | null;
+                firstName?: string | null;
+                lastName?: string | null;
+                companyName?: string | null;
+                country?: string | null;
+                birthday?: {
+                    month: number;
+                    day: number;
+                } | null;
                 language: ("nl" | "en" | "de" | "fr") | null;
                 notes: string | null;
                 invoiceDetails: {
@@ -6034,9 +6221,27 @@ export interface components {
                     tags: string[];
                     visits: number;
                     noShows: number;
+                    importedBookings?: number | null;
+                    importedNoShow?: boolean | null;
+                    importedSource?: string | null;
+                    lateCancellations?: number;
                 }[];
                 /** Format: date-time */
                 lastActivityAt: string;
+                customerSince?: string | null;
+                reviewConsent?: {
+                    /** @enum {string} */
+                    kind: "review_email" | "review_sms";
+                    granted: boolean;
+                    since: string | null;
+                }[];
+                allergies?: {
+                    allergens: ("gluten" | "crustaceans" | "eggs" | "fish" | "peanuts" | "soybeans" | "milk" | "nuts" | "celery" | "mustard" | "sesame" | "sulphites" | "lupin" | "molluscs")[];
+                    text: string | null;
+                    /** @enum {string} */
+                    source: "import" | "staff";
+                    confirmedAt: string | null;
+                }[];
                 version: number;
                 /** Format: date-time */
                 createdAt: string;
@@ -6058,6 +6263,15 @@ export interface components {
                 tags: string[];
                 /** Format: uuid */
                 organisationId: string;
+                salutation?: ("mr" | "mrs" | "family" | "company") | null;
+                firstName?: string | null;
+                lastName?: string | null;
+                companyName?: string | null;
+                country?: string | null;
+                birthday?: {
+                    month: number;
+                    day: number;
+                } | null;
                 language: ("nl" | "en" | "de" | "fr") | null;
                 notes: string | null;
                 invoiceDetails: {
@@ -6085,9 +6299,27 @@ export interface components {
                     tags: string[];
                     visits: number;
                     noShows: number;
+                    importedBookings?: number | null;
+                    importedNoShow?: boolean | null;
+                    importedSource?: string | null;
+                    lateCancellations?: number;
                 }[];
                 /** Format: date-time */
                 lastActivityAt: string;
+                customerSince?: string | null;
+                reviewConsent?: {
+                    /** @enum {string} */
+                    kind: "review_email" | "review_sms";
+                    granted: boolean;
+                    since: string | null;
+                }[];
+                allergies?: {
+                    allergens: ("gluten" | "crustaceans" | "eggs" | "fish" | "peanuts" | "soybeans" | "milk" | "nuts" | "celery" | "mustard" | "sesame" | "sulphites" | "lupin" | "molluscs")[];
+                    text: string | null;
+                    /** @enum {string} */
+                    source: "import" | "staff";
+                    confirmedAt: string | null;
+                }[];
                 version: number;
                 /** Format: date-time */
                 createdAt: string;
@@ -6105,6 +6337,15 @@ export interface components {
                 tags: string[];
                 /** Format: uuid */
                 organisationId: string;
+                salutation?: ("mr" | "mrs" | "family" | "company") | null;
+                firstName?: string | null;
+                lastName?: string | null;
+                companyName?: string | null;
+                country?: string | null;
+                birthday?: {
+                    month: number;
+                    day: number;
+                } | null;
                 language: ("nl" | "en" | "de" | "fr") | null;
                 notes: string | null;
                 invoiceDetails: {
@@ -6132,9 +6373,27 @@ export interface components {
                     tags: string[];
                     visits: number;
                     noShows: number;
+                    importedBookings?: number | null;
+                    importedNoShow?: boolean | null;
+                    importedSource?: string | null;
+                    lateCancellations?: number;
                 }[];
                 /** Format: date-time */
                 lastActivityAt: string;
+                customerSince?: string | null;
+                reviewConsent?: {
+                    /** @enum {string} */
+                    kind: "review_email" | "review_sms";
+                    granted: boolean;
+                    since: string | null;
+                }[];
+                allergies?: {
+                    allergens: ("gluten" | "crustaceans" | "eggs" | "fish" | "peanuts" | "soybeans" | "milk" | "nuts" | "celery" | "mustard" | "sesame" | "sulphites" | "lupin" | "molluscs")[];
+                    text: string | null;
+                    /** @enum {string} */
+                    source: "import" | "staff";
+                    confirmedAt: string | null;
+                }[];
                 version: number;
                 /** Format: date-time */
                 createdAt: string;
@@ -6143,10 +6402,10 @@ export interface components {
             }[];
             consentHistory: {
                 /** @enum {string} */
-                kind: "marketing" | "sms" | "marketing_sms";
+                kind: "marketing" | "sms" | "marketing_sms" | "review_email" | "review_sms";
                 granted: boolean;
                 /** @enum {string} */
-                source: "staff" | "booking" | "import" | "guest";
+                source: "staff" | "booking" | "import" | "guest" | "unsubscribe" | "import_rollback" | "contact_changed";
                 /** Format: date-time */
                 occurredAt: string;
                 /** Format: uuid */
@@ -6232,6 +6491,7 @@ export interface components {
             };
             sortOrder: number;
             active: boolean;
+            zoneIds: string[];
             archived: boolean;
             version: number;
             /** Format: date-time */
@@ -6239,6 +6499,7 @@ export interface components {
             /** Format: date-time */
             updatedAt: string;
             archivedAt: string | null;
+            onlineClosedTimes?: string[];
         };
         ServiceList: {
             items: {
@@ -6290,6 +6551,7 @@ export interface components {
                 };
                 sortOrder: number;
                 active: boolean;
+                zoneIds: string[];
                 archived: boolean;
                 version: number;
                 /** Format: date-time */
@@ -6297,6 +6559,7 @@ export interface components {
                 /** Format: date-time */
                 updatedAt: string;
                 archivedAt: string | null;
+                onlineClosedTimes?: string[];
             }[];
         };
         CreateServiceRequest: {
@@ -6343,6 +6606,8 @@ export interface components {
             };
             sortOrder?: number;
             active?: boolean;
+            onlineClosedTimes?: string[];
+            zoneIds?: string[];
         };
         UpdateServiceRequest: {
             weekday: number;
@@ -6388,6 +6653,8 @@ export interface components {
             };
             sortOrder?: number;
             active: boolean;
+            onlineClosedTimes?: string[];
+            zoneIds?: string[];
             archived: boolean;
             version: number;
         };
@@ -6683,6 +6950,8 @@ export interface components {
             priority: number;
             overbookPct: number;
             sortOrder: number;
+            /** @enum {string} */
+            bookingMode: "instant" | "request";
             archived: boolean;
             version: number;
             /** Format: date-time */
@@ -6702,6 +6971,8 @@ export interface components {
                 priority: number;
                 overbookPct: number;
                 sortOrder: number;
+                /** @enum {string} */
+                bookingMode: "instant" | "request";
                 archived: boolean;
                 version: number;
                 /** Format: date-time */
@@ -6716,12 +6987,16 @@ export interface components {
             onlineBookable?: boolean;
             priority?: number;
             sortOrder?: number;
+            /** @enum {string} */
+            bookingMode?: "instant" | "request";
         };
         UpdateZoneRequest: {
             name: string;
             onlineBookable?: boolean;
             priority?: number;
             sortOrder?: number;
+            /** @enum {string} */
+            bookingMode?: "instant" | "request";
             archived: boolean;
             version: number;
         };
@@ -7031,6 +7306,8 @@ export interface components {
                 priority: number;
                 overbookPct: number;
                 sortOrder: number;
+                /** @enum {string} */
+                bookingMode: "instant" | "request";
                 archived: boolean;
                 version: number;
                 /** Format: date-time */
@@ -7273,7 +7550,9 @@ export interface components {
             /** @enum {string} */
             source: "widget" | "google" | "thefork" | "phone" | "walkin" | "manual" | "import";
             sourceDetail: string | null;
+            transferred: boolean;
             guestId: string | null;
+            guestBlocked: boolean;
             guest: {
                 name: string;
                 email: string | null;
@@ -7363,6 +7642,15 @@ export interface components {
             /** Format: date-time */
             updatedAt: string;
             cancelledAt: string | null;
+            optionUntil?: string | null;
+            cancelledLate?: boolean;
+            proposal?: {
+                /** Format: date */
+                date: string;
+                time: string;
+                /** Format: date-time */
+                startAt: string;
+            } | null;
         };
         ReservationList: {
             items: {
@@ -7406,7 +7694,9 @@ export interface components {
                 /** @enum {string} */
                 source: "widget" | "google" | "thefork" | "phone" | "walkin" | "manual" | "import";
                 sourceDetail: string | null;
+                transferred: boolean;
                 guestId: string | null;
+                guestBlocked: boolean;
                 guest: {
                     name: string;
                     email: string | null;
@@ -7496,6 +7786,15 @@ export interface components {
                 /** Format: date-time */
                 updatedAt: string;
                 cancelledAt: string | null;
+                optionUntil?: string | null;
+                cancelledLate?: boolean;
+                proposal?: {
+                    /** Format: date */
+                    date: string;
+                    time: string;
+                    /** Format: date-time */
+                    startAt: string;
+                } | null;
             }[];
         };
         ReservationResult: {
@@ -7540,7 +7839,9 @@ export interface components {
                 /** @enum {string} */
                 source: "widget" | "google" | "thefork" | "phone" | "walkin" | "manual" | "import";
                 sourceDetail: string | null;
+                transferred: boolean;
                 guestId: string | null;
+                guestBlocked: boolean;
                 guest: {
                     name: string;
                     email: string | null;
@@ -7630,8 +7931,17 @@ export interface components {
                 /** Format: date-time */
                 updatedAt: string;
                 cancelledAt: string | null;
+                optionUntil?: string | null;
+                cancelledLate?: boolean;
+                proposal?: {
+                    /** Format: date */
+                    date: string;
+                    time: string;
+                    /** Format: date-time */
+                    startAt: string;
+                } | null;
             };
-            overridden: ("outside-service" | "arrival-cap" | "service-cap" | "type-day" | "type-time" | "type-zone")[];
+            overridden: ("outside-service" | "arrival-cap" | "service-cap" | "type-day" | "type-time" | "type-zone" | "service-zone" | "blocked" | "type-period")[];
             /** @enum {string} */
             guestLink?: "given" | "matched" | "created" | "unlinked" | "none";
         };
@@ -7702,7 +8012,7 @@ export interface components {
                 currency: string;
             };
             override?: {
-                codes: ("outside-service" | "arrival-cap" | "service-cap" | "type-day" | "type-time" | "type-zone")[];
+                codes: ("outside-service" | "arrival-cap" | "service-cap" | "type-day" | "type-time" | "type-zone" | "service-zone" | "blocked" | "type-period")[];
                 reason: string;
             };
             invoiceDetails?: {
@@ -7714,6 +8024,7 @@ export interface components {
                 kvkNumber?: string | null;
                 description?: string | null;
             } | null;
+            notifyGuest?: boolean;
         };
         UpdateReservationRequest: {
             requestId?: string;
@@ -7773,7 +8084,7 @@ export interface components {
                     currency: string;
                 };
                 override?: {
-                    codes: ("outside-service" | "arrival-cap" | "service-cap" | "type-day" | "type-time" | "type-zone")[];
+                    codes: ("outside-service" | "arrival-cap" | "service-cap" | "type-day" | "type-time" | "type-zone" | "service-zone" | "blocked" | "type-period")[];
                     reason: string;
                 };
                 invoiceDetails?: {
@@ -7791,17 +8102,23 @@ export interface components {
         };
         CancelReservationRequest: {
             version?: number;
+            late?: boolean;
         };
         DeleteReservationRequest: {
             version?: number;
         };
         ResendConfirmationRequest: Record<string, never>;
+        SetReservationOptionRequest: {
+            until: string | null;
+            version: number;
+        };
         ReservationReminder: {
             planned: boolean;
             sms: boolean;
             daysAhead: number;
             minDays: number;
             enabled: boolean;
+            dueAt: string | null;
         };
         CreateAgreementRequest: {
             /** @constant */
@@ -7929,7 +8246,9 @@ export interface components {
                 /** @enum {string} */
                 source: "widget" | "google" | "thefork" | "phone" | "walkin" | "manual" | "import";
                 sourceDetail: string | null;
+                transferred: boolean;
                 guestId: string | null;
+                guestBlocked: boolean;
                 guest: {
                     name: string;
                     email: string | null;
@@ -8019,6 +8338,15 @@ export interface components {
                 /** Format: date-time */
                 updatedAt: string;
                 cancelledAt: string | null;
+                optionUntil?: string | null;
+                cancelledLate?: boolean;
+                proposal?: {
+                    /** Format: date */
+                    date: string;
+                    time: string;
+                    /** Format: date-time */
+                    startAt: string;
+                } | null;
             };
             other: {
                 /** Format: uuid */
@@ -8061,7 +8389,9 @@ export interface components {
                 /** @enum {string} */
                 source: "widget" | "google" | "thefork" | "phone" | "walkin" | "manual" | "import";
                 sourceDetail: string | null;
+                transferred: boolean;
                 guestId: string | null;
+                guestBlocked: boolean;
                 guest: {
                     name: string;
                     email: string | null;
@@ -8151,6 +8481,15 @@ export interface components {
                 /** Format: date-time */
                 updatedAt: string;
                 cancelledAt: string | null;
+                optionUntil?: string | null;
+                cancelledLate?: boolean;
+                proposal?: {
+                    /** Format: date */
+                    date: string;
+                    time: string;
+                    /** Format: date-time */
+                    startAt: string;
+                } | null;
             };
         };
         NoShowRequest: {
@@ -8178,9 +8517,17 @@ export interface components {
                 id: string;
             };
             override?: {
-                codes: ("outside-service" | "arrival-cap" | "service-cap" | "type-day" | "type-time" | "type-zone")[];
+                codes: ("outside-service" | "arrival-cap" | "service-cap" | "type-day" | "type-time" | "type-zone" | "service-zone" | "blocked" | "type-period")[];
                 reason: string;
             };
+        };
+        ProposeTimeRequest: {
+            /** Format: date */
+            date: string;
+            time: string;
+            /** @enum {string} */
+            occurrence?: "first" | "second";
+            version: number;
         };
         VisitRequest: {
             /** @enum {string} */
@@ -8193,6 +8540,12 @@ export interface components {
             town: string;
             phone: string | null;
             timeZone: string;
+            openingHours: {
+                weekday: number;
+                opens: string;
+                closes: string;
+                closesNextDay: boolean;
+            }[];
             /** Format: date */
             today: string;
             onlineMaxParty: number;
@@ -8213,6 +8566,8 @@ export interface components {
                 askPhone: boolean;
                 askOccasion: boolean;
                 askNote: boolean;
+                requireOccasion?: boolean;
+                requireNote?: boolean;
                 askMarketing: boolean;
                 fullerTimesHint: boolean;
                 showOffers: boolean;
@@ -8257,6 +8612,7 @@ export interface components {
                                 [key: string]: string;
                             };
                             priceCents: number | null;
+                            priceBasis?: ("per_person" | "per_reservation") | null;
                             /** @default null */
                             photo: string | null;
                         };
@@ -8285,6 +8641,9 @@ export interface components {
                         button?: string;
                         floatingButton?: string;
                     };
+                };
+                welcome?: {
+                    [key: string]: string;
                 };
                 /** @enum {string} */
                 placement: "floating" | "own_button" | "embedded";
@@ -8400,6 +8759,8 @@ export interface components {
                     };
                 };
                 weekdays: number[];
+                validFrom?: string | null;
+                validUntil?: string | null;
             }[];
             bookingExperiences: boolean;
             /** @enum {string} */
@@ -8408,7 +8769,8 @@ export interface components {
             publicBooking: "open" | "closed";
             captcha: {
                 /** @enum {string} */
-                provider: "unconfigured" | "test";
+                provider: "unconfigured" | "test" | "turnstile";
+                siteKey?: string;
             };
             notices: {
                 /** Format: date */
@@ -8538,20 +8900,41 @@ export interface components {
                 town: string;
                 phone: string | null;
                 timeZone: string;
+                openingHours: {
+                    weekday: number;
+                    opens: string;
+                    closes: string;
+                    closesNextDay: boolean;
+                }[];
             };
             /** Format: date-time */
             cancelUntil: string;
             canCancel: boolean;
+            lateCancel?: boolean;
             canChange: boolean;
+            /** Format: date-time */
+            changeUntil?: string;
             maxPartySize: number;
+            proposal?: {
+                /** Format: date */
+                date: string;
+                time: string;
+            } | null;
         };
-        ManageCancelRequest: Record<string, never>;
+        ManageCancelRequest: {
+            acceptLate?: boolean;
+        };
         ManageChangeRequest: {
             /** Format: date */
             date: string;
             time: string;
             occurrence?: ("first" | "second") | null;
             partySize: number;
+        };
+        AcceptProposalRequest: {
+            /** Format: date */
+            date: string;
+            time: string;
         };
         WaitlistEntry: {
             /** Format: uuid */
@@ -8704,7 +9087,9 @@ export interface components {
                 /** @enum {string} */
                 source: "widget" | "google" | "thefork" | "phone" | "walkin" | "manual" | "import";
                 sourceDetail: string | null;
+                transferred: boolean;
                 guestId: string | null;
+                guestBlocked: boolean;
                 guest: {
                     name: string;
                     email: string | null;
@@ -8794,6 +9179,15 @@ export interface components {
                 /** Format: date-time */
                 updatedAt: string;
                 cancelledAt: string | null;
+                optionUntil?: string | null;
+                cancelledLate?: boolean;
+                proposal?: {
+                    /** Format: date */
+                    date: string;
+                    time: string;
+                    /** Format: date-time */
+                    startAt: string;
+                } | null;
             } | null;
         };
         CreateWaitlistEntryRequest: {
@@ -8850,7 +9244,7 @@ export interface components {
             answer: "accepted" | "declined" | "expired";
             version?: number;
             override?: {
-                codes: ("outside-service" | "arrival-cap" | "service-cap" | "type-day" | "type-time" | "type-zone")[];
+                codes: ("outside-service" | "arrival-cap" | "service-cap" | "type-day" | "type-time" | "type-zone" | "service-zone" | "blocked" | "type-period")[];
                 reason: string;
             };
         };
@@ -8876,7 +9270,7 @@ export interface components {
                 id: string;
             };
             override?: {
-                codes: ("outside-service" | "arrival-cap" | "service-cap" | "type-day" | "type-time" | "type-zone")[];
+                codes: ("outside-service" | "arrival-cap" | "service-cap" | "type-day" | "type-time" | "type-zone" | "service-zone" | "blocked" | "type-period")[];
                 reason: string;
             };
         };
@@ -8993,7 +9387,7 @@ export interface components {
             language?: "nl" | "en" | "de" | "fr";
             note?: string;
             override?: {
-                codes: ("outside-service" | "arrival-cap" | "service-cap" | "type-day" | "type-time" | "type-zone")[];
+                codes: ("outside-service" | "arrival-cap" | "service-cap" | "type-day" | "type-time" | "type-zone" | "service-zone" | "blocked" | "type-period")[];
                 reason: string;
             };
         };
@@ -9279,7 +9673,9 @@ export interface components {
                 /** @enum {string} */
                 source: "widget" | "google" | "thefork" | "phone" | "walkin" | "manual" | "import";
                 sourceDetail: string | null;
+                transferred: boolean;
                 guestId: string | null;
+                guestBlocked: boolean;
                 guest: {
                     name: string;
                     email: string | null;
@@ -9369,6 +9765,15 @@ export interface components {
                 /** Format: date-time */
                 updatedAt: string;
                 cancelledAt: string | null;
+                optionUntil?: string | null;
+                cancelledLate?: boolean;
+                proposal?: {
+                    /** Format: date */
+                    date: string;
+                    time: string;
+                    /** Format: date-time */
+                    startAt: string;
+                } | null;
             }[];
         };
         OptimizerDecision: {
@@ -9860,12 +10265,18 @@ export interface components {
             widgetBookingExperiences: boolean;
             smsEnabled: boolean;
             reminderEnabled: boolean;
-            reminderMinDays: 1 | 2 | 3 | 7;
+            reminderMinDays: 0 | 1 | 2 | 3 | 7;
+            reminderHours?: number;
             cancellationEmailEnabled: boolean;
             waitlistOfferEmailEnabled: boolean;
             changeEmailEnabled: boolean;
             reviewRequestEnabled: boolean;
             reviewLink: string | null;
+            waitlistMaxParties?: number | null;
+            lateCancelOnline?: boolean;
+            widgetRequireOccasion?: boolean;
+            widgetRequireNote?: boolean;
+            changeHours?: number | null;
             version: number;
         };
         UpdateLocationSettingsRequest: {
@@ -9903,12 +10314,18 @@ export interface components {
             widgetBookingExperiences: boolean;
             smsEnabled: boolean;
             reminderEnabled: boolean;
-            reminderMinDays: 1 | 2 | 3 | 7;
+            reminderMinDays: 0 | 1 | 2 | 3 | 7;
+            reminderHours?: number;
             cancellationEmailEnabled: boolean;
             waitlistOfferEmailEnabled: boolean;
             changeEmailEnabled?: boolean;
             reviewRequestEnabled?: boolean;
             reviewLink?: string | null;
+            waitlistMaxParties?: number | null;
+            lateCancelOnline?: boolean;
+            widgetRequireOccasion?: boolean;
+            widgetRequireNote?: boolean;
+            changeHours?: number | null;
             version: number;
         };
         Offer: {
@@ -10119,7 +10536,7 @@ export interface components {
         };
         NotificationTemplate: {
             /** @enum {string} */
-            key: "confirmation" | "request_received" | "request_confirmed" | "reminder" | "cancellation" | "waitlist_offer" | "change" | "review_request";
+            key: "confirmation" | "request_received" | "request_confirmed" | "reminder" | "cancellation" | "waitlist_offer" | "change" | "review_request" | "time_proposal";
             /** @enum {string} */
             locale: "nl" | "en" | "de" | "fr";
             subject: string;
@@ -10136,7 +10553,7 @@ export interface components {
         NotificationTemplateList: {
             items: {
                 /** @enum {string} */
-                key: "confirmation" | "request_received" | "request_confirmed" | "reminder" | "cancellation" | "waitlist_offer" | "change" | "review_request";
+                key: "confirmation" | "request_received" | "request_confirmed" | "reminder" | "cancellation" | "waitlist_offer" | "change" | "review_request" | "time_proposal";
                 /** @enum {string} */
                 locale: "nl" | "en" | "de" | "fr";
                 subject: string;
@@ -10166,7 +10583,7 @@ export interface components {
             /** @enum {string} */
             channel: "email" | "sms";
             /** @enum {string} */
-            template: "confirmation" | "request_received" | "request_confirmed" | "reminder" | "cancellation" | "waitlist_offer" | "change" | "review_request" | "staff_reply";
+            template: "confirmation" | "request_received" | "request_confirmed" | "reminder" | "cancellation" | "waitlist_offer" | "change" | "review_request" | "time_proposal" | "staff_reply";
             /** @enum {string} */
             language: "nl" | "en" | "de" | "fr";
             toMasked: string | null;
@@ -10192,7 +10609,7 @@ export interface components {
                 /** @enum {string} */
                 channel: "email" | "sms";
                 /** @enum {string} */
-                template: "confirmation" | "request_received" | "request_confirmed" | "reminder" | "cancellation" | "waitlist_offer" | "change" | "review_request" | "staff_reply";
+                template: "confirmation" | "request_received" | "request_confirmed" | "reminder" | "cancellation" | "waitlist_offer" | "change" | "review_request" | "time_proposal" | "staff_reply";
                 /** @enum {string} */
                 language: "nl" | "en" | "de" | "fr";
                 toMasked: string | null;
@@ -10298,7 +10715,12 @@ export interface components {
                     from: string | null;
                     until: string | null;
                 }[];
+                validFrom?: string | null;
+                validUntil?: string | null;
             };
+            durationMinutes?: number | null;
+            /** @enum {string} */
+            visibility: "public" | "staff";
             position: number;
             usage: number;
             version: number;
@@ -10322,7 +10744,12 @@ export interface components {
                         from: string | null;
                         until: string | null;
                     }[];
+                    validFrom?: string | null;
+                    validUntil?: string | null;
                 };
+                durationMinutes?: number | null;
+                /** @enum {string} */
+                visibility: "public" | "staff";
                 position: number;
                 usage: number;
                 version: number;
@@ -10344,7 +10771,12 @@ export interface components {
                     from: string | null;
                     until: string | null;
                 }[];
+                validFrom?: string | null;
+                validUntil?: string | null;
             };
+            durationMinutes?: number | null;
+            /** @enum {string} */
+            visibility?: "public" | "staff";
         };
         UpdateReservationTypeRequest: {
             name: string;
@@ -10362,7 +10794,12 @@ export interface components {
                     from: string | null;
                     until: string | null;
                 }[];
+                validFrom?: string | null;
+                validUntil?: string | null;
             };
+            durationMinutes?: number | null;
+            /** @enum {string} */
+            visibility?: "public" | "staff";
             version: number;
         };
         ReorderReservationTypesRequest: {
@@ -11257,6 +11694,7 @@ export interface components {
                             [key: string]: string;
                         };
                         priceCents: number | null;
+                        priceBasis?: ("per_person" | "per_reservation") | null;
                         /** @default null */
                         photo: string | null;
                     };
@@ -11285,6 +11723,9 @@ export interface components {
                     button?: string;
                     floatingButton?: string;
                 };
+            };
+            welcome?: {
+                [key: string]: string;
             };
             /** @enum {string} */
             placement: "floating" | "own_button" | "embedded";
@@ -11396,6 +11837,7 @@ export interface components {
                                 [key: string]: string;
                             };
                             priceCents: number | null;
+                            priceBasis?: ("per_person" | "per_reservation") | null;
                             /** @default null */
                             photo: string | null;
                         };
@@ -11424,6 +11866,9 @@ export interface components {
                         button?: string;
                         floatingButton?: string;
                     };
+                };
+                welcome?: {
+                    [key: string]: string;
                 };
                 /** @enum {string} */
                 placement: "floating" | "own_button" | "embedded";
@@ -11534,6 +11979,7 @@ export interface components {
                                 [key: string]: string;
                             };
                             priceCents: number | null;
+                            priceBasis?: ("per_person" | "per_reservation") | null;
                             /** @default null */
                             photo: string | null;
                         };
@@ -11562,6 +12008,9 @@ export interface components {
                         button?: string;
                         floatingButton?: string;
                     };
+                };
+                welcome?: {
+                    [key: string]: string;
                 };
                 /** @enum {string} */
                 placement: "floating" | "own_button" | "embedded";
@@ -11681,6 +12130,7 @@ export interface components {
                                 [key: string]: string;
                             };
                             priceCents: number | null;
+                            priceBasis?: ("per_person" | "per_reservation") | null;
                             /** @default null */
                             photo: string | null;
                         };
@@ -11709,6 +12159,9 @@ export interface components {
                         button?: string;
                         floatingButton?: string;
                     };
+                };
+                welcome?: {
+                    [key: string]: string;
                 };
                 /** @enum {string} */
                 placement: "floating" | "own_button" | "embedded";
@@ -12130,7 +12583,7 @@ export interface components {
             } | null;
             notes: {
                 /** @enum {string} */
-                code: "sql_statement_skipped" | "sql_syntax_unsupported" | "zip_entry_skipped" | "zip_nested_skipped" | "document_pages_cut" | "extraction_field_unsupported";
+                code: "sql_statement_skipped" | "sql_syntax_unsupported" | "zip_entry_skipped" | "zip_nested_skipped" | "document_pages_cut" | "extraction_field_unsupported" | "bookings_location_ambiguous";
                 count: number;
             }[];
             extraction: {
@@ -12156,6 +12609,7 @@ export interface components {
                     samples: string[];
                     nullRatio: number;
                     uniqueRatio: number;
+                    otherLocation?: boolean;
                 }[];
             } | null;
             mapping: {
@@ -12164,7 +12618,7 @@ export interface components {
                 origin: "ai" | "manual" | "template";
                 entries: {
                     sourceColumn: string;
-                    targetField: ("guest.externalId" | "guest.name" | "guest.firstName" | "guest.lastName" | "guest.email" | "guest.phone" | "guest.language" | "guest.tags" | "guest.notes" | "guest.marketingConsent" | "guest.dietary" | "guest.blocked" | "reservation.externalId" | "reservation.guestRef" | "reservation.date" | "reservation.time" | "reservation.partySize" | "reservation.status" | "reservation.source" | "reservation.areaOrTable" | "reservation.durationMin" | "reservation.note" | "reservation.tags" | "reservation.cancelledAt" | "reservation.noShow" | "reservation.createdAt") | null;
+                    targetField: ("guest.externalId" | "guest.name" | "guest.firstName" | "guest.lastName" | "guest.email" | "guest.phone" | "guest.language" | "guest.tags" | "guest.notes" | "guest.marketingConsent" | "guest.marketingConsentAt" | "guest.smsConsent" | "guest.smsConsentAt" | "guest.dietary" | "guest.blocked" | "guest.salutation" | "guest.companyName" | "guest.status" | "guest.emailAlt" | "guest.phoneAlt" | "guest.lastActivityAt" | "guest.reviewEmailConsent" | "guest.reviewEmailConsentAt" | "guest.reviewSmsConsent" | "guest.reviewSmsConsentAt" | "guest.customerSince" | "guest.importedBookings" | "guest.importedNoShow" | "guest.allergens" | "guest.allergyText" | "guest.country" | "guest.birthday" | "guest.addressLine" | "guest.postalCode" | "guest.town" | "guest.noteField" | "reservation.externalId" | "reservation.guestRef" | "reservation.date" | "reservation.time" | "reservation.partySize" | "reservation.status" | "reservation.source" | "reservation.areaOrTable" | "reservation.durationMin" | "reservation.note" | "reservation.tags" | "reservation.cancelledAt" | "reservation.noShow" | "reservation.createdAt" | "reservation.noteField") | null;
                     confidence: number | null;
                     /** @enum {string} */
                     level: "high" | "medium" | "low";
@@ -12179,7 +12633,7 @@ export interface components {
                     sourceValue: string;
                     targetValue: string;
                 }[];
-                missing: ("guest.externalId" | "guest.name" | "guest.firstName" | "guest.lastName" | "guest.email" | "guest.phone" | "guest.language" | "guest.tags" | "guest.notes" | "guest.marketingConsent" | "guest.dietary" | "guest.blocked" | "reservation.externalId" | "reservation.guestRef" | "reservation.date" | "reservation.time" | "reservation.partySize" | "reservation.status" | "reservation.source" | "reservation.areaOrTable" | "reservation.durationMin" | "reservation.note" | "reservation.tags" | "reservation.cancelledAt" | "reservation.noShow" | "reservation.createdAt")[];
+                missing: ("guest.externalId" | "guest.name" | "guest.firstName" | "guest.lastName" | "guest.email" | "guest.phone" | "guest.language" | "guest.tags" | "guest.notes" | "guest.marketingConsent" | "guest.marketingConsentAt" | "guest.smsConsent" | "guest.smsConsentAt" | "guest.dietary" | "guest.blocked" | "guest.salutation" | "guest.companyName" | "guest.status" | "guest.emailAlt" | "guest.phoneAlt" | "guest.lastActivityAt" | "guest.reviewEmailConsent" | "guest.reviewEmailConsentAt" | "guest.reviewSmsConsent" | "guest.reviewSmsConsentAt" | "guest.customerSince" | "guest.importedBookings" | "guest.importedNoShow" | "guest.allergens" | "guest.allergyText" | "guest.country" | "guest.birthday" | "guest.addressLine" | "guest.postalCode" | "guest.town" | "guest.noteField" | "reservation.externalId" | "reservation.guestRef" | "reservation.date" | "reservation.time" | "reservation.partySize" | "reservation.status" | "reservation.source" | "reservation.areaOrTable" | "reservation.durationMin" | "reservation.note" | "reservation.tags" | "reservation.cancelledAt" | "reservation.noShow" | "reservation.createdAt" | "reservation.noteField")[];
             } | null;
             preview: {
                 run: number;
@@ -12202,6 +12656,19 @@ export interface components {
                     merged: number;
                     contactOnly: number;
                     possibleDuplicates: number;
+                    beyondRetention?: number;
+                    withoutContact?: number;
+                    nameFromCompany?: number;
+                    nameUnknown?: number;
+                };
+                rowOutcomes?: {
+                    newProfile: number;
+                    sameGuest: number;
+                    existing: number;
+                    contactOnly: number;
+                    pending: number;
+                    skipped: number;
+                    noGuest: number;
                 };
                 reservations: {
                     importable: number;
@@ -12215,7 +12682,7 @@ export interface components {
                 mappedAutomatically: number;
                 causes: {
                     /** @enum {string} */
-                    cause: "identity_conflict" | "identity_ambiguous" | "ambiguous_time" | "invalid" | "duplicate" | "occupancy_clash" | "table_not_found" | "service_time_conflict" | "dietary_skipped";
+                    cause: "identity_conflict" | "identity_ambiguous" | "ambiguous_time" | "invalid" | "duplicate" | "occupancy_clash" | "table_not_found" | "service_time_conflict" | "dietary_skipped" | "consent_date_unreadable" | "consent_other_contact" | "consent_not_recorded" | "consent_opted_out";
                     count: number;
                 }[];
                 statusConversions: {
@@ -12226,10 +12693,18 @@ export interface components {
                 }[];
                 unmappedValues: {
                     /** @enum {string} */
-                    field: "reservation.status" | "guest.language";
+                    field: "reservation.status" | "guest.language" | "guest.salutation" | "guest.status";
                     value: string;
                     count: number;
                 }[];
+                notices?: {
+                    /** @enum {string} */
+                    field: "guest.externalId" | "guest.name" | "guest.firstName" | "guest.lastName" | "guest.email" | "guest.phone" | "guest.language" | "guest.tags" | "guest.notes" | "guest.marketingConsent" | "guest.marketingConsentAt" | "guest.smsConsent" | "guest.smsConsentAt" | "guest.dietary" | "guest.blocked" | "guest.salutation" | "guest.companyName" | "guest.status" | "guest.emailAlt" | "guest.phoneAlt" | "guest.lastActivityAt" | "guest.reviewEmailConsent" | "guest.reviewEmailConsentAt" | "guest.reviewSmsConsent" | "guest.reviewSmsConsentAt" | "guest.customerSince" | "guest.importedBookings" | "guest.importedNoShow" | "guest.allergens" | "guest.allergyText" | "guest.country" | "guest.birthday" | "guest.addressLine" | "guest.postalCode" | "guest.town" | "guest.noteField" | "reservation.externalId" | "reservation.guestRef" | "reservation.date" | "reservation.time" | "reservation.partySize" | "reservation.status" | "reservation.source" | "reservation.areaOrTable" | "reservation.durationMin" | "reservation.note" | "reservation.tags" | "reservation.cancelledAt" | "reservation.noShow" | "reservation.createdAt" | "reservation.noteField";
+                    /** @enum {string} */
+                    code: "required_field" | "invalid_value" | "unmapped_value" | "nonexistent_time" | "shared_value" | "ignored_value" | "too_long" | "not_filled" | "computed_value" | "tag_limit";
+                    count: number;
+                }[];
+                newGuestTags?: string[];
                 ready: boolean;
             } | null;
             commit: {
@@ -12251,6 +12726,7 @@ export interface components {
                 startedAt: string;
                 finishedAt: string | null;
                 stopReason: string | null;
+                resumable: boolean;
             } | null;
             reconciliation: {
                 /** Format: date-time */
@@ -12343,7 +12819,7 @@ export interface components {
                 } | null;
                 notes: {
                     /** @enum {string} */
-                    code: "sql_statement_skipped" | "sql_syntax_unsupported" | "zip_entry_skipped" | "zip_nested_skipped" | "document_pages_cut" | "extraction_field_unsupported";
+                    code: "sql_statement_skipped" | "sql_syntax_unsupported" | "zip_entry_skipped" | "zip_nested_skipped" | "document_pages_cut" | "extraction_field_unsupported" | "bookings_location_ambiguous";
                     count: number;
                 }[];
                 extraction: {
@@ -12369,7 +12845,7 @@ export interface components {
             mappedColumns: number;
             entries: {
                 sourceColumn: string;
-                targetField: ("guest.externalId" | "guest.name" | "guest.firstName" | "guest.lastName" | "guest.email" | "guest.phone" | "guest.language" | "guest.tags" | "guest.notes" | "guest.marketingConsent" | "guest.dietary" | "guest.blocked" | "reservation.externalId" | "reservation.guestRef" | "reservation.date" | "reservation.time" | "reservation.partySize" | "reservation.status" | "reservation.source" | "reservation.areaOrTable" | "reservation.durationMin" | "reservation.note" | "reservation.tags" | "reservation.cancelledAt" | "reservation.noShow" | "reservation.createdAt") | null;
+                targetField: ("guest.externalId" | "guest.name" | "guest.firstName" | "guest.lastName" | "guest.email" | "guest.phone" | "guest.language" | "guest.tags" | "guest.notes" | "guest.marketingConsent" | "guest.marketingConsentAt" | "guest.smsConsent" | "guest.smsConsentAt" | "guest.dietary" | "guest.blocked" | "guest.salutation" | "guest.companyName" | "guest.status" | "guest.emailAlt" | "guest.phoneAlt" | "guest.lastActivityAt" | "guest.reviewEmailConsent" | "guest.reviewEmailConsentAt" | "guest.reviewSmsConsent" | "guest.reviewSmsConsentAt" | "guest.customerSince" | "guest.importedBookings" | "guest.importedNoShow" | "guest.allergens" | "guest.allergyText" | "guest.country" | "guest.birthday" | "guest.addressLine" | "guest.postalCode" | "guest.town" | "guest.noteField" | "reservation.externalId" | "reservation.guestRef" | "reservation.date" | "reservation.time" | "reservation.partySize" | "reservation.status" | "reservation.source" | "reservation.areaOrTable" | "reservation.durationMin" | "reservation.note" | "reservation.tags" | "reservation.cancelledAt" | "reservation.noShow" | "reservation.createdAt" | "reservation.noteField") | null;
             }[];
             uses: number;
             /** Format: date-time */
@@ -12389,7 +12865,7 @@ export interface components {
                 mappedColumns: number;
                 entries: {
                     sourceColumn: string;
-                    targetField: ("guest.externalId" | "guest.name" | "guest.firstName" | "guest.lastName" | "guest.email" | "guest.phone" | "guest.language" | "guest.tags" | "guest.notes" | "guest.marketingConsent" | "guest.dietary" | "guest.blocked" | "reservation.externalId" | "reservation.guestRef" | "reservation.date" | "reservation.time" | "reservation.partySize" | "reservation.status" | "reservation.source" | "reservation.areaOrTable" | "reservation.durationMin" | "reservation.note" | "reservation.tags" | "reservation.cancelledAt" | "reservation.noShow" | "reservation.createdAt") | null;
+                    targetField: ("guest.externalId" | "guest.name" | "guest.firstName" | "guest.lastName" | "guest.email" | "guest.phone" | "guest.language" | "guest.tags" | "guest.notes" | "guest.marketingConsent" | "guest.marketingConsentAt" | "guest.smsConsent" | "guest.smsConsentAt" | "guest.dietary" | "guest.blocked" | "guest.salutation" | "guest.companyName" | "guest.status" | "guest.emailAlt" | "guest.phoneAlt" | "guest.lastActivityAt" | "guest.reviewEmailConsent" | "guest.reviewEmailConsentAt" | "guest.reviewSmsConsent" | "guest.reviewSmsConsentAt" | "guest.customerSince" | "guest.importedBookings" | "guest.importedNoShow" | "guest.allergens" | "guest.allergyText" | "guest.country" | "guest.birthday" | "guest.addressLine" | "guest.postalCode" | "guest.town" | "guest.noteField" | "reservation.externalId" | "reservation.guestRef" | "reservation.date" | "reservation.time" | "reservation.partySize" | "reservation.status" | "reservation.source" | "reservation.areaOrTable" | "reservation.durationMin" | "reservation.note" | "reservation.tags" | "reservation.cancelledAt" | "reservation.noShow" | "reservation.createdAt" | "reservation.noteField") | null;
                 }[];
                 uses: number;
                 /** Format: date-time */
@@ -12434,7 +12910,7 @@ export interface components {
             version: number;
             mappings: {
                 sourceColumn: string;
-                targetField: ("guest.externalId" | "guest.name" | "guest.firstName" | "guest.lastName" | "guest.email" | "guest.phone" | "guest.language" | "guest.tags" | "guest.notes" | "guest.marketingConsent" | "guest.dietary" | "guest.blocked" | "reservation.externalId" | "reservation.guestRef" | "reservation.date" | "reservation.time" | "reservation.partySize" | "reservation.status" | "reservation.source" | "reservation.areaOrTable" | "reservation.durationMin" | "reservation.note" | "reservation.tags" | "reservation.cancelledAt" | "reservation.noShow" | "reservation.createdAt") | null;
+                targetField: ("guest.externalId" | "guest.name" | "guest.firstName" | "guest.lastName" | "guest.email" | "guest.phone" | "guest.language" | "guest.tags" | "guest.notes" | "guest.marketingConsent" | "guest.marketingConsentAt" | "guest.smsConsent" | "guest.smsConsentAt" | "guest.dietary" | "guest.blocked" | "guest.salutation" | "guest.companyName" | "guest.status" | "guest.emailAlt" | "guest.phoneAlt" | "guest.lastActivityAt" | "guest.reviewEmailConsent" | "guest.reviewEmailConsentAt" | "guest.reviewSmsConsent" | "guest.reviewSmsConsentAt" | "guest.customerSince" | "guest.importedBookings" | "guest.importedNoShow" | "guest.allergens" | "guest.allergyText" | "guest.country" | "guest.birthday" | "guest.addressLine" | "guest.postalCode" | "guest.town" | "guest.noteField" | "reservation.externalId" | "reservation.guestRef" | "reservation.date" | "reservation.time" | "reservation.partySize" | "reservation.status" | "reservation.source" | "reservation.areaOrTable" | "reservation.durationMin" | "reservation.note" | "reservation.tags" | "reservation.cancelledAt" | "reservation.noShow" | "reservation.createdAt" | "reservation.noteField") | null;
             }[];
             /** @default [] */
             valueMappings: {
@@ -12465,11 +12941,11 @@ export interface components {
                 recordId: string;
                 rowNumber: number;
                 /** @enum {string} */
-                cause: "identity_conflict" | "identity_ambiguous" | "ambiguous_time" | "invalid" | "duplicate" | "occupancy_clash" | "table_not_found" | "service_time_conflict" | "dietary_skipped";
+                cause: "identity_conflict" | "identity_ambiguous" | "ambiguous_time" | "invalid" | "duplicate" | "occupancy_clash" | "table_not_found" | "service_time_conflict" | "dietary_skipped" | "consent_date_unreadable" | "consent_other_contact" | "consent_not_recorded" | "consent_opted_out";
                 issues: {
-                    field: ("guest.externalId" | "guest.name" | "guest.firstName" | "guest.lastName" | "guest.email" | "guest.phone" | "guest.language" | "guest.tags" | "guest.notes" | "guest.marketingConsent" | "guest.dietary" | "guest.blocked" | "reservation.externalId" | "reservation.guestRef" | "reservation.date" | "reservation.time" | "reservation.partySize" | "reservation.status" | "reservation.source" | "reservation.areaOrTable" | "reservation.durationMin" | "reservation.note" | "reservation.tags" | "reservation.cancelledAt" | "reservation.noShow" | "reservation.createdAt") | null;
+                    field: ("guest.externalId" | "guest.name" | "guest.firstName" | "guest.lastName" | "guest.email" | "guest.phone" | "guest.language" | "guest.tags" | "guest.notes" | "guest.marketingConsent" | "guest.marketingConsentAt" | "guest.smsConsent" | "guest.smsConsentAt" | "guest.dietary" | "guest.blocked" | "guest.salutation" | "guest.companyName" | "guest.status" | "guest.emailAlt" | "guest.phoneAlt" | "guest.lastActivityAt" | "guest.reviewEmailConsent" | "guest.reviewEmailConsentAt" | "guest.reviewSmsConsent" | "guest.reviewSmsConsentAt" | "guest.customerSince" | "guest.importedBookings" | "guest.importedNoShow" | "guest.allergens" | "guest.allergyText" | "guest.country" | "guest.birthday" | "guest.addressLine" | "guest.postalCode" | "guest.town" | "guest.noteField" | "reservation.externalId" | "reservation.guestRef" | "reservation.date" | "reservation.time" | "reservation.partySize" | "reservation.status" | "reservation.source" | "reservation.areaOrTable" | "reservation.durationMin" | "reservation.note" | "reservation.tags" | "reservation.cancelledAt" | "reservation.noShow" | "reservation.createdAt" | "reservation.noteField") | null;
                     /** @enum {string} */
-                    code: "required_field" | "invalid_value" | "unmapped_value" | "nonexistent_time";
+                    code: "required_field" | "invalid_value" | "unmapped_value" | "nonexistent_time" | "shared_value" | "ignored_value" | "too_long" | "not_filled" | "computed_value" | "tag_limit";
                 }[];
                 group: string | null;
                 contact: {
@@ -12550,7 +13026,7 @@ export interface components {
                 version: number;
                 entries: {
                     sourceColumn: string;
-                    targetField: ("guest.externalId" | "guest.name" | "guest.firstName" | "guest.lastName" | "guest.email" | "guest.phone" | "guest.language" | "guest.tags" | "guest.notes" | "guest.marketingConsent" | "guest.dietary" | "guest.blocked" | "reservation.externalId" | "reservation.guestRef" | "reservation.date" | "reservation.time" | "reservation.partySize" | "reservation.status" | "reservation.source" | "reservation.areaOrTable" | "reservation.durationMin" | "reservation.note" | "reservation.tags" | "reservation.cancelledAt" | "reservation.noShow" | "reservation.createdAt") | null;
+                    targetField: ("guest.externalId" | "guest.name" | "guest.firstName" | "guest.lastName" | "guest.email" | "guest.phone" | "guest.language" | "guest.tags" | "guest.notes" | "guest.marketingConsent" | "guest.marketingConsentAt" | "guest.smsConsent" | "guest.smsConsentAt" | "guest.dietary" | "guest.blocked" | "guest.salutation" | "guest.companyName" | "guest.status" | "guest.emailAlt" | "guest.phoneAlt" | "guest.lastActivityAt" | "guest.reviewEmailConsent" | "guest.reviewEmailConsentAt" | "guest.reviewSmsConsent" | "guest.reviewSmsConsentAt" | "guest.customerSince" | "guest.importedBookings" | "guest.importedNoShow" | "guest.allergens" | "guest.allergyText" | "guest.country" | "guest.birthday" | "guest.addressLine" | "guest.postalCode" | "guest.town" | "guest.noteField" | "reservation.externalId" | "reservation.guestRef" | "reservation.date" | "reservation.time" | "reservation.partySize" | "reservation.status" | "reservation.source" | "reservation.areaOrTable" | "reservation.durationMin" | "reservation.note" | "reservation.tags" | "reservation.cancelledAt" | "reservation.noShow" | "reservation.createdAt" | "reservation.noteField") | null;
                 }[];
             };
             preview: {
@@ -12574,6 +13050,19 @@ export interface components {
                     merged: number;
                     contactOnly: number;
                     possibleDuplicates: number;
+                    beyondRetention?: number;
+                    withoutContact?: number;
+                    nameFromCompany?: number;
+                    nameUnknown?: number;
+                };
+                rowOutcomes?: {
+                    newProfile: number;
+                    sameGuest: number;
+                    existing: number;
+                    contactOnly: number;
+                    pending: number;
+                    skipped: number;
+                    noGuest: number;
                 };
                 reservations: {
                     importable: number;
@@ -12587,7 +13076,7 @@ export interface components {
                 mappedAutomatically: number;
                 causes: {
                     /** @enum {string} */
-                    cause: "identity_conflict" | "identity_ambiguous" | "ambiguous_time" | "invalid" | "duplicate" | "occupancy_clash" | "table_not_found" | "service_time_conflict" | "dietary_skipped";
+                    cause: "identity_conflict" | "identity_ambiguous" | "ambiguous_time" | "invalid" | "duplicate" | "occupancy_clash" | "table_not_found" | "service_time_conflict" | "dietary_skipped" | "consent_date_unreadable" | "consent_other_contact" | "consent_not_recorded" | "consent_opted_out";
                     count: number;
                 }[];
                 statusConversions: {
@@ -12598,10 +13087,18 @@ export interface components {
                 }[];
                 unmappedValues: {
                     /** @enum {string} */
-                    field: "reservation.status" | "guest.language";
+                    field: "reservation.status" | "guest.language" | "guest.salutation" | "guest.status";
                     value: string;
                     count: number;
                 }[];
+                notices?: {
+                    /** @enum {string} */
+                    field: "guest.externalId" | "guest.name" | "guest.firstName" | "guest.lastName" | "guest.email" | "guest.phone" | "guest.language" | "guest.tags" | "guest.notes" | "guest.marketingConsent" | "guest.marketingConsentAt" | "guest.smsConsent" | "guest.smsConsentAt" | "guest.dietary" | "guest.blocked" | "guest.salutation" | "guest.companyName" | "guest.status" | "guest.emailAlt" | "guest.phoneAlt" | "guest.lastActivityAt" | "guest.reviewEmailConsent" | "guest.reviewEmailConsentAt" | "guest.reviewSmsConsent" | "guest.reviewSmsConsentAt" | "guest.customerSince" | "guest.importedBookings" | "guest.importedNoShow" | "guest.allergens" | "guest.allergyText" | "guest.country" | "guest.birthday" | "guest.addressLine" | "guest.postalCode" | "guest.town" | "guest.noteField" | "reservation.externalId" | "reservation.guestRef" | "reservation.date" | "reservation.time" | "reservation.partySize" | "reservation.status" | "reservation.source" | "reservation.areaOrTable" | "reservation.durationMin" | "reservation.note" | "reservation.tags" | "reservation.cancelledAt" | "reservation.noShow" | "reservation.createdAt" | "reservation.noteField";
+                    /** @enum {string} */
+                    code: "required_field" | "invalid_value" | "unmapped_value" | "nonexistent_time" | "shared_value" | "ignored_value" | "too_long" | "not_filled" | "computed_value" | "tag_limit";
+                    count: number;
+                }[];
+                newGuestTags?: string[];
                 ready: boolean;
             } | null;
             commit: {
@@ -12623,6 +13120,7 @@ export interface components {
                 startedAt: string;
                 finishedAt: string | null;
                 stopReason: string | null;
+                resumable: boolean;
             } | null;
             durationSeconds: number | null;
             reconciliation: {
@@ -12680,6 +13178,7 @@ export interface components {
             startedAt: string;
             finishedAt: string | null;
             stopReason: string | null;
+            resumable: boolean;
         };
         ImportReconciliation: {
             /** Format: date-time */
@@ -12798,6 +13297,13 @@ export interface components {
                 email?: string | null;
                 /** @enum {string} */
                 defaultLanguage?: "nl" | "en" | "de" | "fr";
+                hidePhoneInGuestMessages?: boolean;
+                openingHours?: {
+                    weekday: number;
+                    opens: string;
+                    closes: string;
+                    closesNextDay: boolean;
+                }[];
             };
             /** Format: email */
             ownerEmail: string;
@@ -13480,7 +13986,8 @@ export interface components {
         RegistrationSettings: {
             captcha: {
                 /** @enum {string} */
-                provider: "unconfigured" | "test";
+                provider: "unconfigured" | "test" | "turnstile";
+                siteKey?: string;
             };
             countries: ("NL" | "BE" | "DE" | "GB" | "FR")[];
         };
@@ -15131,7 +15638,7 @@ export interface components {
         OfferId: string;
         PhaseId: string;
         TagId: string;
-        TemplateKey: "confirmation" | "request_received" | "request_confirmed" | "reminder" | "cancellation" | "waitlist_offer" | "change" | "review_request";
+        TemplateKey: "confirmation" | "request_received" | "request_confirmed" | "reminder" | "cancellation" | "waitlist_offer" | "change" | "review_request" | "time_proposal";
         TemplateLocale: "nl" | "en" | "de" | "fr";
         ReservationTypeId: string;
         ExperienceId: string;
@@ -18401,7 +18908,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description MERGE_ALREADY_UNDONE, MERGE_CHANGED_SINCE or GUEST_EMAIL_EXISTS */
+            /** @description MERGE_ALREADY_UNDONE, MERGE_CHANGED_SINCE, MERGE_UNDO_LEGACY or GUEST_EMAIL_EXISTS */
             409: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
@@ -22627,6 +23134,100 @@ export interface operations {
             };
         };
     };
+    setReservationOption: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every mutation (400 IDEMPOTENCY_KEY_REQUIRED without it). Since block B15 the first successful answer is stored for 24 hours per caller and key and replayed (header Idempotent-Replayed: true); the same key with another request is 409 IDEMPOTENCY_MISMATCH, a repeat while the first runs 409 IDEMPOTENCY_IN_PROGRESS. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /** @description CSRF token of the session (from the last SessionResponse or the __Host-guestit_csrf cookie). 403 CSRF_INVALID without it. */
+                "X-CSRF-Token": components["parameters"]["CsrfToken"];
+            };
+            path: {
+                orgId: components["parameters"]["OrgId"];
+                locationId: components["parameters"]["LocationId"];
+                reservationId: components["parameters"]["ReservationId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetReservationOptionRequest"];
+            };
+        };
+        responses: {
+            /** @description Set */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Reservation"];
+                };
+            };
+            /** @description Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED) */
+            400: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description No valid session (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description FORBIDDEN (without the permission, also table.assign or reservation.overbook) or CSRF_INVALID */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Organisation, location or reservation outside the caller’s scope, or unknown (NOT_FOUND) */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description STALE_VERSION, INVALID_TRANSITION, IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS */
+            409: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description VALIDATION_FAILED (until/option_in_past, until/option_after_arrival) */
+            422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
     cancelReservation: {
         parameters: {
             query?: never;
@@ -22982,6 +23583,100 @@ export interface operations {
                 };
             };
             /** @description STALE_VERSION, INVALID_TRANSITION, CAPACITY_CHANGED, IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS */
+            409: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description VALIDATION_FAILED with details (validation codes such as too-small, outside-service, no-table, lead, horizon, maxpax); nonexistent-local-time; ambiguous-local-time (with options) */
+            422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    proposeTime: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every mutation (400 IDEMPOTENCY_KEY_REQUIRED without it). Since block B15 the first successful answer is stored for 24 hours per caller and key and replayed (header Idempotent-Replayed: true); the same key with another request is 409 IDEMPOTENCY_MISMATCH, a repeat while the first runs 409 IDEMPOTENCY_IN_PROGRESS. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /** @description CSRF token of the session (from the last SessionResponse or the __Host-guestit_csrf cookie). 403 CSRF_INVALID without it. */
+                "X-CSRF-Token": components["parameters"]["CsrfToken"];
+            };
+            path: {
+                orgId: components["parameters"]["OrgId"];
+                locationId: components["parameters"]["LocationId"];
+                reservationId: components["parameters"]["ReservationId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProposeTimeRequest"];
+            };
+        };
+        responses: {
+            /** @description Proposed */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Reservation"];
+                };
+            };
+            /** @description Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED) */
+            400: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description No valid session (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description FORBIDDEN (without the permission, also table.assign or reservation.overbook) or CSRF_INVALID */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Organisation, location or reservation outside the caller’s scope, or unknown (NOT_FOUND) */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description STALE_VERSION, INVALID_TRANSITION (not a request), ASSIGNMENT_LOCKED (unlock the table first), CAPACITY_CHANGED, IDEMPOTENCY_MISMATCH */
             409: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
@@ -23541,7 +24236,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description CANCEL_WINDOW_CLOSED, INVALID_TRANSITION (the visit started), IDEMPOTENCY_MISMATCH */
+            /** @description CANCEL_WINDOW_CLOSED, LATE_CANCEL_NOT_CONFIRMED (late, without acceptLate), INVALID_TRANSITION (the visit started), IDEMPOTENCY_MISMATCH */
             409: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
@@ -23563,6 +24258,87 @@ export interface operations {
             };
             /** @description VALIDATION_FAILED */
             422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description RATE_LIMITED (per IP or per location); Retry-After says when to try again */
+            429: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    acceptProposedTime: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every mutation (400 IDEMPOTENCY_KEY_REQUIRED without it). Since block B15 the first successful answer is stored for 24 hours per caller and key and replayed (header Idempotent-Replayed: true); the same key with another request is 409 IDEMPOTENCY_MISMATCH, a repeat while the first runs 409 IDEMPOTENCY_IN_PROGRESS. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                /** @description The 128-bit token of the guest’s manage link (base64url, 22 characters). */
+                token: components["parameters"]["ManageToken"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AcceptProposalRequest"];
+            };
+        };
+        responses: {
+            /** @description Moved and confirmed */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ManageView"];
+                };
+            };
+            /** @description Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED) */
+            400: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unknown token (NOT_FOUND) */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description NO_PROPOSAL (the proposal can no longer be accepted: none, passed, not the one shown, changed meanwhile or no room; the reason stays internal), IDEMPOTENCY_MISMATCH */
+            409: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description MANAGE_LINK_EXPIRED: the visit is over */
+            410: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
                     [name: string]: unknown;
@@ -23945,7 +24721,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description STALE_VERSION, INVALID_TRANSITION, CAPACITY_CHANGED, IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS */
+            /** @description WAITLIST_FULL (the date already holds the location’s maximum of open entries; ZC item 7), IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS */
             409: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
@@ -27734,7 +28510,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description VALIDATION_FAILED (unknown_placeholder: a placeholder the message does not offer) */
+            /** @description VALIDATION_FAILED (unknown_placeholder: a placeholder the message does not offer; missing_placeholder: the time proposal without {link}) */
             422: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
@@ -27824,7 +28600,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description VALIDATION_FAILED (unknown_placeholder: a placeholder the message does not offer) */
+            /** @description VALIDATION_FAILED (unknown_placeholder: a placeholder the message does not offer; missing_placeholder: the time proposal without {link}) */
             422: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
@@ -27973,7 +28749,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description VALIDATION_FAILED (unknown_placeholder: a placeholder the message does not offer) */
+            /** @description VALIDATION_FAILED (unknown_placeholder: a placeholder the message does not offer; missing_placeholder: the time proposal without {link}) */
             422: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
@@ -28064,7 +28840,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description VALIDATION_FAILED (unknown_placeholder: a placeholder the message does not offer) */
+            /** @description VALIDATION_FAILED (unknown_placeholder: a placeholder the message does not offer; missing_placeholder: the time proposal without {link}) */
             422: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
@@ -34582,7 +35358,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description VALIDATION_FAILED (a field outside the allowlist), IMPORT_UNKNOWN_COLUMN, IMPORT_DUPLICATE_COLUMN, IMPORT_DUPLICATE_TARGET, IMPORT_VALUE_MAPPING */
+            /** @description VALIDATION_FAILED (a field outside the allowlist), IMPORT_UNKNOWN_COLUMN, IMPORT_DUPLICATE_COLUMN, IMPORT_DUPLICATE_TARGET, IMPORT_VALUE_MAPPING, IMPORT_OTHER_LOCATION_COLUMN (DR-194: a bookings column of another location) */
             422: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
@@ -34701,7 +35477,7 @@ export interface operations {
     importExceptions: {
         parameters: {
             query?: {
-                cause?: "identity_conflict" | "identity_ambiguous" | "ambiguous_time" | "invalid" | "duplicate" | "occupancy_clash" | "table_not_found" | "service_time_conflict" | "dietary_skipped";
+                cause?: "identity_conflict" | "identity_ambiguous" | "ambiguous_time" | "invalid" | "duplicate" | "occupancy_clash" | "table_not_found" | "service_time_conflict" | "dietary_skipped" | "consent_date_unreadable" | "consent_other_contact" | "consent_not_recorded" | "consent_opted_out";
                 after?: number | null;
                 limit?: number;
             };

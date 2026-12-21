@@ -1,0 +1,37 @@
+{
+  "$comment": "guestit. one brand check for Book's staff app (vendor/guestit-one/README.md, work id OS-002). Run: npm -w @guestit/web run check:brand. Every exception has its reason.",
+  "package": "vendor/guestit-one",
+  "scan": ["src", "index.html", "public"],
+  "visibleText": ["index.html"],
+  "ignore": ["\\.test\\.tsx?$", "\\.spec\\.ts$"],
+  "exceptions": [
+    {
+      "path": "^index\\.html$",
+      "reason": "meta theme-color needs a literal colour (graphite); no CSS variable can reach it"
+    },
+    {
+      "path": "^public/manifest\\.webmanifest$",
+      "reason": "the manifest needs literal colours (graphite)"
+    },
+    {
+      "path": "^src/styles/(public|theme-tokens|entry-public)\\.css$",
+      "reason": "booking pages and widget keep the restaurant's own style (BOOK-A 19-12-2026)"
+    },
+    {
+      "path": "^src/ui/PublicWordmark\\.tsx$|^src/styles/brand\\.css$",
+      "reason": "the booking pages' lettering stays until the product owner decides on a 'powered by' mark (BOOK-A)"
+    },
+    {
+      "path": "^src/features/(settings|public-booking)/",
+      "reason": "restaurants pick their own colours for their booking page and widget; those are the restaurant's values"
+    },
+    {
+      "path": "^src/styles/(account|login|reports|reservations|settings|tokens)\\.css$",
+      "reason": "per scherm: Book's own warm off-whites for hover and tint (#f0f0ec … #f7f7ef) sit close to linen by chance; they are not brand values. Clean-up per screen via BOOK-A (OS-002)"
+    },
+    {
+      "path": "^src/features/reservations/QuickReservationPanel\\.tsx$",
+      "reason": "#111111 is dark ink for contrast, not a brand value"
+    }
+  ]
+}

@@ -699,3 +699,31 @@ describe('the report (P12; acceptance 15)', () => {
     expect(tooLong.status).toBe(422);
   });
 });
+
+describe('an alternative that is only a request (DR-191 (B), review round 3)', () => {
+  it('an experience without a fixed duration never offers a time that only a request zone can take', async () => {
+    const r = await restaurant(app, 'exp-req');
+    await publishedExperience(r, { durationMinutes: null });
+    // Serre is a request zone (the private room); Kamer books at once.
+    await owner.query(`UPDATE zone SET booking_mode = 'request' WHERE id = $1`, [r.serre.id]);
+    expect(await offers('exp-req', '2026-10-02', '19:30')).toHaveLength(1);
+    // Kamer full at 17:30: that time is only a request (Serre), which holds no table — no offer.
+    const send = staffApi(r);
+    for (const table of [r.k1, r.k2]) {
+      const res = await send('post', r.path('/reservations'), {
+        date: '2026-10-02',
+        time: '17:30',
+        partySize: 2,
+        channel: 'counter',
+        durationMinutes: 120,
+        seat: { type: 'table', id: table.id },
+      });
+      expect(res.status, JSON.stringify(res.body)).toBe(201);
+    }
+    const slot = (
+      await guestClient(app).get('/public/book/pub-exp-req/availability?date=2026-10-02&pax=2')
+    ).body.slots.find((s: { time: string }) => s.time === '17:30');
+    expect(slot?.route).toBe('request');
+    expect(await offers('exp-req', '2026-10-02', '19:30')).toEqual([]);
+  });
+});

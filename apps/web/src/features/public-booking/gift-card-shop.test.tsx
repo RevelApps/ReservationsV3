@@ -1,6 +1,7 @@
-import { CAPTCHA_HEADER, TEST_CAPTCHA_TOKEN } from '@guestit/contracts';
+import { CAPTCHA_HEADER, IDEMPOTENCY_KEY_HEADER, TEST_CAPTCHA_TOKEN } from '@guestit/contracts';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { TurnstileApi } from '../../lib/captcha/Turnstile';
 import { error, fakeApi, type Handler, ok } from '../../test/harness';
 import { publicLocation, renderPublic, SLUG } from '../../test/public-kit';
 import { ORDER_POLL } from './ShopOrderPage';
@@ -269,6 +270,98 @@ describe('the shop page (FEAT-025 P2)', () => {
     expect(orders[0]!.headers[CAPTCHA_HEADER]).toBeUndefined();
     expect(orders[1]!.headers[CAPTCHA_HEADER]).toBe(TEST_CAPTCHA_TOKEN);
     expect(orders[1]!.body).toEqual(orders[0]!.body);
+  });
+
+  it('the answer to a challenge repeats the order with the same key: never a second order (DR-77, review round 3)', async () => {
+    let first = true;
+    const calls = api({
+      [ORDERS]: () => {
+        if (first) {
+          first = false;
+          return error(403, 'CAPTCHA_REQUIRED');
+        }
+        return { status: 201, body: { orderToken: TOKEN, redirectUrl: REDIRECT, status: 'open' } };
+      },
+    });
+    renderPublic(`/shop/${SLUG}`);
+    fireEvent.click(await screen.findByRole('radio', { name: /Chef’s menu/ }));
+    await fillBuyer();
+    accept();
+    pay();
+    fireEvent.click(await screen.findByRole('button', { name: 'Ik ben geen robot' }));
+    await waitFor(() => expect(go).toHaveBeenCalledWith(REDIRECT));
+    const orders = calls.calls.filter((c) => c.key === ORDERS);
+    expect(orders).toHaveLength(2);
+    expect(orders[0]!.headers[IDEMPOTENCY_KEY_HEADER]).toMatch(/^[0-9a-f-]{36}$/);
+    expect(orders[1]!.headers[IDEMPOTENCY_KEY_HEADER]).toBe(orders[0]!.headers[IDEMPOTENCY_KEY_HEADER]);
+  });
+
+  it('locks the form while the challenge is open, so the answer repeats the order the guest saw', async () => {
+    let n = 0;
+    const calls = api({
+      // Challenged twice (before and after the guest went back), then accepted.
+      [ORDERS]: () =>
+        (n += 1) < 3
+          ? error(403, 'CAPTCHA_REQUIRED')
+          : { status: 201, body: { orderToken: TOKEN, redirectUrl: REDIRECT, status: 'open' } },
+    });
+    renderPublic(`/shop/${SLUG}`);
+    fireEvent.click(await screen.findByRole('radio', { name: /Chef’s menu/ }));
+    await fillBuyer();
+    accept();
+    pay();
+    await screen.findByRole('button', { name: 'Ik ben geen robot' });
+    const fields = [
+      screen.getByRole('radio', { name: /Chef’s menu/ }),
+      screen.getByRole('radio', { name: /Cadeaubon/ }),
+      screen.getByLabelText('Je naam'),
+      screen.getByLabelText('Je e-mailadres'),
+      screen.getByRole('checkbox', { name: /Ik ga akkoord met de voorwaarden/ }),
+      screen.getByRole('combobox'),
+    ];
+    for (const field of fields) expect(field).toBeDisabled();
+    // Back: the form is editable again and the challenge is gone.
+    fireEvent.click(screen.getByRole('button', { name: 'Terug' }));
+    for (const field of fields) expect(field).toBeEnabled();
+    fireEvent.change(screen.getByLabelText('Je naam'), { target: { value: 'Bram de Boer' } });
+    pay();
+    fireEvent.click(await screen.findByRole('button', { name: 'Ik ben geen robot' }));
+    await waitFor(() => expect(go).toHaveBeenCalledWith(REDIRECT));
+    const orders = calls.calls.filter((c) => c.key === ORDERS);
+    expect(orders.at(-1)!.body).toMatchObject({ buyerName: 'Bram de Boer' });
+  });
+
+  it('a Turnstile widget that solves itself is retried once automatically; then the guest starts it', async () => {
+    let n = 0;
+    const render = vi.fn<TurnstileApi['render']>((_box, options) => {
+      n += 1;
+      options.callback(`turnstile-token-${n}`);
+      return `widget-${n}`;
+    });
+    window.turnstile = { render, remove: vi.fn() };
+    try {
+      const calls = api({
+        [`GET /public/book/${SLUG}`]: () =>
+          ok(publicLocation({ captcha: { provider: 'turnstile', siteKey: 'test-site-key' } })),
+        [ORDERS]: () => error(403, 'CAPTCHA_REQUIRED'),
+      });
+      renderPublic(`/shop/${SLUG}`);
+      fireEvent.click(await screen.findByRole('radio', { name: /Chef’s menu/ }));
+      await fillBuyer();
+      accept();
+      pay();
+      const retry = await screen.findByRole('button', { name: 'Opnieuw bevestigen' });
+      expect(render).toHaveBeenCalledTimes(2);
+      const sent = () => calls.calls.filter((c) => c.key === ORDERS).map((c) => c.headers[CAPTCHA_HEADER]);
+      expect(sent()).toEqual([undefined, 'turnstile-token-1', 'turnstile-token-2']);
+      fireEvent.click(retry);
+      await waitFor(() => expect(render).toHaveBeenCalledTimes(3));
+      expect(await screen.findByRole('button', { name: 'Opnieuw bevestigen' })).toBeVisible();
+      expect(sent()).toHaveLength(4);
+      expect(go).not.toHaveBeenCalled();
+    } finally {
+      delete window.turnstile;
+    }
   });
 
   it('explains the server’s refusals in words and stays on the page', async () => {

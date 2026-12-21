@@ -1,5 +1,4 @@
 import {
-  GUEST_LANGUAGES,
   IMPORT_LIMITS,
   type ImportJob,
   type ImportJobStatus,
@@ -7,9 +6,11 @@ import {
   type MappingEntry,
   type MappingLevel,
   missingFields,
-  RESERVATION_STATUSES,
+  MULTI_COLUMN_FIELDS,
   TARGET_FIELD_KEYS,
   type TargetField,
+  VALUE_TARGETS,
+  type ValueMappedField,
   pickLocale,
 } from '@guestit/contracts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -69,10 +70,12 @@ const MAP_ERRORS = [
   'IMPORT_DUPLICATE_TARGET',
   'IMPORT_UNKNOWN_COLUMN',
   'IMPORT_VALUE_MAPPING',
+  'IMPORT_OTHER_LOCATION_COLUMN',
   'IMPORT_NOT_ANALYZED',
   'IMPORT_FILE_MISSING',
   'IMPORT_BUSY',
   'IMPORT_FAILED',
+  'IMPORT_BATCH_COMMITTING',
 ] as const;
 
 const GUEST_FIELDS = TARGET_FIELD_KEYS.filter((field) => field.startsWith('guest.'));
@@ -136,9 +139,34 @@ export function ImportPanel() {
   );
 }
 
+/**
+ * The files of a drop, or null when the drop holds a folder: a folder arrives
+ * as a file without content, so it is refused instead of uploaded.
+ */
+function droppedFiles(data: DataTransfer): File[] | null {
+  const items = Array.from(data.items ?? []);
+  if (items.some((item) => item.webkitGetAsEntry?.()?.isDirectory)) return null;
+  return Array.from(data.files);
+}
+
 function UploadCard({ onAnalyzing }: { onAnalyzing: (id: string) => void }) {
   const { t } = useTranslation();
   const scope = useScope();
+  const toast = useToast();
+  // A file dropped beside the box must not open in the tab: the browser would
+  // show the whole export (every guest in it) and leave the import screen.
+  // Only file drags are stopped, and only while this screen is open.
+  useEffect(() => {
+    const keep = (event: DragEvent) => {
+      if (event.dataTransfer?.types.includes('Files')) event.preventDefault();
+    };
+    window.addEventListener('dragover', keep);
+    window.addEventListener('drop', keep);
+    return () => {
+      window.removeEventListener('dragover', keep);
+      window.removeEventListener('drop', keep);
+    };
+  }, []);
   const queryClient = useQueryClient();
   const listKey = useSettingsKey('imports');
   const inputId = useId();
@@ -192,14 +220,16 @@ function UploadCard({ onAnalyzing }: { onAnalyzing: (id: string) => void }) {
           data-testid="import-drop"
           onDragOver={(event) => {
             event.preventDefault();
-            setDragging(true);
+            if (!upload.isPending) setDragging(true);
           }}
           onDragLeave={() => setDragging(false)}
           onDrop={(event) => {
             event.preventDefault();
             setDragging(false);
-            const files = [...event.dataTransfer.files];
-            if (files.length > 0 && !upload.isPending) upload.mutate(files);
+            if (upload.isPending) return;
+            const files = droppedFiles(event.dataTransfer);
+            if (!files) toast.show(t('settings.import.noFolder'));
+            else if (files.length > 0) upload.mutate(files);
           }}
         >
           <Icon name="file" />
@@ -366,6 +396,11 @@ function JobDetail({ id, onClose, onOpen }: { id: string; onClose: () => void; o
   );
 }
 
+/** DR-194 (l): the standard Zenchef guest export was mapped by the built-in template, without AI. */
+function isBuiltinTemplate(job: ImportJob): boolean {
+  return !job.template && job.ai.outcome === 'template' && job.source?.recognised === 'Zenchef';
+}
+
 /** FEAT-027: the recognised source system and the learned template the analysis used. */
 function SourceAndTemplate({ job }: { job: ImportJob }) {
   const { t } = useTranslation();
@@ -373,6 +408,11 @@ function SourceAndTemplate({ job }: { job: ImportJob }) {
   if (!source && !template) return null;
   return (
     <div className="t-sm ink3" data-testid="import-source">
+      {isBuiltinTemplate(job) ? (
+        <p data-testid="import-template-builtin">
+          {t('settings.import.template.builtin', { total: job.schema?.columns.length ?? 0 })}
+        </p>
+      ) : null}
       {template ? (
         <p data-testid="import-template">
           {t(`settings.import.template.${template.match}`, {
@@ -408,7 +448,12 @@ function MappingEditor({ job }: { job: ImportJob }) {
   const columns = job.schema?.columns ?? [];
   const saved = new Map<string, MappingEntry>((job.mapping?.entries ?? []).map((entry) => [entry.sourceColumn, entry]));
   const [draft, setDraft] = useState<Record<string, TargetField | null>>(() =>
-    Object.fromEntries(columns.map((column) => [column.name, saved.get(column.name)?.targetField ?? null])),
+    Object.fromEntries(
+      columns.map((column) => [
+        column.name,
+        column.otherLocation ? null : (saved.get(column.name)?.targetField ?? null),
+      ]),
+    ),
   );
   const chosen = Object.values(draft).filter((field): field is TargetField => field !== null);
   const missing = missingFields(chosen);
@@ -418,7 +463,7 @@ function MappingEditor({ job }: { job: ImportJob }) {
       const valueMappings = (job.mapping?.valueMappings ?? []).filter((mapping) => {
         const field = draft[mapping.sourceColumn];
         const allowed: readonly string[] =
-          field === 'reservation.status' ? RESERVATION_STATUSES : field === 'guest.language' ? GUEST_LANGUAGES : [];
+          field && field in VALUE_TARGETS ? VALUE_TARGETS[field as ValueMappedField] : [];
         return allowed.includes(mapping.targetValue);
       });
       return api.mapImport(
@@ -444,7 +489,11 @@ function MappingEditor({ job }: { job: ImportJob }) {
     },
   });
   const option = (field: TargetField, column: string) => (
-    <option key={field} value={field} disabled={chosen.includes(field) && draft[column] !== field}>
+    <option
+      key={field}
+      value={field}
+      disabled={chosen.includes(field) && draft[column] !== field && !MULTI_COLUMN_FIELDS.includes(field)}
+    >
       {t(`settings.import.fields.${fieldKey(field)}`)}
     </option>
   );
@@ -474,22 +523,38 @@ function MappingEditor({ job }: { job: ImportJob }) {
                     </div>
                   </td>
                   <td>
-                    <select
-                      className="selin"
-                      aria-label={t('settings.import.fieldFor', { column: column.name })}
-                      value={draft[column.name] ?? ''}
-                      onChange={(event) =>
-                        setDraft({ ...draft, [column.name]: (event.target.value || null) as TargetField | null })
-                      }
-                    >
-                      <option value="">{t('settings.import.skip')}</option>
-                      <optgroup label={t('settings.import.guestFields')}>
-                        {GUEST_FIELDS.map((field) => option(field, column.name))}
-                      </optgroup>
-                      <optgroup label={t('settings.import.reservationFields')}>
-                        {RESERVATION_FIELDS.map((field) => option(field, column.name))}
-                      </optgroup>
-                    </select>
+                    {/* DR-194 (D1): a bookings column of another location can only be ignored (the API refuses
+                        any field for it). */}
+                    {column.otherLocation ? (
+                      <>
+                        <select
+                          className="selin"
+                          aria-label={t('settings.import.fieldFor', { column: column.name })}
+                          value=""
+                          disabled
+                        >
+                          <option value="">{t('settings.import.skip')}</option>
+                        </select>
+                        <div className="t-sm ink3">{t('settings.import.otherLocation')}</div>
+                      </>
+                    ) : (
+                      <select
+                        className="selin"
+                        aria-label={t('settings.import.fieldFor', { column: column.name })}
+                        value={draft[column.name] ?? ''}
+                        onChange={(event) =>
+                          setDraft({ ...draft, [column.name]: (event.target.value || null) as TargetField | null })
+                        }
+                      >
+                        <option value="">{t('settings.import.skip')}</option>
+                        <optgroup label={t('settings.import.guestFields')}>
+                          {GUEST_FIELDS.map((field) => option(field, column.name))}
+                        </optgroup>
+                        <optgroup label={t('settings.import.reservationFields')}>
+                          {RESERVATION_FIELDS.map((field) => option(field, column.name))}
+                        </optgroup>
+                      </select>
+                    )}
                   </td>
                   <td className="num">
                     {entry?.confidence != null && !changed ? `${Math.round(entry.confidence * 100)}%` : '–'}
@@ -503,7 +568,13 @@ function MappingEditor({ job }: { job: ImportJob }) {
                           {t(`settings.import.level.${entry.level}`)}
                         </span>
                         {entry.origin === 'template' ? (
-                          <div className="t-sm ink3">{t('settings.import.template.origin')}</div>
+                          <div className="t-sm ink3">
+                            {t(
+                              isBuiltinTemplate(job)
+                                ? 'settings.import.template.builtinOrigin'
+                                : 'settings.import.template.origin',
+                            )}
+                          </div>
                         ) : null}
                         {entry.issues.length > 0 ? (
                           <div className="t-sm ink3">

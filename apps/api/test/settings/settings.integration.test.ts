@@ -309,6 +309,98 @@ describe('each setting changes behaviour (acceptance 3)', () => {
     expect(ok.status, JSON.stringify(ok.body)).toBe(201);
     await putSettings({ widgetAskPhone: true });
   });
+
+  it('ZC item 11: an asked occasion and note can be required online; every missing field is named in one 422', async () => {
+    expect(await settings()).toMatchObject({ widgetRequireOccasion: false, widgetRequireNote: false });
+    expect(await putSettings({ widgetRequireOccasion: true, widgetRequireNote: true })).toMatchObject({
+      widgetRequireOccasion: true,
+      widgetRequireNote: true,
+    });
+    const page = PublicLocation.parse((await publicClient().get('/public/book/pub-settings-a')).body);
+    expect(page.widget).toMatchObject({ askOccasion: true, requireOccasion: true, askNote: true, requireNote: true });
+    const path = '/public/book/pub-settings-a/reservations';
+    const body = {
+      date: '2026-10-02',
+      time: '19:30',
+      partySize: 2,
+      language: 'nl',
+      guest: { name: 'Verplicht', email: 'verplicht@example.nl' },
+    };
+    const refused = await publicClient().post(path, body);
+    expect(refused.status).toBe(422);
+    expect(errorOf(refused).details).toEqual([
+      { field: 'guest.phone', code: 'required' },
+      { field: 'occasion', code: 'required' },
+      { field: 'note', code: 'required' },
+    ]);
+    // A field that is not asked is never required: without the note question only the occasion is needed.
+    await putSettings({ widgetAskNote: false });
+    const complete = { ...body, guest: { ...body.guest, phone: '+31 6 1234 5678' }, occasion: 'Verjaardag' };
+    const ok = await publicClient().post(path, complete);
+    expect(ok.status, JSON.stringify(ok.body)).toBe(201);
+    // Left out of an update: unchanged.
+    const { widgetRequireOccasion: _o, widgetRequireNote: _n, ...rest } = bodyOf(await settings());
+    const kept = await send('put', r.path('/settings'), { ...rest, widgetAskNote: true });
+    expect(kept.status, JSON.stringify(kept.body)).toBe(200);
+    expect(LocationSettings.parse(kept.body)).toMatchObject({ widgetRequireOccasion: true, widgetRequireNote: true });
+    await putSettings({ widgetRequireOccasion: false, widgetRequireNote: false });
+  });
+
+  it('ZC item 11 (Codex): each restaurant enforces only its own required fields', async () => {
+    // A second restaurant with its own organisation and capacity (pub-settings-c), so both can really book.
+    const c = await restaurant(app, 'settings-c');
+    const sendC = (method: 'get' | 'put', suffix: string, payload?: object) =>
+      method === 'get'
+        ? c.admin.send('get', c.path(suffix))
+        : c.admin.send(method, c.path(suffix), payload ?? {}, { headers: idempotency() });
+    const putC = async (change: Record<string, unknown>) => {
+      const current = await sendC('get', '/settings');
+      expect(current.status, JSON.stringify(current.body)).toBe(200);
+      const res = await sendC('put', '/settings', { ...bodyOf(LocationSettings.parse(current.body)), ...change });
+      expect(res.status, JSON.stringify(res.body)).toBe(200);
+      return LocationSettings.parse(res.body);
+    };
+    const reserve = (slug: string, time: string, email: string, extra: Record<string, unknown> = {}) =>
+      publicClient().post(`/public/book/${slug}/reservations`, {
+        date: '2026-10-03',
+        time,
+        partySize: 2,
+        language: 'nl',
+        guest: { name: 'Gast', email, phone: '+31 6 1234 5678' },
+        ...extra,
+      });
+
+    // A requires the occasion and the note; C requires nothing.
+    await putSettings({ widgetRequireOccasion: true, widgetRequireNote: true });
+    expect(await putC({ widgetRequireOccasion: false, widgetRequireNote: false })).toMatchObject({
+      widgetRequireOccasion: false,
+      widgetRequireNote: false,
+    });
+    const pageA = PublicLocation.parse((await publicClient().get('/public/book/pub-settings-a')).body);
+    const pageC = PublicLocation.parse((await publicClient().get('/public/book/pub-settings-c')).body);
+    expect(pageA.widget).toMatchObject({ requireOccasion: true, requireNote: true });
+    expect(pageC.widget).toMatchObject({ requireOccasion: false, requireNote: false });
+    const refusedA = await reserve('pub-settings-a', '18:00', 'a1@example.nl');
+    expect(refusedA.status).toBe(422);
+    expect(errorOf(refusedA).details).toEqual([
+      { field: 'occasion', code: 'required' },
+      { field: 'note', code: 'required' },
+    ]);
+    const okC = await reserve('pub-settings-c', '18:00', 'c1@example.nl');
+    expect(okC.status, JSON.stringify(okC.body)).toBe(201);
+
+    // Flipped: C requires only the note; A requires nothing and books without either.
+    await putSettings({ widgetRequireOccasion: false, widgetRequireNote: false });
+    await putC({ widgetRequireNote: true });
+    const refusedC = await reserve('pub-settings-c', '18:30', 'c2@example.nl');
+    expect(refusedC.status).toBe(422);
+    expect(errorOf(refusedC).details).toEqual([{ field: 'note', code: 'required' }]);
+    const okA = await reserve('pub-settings-a', '18:30', 'a2@example.nl');
+    expect(okA.status, JSON.stringify(okA.body)).toBe(201);
+    const okC2 = await reserve('pub-settings-c', '18:30', 'c2@example.nl', { note: 'Bij het raam' });
+    expect(okC2.status, JSON.stringify(okC2.body)).toBe(201);
+    await putC({ widgetRequireNote: false });
+  });
 });
 
 describe('the visible settings that had no behaviour test (block B26; SET-001..007)', () => {
@@ -540,6 +632,50 @@ describe('offers (SET-004)', () => {
     expect(stale.status).toBe(409);
     const range = await send('post', r.path('/offers'), offerBody({ validFrom: '2026-12-31', validTo: '2026-12-01' }));
     expect(range.status).toBe(422);
+  });
+});
+
+describe('the waitlist maximum (ZC item 7)', () => {
+  it('saved and read back; left out keeps it; null clears it; out of range is 422; the other location keeps none', async () => {
+    expect((await settings()).waitlistMaxParties ?? null).toBeNull();
+    try {
+      expect((await putSettings({ waitlistMaxParties: 20 })).waitlistMaxParties).toBe(20);
+      expect((await settings()).waitlistMaxParties).toBe(20);
+      // Left out of the update: unchanged.
+      const { waitlistMaxParties: _w, ...withoutMax } = bodyOf(await settings());
+      const kept = await send('put', r.path('/settings'), withoutMax);
+      expect(kept.status, JSON.stringify(kept.body)).toBe(200);
+      expect(LocationSettings.parse(kept.body).waitlistMaxParties).toBe(20);
+      expect((await settings(second.path)).waitlistMaxParties ?? null).toBeNull();
+      for (const bad of [0, 501, 2.5, '10']) {
+        const res = await send('put', r.path('/settings'), { ...bodyOf(await settings()), waitlistMaxParties: bad });
+        expect(res.status, `${String(bad)}: ${JSON.stringify(res.body)}`).toBe(422);
+      }
+      expect((await settings()).waitlistMaxParties).toBe(20);
+      expect((await putSettings({ waitlistMaxParties: null })).waitlistMaxParties).toBeNull();
+      expect((await settings()).waitlistMaxParties ?? null).toBeNull();
+    } finally {
+      await putSettings({ waitlistMaxParties: null });
+    }
+  });
+
+  it('each location counts its own waitlist: full at one, the other still adds', async () => {
+    const businessDate = '2026-10-05';
+    const add = (path: (suffix: string) => string, name: string) =>
+      send('post', path('/waitlist'), { name, partySize: 2, businessDate });
+    await putSettings({ waitlistMaxParties: 1 });
+    try {
+      expect((await add(r.path, 'Eerste')).status).toBe(201);
+      const full = await add(r.path, 'Tweede');
+      expect(full.status, JSON.stringify(full.body)).toBe(409);
+      expect(errorOf(full).code).toBe('WAITLIST_FULL');
+      for (const name of ['Eerste', 'Tweede']) {
+        const res = await add(second.path, name);
+        expect(res.status, JSON.stringify(res.body)).toBe(201);
+      }
+    } finally {
+      await putSettings({ waitlistMaxParties: null });
+    }
   });
 });
 

@@ -5,6 +5,7 @@ import type { DB } from '../../database/db.generated';
 import type { InvoiceDetails, ReservationExperience, TableAttribute, Locale } from '@guestit/contracts';
 import { SUPPORTED_LOCALES } from '@guestit/contracts';
 import { agreementJson, toAgreement } from '../experiences/experience-records';
+import { guestBlockedSql } from '../guests/guest-records';
 import { BUILT_IN_DEFAULTS, resolve } from '../settings/settings-records';
 import type { BookingStatus, VisitStatus } from './reservation-transitions';
 
@@ -61,7 +62,14 @@ export interface Reservation {
   channel: 'online' | 'counter';
   source: StoredSource;
   sourceDetail: string | null;
+  /** DR-191 (NM): created without the guest confirmation (transferred from another system). */
+  transferred: boolean;
   guestId: string | null;
+  /**
+   * DR-191 (BG): the linked guest counts as blocked now (its canonical profile
+   * or a profile merged into it); derived on every read, staff only.
+   */
+  guestBlocked: boolean;
   /** The contact as the booker gave it (block B15). */
   guest: {
     name: string;
@@ -103,6 +111,12 @@ export interface Reservation {
   createdAt: string;
   updatedAt: string;
   cancelledAt: string | null;
+  /** ZC item 2: under option until this instant, or null. */
+  optionUntil: string | null;
+  /** ZC item 1: cancelled online after the free-cancellation deadline. */
+  cancelledLate: boolean;
+  /** ZC item 6: the arrival staff proposed for this request, on the location's wall clock; null without one. */
+  proposal: { date: string; time: string; startAt: string } | null;
 }
 
 const iso = (value: Date | string | null) => (value === null ? null : new Date(value).toISOString());
@@ -170,6 +184,8 @@ function reservationRows(trx: Transaction<DB>, locationId: string) {
       )
       // Block B32: the frozen agreement and its redemptions.
       .select(agreementJson.as('agreement'))
+      // DR-191 (BG): the guest's current block, through merges (one definition in guest-records.ts).
+      .select(guestBlockedSql(sql`r.guest_id`, sql`r.organisation_id`).as('guest_blocked'))
       .where('r.location_id', '=', locationId)
   );
 }
@@ -219,7 +235,9 @@ function toReservation(row: ReservationRow, locationId: string, seat: Assignment
     channel: row.channel as Reservation['channel'],
     source: row.source as StoredSource,
     sourceDetail: row.source_detail,
+    transferred: row.transferred,
     guestId: row.guest_id,
+    guestBlocked: row.guest_blocked === true,
     guest:
       row.guest_name === null
         ? null
@@ -259,7 +277,17 @@ function toReservation(row: ReservationRow, locationId: string, seat: Assignment
     createdAt: iso(row.created_at)!,
     updatedAt: iso(row.updated_at)!,
     cancelledAt: iso(row.cancelled_at),
+    optionUntil: iso(row.option_until),
+    cancelledLate: row.cancelled_late,
+    proposal: proposalOf(row.proposed_start_at, row.time_zone),
   };
+}
+
+function proposalOf(at: Date | string | null, zone: string): Reservation['proposal'] {
+  if (at === null) return null;
+  const start = new Date(at);
+  const local = toLocal(start, zone);
+  return { date: local.date, time: local.time, startAt: start.toISOString() };
 }
 
 /** The seat a cancelled or no-show reservation last had, to try again on restore. */
@@ -296,10 +324,16 @@ export interface ReservationSettings {
   horizonDays: number;
   /** Guests cancel free of charge up to and including exactly this many hours before arrival (RES-013; block B15). */
   cancelHours: number;
+  /** ZC item 1: guests may still cancel online after cancelHours; the cancellation is marked late. */
+  lateCancelOnline: boolean;
+  /** ZC item 3: guests change online up to this many hours before arrival; null = the same as cancelHours. */
+  changeHours: number | null;
   /** The waitlist (block B17; DR-68): on or off, the quoted wait (null = not mentioned), minutes to answer an offer. */
   waitlistEnabled: boolean;
   waitlistQuotedMinutes: number | null;
   waitlistAnswerMinutes: number;
+  /** ZC item 7: the most open waitlist entries per business date; null = no limit. */
+  waitlistMaxParties: number | null;
   /** Walk-ins can be registered (block B18; DR-71 d). */
   walkinsEnabled: boolean;
   /** A deposit from this party size, per guest (block B22a; SET-007): shown to the guest, never charged (decision B19). */
@@ -307,7 +341,9 @@ export interface ReservationSettings {
   /** Messages to guests (block B22b; DR-74 d, e). */
   smsEnabled: boolean;
   reminderEnabled: boolean;
-  reminderMinDays: 1 | 2 | 3 | 7;
+  reminderMinDays: 0 | 1 | 2 | 3 | 7;
+  /** ZC item 4: the reminder goes this many hours before arrival (default 24). */
+  reminderHours: number;
   cancellationEmailEnabled: boolean;
   waitlistOfferEmailEnabled: boolean;
 }
@@ -320,14 +356,18 @@ export const DEFAULT_RESERVATION_SETTINGS: ReservationSettings = {
   leadMinutes: 60,
   horizonDays: 90,
   cancelHours: 24,
+  lateCancelOnline: false,
+  changeHours: null,
   waitlistEnabled: true,
   waitlistQuotedMinutes: null,
   waitlistAnswerMinutes: 15,
+  waitlistMaxParties: null,
   walkinsEnabled: true,
   deposit: null,
   smsEnabled: false,
   reminderEnabled: true,
   reminderMinDays: 2,
+  reminderHours: 24,
   cancellationEmailEnabled: true,
   waitlistOfferEmailEnabled: true,
 };
@@ -337,6 +377,32 @@ export const DEFAULT_RESERVATION_SETTINGS: ReservationSettings = {
  * maximum party and the cancellation window inherit from HQ (block B22a;
  * DR-72 b): resolved once, in settings-records.ts.
  */
+const HOUR_MS = 3_600_000;
+
+/**
+ * ZC item 3 (Codex): the guest's free-cancellation deadline online: cancelHours
+ * before arrival, but never later than a deadline that had already passed when
+ * the guest moved the booking (reservation.guest_cancel_until), so a late move
+ * does not reopen free cancellation.
+ */
+export function guestCancelDeadline(startAt: string | Date, cancelHours: number, kept: Date | string | null): Date {
+  const counted = new Date(new Date(startAt).getTime() - cancelHours * HOUR_MS);
+  if (kept === null) return counted;
+  const stays = new Date(kept);
+  return stays.getTime() < counted.getTime() ? stays : counted;
+}
+
+/** ZC item 3 (Codex): the deadline kept at a late guest move; null = none. */
+export async function keptGuestCancelUntil(trx: Transaction<DB>, locationId: string, id: string): Promise<Date | null> {
+  const row = await trx
+    .selectFrom('reservation')
+    .select('guest_cancel_until')
+    .where('location_id', '=', locationId)
+    .where('id', '=', id)
+    .executeTakeFirst();
+  return row?.guest_cancel_until ? new Date(row.guest_cancel_until) : null;
+}
+
 export async function loadReservationSettings(trx: Transaction<DB>, locationId: string): Promise<ReservationSettings> {
   const row = await trx
     .selectFrom('location as l')
@@ -350,15 +416,19 @@ export async function loadReservationSettings(trx: Transaction<DB>, locationId: 
       's.lead_minutes',
       's.horizon_days',
       's.cancel_hours',
+      's.late_cancel_online',
+      's.change_hours',
       's.waitlist_enabled',
       's.waitlist_quoted_minutes',
       's.waitlist_answer_minutes',
+      's.waitlist_max_parties',
       's.walkins_enabled',
       's.deposit_from_party',
       's.deposit_per_guest',
       's.deposit_currency',
       's.reminder_enabled',
       's.reminder_min_days',
+      's.reminder_hours',
       's.cancellation_email_enabled',
       's.waitlist_offer_email_enabled',
       'l.sms_enabled',
@@ -382,9 +452,12 @@ export async function loadReservationSettings(trx: Transaction<DB>, locationId: 
     leadMinutes: resolve(row?.lead_minutes, row?.hq_lead_minutes ?? hq.leadMinutes).value,
     horizonDays: resolve(row?.horizon_days, row?.hq_horizon_days ?? hq.horizonDays).value,
     cancelHours: resolve(row?.cancel_hours, row?.hq_cancel_hours ?? hq.cancelHours).value,
+    lateCancelOnline: row?.late_cancel_online ?? d.lateCancelOnline,
+    changeHours: row?.change_hours ?? null,
     waitlistEnabled: row?.waitlist_enabled ?? d.waitlistEnabled,
     waitlistQuotedMinutes: row?.waitlist_quoted_minutes ?? null,
     waitlistAnswerMinutes: row?.waitlist_answer_minutes ?? d.waitlistAnswerMinutes,
+    waitlistMaxParties: row?.waitlist_max_parties ?? null,
     walkinsEnabled: row?.walkins_enabled ?? d.walkinsEnabled,
     deposit:
       row?.deposit_from_party != null && row.deposit_per_guest != null && row.deposit_currency != null
@@ -393,6 +466,7 @@ export async function loadReservationSettings(trx: Transaction<DB>, locationId: 
     smsEnabled: row?.sms_enabled ?? d.smsEnabled,
     reminderEnabled: row?.reminder_enabled ?? d.reminderEnabled,
     reminderMinDays: (row?.reminder_min_days ?? d.reminderMinDays) as ReservationSettings['reminderMinDays'],
+    reminderHours: row?.reminder_hours ?? d.reminderHours,
     cancellationEmailEnabled: row?.cancellation_email_enabled ?? d.cancellationEmailEnabled,
     waitlistOfferEmailEnabled: row?.waitlist_offer_email_enabled ?? d.waitlistOfferEmailEnabled,
   };

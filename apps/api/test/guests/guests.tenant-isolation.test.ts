@@ -76,8 +76,8 @@ beforeAll(async () => {
     );
   }
   await owner.query(
-    `INSERT INTO consent_event (organisation_id, guest_id, kind, granted, source, occurred_at)
-     VALUES ($1, $2, 'marketing', true, 'staff', now())`,
+    `INSERT INTO consent_event (organisation_id, guest_id, kind, granted, source, occurred_at, email_key, phone_key)
+     VALUES ($1, $2, 'marketing', true, 'staff', now(), (SELECT consent_email_key(email_key) FROM guest WHERE id = $2), (SELECT consent_phone_key(phone) FROM guest WHERE id = $2))`,
     [orgA.organisationId, guestA.id],
   );
   mergeA = MergeResult.parse(

@@ -73,6 +73,8 @@ function location(id: string, name: string, slug: string, town: string, line: st
     phone: town === 'Utrecht' ? '030 123 4567' : '033 765 4321',
     email: `${town.toLowerCase()}@degoudenlepel.example`,
     defaultLanguage: 'nl',
+    hidePhoneInGuestMessages: false,
+    openingHours: [],
     vatNumber: null,
     cocNumber: null,
     externallyOwned: false,

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { WidgetDesign } from '../widget/widget-design.ts';
+import { WidgetDesign, WidgetDesignResponse } from '../widget/widget-design.ts';
 import { ReservationTypeTranslations } from '../reservations/reservation-types.ts';
 import { LocalDateString, LocalTimeOfDay } from '../services/service.ts';
 import { BookingStatus, ReservationLanguage, VisitStatus } from '../reservations/reservation.ts';
@@ -8,6 +8,7 @@ import { PublicSibling } from '../hq/hq.ts';
 import { PublicMenu } from '../settings/menus.ts';
 import { ExperienceChoice, RewardBasis } from '../experiences/experiences.ts';
 import { GiftCardCode } from '../gift-cards/gift-cards.ts';
+import { OpeningHoursBlock } from '../tenancy/location.ts';
 
 /**
  * The public booking API and guest self-service (block B15; RES-002, RES-013,
@@ -27,6 +28,11 @@ import { GiftCardCode } from '../gift-cards/gift-cards.ts';
  */
 
 export const CAPTCHA_HEADER = 'X-Captcha-Token';
+/**
+ * DR-191 (K), review round 4: the guest's gift card code on availability and
+ * holds (a header, never the URL), so a package's staff-only type is offered.
+ */
+export const GIFT_CARD_CODE_HEADER = 'X-Gift-Card-Code';
 
 const Instant = z.iso.datetime({ offset: true });
 const PartySize = z.coerce.number().int().min(1).max(1000);
@@ -48,16 +54,27 @@ export type PublicBookingState = z.infer<typeof PublicBookingState>;
 
 /**
  * The captcha the page shows when the server answers 403 CAPTCHA_REQUIRED
- * (decision B10; register DR-67 a, DR-77). No provider is chosen yet:
+ * (decision B10; register DR-67 a, DR-77 a): `turnstile` = Cloudflare
+ * Turnstile, the provider for now (free; an EU service may follow);
  * `unconfigured` means a challenge cannot be solved online (the page refers the
  * guest to the restaurant); `test` is the test double of the end-to-end tests
- * and local development, never allowed in production. The chosen provider adds
- * its own value and public site key here.
+ * and local development, never allowed in production.
  */
-export const CaptchaProvider = z.enum(['unconfigured', 'test']);
+export const CaptchaProvider = z.enum(['unconfigured', 'test', 'turnstile']);
 /** The answer the `test` provider's challenge produces and its verifier accepts. */
 export const TEST_CAPTCHA_TOKEN = 'captcha-test-pass';
 export type CaptchaProvider = z.infer<typeof CaptchaProvider>;
+
+/**
+ * What a page needs to show the captcha: the provider and, for `turnstile`,
+ * the public site key of the widget (TURNSTILE_SITE_KEY on the api). The
+ * secret key never leaves the api.
+ */
+export const CaptchaSettings = z.object({
+  provider: CaptchaProvider,
+  siteKey: z.string().min(1).optional(),
+});
+export type CaptchaSettings = z.infer<typeof CaptchaSettings>;
 
 export const PublicLocation = z.object({
   name: z.string(),
@@ -68,8 +85,11 @@ export const PublicLocation = z.object({
    */
   bookingClosed: z.boolean(),
   town: z.string(),
+  /** Null without a number, and while the location hides it from guests (DR-191 (1)). */
   phone: z.string().nullable(),
   timeZone: z.string(),
+  /** DR-191 (2): the opening hours to show (information only; times to book come from availability). */
+  openingHours: z.array(OpeningHoursBlock),
   /** The location's calendar date now. */
   today: LocalDateString,
   /** Online parties above this become a request (RES-014), or cannot book online when requests are off. */
@@ -82,7 +102,12 @@ export const PublicLocation = z.object({
   languages: z.array(ReservationLanguage),
   /** FEAT-019: the language the guest pages start in when neither the link nor the browser names one. */
   defaultLanguage: ReservationLanguage,
-  /** Block B22a (SET-003): the widget's styling and requested fields; a required phone is enforced on booking. */
+  /**
+   * Block B22a (SET-003): the widget's styling and requested fields; name and
+   * e-mail are always required and an asked phone is required. ZC item 11:
+   * `requireOccasion` / `requireNote` make an asked occasion or note required
+   * as well (absent = optional). Every required field is enforced on booking.
+   */
   widget: z.object({
     style: WidgetStyle,
     accent: z.string(),
@@ -91,6 +116,8 @@ export const PublicLocation = z.object({
     askPhone: z.boolean(),
     askOccasion: z.boolean(),
     askNote: z.boolean(),
+    requireOccasion: z.boolean().optional(),
+    requireNote: z.boolean().optional(),
     askMarketing: z.boolean(),
     fullerTimesHint: z.boolean(),
     showOffers: z.boolean(),
@@ -141,6 +168,9 @@ export const PublicLocation = z.object({
         translations: ReservationTypeTranslations,
         /** FEAT-020: the weekdays (ISO 1–7) the type is offered on; empty = every day. */
         weekdays: z.array(z.int().min(1).max(7)),
+        /** DR-191 (K): the dates it is offered, both inclusive (local); null = no limit. Staff-only types are never listed. */
+        validFrom: LocalDateString.nullable().optional(),
+        validUntil: LocalDateString.nullable().optional(),
       }),
     )
     .optional(),
@@ -159,8 +189,8 @@ export const PublicLocation = z.object({
   google: z.enum(['open', 'paused']),
   /** Block B37: open or closed for online booking (see PublicBookingState). */
   publicBooking: PublicBookingState,
-  /** Block B37: the captcha the page shows when one is asked (see CaptchaProvider). */
-  captcha: z.object({ provider: CaptchaProvider }),
+  /** Block B37: the captcha the page shows when one is asked (see CaptchaSettings; DR-77 a: Turnstile). */
+  captcha: CaptchaSettings,
   /**
    * FEAT-024 P8 (DR-161 s): the coming closures that ask for a notice on the
    * widget (online, from today to the booking horizon), earliest first —
@@ -178,6 +208,8 @@ export const PublicLocation = z.object({
   ),
 });
 export type PublicLocation = z.infer<typeof PublicLocation>;
+/** PublicLocation as the booking page reads it: the design tolerant (ZC tolerant read). */
+export const PublicLocationResponse = PublicLocation.extend({ design: WidgetDesignResponse });
 
 /** FEAT-020: `type` is the reservation type the guest chose; its days, times and zones then apply. */
 export const PublicAvailabilityQuery = z.strictObject({
@@ -236,6 +268,7 @@ export const PublicReservationRequest = z.strictObject({
     phone: z.string().trim().min(6).max(32).optional(),
     marketingConsent: z.boolean().optional(),
   }),
+  /** ZC item 11: required (422 `occasion` / `note` `required`) while the widget asks and requires it. */
   occasion: z.string().trim().min(1).max(200).optional(),
   note: z.string().trim().min(1).max(1000).optional(),
   /**
@@ -333,11 +366,26 @@ export const ManageView = z.object({
     /** Block B32 (FEAT-007 P4): the agreed Booking Experience, or null. */
     experience: PublicExperience.nullable(),
   }),
-  /** `timeZone` (block B37): the location's IANA zone, to show `cancelUntil` on its wall clock. */
-  location: z.object({ name: z.string(), town: z.string(), phone: z.string().nullable(), timeZone: z.string() }),
+  /**
+   * `timeZone` (block B37): the location's IANA zone, to show `cancelUntil` on its wall clock.
+   * `phone` is null while the location hides it from guests (DR-191 (1)); `openingHours` are
+   * information only (DR-191 (2)).
+   */
+  location: z.object({
+    name: z.string(),
+    town: z.string(),
+    phone: z.string().nullable(),
+    timeZone: z.string(),
+    openingHours: z.array(OpeningHoursBlock),
+  }),
   /** The last instant a free cancellation is possible (inclusive). */
   cancelUntil: Instant,
   canCancel: z.boolean(),
+  /**
+   * ZC item 1: the deadline has passed but the restaurant still lets the guest cancel online; a
+   * cancellation now is marked late (never charged). Always sent by the server.
+   */
+  lateCancel: z.boolean().optional(),
   /**
    * FEAT-022 (DR-147, DR-159): the guest may change date, time and party size
    * themselves — a confirmed booking, inside the cancellation window, without a
@@ -345,11 +393,34 @@ export const ManageView = z.object({
    * limit of the location.
    */
   canChange: z.boolean(),
+  /** ZC item 3: the last instant a change is possible online (inclusive); optional for older clients. */
+  changeUntil: Instant.optional(),
   maxPartySize: z.int().min(1),
+  /**
+   * ZC item 6: the time the restaurant proposed for this request, which the
+   * guest may accept (POST /manage/{token}/proposal/accept); null without one.
+   * Only the date and time, nothing of the staff side.
+   */
+  proposal: z.object({ date: LocalDateString, time: LocalTimeOfDay }).nullable().optional(),
 });
 export type ManageView = z.infer<typeof ManageView>;
 
-export const ManageCancelRequest = z.strictObject({});
+/**
+ * ZC item 6: the proposal the guest accepts, exactly as the manage page showed
+ * it (`ManageView.proposal`). A proposal replaced in the meantime is not
+ * accepted (409 NO_PROPOSAL), so a stale page never confirms another time.
+ */
+export const AcceptProposalRequest = z.strictObject({ date: LocalDateString, time: LocalTimeOfDay });
+export type AcceptProposalRequest = z.infer<typeof AcceptProposalRequest>;
+
+export const ManageCancelRequest = z.strictObject({
+  /**
+   * ZC item 1: the guest saw that the free-cancellation deadline has passed and confirms a late
+   * cancellation (the page showed `lateCancel`). Without it a late cancellation is refused with
+   * 409 LATE_CANCEL_NOT_CONFIRMED and nothing changes. The server still decides whether it is late.
+   */
+  acceptLate: z.boolean().optional(),
+});
 export type ManageCancelRequest = z.infer<typeof ManageCancelRequest>;
 
 /** FEAT-022: the times the guest may change to; the reservation's own type applies. */

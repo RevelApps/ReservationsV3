@@ -221,9 +221,11 @@ describe('the event log and the connection', () => {
     expect(old.status).toBe(401);
     const fresh = await deliver(app, clock, other.connection.id, rotated.secret, walkIn(clock));
     expect(fresh.status).toBe(200);
+    // The fake clock stands still, so both events carry the same occurred_at; the id (UUID v7 from the database's
+    // own clock) keeps them in the order they were written.
     const audit = await owner.query<{ action: string; after_json: unknown }>(
       `SELECT action, after_json FROM audit_event WHERE entity_id = $1 AND action LIKE 'integration.pos_secret_%'
-       ORDER BY occurred_at`,
+       ORDER BY occurred_at, id`,
       [other.connection.id],
     );
     expect(audit.rows.map((row) => row.action)).toEqual([

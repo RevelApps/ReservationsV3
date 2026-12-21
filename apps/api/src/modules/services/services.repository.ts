@@ -73,6 +73,7 @@ export class ServicesRepository extends ScopedRepository {
         .returning('id')
         .executeTakeFirstOrThrow();
       await writePolicies(trx, scope, row.id, body.channels);
+      await writeZones(trx, scope, row.id, body.zoneIds ?? [], []);
       const [service] = await loadServices(trx, locationOf(scope), { includeArchived: true, ids: [row.id] });
       await this.record(trx, scope, actor, 'service.created', 'service', row.id, undefined, auditService(service!));
       return service!;
@@ -103,6 +104,8 @@ export class ServicesRepository extends ScopedRepository {
         .execute();
       await trx.deleteFrom('service_channel_policy').where('service_id', '=', id).execute();
       await writePolicies(trx, scope, id, body.channels);
+      // DR-191 (A): left out keeps the zones; sent, it replaces them.
+      if (body.zoneIds !== undefined) await writeZones(trx, scope, id, body.zoneIds, before!.zoneIds);
       const [after] = await loadServices(trx, locationOf(scope), { includeArchived: true, ids: [id] });
       const action =
         !before!.archived && after!.archived
@@ -607,6 +610,10 @@ function serviceColumns(body: CreateServiceRequest) {
     capacity_value: capacity.mode === 'own' ? capacity.value : null,
     sort_order: body.sortOrder ?? 0,
     active: body.active ?? true,
+    // ZC item 14: left out = unchanged on an update, none on a create (the column default).
+    ...(body.onlineClosedTimes !== undefined
+      ? { online_closed_times: [...new Set(body.onlineClosedTimes)].sort() }
+      : {}),
   };
 }
 
@@ -629,6 +636,50 @@ async function writePolicies(
     };
   });
   await trx.insertInto('service_channel_policy').values(rows).execute();
+}
+
+/**
+ * DR-191 (A): replaces the zones a service may seat guests in. Every zone must
+ * be one of the location's; a zone archived meanwhile may stay linked, but
+ * may not be newly linked. Changing the set never moves a reservation.
+ */
+async function writeZones(
+  trx: Transaction<DB>,
+  scope: TenantContext,
+  serviceId: string,
+  zoneIds: string[],
+  kept: string[],
+): Promise<void> {
+  const wanted = [...new Set(zoneIds)];
+  if (wanted.length > 0) {
+    const zones = await trx
+      .selectFrom('zone')
+      .select(['id', 'archived_at'])
+      .where('location_id', '=', locationOf(scope))
+      .where('id', 'in', wanted)
+      .execute();
+    const details = wanted.flatMap((zoneId, index) => {
+      const zone = zones.find((row) => row.id === zoneId);
+      if (!zone) return [{ field: `zoneIds.${index}`, code: 'unknown' }];
+      if (zone.archived_at !== null && !kept.includes(zoneId))
+        return [{ field: `zoneIds.${index}`, code: 'zone_archived' }];
+      return [];
+    });
+    if (details.length > 0) throw ApiError.validation(details);
+  }
+  await trx.deleteFrom('service_zone').where('service_id', '=', serviceId).execute();
+  if (wanted.length === 0) return;
+  await trx
+    .insertInto('service_zone')
+    .values(
+      wanted.map((zoneId) => ({
+        organisation_id: scope.organisationId,
+        location_id: locationOf(scope),
+        service_id: serviceId,
+        zone_id: zoneId,
+      })),
+    )
+    .execute();
 }
 
 function exceptionColumns(body: CreateServiceExceptionRequest) {

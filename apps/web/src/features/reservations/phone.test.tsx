@@ -28,11 +28,11 @@ const rows = [
   reservation(4, { time: '21:00', seatId: null, bookingStatus: 'cancelled' }),
 ];
 
-function setup() {
+function setup(items = rows) {
   return fakeApi({
     'GET /me': () => ok(me({ locationId: LOC_A, permissions: PERMISSIONS })),
     [`GET /orgs/${ORG}/locations`]: () => ok({ items: [location(LOC_A, 'Noord Utrecht')] }),
-    [`GET ${BASE}/reservations`]: () => ok({ items: rows }),
+    [`GET ${BASE}/reservations`]: () => ok({ items }),
     [`GET ${BASE}/operational-day`]: () => ok(operationalDay()),
     [`GET ${BASE}/floor`]: () => ok(floor()),
     [`GET ${BASE}/day-strip`]: () =>
@@ -127,5 +127,26 @@ describe('Bookings on a phone (item 3)', () => {
     fireEvent.click(within(calendar).getByRole('button', { name: /Gast 3/ }));
     expect(await screen.findByRole('dialog', { name: 'Gast 3' })).toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'Kalender' })).toBeInTheDocument();
+  });
+});
+
+// ZC item 6: on a phone, too, a request with an open time proposal says so.
+describe('a request with a proposed time on a phone', () => {
+  it('its line is marked "Voorgesteld", with the proposed time; a request without one has no mark', async () => {
+    media(true);
+    setup([
+      reservation(1, {
+        time: '19:00',
+        bookingStatus: 'request',
+        proposal: { date: DATE, time: '20:30', startAt: `${DATE}T18:30:00.000Z` },
+      }),
+      reservation(2, { time: '21:00', seatId: K2, bookingStatus: 'request' }),
+    ]);
+    renderApp(`/l/${LOC_A}/reservations?date=${DATE}`);
+    const calendar = await screen.findByRole('region', { name: 'Kalender' });
+    const line = within(calendar).getByRole('button', { name: /Gast 1/ });
+    expect(within(line).getByText('Voorgesteld')).toHaveAttribute('title', `Voorgesteld: ${DATE} 20:30`);
+    const other = within(calendar).getByRole('button', { name: /Gast 2/ });
+    expect(within(other).queryByText('Voorgesteld')).toBeNull();
   });
 });

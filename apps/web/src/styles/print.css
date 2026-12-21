@@ -1,0 +1,78 @@
+/* DR-191 (P): the print view of the service list. Only while printing is the
+   list shown; on screen it never takes room. The browser prints it: no server
+   export, no stored PDF. The table header (date, service and location, and
+   the column names) repeats on every page; @page numbers every page. */
+.svcprint {
+  display: none;
+}
+
+@page {
+  size: A4 portrait;
+  margin: 14mm 12mm 16mm;
+  @bottom-right {
+    content: counter(page) ' / ' counter(pages);
+    font:
+      9pt system-ui,
+      sans-serif;
+  }
+}
+
+@media print {
+  body > *:not(.svcprint) {
+    display: none !important;
+  }
+  .svcprint {
+    display: block;
+    color: #000;
+    background: #fff;
+    font:
+      10pt/1.35 system-ui,
+      sans-serif;
+  }
+  .svcprint table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+  .svcprint thead {
+    display: table-header-group;
+  }
+  .svcprint tfoot {
+    display: table-footer-group;
+  }
+  .svcprint th {
+    text-align: left;
+    border-bottom: 1px solid #000;
+    padding: 2mm 1.5mm;
+  }
+  .svcprint .svcprint-head {
+    font-size: 12pt;
+    border-bottom: 0;
+  }
+  .svcprint td {
+    padding: 1.2mm 1.5mm;
+    vertical-align: top;
+  }
+  .svcprint tbody {
+    break-inside: auto;
+  }
+  .svcprint .svcprint-row,
+  .svcprint .svcprint-notes {
+    break-inside: avoid;
+  }
+  .svcprint .svcprint-row td {
+    border-top: 0.5pt solid #999;
+  }
+  .svcprint .svcprint-sub,
+  .svcprint .svcprint-notes td {
+    font-size: 9pt;
+    color: #333;
+  }
+  .svcprint .svcprint-total td {
+    font-weight: 600;
+    border-top: 1px solid #000;
+  }
+  .svcprint .svcprint-note {
+    font-size: 9pt;
+    margin: 0 0 2mm;
+  }
+}

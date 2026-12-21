@@ -1,14 +1,14 @@
 import {
   type ExceptionCause,
   type ExceptionItem,
-  GUEST_LANGUAGES,
   type ImportJob,
   type ImportPreview,
   type LawfulBasis,
   type OccupancyChoice,
-  RESERVATION_STATUSES,
   type ResolveDecision,
   type TargetField,
+  VALUE_TARGETS,
+  type ValueMappedField,
   localeTag,
   pickLocale,
 } from '@guestit/contracts';
@@ -42,6 +42,7 @@ const DRY_RUN_ERRORS = [
   'IMPORT_FAILED',
   'IMPORT_NOT_MAPPED',
   'IMPORT_MAPPING_INCOMPLETE',
+  'IMPORT_SOURCE_ERASED',
   'FORBIDDEN',
 ] as const;
 const RESOLVE_ERRORS = [
@@ -51,11 +52,35 @@ const RESOLVE_ERRORS = [
   'IMPORT_INVALID_DECISION',
   'IMPORT_UNKNOWN_GROUP',
   'IMPORT_UNKNOWN_ROW',
+  'IMPORT_SOURCE_ERASED',
   'FORBIDDEN',
 ] as const;
-const MAP_ERRORS = ['STALE_VERSION', 'IMPORT_VALUE_MAPPING', 'IMPORT_BUSY', 'IMPORT_FILE_MISSING'] as const;
+const MAP_ERRORS = [
+  'STALE_VERSION',
+  'IMPORT_VALUE_MAPPING',
+  'IMPORT_BUSY',
+  'IMPORT_FILE_MISSING',
+  'IMPORT_BATCH_COMMITTING',
+] as const;
 const IDENTITY: readonly ExceptionCause[] = ['identity_conflict', 'identity_ambiguous'];
 const fieldKey = (field: TargetField) => field.replace('.', '_');
+/** An unreadable block or consent says what it means for the guest: not blocked, no consent. */
+const IGNORED_MEANS: Partial<Record<TargetField, 'ignored_blocked' | 'ignored_consent'>> = {
+  'guest.blocked': 'ignored_blocked',
+  'guest.marketingConsent': 'ignored_consent',
+  'guest.smsConsent': 'ignored_consent',
+};
+const noticeKey = (notice: { field: TargetField; code: string }) =>
+  (notice.code === 'ignored_value' ? IGNORED_MEANS[notice.field] : undefined) ?? notice.code;
+
+/** The label of an allowed value of a value-mapped field (DR-189: salutation and guest status too). */
+const valueLabelKey = (field: ValueMappedField, value: string): string =>
+  ({
+    'reservation.status': `res.booking.${value}`,
+    'guest.language': `settings.templates.lang.${value}`,
+    'guest.salutation': value === 'none' ? 'guests.editor.noSalutation' : `res.salutation.${value}`,
+    'guest.status': `settings.import.rating.${value}`,
+  })[field];
 
 function useDryError(codes: readonly string[]) {
   const { t } = useTranslation();
@@ -119,7 +144,10 @@ function DryRunOptions({ job }: { job: ImportJob }) {
   const [dietary, setDietary] = useState(previous?.dietary.included ?? false);
   const [basis, setBasis] = useState<LawfulBasis>(previous?.dietary.lawfulBasis ?? 'consent');
   const [note, setNote] = useState(previous?.dietary.note ?? '');
-  const hasDietary = (job.mapping?.entries ?? []).some((entry) => entry.targetField === 'guest.dietary');
+  // DR-194: allergy columns need the same permission as the dietary column.
+  const hasDietary = (job.mapping?.entries ?? []).some((entry) =>
+    ['guest.dietary', 'guest.allergens', 'guest.allergyText'].includes(entry.targetField ?? ''),
+  );
   const mayDietary = can('import.dietary');
   const noteMissing = dietary && basis === 'other' && note.trim() === '';
   const run = useMutation({
@@ -250,6 +278,14 @@ function PreviewSummary({
         ['merged', preview.guests.merged],
         ['contactOnly', preview.guests.contactOnly],
         ['possibleDuplicates', preview.guests.possibleDuplicates],
+        // DR-194 (l): shown only when the dry run counted them (a Zenchef guest export).
+        ...(
+          [
+            ['withoutContact', preview.guests.withoutContact],
+            ['nameFromCompany', preview.guests.nameFromCompany],
+            ['nameUnknown', preview.guests.nameUnknown],
+          ] as const
+        ).flatMap(([key, value]): [string, number][] => (value ? [[key, value]] : [])),
       ],
     ],
     [
@@ -262,6 +298,25 @@ function PreviewSummary({
         ['skipped', preview.reservations.skipped],
       ],
     ],
+    // DR-194 (l): one outcome per input row; the figures add up to the rows in the file.
+    ...(preview.rowOutcomes
+      ? [
+          [
+            'outcome',
+            (
+              [
+                ['newProfile', preview.rowOutcomes.newProfile],
+                ['sameGuest', preview.rowOutcomes.sameGuest],
+                ['existing', preview.rowOutcomes.existing],
+                ['contactOnly', preview.rowOutcomes.contactOnly],
+                ['pending', preview.rowOutcomes.pending],
+                ['skipped', preview.rowOutcomes.skipped],
+                ['noGuest', preview.rowOutcomes.noGuest],
+              ] as [string, number][]
+            ).filter(([, value]) => value > 0),
+          ] as [string, [string, number][]],
+        ]
+      : []),
   ];
   return (
     <div className="imppreview" data-testid="import-preview">
@@ -281,6 +336,39 @@ function PreviewSummary({
         <div className="vmsg waar" role="status" data-testid="import-invalid">
           <Icon name="x" />
           <span>{t('settings.import.dry.invalidRows', { count: preview.invalid })}</span>
+        </div>
+      ) : null}
+      {(preview.guests.beyondRetention ?? 0) > 0 ? (
+        <div className="vmsg waar" role="status" data-testid="import-beyond-retention">
+          <Icon name="help" />
+          <span>{t('settings.import.dry.beyondRetention', { count: preview.guests.beyondRetention })}</span>
+        </div>
+      ) : null}
+      {(preview.notices ?? []).map((notice) => (
+        <div
+          key={`${notice.field}-${notice.code}`}
+          className="vmsg waar"
+          role="status"
+          data-testid={`import-notice-${notice.code}`}
+        >
+          <Icon name="help" />
+          <span>
+            {t(`settings.import.dry.notice.${noticeKey(notice)}`, {
+              count: notice.count,
+              field: t(`settings.import.fields.${fieldKey(notice.field)}`),
+            })}
+          </span>
+        </div>
+      ))}
+      {(preview.newGuestTags ?? []).length > 0 ? (
+        <div className="vmsg waar" role="status" data-testid="import-new-tags">
+          <Icon name="help" />
+          <span>
+            {t('settings.import.dry.newGuestTags', {
+              count: preview.newGuestTags!.length,
+              names: preview.newGuestTags!.join(', '),
+            })}
+          </span>
         </div>
       ) : null}
       <div className="impfigs">
@@ -406,8 +494,7 @@ function ValueMappingEditor({ job, preview }: { job: ImportJob; preview: ImportP
       <p className="t-sm ink2">{t('settings.import.dry.unmappedHint')}</p>
       <ul>
         {preview.unmappedValues.map((item) => {
-          const options: readonly string[] =
-            item.field === 'reservation.status' ? RESERVATION_STATUSES : GUEST_LANGUAGES;
+          const options = VALUE_TARGETS[item.field];
           const key = keyOf(item.field, item.value);
           return (
             <li key={key} className="rowflex">
@@ -427,9 +514,7 @@ function ValueMappingEditor({ job, preview }: { job: ImportJob; preview: ImportP
                 <option value="">{t('settings.import.dry.choose')}</option>
                 {options.map((option) => (
                   <option key={option} value={option}>
-                    {item.field === 'reservation.status'
-                      ? t(`res.booking.${option}`)
-                      : t(`settings.templates.lang.${option}`)}
+                    {t(valueLabelKey(item.field, option))}
                   </option>
                 ))}
               </select>

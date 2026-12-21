@@ -12,8 +12,9 @@ import { translated } from '@guestit/contracts';
 import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, type RefObject, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ApiError, NetworkError, newIdempotencyKey, randomId } from '../../lib/api/client';
-import { useSubmitKey } from '../../lib/api/submit-key';
+import { ApiError, newIdempotencyKey, randomId } from '../../lib/api/client';
+import { keepsSubmitKey, useSubmitKey } from '../../lib/api/submit-key';
+import { challengeWaits, refusedAnswers } from '../../lib/captcha/Turnstile';
 import { addDays, formatBusinessDate, formatMoney, formatTime } from '../../lib/i18n';
 import { LoadingState } from '../../ui/States';
 import { publicApi } from './api';
@@ -92,8 +93,17 @@ export function BookingFlow({
   const locale = (i18n.resolvedLanguage ?? 'nl') as Locale;
   // FEAT-021: the restaurant's own text in the guest's language, else the standard one.
   const own = (key: WidgetTextKey, standard: string) => location.design.texts[locale]?.[key]?.trim() || standard;
+  // ZC item 10: the restaurant's welcome text in the guest's language, as plain text; none shows nothing.
+  const welcome = location.design.welcome?.[locale]?.trim();
   const packages = location.design.packages;
   const packageOf = (id: string) => packages.items[id];
+  // ZC item 9: the price with what it is for; no basis shows the amount alone. Nothing is charged.
+  const priceText = (cents: number, basis: 'per_person' | 'per_reservation' | null | undefined) => {
+    const price = formatMoney(cents, 'EUR', locale);
+    if (basis === 'per_person') return t('pub.type.pricePerPerson', { price });
+    if (basis === 'per_reservation') return t('pub.type.pricePerReservation', { price });
+    return price;
+  };
   // Part (b): the package photo, when the layout shows photos and the image can be shown.
   const images = useWidgetImages();
   const photoOf = (id: string) => (packages.photo === 'none' ? null : images.url(packageOf(id)?.photo));
@@ -118,12 +128,20 @@ export function BookingFlow({
   // FEAT-025 § 3.4 (slice 3c): a code the server accepted. A package books with its own type, until its last day.
   const [giftCard, setGiftCard] = useState<AppliedGiftCard | null>(null);
   const packageCheck = giftCard?.check.kind === 'package' ? giftCard.check : null;
+  // DR-191 (K), review round 4: the package's code goes with availability and holds, so its type is offered.
+  const packageCode = packageCheck ? giftCard!.code : null;
   const packageType = packageCheck?.reservationTypeId ?? null;
   const [hold, setHold] = useState<PublicHold | null>(null);
   const [result, setResult] = useState<PublicReservation | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
   const [busy, setBusy] = useState(false);
   const [challenge, setChallenge] = useState<((token: string) => void) | null>(null);
+  // The guest's own time is being held again after an offer went (P5): the form waits for it.
+  const [reholding, setReholding] = useState(false);
+  // Every challenge mounts a fresh captcha widget: a Turnstile token verifies once (DR-77 a).
+  const [challengeRound, setChallengeRound] = useState(0);
+  const [challengeWaitsForGuest, setChallengeWaits] = useState(false);
+  const refused = useRef(0);
   const holdKey = useSubmitKey();
   const heading = useRef<HTMLHeadingElement>(null);
   // Block B32: the offers for the time the guest chose, what they picked, and the choice being booked.
@@ -142,8 +160,8 @@ export function BookingFlow({
   const months = [...new Set(dates.map(monthOf))];
   const monthQueries = useQueries({
     queries: months.map((month) => ({
-      queryKey: ['pub', 'month', slug, month, pax, packageType ?? typeId],
-      queryFn: () => publicApi.month(slug, month, pax, packageType ?? typeId),
+      queryKey: ['pub', 'month', slug, month, pax, packageType ?? typeId, packageCode],
+      queryFn: () => publicApi.month(slug, month, pax, packageType ?? typeId, packageCode),
       enabled: step === 'choose',
     })),
   });
@@ -162,16 +180,25 @@ export function BookingFlow({
         : null;
   // FEAT-020 (AC-1): only the types offered on the date shown; a chosen type the date leaves out no longer counts.
   const typesOfDay = date
-    ? types.filter((type) => type.weekdays.length === 0 || type.weekdays.includes(weekdayOf(date)))
+    ? types.filter(
+        (type) =>
+          (type.weekdays.length === 0 || type.weekdays.includes(weekdayOf(date))) &&
+          // DR-191 (K): only inside the type's period (both ends inclusive).
+          (!type.validFrom || date >= type.validFrom) &&
+          (!type.validUntil || date <= type.validUntil),
+      )
     : types;
   const chosenType = typesOfDay.some((type) => type.id === typeId) ? typeId : null;
   // A package with a type replaces the guest's choice (the server enforces it): no question, no missing type.
   const bookedType = packageType ?? chosenType;
-  const typeMissing = !packageType && types.length > 0 && chosenType === null;
-  const noTypeThisDay = !packageType && types.length > 0 && typesOfDay.length === 0;
+  // DR-191 (K, review round 2): as the server, a type whose period ended before the date no longer asks for a
+  // choice; with none left that day the booking needs no type (as once the type left the page).
+  const typesAsked = date ? types.filter((type) => !type.validUntil || type.validUntil >= date) : types;
+  const typeMissing = !packageType && typesAsked.length > 0 && chosenType === null;
+  const noTypeThisDay = !packageType && typesAsked.length > 0 && typesOfDay.length === 0;
   const dayQuery = useQuery({
-    queryKey: ['pub', 'day', slug, date, pax, bookedType],
-    queryFn: () => publicApi.day(slug, date!, pax, bookedType),
+    queryKey: ['pub', 'day', slug, date, pax, bookedType, packageCode],
+    queryFn: () => publicApi.day(slug, date!, pax, bookedType, packageCode),
     enabled: step === 'choose' && date !== null && route !== 'too-large',
     staleTime: 0,
   });
@@ -193,15 +220,24 @@ export function BookingFlow({
 
   const go = (next: Step) => {
     setChallenge(null);
+    setReholding(false);
     setStep(next);
   };
 
-  /** After 403 CAPTCHA_REQUIRED: shows the challenge, then repeats the refused write with its answer. */
-  const requestCaptcha = (retry: (token: string) => void) =>
+  /**
+   * After 403 CAPTCHA_REQUIRED: shows the challenge, then repeats the refused write with its answer.
+   * `refusedWithAnswer`: the refused write carried an answer; after one automatic retry the guest
+   * starts each further widget (DR-77), so a widget that solves itself cannot loop into 429.
+   */
+  const requestCaptcha = (retry: (token: string) => void, refusedWithAnswer = false) => {
+    refused.current = refusedAnswers(refused.current, refusedWithAnswer);
+    setChallengeWaits(challengeWaits(refused.current));
+    setChallengeRound((round) => round + 1);
     setChallenge(() => (token: string) => {
       setChallenge(null);
       retry(token);
     });
+  };
 
   /** P13 (DR-19): "shown" and "selected", once per widget session and offer; a lost signal is no error. */
   const signal = (kind: 'shown' | 'selected', chosen: AvailabilitySlot, offer: ExperienceOffer) => {
@@ -275,7 +311,7 @@ export function BookingFlow({
         ...(bookedType ? { reservationTypeId: bookedType } : {}),
         ...extra,
       },
-      { idempotencyKey: holdKey.current(), ...(captchaToken ? { captchaToken } : {}) },
+      { idempotencyKey: holdKey.current(), giftCardCode: packageCode, ...(captchaToken ? { captchaToken } : {}) },
     );
     holdKey.renew();
     return taken;
@@ -304,6 +340,9 @@ export function BookingFlow({
     }
     holdKey.once(async () => {
       setBusy(true);
+      // A captcha token verifies once (Turnstile, DR-77 a): once the alternative's hold used it, the
+      // guest's own time goes without it, and a new challenge retries the own time only.
+      let offerTried = false;
       try {
         if (offer) {
           try {
@@ -329,19 +368,24 @@ export function BookingFlow({
           } catch (error) {
             if (!(error instanceof ApiError && (error.status === 409 || error.status === 422))) throw error;
             // P5: the alternative went meanwhile — the guest's own time instead, said plainly.
+            offerTried = true;
             holdKey.renew();
             setExperienceNotice({ alternative: offer.alternativeTime, own: option.time });
           }
         }
-        const taken = await holdAt(option.time, option.occurrence, {}, captchaToken);
+        const taken = await holdAt(option.time, option.occurrence, {}, offerTried ? undefined : captchaToken);
         setSlot(option);
         setHold(taken);
         setOffers(null);
         go('details');
       } catch (error) {
-        if (!(error instanceof NetworkError)) holdKey.renew();
+        // DR-77 (review round 3): a challenge keeps the key, so its answer repeats the same hold.
+        if (!keepsSubmitKey(error)) holdKey.renew();
         if (isCode(error, 'CAPTCHA_REQUIRED')) {
-          requestCaptcha((token) => takeHold(option, offer, token));
+          requestCaptcha(
+            (token) => takeHold(option, offerTried ? undefined : offer, token),
+            captchaToken !== undefined && !offerTried,
+          );
           return;
         }
         if (isCode(error, 'PUBLIC_BOOKING_CLOSED')) {
@@ -368,6 +412,23 @@ export function BookingFlow({
     const alternative = slot.time;
     setExperience(null);
     setExperienceNotice({ alternative, own: own.time });
+    await holdOwnTime(own, alternative);
+  };
+
+  /**
+   * The guest's own time after the offer went (P5). A 403 CAPTCHA_REQUIRED shows the challenge and holds the
+   * own time again with its answer, the form kept but hidden until that hold is there (DR-77, review rounds 2-4);
+   * a refusal of the time itself, or the guest leaving the challenge, sends the guest back to the times.
+   */
+  const holdOwnTime = async (
+    own: AvailabilitySlot,
+    alternative: string,
+    captchaToken?: string,
+    // DR-77 (review round 3): one key for this hold, also across its challenge (a lost answer is replayed).
+    idempotencyKey = newIdempotencyKey(),
+  ) => {
+    // Review round 3: no confirm until the own time is held (or refused).
+    setReholding(true);
     try {
       const taken = await publicApi.hold(
         slug,
@@ -378,14 +439,36 @@ export function BookingFlow({
           partySize: pax,
           ...(bookedType ? { reservationTypeId: bookedType } : {}),
         },
-        { idempotencyKey: newIdempotencyKey() },
+        { idempotencyKey, giftCardCode: packageCode, ...(captchaToken ? { captchaToken } : {}) },
       );
       setSlot(own);
       setHold(taken);
-    } catch {
+      setReholding(false);
+    } catch (error) {
+      if (isCode(error, 'CAPTCHA_REQUIRED')) {
+        // Until it is held the form stays hidden (review round 4: also behind the challenge, whose way back leads
+        // to the times), and no longer carries the alternative's spent hold.
+        setSlot(own);
+        setHold(null);
+        requestCaptcha(
+          (token) => void holdOwnTime(own, alternative, token, idempotencyKey),
+          captchaToken !== undefined,
+        );
+        return;
+      }
       setExperienceNotice({ alternative, own: null });
       backToTimes('taken');
     }
+  };
+
+  /** DR-77 (12), review round 4: the guest left the own time's challenge; nothing is held, so back to the times. */
+  const leaveRehold = () => {
+    setExperienceNotice(null);
+    setNotice(null);
+    setHold(null);
+    setSlot(null);
+    setSelected(null);
+    go('choose');
   };
 
   /** The hold ran out (or the time was taken meanwhile): back to fresh times of the same date, nothing booked. */
@@ -424,63 +507,67 @@ export function BookingFlow({
         <h1 ref={heading} tabIndex={-1}>
           {own('title', t('pub.party.title'))}
         </h1>
+        {welcome ? <p className="pub-intro pub-welcome">{welcome}</p> : null}
         <Notices location={location} locale={locale} />
-        <div className="pub-row">
-          <label className="pub-sel">
-            <select
-              aria-label={t('pub.party.label')}
-              value={pax}
-              onChange={(event) => {
-                setPax(Number(event.target.value));
-                setSelected(null);
-                setOffers(null);
-              }}
-            >
-              {Array.from({ length: Math.max(maxPax, pax) }, (_, i) => i + 1).map((n) => (
-                <option key={n} value={n}>
-                  {t('pub.party.persons', { count: n })}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="pub-sel">
-            <select
-              aria-label={t('pub.date.label')}
-              value={date ?? ''}
-              onChange={(event) => {
-                setChosen(event.target.value);
-                setSelected(null);
-                setOffers(null);
-              }}
-            >
-              {date === null ? <option value="">{t('pub.date.label')}</option> : null}
-              {dates.map((d) => (
-                <option key={d} value={d} disabled={statuses ? !open(statuses[d]) : false}>
-                  {dateLabel(d, locale)}
-                  {statuses?.[d] === 'closed' ? ` · ${t('pub.date.closed')}` : ''}
-                </option>
-              ))}
-            </select>
-          </label>
-        </div>
-        <GiftCardCode
-          slug={slug}
-          preview={preview}
-          applied={giftCard}
-          onApply={(applied) => {
-            setGiftCard(applied);
-            setSelected(null);
-            setOffers(null);
-            // A package suggests its guests; the guest may still change the party.
-            const guestsOfPackage = applied.check.kind === 'package' ? applied.check.packageGuests : null;
-            if (guestsOfPackage && guestsOfPackage <= maxPax) setPax(guestsOfPackage);
-          }}
-          onRemove={() => {
-            setGiftCard(null);
-            setSelected(null);
-            setOffers(null);
-          }}
-        />
+        {/* Locked while a challenge is open (DR-77): its answer repeats exactly the hold the guest asked for. */}
+        <fieldset className="pub-choose-fields" disabled={challenge !== null}>
+          <div className="pub-row">
+            <label className="pub-sel">
+              <select
+                aria-label={t('pub.party.label')}
+                value={pax}
+                onChange={(event) => {
+                  setPax(Number(event.target.value));
+                  setSelected(null);
+                  setOffers(null);
+                }}
+              >
+                {Array.from({ length: Math.max(maxPax, pax) }, (_, i) => i + 1).map((n) => (
+                  <option key={n} value={n}>
+                    {t('pub.party.persons', { count: n })}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="pub-sel">
+              <select
+                aria-label={t('pub.date.label')}
+                value={date ?? ''}
+                onChange={(event) => {
+                  setChosen(event.target.value);
+                  setSelected(null);
+                  setOffers(null);
+                }}
+              >
+                {date === null ? <option value="">{t('pub.date.label')}</option> : null}
+                {dates.map((d) => (
+                  <option key={d} value={d} disabled={statuses ? !open(statuses[d]) : false}>
+                    {dateLabel(d, locale)}
+                    {statuses?.[d] === 'closed' ? ` · ${t('pub.date.closed')}` : ''}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+          <GiftCardCode
+            slug={slug}
+            preview={preview}
+            applied={giftCard}
+            onApply={(applied) => {
+              setGiftCard(applied);
+              setSelected(null);
+              setOffers(null);
+              // A package suggests its guests; the guest may still change the party.
+              const guestsOfPackage = applied.check.kind === 'package' ? applied.check.packageGuests : null;
+              if (guestsOfPackage && guestsOfPackage <= maxPax) setPax(guestsOfPackage);
+            }}
+            onRemove={() => {
+              setGiftCard(null);
+              setSelected(null);
+              setOffers(null);
+            }}
+          />
+        </fieldset>
         {route === 'request' ? (
           <p className="pub-note">{t('pub.party.request', { max: location.onlineMaxParty })}</p>
         ) : null}
@@ -503,7 +590,12 @@ export function BookingFlow({
                 {nextFree ? (
                   <p>
                     {t('pub.date.next')}{' '}
-                    <button type="button" className="pub-link" onClick={() => setChosen(nextFree)}>
+                    <button
+                      type="button"
+                      className="pub-link"
+                      disabled={challenge !== null}
+                      onClick={() => setChosen(nextFree)}
+                    >
                       {formatBusinessDate(nextFree, locale)}
                     </button>
                   </p>
@@ -539,7 +631,7 @@ export function BookingFlow({
                         <span className="pub-pkg-name">{type.name}</span>
                         {description ? <span className="pub-pkg-desc">{description}</span> : null}
                         {item?.priceCents != null ? (
-                          <span className="pub-pkg-price">{formatMoney(item.priceCents, 'EUR', locale)}</span>
+                          <span className="pub-pkg-price">{priceText(item.priceCents, item.priceBasis)}</span>
                         ) : null}
                       </span>
                     );
@@ -550,6 +642,7 @@ export function BookingFlow({
                         role="radio"
                         className="pub-pkg"
                         aria-checked={chosenType === type.id}
+                        disabled={challenge !== null}
                         onClick={() => {
                           setTypeId(type.id);
                           setSelected(null);
@@ -606,10 +699,12 @@ export function BookingFlow({
             ) : null}
             {challenge ? (
               <CaptchaChallenge
-                provider={location.captcha.provider}
+                key={challengeRound}
+                captcha={location.captcha}
                 phone={location.phone}
                 onSolved={challenge}
                 onBack={() => setChallenge(null)}
+                waits={challengeWaitsForGuest}
               />
             ) : !statuses || (date && dayQuery.isPending) ? (
               <LoadingState />
@@ -681,13 +776,16 @@ export function BookingFlow({
         </h1>
         {challenge ? (
           <CaptchaChallenge
-            provider={location.captcha.provider}
+            key={challengeRound}
+            captcha={location.captcha}
             phone={location.phone}
             onSolved={challenge}
-            onBack={() => setChallenge(null)}
+            onBack={reholding ? leaveRehold : () => setChallenge(null)}
+            waits={challengeWaitsForGuest}
           />
         ) : null}
-        <div hidden={challenge !== null}>
+        {reholding && !challenge ? <p role="status">{t('pub.time.holding')}</p> : null}
+        <div hidden={challenge !== null || reholding}>
           <DetailsForm
             location={location}
             date={date!}
@@ -701,6 +799,18 @@ export function BookingFlow({
                 : null
             }
             onExperienceGone={() => void experienceGone()}
+            // ZC item 11: the server required a field the page's settings did not; reload them. Fetched and set
+            // directly, so a failed reload leaves the page (and what the guest typed) as it is. Only a current
+            // reload writes: one a newer reload or a newer 422 outdated never overwrites newer settings.
+            onSettingsStale={
+              preview
+                ? undefined
+                : async (isCurrent) => {
+                    const fresh = await publicApi.location(slug);
+                    if (!isCurrent()) throw new Error('superseded');
+                    queryClient.setQueryData(['pub', 'location', slug], fresh);
+                  }
+            }
             onBack={() => {
               setHold(null);
               setExperience(null);

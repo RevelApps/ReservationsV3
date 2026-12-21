@@ -1,5 +1,7 @@
 import {
+  type AcceptProposalRequest,
   CAPTCHA_HEADER,
+  GIFT_CARD_CODE_HEADER,
   type CreateGiftCardOrderRequest,
   DayAvailability,
   GiftCardCheckout,
@@ -13,7 +15,7 @@ import {
   type PublicHoldRequest,
   PublicGiftCardCheck,
   PublicGiftCardOrder,
-  PublicLocation,
+  PublicLocationResponse,
   PublicShop,
   PublicUnsubscribe,
   PublicVoucher,
@@ -33,32 +35,41 @@ const book = (slug: string, suffix = '') => `/public/book/${encodeURIComponent(s
 const shop = (slug: string, suffix = '') => `/public/shop/${encodeURIComponent(slug)}${suffix}`;
 const manage = (token: string, suffix = '') => `/manage/${encodeURIComponent(token)}${suffix}`;
 const captcha = (token: string | undefined) => (token ? { [CAPTCHA_HEADER]: token } : undefined);
+/** DR-191 (K), review round 4: a package's code opens its staff-only type; a header, never the URL. */
+const giftCardCode = (code: string | null | undefined) => (code ? { [GIFT_CARD_CODE_HEADER]: code } : undefined);
 
 export interface Write {
   idempotencyKey: string;
   captchaToken?: string;
 }
 
+/** A hold: also the package's gift card code, when the booking is for one (DR-191 (K)). */
+export interface HoldWrite extends Write {
+  giftCardCode?: string | null;
+}
+
 export const publicApi = {
-  location: (slug: string) => apiRequest('GET', book(slug), { schema: PublicLocation, anonymous: true }),
+  location: (slug: string) => apiRequest('GET', book(slug), { schema: PublicLocationResponse, anonymous: true }),
   // FEAT-020: `type` is the reservation type the guest chose; its days, times and zones then apply.
-  month: (slug: string, month: string, pax: number, type?: string | null) =>
+  month: (slug: string, month: string, pax: number, type?: string | null, code?: string | null) =>
     apiRequest('GET', book(slug, `/availability/month?month=${month}&pax=${pax}${type ? `&type=${type}` : ''}`), {
       schema: MonthAvailability,
       anonymous: true,
+      headers: giftCardCode(code),
     }),
-  day: (slug: string, date: string, pax: number, type?: string | null) =>
+  day: (slug: string, date: string, pax: number, type?: string | null, code?: string | null) =>
     apiRequest('GET', book(slug, `/availability?date=${date}&pax=${pax}${type ? `&type=${type}` : ''}`), {
       schema: DayAvailability,
       anonymous: true,
+      headers: giftCardCode(code),
     }),
-  hold: (slug: string, body: PublicHoldRequest, write: Write) =>
+  hold: (slug: string, body: PublicHoldRequest, write: HoldWrite) =>
     apiRequest('POST', book(slug, '/holds'), {
       body,
       schema: PublicHold,
       anonymous: true,
       idempotencyKey: write.idempotencyKey,
-      headers: captcha(write.captchaToken),
+      headers: { ...captcha(write.captchaToken), ...giftCardCode(write.giftCardCode) },
     }),
   reserve: (slug: string, body: PublicReservationRequest, write: Write) =>
     apiRequest('POST', book(slug, '/reservations'), {
@@ -125,8 +136,14 @@ export const publicApi = {
   experienceEvent: (slug: string, body: ExperienceEventRequest, idempotencyKey: string) =>
     apiRequest('POST', book(slug, '/experience-events'), { body, anonymous: true, idempotencyKey }),
   manageView: (token: string) => apiRequest('GET', manage(token), { schema: ManageView, anonymous: true }),
-  manageCancel: (token: string, idempotencyKey: string) =>
-    apiRequest('POST', manage(token, '/cancel'), { body: {}, schema: ManageView, anonymous: true, idempotencyKey }),
+  /** ZC item 1: `acceptLate` only when the page showed the late-cancellation warning. */
+  manageCancel: (token: string, idempotencyKey: string, acceptLate = false) =>
+    apiRequest('POST', manage(token, '/cancel'), {
+      body: acceptLate ? { acceptLate: true } : {},
+      schema: ManageView,
+      anonymous: true,
+      idempotencyKey,
+    }),
   // FEAT-022 (DR-147, DR-159): the guest's own change; the reservation's type applies on the server.
   manageMonth: (token: string, month: string, pax: number) =>
     apiRequest('GET', manage(token, `/availability/month?month=${month}&pax=${pax}`), {
@@ -144,4 +161,12 @@ export const publicApi = {
     apiRequest('POST', manage(token, '/review'), { body, schema: ManageReview, anonymous: true, idempotencyKey }),
   manageChange: (token: string, body: ManageChangeRequest, idempotencyKey: string) =>
     apiRequest('POST', manage(token, '/change'), { body, schema: ManageView, anonymous: true, idempotencyKey }),
+  /** ZC item 6: the guest accepts the time the restaurant proposed for their request. */
+  manageAcceptProposal: (token: string, body: AcceptProposalRequest, idempotencyKey: string) =>
+    apiRequest('POST', manage(token, '/proposal/accept'), {
+      body,
+      schema: ManageView,
+      anonymous: true,
+      idempotencyKey,
+    }),
 };

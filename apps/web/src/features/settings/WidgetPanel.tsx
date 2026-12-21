@@ -4,11 +4,13 @@ import {
   defaultWidgetDesign,
   type Locale,
   SUPPORTED_LOCALES,
+  WIDGET_WELCOME_MAX,
   type WidgetCorners,
   type WidgetDesign,
   type WidgetFont,
   type WidgetHeadings,
   type WidgetLayout,
+  type WidgetPackage,
   type WidgetPackagePhoto,
   type WidgetStyle,
   type WidgetTextKey,
@@ -917,6 +919,21 @@ function BrandingPane({
   );
 }
 
+/**
+ * ZC item 10: the welcome texts with one language changed; an emptied
+ * language is left out, and no text at all leaves the field out, so the saved
+ * design stays readable by the previous release (Codex finding 1).
+ */
+function welcomeWith(
+  welcome: WidgetDesign['welcome'],
+  language: Locale,
+  value: string,
+): WidgetDesign['welcome'] | undefined {
+  const { [language]: _old, ...others } = welcome ?? {};
+  const next = value === '' ? others : { ...others, [language]: value };
+  return Object.keys(next).length > 0 ? next : undefined;
+}
+
 function TextsPane({
   design,
   set,
@@ -981,6 +998,18 @@ function TextsPane({
             />
           </label>
         ))}
+        {/* ZC item 10: a free welcome text at the top of the booking page, per language. */}
+        <label className="field">
+          <span>{t('settings.wed.texts.welcome')}</span>
+          <textarea
+            lang={language}
+            rows={3}
+            value={design.welcome?.[language] ?? ''}
+            maxLength={WIDGET_WELCOME_MAX}
+            placeholder={t('settings.wed.texts.welcomePlaceholder')}
+            onChange={(e) => set({ welcome: welcomeWith(design.welcome, language, e.target.value) })}
+          />
+        </label>
       </div>
       <PackagesCard design={design} set={set} assets={assets} language={language} />
       <EmailTextsCard design={design} set={set} language={language} onFocus={onEmail} />
@@ -1002,7 +1031,10 @@ function PackagesCard({ design, set, assets, language }: PaneProps & { assets: A
   const packages = design.packages;
   const setItem = (typeId: string, patch: Partial<WidgetDesign['packages']['items'][string]>) => {
     const current = packages.items[typeId] ?? { description: {}, priceCents: null, photo: null };
-    set({ packages: { ...packages, items: { ...packages.items, [typeId]: { ...current, ...patch } } } });
+    // ZC item 9: "not stated" leaves the price basis out, as it is stored.
+    const { priceBasis, ...rest } = { ...current, ...patch };
+    const next = priceBasis ? { ...rest, priceBasis } : rest;
+    set({ packages: { ...packages, items: { ...packages.items, [typeId]: next } } });
   };
   return (
     <div className="card">
@@ -1043,6 +1075,11 @@ function PackagesCard({ design, set, assets, language }: PaneProps & { assets: A
                     cents={item?.priceCents ?? null}
                     onChange={(priceCents) => setItem(type.id, { priceCents })}
                   />
+                  <PriceBasisField
+                    value={item?.priceBasis ?? null}
+                    disabled={item?.priceCents == null}
+                    onChange={(priceBasis) => setItem(type.id, { priceBasis })}
+                  />
                 </div>
               </li>
             );
@@ -1053,6 +1090,35 @@ function PackagesCard({ design, set, assets, language }: PaneProps & { assets: A
         {t(active.length ? 'settings.wed.packages.fromTypes' : 'settings.wed.packages.noTypes')}{' '}
         <Link to={`/l/${location.id}/settings/rtypes`}>{t('settings.wed.packages.manage')}</Link>
       </p>
+    </div>
+  );
+}
+
+/** ZC item 9: what the package price is for; "not stated" shows the amount alone. Informational only. */
+function PriceBasisField({
+  value,
+  disabled,
+  onChange,
+}: {
+  value: WidgetPackage['priceBasis'];
+  disabled: boolean;
+  onChange: (basis: WidgetPackage['priceBasis']) => void;
+}) {
+  const { t } = useTranslation();
+  const id = useId();
+  return (
+    <div className="field">
+      <label htmlFor={id}>{t('settings.widgetEditor.packages.priceBasis')}</label>
+      <select
+        id={id}
+        value={value ?? ''}
+        disabled={disabled}
+        onChange={(e) => onChange(e.target.value === '' ? null : (e.target.value as 'per_person' | 'per_reservation'))}
+      >
+        <option value="">{t('settings.widgetEditor.packages.basisNone')}</option>
+        <option value="per_person">{t('settings.widgetEditor.packages.basisPerPerson')}</option>
+        <option value="per_reservation">{t('settings.widgetEditor.packages.basisPerReservation')}</option>
+      </select>
     </div>
   );
 }
@@ -1104,6 +1170,18 @@ function PriceField({
   );
 }
 
+/** ZC item 11: the texts of the "required" switches (literal keys, so the locale check sees them). */
+export const REQUIRE_TEXT = {
+  widgetRequireOccasion: {
+    title: 'settings.widget.widgetRequireOccasion.title',
+    hint: 'settings.widget.widgetRequireOccasion.hint',
+  },
+  widgetRequireNote: {
+    title: 'settings.widget.widgetRequireNote.title',
+    hint: 'settings.widget.widgetRequireNote.hint',
+  },
+} as const;
+
 /** The questions the guest form asks (block B22a; SET-003): location settings, saved at once with their own button. */
 function QuestionsCard({ readOnly }: { readOnly: boolean }) {
   const { t } = useTranslation();
@@ -1131,6 +1209,17 @@ function QuestionsCard({ readOnly }: { readOnly: boolean }) {
       />
     </SettingRow>
   );
+  // ZC item 11: an asked occasion or note can also be required online (off when the server sends nothing).
+  const requireRow = (key: 'widgetRequireOccasion' | 'widgetRequireNote') => (
+    <SettingRow title={t(REQUIRE_TEXT[key].title)} hint={t(REQUIRE_TEXT[key].hint)}>
+      <Switch
+        label={t(REQUIRE_TEXT[key].title)}
+        checked={d.draft![key] ?? false}
+        disabled={readOnly}
+        onChange={(v) => d.update({ [key]: v })}
+      />
+    </SettingRow>
+  );
   return (
     <>
       <SaveBar dirty={d.dirty} saving={d.saving} onSave={d.save} onReset={d.reset} readOnly={readOnly} />
@@ -1138,7 +1227,9 @@ function QuestionsCard({ readOnly }: { readOnly: boolean }) {
       <p className="sub">{t('settings.widgetEditor.questionsSub')}</p>
       {ask('widgetAskPhone', true)}
       {ask('widgetAskOccasion')}
+      {d.draft.widgetAskOccasion ? requireRow('widgetRequireOccasion') : null}
       {ask('widgetAskNote')}
+      {d.draft.widgetAskNote ? requireRow('widgetRequireNote') : null}
       {ask('widgetAskMarketing')}
       {/* widgetFullerTimesHint: hidden until the booking page shows the hint (block B26, DR-111 b). */}
       {ask('widgetShowOffers')}

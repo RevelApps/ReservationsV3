@@ -15,6 +15,7 @@ import {
   marketingTokenHash,
   marketingValues,
   matchesFilter,
+  mayMarket,
   mintMarketingToken,
   ownAddressProblem,
   quietHoursEnd,
@@ -110,6 +111,101 @@ describe('consent decision', () => {
       send: false,
       reason: 'no_consent',
     });
+  });
+
+  it('DR-189: a marketing-SMS "yes" (an imported opt-in) is consent for SMS only; every "no" still wins', () => {
+    const sms = guest({ consent: null, smsMarketingConsent: { id: 's-1' } });
+    expect(classifyRecipient(sms, false, NOW, 'sms')).toEqual({ send: true, basis: 'consent', consentEventId: 's-1' });
+    expect(classifyRecipient(sms, false, NOW, 'email')).toEqual({ send: false, reason: 'no_consent' });
+    // A STOP reply or the opt-out link (smsConsent no) and a marketing "no" stop it.
+    expect(classifyRecipient({ ...sms, smsConsent: { granted: false } }, false, NOW, 'sms')).toEqual({
+      send: false,
+      reason: 'unsubscribed',
+    });
+    const optedOut = { ...sms, consent: { id: 'c-2', granted: false, source: 'unsubscribe' } };
+    expect(classifyRecipient(optedOut, false, NOW, 'sms')).toEqual({ send: false, reason: 'unsubscribed' });
+    // Without it, an SMS still needs the marketing "yes".
+    expect(classifyRecipient(guest({ consent: null }), true, NOW, 'sms')).toEqual({
+      send: false,
+      reason: 'no_consent',
+    });
+  });
+
+  // Review 2026-12-19 (Codex C1): an imported newsletter yes made the guest an SMS recipient.
+  it('DR-187/DR-189: an imported marketing "yes" is e-mail consent only; SMS needs the marketing-SMS "yes"', () => {
+    const imported = guest({ consent: { id: 'c-3', granted: true, source: 'import' } });
+    expect(classifyRecipient(imported, false, NOW, 'email')).toEqual({
+      send: true,
+      basis: 'consent',
+      consentEventId: 'c-3',
+    });
+    expect(classifyRecipient(imported, false, NOW, 'sms')).toEqual({ send: false, reason: 'no_consent' });
+    expect(countAudience([imported], {}, false, NOW, 'sms')).toMatchObject({ reachable: 0, leftOut: { noConsent: 1 } });
+    // With its own marketing-SMS yes the SMS goes out, with that event as the proof.
+    const both = { ...imported, smsMarketingConsent: { id: 's-2' } };
+    expect(classifyRecipient(both, false, NOW, 'sms')).toEqual({ send: true, basis: 'consent', consentEventId: 's-2' });
+    // A yes from another source still counts for SMS (DR-176 a).
+    expect(classifyRecipient(guest(), false, NOW, 'sms')).toEqual({
+      send: true,
+      basis: 'consent',
+      consentEventId: 'c-1',
+    });
+  });
+
+  it('DR-194 (j): an opt-out of the address or number on another profile is an unsubscribe, also of soft opt-in', () => {
+    expect(classifyRecipient(guest({ addressOptedOut: true }), false, NOW)).toEqual({
+      send: false,
+      reason: 'unsubscribed',
+    });
+    expect(classifyRecipient(guest({ consent: null, addressOptedOut: true }), true, NOW)).toEqual({
+      send: false,
+      reason: 'unsubscribed',
+    });
+    // The address's opt-out is no SMS opt-out, and the number's no e-mail one.
+    expect(classifyRecipient(guest({ addressOptedOut: true }), false, NOW, 'sms')).toMatchObject({ send: true });
+    expect(classifyRecipient(guest({ numberOptedOut: true }), false, NOW, 'sms')).toEqual({
+      send: false,
+      reason: 'unsubscribed',
+    });
+    expect(classifyRecipient(guest({ numberOptedOut: true }), false, NOW)).toMatchObject({ send: true });
+  });
+
+  it('DR-194 (j): a marketing no written because the address changed is no SMS opt-out', () => {
+    const changed = guest({
+      consent: { id: 'c-2', granted: false, source: 'contact_changed' },
+      consentForSms: null,
+      smsMarketingConsent: { id: 's-3' },
+    });
+    expect(classifyRecipient(changed, false, NOW)).toEqual({ send: false, reason: 'unsubscribed' });
+    expect(classifyRecipient(changed, false, NOW, 'sms')).toEqual({
+      send: true,
+      basis: 'consent',
+      consentEventId: 's-3',
+    });
+    // Codex review of 0fb2c210, point 3: the marketing yes before the change keeps counting for SMS.
+    const general = guest({
+      consent: { id: 'c-2', granted: false, source: 'contact_changed' },
+      consentForSms: { id: 'c-1', granted: true, source: 'booking' },
+    });
+    expect(classifyRecipient(general, false, NOW)).toEqual({ send: false, reason: 'unsubscribed' });
+    expect(classifyRecipient(general, false, NOW, 'sms')).toEqual({
+      send: true,
+      basis: 'consent',
+      consentEventId: 'c-1',
+    });
+  });
+
+  it('DR-194 (j), Codex review of 221fb1e3, point 2: a yes counts only for the contact it was given for', () => {
+    const yes = { id: 'c-1', granted: true, source: 'booking' };
+    // A yes for the old number: no SMS consent; the address is still its own, so e-mail goes.
+    const moved = guest({ consent: { ...yes, address: true, number: false } });
+    expect(classifyRecipient(moved, false, NOW, 'sms')).toEqual({ send: false, reason: 'no_consent' });
+    expect(classifyRecipient(moved, false, NOW)).toMatchObject({ send: true, consentEventId: 'c-1' });
+    // A yes for the old address: no e-mail consent (soft opt-in may still apply), SMS still goes.
+    const readdressed = guest({ consent: { ...yes, address: false, number: true } });
+    expect(classifyRecipient(readdressed, false, NOW)).toEqual({ send: false, reason: 'no_consent' });
+    expect(classifyRecipient(readdressed, false, NOW, 'sms')).toMatchObject({ send: true });
+    expect(mayMarket(readdressed, 'email')).toEqual({ ok: false, reason: 'no_consent' });
   });
 
   it('merged, anonymised, blocked or without an address: never, even with a "yes"', () => {

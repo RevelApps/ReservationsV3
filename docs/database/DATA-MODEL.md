@@ -174,6 +174,26 @@ name, public slug and town of the other non-archived, opted-in locations of
 the same organisation, only while the organisation's switch is on), because
 public routes have no tenant context.
 
+*DR-191 (1):* `hide_phone_in_guest_messages` (boolean, default false) — while
+true, the public booking page and the guest's reservation page answer no
+phone; staff screens keep the number.
+
+*DR-191 (2):* `location_opening_hours` (`organisation_id`, `location_id`,
+`weekday` ISO 1–7, `opens`, `closes` as `time` in the location's zone,
+`closes_next_day`; key `(location_id, weekday, opens)`) — the opening hours
+shown to guests, several blocks a day, a block may run past midnight. Display
+only: availability never reads them; closing days stay in `service_exception`.
+The application replaces a location's blocks at once and refuses overlaps.
+
+*DR-191 (A):* `service_zone` (`organisation_id`, `location_id`, `service_id`,
+`zone_id`; key `(service_id, zone_id)`) — the zones a service may seat guests
+in; no rows = every zone. The constraint engine applies it (overridable as
+`service-zone`); a zone is archived, never deleted, so its links stay.
+
+*DR-191 (B):* `zone.booking_mode` (`instant` default | `request`) — online,
+a request zone's tables are never booked at once; an online booking that
+only a request zone can take arrives there as a request without a table.
+
 ### User
 Purpose: a person (staff, HQ, Guestit Admin). Global, not tenant-bound.
 Fields: `id`, `email` (citext, unique), `email_verified_at`, `name`, `locale`
@@ -480,7 +500,8 @@ written only by the public booking path and read as Google evidence; `pos` for
 a walk-in imported from a POS), `channel`
 (`online|counter`), `language` (`nl|en`, for messages to the guest),
 `reservation_type_id` (FEAT-003), `occasion` (free text; stays alongside types,
-decision B13), `note`, `tags`, `offer_id`, `marketing_consent`, `deposit_required`,
+decision B13), `transferred` (DR-191 NM: created by staff with `notifyGuest: false`, no
+confirmation or reminder planned at creation; default false), `note`, `tags`, `offer_id`, `marketing_consent`, `deposit_required`,
 `deposit_amount`, `deposit_currency`, `deposit_status` (`none|required|waived`;
 payment statuses arrive with online payments after launch, decision B19), `no_show_fee`,
 `manage_token_hash`, `request_id`, `version` (int, optimistic locking),
@@ -648,6 +669,12 @@ Block B22a (register DR-72 b, DR-73) makes `lead_minutes`, `horizon_days`,
 deposit settings `deposit_from_party`, `deposit_per_guest` and
 `deposit_currency` (all null or all set; shown to the guest, never charged,
 decision B19).
+ZC item 3 adds `change_hours` (0–720, null = the same as `cancel_hours`):
+guests change their booking online up to and including this many hours before
+arrival. With it, `reservation.guest_cancel_until` (timestamptz, null = none)
+keeps the free-cancellation deadline that had already passed when the guest
+moved the booking online; the guest's online cancellation deadline never goes
+past it, so a late move does not reopen free cancellation.
 
 ### OrganisationSettings (block B22a; HQ-003; register DR-72 b)
 One row per organisation, created on HQ's first change (absent = the built-in
@@ -670,7 +697,9 @@ One row per location (absent = defaults): the styling `style`, `accent`,
 API), `ask_occasion`, `ask_note`, `fuller_times_hint`, `show_offers` (default
 true) and `ask_marketing` (default false); `version`, `created_at`,
 `updated_at`. Block B29 adds `reservation_types_enabled` (default false): the
-booking page asks for a reservation type (FEAT-003 C1).
+booking page asks for a reservation type (FEAT-003 C1). ZC item 11 adds
+`require_occasion` and `require_note` (default false): an asked occasion or
+note is also required by the public booking API (422 with the field).
 
 ### Offer / OfferLocationOff (block B22a; SET-004; register DR-73 c)
 `offer`: `id`, `organisation_id`, `location_id` (null = an HQ offer for every
@@ -701,6 +730,13 @@ reservation carries only a type of its own location; a type a reservation
 carries cannot be deleted (`409 RESERVATION_TYPE_IN_USE`, the foreign key is
 the second lock) and is switched off instead. There is no archived state
 (DR-78 c). A type changes no capacity or duration (FEAT-003 P9).
+
+DR-191 (K): `valid_from` and `valid_until` (`date`, both inclusive, on the
+location's calendar; null = no limit on that side; CHECK from on or before
+until) limit the dates the type is offered; staff may book outside them as an
+override (`type-period`). `visibility` (`public` default, `staff`; CHECK):
+a staff type never reaches a guest and does not count for the widget's type
+question.
 
 FEAT-020 (DR-139, DR-151) replaces P9 for days, times and zones:
 `reservation_type_zone` (`organisation_id`, `location_id`,
@@ -849,16 +885,76 @@ retention period), `anonymised_at`, `merged_into_id`, `version`,
 (JSON object with the seven invoice fields, or null): the details saved on the
 guest for a one-tap fill on that guest's later reservations (FEAT-006 P4;
 register DR-93), written only through its own route; a merge keeps the
-survivor's copy or takes the other's, anonymisation clears it. Marketing and SMS consent are not
+survivor's copy or takes the other's, anonymisation clears it. FEAT-023 adds
+`salutation`, `first_name`, `last_name` and `company_name`; register DR-189
+makes them part of the profile contract (edited with PUT; an omitted field
+keeps its value), lets a merge fill the survivor's empty ones from the other
+profile (the undo restores both), and lets an import fill them (only where
+empty on an existing profile). Register DR-189 (part 2, migration
+`20270104110000_guest_country_birthday`) adds `country` (ISO 3166-1 alpha-2,
+check `^[A-Z]{2}$`) and the birthday as `birth_month` (1-12) and `birth_day`:
+both or neither, on a day the month has (29 February allowed). The year is
+never stored, so no age is known. They follow the name parts: edited with PUT
+(the contract's `birthday` is `{ month, day }`), filled by a merge and an
+import only where empty, audited by field name, cleared by anonymisation. An
+import may also write `invoice_details` (from address columns), only on a
+profile without any. Marketing and SMS consent are not
 columns: the current state is derived from `ConsentEvent` (the latest event of
 the guest or of a profile merged into it decides).
+Register DR-194 (migration `20270107110000_guest_customer_since`) adds
+`customer_since` (timestamptz, null): when the guest became a customer in
+the source system, from an import of a new profile; shown on the profile,
+cleared by anonymisation. `guest_location_data` gains the source's own
+history (`20270107120000`): `imported_bookings` (≥ 0, as given),
+`imported_no_show`, `imported_source` and `imported_job_id` (the rollback
+clears them); never part of `visits` or `no_shows`. `GuestAllergy`
+(`guest_allergy`, `20270107130000`; health data, DR-194 and DR-181): one row
+per guest — `allergens` (keys of the 14 EU allergens, checked), `text`
+(1–2,000 characters), `source` (`import|staff`), `import_job_id`,
+`confirmed_at`/`confirmed_by` (null: imported, not confirmed), `version`;
+row-level security on `organisation_id`. Read only for the guest detail;
+not in the organisation data ZIP. An import writes it only with the dry
+run's dietary permission; anonymisation deletes it for the whole merge
+family, the guest detail of an anonymised profile shows none, and the
+import's rollback deletes it.
 An anonymised guest keeps no name, email, phone, notes, tags or external id
 (a check constraint); a merged guest stays as a row with `merged_into_id`,
 so the merge can be undone. The application may not delete guests.
-`ConsentEvent`: `id`, `organisation_id`, `guest_id`, `kind` (`marketing|sms`),
+DR-191 (BG): a guest counts as blocked when its canonical profile (followed up
+`merged_into_id`) or any profile merged into it is `blocked`; a partial index
+`guest_merged_into_idx` on `(organisation_id, merged_into_id)` for merged profiles
+serves the way down the chain.
+`ConsentEvent`: `id`, `organisation_id`, `guest_id`, `kind` (`marketing|sms|marketing_sms|review_email|review_sms`;
+the review kinds are register DR-194),
 `granted`, `source` (`staff|booking|import|guest`), `recorded_by`,
 `occurred_at` — consent and opt-out are recorded, never overwritten (the
-application may neither update nor delete them).
+application may neither update nor delete them). An import (DR-187) records
+only a yes, for a profile it created, with source `import`; the import job
+is named in the event's audit record and, since migration
+`20270104050000_consent_event_import_job` (review 2026-12-19), in the nullable
+column `import_job_id` (set only on events with source `import` or
+`import_rollback`; the down step drops the column, the audit records keep the
+job). The rollback withdraws only the event of its own job. Migration
+`20270104000000_consent_import_rollback`: `source` gains `import_rollback`, the
+withdrawal the rollback of an import writes when the profile it created stays
+live and the import's yes is still its latest event of that kind (the down
+step relabels these rows `import`, deleting nothing).
+Migration `20270108100000_consent_contact_changed` (DR-194 (j)): `source` gains
+`contact_changed`, the withdrawal written when staff change the contact the
+consent was given for (the down step relabels these rows `staff`); and the
+nullable columns `email_key` and `phone_key`: the key of the contact the
+decision was given for, which the organisation-wide opt-out checks read. A key
+is the sha256 (hex) of the contact as the database normalises it, in one place:
+`consent_email_key()` (lower and trimmed, as `guest.email_key`) and
+`consent_phone_key()` (the E.164 number as stored); no plain contact is kept.
+Every writer records the contact it acted on (a booking: what it carried; an
+unsubscribe: the address or number the message went to; staff and imports: the
+profile's contact at that moment; `contact_changed`: the old contact); a
+trigger refuses a yes without the key of its channel. Events from before the
+migration carry the profile's contact at that time (the best approximation). Anonymising a guest clears the keys of its yes events and keeps
+those of its no events (the suppression of an opt-out), through the SECURITY
+DEFINER function `app_clear_consent_grant_keys` only: the application may not
+update `consent_event`. The down step drops both columns and functions.
 `GuestMerge` (block B08): `id`, `organisation_id`, `target_guest_id`,
 `source_guest_id`, `merged_by`, `merged_at`, `target_version_after`,
 `undone_at`, `undone_by`; the before- and after-state of both profiles is the
@@ -877,6 +973,21 @@ rolled_back`), `counts_json`, `started_at`, `finished_at`.
 ImportRecord: `id`, `import_job_id`, `row_number`, `raw_json`,
 `normalised_json`, `entity_type`, `entity_id`, `result`
 (`created|updated|skipped|duplicate|error`), `messages_json`.
+The row issue codes (`import_record.issues`) are `required_field`,
+`invalid_value`, `unmapped_value`, `nonexistent_time` and, since register
+DR-189 (migration `20270104100000_import_row_notices`), the notice
+`shared_value`: a second email or phone left out because another row or a
+live guest has it; a notice does not stop the row. DR-189 part 2 (migration
+`20270104110000_guest_country_birthday`) adds the notices `ignored_value` (a
+country, birthday or address that could not be read, left out) and
+`too_long` (note lines that would pass the notes limit, left out whole).
+Migration `20270104120000_import_fill_notice` adds `not_filled`: a value of
+the file that does not reach the guest because the profile already has
+another one (fill only where empty). Migration
+`20270104130000_import_computed_notice` adds `computed_value`: a tag the
+source computes itself (Zenchef's visit frequency), left out. Migration
+`20270104140000_import_tag_limit_notice` adds `tag_limit`: tags past the 50
+a guest holds (`guest_tags_check`); the first 50 are kept.
 
 ### Migration entities (AI Migration Engine, `../ai/AI-MIGRATION-ARCHITECTURE.md`)
 
@@ -945,6 +1056,18 @@ values), `score`, `level`, `decision` (`auto_merged|merged_by_user|rejected|
 pending`), `resolution` (`link|new|skip|merge`), `decided_by`, `decided_at`.
 Both are tenant-scoped with row-level security and the application role cannot
 delete them; a new dry run adds rows with the next `run`, earlier runs stay.
+DR-187 (review 2026-12-19): `causes` gains `consent_date_unreadable` (migration
+`20270104010000_import_consent_date_cause`), a notice that the consent date of
+a new profile's row could not be read and the import moment dates the consent,
+and `consent_other_contact` (migration
+`20270104020000_import_consent_contact_cause`), a yes from a row without the
+new profile's own email, which is not recorded, and `consent_not_recorded`
+(migration `20270104030000_import_consent_not_recorded_cause`), a yes for a
+profile that existed, which is never recorded, and `consent_opted_out`
+(migration `20270104040000_import_consent_opted_out_cause`, review
+2026-12-19), a yes for an email or phone number that opted out on another
+profile, which is never recorded either unless it is dated after that no
+(DR-194 (h)).
 Permission `import.dietary` is granted to `organisation_admin` only.
 
 *Built in block B25 (migration `20261211090000_import_commit`; register
@@ -1207,7 +1330,7 @@ Since block B36 an SMS row is queued when a provider is configured
 sent the switch is checked again and the guest's SMS opt-out (a `sms` consent
 event) skips it with `opted_out`. The message switches live on
 `location_reservation_settings` (block B22b): `reminder_enabled`,
-`reminder_min_days` (1, 2, 3 or 7; default 2), `cancellation_email_enabled`,
+`reminder_min_days` (0, 1, 2, 3 or 7; default 2; 0 = always, only the `reminder_hours` window counts, ZC item 4), `cancellation_email_enabled`,
 `waitlist_offer_email_enabled`.
 
 ### Integration entities (ADR 0015; details unverified, register DR-02, DR-03)
@@ -1401,7 +1524,10 @@ well. Nothing is deleted: audiences are archived, campaigns cancelled.
   frequency_cap | cancelled`), `clicked_at`, `unsubscribed_at`. Unique per campaign and guest.
   Its e-mail is a `notification` row; the address is never stored here.
 - `marketing_unsubscribe_token`: the link of one message — `token_hash` (SHA-256 of a
-  128-bit token, unique; the token itself is never stored), `recipient_id`, `used_at`.
+  128-bit token, unique; the token itself is never stored), `recipient_id`, `used_at`;
+  `contact_key` (DR-194 (j), migration `20270108100000`): the key of the address or number the
+  message went to, which its unsubscribe binds; cleared when the guest (or its merge family) is
+  anonymised.
 - `consent_event.source` gains `unsubscribe`.
 - FEAT-026 P3 (DR-177; migration `20270101070000_marketing_automations`): `marketing_automation` — one row per
   location and kind (`win_back`, `thank_you`): `status` (`off`, `awaiting_approval`, `on`), `channel`
@@ -1417,7 +1543,11 @@ well. Nothing is deleted: audiences are archived, campaigns cancelled.
   `20270101090000_marketing_sms_consent`): the withdrawal of marketing SMS only, written by the SMS opt-out
   link. A marketing SMS is withheld when the latest `marketing_sms` or the latest `sms` event is a no; a
   booking SMS checks `sms` only (a STOP reply writes `sms`). The down migration turns these rows into `sms`
-  withdrawals, the broader meaning they had before, and deletes nothing. `notification` gains `marketing_recipient_id`
+  withdrawals, the broader meaning they had before, and deletes nothing. Register DR-189: an import writes
+  a `marketing_sms` yes (source `import`) for a source's marketing-SMS opt-in of a profile it created, from
+  a row that gives the profile its own phone; an SMS campaign counts that yes as consent, after every no
+  (marketing, `marketing_sms`, `sms`), and never for e-mail; the `marketing` yes an import writes counts for
+  e-mail only, never for an SMS campaign (review 2026-12-19). `notification` gains `marketing_recipient_id`
   (one subject per notification, as before), `stream` (`transactional | marketing`) and the
   template `marketing_campaign`. `public_request.kind` gains `unsubscribe_view`,
   `unsubscribe`, `campaign_click` and `campaign_image`.

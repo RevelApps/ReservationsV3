@@ -131,6 +131,7 @@ async function countOf(table: string, where = 'true', params: unknown[] = []) {
 }
 
 describe('the commit (block B25)', () => {
+  // DB-heavy integration test; under CI load up to ~16 s
   it('needs a dry run with every decision taken (409 IMPORT_NOT_READY); a stale version is refused', async () => {
     counter += 1;
     const r = await restaurant(app, `commit-${counter}`);
@@ -147,8 +148,9 @@ describe('the commit (block B25)', () => {
     res = await sendCommit(r, { ...pending, version: pending.version - 1 });
     expect(res.status).toBe(409);
     expect(err(res).code).toBe('STALE_VERSION');
-  });
+  }, 30_000);
 
+  // DB-heavy integration test; under CI load up to ~16 s
   it('writes exactly the plans through the domain services, sends nothing, reconciles and audits', async () => {
     const { r, guests, job } = await prepared();
     expect(job.preview).toMatchObject({ ready: true, pending: 0, reservations: { importable: 12 } });
@@ -239,8 +241,9 @@ describe('the commit (block B25)', () => {
     expect(err(res).code).toBe('IMPORT_COMMITTED');
     const remap = await sendDryRun(r, done);
     expect(err(remap).code).toBe('IMPORT_COMMITTED');
-  });
+  }, 30_000);
 
+  // DB-heavy integration test; under CI load up to ~16 s
   it('fills only empty fields of a matched profile and adds the dietary line, with the permission', async () => {
     const { r, guests, job } = await prepared({ dietary: true });
     const done = await committed(r, job);
@@ -263,8 +266,9 @@ describe('the commit (block B25)', () => {
         version_after: rows[0].version,
       },
     ]);
-  });
+  }, 30_000);
 
+  // DB-heavy integration test; under CI load up to ~16 s
   it('acceptance 1: an interrupted commit resumes with the rows not done — no duplicates', async () => {
     const { r, job } = await prepared();
     await requestCommit(r, job);
@@ -298,8 +302,9 @@ describe('the commit (block B25)', () => {
     // Only an interrupted commit can be resumed.
     const again = await sendResume(r, state);
     expect(err(again).code).toBe('IMPORT_NOT_INTERRUPTED');
-  });
+  }, 30_000);
 
+  // DB-heavy integration test; under CI load up to ~16 s
   it('a table taken since the dry run follows the dry run choice: skip', async () => {
     const { r, job } = await prepared({ occupancy: 'skip' });
     // Someone booked K1 for R-1's time after the dry run.
@@ -316,10 +321,11 @@ describe('the commit (block B25)', () => {
       expected: done.reconciliation!.items.find((i) => i.item === 'reservations_created')!.actual + 1,
     });
     expect(done.reconciliation!.differences).toBe(1);
-  });
+  }, 30_000);
 });
 
 describe('the rollback (block B25; ADR 0006)', () => {
+  // DB-heavy integration test; under CI load up to ~16 s
   it('rolled-back reservations count in no report and no prediction; imported history does', async () => {
     const { r, job } = await prepared();
     const summary = async () => {
@@ -336,8 +342,9 @@ describe('the rollback (block B25; ADR 0006)', () => {
     const after = await summary();
     expect(after.booked).toBe(0);
     expect(after.cancellations.count).toBe(0);
-  });
+  }, 30_000);
 
+  // DB-heavy integration test; under CI load up to ~16 s
   it('acceptance 2: reverts exactly its own changes; what a person changed is skipped and reported', async () => {
     const { r, guests, job } = await prepared({ dietary: true });
     const done = await committed(r, job);
@@ -421,18 +428,99 @@ describe('the rollback (block B25; ADR 0006)', () => {
     expect(audit[0]).toMatchObject({ reason: 'Wrong export file', after_json: { status: 'rolled_back', skipped: 2 } });
     // A rolled-back import cannot be rolled back again.
     expect(err(await sendRollback(r, state)).code).toBe('IMPORT_ROLLED_BACK');
-  });
+  }, 30_000);
 
+  it.each([
+    ['with location rows', true],
+    ['with no location data (empty arrays)', false],
+  ])(
+    'a merge from before the late-cancellation counter, %s, is skipped and reported; the rest is reverted (ZC item 1)',
+    async (_label, withLocations) => {
+      const { r, guests, job } = await prepared();
+      // With location data the merge audit has location rows (the counter is in them); without, empty arrays.
+      for (const guestId of withLocations ? [guests.dirk, guests.eva] : []) {
+        await owner.query(
+          `INSERT INTO guest_location_data (guest_id, organisation_id, location_id, late_cancellations)
+         VALUES ($1, $2, $3, 1)`,
+          [guestId, r.scope.organisationId, r.scope.locationId],
+        );
+      }
+      const done = await committed(r, job);
+      // The import's merge (Eva into Dirk), audited as main's code wrote it: no format marker, location rows
+      // (if any) without the counter.
+      const { rows: merges } = await owner.query<{ id: string }>(
+        'SELECT id FROM guest_merge WHERE source_guest_id = $1 AND undone_at IS NULL',
+        [guests.eva],
+      );
+      expect(merges).toHaveLength(1);
+      const mergeId = merges[0]!.id;
+      const strip = (doc: string, field: string) =>
+        `jsonb_set(${doc}, '{${field}}', (SELECT coalesce(jsonb_agg(e - 'lateCancellations'), '[]'::jsonb)
+         FROM jsonb_array_elements(${doc}->'${field}') e))`;
+      const updated = await owner.query(
+        `UPDATE audit_event
+          SET before_json = ${strip(strip('before_json', 'targetLocations'), 'sourceLocations')} - 'format',
+              after_json = ${strip('after_json', 'targetLocations')}
+        WHERE entity_id = $1 AND action = 'guest.merged'`,
+        [mergeId],
+      );
+      expect(updated.rowCount).toBe(1);
+      const { rows: mergeRows } = await owner.query<{ source_row: number }>(
+        `SELECT source_row FROM provenance WHERE import_job_id = $1 AND merge_id = $2`,
+        [job.id, mergeId],
+      );
+      expect(mergeRows).toHaveLength(1);
+      const mergeRow = mergeRows[0]!.source_row;
+      const rows = await recordsOf(job.id);
+
+      expect((await sendRollback(r, done, 'Wrong export file')).status).toBe(202);
+      // Not aborted: the rollback completes.
+      expect(await commits.runRollback(r.scope, job.id)).toBe('rolled_back');
+      const state = await getJob(r, job.id);
+      expect(state.status).toBe('rolled_back');
+      expect(state.rollback).toMatchObject({ skipped: 1, failed: 0 });
+
+      // The merge stays (409 MERGE_UNDO_LEGACY inside), skipped and reported as merge_changed.
+      const { rows: eva } = await owner.query(`SELECT merged_into_id FROM guest WHERE id = $1`, [guests.eva]);
+      expect(eva[0].merged_into_id).toBe(guests.dirk);
+      const { rows: merge } = await owner.query('SELECT undone_at FROM guest_merge WHERE id = $1', [mergeId]);
+      expect(merge[0].undone_at).toBeNull();
+      const outcome = await recordsOf(job.id);
+      expect(outcome.get(mergeRow)).toMatchObject({ rollback_result: 'skipped', rollback_code: 'merge_changed' });
+      // Every other row is rolled back as normal: nothing else skipped or failed.
+      for (const [rowNumber, record] of outcome) {
+        if (rowNumber === mergeRow) continue;
+        expect(['reverted', 'unchanged', null], `row ${rowNumber}`).toContain(record.rollback_result);
+      }
+      expect(outcome.get(1)).toMatchObject({ rollback_result: 'reverted' });
+      const after = new Map((await reservations(r)).map((x) => [x.id, x]));
+      expect(after.get(rows.get(1)!.reservation_id!)).toMatchObject({ booking_status: 'cancelled' });
+
+      // The report counts it and lists the row with its code.
+      const report = await r.admin.send('get', r.path(`/imports/${job.id}/report`));
+      expect(report.status).toBe(200);
+      const parsed = ImportReport.parse(report.body);
+      expect(parsed.rows.filter((x) => x.rollback === 'skipped').map((x) => x.rowNumber)).toEqual([mergeRow]);
+      expect(parsed.rows.find((x) => x.rowNumber === mergeRow)).toMatchObject({
+        rollback: 'skipped',
+        rollbackCode: 'merge_changed',
+      });
+    },
+    30_000,
+  );
+
+  // DB-heavy integration test; under CI load up to ~16 s
   it('only a committed import can be rolled back, with a reason', async () => {
     const { r, job } = await prepared();
     let res = await sendRollback(r, job);
     expect(err(res).code).toBe('IMPORT_NOT_COMMITTED');
     res = await sendRollback(r, job, '');
     expect(res.status).toBe(422);
-  });
+  }, 30_000);
 });
 
 describe('the same file again (block B25, acceptance 3)', () => {
+  // DB-heavy integration test; under CI load up to ~16 s
   it('is 409 DUPLICATE_IMPORT unless confirmed; reservation numbers already imported are skipped', async () => {
     const { r, guests, job } = await prepared();
     await committed(r, job);
@@ -450,8 +538,9 @@ describe('the same file again (block B25, acceptance 3)', () => {
       [second.id],
     );
     expect(audit[0].after_json).toMatchObject({ duplicateOf: job.id });
-  });
+  }, 30_000);
 
+  // DB-heavy integration test; under CI load up to ~16 s
   it('a rolled-back import does not count', async () => {
     const { r, guests, job } = await prepared();
     const done = await committed(r, job);
@@ -462,10 +551,11 @@ describe('the same file again (block B25, acceptance 3)', () => {
     expect(res.status, JSON.stringify(res.body)).toBe(202);
     expect(await commits.runCommit(r.scope, second.id)).toBe('committed');
     expect((await getJob(r, second.id)).commit!.reservations.created).toBe(12);
-  });
+  }, 30_000);
 });
 
 describe('the report (block B25; IMPORT-PIPELINE § Import report)', () => {
+  // DB-heavy integration test; under CI load up to ~16 s
   it('JSON with the figures and the rows that did not go through; CSV with every row, codes only', async () => {
     const { r, job } = await prepared();
     await committed(r, job);
@@ -493,7 +583,7 @@ describe('the report (block B25; IMPORT-PIPELINE § Import report)', () => {
     expect(lines).toHaveLength(17);
     // No personal data in the report: no name, email or phone of the file.
     expect(text).not.toMatch(/Anna|example\.test|\+316/);
-  });
+  }, 30_000);
 });
 
 describe('the api runs the jobs itself (DR-103 a)', () => {

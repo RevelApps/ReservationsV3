@@ -1,5 +1,10 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { type CreateLocationRequest, EXTERNALLY_OWNED_LOCATION_FIELDS, type Location } from '@guestit/contracts';
+import {
+  type CreateLocationRequest,
+  EXTERNALLY_OWNED_LOCATION_FIELDS,
+  type Location,
+  type OpeningHoursBlock,
+} from '@guestit/contracts';
 import type { Selectable, Transaction } from 'kysely';
 import { ApiError } from '../../common/api-error';
 import { Clock } from '../../common/clock';
@@ -9,6 +14,7 @@ import type { Database } from '../../database/database';
 import type { DB, Location as LocationRow } from '../../database/db.generated';
 import type { TenantContext } from '../../database/tenant-context';
 import { type AuditActor, AuditWriter } from '../audit/audit-writer';
+import { openingHoursOf, replaceOpeningHours, sortedHours } from './opening-hours-records';
 import { ScopedRepository } from './scoped-repository';
 
 export type LocationFields = CreateLocationRequest;
@@ -35,11 +41,10 @@ export class LocationRepository extends ScopedRepository {
       let query = trx.selectFrom('location').selectAll().where(this.organisationFilter('location', scope));
       if (scope.locationId) query = query.where('id', '=', scope.locationId);
       const rows = await query.orderBy('name').orderBy('id').execute();
-      const owned = await ownedIds(
-        trx,
-        rows.map((row) => row.id),
-      );
-      return rows.map((row) => toContract(row, owned.has(row.id)));
+      const ids = rows.map((row) => row.id);
+      const owned = await ownedIds(trx, ids);
+      const hours = await openingHoursOf(trx, ids);
+      return rows.map((row) => toContract(row, owned.has(row.id), hours.get(row.id) ?? []));
     });
   }
 
@@ -51,7 +56,9 @@ export class LocationRepository extends ScopedRepository {
         .where(this.organisationFilter('location', scope))
         .where('id', '=', id)
         .executeTakeFirst();
-      return row ? toContract(row, (await ownedIds(trx, [row.id])).has(row.id)) : undefined;
+      if (!row) return undefined;
+      const hours = (await openingHoursOf(trx, [row.id])).get(row.id) ?? [];
+      return toContract(row, (await ownedIds(trx, [row.id])).has(row.id), hours);
     });
   }
 
@@ -87,7 +94,9 @@ export class LocationRepository extends ScopedRepository {
         .values({ organisation_id: scope.organisationId, ...toColumns(fields) })
         .returningAll()
         .executeTakeFirstOrThrow();
-      return toContract(row, false);
+      const hours = fields.openingHours ?? [];
+      await replaceOpeningHours(trx, scope.organisationId, row.id, hours);
+      return toContract(row, false, sortedHours(hours));
     } catch (error) {
       mapDatabaseError(error);
     }
@@ -139,7 +148,13 @@ export class LocationRepository extends ScopedRepository {
         mapDatabaseError(error);
       }
       if (row && before) {
-        const location = toContract(row, owned);
+        // DR-191 (2): the opening hours change only when the body names them (the whole week at once).
+        const beforeHours = (await openingHoursOf(trx, [id])).get(id) ?? [];
+        const hours = fields.openingHours === undefined ? beforeHours : sortedHours(fields.openingHours);
+        if (fields.openingHours !== undefined) {
+          await replaceOpeningHours(trx, scope.organisationId, id, fields.openingHours);
+        }
+        const location = toContract(row, owned, hours);
         await this.audit.tenant(
           trx,
           {
@@ -149,7 +164,7 @@ export class LocationRepository extends ScopedRepository {
             action: 'location.updated',
             entityType: 'location',
             entityId: location.id,
-            before: auditFields(toContract(before, owned)),
+            before: auditFields(toContract(before, owned, beforeHours)),
             after: auditFields(location),
           },
           this.clock.now(),
@@ -187,6 +202,8 @@ function toColumns(fields: LocationFields) {
     email: fields.email ?? null,
     // FEAT-019: left out = unchanged (Kysely skips undefined); the column defaults to Dutch on insert.
     default_language: fields.defaultLanguage,
+    // DR-191 (1): left out = unchanged, as above; the column defaults to false on insert.
+    hide_phone_in_guest_messages: fields.hidePhoneInGuestMessages,
   };
 }
 
@@ -223,7 +240,11 @@ function ownedChanges(before: Selectable<LocationRow>, fields: LocationFields): 
   return EXTERNALLY_OWNED_LOCATION_FIELDS.filter((field) => next[field] !== current[field]);
 }
 
-function toContract(row: Selectable<LocationRow>, externallyOwned: boolean): Location {
+function toContract(
+  row: Selectable<LocationRow>,
+  externallyOwned: boolean,
+  openingHours: OpeningHoursBlock[],
+): Location {
   return {
     id: row.id,
     organisationId: row.organisation_id,
@@ -235,6 +256,8 @@ function toContract(row: Selectable<LocationRow>, externallyOwned: boolean): Loc
     phone: row.phone,
     email: row.email,
     defaultLanguage: row.default_language as Location['defaultLanguage'],
+    hidePhoneInGuestMessages: row.hide_phone_in_guest_messages,
+    openingHours,
     vatNumber: row.vat_number,
     cocNumber: row.coc_number,
     externallyOwned,

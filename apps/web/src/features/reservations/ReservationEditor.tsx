@@ -16,6 +16,7 @@ import { type FocusEvent, useEffect, useId, useLayoutEffect, useMemo, useRef, us
 import { Link, useNavigate } from 'react-router';
 import { WhyThisTable } from '../assignments/WhyThisTable';
 import { AttachmentSection } from '../attachments/AttachmentSection';
+import { ProposeTime } from './ProposeTime';
 import { AgreementsSection } from './AgreementsSection';
 import { RewardPanel } from '../experiences/RewardPanel';
 import { ReservationGiftCardLine } from '../gift-cards/ReservationGiftCardLine';
@@ -31,7 +32,17 @@ import { Icon } from '../../ui/Icon';
 import { Menu } from '../../ui/Menu';
 import { useToast } from '../../ui/Toast';
 import { InvoiceSection, invoiceDetailsOf, type InvoiceForm, invoiceFormOf } from './InvoiceSection';
-import { BOOKING_PILL, describeProblem, guestLabel, originLabel, type Problem } from './labels';
+import {
+  BOOKING_PILL,
+  bookingLabel,
+  describeProblem,
+  guestLabel,
+  optionUntilFor,
+  originLabel,
+  type Problem,
+} from './labels';
+import { OptionPill } from './OptionPill';
+import { useNow } from './useNow';
 import { infoFacts } from './Paperclip';
 import { useFeasible } from '../assignments/queries';
 import { NotificationList } from '../notifications/NotificationList';
@@ -73,7 +84,16 @@ export interface EditorDefaults {
   slot?: TimeOption;
   seat?: SeatChoice;
   /** FEAT-023: what the quick panel had when "Open all options" was chosen. */
-  draft?: { partySize: number; name: string; phone: string; email: string; note: string; reservationTypeId: string };
+  draft?: {
+    partySize: number;
+    name: string;
+    phone: string;
+    email: string;
+    note: string;
+    reservationTypeId: string;
+    /** DR-191 (NM-2): "Geen mail sturen (overgezet)" was ticked in the quick panel. */
+    transferred?: boolean;
+  };
 }
 
 interface Props {
@@ -195,8 +215,11 @@ export function ReservationEditor({ reservation, defaults, floor, onClose, onCre
   const toast = useToast();
   const scope = useScope();
   const refresh = useRefreshReservations();
+  // ZC item 6: the small form to propose another time for a request.
+  const [proposing, setProposing] = useState(false);
   const submitKey = useSubmitKey();
   const navigate = useNavigate();
+  const now = useNow();
   const id = useId();
   const body = useRef<HTMLDivElement>(null);
   const isNew = reservation === null;
@@ -211,6 +234,8 @@ export function ReservationEditor({ reservation, defaults, floor, onClose, onCre
   const [invoiceOpen, setInvoiceOpen] = useState(false);
   const [saving, setSaving] = useState(0);
   const [reload, setReload] = useState(false);
+  // DR-191 (NM-2): a new booking only; off unless the quick panel had it ticked, and never remembered.
+  const [transferred, setTransferred] = useState(() => reservation === null && defaults.draft?.transferred === true);
 
   // A different reservation, or fresh data while nothing was changed here: show what the server has
   // (adjusting state while rendering, as React recommends, instead of an effect).
@@ -228,6 +253,7 @@ export function ReservationEditor({ reservation, defaults, floor, onClose, onCre
       setReload(false);
     }
     if (changedIdentity) {
+      setTransferred(false);
       setProblem(null);
       setTab('general');
       setInvoiceOpen(false);
@@ -371,6 +397,7 @@ export function ReservationEditor({ reservation, defaults, floor, onClose, onCre
       ...(form.offerId ? { offerId: form.offerId } : {}),
       ...(form.reservationTypeId ? { reservationTypeId: form.reservationTypeId } : {}),
       ...(invoiceDetailsOf(form.invoice) ? { invoiceDetails: invoiceDetailsOf(form.invoice) } : {}),
+      ...(transferred ? { notifyGuest: false } : {}),
       ...extra,
     };
   };
@@ -553,6 +580,7 @@ export function ReservationEditor({ reservation, defaults, floor, onClose, onCre
     },
     onSuccess: async (result) => {
       submitKey.renew();
+      setTransferred(false);
       setProblem(null);
       setOverrideReason('');
       await refresh();
@@ -601,6 +629,10 @@ export function ReservationEditor({ reservation, defaults, floor, onClose, onCre
     if (reservation && to !== reservation.visitStatus) visit.mutate({ r: reservation, to });
   };
   const cancel = useReservationCommand((s, r) => api.cancelReservation(s, r.id, { version: r.version }));
+  // ZC item 1: staff record a late cancellation (it counts on the guest's card).
+  const cancelLate = useReservationCommand((s, r) =>
+    api.cancelReservation(s, r.id, { version: r.version, late: true }),
+  );
   const noShow = useReservationCommand((s, r) => api.noShow(s, r.id, { version: r.version }));
   const restore = useReservationCommand((s, r) => api.restoreReservation(s, r.id, { version: r.version }));
   const confirm = useReservationCommand((s, r) => api.confirmRequest(s, r.id, { version: r.version }));
@@ -609,6 +641,13 @@ export function ReservationEditor({ reservation, defaults, floor, onClose, onCre
   // FEAT-024 P5: the prototype's "Bevestiging opnieuw" and "Verwijderen" (cancel and hide, DR-161 e).
   const resend = useReservationCommand((s, r) => api.resendConfirmation(s, r.id));
   const remove = useReservationCommand((s, r) => api.deleteReservation(s, r.id, { version: r.version }));
+  // ZC item 2: "under option" for a week (never past the arrival), and lifting it.
+  const optionWeek = useReservationCommand((s, r) =>
+    api.setReservationOption(s, r.id, { until: optionUntilFor(r, Date.now()), version: r.version }),
+  );
+  const optionLift = useReservationCommand((s, r) =>
+    api.setReservationOption(s, r.id, { until: null, version: r.version }),
+  );
   const reminder = useQuery({
     queryKey: ['reservation-reminder', scope.locationId, reservation?.id, reservation?.version],
     queryFn: () => api.reservationReminder(scope, reservation!.id),
@@ -752,6 +791,29 @@ export function ReservationEditor({ reservation, defaults, floor, onClose, onCre
         r.bookingStatus === 'request' && can('reservation.modify')
           ? { key: 'confirm', label: t('res.action.confirm'), run: () => command(confirm, 'res.done.confirmed') }
           : null,
+        // Lifting stays possible after the arrival time while the guest is expected (Codex finding 2);
+        // setting one needs an arrival still ahead.
+        live && r.visitStatus === 'expected' && can('reservation.modify') && r.optionUntil
+          ? {
+              key: 'optionLift',
+              label: t('res.action.optionLift'),
+              run: () => command(optionLift, 'res.done.optionLifted'),
+            }
+          : null,
+        live &&
+        r.visitStatus === 'expected' &&
+        can('reservation.modify') &&
+        !r.optionUntil &&
+        Date.parse(r.startAt) > now
+          ? {
+              key: 'optionWeek',
+              label: t('res.action.optionWeek'),
+              run: () => command(optionWeek, 'res.done.optionSet'),
+            }
+          : null,
+        r.bookingStatus === 'request' && r.visitStatus === 'expected' && can('reservation.modify')
+          ? { key: 'propose', label: t('res.action.propose'), run: () => setProposing(true) }
+          : null,
         r.bookingStatus === 'confirmed' && r.visitStatus === 'expected' && can('reservation.cancel')
           ? { key: 'noShow', label: t('res.action.noShow'), run: () => command(noShow, 'res.done.noShow') }
           : null,
@@ -760,6 +822,14 @@ export function ReservationEditor({ reservation, defaults, floor, onClose, onCre
               key: 'cancel',
               label: t('res.action.cancel'),
               run: () => command(cancel, 'res.done.cancelled'),
+              danger: true,
+            }
+          : null,
+        live && r.visitStatus === 'expected' && can('reservation.cancel')
+          ? {
+              key: 'cancelLate',
+              label: t('res.action.cancelLate'),
+              run: () => command(cancelLate, 'res.done.cancelledLate'),
               danger: true,
             }
           : null,
@@ -1359,6 +1429,18 @@ export function ReservationEditor({ reservation, defaults, floor, onClose, onCre
               );
             })}
           </div>
+          {isNew ? (
+            // DR-191 (NM-2): the quick panel's checkbox, for a new booking only.
+            <label className="qp-check">
+              <input type="checkbox" checked={transferred} onChange={(e) => setTransferred(e.target.checked)} />
+              <span>{t('res.quick.noMail')}</span>
+            </label>
+          ) : null}
+          {r?.transferred ? (
+            <span className="hint" data-testid="transferred">
+              {t('res.editor.transferred')}
+            </span>
+          ) : null}
           {r?.source === 'google' ? (
             <span className="hint" data-testid="origin-google">
               {originLabel(t, r)}
@@ -1418,13 +1500,26 @@ export function ReservationEditor({ reservation, defaults, floor, onClose, onCre
       <div className="edsec">
         <h3>{t('res.guestTab.contact')}</h3>
         <p className="sub">{t('res.editor.section.guestSub')}</p>
-        {reminder.data ? (
-          <p className="t-sm ink2" data-reminder={reminder.data.planned ? 'yes' : 'no'}>
+        {reminder.data && r ? (
+          <p className="t-sm ink2" data-reminder={reminder.data.planned || reminder.data.sms ? 'yes' : 'no'}>
             {reminder.data.planned
-              ? t(reminder.data.sms ? 'res.reminder.plannedSms' : 'res.reminder.planned')
-              : !reminder.data.enabled
-                ? t('res.reminder.off')
-                : t('res.reminder.none', { count: reminder.data.daysAhead, min: reminder.data.minDays })}
+              ? t(reminder.data.sms ? 'res.reminder.plannedSms' : 'res.reminder.planned', {
+                  // ZC item 4: the stored moment's lead, not an assumed 24 hours.
+                  count: reminderLeadHours(r.startAt, reminder.data.dueAt ?? r.startAt),
+                })
+              : reminder.data.sms
+                ? // ZC item 4 (Codex): only a phone number, so the reminder goes by text message only.
+                  t('res.reminder.plannedSmsOnly')
+                : !reminder.data.enabled
+                  ? t('res.reminder.off')
+                  : // ZC item 4 (Codex): a night service can give daysAhead -1; only a real count below a real threshold.
+                    reminder.data.minDays > 0 &&
+                      reminder.data.daysAhead >= 0 &&
+                      reminder.data.daysAhead < reminder.data.minDays
+                    ? t('res.reminder.none', { count: reminder.data.daysAhead, min: reminder.data.minDays })
+                    : // ZC item 4 (Codex): the API gives no skip reason (no address, the hours window,
+                      // a cancellation), so the line names none rather than a wrong one.
+                      t('res.reminder.noneNeutral')}
           </p>
         ) : null}
         <div className="fgrid2">
@@ -1606,9 +1701,18 @@ export function ReservationEditor({ reservation, defaults, floor, onClose, onCre
               <span>{infoLine(t, r)}</span>
             </button>
           ) : null}
+          {r && proposing && r.bookingStatus === 'request' ? (
+            <ProposeTime reservation={r} onClose={() => setProposing(false)} />
+          ) : null}
           {r ? (
             <div className="op-chips">
-              <span className={`pill ${BOOKING_PILL[r.bookingStatus]}`}>{t(`res.booking.${r.bookingStatus}`)}</span>
+              <span className={`pill ${BOOKING_PILL[r.bookingStatus]}`}>{bookingLabel(t, r)}</span>
+              <OptionPill r={r} />
+              {r.proposal ? (
+                <span className="pill sig">
+                  {t('res.proposal.pill', { date: r.proposal.date, time: r.proposal.time })}
+                </span>
+              ) : null}
               {currentType ? <TypePill name={currentType.name} colour={currentType.colour} /> : null}
               {live && r.visitStatus !== 'expected' ? (
                 <span className="pill sig" data-visit={r.visitStatus}>
@@ -1706,6 +1810,17 @@ export function ReservationEditor({ reservation, defaults, floor, onClose, onCre
       </div>
 
       <div className="pbody" ref={body} onBlur={onLeave}>
+        {r?.guestBlocked ? (
+          // DR-191 (BG): staff see the block on every tab; the guest never does.
+          <div className="vwrap" role="note" data-testid="guest-blocked">
+            <div className="vmsg waar">
+              <Icon name="userx" />
+              <span>
+                <strong>{t('res.guestBlocked.title')}</strong> {t('res.guestBlocked.detail')}
+              </span>
+            </div>
+          </div>
+        ) : null}
         {tab === 'messages' && r ? (
           <div className="edsec">
             <h3>{t('notify.reservation.title')}</h3>
@@ -1875,4 +1990,9 @@ function History({
       )}
     </div>
   );
+}
+
+/** ZC item 4: how many hours before arrival the planned reminder goes, from its stored moment. */
+export function reminderLeadHours(startAt: string, dueAt: string): number {
+  return Math.round((Date.parse(startAt) - Date.parse(dueAt)) / 3_600_000);
 }

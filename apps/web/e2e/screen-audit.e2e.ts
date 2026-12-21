@@ -46,7 +46,7 @@ const LANGUAGES = ['Nederlands', 'English', 'Deutsch', 'Français'] as const;
  * (its width is the booking's duration; the panel shows it), and the date on a
  * phone (DR-70).
  */
-const DESIGNED_TRUNCATION = '.cms-location .nm, .mx-blk, .datebox';
+const DESIGNED_TRUNCATION = '.g1s-chooser, .mx-blk, .datebox';
 
 /** Areas that scroll sideways on purpose (FEAT-011): time grid, figure tables, filters. */
 const SCROLL_AREAS = '.mx-wrap, .zoneseg, .bars, .reporttable, .hqweek';
@@ -111,7 +111,7 @@ async function findings(page: Page, wide: boolean): Promise<Finding[]> {
       }
 
       const labels = document.querySelectorAll(
-        'button, [role="button"], [role="tab"], [role^="menuitem"], a.cms-page, a.cms-module, .btn-primary, .btn-secondary, button *, a.cms-page *',
+        'button, [role="button"], [role="tab"], [role^="menuitem"], a.g1s-row, a.g1s-tile, .btn-primary, .btn-secondary, button *, a.g1s-row *',
       );
       for (const el of labels) {
         if (!shown(el) || el.closest(designed)) continue;
@@ -160,21 +160,18 @@ async function staffScreens(page: Page): Promise<string[]> {
   await settled(page);
   // The list view of the day, and Reports → Log (FEAT-016), a tab of a page the rail opens.
   const screens = new Set<string>([`${base}/reservations`, `${base}/reservations?view=list`, `${base}/reports/log`]);
-  const rail = page.locator('.cms-rail > .cms-module');
-  for (let i = 0; i < (await rail.count()); i++) {
-    const module = rail.nth(i);
-    const href = await module.getAttribute('href');
-    if (href) {
-      screens.add(href);
-      continue;
-    }
-    if ((await module.getAttribute('aria-expanded')) !== 'true') await module.click();
-    // The page menu shows this module's pages once the module is the current one.
-    await expect(module).toHaveAttribute('aria-expanded', 'true');
-    // FEAT-024 P1: outside the overlay the page menu has no heading (prototype); its links are what counts.
-    await expect(page.locator('#workspace-pages a.cms-page').first()).toBeVisible();
-    for (const link of await page.locator('#workspace-pages a.cms-page').all())
-      screens.add((await link.getAttribute('href'))!);
+  // OS-002: the panel's direct destinations, then every group's destinations in its popover (compact panel).
+  const panel = page.locator('nav.g1s-panel');
+  for (const tile of await panel.locator('a.g1s-tile').all()) screens.add((await tile.getAttribute('href'))!);
+  const groups = panel.locator('button.g1s-tile[aria-haspopup]');
+  for (let i = 0; i < (await groups.count()); i++) {
+    const group = groups.nth(i);
+    await group.click();
+    await expect(group).toHaveAttribute('aria-expanded', 'true');
+    const popover = page.getByRole('group', { name: (await group.getAttribute('aria-label'))! }).first();
+    await expect(popover.locator('a.g1s-child').first()).toBeVisible();
+    for (const link of await popover.locator('a.g1s-child').all()) screens.add((await link.getAttribute('href'))!);
+    await page.keyboard.press('Escape');
   }
   return [...screens];
 }

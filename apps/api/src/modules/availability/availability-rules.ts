@@ -1,6 +1,14 @@
 import type { AvailabilitySlot, DayStatus, PartyRoute } from '@guestit/contracts';
 import { addDays, boundaryInstant, localDateAt, resolveLocal, timeOf, weekdayOf } from '@guestit/backend';
-import { type Candidate, feasibleSet, type TypeRule, validateZone, type World } from '../constraints/constraint-engine';
+import {
+  type Candidate,
+  feasibleSet,
+  isRequestZone,
+  requestZoneOpen,
+  type TypeRule,
+  validateZone,
+  type World,
+} from '../constraints/constraint-engine';
 import { type BookingWindow, bookingWindowReasons, horizonEnd } from '../services/booking-window';
 import {
   type ChannelKey,
@@ -39,6 +47,8 @@ export interface AvailabilityInput {
   slotMinutes: number;
   /** FEAT-020: the rules of the reservation type asked for; the engine applies them to every time. */
   typeRule?: TypeRule;
+  /** ZC item 8: the fixed stay of the reservation type asked for; no shorter stay is offered. */
+  typeDurationMinutes?: number;
 }
 
 /** How the party books: online above the maximum it is a request, or nothing when requests are off (RES-014). */
@@ -51,7 +61,8 @@ export function partyRoute(input: Pick<AvailabilityInput, 'channel' | 'partySize
  * The arrival times a channel may book on one calendar date, ascending: each
  * open channel window of the date's services and of the previous day's
  * services past midnight, from its first arrival in steps (prototype
- * `aankomstMinuten`).
+ * `aankomstMinuten`). Online, a service's weekly closed arrival times are left
+ * out (ZC item 14); another open service at the same time still offers it.
  */
 export function arrivalTimes(
   date: string,
@@ -68,9 +79,13 @@ export function arrivalTimes(
     for (const day of servicesOfDay(serviceDay, services, exceptions)) {
       const window = day.windows[channel];
       if (!window.open || window.from === null || window.to === null) continue;
+      // ZC item 14: arrival times this service closes online every week (wall clock, also after midnight).
+      const closedOnline = channel === 'online' ? new Set(day.service.onlineClosedTimes ?? []) : null;
       for (let at = window.from; at <= window.to; at += step) {
         const minute = at + offset;
-        if (minute >= 0 && minute < 1440 && !closedAt(date, minute, exceptions, channel)) minutes.add(minute);
+        if (minute < 0 || minute >= 1440 || closedAt(date, minute, exceptions, channel)) continue;
+        if (closedOnline?.has(timeOf(minute))) continue;
+        minutes.add(minute);
       }
     }
   }
@@ -169,6 +184,10 @@ export function dayStatus(input: AvailabilityInput, date: string): DayStatus {
   // FEAT-020: a type not offered on this weekday makes the day closed for it, not full.
   const days = input.typeRule?.days ?? [];
   if (days.length > 0 && !days.some((day) => day.weekday === weekdayOf(date))) return 'closed';
+  // DR-191 (K): so is a date outside the type's period.
+  const from = input.typeRule?.validFrom;
+  const until = input.typeRule?.validUntil;
+  if ((from && date < from) || (until && date > until)) return 'closed';
   const { world } = input;
   if (arrivalTimes(date, world.services, world.exceptions, input.channel, input.slotMinutes).length === 0) {
     return 'closed';
@@ -216,15 +235,26 @@ function tableSlot(
   reading: Reading,
   fixedMinutes?: number,
 ): AvailabilitySlot | null {
-  const rule = fixedMinutes
-    ? { minMinutes: fixedMinutes, maxMinutes: fixedMinutes }
-    : stayRule(input.stay, input.partySize, date, time);
+  const fixed = fixedMinutes ?? input.typeDurationMinutes;
+  const rule = fixed ? { minMinutes: fixed, maxMinutes: fixed } : stayRule(input.stay, input.partySize, date, time);
   for (let minutes = rule.maxMinutes; minutes >= rule.minMinutes; minutes -= input.slotMinutes) {
     const set = feasibleSet(input.world, candidateAt(input, date, time, reading.at, minutes));
     // The service limit and arrival pacing do not depend on the stay: no shorter stay helps.
-    if (set.candidateReasons.length > 0) return null;
-    if (set.feasible.some((seat) => !seat.warnings.includes('excluded'))) {
+    if (set.candidateReasons.length > 0) break;
+    // DR-191 (B): online, a table in a request zone is never offered to book at once.
+    const bookable = set.feasible.filter(
+      (seat) => input.channel !== 'online' || !isRequestZone(input.world, seat.zoneId),
+    );
+    if (bookable.some((seat) => !seat.warnings.includes('excluded'))) {
       return slotOf(time, reading, minutes, minutes < rule.maxMinutes, 'book');
+    }
+  }
+  // DR-191 (B): no table to book at once, but a request zone open for the party: the guest sees "request" only,
+  // never whether a table there is free (an experience's fixed stay needs a table, so it never becomes a request).
+  if (input.channel === 'online' && fixedMinutes === undefined) {
+    const candidate = candidateAt(input, date, time, reading.at, rule.maxMinutes);
+    if (input.world.zones.some((zone) => requestZoneOpen(input.world, candidate, zone.id))) {
+      return slotOf(time, reading, rule.maxMinutes, false, 'request');
     }
   }
   return null;
@@ -232,7 +262,7 @@ function tableSlot(
 
 /** A large-party request (RES-014): no table, but a zone open for the channel with room for it. */
 function requestSlot(input: AvailabilityInput, date: string, time: string, reading: Reading): AvailabilitySlot | null {
-  const minutes = stayRule(input.stay, input.partySize, date, time).maxMinutes;
+  const minutes = input.typeDurationMinutes ?? stayRule(input.stay, input.partySize, date, time).maxMinutes;
   const candidate = { ...candidateAt(input, date, time, reading.at, minutes), groupRequest: true };
   const fits = input.world.zones.some((zone) => validateZone(input.world, candidate, zone.id).ok);
   return fits ? slotOf(time, reading, minutes, false, 'request') : null;

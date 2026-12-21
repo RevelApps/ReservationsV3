@@ -27,7 +27,53 @@ export const SOFT_OPT_IN_DAYS = 730;
 // ── Audience filter ─────────────────────────────────────────────────────────
 
 /** What the server knows of one guest at the location, for the filter and the consent decision. */
-export interface GuestFacts {
+/** A marketing consent event as the decision reads it. */
+export interface MarketingEvent {
+  id: string;
+  granted: boolean;
+  source: string;
+  address?: boolean;
+  number?: boolean;
+}
+
+/** The consent facts of a guest that the marketing decision reads (audience.ts, consentFacts). */
+export interface ConsentFacts {
+  /**
+   * The latest marketing consent event; null = never asked or answered. `address` and `number` (absent = true):
+   * is the event for the profile's current address or number (DR-194 (j), Codex review of 221fb1e3, point 2)?
+   */
+  consent: MarketingEvent | null;
+  /**
+   * DR-194 (j), Codex review of 0fb2c210, point 3: the latest marketing consent event other than a
+   * `contact_changed` withdrawal, which SMS reads (an e-mail change withdraws e-mail only); absent = `consent`.
+   */
+  consentForSms?: MarketingEvent | null;
+  /**
+   * P2: the marketing-SMS consent: no when the latest `marketing_sms` event (the SMS opt-out link, DR-176
+   * 2026-12-12) or the latest `sms` event (a STOP reply) is a no; else the latest `sms` event; null = none.
+   */
+  smsConsent: { granted: boolean } | null;
+  /**
+   * DR-189: the latest `marketing_sms` event when it is a yes for the current
+   * number (today only an import writes one: a source's marketing-SMS opt-in);
+   * null = none, a no, or a yes for another number.
+   */
+  smsMarketingConsent?: { id: string } | null;
+  /**
+   * DR-194 (j): the guest's e-mail address opted out of marketing on any profile of the organisation (archived
+   * and merged too), not before the guest's own latest marketing event (audience.ts, addressOptedOut).
+   */
+  addressOptedOut?: boolean;
+  /** DR-194 (j): the same for the guest's number and marketing SMS (`marketing_sms`, `sms`; numberOptedOut). */
+  numberOptedOut?: boolean;
+  /**
+   * DR-194 (j), Codex review of 221fb1e3, point 4: the number's latest STOP-kind (`sms`) event, of this profile or
+   * of any profile with the number, is a no (as the sender's smsOptedOut reads it for every SMS).
+   */
+  numberStopped?: boolean;
+}
+
+export interface GuestFacts extends ConsentFacts {
   visits: number;
   /** The start of the last visit at the location (a finished reservation); null = never came. */
   lastVisitAt: Date | null;
@@ -40,13 +86,6 @@ export interface GuestFacts {
   mergedIntoId: string | null;
   anonymisedAt: Date | null;
   blocked: boolean;
-  /** The latest marketing consent event; null = never asked or answered. */
-  consent: { id: string; granted: boolean; source: string } | null;
-  /**
-   * P2: the marketing-SMS consent: no when the latest `marketing_sms` event (the SMS opt-out link, DR-176
-   * 2026-12-12) or the latest `sms` event (a STOP reply) is a no; else the latest `sms` event; null = none.
-   */
-  smsConsent: { granted: boolean } | null;
 }
 
 /** Does the guest match the audience's filter (consent aside)? */
@@ -76,8 +115,13 @@ export type ConsentDecision =
  * merged or anonymised profile never; a blocked guest never; no address no
  * (for SMS: no mobile number); the latest marketing consent event decides —
  * "yes" sends (the event is the proof), "no" is an unsubscribe; for SMS also a
- * withdrawn SMS consent (STOP, the SMS opt-out link) is an unsubscribe; without
+ * withdrawn SMS consent (STOP, the SMS opt-out link) is an unsubscribe; for SMS
+ * a marketing yes recorded by an import does not count (marketingYesCounts),
+ * and a marketing-SMS yes (DR-189, an imported opt-in) sends as well; without
  * any event only soft opt-in (on, e-mail only, a visit within 24 months) sends.
+ * An opt-out of the guest's address (e-mail) or number (SMS) on any profile of
+ * the organisation, not older than the guest's own latest event, is an
+ * unsubscribe too (DR-194 (j)).
  */
 export function classifyRecipient(
   guest: GuestFacts,
@@ -89,9 +133,9 @@ export function classifyRecipient(
   if (guest.anonymisedAt) return { send: false, reason: 'anonymised' };
   if (guest.blocked) return { send: false, reason: 'blocked' };
   if (channel === 'email' ? !guest.email : !isMobileNumber(guest.phone)) return { send: false, reason: 'no_address' };
-  if (channel === 'sms' && guest.smsConsent?.granted === false) return { send: false, reason: 'unsubscribed' };
-  if (guest.consent?.granted) return { send: true, basis: 'consent', consentEventId: guest.consent.id };
-  if (guest.consent && !guest.consent.granted) return { send: false, reason: 'unsubscribed' };
+  const decision = mayMarket(guest, channel);
+  if (decision.ok) return { send: true, basis: 'consent', consentEventId: decision.consentEventId };
+  if (decision.reason === 'unsubscribed') return { send: false, reason: 'unsubscribed' };
   if (
     channel === 'email' &&
     softOptIn &&
@@ -101,6 +145,47 @@ export function classifyRecipient(
     return { send: true, basis: 'soft_opt_in', consentEventId: null };
   }
   return { send: false, reason: 'no_consent' };
+}
+
+export type MarketingConsent =
+  { ok: true; consentEventId: string } | { ok: false; reason: 'unsubscribed' | 'no_consent' };
+
+/**
+ * The consent part of the marketing decision, one rule for the audience, the
+ * campaign batch and the delivery worker (DR-194 (j), Codex review of
+ * 221fb1e3, point 4). In this order: for SMS a withdrawn SMS consent (STOP,
+ * the opt-out link; a STOP of the number on any profile) is an unsubscribe; an opt-out of the address (e-mail) or
+ * number (SMS) on any profile, not older than the profile's own yes, is one
+ * too; the latest marketing event decides (for SMS not an e-mail change's
+ * withdrawal): a yes for the profile's current contact of the channel that
+ * counts on it (marketingYesCounts) is consent, a no an unsubscribe; for SMS a
+ * marketing-SMS yes for the current number is consent too. Otherwise no
+ * consent (soft opt-in aside, which classifyRecipient decides). A yes for an
+ * earlier contact counts for nothing (point 2).
+ */
+export function mayMarket(guest: ConsentFacts, channel: MarketingChannel): MarketingConsent {
+  if (channel === 'sms' && (guest.smsConsent?.granted === false || guest.numberStopped)) {
+    return { ok: false, reason: 'unsubscribed' };
+  }
+  if (channel === 'email' ? guest.addressOptedOut : guest.numberOptedOut) return { ok: false, reason: 'unsubscribed' };
+  const consent = channel === 'sms' && guest.consentForSms !== undefined ? guest.consentForSms : guest.consent;
+  const forContact = consent && (channel === 'email' ? consent.address : consent.number) !== false;
+  if (consent?.granted && forContact && marketingYesCounts(consent.source, channel)) {
+    return { ok: true, consentEventId: consent.id };
+  }
+  if (consent && !consent.granted) return { ok: false, reason: 'unsubscribed' };
+  if (channel === 'sms' && guest.smsMarketingConsent) return { ok: true, consentEventId: guest.smsMarketingConsent.id };
+  return { ok: false, reason: 'no_consent' };
+}
+
+/**
+ * DR-187/DR-189 (review 2026-12-19): does the latest marketing yes count as consent on this channel? A yes an
+ * import recorded (source `import`) is the file's newsletter consent: e-mail only. An imported guest gets an SMS
+ * only with a marketing-SMS yes of its own (kind `marketing_sms`). A yes from any other source keeps counting for
+ * SMS as DR-176 (a) says. The batch checks the same rule again at send (campaign-send.ts).
+ */
+export function marketingYesCounts(source: string | null | undefined, channel: MarketingChannel): boolean {
+  return channel === 'email' || source !== 'import';
 }
 
 /** The counts the composer and the audience screen show for a list of guests. */

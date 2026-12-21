@@ -16,6 +16,7 @@ export * from './common/request-id.ts';
 export * from './floor/floor.ts';
 export * from './capacity/capacity.ts';
 export * from './guests/guest.ts';
+export * from './guests/allergens.ts';
 export * from './guests/reviews.ts';
 export * from './notifications/notifications.ts';
 export * from './onboarding/registration.ts';

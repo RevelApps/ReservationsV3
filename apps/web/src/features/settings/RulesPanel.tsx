@@ -307,6 +307,35 @@ export function RulesPanel({ readOnly }: { readOnly: boolean }) {
             disabled={readOnly}
             onOverride={(v) => void loc.override({ cancelHours: v })}
           />
+          {/* ZC item 1: after the deadline the guest may still cancel online; marked "late", never charged. */}
+          <Row title={t('settings.rules2.lateCancel')} hint={t('settings.rules2.lateCancelHint')}>
+            <Switch
+              label={t('settings.rules2.lateCancel')}
+              checked={s.lateCancelOnline ?? false}
+              disabled={readOnly}
+              onChange={(v) => void loc.store(() => ({ lateCancelOnline: v }))}
+            />
+          </Row>
+          {/* ZC item 3: changing online may have its own window (Zenchef: until 1 hour before). */}
+          <Row title={t('settings.rules2.changeHours')} hint={t('settings.rules2.changeHoursHint')}>
+            <Switch
+              label={t('settings.rules2.changeHoursOwn')}
+              checked={s.changeHours != null}
+              disabled={readOnly}
+              onChange={(v) => void loc.store(() => ({ changeHours: v ? inh.cancelHours.value : null }))}
+            />
+            {s.changeHours != null ? (
+              <Stepper
+                label={t('settings.rules2.changeHours')}
+                value={s.changeHours}
+                unit={t('settings.rules2.hoursAhead', { count: s.changeHours })}
+                min={0}
+                max={720}
+                disabled={readOnly}
+                onChange={(v) => void loc.store(() => ({ changeHours: v }))}
+              />
+            ) : null}
+          </Row>
           <Row
             title={t('settings.general.noShowFee')}
             hint={

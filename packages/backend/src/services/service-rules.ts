@@ -25,6 +25,13 @@ export interface WeekService {
   /** false = temporarily closed on every channel; still classifies. */
   active: boolean;
   archived: boolean;
+  /**
+   * ZC item 14: arrival times (HH:MM, wall clock) the online channel does not
+   * offer in this service, every week. Availability leaves them out; absent = none.
+   */
+  onlineClosedTimes?: string[];
+  /** DR-191 (A): the zones the service may seat guests in; absent or empty = every zone. */
+  zoneIds?: string[];
 }
 
 export interface DateException {
@@ -244,6 +251,8 @@ export function serviceAt(
     for (const day of servicesOfDay(serviceDay, services, exceptions, { includeArchived: !channel })) {
       const window = channel ? day.windows[channel] : { open: true, from: day.from, to: day.to };
       if (!window.open || window.from === null || window.to === null) continue;
+      // ZC item 14: a time the service closes online every week refuses an online booking; the counter may book it.
+      if (channel === 'online' && day.service.onlineClosedTimes?.includes(timeOf(minute))) continue;
       candidates.push({ day, from: window.from + offset, to: window.to + offset, service: day.service });
     }
   }

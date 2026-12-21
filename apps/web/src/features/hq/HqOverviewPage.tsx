@@ -9,6 +9,7 @@ import { addDays, businessDate, formatBusinessDate, formatDayShort, isBusinessDa
 import { Icon } from '../../ui/Icon';
 import { ErrorState, LoadingState } from '../../ui/States';
 import { stackTable } from '../../ui/stackTable';
+import { sampleDates, useStableWidth } from '../../ui/useStableWidth';
 
 /**
  * HQ overview (block B22c; register DR-75 c): one business date for every
@@ -26,6 +27,7 @@ export function HqOverviewPage() {
   const requested = params.get('date');
   const date = isBusinessDate(requested) ? requested : today;
   const go = (next: string) => setParams({ date: next });
+  const dateBox = useStableWidth({ time: sampleDates(today).map((d) => formatBusinessDate(d, locale)) });
   const day = useQuery({
     queryKey: ['hq', organisationId, 'day', date],
     queryFn: () => api.hqDay(organisationId, date),
@@ -51,7 +53,7 @@ export function HqOverviewPage() {
           >
             <Icon name="left" />
           </button>
-          <span className="datebox" aria-live="polite">
+          <span className="datebox" aria-live="polite" ref={dateBox}>
             <time dateTime={date}>{formatBusinessDate(date, locale)}</time>
           </span>
           <button type="button" className="iconbtn" aria-label={t('day.next')} onClick={() => go(addDays(date, 1))}>

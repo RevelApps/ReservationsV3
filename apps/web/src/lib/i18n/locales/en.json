@@ -1,8 +1,8 @@
 {
   "app": {
     "brand": "Guestit",
-    "documentTitle": "Guestit Book",
-    "productName": "Guestit Book",
+    "documentTitle": "Book · guestit. one",
+    "productName": "guestit. one Book",
     "skipToContent": "Skip to content"
   },
   "language": {
@@ -48,7 +48,8 @@
     "TRIAL_READ_ONLY": "Your trial has ended: you can view everything and download your data, but not make changes. Contact Guestit to become a customer.",
     "ROLE_NOT_GRANTABLE": "You can only give a role whose permissions you hold yourself.",
     "PERMISSION_NOT_GRANTABLE": "You can only give or take away a permission you hold yourself.",
-    "OWN_PERMISSIONS": "You cannot change your own role or permissions."
+    "OWN_PERMISSIONS": "You cannot change your own role or permissions.",
+    "MERGE_UNDO_LEGACY": "This merge dates from before the update and cannot be undone automatically."
   },
   "passwordPolicy": {
     "too_short": "At least 12 characters.",
@@ -60,7 +61,7 @@
   "auth": {
     "code": {
       "stepUpTitle": "Confirm with an email code",
-      "welcomeTitle": "Welcome to Guestit Book",
+      "welcomeTitle": "Welcome to guestit. one Book",
       "welcomeIntro": "Sign in to your reservations or register your restaurant.",
       "emailTitle": "Sign in",
       "emailIntro": "We will email you a one-time code. You do not need a password.",
@@ -72,7 +73,7 @@
       "codeIntro": "If {email} has an active account, you will receive a code.",
       "signIn": "Sign in",
       "signInHint": "Already have an account? Receive a code by email.",
-      "signUpHint": "New here? Try Guestit Book free for 30 days.",
+      "signUpHint": "New here? Try guestit. one Book free for 30 days.",
       "label": "6-digit code",
       "remember": "Stay signed in for 7 days",
       "rememberHint": "Only on your own computer. Without this option, your session lasts up to 12 hours.",
@@ -87,7 +88,9 @@
       "resend": "New code",
       "resendIn": "New code in {seconds} s",
       "safety": "Never share your code. Guestit will never ask you to disclose it.",
-      "stepUpIntro": "Confirm this action with a code sent to your own email address."
+      "stepUpIntro": "Confirm this action with a code sent to your own email address.",
+      "enteredTitle": "You're in",
+      "enteredBody": "We are getting everything ready for you."
     },
     "sessionEnded": "Your session expired or was ended. Sign in again.",
     "signedOut": "You are signed out.",
@@ -121,7 +124,7 @@
     },
     "invitation": {
       "title": "Accept invitation",
-      "intro": "You have been invited to Guestit Book.",
+      "intro": "You have been invited to guestit. one Book.",
       "newAccount": "New to Guestit? Choose a password.",
       "existingAccount": "Already have an account? Enter your current password.",
       "name": "Your name (optional)",
@@ -196,7 +199,10 @@
       "guests": "Guests",
       "waitingCount": "{count, plural, one {# guest waiting} other {# guests waiting}}",
       "marketing": "Marketing",
-      "campaigns": "Campaigns"
+      "campaigns": "Campaigns",
+      "planning": "Planning",
+      "insights": "Insights",
+      "guestList": "Guest list"
     },
     "location": {
       "label": "Location",
@@ -212,13 +218,13 @@
       "pinSession": "Signed in with PIN",
       "manageStaff": "Manage staff",
       "sessions": "Active sessions",
-      "version": "Guestit Book · prototype v48"
+      "version": "guestit. one Book · prototype v48"
     },
     "emptyPanel": {
       "title": "Nothing selected",
       "body": "Choose a reservation to see its details."
     },
-    "toToday": "Guestit Book, to Today",
+    "toToday": "guestit. one Book, to Today",
     "help": {
       "button": "Help",
       "title": "Help",
@@ -371,7 +377,8 @@
       "confirmed": "Confirmed",
       "request": "Requested",
       "cancelled": "Cancelled",
-      "no_show": "No-show"
+      "no_show": "No-show",
+      "cancelledLate": "Cancelled late"
     },
     "visit": {
       "expected": "Expected",
@@ -396,20 +403,28 @@
     },
     "action": {
       "cancel": "Cancel",
+      "cancelLate": "Cancel (late)",
       "noShow": "No-show",
       "restore": "Restore to confirmed",
       "confirm": "Confirm request",
+      "propose": "Propose another time",
       "resend": "Resend confirmation",
       "toWaitlist": "To waiting list",
-      "delete": "Delete"
+      "delete": "Delete",
+      "optionWeek": "Under option (1 week)",
+      "optionLift": "Lift option"
     },
     "done": {
       "cancelled": "Reservation cancelled.",
+      "cancelledLate": "Reservation cancelled as a late cancellation.",
       "noShow": "Marked as no-show.",
       "restored": "Reservation restored.",
       "confirmed": "Request confirmed.",
+      "proposed": "Proposal sent to the guest.",
       "resent": "Confirmation queued to be sent again.",
-      "deleted": "Reservation deleted (cancelled and hidden; it stays in the history)."
+      "deleted": "Reservation deleted (cancelled and hidden; it stays in the history).",
+      "optionSet": "The reservation is under option.",
+      "optionLifted": "Option lifted."
     },
     "mode": {
       "label": "View",
@@ -529,7 +544,8 @@
       "lastChanged": "Last changed — {who}",
       "notSaved": "Not saved",
       "undoChange": "Undo the change",
-      "conflict": "Someone else changed this reservation in the meantime; you now see the latest version."
+      "conflict": "Someone else changed this reservation in the meantime; you now see the latest version.",
+      "transferred": "Transferred: no confirmation sent. You can still send it with ‘Resend confirmation’."
     },
     "field": {
       "date": "Date",
@@ -631,7 +647,11 @@
         "experienceDecision/required": "Choose at the Booking Experience whether the reward stays or is dropped.",
         "type-day": "This reservation type is not offered on this day.",
         "type-time": "This reservation type is not offered at this time.",
-        "type-zone": "This reservation type cannot be booked in this zone."
+        "type-zone": "This reservation type cannot be booked in this zone.",
+        "service-zone": "This service does not seat guests in this zone.",
+        "type-period": "This type is not valid on this date.",
+        "until/option_in_past": "An option must end in the future.",
+        "until/option_after_arrival": "An option cannot end after the arrival."
       },
       "errors": {
         "STALE_VERSION": "Someone else changed this reservation in the meantime. The data has been refreshed; check it and try again.",
@@ -646,7 +666,8 @@
         "EXPERIENCE_REDEEMED": "Part of the reward was already given; correct that first.",
         "REDEMPTION_IN_POS": "This use was recorded in the POS; correct it there.",
         "RESERVATION_NOT_LIVE": "Not possible on a cancelled reservation or a no-show.",
-        "GUEST_EMAIL_EXISTS": "A guest with this email address already exists. Look them up in Guests."
+        "GUEST_EMAIL_EXISTS": "A guest with this email address already exists. Look them up in Guests.",
+        "WAITLIST_FULL": "The waiting list for this day is full. Raise the maximum in the settings or take someone off the list first."
       }
     },
     "history": {
@@ -739,7 +760,9 @@
       "addFile": "Add attachment",
       "businessInvoice": "Business invoice",
       "allOptions": "Open all options",
-      "newAt": "New reservation at {time}"
+      "newAt": "New reservation at {time}",
+      "outsidePeriod": "outside its period",
+      "noMail": "Send no e-mail (transferred)"
     },
     "salutation": {
       "mr": "Mr",
@@ -816,10 +839,54 @@
       "openProfile": "Open guest profile"
     },
     "reminder": {
-      "planned": "Reminder: 24 hours ahead by e-mail.",
-      "plannedSms": "Reminder: 24 hours ahead by e-mail and text message.",
+      "planned": "Reminder: {count, plural, one {# hour} other {# hours}} ahead by e-mail.",
+      "plannedSms": "Reminder: {count, plural, one {# hour} other {# hours}} ahead by e-mail and text message.",
+      "plannedSmsOnly": "Reminder: by text message only.",
       "off": "No reminder: reminders are off for this location.",
-      "none": "{count, plural, one {No reminder: booked # day ahead, the threshold is {min}.} other {No reminder: booked # days ahead, the threshold is {min}.}}"
+      "none": "{count, plural, one {No reminder: booked # day ahead, the threshold is {min}.} other {No reminder: booked # days ahead, the threshold is {min}.}}",
+      "noneNeutral": "No reminder planned for this reservation."
+    },
+    "proposal": {
+      "title": "Propose another time",
+      "sub": "The guest gets an e-mail with this time and can confirm it with one click. Nothing is held until the guest confirms.",
+      "date": "Date",
+      "time": "Time",
+      "send": "Send proposal",
+      "pill": "Proposed: {date} {time}",
+      "badge": "Proposed"
+    },
+    "print": {
+      "button": "Print the service list",
+      "heading": "{date} · {service} · {location}",
+      "wholeDay": "Whole day",
+      "time": "Time",
+      "party": "Party",
+      "guest": "Guest",
+      "table": "Table",
+      "status": "Status",
+      "source": "Source",
+      "created": "Created",
+      "resNote": "Note: {note}",
+      "guestNote": "Guest profile: {note}",
+      "tags": "Tags: {tags}",
+      "slotTotal": "{time}: {count, plural, one {# reservation} other {# reservations}}, {guests, plural, one {# guest} other {# guests}}",
+      "total": "Total: {count, plural, one {# reservation} other {# reservations}}, {guests, plural, one {# guest} other {# guests}}",
+      "noGuestNotes": "Notes and tags from the guest profile are left out: you may not read guest profiles."
+    },
+    "guestBlocked": {
+      "title": "Blocked guest",
+      "detail": "An online booking by this guest arrives as a request without a table; the guest does not see this. Confirm only on purpose."
+    },
+    "toolbar": {
+      "more": "More options",
+      "actions": "Actions",
+      "allZones": "All areas",
+      "dayOnly": "Day view only",
+      "walkinTodayOnly": "A walk-in is for today only"
+    },
+    "option": {
+      "until": "Option until {when}",
+      "expired": "Option expired"
     }
   },
   "wait": {
@@ -980,7 +1047,9 @@
     "dock": {
       "title": "No table opened",
       "body": "Click an occupied table to open the reservation, or a free table to seat someone."
-    }
+    },
+    "blocked": "Blocked · {reason} · until {until}",
+    "tileBlocked": "Table {table}, blocked: {reason}"
   },
   "walkin": {
     "button": "Walk-in",
@@ -1169,6 +1238,8 @@
       "timezone": "Time zone",
       "defaultLanguage": "Default language",
       "defaultLanguageHint": "The first language of new staff and of your booking pages, when the link or the browser names no other language. Guests and staff choose for themselves.",
+      "hidePhone": "Hide the phone number from guests",
+      "hidePhoneHint": "Guests no longer see this number on the booking page, in the gift card shop or on the page of their reservation. Your team still sees it. E-mails and text messages to guests never contain it.",
       "publicSlug": "Booking page address",
       "publicSlugHint": "Lower-case letters, digits and hyphens.",
       "service": "Service",
@@ -1226,6 +1297,14 @@
       "widgetAskNote": {
         "title": "Allow a note",
         "hint": "A free text field for the guest."
+      },
+      "widgetRequireOccasion": {
+        "title": "Occasion required",
+        "hint": "Guests can only book online once they fill in the occasion."
+      },
+      "widgetRequireNote": {
+        "title": "Note required",
+        "hint": "Guests can only book online with a note."
       },
       "widgetAskMarketing": {
         "title": "Offer the newsletter",
@@ -1695,7 +1774,8 @@
       "tab": {
         "zones": "Zones",
         "tables": "Tables",
-        "combos": "Combinations"
+        "combos": "Combinations",
+        "blocks": "Blocks"
       },
       "zoneFilter": "Choose a zone",
       "order": "Order",
@@ -1831,6 +1911,11 @@
         "round": "Round table",
         "rectangle": "Rectangular table",
         "square": "Square table"
+      },
+      "bookingModeNamed": "{zone}: how guests book online",
+      "bookingMode": {
+        "instant": "Book at once",
+        "request": "Request only"
       }
     },
     "emails": {
@@ -1839,14 +1924,15 @@
       "confirm": "1. Confirmation",
       "confirmSub": "An e-mail always goes out: for every reservation, and for a request one on receipt and one on confirmation.",
       "reminder": "2. Reminder",
-      "reminderSub": "24 hours before arrival, only for guests who book far enough ahead.",
+      "reminderSub": "The hours before arrival that you set (24 by default), only for guests who book far enough ahead.",
       "reminderEnabled": {
         "title": "Reminder e-mail",
         "hint": "If the arrival changes, the reminder moves with it; a cancellation drops it."
       },
       "reminderDays": {
         "title": "Booked at least this far ahead",
-        "hint": "Only guests who book further ahead get a reminder. Booking today for tonight does not."
+        "hint": "Only guests who book further ahead get a reminder. Booking today for tonight does not, unless you choose Always.",
+        "always": "Always (hours window only)"
       },
       "days": "{count, plural, one {# day} other {# days}}",
       "other": "3. Cancellation and waitlist",
@@ -1908,7 +1994,12 @@
       "subjectSec": "1. Subject",
       "subjectSub": "The first line the guest sees in their inbox. Short works better than complete.",
       "bodySec": "2. Message",
-      "required": "Required"
+      "required": "Required",
+      "reminderHours": {
+        "title": "How long before",
+        "hint": "The reminder goes this many hours before arrival; 24 hours by default."
+      },
+      "hours": "{count, plural, one {# hour} other {# hours}}"
     },
     "templates": {
       "title": "E-mail texts",
@@ -1919,6 +2010,7 @@
         "confirmation": "Confirmation",
         "request_received": "Request received",
         "request_confirmed": "Request confirmed",
+        "time_proposal": "Another time proposed",
         "reminder": "Reminder",
         "cancellation": "Cancellation",
         "waitlist_offer": "Waitlist — table free",
@@ -1926,11 +2018,13 @@
         "review_request": "Thanks & review",
         "staff_reply": "Reply from staff"
       },
+      "whenReminderHq": "Before arrival, at each location’s own lead",
       "when": {
         "confirmation": "Right after booking",
         "request_received": "Right after a request",
         "request_confirmed": "When you confirm a request",
-        "reminder": "24 hours before",
+        "time_proposal": "When you propose another time for a request",
+        "reminder": "{count, plural, one {# hour before} other {# hours before}}",
         "cancellation": "After a cancellation",
         "waitlist_offer": "When you offer a table",
         "change": "When you change the date or time of a confirmed reservation",
@@ -1960,6 +2054,7 @@
         "minutes": "Answer time"
       },
       "unknown": "This field does not exist in this message: {fields}",
+      "missing": "The text must keep this field: {fields}",
       "preview": "Preview",
       "sample": {
         "name": "Jane Doe",
@@ -1972,6 +2067,7 @@
     },
     "rtypes": {
       "title": "Reservation types",
+      "staleType": "Someone else changed this type in the meantime. Your last change has not been saved; please enter it again.",
       "count": "{total} types · {active} active",
       "add": "Type",
       "type": "Type",
@@ -2070,7 +2166,25 @@
       "onDaySub": "Reservations with this type on the open day.",
       "andMore": "And {count} more.",
       "noneOnDay": "No reservation has this type on this day.",
-      "neverUsed": "Never used"
+      "neverUsed": "Never used",
+      "period": {
+        "title": "Period",
+        "fromLabel": "Valid from",
+        "untilLabel": "Valid until (inclusive)",
+        "bad": "The end date is before the start date.",
+        "hint": "Empty = no limit. Online only inside the period; your team can book outside it with a reason.",
+        "between": "{from} to {until}",
+        "from": "from {from}",
+        "until": "until {until}"
+      },
+      "visibility": {
+        "label": "Who can choose this type",
+        "public": "Guests and team",
+        "staff": "Team only"
+      },
+      "durationSec": "Length of stay",
+      "durationHint": "How long a reservation of this type holds the table. A length chosen on the reservation itself comes first. Existing reservations do not change.",
+      "durationRule": "As the stay rules"
     },
     "bx": {
       "title": "Booking Experiences",
@@ -2415,6 +2529,7 @@
       "formats": "CSV, Excel (.xlsx, .xls), OpenDocument, JSON, XML, HTML, Word (.docx), SQL, PDF, photos or ZIP, up to {mb} MB. Several files at once form one upload.",
       "choose": "Choose export files or drop them here",
       "uploading": "Uploading and analysing…",
+      "noFolder": "Drop files, not a folder.",
       "history": "Earlier imports",
       "empty": "No imports yet.",
       "noName": "Unnamed file",
@@ -2473,6 +2588,7 @@
       "mapping": "Column mapping",
       "fieldFor": "Field for column {column}",
       "skip": "Do not import",
+      "otherLocation": "Bookings at another location: not imported.",
       "guestFields": "Guest",
       "reservationFields": "Booking",
       "changed": "Changed",
@@ -2513,10 +2629,12 @@
         "IMPORT_DUPLICATE_TARGET": "A field can be mapped from one column only.",
         "IMPORT_UNKNOWN_COLUMN": "A column does not exist in this file.",
         "IMPORT_VALUE_MAPPING": "A value mapping does not fit the chosen fields.",
+        "IMPORT_OTHER_LOCATION_COLUMN": "This column counts the bookings at another location and can only be skipped.",
         "IMPORT_NOT_ANALYZED": "The file has not been analysed yet.",
         "IMPORT_FILE_MISSING": "The uploaded file is no longer available. Upload it again.",
         "IMPORT_BUSY": "The file is still being analysed.",
         "IMPORT_FAILED": "This file could not be read. Upload a corrected file.",
+        "IMPORT_BATCH_COMMITTING": "A file of this upload is being imported. Change the mapping once it is done.",
         "IMPORT_DOC": "Old Word files (.doc) cannot be read. Save the file as .docx or PDF and upload it again.",
         "IMPORT_ZIP": "The ZIP file cannot be opened safely.",
         "IMPORT_ZIP_EMPTY": "The ZIP file holds no file to import.",
@@ -2533,6 +2651,9 @@
         "guest_tags": "Guest tags",
         "guest_notes": "Notes about the guest",
         "guest_marketingConsent": "Newsletter consent",
+        "guest_marketingConsentAt": "Newsletter consent date",
+        "guest_smsConsent": "Marketing SMS consent",
+        "guest_smsConsentAt": "Marketing SMS consent date",
         "guest_dietary": "Dietary needs and allergies",
         "guest_blocked": "Blocked",
         "reservation_externalId": "Booking number from the old system",
@@ -2548,7 +2669,29 @@
         "reservation_tags": "Booking tags",
         "reservation_cancelledAt": "Cancelled at",
         "reservation_noShow": "No-show",
-        "reservation_createdAt": "Booked at"
+        "reservation_createdAt": "Booked at",
+        "guest_salutation": "Salutation",
+        "guest_companyName": "Company name",
+        "guest_status": "Guest rating (becomes a guest tag)",
+        "guest_emailAlt": "Second email (only without own email)",
+        "guest_phoneAlt": "Second phone (only without own phone)",
+        "guest_lastActivityAt": "Last activity",
+        "guest_country": "Country",
+        "guest_birthday": "Birthday (day and month, no year)",
+        "guest_addressLine": "Address (street and number, for invoice details)",
+        "guest_postalCode": "Postal code (for invoice details)",
+        "guest_town": "Town (for invoice details)",
+        "guest_reviewEmailConsent": "Consent to review requests by email",
+        "guest_reviewEmailConsentAt": "Date of consent to review requests by email",
+        "guest_reviewSmsConsent": "Consent to review requests by SMS",
+        "guest_reviewSmsConsentAt": "Date of consent to review requests by SMS",
+        "guest_customerSince": "Customer since",
+        "guest_importedBookings": "Bookings in Zenchef (imported)",
+        "guest_importedNoShow": "No-show in the old system (imported)",
+        "guest_allergens": "Allergies (the 14 EU allergens)",
+        "guest_allergyText": "Allergies (other, as written)",
+        "guest_noteField": "Line in guest notes",
+        "reservation_noteField": "Line in reservation note"
       },
       "dry": {
         "title": "Dry run",
@@ -2559,7 +2702,7 @@
           "skip": "Skip the reservation"
         },
         "dietary": "Allergy and dietary data",
-        "dietaryInclude": "Import allergy and dietary data into the guest notes",
+        "dietaryInclude": "Import allergy and dietary data (allergies into the guest’s allergy record, unconfirmed; dietary needs into the guest notes)",
         "dietaryHint": "This is special-category personal data. Only import it with a lawful basis; your permission is recorded with your name and the time.",
         "basis": {
           "consent": "The guests gave explicit consent",
@@ -2577,7 +2720,8 @@
         "group": {
           "rows": "Rows",
           "guests": "Guests",
-          "reservations": "Reservations"
+          "reservations": "Reservations",
+          "outcome": "Outcome per row"
         },
         "fig": {
           "rows": {
@@ -2591,7 +2735,10 @@
             "updated": "Existing, empty fields filled",
             "merged": "Merged",
             "contactOnly": "Contact on the reservation only",
-            "possibleDuplicates": "Possible duplicates"
+            "possibleDuplicates": "Possible duplicates",
+            "withoutContact": "New, without contact details (no duplicate check)",
+            "nameFromCompany": "Name taken from the company",
+            "nameUnknown": "Named \"Onbekend\" (unknown)"
           },
           "reservations": {
             "importable": "To be imported",
@@ -2599,6 +2746,15 @@
             "history": "Of which history",
             "duplicate": "Duplicates",
             "skipped": "Skipped"
+          },
+          "outcome": {
+            "newProfile": "New guest profile",
+            "sameGuest": "Same guest as an earlier row",
+            "existing": "Existing guest",
+            "contactOnly": "Contact on the reservation only",
+            "pending": "Awaiting decision",
+            "skipped": "Skipped",
+            "noGuest": "No guest"
           }
         },
         "dietaryIncluded": "Allergy and dietary data are imported (basis: {basis}).",
@@ -2617,7 +2773,11 @@
           "occupancy_clash": "Table taken",
           "table_not_found": "Table not found",
           "service_time_conflict": "Outside opening hours",
-          "dietary_skipped": "Dietary data skipped"
+          "dietary_skipped": "Dietary data skipped",
+          "consent_date_unreadable": "Consent date unreadable",
+          "consent_other_contact": "Consent without own contact",
+          "consent_not_recorded": "Consent of an existing guest",
+          "consent_opted_out": "Consent after an opt-out"
         },
         "causeHelp": {
           "identity_conflict": "The email and phone of these rows point at different existing guests, or at a guest with other details. Choose which guest it is — Guestit never chooses for you.",
@@ -2628,7 +2788,11 @@
           "occupancy_clash": "The table is taken, blocked or too small at that time. The reservation is imported without a table, or skipped, as chosen above.",
           "table_not_found": "The table or area does not exist at this location. The reservation is imported without a table.",
           "service_time_conflict": "The time falls outside every service. Check it before importing.",
-          "dietary_skipped": "These rows contain allergy or dietary data. Without permission it is not imported."
+          "dietary_skipped": "These rows contain allergy or dietary data. Without permission it is not imported.",
+          "consent_date_unreadable": "The consent date in these rows could not be read. The rows are imported; the consent of a new guest is dated by the moment of the import.",
+          "consent_other_contact": "These rows give consent but not the contact the guest gets from the file: the email for the newsletter or review requests, the phone number for marketing or review SMS (another row of the same guest supplies it, or none). The consent is not recorded: the address or number may be someone else’s. Ask the guest for consent yourself.",
+          "consent_not_recorded": "These rows give consent for a guest who already existed. It is not recorded: only guests the import creates get consent from a file, so an earlier opt-out is never overridden. Ask the guest for consent yourself.",
+          "consent_opted_out": "These rows give consent for an email address or phone number that opted out on another guest profile, without a date after that opt-out (no date, one that could not be read or lies in the future, or an earlier one). It is not recorded: it would override that opt-out. Ask the guest for consent yourself."
         },
         "unmapped": "Unknown values",
         "unmappedHint": "The file uses values Guestit does not know. Choose what each means, save, and run the dry run again.",
@@ -2643,7 +2807,13 @@
           "required_field": "missing",
           "invalid_value": "not valid",
           "unmapped_value": "unknown value",
-          "nonexistent_time": "this time does not exist (the clocks go forward)"
+          "nonexistent_time": "this time does not exist (the clocks go forward)",
+          "shared_value": "another row or an existing guest has this value; left out",
+          "ignored_value": "could not be read; left out",
+          "too_long": "too long together for the note; left out",
+          "not_filled": "the guest already has another value here; not taken over",
+          "computed_value": "tag computed by the previous system (visit frequency); left out",
+          "tag_limit": "more than 50 tags; the rest left out"
         },
         "sameGuest": "Same guest as row {row}: decided there.",
         "whichGuest": "Which guest is this?",
@@ -2676,6 +2846,7 @@
           "IMPORT_BUSY": "The dry run is still running.",
           "IMPORT_FAILED": "This file could not be read.",
           "IMPORT_NOT_MAPPED": "Save the mapping first.",
+          "IMPORT_SOURCE_ERASED": "A guest of this file was anonymised, so this import can no longer be run. Upload the file again.",
           "IMPORT_MAPPING_INCOMPLETE": "Map the required fields first.",
           "FORBIDDEN": "You do not have permission for this.",
           "IMPORT_NO_DRY_RUN": "Run the dry run first.",
@@ -2683,10 +2854,23 @@
           "IMPORT_UNKNOWN_GROUP": "A guest in your decisions is no longer in the dry run.",
           "IMPORT_UNKNOWN_ROW": "A row in your decisions is no longer in the dry run.",
           "IMPORT_VALUE_MAPPING": "A value does not fit the chosen field.",
-          "IMPORT_FILE_MISSING": "The uploaded file is no longer available. Upload it again."
+          "IMPORT_FILE_MISSING": "The uploaded file is no longer available. Upload it again.",
+          "IMPORT_BATCH_COMMITTING": "A file of this upload is being imported. Change the mapping once it is done."
         },
         "invalidRows": "{count, plural, one {# row cannot be imported. Correct it in the source file, or it is left out.} other {# rows cannot be imported. Correct them in the source file, or they are left out.}}",
-        "automatic": "{percent}% of the columns were mapped as Guestit proposed."
+        "automatic": "{percent}% of the columns were mapped as Guestit proposed.",
+        "beyondRetention": "{count, plural, one {# new profile gets a last activity from before the retention period; the retention job counts it as due at once.} other {# new profiles get a last activity from before the retention period; the retention job counts them as due at once.}}",
+        "notice": {
+          "shared_value": "{field}: {count, plural, one {# row is imported without this value} other {# rows are imported without this value}}, because another row or an existing guest has the same one.",
+          "ignored_value": "{field}: {count, plural, one {# row is imported without this value} other {# rows are imported without this value}}, because the value could not be read.",
+          "ignored_blocked": "{field}: {count, plural, one {# value could not be read; that guest is imported as not blocked} other {# values could not be read; those guests are imported as not blocked}}. Check them before the import.",
+          "ignored_consent": "{field}: {count, plural, one {# value could not be read; no consent is recorded for that guest} other {# values could not be read; no consent is recorded for those guests}}.",
+          "too_long": "{field}: {count, plural, one {# row is imported without these lines} other {# rows are imported without these lines}}, because the note would be too long.",
+          "not_filled": "{field}: {count, plural, one {# row has a value that does not reach the guest} other {# rows have a value that does not reach the guest}}, because the guest already has another one (only empty fields are filled).",
+          "computed_value": "{field}: {count, plural, one {# row is imported without a computed tag} other {# rows are imported without a computed tag}} (the previous system's visit frequency, such as Vaste gast or Verloren); the other tags are kept.",
+          "tag_limit": "{field}: {count, plural, one {# row is imported without some of its tags} other {# rows are imported without some of their tags}}, because a guest holds at most 50 tags; the first 50 are kept."
+        },
+        "newGuestTags": "{count, plural, one {# guest tag does not exist yet and is added to the guests} other {# guest tags do not exist yet and are added to the guests}}: {names}. Check that no stray labels are among them."
       },
       "commit": {
         "title": "Import",
@@ -2699,6 +2883,7 @@
         "running": "Importing: {done} of {total} rows.",
         "interrupted": "The import was interrupted after {done} of {total} rows. Resume it: rows already imported are not written again.",
         "resume": "Resume",
+        "notResumable": "The import stopped after {done} of {total} rows and cannot be resumed: a file of this import changed since the dry run. Roll it back and start again.",
         "done": "Import finished ({when}).",
         "fig": {
           "guestsCreated": "New guests",
@@ -2746,6 +2931,8 @@
           "IMPORT_COMMITTED": "This import has already started.",
           "IMPORT_BUSY": "The import is still running.",
           "IMPORT_NOT_INTERRUPTED": "Only an interrupted import can be resumed.",
+          "IMPORT_DRY_RUN_STALE": "A file of this import changed since the dry run. Run the dry run again.",
+          "IMPORT_SOURCE_ERASED": "A guest of this file was anonymised, so this import can no longer be run. Upload the file again.",
           "IMPORT_NOT_COMMITTED": "Only an imported file can be rolled back.",
           "IMPORT_ROLLED_BACK": "This import was already rolled back.",
           "FORBIDDEN": "You do not have permission for this."
@@ -2754,7 +2941,9 @@
       "template": {
         "exact": "Saved mapping v{version} used for all {total} columns.",
         "partial": "Saved mapping v{version} used for {matched} of {total} columns; the file has changed, check the new columns.",
-        "origin": "From saved mapping"
+        "origin": "From saved mapping",
+        "builtin": "Standard Zenchef guest export recognised: fixed mapping for all {total} columns, without AI.",
+        "builtinOrigin": "Fixed Zenchef mapping"
       },
       "source": {
         "recognised": "Recognised source: {platform} ({confidence}% certain)",
@@ -2802,7 +2991,8 @@
         "zip_entry_skipped": "Files in the ZIP skipped: {count} (folders, hidden or unsupported files).",
         "zip_nested_skipped": "ZIP files inside the ZIP not opened: {count}.",
         "document_pages_cut": "Pages not read: {count}.",
-        "extraction_field_unsupported": "Kinds of data not read (no matching field): {count}."
+        "extraction_field_unsupported": "Kinds of data not read (no matching field): {count}.",
+        "bookings_location_ambiguous": "Booking counts not imported: another location of the organisation has the same name, so the column could not be assigned ({count})."
       },
       "categories": {
         "guests": "guests",
@@ -2821,6 +3011,13 @@
       "usage": {
         "tokens": "AI: {tokens} tokens",
         "cost": "AI: {tokens} tokens, about ${cost}"
+      },
+      "rating": {
+        "excellent": "Excellent",
+        "very_good": "Very good",
+        "good": "Good",
+        "issue": "Issue",
+        "none": "No tag"
       }
     },
     "translations": {
@@ -3097,6 +3294,10 @@
         "description": "Short description ({language})",
         "price": "Price (optional)",
         "priceInvalid": "Enter an amount, for example 39.50.",
+        "priceBasis": "Price applies",
+        "basisNone": "Not stated",
+        "basisPerPerson": "Per person",
+        "basisPerReservation": "Per reservation",
         "photo": "Photo",
         "photoAt": {
           "left": "Left",
@@ -3246,6 +3447,7 @@
     },
     "autosave": {
       "saving": "Saving…",
+      "notSaved": "Not saved",
       "saved": "Saved",
       "new": "New — saved as soon as it is complete"
     },
@@ -3310,6 +3512,7 @@
       "sec4Sub": "Put the same times on other days.",
       "copyTo": "Copy to {day}",
       "copied": "{name} copied to {day}.",
+      "copyCancelled": "Copy not made: a change was refused.",
       "archiveService": "Archive service",
       "restoreService": "Restore service",
       "deleteService": "Delete service",
@@ -3341,7 +3544,14 @@
       "cSec3": "3. Note",
       "cSec3Sub": "Visible to your team only.",
       "closureRemoved": "Closing day deleted.",
-      "closureFoot": "Closure"
+      "closureFoot": "Closure",
+      "zones": "Zones",
+      "zonesSub": "Tick the zones guests of this service may be seated in. Nothing ticked: every zone. Changing this never moves an existing reservation.",
+      "zoneArchived": "archived",
+      "zonesAll": "Every zone is used for this service.",
+      "zonesSome": "Only the ticked zones ({count}) are used for this service; staff can still seat a guest elsewhere with an override.",
+      "onlineClosed": "Arrival times closed online",
+      "onlineClosedHint": "The booking page does not offer these times, every week, for example 19:00, 19:15. The desk can still book them. Empty = none."
     },
     "avail2": {
       "title": "Bookability",
@@ -3634,7 +3844,12 @@
       "n3": "3. Payment provider",
       "n3Sub": "Deposits run through your own provider. The money never goes through Guestit.",
       "providerBody": "Cannot be linked yet: in this version amounts are shown, never charged.",
-      "effect": "Effect on the booking page"
+      "effect": "Effect on the booking page",
+      "lateCancel": "Allow cancelling after the deadline",
+      "lateCancelHint": "Guests can still cancel online after the deadline. Such a cancellation is labelled Cancelled late; nothing is charged.",
+      "changeHours": "Change online until",
+      "changeHoursHint": "By default the guest can change while free cancellation is possible. With its own window, changing can last longer (for example until 1 hour before) or shorter.",
+      "changeHoursOwn": "Own window for changes"
     },
     "general2": {
       "title": "General",
@@ -3763,7 +3978,15 @@
       "d2": "2. Account",
       "d2Sub": "Closing erases everything for good. Export first.",
       "close": "Close account",
-      "closeContact": "Contact Guestit to close your account."
+      "closeContact": "Contact Guestit to close your account.",
+      "guestHours": "Opening hours for guests",
+      "guestHoursSub": "Shown on the booking page; booking times stay with the services.",
+      "sumGuestHours": "Open {count} of 7 days",
+      "sumGuestHoursNone": "Not shown",
+      "maxParties": "Waiting list maximum",
+      "maxPartiesHint": "How many parties may be on the waiting list at the same time per day. After that, no one else can be added.",
+      "noLimit": "No maximum",
+      "parties": "{count, plural, one {# party} other {# parties}}"
     },
     "widgetOverview": {
       "title": "Booking widget",
@@ -3961,7 +4184,7 @@
         "desc": "Bookings from the portal arrive in the same agenda."
       },
       "pos": {
-        "name": "Guestit POS",
+        "name": "guestit. one POS",
         "desc": "Link the till to your reservations: walk-ins from the till arrive in the same agenda."
       },
       "payments": {
@@ -3972,7 +4195,7 @@
       "viaGoogle": "Bookings via Google this month",
       "viaLink": "Of which via your Google link",
       "posCardTitle": "Connect your till",
-      "posCard": "With Guestit POS the reservation opens the table automatically, the kitchen sees the allergy and you know what each guest spent."
+      "posCard": "With guestit. one POS the reservation opens the table automatically, the kitchen sees the allergy and you know what each guest spent."
     },
     "more": {
       "title": "More from Guestit",
@@ -4169,7 +4392,9 @@
         "timesHeading": "Above the times",
         "button": "Button to the next step",
         "floatingButton": "Text on the floating button",
-        "heading": "Texts in the widget"
+        "heading": "Texts in the widget",
+        "welcome": "Welcome text at the top of the booking page",
+        "welcomePlaceholder": "For example: Welcome! For groups of 8 or more you can also call us."
       },
       "packages": {
         "sub": "Per package a photo, a short description and a price. Leave the price empty if it does not apply.",
@@ -4205,6 +4430,50 @@
         "right": "Bottom right",
         "left": "Bottom left"
       }
+    },
+    "openingHours": {
+      "hint": "Guests see these hours on the booking page and on the page of their reservation. They are information only: when guests can book is set by the services and closing days, never here. Several blocks per day are allowed; a block may run past midnight.",
+      "closed": "Closed",
+      "opens": "{day}: opens",
+      "closes": "{day}: closes",
+      "nextDay": "next day",
+      "overlap": "Overlaps another block",
+      "remove": "Remove {day} from {opens}",
+      "add": "Add a block on {day}",
+      "addShort": "Add",
+      "save": "Save opening hours",
+      "discard": "Discard changes"
+    },
+    "blocks": {
+      "title": "Table blocks",
+      "sub": "A table that cannot be used for a while. Online it is never free; your team can still seat someone there with a reason.",
+      "add": "Add block",
+      "addTitle": "New block",
+      "editTitle": "Edit block",
+      "tables": "Tables",
+      "table": "Table",
+      "period": "Period",
+      "fromDate": "From date",
+      "fromTime": "From time",
+      "untilDate": "Until date",
+      "untilTime": "Until time",
+      "reason": "Reason",
+      "note": "Note (team only)",
+      "reasons": {
+        "maintenance": "Maintenance",
+        "private_hire": "Private hire",
+        "damaged": "Damaged",
+        "other": "Other"
+      },
+      "order": "The end must be after the start.",
+      "save": "Save",
+      "cancel": "Cancel",
+      "saved": "Block saved.",
+      "lifted": "Block lifted.",
+      "none": "No blocks from today.",
+      "edit": "Edit the block of {table}",
+      "lift": "Lift the block of {table}",
+      "liftConfirm": "Yes, lift the block of {table}"
     }
   },
   "notify": {
@@ -4432,7 +4701,9 @@
       "email": "Email address",
       "phone": "Mobile number",
       "occasion": "Occasion (optional)",
+      "occasionRequired": "Occasion",
       "note": "Allergy or preference (optional)",
+      "noteRequired": "Note for the restaurant",
       "marketing": "Keep me informed about news and offers",
       "cancelPolicy": "Free cancellation up to {hours} hours before arrival.",
       "deposit": "For groups of {from} or more guests the restaurant asks a deposit of {amount} per guest. Nothing is paid online.",
@@ -4460,7 +4731,9 @@
       "test": "I am not a robot",
       "unconfigured": "We cannot confirm this online at the moment. Please contact the restaurant.",
       "unconfiguredPhone": "We cannot confirm this online at the moment. Please call the restaurant: {phone}.",
-      "back": "Back"
+      "back": "Back",
+      "refused": "Your confirmation was not accepted. Please try again.",
+      "retry": "Confirm again"
     },
     "done": {
       "booked": "Your table is ready.",
@@ -4498,6 +4771,7 @@
         "no_show": "Not shown"
       },
       "cancelUntil": "Free cancellation until {when}.",
+      "lateCancel": "Free cancellation ended at {when}. You can still cancel online, but the restaurant will see it as a late cancellation.",
       "cancel": "Cancel reservation",
       "confirmCancel": "Do you want to cancel this reservation?",
       "yesCancel": "Yes, cancel",
@@ -4521,6 +4795,12 @@
         "taken": "This time has just been taken. Please choose another time.",
         "failed": "The change did not go through. Please try again.",
         "rules": "You can change while free cancellation is possible. For anything else: {contact}"
+      },
+      "proposal": {
+        "title": "A proposal from the restaurant",
+        "body": "The restaurant can welcome you on {when}. Does that suit you?",
+        "accept": "Yes, confirm this time",
+        "failed": "This proposal can no longer be confirmed."
       }
     },
     "type": {
@@ -4528,7 +4808,9 @@
       "required": "(required)",
       "choose": "Choose what you come for to continue.",
       "summary": "Booked for",
-      "noneThisDay": "Nothing can be booked online on this day. Choose another day."
+      "noneThisDay": "Nothing can be booked online on this day. Choose another day.",
+      "pricePerPerson": "{price} per person",
+      "pricePerReservation": "{price} per reservation"
     },
     "experience": {
       "label": "Booking Experience",
@@ -4706,6 +4988,8 @@
         "title": "Unsubscribe from news and offers",
         "body": "No longer want news and offers from {restaurant}? Confirm below.",
         "address": "This is about {address}.",
+        "yourEmail": "This is about your e-mail address.",
+        "yourPhone": "This is about your phone number.",
         "button": "Confirm unsubscribe"
       },
       "sms": {
@@ -4714,6 +4998,13 @@
         "confirmBody": "No longer want news and offers by text message from {restaurant}? Confirm below.",
         "bookings": "Text messages about your own reservations keep coming."
       }
+    },
+    "info": {
+      "openingHours": "Opening hours",
+      "closed": "Closed",
+      "block": "{opens}–{closes}",
+      "blockNextDay": "{opens}–{closes} (next day)",
+      "hoursNote": "Booking times may differ from the opening hours."
     }
   },
   "admin": {
@@ -5076,7 +5367,7 @@
   },
   "signup": {
     "title": "Register your restaurant",
-    "intro": "Try Guestit Book free for 30 days. We send you a link to confirm your email address; your restaurant is set up when you open it.",
+    "intro": "Try guestit. one Book free for 30 days. We send you a link to confirm your email address; your restaurant is set up when you open it.",
     "restaurant": "Your restaurant",
     "restaurantName": "Restaurant name",
     "town": "Town",
@@ -5105,7 +5396,9 @@
       "body": "We received many registrations from your connection. Confirm to continue.",
       "test": "I am not a robot",
       "unconfigured": "We cannot confirm this online at the moment. Please try again later.",
-      "back": "Back"
+      "back": "Back",
+      "refused": "Your confirmation was not accepted. Please try again.",
+      "retry": "Confirm again"
     },
     "verify": {
       "title": "Confirm your registration",
@@ -5663,7 +5956,9 @@
       "resent": "Confirmation sent again",
       "agreementAdded": "Agreement added",
       "agreementUsed": "Agreement used",
-      "agreementRemoved": "Agreement removed"
+      "agreementRemoved": "Agreement removed",
+      "optionSet": "Put under option",
+      "optionCleared": "Option lifted"
     },
     "via": "via {source}",
     "changed": "{field} changed",
@@ -5690,7 +5985,8 @@
       "channel": "channel",
       "deposit": "deposit",
       "locked": "lock",
-      "override": "limit"
+      "override": "limit",
+      "option": "option"
     },
     "channel": {
       "online": "online",
@@ -5932,7 +6228,41 @@
       "bxNotGiven": "not given yet",
       "message": "Send message",
       "lastChanged": "Last changed — {at}",
-      "conflict": "Someone else changed this guest in the meantime; you now see the newest version."
+      "conflict": "Someone else changed this guest in the meantime; you now see the newest version.",
+      "lateCancellations": "{count}× cancelled late",
+      "noSalutation": "None",
+      "country": "Country",
+      "noCountry": "None",
+      "birthday": "Birthday",
+      "birthDay": "Day",
+      "birthMonth": "Month",
+      "birthdayOn": "Birthday on {date}",
+      "customerSince": "Customer since {date}",
+      "importedBookings": "Bookings in {source} (imported): {count}",
+      "importedNoShow": "No-show in {source} (imported)",
+      "oldSystem": "the old system",
+      "reviewEmailYes": "Review requests by email: allowed",
+      "reviewEmailNo": "Review requests by email: withdrawn",
+      "reviewSmsYes": "Review requests by SMS: allowed",
+      "reviewSmsNo": "Review requests by SMS: withdrawn",
+      "allergies": "Allergies",
+      "allergyUnconfirmed": "Imported, not confirmed with the guest",
+      "allergen": {
+        "gluten": "Cereals containing gluten",
+        "crustaceans": "Crustaceans",
+        "eggs": "Eggs",
+        "fish": "Fish",
+        "peanuts": "Peanuts",
+        "soybeans": "Soybeans",
+        "milk": "Milk",
+        "nuts": "Nuts",
+        "celery": "Celery",
+        "mustard": "Mustard",
+        "sesame": "Sesame seeds",
+        "sulphites": "Sulphites",
+        "lupin": "Lupin",
+        "molluscs": "Molluscs"
+      }
     },
     "delete": {
       "title": "Delete guest",

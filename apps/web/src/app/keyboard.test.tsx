@@ -17,7 +17,7 @@ describe('menus (acceptance 3)', () => {
   it('the location switch opens with the keyboard, moves with arrows, closes with Escape and returns focus', async () => {
     fakeApi({ 'GET /me': () => ok(me()), [`GET /orgs/${ORG}/locations`]: twoLocations });
     const { router } = renderApp(`/l/${LOC_A}/reservations`);
-    const trigger = await screen.findByRole('button', { name: 'Wissel van locatie' });
+    const trigger = await screen.findByRole('button', { name: 'Noord Amersfoort, Wissel van locatie' });
     trigger.focus();
     fireEvent.keyDown(trigger, { key: 'ArrowDown' });
     const items = await screen.findAllByRole('menuitemradio');

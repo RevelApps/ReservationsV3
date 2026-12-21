@@ -86,6 +86,7 @@ describe('renderSms', () => {
         'request_confirmed',
         'reminder',
         'waitlist_offer',
+        'time_proposal',
       ] as const) {
         expect(smsSegments(renderSms(locale, key, long)), `${locale} ${key}`).toBeLessThanOrEqual(2);
       }

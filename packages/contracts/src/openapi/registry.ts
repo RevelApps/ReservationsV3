@@ -91,6 +91,7 @@ import {
 } from '../availability/availability.ts';
 import { CapacitySettings, CreateHoldRequest, Hold, UpdateCapacitySettingsRequest } from '../capacity/capacity.ts';
 import {
+  AcceptProposalRequest,
   CAPTCHA_HEADER,
   ManageAvailabilityMonthQuery,
   ManageAvailabilityQuery,
@@ -173,6 +174,7 @@ import {
   CancelReservationRequest,
   DeleteReservationRequest,
   ResendConfirmationRequest,
+  SetReservationOptionRequest,
   ReservationReminder,
   CreateAgreementRequest,
   ReservationAgreement,
@@ -182,6 +184,7 @@ import {
   SwapTablesResult,
   ConfirmRequestRequest,
   CreateReservationRequest,
+  ProposeTimeRequest,
   NoShowRequest,
   RestoreReservationRequest,
   Reservation,
@@ -994,7 +997,7 @@ function registerGuests(registry: OpenAPIRegistry): void {
     responses: {
       200: withRequestId('Undone', 'UndoMergeResult'),
       ...write,
-      409: err('MERGE_ALREADY_UNDONE, MERGE_CHANGED_SINCE or GUEST_EMAIL_EXISTS'),
+      409: err('MERGE_ALREADY_UNDONE, MERGE_CHANGED_SINCE, MERGE_UNDO_LEGACY or GUEST_EMAIL_EXISTS'),
     },
   });
   registry.registerPath({
@@ -2133,6 +2136,7 @@ function registerReservations(registry: OpenAPIRegistry): void {
     CancelReservationRequest,
     DeleteReservationRequest,
     ResendConfirmationRequest,
+    SetReservationOptionRequest,
     ReservationReminder,
     CreateAgreementRequest,
     ReservationAgreement,
@@ -2143,6 +2147,7 @@ function registerReservations(registry: OpenAPIRegistry): void {
     NoShowRequest,
     RestoreReservationRequest,
     ConfirmRequestRequest,
+    ProposeTimeRequest,
     VisitRequest,
   })) {
     registry.registerComponent('schemas', name, component(schema));
@@ -2375,6 +2380,26 @@ function registerReservations(registry: OpenAPIRegistry): void {
   });
   registry.registerPath({
     method: 'post',
+    path: `${base}/{reservationId}/option`,
+    operationId: 'setReservationOption',
+    tags: ['reservations'],
+    summary:
+      'ZC item 2: hold a live, expected reservation "under option" until a moment after now and before its ' +
+      'arrival, or lift the option (until: null) (reservation.modify; version required). The table stays held; ' +
+      'an option that runs out is shown as expired, never cancelled by itself. Audited reservation.option_set / ' +
+      'reservation.option_cleared.',
+    security,
+    parameters: change('ReservationId'),
+    request: { body: body('SetReservationOptionRequest') },
+    responses: {
+      200: withRequestId('Set', 'Reservation'),
+      ...write,
+      409: err('STALE_VERSION, INVALID_TRANSITION, IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS'),
+      422: err('VALIDATION_FAILED (until/option_in_past, until/option_after_arrival)'),
+    },
+  });
+  registry.registerPath({
+    method: 'post',
     path: `${base}/{reservationId}/cancel`,
     operationId: 'cancelReservation',
     tags: ['reservations'],
@@ -2443,6 +2468,28 @@ function registerReservations(registry: OpenAPIRegistry): void {
       409: err('STALE_VERSION, INVALID_TRANSITION, CAPACITY_CHANGED, IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS'),
     },
   });
+  // ZC item 6: propose another time for a request; the guest accepts it from the manage link.
+  registry.registerPath({
+    method: 'post',
+    path: `${base}/{reservationId}/proposal`,
+    operationId: 'proposeTime',
+    tags: ['reservations'],
+    summary:
+      'Propose another arrival for a booking request (reservation.modify; version required). The new time is ' +
+      'checked like the request itself; nothing is held. The guest gets the time_proposal message; a new proposal ' +
+      'replaces the old one. 422 until/proposal_in_past, nonexistent or ambiguous local time.',
+    security,
+    parameters: change('ReservationId'),
+    request: { body: body('ProposeTimeRequest') },
+    responses: {
+      200: withRequestId('Proposed', 'Reservation'),
+      ...write,
+      409: err(
+        'STALE_VERSION, INVALID_TRANSITION (not a request), ASSIGNMENT_LOCKED (unlock the table first), ' +
+          'CAPACITY_CHANGED, IDEMPOTENCY_MISMATCH',
+      ),
+    },
+  });
   registry.registerPath({
     method: 'post',
     path: `${base}/{reservationId}/visit`,
@@ -2476,6 +2523,7 @@ function registerPublicBooking(registry: OpenAPIRegistry): void {
     ManageView,
     ManageCancelRequest,
     ManageChangeRequest,
+    AcceptProposalRequest,
   })) {
     registry.registerComponent('schemas', name, component(schema));
   }
@@ -2612,15 +2660,43 @@ function registerPublicBooking(registry: OpenAPIRegistry): void {
     tags: ['public'],
     summary:
       'The guest cancels free of charge up to and including exactly cancelHours before arrival; later the answer ' +
-      'is 409 CANCEL_WINDOW_CLOSED and the guest contacts the restaurant. Cancelling twice is one cancellation.',
+      'is 409 CANCEL_WINDOW_CLOSED and the guest contacts the restaurant, unless the location allows late ' +
+      'cancellation online: then it is cancelled and marked late, only with acceptLate (otherwise 409 ' +
+      'LATE_CANCEL_NOT_CONFIRMED). Cancelling twice is one cancellation.',
     parameters: params('ManageToken', 'IdempotencyKey'),
     request: { body: body('ManageCancelRequest') },
     responses: {
       200: withRequestId('Cancelled', 'ManageView'),
       ...token,
       400: err('Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED)'),
-      409: err('CANCEL_WINDOW_CLOSED, INVALID_TRANSITION (the visit started), IDEMPOTENCY_MISMATCH'),
+      409: err(
+        'CANCEL_WINDOW_CLOSED, LATE_CANCEL_NOT_CONFIRMED (late, without acceptLate), INVALID_TRANSITION ' +
+          '(the visit started), IDEMPOTENCY_MISMATCH',
+      ),
       422: err('VALIDATION_FAILED'),
+    },
+  });
+  // ZC item 6: the guest accepts the time the restaurant proposed for their request.
+  registry.registerPath({
+    method: 'post',
+    path: '/manage/{token}/proposal/accept',
+    operationId: 'acceptProposedTime',
+    tags: ['public'],
+    summary:
+      'The guest accepts the proposed time: the request moves to it and is confirmed in one step, checked by the ' +
+      'engine again (nothing was held). The body names the proposal the page showed; another one standing now ' +
+      'is refused (NO_PROPOSAL). The guest gets the "request confirmed" message. Accepting twice answers the ' +
+      'confirmed reservation.',
+    parameters: params('ManageToken', 'IdempotencyKey'),
+    request: { body: body('AcceptProposalRequest') },
+    responses: {
+      200: withRequestId('Moved and confirmed', 'ManageView'),
+      ...token,
+      400: err('Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED)'),
+      409: err(
+        'NO_PROPOSAL (the proposal can no longer be accepted: none, passed, not the one shown, changed ' +
+          'meanwhile or no room; the reason stays internal), IDEMPOTENCY_MISMATCH',
+      ),
     },
   });
   // FEAT-022 (DR-147, DR-159): the guest changes date, time and party size through the one engine.
@@ -2746,7 +2822,14 @@ function registerWaitlist(registry: OpenAPIRegistry): void {
     security,
     parameters: change(),
     request: { body: body('CreateWaitlistEntryRequest') },
-    responses: { 201: withRequestId('Added', 'WaitlistEntry'), ...write },
+    responses: {
+      201: withRequestId('Added', 'WaitlistEntry'),
+      ...write,
+      409: err(
+        'WAITLIST_FULL (the date already holds the location’s maximum of open entries; ZC item 7), ' +
+          'IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS',
+      ),
+    },
   });
   registry.registerPath({
     method: 'patch',
@@ -3484,7 +3567,10 @@ function registerNotifications(registry: OpenAPIRegistry): void {
     400: err('Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED)'),
     403: err('FORBIDDEN or CSRF_INVALID'),
     409: err('STALE_VERSION, IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS'),
-    422: err('VALIDATION_FAILED (unknown_placeholder: a placeholder the message does not offer)'),
+    422: err(
+      'VALIDATION_FAILED (unknown_placeholder: a placeholder the message does not offer; missing_placeholder: ' +
+        'the time proposal without {link})',
+    ),
   };
   for (const [prefix, level, idPart] of [
     ['/orgs/{orgId}', ['OrgId'], 'Organisation'],
@@ -4651,7 +4737,7 @@ function registerImports(registry: OpenAPIRegistry): void {
       409: err('STALE_VERSION, IMPORT_NOT_ANALYZED, IMPORT_FILE_MISSING'),
       422: err(
         'VALIDATION_FAILED (a field outside the allowlist), IMPORT_UNKNOWN_COLUMN, IMPORT_DUPLICATE_COLUMN, ' +
-          'IMPORT_DUPLICATE_TARGET, IMPORT_VALUE_MAPPING',
+          'IMPORT_DUPLICATE_TARGET, IMPORT_VALUE_MAPPING, IMPORT_OTHER_LOCATION_COLUMN (DR-194: a bookings column of another location)',
       ),
       503: err('Object storage is not configured (IMPORT_UNAVAILABLE)'),
     } as never,
@@ -5457,7 +5543,7 @@ function registerOnboarding(registry: OpenAPIRegistry): void {
       path: '/onboarding/settings',
       operationId: 'getRegistrationSettings',
       summary:
-        'What the sign-up page needs first: the configured captcha provider and the countries a restaurant can register in.',
+        'What the sign-up page needs first: the configured captcha provider (with the Turnstile site key) and the countries a restaurant can register in.',
       responses: { 200: withRequestId('The settings', 'RegistrationSettings') },
     },
     {

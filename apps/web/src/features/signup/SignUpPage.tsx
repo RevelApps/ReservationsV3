@@ -1,5 +1,5 @@
 import {
-  type CaptchaProvider,
+  type CaptchaSettings,
   type CreateRegistrationRequest,
   REGISTRATION_COUNTRIES,
   type RegistrationCountry,
@@ -7,10 +7,11 @@ import {
   pickLocale,
 } from '@guestit/contracts';
 import { useQuery } from '@tanstack/react-query';
-import { type FormEvent, useId, useState } from 'react';
+import { type FormEvent, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { api } from '../../lib/api/endpoints';
+import { challengeWaits, refusedAnswers, TurnstileWidget } from '../../lib/captcha/Turnstile';
 import { errorKey, isCode } from '../../lib/api/messages';
 import { Alert } from '../../ui/Alert';
 import { TextField } from '../../ui/Field';
@@ -43,6 +44,11 @@ export function SignUpPage() {
   const [sentTo, setSentTo] = useState<string | null>(null);
   const [sentAt, setSentAt] = useState(() => new Date());
   const [captchaNeeded, setCaptchaNeeded] = useState(false);
+  // Each refusal mounts a fresh challenge: a Turnstile token verifies once (DR-77 a).
+  const [captchaRound, setCaptchaRound] = useState(0);
+  // DR-77: answers the server refused in a row; after one automatic retry the visitor starts the widget.
+  const refused = useRef(0);
+  const [captchaWaits, setCaptchaWaits] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
   const set = (change: Partial<Draft>) => setDraft((current) => ({ ...current, ...change }));
@@ -65,8 +71,16 @@ export function SignUpPage() {
       setSentTo(body.email);
       setCaptchaNeeded(false);
     } catch (failure) {
-      if (isCode(failure, 'CAPTCHA_REQUIRED')) setCaptchaNeeded(true);
-      else setError(failure);
+      if (isCode(failure, 'CAPTCHA_REQUIRED')) {
+        refused.current = refusedAnswers(refused.current, captcha !== undefined);
+        setCaptchaWaits(challengeWaits(refused.current));
+        setCaptchaNeeded(true);
+        setCaptchaRound((round) => round + 1);
+      } else {
+        // Any other answer (also after a solved captcha) is shown on the form.
+        setCaptchaNeeded(false);
+        setError(failure);
+      }
     } finally {
       setBusy(false);
     }
@@ -96,10 +110,12 @@ export function SignUpPage() {
         </>
       ) : captchaNeeded ? (
         <Captcha
-          provider={settings.data?.captcha.provider ?? 'unconfigured'}
+          key={captchaRound}
+          captcha={settings.data?.captcha ?? { provider: 'unconfigured' }}
           busy={busy}
           onSolved={(token) => void send(token)}
           onBack={() => setCaptchaNeeded(false)}
+          waits={captchaWaits}
         />
       ) : (
         <>
@@ -178,33 +194,56 @@ export function SignUpPage() {
 }
 
 /**
- * The captcha step (decision B10; register DR-67): provider-neutral. No
- * provider is chosen yet, so `unconfigured` asks the visitor to try later;
- * `test` is the test double of the end-to-end tests.
+ * The captcha step (decision B10; register DR-67 a, DR-77 a): `turnstile`
+ * renders Cloudflare's widget with the site key from GET /onboarding/settings;
+ * `unconfigured` (or Turnstile without a site key) asks the visitor to try
+ * later; `test` is the test double of the end-to-end tests.
  */
 function Captcha({
-  provider,
+  captcha,
   busy,
   onSolved,
   onBack,
+  waits,
 }: {
-  provider: CaptchaProvider;
+  captcha: CaptchaSettings;
   busy: boolean;
   onSolved: (token: string) => void;
   onBack: () => void;
+  /** DR-77: more refused answers than the one automatic retry; the visitor starts the widget. */
+  waits: boolean;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   return (
     <section aria-labelledby="signup-captcha">
       <h2 id="signup-captcha" className="auth-step">
         {t('signup.captcha.title')}
       </h2>
-      {provider === 'test' ? (
+      {captcha.provider === 'test' ? (
         <>
           <p className="lead">{t('signup.captcha.body')}</p>
           <button type="button" className="auth-submit" disabled={busy} onClick={() => onSolved(TEST_CAPTCHA_TOKEN)}>
             {t('signup.captcha.test')}
           </button>
+        </>
+      ) : captcha.provider === 'turnstile' && captcha.siteKey ? (
+        <>
+          <p className="lead">{t('signup.captcha.body')}</p>
+          <TurnstileWidget
+            siteKey={captcha.siteKey}
+            language={i18n.resolvedLanguage}
+            onSolved={onSolved}
+            failedText={t('signup.captcha.unconfigured')}
+            {...(waits
+              ? {
+                  waiting: {
+                    text: t('signup.captcha.refused'),
+                    retry: t('signup.captcha.retry'),
+                    className: 'auth-submit',
+                  },
+                }
+              : {})}
+          />
         </>
       ) : (
         <Alert tone="error">{t('signup.captcha.unconfigured')}</Alert>

@@ -36,6 +36,7 @@ export function publicLocation(overrides: Record<string, unknown> = {}) {
     town: 'Utrecht',
     phone: '030 123 4567',
     timeZone: 'Europe/Amsterdam',
+    openingHours: [],
     today: TODAY,
     onlineMaxParty: 8,
     groupRequestsEnabled: true,
@@ -127,7 +128,8 @@ export function day(date: string, pax: number, slots: unknown[], partyRoute: 'bo
 export function hold(time: string, pax: number) {
   const s = slot(time);
   return {
-    id: '0192f0a0-0000-7000-8000-0000000000e1',
+    // One id per time, so a test sees which hold a booking carries (DR-77, review round 4).
+    id: `0192f0a0-0000-7000-8000-0000000${time.replace(':', '')}e`,
     date: TODAY,
     time,
     startAt: s.startAt,
@@ -170,7 +172,13 @@ export function manageView(overrides: Record<string, unknown> = {}, reservation:
       experience: null,
       ...reservation,
     },
-    location: { name: 'De Gouden Lepel', town: 'Utrecht', phone: '030 123 4567', timeZone: 'Europe/Amsterdam' },
+    location: {
+      name: 'De Gouden Lepel',
+      town: 'Utrecht',
+      phone: '030 123 4567',
+      timeZone: 'Europe/Amsterdam',
+      openingHours: [],
+    },
     cancelUntil: '2026-11-24T18:00:00.000Z',
     canCancel: true,
     // FEAT-022: off unless a test is about the change, so the cancel tests see only cancel.

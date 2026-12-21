@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { alsoUnblocked } from './guest-records';
 import { GuestSettings } from './guest-settings';
 import { emailKey, normalisePhone } from './identity-keys';
 
@@ -33,5 +34,38 @@ describe('guest settings', () => {
     for (const raw of ['0', '-1', '2.5', 'many']) {
       expect(() => new GuestSettings({ GUEST_SHARED_PHONE_THRESHOLD: raw }), raw).toThrow();
     }
+  });
+});
+
+describe('unblocking a merge family (DR-191 BG-2)', () => {
+  const A = '00000000-0000-4000-8000-00000000000a';
+  const B = '00000000-0000-4000-8000-00000000000b';
+  const C = '00000000-0000-4000-8000-00000000000c';
+
+  it('clears every other blocked profile of the family, never the one unblocked itself', () => {
+    expect(
+      alsoUnblocked(
+        [
+          { id: A, blocked: false },
+          { id: C, blocked: true },
+          { id: B, blocked: true },
+        ],
+        A,
+      ),
+    ).toEqual([B, C]);
+    expect(alsoUnblocked([{ id: A, blocked: true }], A)).toEqual([]);
+  });
+
+  it('nothing to clear when no other profile is blocked, or without a family', () => {
+    expect(
+      alsoUnblocked(
+        [
+          { id: A, blocked: true },
+          { id: B, blocked: false },
+        ],
+        A,
+      ),
+    ).toEqual([]);
+    expect(alsoUnblocked([], A)).toEqual([]);
   });
 });

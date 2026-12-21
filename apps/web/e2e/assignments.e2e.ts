@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
-import { chooseLanguage, inLanguage, signIn } from './support/actions';
+import { chooseLanguage, inLanguage, openMenuGroup, signIn } from './support/actions';
 import { type Person, readEnvironment } from './support/environment';
 
 // Block B18 end to end, against the real api and database: the table
@@ -234,7 +234,11 @@ test.describe('the floor overview and walk-ins', () => {
     await language(page, 'English');
     try {
       await expect(page.getByRole('heading', { name: 'Tables' })).toBeVisible();
-      await expect(page.getByRole('navigation').getByText('Assign', { exact: true })).toBeVisible();
+      // OS-002: Assign is in the menu group Planning.
+      await expect(
+        (await openMenuGroup(page, 'Planning')).getByRole('link', { name: 'Assign', exact: true }),
+      ).toBeVisible();
+      await page.keyboard.press('Escape');
       for (const width of [600, 1024]) {
         await page.setViewportSize({ width, height: 844 });
         for (const path of ['floor', 'assign?period=week']) {

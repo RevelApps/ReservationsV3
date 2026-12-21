@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
-import { signIn } from './support/actions';
+import { openMenuGroup, signIn } from './support/actions';
 import { type Person, readEnvironment } from './support/environment';
 
 // Block B22c end to end, against the real api and database (register DR-75):
@@ -12,7 +12,11 @@ const env = readEnvironment();
 const UTRECHT = env.locations.utrecht;
 const AMERSFOORT = env.locations.amersfoort;
 const DATE = env.dates.flow;
-const hqMenu = (page: Page) => page.getByRole('group', { name: 'Hoofdkantoor' });
+// OS-002: head office's pages are a section of the menu group Inzichten.
+const hqMenu = async (page: Page) => {
+  await openMenuGroup(page, 'Inzichten');
+  return page.getByRole('group', { name: 'Hoofdkantoor' });
+};
 
 async function signedIn(page: Page, person: Person) {
   await signIn(page, person);
@@ -22,7 +26,7 @@ async function signedIn(page: Page, person: Person) {
 test('HQ sees every location on one day and books at the other location, marked as HQ', async ({ page }) => {
   await signedIn(page, env.people.admin);
   await page.goto(`/l/${UTRECHT}/hq?date=${DATE}`);
-  await expect(hqMenu(page).getByRole('link')).toHaveText([
+  await expect((await hqMenu(page)).getByRole('link')).toHaveText([
     'Overzicht',
     'Locaties',
     'Rapportage',
@@ -73,7 +77,7 @@ test('HQ opens the new-location form and the server refuses a public address alr
   await expect(page.getByText('Dit publieke adres is al in gebruik.')).toBeVisible();
   await expect(list.getByRole('row')).toHaveCount(3);
 
-  await hqMenu(page).getByRole('link', { name: 'Andere locaties tonen' }).click();
+  await (await hqMenu(page)).getByRole('link', { name: 'Andere locaties tonen' }).click();
   const amersfoort = page.getByRole('switch', { name: /Amersfoort voorstellen/ });
   await expect(amersfoort).toHaveAttribute('aria-checked', 'true');
   await amersfoort.click();
@@ -91,5 +95,5 @@ test('a location manager has no HQ menu', async ({ page }) => {
   await signedIn(page, env.people.manager);
   await page.goto(`/l/${UTRECHT}/reservations?date=${DATE}`);
   await expect(page.getByRole('navigation', { name: 'Hoofdmenu' })).toBeVisible();
-  await expect(hqMenu(page)).toHaveCount(0);
+  await expect(await hqMenu(page)).toHaveCount(0);
 });

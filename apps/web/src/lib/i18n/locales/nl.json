@@ -1,8 +1,8 @@
 {
   "app": {
     "brand": "Guestit",
-    "documentTitle": "Guestit Book",
-    "productName": "Guestit Book",
+    "documentTitle": "Book · guestit. one",
+    "productName": "guestit. one Book",
     "skipToContent": "Naar de inhoud"
   },
   "language": {
@@ -48,7 +48,8 @@
     "TRIAL_READ_ONLY": "Je proefperiode is voorbij: je kunt alles bekijken en je gegevens downloaden, maar niets wijzigen. Neem contact op met Guestit om klant te worden.",
     "ROLE_NOT_GRANTABLE": "Je kunt alleen een functie geven waarvan je de rechten zelf hebt.",
     "PERMISSION_NOT_GRANTABLE": "Je kunt alleen een recht geven of afnemen dat je zelf hebt.",
-    "OWN_PERMISSIONS": "Je kunt je eigen functie of rechten niet wijzigen."
+    "OWN_PERMISSIONS": "Je kunt je eigen functie of rechten niet wijzigen.",
+    "MERGE_UNDO_LEGACY": "Deze samenvoeging is van vóór de update en kan niet automatisch worden teruggedraaid."
   },
   "passwordPolicy": {
     "too_short": "Minstens 12 tekens.",
@@ -60,7 +61,7 @@
   "auth": {
     "code": {
       "stepUpTitle": "Bevestig met een e-mailcode",
-      "welcomeTitle": "Welkom bij Guestit Book",
+      "welcomeTitle": "Welkom bij guestit. one Book",
       "welcomeIntro": "Log in op je reserveringen of meld je restaurant aan.",
       "emailTitle": "Inloggen",
       "emailIntro": "We sturen je een eenmalige code per e-mail. Een wachtwoord heb je niet nodig.",
@@ -72,7 +73,7 @@
       "codeIntro": "Als {email} een actief account heeft, ontvang je een code.",
       "signIn": "Inloggen",
       "signInHint": "Je hebt al een account. Ontvang een code per e-mail.",
-      "signUpHint": "Nieuw hier? Probeer Guestit Book 30 dagen gratis.",
+      "signUpHint": "Nieuw hier? Probeer guestit. one Book 30 dagen gratis.",
       "label": "Code van 6 cijfers",
       "remember": "7 dagen aangemeld blijven",
       "rememberHint": "Alleen op je eigen computer. Zonder deze keuze geldt een sessie van maximaal 12 uur.",
@@ -87,7 +88,9 @@
       "resend": "Nieuwe code",
       "resendIn": "Nieuwe code over {seconds} s",
       "safety": "Deel je code met niemand. Guestit vraagt je nooit om je code door te geven.",
-      "stepUpIntro": "Bevestig deze handeling met een code die we naar je eigen e-mailadres sturen."
+      "stepUpIntro": "Bevestig deze handeling met een code die we naar je eigen e-mailadres sturen.",
+      "enteredTitle": "Je bent binnen",
+      "enteredBody": "We zetten alles voor je klaar."
     },
     "sessionEnded": "Je sessie is verlopen of beëindigd. Log opnieuw in.",
     "signedOut": "Je bent uitgelogd.",
@@ -121,7 +124,7 @@
     },
     "invitation": {
       "title": "Uitnodiging accepteren",
-      "intro": "Je bent uitgenodigd voor Guestit Book.",
+      "intro": "Je bent uitgenodigd voor guestit. one Book.",
       "newAccount": "Nieuw bij Guestit? Kies een wachtwoord.",
       "existingAccount": "Heb je al een account? Vul je huidige wachtwoord in.",
       "name": "Je naam (optioneel)",
@@ -196,7 +199,10 @@
       "guests": "Gasten",
       "waitingCount": "{count, plural, one {# gast wacht} other {# gasten wachten}}",
       "marketing": "Marketing",
-      "campaigns": "Campagnes"
+      "campaigns": "Campagnes",
+      "planning": "Planning",
+      "insights": "Inzichten",
+      "guestList": "Gastenbestand"
     },
     "location": {
       "label": "Locatie",
@@ -212,13 +218,13 @@
       "pinSession": "Ingelogd met pincode",
       "manageStaff": "Medewerkers beheren",
       "sessions": "Actieve sessies",
-      "version": "Guestit Book · prototype v48"
+      "version": "guestit. one Book · prototype v48"
     },
     "emptyPanel": {
       "title": "Niets geselecteerd",
       "body": "Kies een reservering om de details te zien."
     },
-    "toToday": "Guestit Book, naar Vandaag",
+    "toToday": "guestit. one Book, naar Vandaag",
     "help": {
       "button": "Hulp",
       "title": "Hulp",
@@ -371,7 +377,8 @@
       "confirmed": "Bevestigd",
       "request": "Aangevraagd",
       "cancelled": "Geannuleerd",
-      "no_show": "No-show"
+      "no_show": "No-show",
+      "cancelledLate": "Te laat geannuleerd"
     },
     "visit": {
       "expected": "Verwacht",
@@ -396,20 +403,28 @@
     },
     "action": {
       "cancel": "Annuleren",
+      "cancelLate": "Annuleren (te laat)",
       "noShow": "No-show",
       "restore": "Terugzetten naar bevestigd",
       "confirm": "Aanvraag bevestigen",
+      "propose": "Ander tijdstip voorstellen",
       "resend": "Bevestiging opnieuw",
       "toWaitlist": "Naar wachtlijst",
-      "delete": "Verwijderen"
+      "delete": "Verwijderen",
+      "optionWeek": "Onder optie (1 week)",
+      "optionLift": "Optie opheffen"
     },
     "done": {
       "cancelled": "Reservering geannuleerd.",
+      "cancelledLate": "Reservering geannuleerd als te late annulering.",
       "noShow": "Gemarkeerd als no-show.",
       "restored": "Reservering teruggezet.",
       "confirmed": "Aanvraag bevestigd.",
+      "proposed": "Voorstel verstuurd naar de gast.",
       "resent": "Bevestiging opnieuw klaargezet voor verzending.",
-      "deleted": "Reservering verwijderd (geannuleerd en verborgen; blijft in de historie)."
+      "deleted": "Reservering verwijderd (geannuleerd en verborgen; blijft in de historie).",
+      "optionSet": "Reservering staat onder optie.",
+      "optionLifted": "Optie opgeheven."
     },
     "mode": {
       "label": "Weergave",
@@ -529,7 +544,8 @@
       "lastChanged": "Laatst gewijzigd — {who}",
       "notSaved": "Niet opgeslagen",
       "undoChange": "Wijziging terugdraaien",
-      "conflict": "Iemand anders heeft deze reservering intussen gewijzigd; je ziet nu de nieuwste versie."
+      "conflict": "Iemand anders heeft deze reservering intussen gewijzigd; je ziet nu de nieuwste versie.",
+      "transferred": "Overgezet: geen bevestiging verstuurd. Opnieuw sturen kan met ‘Bevestiging opnieuw’."
     },
     "field": {
       "date": "Datum",
@@ -631,7 +647,11 @@
         "experienceDecision/required": "Kies bij de Booking Experience of de beloning blijft of vervalt.",
         "type-day": "Dit reserveringstype is op deze dag niet te reserveren.",
         "type-time": "Dit reserveringstype is op dit tijdstip niet te reserveren.",
-        "type-zone": "Dit reserveringstype is in deze zone niet te reserveren."
+        "type-zone": "Dit reserveringstype is in deze zone niet te reserveren.",
+        "service-zone": "Deze dienst plaatst geen gasten in deze zone.",
+        "type-period": "Dit type is op deze datum niet geldig.",
+        "until/option_in_past": "Een optie moet in de toekomst eindigen.",
+        "until/option_after_arrival": "Een optie kan niet na de aankomst eindigen."
       },
       "errors": {
         "STALE_VERSION": "Iemand anders heeft deze reservering intussen gewijzigd. De gegevens zijn ververst; controleer ze en probeer het opnieuw.",
@@ -646,7 +666,8 @@
         "EXPERIENCE_REDEEMED": "Er is al iets van de beloning verstrekt; corrigeer dat eerst.",
         "REDEMPTION_IN_POS": "Deze verstrekking is in de kassa geregistreerd; corrigeer haar daar.",
         "RESERVATION_NOT_LIVE": "Dit kan niet bij een geannuleerde reservering of no-show.",
-        "GUEST_EMAIL_EXISTS": "Er is al een gast met dit e-mailadres. Zoek die gast op in Gasten."
+        "GUEST_EMAIL_EXISTS": "Er is al een gast met dit e-mailadres. Zoek die gast op in Gasten.",
+        "WAITLIST_FULL": "De wachtlijst van deze dag is vol. Verhoog het maximum in de instellingen of haal eerst iemand van de lijst."
       }
     },
     "history": {
@@ -739,7 +760,9 @@
       "addFile": "Bijlage toevoegen",
       "businessInvoice": "Zakelijke factuur",
       "allOptions": "Alle opties openen",
-      "newAt": "Nieuwe reservering om {time}"
+      "newAt": "Nieuwe reservering om {time}",
+      "outsidePeriod": "buiten de periode",
+      "noMail": "Geen mail sturen (overgezet)"
     },
     "salutation": {
       "mr": "Dhr.",
@@ -816,10 +839,54 @@
       "openProfile": "Open gastprofiel"
     },
     "reminder": {
-      "planned": "Herinnering: 24 uur vooraf per e-mail.",
-      "plannedSms": "Herinnering: 24 uur vooraf per e-mail en sms.",
+      "planned": "Herinnering: {count, plural, one {# uur} other {# uur}} vooraf per e-mail.",
+      "plannedSms": "Herinnering: {count, plural, one {# uur} other {# uur}} vooraf per e-mail en sms.",
+      "plannedSmsOnly": "Herinnering: alleen per sms.",
       "off": "Geen herinnering: herinneringen staan uit voor deze locatie.",
-      "none": "{count, plural, one {Geen herinnering: # dag vooruit geboekt, de drempel is {min}.} other {Geen herinnering: # dagen vooruit geboekt, de drempel is {min}.}}"
+      "none": "{count, plural, one {Geen herinnering: # dag vooruit geboekt, de drempel is {min}.} other {Geen herinnering: # dagen vooruit geboekt, de drempel is {min}.}}",
+      "noneNeutral": "Geen herinnering gepland voor deze reservering."
+    },
+    "proposal": {
+      "title": "Ander tijdstip voorstellen",
+      "sub": "De gast krijgt een e-mail met dit tijdstip en kan het met één klik bevestigen. Er wordt niets vastgehouden tot de gast bevestigt.",
+      "date": "Datum",
+      "time": "Tijd",
+      "send": "Voorstel versturen",
+      "pill": "Voorgesteld: {date} {time}",
+      "badge": "Voorgesteld"
+    },
+    "print": {
+      "button": "Servicelijst afdrukken",
+      "heading": "{date} · {service} · {location}",
+      "wholeDay": "Hele dag",
+      "time": "Tijd",
+      "party": "Pers.",
+      "guest": "Gast",
+      "table": "Tafel",
+      "status": "Status",
+      "source": "Bron",
+      "created": "Gemaakt",
+      "resNote": "Notitie: {note}",
+      "guestNote": "Gastprofiel: {note}",
+      "tags": "Labels: {tags}",
+      "slotTotal": "{time}: {count, plural, one {# reservering} other {# reserveringen}}, {guests, plural, one {# gast} other {# gasten}}",
+      "total": "Totaal: {count, plural, one {# reservering} other {# reserveringen}}, {guests, plural, one {# gast} other {# gasten}}",
+      "noGuestNotes": "Notities en labels uit het gastprofiel staan er niet bij: je hebt geen recht om gastprofielen te lezen."
+    },
+    "guestBlocked": {
+      "title": "Geblokkeerde gast",
+      "detail": "Een online boeking van deze gast komt binnen als aanvraag zonder tafel; de gast ziet dit niet. Bevestig alleen bewust."
+    },
+    "toolbar": {
+      "more": "Meer opties",
+      "actions": "Acties",
+      "allZones": "Alle ruimtes",
+      "dayOnly": "Alleen in de dagweergave",
+      "walkinTodayOnly": "Een walk-in kan alleen vandaag"
+    },
+    "option": {
+      "until": "Optie tot {when}",
+      "expired": "Optie verlopen"
     }
   },
   "wait": {
@@ -980,7 +1047,9 @@
     "dock": {
       "title": "Geen tafel geopend",
       "body": "Klik op een bezette tafel om de reservering te openen, of op een vrije tafel om er iemand te plaatsen."
-    }
+    },
+    "blocked": "Geblokkeerd · {reason} · tot {until}",
+    "tileBlocked": "Tafel {table}, geblokkeerd: {reason}"
   },
   "walkin": {
     "button": "Walk-in",
@@ -1169,6 +1238,8 @@
       "timezone": "Tijdzone",
       "defaultLanguage": "Standaardtaal",
       "defaultLanguageHint": "De eerste taal van nieuwe medewerkers en van je reserveringspagina's, als de link of de browser geen andere taal noemt. Gasten en medewerkers kiezen zelf.",
+      "hidePhone": "Verberg het telefoonnummer voor gasten",
+      "hidePhoneHint": "Gasten zien dit nummer niet meer op de reserveringspagina, in de cadeaukaartwinkel of op de pagina van hun reservering. Je team ziet het wel. E-mails en sms’jes aan gasten bevatten het nooit.",
       "publicSlug": "Adres van de boekingspagina",
       "publicSlugHint": "Kleine letters, cijfers en streepjes.",
       "service": "Service",
@@ -1226,6 +1297,14 @@
       "widgetAskNote": {
         "title": "Opmerking toestaan",
         "hint": "Een vrij tekstveld voor de gast."
+      },
+      "widgetRequireOccasion": {
+        "title": "Gelegenheid verplicht",
+        "hint": "Gasten kunnen online alleen boeken als ze de gelegenheid invullen."
+      },
+      "widgetRequireNote": {
+        "title": "Opmerking verplicht",
+        "hint": "Gasten kunnen online alleen boeken met een opmerking."
       },
       "widgetAskMarketing": {
         "title": "Nieuwsbrief aanbieden",
@@ -1695,7 +1774,8 @@
       "tab": {
         "zones": "Zones",
         "tables": "Tafels",
-        "combos": "Combinaties"
+        "combos": "Combinaties",
+        "blocks": "Blokkades"
       },
       "zoneFilter": "Zone kiezen",
       "order": "Volgorde",
@@ -1831,6 +1911,11 @@
         "round": "Ronde tafel",
         "rectangle": "Rechthoekige tafel",
         "square": "Vierkante tafel"
+      },
+      "bookingModeNamed": "{zone}: hoe gasten online boeken",
+      "bookingMode": {
+        "instant": "Direct boeken",
+        "request": "Alleen aanvraag"
       }
     },
     "emails": {
@@ -1839,14 +1924,15 @@
       "confirm": "1. Bevestiging",
       "confirmSub": "Een e-mail gaat altijd: bij elke reservering, en bij een aanvraag één bij ontvangst en één bij bevestiging.",
       "reminder": "2. Herinnering",
-      "reminderSub": "24 uur voor aankomst, alleen voor wie ver genoeg vooruit boekt.",
+      "reminderSub": "Zoveel uur voor aankomst als je instelt (standaard 24), alleen voor wie ver genoeg vooruit boekt.",
       "reminderEnabled": {
         "title": "Herinneringsmail",
         "hint": "Verandert de aankomst, dan schuift de herinnering mee; bij annuleren vervalt hij."
       },
       "reminderDays": {
         "title": "Vanaf hoeveel dagen vooruit geboekt",
-        "hint": "Alleen wie verder vooruit boekt krijgt een herinnering. Wie vandaag voor vanavond boekt niet."
+        "hint": "Alleen wie verder vooruit boekt krijgt een herinnering. Wie vandaag voor vanavond boekt niet, tenzij je Altijd kiest.",
+        "always": "Altijd (alleen het urenvenster)"
       },
       "days": "{count, plural, one {# dag} other {# dagen}}",
       "other": "3. Annulering en wachtlijst",
@@ -1908,7 +1994,12 @@
       "subjectSec": "1. Onderwerp",
       "subjectSub": "De eerste regel die de gast in zijn inbox ziet. Kort werkt beter dan volledig.",
       "bodySec": "2. Bericht",
-      "required": "Verplicht"
+      "required": "Verplicht",
+      "reminderHours": {
+        "title": "Hoe lang vooraf",
+        "hint": "De herinnering gaat zoveel uur voor de aankomst; standaard 24 uur."
+      },
+      "hours": "{count, plural, one {# uur} other {# uur}}"
     },
     "templates": {
       "title": "E-mailteksten",
@@ -1919,6 +2010,7 @@
         "confirmation": "Bevestiging",
         "request_received": "Aanvraag ontvangen",
         "request_confirmed": "Aanvraag bevestigd",
+        "time_proposal": "Ander tijdstip voorgesteld",
         "reminder": "Herinnering",
         "cancellation": "Annulering",
         "waitlist_offer": "Wachtlijst — tafel vrij",
@@ -1926,11 +2018,13 @@
         "review_request": "Bedankt & review",
         "staff_reply": "Antwoord van een medewerker"
       },
+      "whenReminderHq": "Voor aankomst, zoveel uur als elke locatie instelt",
       "when": {
         "confirmation": "Direct na de boeking",
         "request_received": "Direct na een aanvraag",
         "request_confirmed": "Als je een aanvraag bevestigt",
-        "reminder": "24 uur van tevoren",
+        "time_proposal": "Als je bij een aanvraag een ander tijdstip voorstelt",
+        "reminder": "{count, plural, one {# uur van tevoren} other {# uur van tevoren}}",
         "cancellation": "Na annuleren",
         "waitlist_offer": "Als je een tafel aanbiedt",
         "change": "Als je de datum of tijd van een bevestigde reservering wijzigt",
@@ -1960,6 +2054,7 @@
         "minutes": "Reactietijd"
       },
       "unknown": "Dit veld bestaat niet in dit bericht: {fields}",
+      "missing": "De tekst moet dit veld houden: {fields}",
       "preview": "Voorbeeld",
       "sample": {
         "name": "Jan Jansen",
@@ -1972,6 +2067,7 @@
     },
     "rtypes": {
       "title": "Reserveringstypes",
+      "staleType": "Dit type is intussen door iemand anders gewijzigd. Jouw laatste wijziging is niet opgeslagen; voer hem opnieuw in.",
       "count": "{total} types · {active} actief",
       "add": "Type",
       "type": "Type",
@@ -2070,7 +2166,25 @@
       "onDaySub": "Reserveringen met dit type op de geopende dag.",
       "andMore": "En nog {count}.",
       "noneOnDay": "Op deze dag staat dit type op geen enkele reservering.",
-      "neverUsed": "Nooit gebruikt"
+      "neverUsed": "Nooit gebruikt",
+      "period": {
+        "title": "Periode",
+        "fromLabel": "Geldig vanaf",
+        "untilLabel": "Geldig tot en met",
+        "bad": "De einddatum ligt voor de begindatum.",
+        "hint": "Leeg = geen grens. Online alleen binnen de periode; je team kan er met een reden buiten boeken.",
+        "between": "{from} t/m {until}",
+        "from": "vanaf {from}",
+        "until": "t/m {until}"
+      },
+      "visibility": {
+        "label": "Wie kan dit type kiezen",
+        "public": "Gasten en team",
+        "staff": "Alleen het team"
+      },
+      "durationSec": "Verblijfsduur",
+      "durationHint": "Hoe lang een reservering van dit type de tafel houdt. Een lengte die je bij de reservering zelf kiest, gaat voor. Bestaande reserveringen veranderen niet.",
+      "durationRule": "Zoals de verblijfsregels"
     },
     "bx": {
       "title": "Booking Experiences",
@@ -2415,6 +2529,7 @@
       "formats": "CSV, Excel (.xlsx, .xls), OpenDocument, JSON, XML, HTML, Word (.docx), SQL, PDF, foto’s of ZIP, tot {mb} MB. Meerdere bestanden tegelijk vormen één upload.",
       "choose": "Kies exportbestanden of sleep ze hierheen",
       "uploading": "Uploaden en analyseren…",
+      "noFolder": "Sleep bestanden, geen map.",
       "history": "Eerdere imports",
       "empty": "Nog geen imports.",
       "noName": "Bestand zonder naam",
@@ -2473,6 +2588,7 @@
       "mapping": "Koppeling van de kolommen",
       "fieldFor": "Veld voor kolom {column}",
       "skip": "Niet importeren",
+      "otherLocation": "Boekingen van een andere locatie: worden niet geïmporteerd.",
       "guestFields": "Gast",
       "reservationFields": "Reservering",
       "changed": "Gewijzigd",
@@ -2513,10 +2629,12 @@
         "IMPORT_DUPLICATE_TARGET": "Een veld kan maar aan één kolom gekoppeld worden.",
         "IMPORT_UNKNOWN_COLUMN": "Een kolom bestaat niet in dit bestand.",
         "IMPORT_VALUE_MAPPING": "Een waardekoppeling past niet bij de gekozen velden.",
+        "IMPORT_OTHER_LOCATION_COLUMN": "Deze kolom telt de boekingen van een andere locatie en kan alleen worden overgeslagen.",
         "IMPORT_NOT_ANALYZED": "Het bestand is nog niet geanalyseerd.",
         "IMPORT_FILE_MISSING": "Het geüploade bestand is niet meer beschikbaar. Upload het opnieuw.",
         "IMPORT_BUSY": "Het bestand wordt nog geanalyseerd.",
         "IMPORT_FAILED": "Dit bestand kon niet gelezen worden. Upload een verbeterd bestand.",
+        "IMPORT_BATCH_COMMITTING": "Een bestand van deze upload wordt geïmporteerd. Wijzig de koppeling als dat klaar is.",
         "IMPORT_DOC": "Oude Word-bestanden (.doc) kunnen niet gelezen worden. Sla het bestand op als .docx of PDF en upload het opnieuw.",
         "IMPORT_ZIP": "Het ZIP-bestand kan niet veilig geopend worden.",
         "IMPORT_ZIP_EMPTY": "Het ZIP-bestand bevat geen bestand om te importeren.",
@@ -2533,6 +2651,9 @@
         "guest_tags": "Gastlabels",
         "guest_notes": "Notities over de gast",
         "guest_marketingConsent": "Toestemming nieuwsbrief",
+        "guest_marketingConsentAt": "Datum toestemming nieuwsbrief",
+        "guest_smsConsent": "Toestemming marketing-sms",
+        "guest_smsConsentAt": "Datum toestemming marketing-sms",
         "guest_dietary": "Dieetwensen en allergieën",
         "guest_blocked": "Geblokkeerd",
         "reservation_externalId": "Reserveringsnummer uit het oude systeem",
@@ -2548,7 +2669,29 @@
         "reservation_tags": "Reserveringslabels",
         "reservation_cancelledAt": "Geannuleerd op",
         "reservation_noShow": "No-show",
-        "reservation_createdAt": "Geboekt op"
+        "reservation_createdAt": "Geboekt op",
+        "guest_salutation": "Aanhef",
+        "guest_companyName": "Bedrijfsnaam",
+        "guest_status": "Gastwaardering (wordt een gasttag)",
+        "guest_emailAlt": "Tweede e-mail (alleen zonder eigen e-mail)",
+        "guest_phoneAlt": "Tweede telefoon (alleen zonder eigen telefoon)",
+        "guest_lastActivityAt": "Laatste activiteit",
+        "guest_country": "Land",
+        "guest_birthday": "Verjaardag (dag en maand, geen jaar)",
+        "guest_addressLine": "Adres (straat en huisnummer, voor factuurgegevens)",
+        "guest_postalCode": "Postcode (voor factuurgegevens)",
+        "guest_town": "Plaats (voor factuurgegevens)",
+        "guest_reviewEmailConsent": "Toestemming voor reviewverzoeken per e-mail",
+        "guest_reviewEmailConsentAt": "Datum toestemming reviewverzoeken per e-mail",
+        "guest_reviewSmsConsent": "Toestemming voor reviewverzoeken per sms",
+        "guest_reviewSmsConsentAt": "Datum toestemming reviewverzoeken per sms",
+        "guest_customerSince": "Klant sinds",
+        "guest_importedBookings": "Reserveringen in Zenchef (geïmporteerd)",
+        "guest_importedNoShow": "No-show in het oude systeem (geïmporteerd)",
+        "guest_allergens": "Allergieën (de 14 EU-allergenen)",
+        "guest_allergyText": "Allergieën (overig, zoals geschreven)",
+        "guest_noteField": "Regel in gastnotitie",
+        "reservation_noteField": "Regel in reserveringsnotitie"
       },
       "dry": {
         "title": "Proefimport",
@@ -2559,7 +2702,7 @@
           "skip": "Reservering overslaan"
         },
         "dietary": "Allergie- en dieetgegevens",
-        "dietaryInclude": "Allergie- en dieetgegevens in de gastnotities importeren",
+        "dietaryInclude": "Allergie- en dieetgegevens importeren (allergieën in de allergiegegevens van de gast, onbevestigd; dieetwensen in de gastnotities)",
         "dietaryHint": "Dit zijn bijzondere persoonsgegevens. Importeer ze alleen met een wettelijke grondslag; je toestemming wordt vastgelegd met je naam en het tijdstip.",
         "basis": {
           "consent": "De gasten gaven uitdrukkelijke toestemming",
@@ -2577,7 +2720,8 @@
         "group": {
           "rows": "Rijen",
           "guests": "Gasten",
-          "reservations": "Reserveringen"
+          "reservations": "Reserveringen",
+          "outcome": "Uitkomst per rij"
         },
         "fig": {
           "rows": {
@@ -2591,7 +2735,10 @@
             "updated": "Bestaand, lege velden aangevuld",
             "merged": "Samengevoegd",
             "contactOnly": "Alleen contact op de reservering",
-            "possibleDuplicates": "Mogelijke dubbele gasten"
+            "possibleDuplicates": "Mogelijke dubbele gasten",
+            "withoutContact": "Nieuw, zonder contactgegevens (geen dubbelcontrole)",
+            "nameFromCompany": "Naam van het bedrijf overgenomen",
+            "nameUnknown": "Naam \"Onbekend\" gegeven"
           },
           "reservations": {
             "importable": "Te importeren",
@@ -2599,6 +2746,15 @@
             "history": "Waarvan historie",
             "duplicate": "Dubbel",
             "skipped": "Overgeslagen"
+          },
+          "outcome": {
+            "newProfile": "Nieuw gastprofiel",
+            "sameGuest": "Zelfde gast als een eerdere rij",
+            "existing": "Bestaande gast",
+            "contactOnly": "Alleen contact op de reservering",
+            "pending": "Wacht op beslissing",
+            "skipped": "Overgeslagen",
+            "noGuest": "Zonder gast"
           }
         },
         "dietaryIncluded": "Allergie- en dieetgegevens worden geïmporteerd (grondslag: {basis}).",
@@ -2617,7 +2773,11 @@
           "occupancy_clash": "Tafel bezet",
           "table_not_found": "Tafel niet gevonden",
           "service_time_conflict": "Buiten openingstijden",
-          "dietary_skipped": "Dieetgegevens overgeslagen"
+          "dietary_skipped": "Dieetgegevens overgeslagen",
+          "consent_date_unreadable": "Toestemmingsdatum onleesbaar",
+          "consent_other_contact": "Toestemming zonder eigen contactgegeven",
+          "consent_not_recorded": "Toestemming van een bestaande gast",
+          "consent_opted_out": "Toestemming na een afmelding"
         },
         "causeHelp": {
           "identity_conflict": "Het e-mailadres en telefoonnummer van deze rijen wijzen naar verschillende bestaande gasten, of naar een gast met andere gegevens. Kies welke gast het is — Guestit kiest nooit zelf.",
@@ -2628,7 +2788,11 @@
           "occupancy_clash": "De tafel is op dat moment bezet, geblokkeerd of te klein. De reservering wordt zonder tafel geïmporteerd, of overgeslagen, zoals hierboven gekozen.",
           "table_not_found": "De tafel of het gebied bestaat niet op deze locatie. De reservering wordt zonder tafel geïmporteerd.",
           "service_time_conflict": "De tijd valt buiten elke service. Controleer hem voor het importeren.",
-          "dietary_skipped": "Deze rijen bevatten allergie- of dieetgegevens. Zonder toestemming worden die niet geïmporteerd."
+          "dietary_skipped": "Deze rijen bevatten allergie- of dieetgegevens. Zonder toestemming worden die niet geïmporteerd.",
+          "consent_date_unreadable": "De toestemmingsdatum in deze rijen kon niet worden gelezen. De rijen worden geïmporteerd; de toestemming van een nieuwe gast krijgt het moment van de import als datum.",
+          "consent_other_contact": "Deze rijen geven toestemming, maar niet het contactgegeven dat de gast uit het bestand krijgt: het e-mailadres voor de nieuwsbrief of reviewverzoeken, het telefoonnummer voor marketing- of review-sms (een andere rij van dezelfde gast geeft het, of geen). De toestemming wordt niet vastgelegd: het adres of nummer kan van iemand anders zijn. Vraag de gast zelf om toestemming.",
+          "consent_not_recorded": "Deze rijen geven toestemming voor een gast die al bestond. Die wordt niet vastgelegd: alleen gasten die de import nieuw aanmaakt krijgen toestemming uit een bestand, zodat een eerdere afmelding nooit wordt overschreven. Vraag de gast zelf om toestemming.",
+          "consent_opted_out": "Deze rijen geven toestemming voor een e-mailadres of telefoonnummer dat zich bij een ander gastprofiel heeft afgemeld, zonder datum na die afmelding (geen datum, een datum die niet te lezen is of in de toekomst ligt, of een eerdere). Die wordt niet vastgelegd: ze zou die afmelding overschrijven. Vraag de gast zelf om toestemming."
         },
         "unmapped": "Onbekende waarden",
         "unmappedHint": "Het bestand gebruikt waarden die Guestit niet kent. Kies wat elke waarde betekent, sla op en start de proefimport opnieuw.",
@@ -2643,7 +2807,13 @@
           "required_field": "ontbreekt",
           "invalid_value": "niet geldig",
           "unmapped_value": "onbekende waarde",
-          "nonexistent_time": "deze tijd bestaat niet (de klok gaat vooruit)"
+          "nonexistent_time": "deze tijd bestaat niet (de klok gaat vooruit)",
+          "shared_value": "een andere rij of een bestaande gast heeft deze waarde; weggelaten",
+          "ignored_value": "niet te lezen; weggelaten",
+          "too_long": "samen te lang voor de notitie; weggelaten",
+          "not_filled": "de gast heeft hier al een andere waarde; niet overgenomen",
+          "computed_value": "berekende tag van het vorige systeem (bezoekfrequentie); niet overgenomen",
+          "tag_limit": "meer dan 50 tags; de rest niet overgenomen"
         },
         "sameGuest": "Zelfde gast als rij {row}: daar beslist.",
         "whichGuest": "Welke gast is dit?",
@@ -2676,6 +2846,7 @@
           "IMPORT_BUSY": "De proefimport loopt nog.",
           "IMPORT_FAILED": "Dit bestand kon niet gelezen worden.",
           "IMPORT_NOT_MAPPED": "Sla eerst de koppeling op.",
+          "IMPORT_SOURCE_ERASED": "Een gast uit dit bestand is geanonimiseerd, dus deze import kan niet meer worden uitgevoerd. Upload het bestand opnieuw.",
           "IMPORT_MAPPING_INCOMPLETE": "Koppel eerst de verplichte velden.",
           "FORBIDDEN": "Je hebt hier geen rechten voor.",
           "IMPORT_NO_DRY_RUN": "Start eerst de proefimport.",
@@ -2683,10 +2854,23 @@
           "IMPORT_UNKNOWN_GROUP": "Een gast in je beslissingen staat niet meer in de proefimport.",
           "IMPORT_UNKNOWN_ROW": "Een rij in je beslissingen staat niet meer in de proefimport.",
           "IMPORT_VALUE_MAPPING": "Een waarde past niet bij het gekozen veld.",
-          "IMPORT_FILE_MISSING": "Het geüploade bestand is niet meer beschikbaar. Upload het opnieuw."
+          "IMPORT_FILE_MISSING": "Het geüploade bestand is niet meer beschikbaar. Upload het opnieuw.",
+          "IMPORT_BATCH_COMMITTING": "Een bestand van deze upload wordt geïmporteerd. Wijzig de koppeling als dat klaar is."
         },
         "invalidRows": "{count, plural, one {# rij kan niet worden geïmporteerd. Verbeter hem in het bronbestand, anders wordt hij weggelaten.} other {# rijen kunnen niet worden geïmporteerd. Verbeter ze in het bronbestand, anders worden ze weggelaten.}}",
-        "automatic": "{percent}% van de kolommen is gekoppeld zoals Guestit voorstelde."
+        "automatic": "{percent}% van de kolommen is gekoppeld zoals Guestit voorstelde.",
+        "beyondRetention": "{count, plural, one {# nieuw profiel krijgt een laatste activiteit van vóór de bewaartermijn; de bewaartaak telt het meteen als verlopen.} other {# nieuwe profielen krijgen een laatste activiteit van vóór de bewaartermijn; de bewaartaak telt ze meteen als verlopen.}}",
+        "notice": {
+          "shared_value": "{field}: {count, plural, one {# rij wordt zonder deze waarde geïmporteerd} other {# rijen worden zonder deze waarde geïmporteerd}}, omdat een andere rij of een bestaande gast dezelfde heeft.",
+          "ignored_value": "{field}: {count, plural, one {# rij wordt zonder deze waarde geïmporteerd} other {# rijen worden zonder deze waarde geïmporteerd}}, omdat de waarde niet te lezen is.",
+          "ignored_blocked": "{field}: {count, plural, one {# waarde is niet te lezen; die gast wordt geïmporteerd als niet geblokkeerd} other {# waarden zijn niet te lezen; die gasten worden geïmporteerd als niet geblokkeerd}}. Controleer ze voor de import.",
+          "ignored_consent": "{field}: {count, plural, one {# waarde is niet te lezen; voor die gast wordt geen toestemming vastgelegd} other {# waarden zijn niet te lezen; voor die gasten wordt geen toestemming vastgelegd}}.",
+          "too_long": "{field}: {count, plural, one {# rij wordt zonder deze regels geïmporteerd} other {# rijen worden zonder deze regels geïmporteerd}}, omdat de notitie dan te lang wordt.",
+          "not_filled": "{field}: {count, plural, one {# rij heeft een waarde die niet bij de gast komt} other {# rijen hebben een waarde die niet bij de gast komt}}, omdat de gast al een andere heeft (alleen lege velden worden aangevuld).",
+          "computed_value": "{field}: {count, plural, one {# rij wordt zonder een berekende tag geïmporteerd} other {# rijen worden zonder een berekende tag geïmporteerd}} (bezoekfrequentie van het vorige systeem, zoals Vaste gast of Verloren); de andere tags gaan mee.",
+          "tag_limit": "{field}: {count, plural, one {# rij wordt zonder een deel van de tags geïmporteerd} other {# rijen worden zonder een deel van de tags geïmporteerd}}, omdat een gast hoogstens 50 tags heeft; de eerste 50 gaan mee."
+        },
+        "newGuestTags": "{count, plural, one {# gasttag bestaat nog niet en komt bij de gasten} other {# gasttags bestaan nog niet en komen bij de gasten}}: {names}. Controleer of er geen verdwaalde labels tussen zitten."
       },
       "commit": {
         "title": "Importeren",
@@ -2699,6 +2883,7 @@
         "running": "Bezig met importeren: {done} van {total} rijen.",
         "interrupted": "De import is onderbroken na {done} van {total} rijen. Hervat hem: rijen die al geïmporteerd zijn worden niet opnieuw geschreven.",
         "resume": "Hervatten",
+        "notResumable": "Deze import kan niet worden hervat: hij stopte na {done} van {total} rijen en een bestand van deze import is na de proefimport gewijzigd. Draai hem terug en begin opnieuw.",
         "done": "Import klaar ({when}).",
         "fig": {
           "guestsCreated": "Nieuwe gasten",
@@ -2746,6 +2931,8 @@
           "IMPORT_COMMITTED": "Deze import is al gestart.",
           "IMPORT_BUSY": "De import loopt nog.",
           "IMPORT_NOT_INTERRUPTED": "Alleen een onderbroken import kan worden hervat.",
+          "IMPORT_DRY_RUN_STALE": "Een bestand van deze import is na de proefimport gewijzigd. Start de proefimport opnieuw.",
+          "IMPORT_SOURCE_ERASED": "Een gast uit dit bestand is geanonimiseerd, dus deze import kan niet meer worden uitgevoerd. Upload het bestand opnieuw.",
           "IMPORT_NOT_COMMITTED": "Alleen een geïmporteerd bestand kan worden teruggedraaid.",
           "IMPORT_ROLLED_BACK": "Deze import is al teruggedraaid.",
           "FORBIDDEN": "Je hebt hier geen rechten voor."
@@ -2754,7 +2941,9 @@
       "template": {
         "exact": "Opgeslagen koppeling v{version} gebruikt voor alle {total} kolommen.",
         "partial": "Opgeslagen koppeling v{version} gebruikt voor {matched} van {total} kolommen; het bestand is veranderd, controleer de nieuwe kolommen.",
-        "origin": "Uit opgeslagen koppeling"
+        "origin": "Uit opgeslagen koppeling",
+        "builtin": "Standaard Zenchef-gastenexport herkend: vaste koppeling voor alle {total} kolommen, zonder AI.",
+        "builtinOrigin": "Vaste Zenchef-koppeling"
       },
       "source": {
         "recognised": "Herkende bron: {platform} ({confidence}% zeker)",
@@ -2802,7 +2991,8 @@
         "zip_entry_skipped": "Overgeslagen bestanden in de ZIP: {count} (mappen, verborgen of niet-ondersteunde bestanden).",
         "zip_nested_skipped": "ZIP-bestanden in de ZIP die niet geopend zijn: {count}.",
         "document_pages_cut": "Niet gelezen pagina’s: {count}.",
-        "extraction_field_unsupported": "Soorten gegevens die niet gelezen zijn (geen passend veld): {count}."
+        "extraction_field_unsupported": "Soorten gegevens die niet gelezen zijn (geen passend veld): {count}.",
+        "bookings_location_ambiguous": "Aantallen reserveringen niet geïmporteerd: een andere locatie van de organisatie heeft dezelfde naam, dus de kolom is niet toe te wijzen ({count})."
       },
       "categories": {
         "guests": "gasten",
@@ -2821,6 +3011,13 @@
       "usage": {
         "tokens": "AI: {tokens} tokens",
         "cost": "AI: {tokens} tokens, ongeveer ${cost}"
+      },
+      "rating": {
+        "excellent": "Excellent",
+        "very_good": "Very good",
+        "good": "Good",
+        "issue": "Issue",
+        "none": "Geen tag"
       }
     },
     "translations": {
@@ -3097,6 +3294,10 @@
         "description": "Korte beschrijving ({language})",
         "price": "Prijs (optioneel)",
         "priceInvalid": "Vul een bedrag in, bijvoorbeeld 39,50.",
+        "priceBasis": "Prijs geldt",
+        "basisNone": "Niet vermeld",
+        "basisPerPerson": "Per persoon",
+        "basisPerReservation": "Per reservering",
         "photo": "Foto",
         "photoAt": {
           "left": "Links",
@@ -3246,6 +3447,7 @@
     },
     "autosave": {
       "saving": "Opslaan…",
+      "notSaved": "Niet opgeslagen",
       "saved": "Opgeslagen",
       "new": "Nieuw — wordt opgeslagen zodra het compleet is"
     },
@@ -3310,6 +3512,7 @@
       "sec4Sub": "Zet dezelfde tijden op andere dagen neer.",
       "copyTo": "Kopiëren naar {day}",
       "copied": "{name} gekopieerd naar {day}.",
+      "copyCancelled": "Kopiëren niet uitgevoerd: een wijziging werd geweigerd.",
       "archiveService": "Dienst archiveren",
       "restoreService": "Dienst terugzetten",
       "deleteService": "Dienst verwijderen",
@@ -3341,7 +3544,14 @@
       "cSec3": "3. Notitie",
       "cSec3Sub": "Alleen voor je team zichtbaar.",
       "closureRemoved": "Sluitingsdag verwijderd.",
-      "closureFoot": "Sluiting"
+      "closureFoot": "Sluiting",
+      "zones": "Zones",
+      "zonesSub": "Vink de zones aan waar gasten van deze dienst mogen zitten. Niets aangevinkt: alle zones. Een wijziging verplaatst nooit een bestaande reservering.",
+      "zoneArchived": "gearchiveerd",
+      "zonesAll": "Deze dienst gebruikt alle zones.",
+      "zonesSome": "Deze dienst gebruikt alleen de aangevinkte zones ({count}); het team kan een gast met een uitzondering toch elders plaatsen.",
+      "onlineClosed": "Online gesloten aankomsttijden",
+      "onlineClosedHint": "Deze tijden biedt de boekingspagina elke week niet aan, bijvoorbeeld 19:00, 19:15. De balie kan ze wel boeken. Leeg = geen."
     },
     "avail2": {
       "title": "Boekbaarheid",
@@ -3634,7 +3844,12 @@
       "n3": "3. Betaalprovider",
       "n3Sub": "Aanbetalingen lopen via je eigen provider. Het geld gaat nooit via Guestit.",
       "providerBody": "Nog niet te koppelen: in deze versie worden bedragen getoond, nooit afgeschreven.",
-      "effect": "Effect op de boekingspagina"
+      "effect": "Effect op de boekingspagina",
+      "lateCancel": "Annuleren na de termijn toestaan",
+      "lateCancelHint": "Gasten kunnen ook na de termijn nog online annuleren. Zo’n annulering krijgt het label Te laat geannuleerd; er wordt niets afgeschreven.",
+      "changeHours": "Online wijzigen tot",
+      "changeHoursHint": "Standaard kan de gast wijzigen zolang gratis annuleren kan. Met een eigen termijn kan wijzigen langer (bijvoorbeeld tot 1 uur vooraf) of korter.",
+      "changeHoursOwn": "Eigen termijn voor wijzigen"
     },
     "general2": {
       "title": "Algemeen",
@@ -3763,7 +3978,15 @@
       "d2": "2. Account",
       "d2Sub": "Sluiten wist alles onherroepelijk. Exporteer eerst.",
       "close": "Account sluiten",
-      "closeContact": "Neem contact op met Guestit om je account te sluiten."
+      "closeContact": "Neem contact op met Guestit om je account te sluiten.",
+      "guestHours": "Openingstijden voor gasten",
+      "guestHoursSub": "Op de reserveringspagina; wanneer je kunt boeken blijft bij de diensten.",
+      "sumGuestHours": "{count} van 7 dagen open",
+      "sumGuestHoursNone": "Niet getoond",
+      "maxParties": "Maximum op de wachtlijst",
+      "maxPartiesHint": "Hoeveel gezelschappen per dag tegelijk op de wachtlijst mogen staan. Daarna kan er niemand meer bij.",
+      "noLimit": "Geen maximum",
+      "parties": "{count, plural, one {# gezelschap} other {# gezelschappen}}"
     },
     "widgetOverview": {
       "title": "Boekingswidget",
@@ -3961,7 +4184,7 @@
         "desc": "Boekingen uit het portaal komen binnen in dezelfde agenda."
       },
       "pos": {
-        "name": "Guestit Kassa",
+        "name": "guestit. one POS",
         "desc": "Koppel de kassa aan je reserveringen: walk-ins van de kassa komen binnen in dezelfde agenda."
       },
       "payments": {
@@ -3972,7 +4195,7 @@
       "viaGoogle": "Boekingen via Google deze maand",
       "viaLink": "Waarvan via je Google-link",
       "posCardTitle": "Koppel je kassa",
-      "posCard": "Met Guestit Kassa opent de reservering de tafel automatisch, ziet de keuken de allergie en weet je per gast wat er besteed is."
+      "posCard": "Met guestit. one POS opent de reservering de tafel automatisch, ziet de keuken de allergie en weet je per gast wat er besteed is."
     },
     "more": {
       "title": "Meer uit Guestit",
@@ -4169,7 +4392,9 @@
         "timesHeading": "Boven de tijden",
         "button": "Knop naar de volgende stap",
         "floatingButton": "Tekst op de zwevende knop",
-        "heading": "Teksten in de widget"
+        "heading": "Teksten in de widget",
+        "welcome": "Welkomsttekst bovenaan de reserveerpagina",
+        "welcomePlaceholder": "Bijvoorbeeld: Welkom! Voor groepen vanaf 8 personen kun je ons ook bellen."
       },
       "packages": {
         "sub": "Per arrangement een foto, een korte omschrijving en een prijs. Laat de prijs leeg als die niet van toepassing is.",
@@ -4205,6 +4430,50 @@
         "right": "Rechtsonder",
         "left": "Linksonder"
       }
+    },
+    "openingHours": {
+      "hint": "Gasten zien deze tijden op de reserveringspagina en op de pagina van hun reservering. Ze zijn alleen informatie: wanneer gasten kunnen boeken bepalen de diensten en sluitingsdagen, nooit deze tijden. Meerdere blokken per dag mogen; een blok mag over middernacht lopen.",
+      "closed": "Gesloten",
+      "opens": "{day}: open vanaf",
+      "closes": "{day}: sluit om",
+      "nextDay": "volgende dag",
+      "overlap": "Overlapt een ander blok",
+      "remove": "{day} vanaf {opens} verwijderen",
+      "add": "Blok toevoegen op {day}",
+      "addShort": "Toevoegen",
+      "save": "Openingstijden opslaan",
+      "discard": "Wijzigingen weggooien"
+    },
+    "blocks": {
+      "title": "Tafelblokkades",
+      "sub": "Een tafel die een tijd niet bruikbaar is. Online is hij dan nooit vrij; je team kan er met een reden toch iemand plaatsen.",
+      "add": "Blokkade toevoegen",
+      "addTitle": "Nieuwe blokkade",
+      "editTitle": "Blokkade wijzigen",
+      "tables": "Tafels",
+      "table": "Tafel",
+      "period": "Periode",
+      "fromDate": "Vanaf datum",
+      "fromTime": "Vanaf tijd",
+      "untilDate": "Tot datum",
+      "untilTime": "Tot tijd",
+      "reason": "Reden",
+      "note": "Notitie (alleen voor je team)",
+      "reasons": {
+        "maintenance": "Onderhoud",
+        "private_hire": "Besloten verhuur",
+        "damaged": "Beschadigd",
+        "other": "Anders"
+      },
+      "order": "Het einde moet na het begin liggen.",
+      "save": "Opslaan",
+      "cancel": "Annuleren",
+      "saved": "Blokkade opgeslagen.",
+      "lifted": "Blokkade opgeheven.",
+      "none": "Geen blokkades vanaf vandaag.",
+      "edit": "Blokkade van {table} wijzigen",
+      "lift": "Blokkade van {table} opheffen",
+      "liftConfirm": "Ja, blokkade van {table} opheffen"
     }
   },
   "notify": {
@@ -4432,7 +4701,9 @@
       "email": "E-mailadres",
       "phone": "Mobiel nummer",
       "occasion": "Gelegenheid (optioneel)",
+      "occasionRequired": "Gelegenheid",
       "note": "Allergie of voorkeur (optioneel)",
+      "noteRequired": "Opmerking voor het restaurant",
       "marketing": "Houd me op de hoogte van nieuws en aanbiedingen",
       "cancelPolicy": "Gratis annuleren tot {hours} uur van tevoren.",
       "deposit": "Voor groepen vanaf {from} gasten vraagt het restaurant een aanbetaling van {amount} per gast. Online betaal je niets.",
@@ -4460,7 +4731,9 @@
       "test": "Ik ben geen robot",
       "unconfigured": "We kunnen dit nu niet online bevestigen. Neem contact op met het restaurant.",
       "unconfiguredPhone": "We kunnen dit nu niet online bevestigen. Bel het restaurant: {phone}.",
-      "back": "Terug"
+      "back": "Terug",
+      "refused": "Je bevestiging werd niet aanvaard. Probeer het opnieuw.",
+      "retry": "Opnieuw bevestigen"
     },
     "done": {
       "booked": "Je tafel staat klaar.",
@@ -4498,6 +4771,7 @@
         "no_show": "Niet verschenen"
       },
       "cancelUntil": "Gratis annuleren kan tot {when}.",
+      "lateCancel": "De gratis annuleringstermijn is voorbij ({when}). Je kunt nog online annuleren, maar het restaurant ziet dit als te laat geannuleerd.",
       "cancel": "Reservering annuleren",
       "confirmCancel": "Wil je deze reservering annuleren?",
       "yesCancel": "Ja, annuleren",
@@ -4521,6 +4795,12 @@
         "taken": "Deze tijd is net niet meer beschikbaar. Kies een andere tijd.",
         "failed": "Wijzigen is niet gelukt. Probeer het opnieuw.",
         "rules": "Wijzigen kan zolang gratis annuleren kan. Voor iets anders: {contact}"
+      },
+      "proposal": {
+        "title": "Voorstel van het restaurant",
+        "body": "Het restaurant kan je ontvangen op {when}. Komt dat uit?",
+        "accept": "Ja, dit tijdstip bevestigen",
+        "failed": "Dit voorstel kan niet meer bevestigd worden."
       }
     },
     "type": {
@@ -4528,7 +4808,9 @@
       "required": "(verplicht)",
       "choose": "Kies waarvoor je komt om verder te gaan.",
       "summary": "Waarvoor",
-      "noneThisDay": "Op deze dag is online niets te reserveren. Kies een andere dag."
+      "noneThisDay": "Op deze dag is online niets te reserveren. Kies een andere dag.",
+      "pricePerPerson": "{price} p.p.",
+      "pricePerReservation": "{price} per reservering"
     },
     "experience": {
       "label": "Booking Experience",
@@ -4706,6 +4988,8 @@
         "title": "Afmelden voor nieuws en aanbiedingen",
         "body": "Wil je geen nieuws en aanbiedingen meer ontvangen van {restaurant}? Bevestig het hieronder.",
         "address": "Dit gaat over {address}.",
+        "yourEmail": "Dit gaat over je e-mailadres.",
+        "yourPhone": "Dit gaat over je telefoonnummer.",
         "button": "Afmelden bevestigen"
       },
       "sms": {
@@ -4714,6 +4998,13 @@
         "confirmBody": "Geen nieuws en aanbiedingen per sms meer van {restaurant}? Bevestig hieronder.",
         "bookings": "Sms'jes over je eigen reserveringen blijven komen."
       }
+    },
+    "info": {
+      "openingHours": "Openingstijden",
+      "closed": "Gesloten",
+      "block": "{opens}–{closes}",
+      "blockNextDay": "{opens}–{closes} (volgende dag)",
+      "hoursNote": "De tijden om te reserveren kunnen afwijken van de openingstijden."
     }
   },
   "admin": {
@@ -5076,7 +5367,7 @@
   },
   "signup": {
     "title": "Registreer je restaurant",
-    "intro": "Probeer Guestit Book 30 dagen gratis. We sturen je een link om je e-mailadres te bevestigen; je restaurant wordt ingericht zodra je die opent.",
+    "intro": "Probeer guestit. one Book 30 dagen gratis. We sturen je een link om je e-mailadres te bevestigen; je restaurant wordt ingericht zodra je die opent.",
     "restaurant": "Je restaurant",
     "restaurantName": "Naam van het restaurant",
     "town": "Plaats",
@@ -5105,7 +5396,9 @@
       "body": "We kregen veel registraties vanaf je verbinding. Bevestig om verder te gaan.",
       "test": "Ik ben geen robot",
       "unconfigured": "We kunnen dit nu niet online bevestigen. Probeer het later opnieuw.",
-      "back": "Terug"
+      "back": "Terug",
+      "refused": "Je bevestiging werd niet aanvaard. Probeer het opnieuw.",
+      "retry": "Opnieuw bevestigen"
     },
     "verify": {
       "title": "Bevestig je registratie",
@@ -5663,7 +5956,9 @@
       "resent": "Bevestiging opnieuw verstuurd",
       "agreementAdded": "Afspraak toegevoegd",
       "agreementUsed": "Afspraak gebruikt",
-      "agreementRemoved": "Afspraak verwijderd"
+      "agreementRemoved": "Afspraak verwijderd",
+      "optionSet": "Onder optie gezet",
+      "optionCleared": "Optie opgeheven"
     },
     "via": "via {source}",
     "changed": "{field} gewijzigd",
@@ -5690,7 +5985,8 @@
       "channel": "kanaal",
       "deposit": "aanbetaling",
       "locked": "vastgezet",
-      "override": "grens"
+      "override": "grens",
+      "option": "optie"
     },
     "channel": {
       "online": "online",
@@ -5932,7 +6228,41 @@
       "bxNotGiven": "nog niet verstrekt",
       "message": "Bericht sturen",
       "lastChanged": "Laatst gewijzigd — {at}",
-      "conflict": "Iemand anders heeft deze gast intussen gewijzigd; je ziet nu de nieuwste versie."
+      "conflict": "Iemand anders heeft deze gast intussen gewijzigd; je ziet nu de nieuwste versie.",
+      "lateCancellations": "{count}× te laat geannuleerd",
+      "noSalutation": "Geen",
+      "country": "Land",
+      "noCountry": "Geen",
+      "birthday": "Verjaardag",
+      "birthDay": "Dag",
+      "birthMonth": "Maand",
+      "birthdayOn": "Jarig op {date}",
+      "customerSince": "Klant sinds {date}",
+      "importedBookings": "Reserveringen in {source} (geïmporteerd): {count}",
+      "importedNoShow": "No-show in {source} (geïmporteerd)",
+      "oldSystem": "het oude systeem",
+      "reviewEmailYes": "Reviewverzoeken per e-mail: toegestaan",
+      "reviewEmailNo": "Reviewverzoeken per e-mail: ingetrokken",
+      "reviewSmsYes": "Reviewverzoeken per sms: toegestaan",
+      "reviewSmsNo": "Reviewverzoeken per sms: ingetrokken",
+      "allergies": "Allergieën",
+      "allergyUnconfirmed": "Geïmporteerd, niet bevestigd met de gast",
+      "allergen": {
+        "gluten": "Glutenbevattende granen",
+        "crustaceans": "Schaaldieren",
+        "eggs": "Eieren",
+        "fish": "Vis",
+        "peanuts": "Pinda’s",
+        "soybeans": "Soja",
+        "milk": "Melk",
+        "nuts": "Noten",
+        "celery": "Selderij",
+        "mustard": "Mosterd",
+        "sesame": "Sesamzaad",
+        "sulphites": "Sulfiet",
+        "lupin": "Lupine",
+        "molluscs": "Weekdieren"
+      }
     },
     "delete": {
       "title": "Gast verwijderen",

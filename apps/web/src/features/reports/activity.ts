@@ -55,6 +55,8 @@ const ACTION_TITLE: Record<string, string> = {
   'reservation.agreement_added': 'agreementAdded',
   'reservation.agreement_used': 'agreementUsed',
   'reservation.agreement_removed': 'agreementRemoved',
+  'reservation.option_set': 'optionSet',
+  'reservation.option_cleared': 'optionCleared',
   'capacity.override': 'override',
 };
 
@@ -97,6 +99,11 @@ export function valueText(t: TFunction, field: string, value: ActivityChange['fr
       return t(`activity.channel.${String(value)}`, { defaultValue: String(value) });
     case 'date':
       return typeof value === 'string' ? formatBusinessDate(value, locale) : String(value);
+    case 'option': {
+      // ZC item 2: "2026-09-22 14:00" (the location's wall clock) as the day in words and the time.
+      const [day, time] = String(value).split(' ');
+      return day && time ? `${formatBusinessDate(day, locale)} ${time}` : String(value);
+    }
     case 'duration':
       return t('res.field.minutes', { count: Number(value) });
     default:

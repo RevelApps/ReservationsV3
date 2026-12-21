@@ -75,7 +75,8 @@ export async function guestRetention(
       guestsDue: Number(row.rows_due),
       anonymised: 0,
     };
-    if (config.anonymise) line.anonymised = await anonymise(db, row.organisation_id, cutoff, config.start, now);
+    if (config.anonymise)
+      line.anonymised = await anonymiseOrganisation(db, row.organisation_id, cutoff, config.start, now);
     logger.info('guest retention', {
       operation: 'retention.guests',
       outcome: config.anonymise ? 'anonymised' : 'reported',
@@ -90,8 +91,11 @@ export async function guestRetention(
   return report;
 }
 
-/** One organisation, inside its tenant context; running it again finds nothing more to do. */
-async function anonymise(
+/**
+ * One organisation, inside its tenant context; running it again finds nothing more to do. Exported so a test can
+ * run the job's path for its own organisation only.
+ */
+export async function anonymiseOrganisation(
   db: Database,
   organisationId: string,
   cutoff: Date,
@@ -122,6 +126,12 @@ function erasedGuest(now: Date) {
     first_name: null,
     last_name: null,
     company_name: null,
+    // DR-194: so is the imported customer-since date.
+    customer_since: null,
+    // DR-189 (part 2): so are the country and the birthday.
+    country: null,
+    birth_month: null,
+    birth_day: null,
     email: null,
     phone: null,
     notes: null,
@@ -147,9 +157,46 @@ export async function eraseGuestTraces(
   now: Date,
 ): Promise<void> {
   if (ids.length === 0) return;
+  // DR-194: allergies are health data: erased, never kept anonymised — those of the whole merge family too
+  // (Codex review, point 3), as the guest detail reads the family's allergies.
+  await sql`
+    WITH RECURSIVE family(id) AS (
+      SELECT g.id FROM guest g WHERE g.organisation_id = ${organisationId} AND g.id = ANY (${ids}::uuid[])
+      UNION
+      SELECT g.id FROM guest g JOIN family f ON g.merged_into_id = f.id WHERE g.organisation_id = ${organisationId}
+    )
+    DELETE FROM guest_allergy WHERE organisation_id = ${organisationId} AND guest_id IN (SELECT id FROM family)`.execute(
+    trx,
+  );
+  // DR-194 (j), Codex review of 221fb1e3, point 3: a yes keeps no key of the person's contact; a no keeps its
+  // key, the suppression of that address or number (legitimate interest: never mail it again). Codex review of
+  // 9ce42f96, point 6: through the database function only (the application may not update consent_event); the
+  // organisation is the tenant context's.
+  await sql`SELECT app_clear_consent_grant_keys(${ids}::uuid[])`.execute(trx);
+  // Codex review of 14851207, point 4: the key of the address or number a campaign message went to is
+  // personal data as well; the links of the guest and its merge family keep none (they still work).
+  await sql`
+    WITH RECURSIVE family(id) AS (
+      SELECT g.id FROM guest g WHERE g.organisation_id = ${organisationId} AND g.id = ANY (${ids}::uuid[])
+      UNION
+      SELECT g.id FROM guest g JOIN family f ON g.merged_into_id = f.id WHERE g.organisation_id = ${organisationId}
+    )
+    UPDATE marketing_unsubscribe_token t SET contact_key = NULL
+      FROM marketing_recipient m
+     WHERE t.organisation_id = ${organisationId} AND m.organisation_id = ${organisationId}
+       AND m.id = t.recipient_id AND m.guest_id IN (SELECT id FROM family) AND t.contact_key IS NOT NULL`.execute(trx);
+  await eraseImportTraces(trx, organisationId, ids, now);
   await trx
     .updateTable('guest_location_data')
-    .set((eb) => ({ notes: null, tags: [], version: eb('version', '+', 1) }))
+    .set((eb) => ({
+      notes: null,
+      tags: [],
+      // DR-194: the imported history of the source system goes too.
+      imported_bookings: null,
+      imported_no_show: null,
+      imported_source: null,
+      version: eb('version', '+', 1),
+    }))
     .where('organisation_id', '=', organisationId)
     .where('guest_id', 'in', ids)
     .execute();
@@ -261,4 +308,147 @@ export async function anonymiseGuest(
   if (done.length === 0) return false;
   await eraseGuestTraces(trx, organisationId, [guestId], now);
   return true;
+}
+
+/**
+ * DR-194 (k): the import part of eraseGuestTraces, the one routine of erasure. Shared by anonymisation and by the
+ * dry run's persist when it finds a matched guest anonymised meanwhile (Codex delta on ba10e467): the batch-wide
+ * marker, the redaction of the rows, the preview's value lists, the column samples and the value mappings.
+ */
+export async function eraseImportTraces(
+  trx: Transaction<DB>,
+  organisationId: string,
+  ids: string[],
+  now: Date,
+): Promise<void> {
+  if (ids.length === 0) return;
+  // DR-194, final Codex review of 190009de, point 2: the import rows of the guest and its merge family keep no
+  // personal data either (allergies, diet, name, contact): the rows the commit wrote for them, the rows whose plan
+  // points at them (a match or a merge), the groups that have them as a candidate (the row's email or phone is
+  // theirs), the other rows of those groups in that run (a skipped or failed one has no guest), and the same
+  // source rows in every other dry run of that job. The normalised values go; the plan (ids, actions, issue
+  // codes: no values), the results and the job's figures stay. A row not yet carried out is refused by the commit
+  // (`guest_anonymised`). Both callers run at the organisation's level, so every location's rows are reached.
+  // DR-194 (k), the central rule (Codex delta on 7fce66e0): the jobs concerned and every file of their batch are
+  // locked FOR UPDATE in id order before anything is redacted (as lockDependencies and lockBatch lock), so a
+  // worker that persists after this sees the marker and writes nothing.
+  const touched = await sql<{ id: string }>`
+    WITH RECURSIVE family(id) AS (
+      SELECT g.id FROM guest g WHERE g.organisation_id = ${organisationId} AND g.id = ANY (${ids}::uuid[])
+      UNION
+      SELECT g.id FROM guest g JOIN family f ON g.merged_into_id = f.id WHERE g.organisation_id = ${organisationId}
+    ), jobs AS (
+      SELECT j.id FROM import_job j WHERE j.organisation_id = ${organisationId}
+    ), direct AS (
+      SELECT r.import_job_id, r.run, r.row_number, r.group_key FROM import_record r
+       WHERE r.import_job_id IN (SELECT id FROM jobs)
+         AND (r.guest_id IN (SELECT id FROM family)
+              OR r.plan_json -> 'guest' ->> 'guestId' IN (SELECT id::text FROM family)
+              OR r.plan_json -> 'guest' ->> 'mergeGuestId' IN (SELECT id::text FROM family))
+      UNION
+      -- A group with the guest among its candidates (an email or phone of the row is the guest's).
+      SELECT c.import_job_id, c.run, NULL, c.group_key FROM entity_resolution_candidate c
+       WHERE c.organisation_id = ${organisationId} AND c.candidate_guest_id IN (SELECT id FROM family)
+    ), linked AS (
+      SELECT import_job_id, row_number FROM direct WHERE row_number IS NOT NULL
+      UNION
+      SELECT r.import_job_id, r.row_number FROM import_record r
+        JOIN direct d ON d.import_job_id = r.import_job_id AND d.run = r.run AND d.group_key = r.group_key
+       WHERE r.organisation_id = ${organisationId}
+    )
+    SELECT j.id FROM import_job j
+     WHERE j.organisation_id = ${organisationId}
+       AND (j.id IN (SELECT import_job_id FROM linked)
+            OR j.batch_id IN (SELECT b.batch_id FROM import_job b
+                               WHERE b.id IN (SELECT import_job_id FROM linked) AND b.batch_id IS NOT NULL))
+     ORDER BY j.id
+       FOR UPDATE OF j`.execute(trx);
+  const redacted = await sql<{ import_job_id: string }>`
+    WITH RECURSIVE family(id) AS (
+      SELECT g.id FROM guest g WHERE g.organisation_id = ${organisationId} AND g.id = ANY (${ids}::uuid[])
+      UNION
+      SELECT g.id FROM guest g JOIN family f ON g.merged_into_id = f.id WHERE g.organisation_id = ${organisationId}
+    ), jobs AS (
+      SELECT j.id FROM import_job j WHERE j.organisation_id = ${organisationId}
+    ), direct AS (
+      SELECT r.import_job_id, r.run, r.row_number, r.group_key FROM import_record r
+       WHERE r.import_job_id IN (SELECT id FROM jobs)
+         AND (r.guest_id IN (SELECT id FROM family)
+              OR r.plan_json -> 'guest' ->> 'guestId' IN (SELECT id::text FROM family)
+              OR r.plan_json -> 'guest' ->> 'mergeGuestId' IN (SELECT id::text FROM family))
+      UNION
+      -- A group with the guest among its candidates (an email or phone of the row is the guest's).
+      SELECT c.import_job_id, c.run, NULL, c.group_key FROM entity_resolution_candidate c
+       WHERE c.organisation_id = ${organisationId} AND c.candidate_guest_id IN (SELECT id FROM family)
+    ), linked AS (
+      SELECT import_job_id, row_number FROM direct WHERE row_number IS NOT NULL
+      UNION
+      SELECT r.import_job_id, r.row_number FROM import_record r
+        JOIN direct d ON d.import_job_id = r.import_job_id AND d.run = r.run AND d.group_key = r.group_key
+       WHERE r.organisation_id = ${organisationId}
+    )
+    UPDATE import_record x
+       SET normalised_json = '{}'::jsonb, updated_at = ${now}, version = x.version + 1
+      FROM linked l
+     WHERE x.organisation_id = ${organisationId} AND x.import_job_id = l.import_job_id
+       AND x.row_number = l.row_number AND x.normalised_json <> '{}'::jsonb
+    RETURNING x.import_job_id`.execute(trx);
+  // The analysis of those jobs keeps a few sample values per column (the mapping screen's examples): they may be
+  // this guest's, so they go too (import_source.schema_json). The column names, types and ratios stay.
+  void redacted;
+  const jobs = touched.rows.map((r) => r.id);
+  if (jobs.length > 0) {
+    // Codex delta on cf2ee44a, points 1 and 2: the job is marked erased (no analysis, dry run, decision, commit or
+    // resume reads its source again), and its preview keeps only numbers and codes: the source's unmapped and
+    // status values and the names of new tags go.
+    await sql`
+      UPDATE import_job j
+         SET erased_at = COALESCE(j.erased_at, ${now}),
+             counts_json = CASE WHEN jsonb_typeof(j.counts_json) = 'object'
+               THEN j.counts_json || '{"unmappedValues": [], "statusConversions": [], "newGuestTags": []}'::jsonb
+               ELSE j.counts_json END
+       WHERE j.organisation_id = ${organisationId} AND j.id = ANY (${jobs}::uuid[])`.execute(trx);
+    // The value mappings of those jobs keep their columns and targets, not the source values (through the
+    // database function: import_mapping is append-only for the application).
+    await sql`SELECT app_redact_import_value_mappings(${jobs}::uuid[])`.execute(trx);
+    await sql`
+      UPDATE import_source j
+         SET schema_json = jsonb_set(j.schema_json, '{columns}', (
+               SELECT jsonb_agg(c || '{"samples": []}'::jsonb ORDER BY i)
+                 FROM jsonb_array_elements(j.schema_json -> 'columns') WITH ORDINALITY AS t(c, i)))
+       WHERE j.organisation_id = ${organisationId} AND j.import_job_id = ANY (${jobs}::uuid[])
+         AND jsonb_typeof(j.schema_json -> 'columns') = 'array' AND jsonb_array_length(j.schema_json -> 'columns') > 0`.execute(
+      trx,
+    );
+  }
+}
+
+/**
+ * DR-194 (k), Codex delta on ba10e467, point 3: of the given guests, those whose merge family (the guest and the
+ * profiles merged into it, as eraseGuestTraces reads the family) holds an anonymised profile. The family is read
+ * FOR SHARE in id order: anonymisation updates the guest row, so the two serialise.
+ */
+export async function anonymisedFamilies(
+  trx: Transaction<DB>,
+  organisationId: string,
+  ids: readonly string[],
+): Promise<Set<string>> {
+  if (ids.length === 0) return new Set();
+  const { rows } = await sql<{ root: string; id: string }>`
+    WITH RECURSIVE family(root, id) AS (
+      SELECT g.id, g.id FROM guest g WHERE g.organisation_id = ${organisationId} AND g.id = ANY (${[...ids]}::uuid[])
+      UNION
+      SELECT f.root, g.id FROM guest g JOIN family f ON g.merged_into_id = f.id WHERE g.organisation_id = ${organisationId}
+    )
+    SELECT root, id FROM family`.execute(trx);
+  const members = [...new Set(rows.map((r) => r.id))].sort();
+  const locked = await trx
+    .selectFrom('guest')
+    .select(['id', 'anonymised_at'])
+    .where('id', 'in', members)
+    .orderBy('id')
+    .forShare()
+    .execute();
+  const anonymised = new Set(locked.filter((g) => g.anonymised_at !== null).map((g) => g.id));
+  return new Set(rows.filter((r) => anonymised.has(r.id)).map((r) => r.root));
 }

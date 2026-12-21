@@ -35,6 +35,8 @@ export const FIELD: Record<string, string> = {
   channel: 'channel',
   deposit: 'deposit',
   locked: 'locked',
+  // ZC item 2: the option's deadline, set, lifted or brought back to a new arrival.
+  optionUntil: 'option',
 };
 
 /** Fields whose value is not shown, only that it changed. */
@@ -47,7 +49,7 @@ export const META_KEYS = ['basis', 'planId', 'assignmentId', 'state', 'leftAt'];
 export const UPDATE_FIELDS: Record<Exclude<ActivityKind, 'new' | 'other'>, string[]> = {
   table: ['seatId', 'zoneId'],
   time: ['startAt', 'businessDate', 'durationMinutes', 'partySize'],
-  status: ['bookingStatus', 'visitStatus'],
+  status: ['bookingStatus', 'visitStatus', 'optionUntil'],
 };
 
 /** Actions that are one kind whatever they change. `reservation.update` is decided by its fields. */
@@ -67,6 +69,9 @@ export const ACTION_KIND: Record<string, ActivityKind> = {
   'reservation.import_voided': 'status',
   // FEAT-024 P5: "Delete" hid a cancelled reservation from the day lists.
   'reservation.hidden': 'status',
+  // ZC item 2: a reservation put under option, or its option lifted.
+  'reservation.option_set': 'status',
+  'reservation.option_cleared': 'status',
   'reservation.confirmation_resent': 'other',
   'reservation.agreement_added': 'other',
   'reservation.agreement_used': 'other',
@@ -143,6 +148,12 @@ export function changesOf(
     switch (key) {
       case 'startAt':
         return typeof raw === 'string' ? toLocal(new Date(raw), timeZone).time : null;
+      case 'optionUntil': {
+        // ZC item 2: the local day and time ("2026-09-22 14:00"); the log words the day.
+        if (typeof raw !== 'string') return null;
+        const local = toLocal(new Date(raw), timeZone);
+        return `${local.date} ${local.time}`;
+      }
       case 'seatId':
         return name(lookups.seats);
       case 'zoneId':
@@ -190,6 +201,9 @@ export function changesOf(
     case 'reservation.lock':
     case 'reservation.unlock':
       return [change('locked')];
+    case 'reservation.option_set':
+    case 'reservation.option_cleared':
+      return [change('optionUntil')];
     case 'capacity.override':
       // The rules booked past; the reason is free text and stays out of the log.
       return [{ field: 'override', from: null, to: Array.isArray(after?.codes) ? after.codes.map(String) : null }];

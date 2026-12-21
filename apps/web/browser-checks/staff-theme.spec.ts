@@ -72,6 +72,8 @@ async function scenario(
     phone: null,
     email: null,
     defaultLanguage: 'nl',
+    hidePhoneInGuestMessages: false,
+    openingHours: [],
     vatNumber: null,
     cocNumber: null,
     externallyOwned: false,
@@ -198,15 +200,15 @@ for (const width of [1600, 1024, 768, 390, 320]) {
     await page.goto(LIST);
     await expect(page.getByRole('table', { name: 'Reserveringen' })).toBeVisible();
     await page.evaluate(() => document.fonts.ready);
-    // FEAT-024 P1 (DR-161): the prototype's chrome #1F1F1E, olive action #787652, disabled #ECECE6.
-    await expect(page.locator('.cms-topbar')).toHaveCSS('background-color', 'rgb(31, 31, 30)');
-    const brand = page.getByRole('img', { name: 'Guestit Book', exact: true });
+    // guestit. one (OS-002): graphite chrome #0E1118, action blue #295FE3 (also the focus ring); disabled #ECECE6 stays.
+    await expect(page.locator('.cms-topbar')).toHaveCSS('background-color', 'rgb(14, 17, 24)');
+    const brand = page.getByRole('img', { name: 'guestit. one Book', exact: true });
     await expect(brand).toBeInViewport();
     await noOverflow(page);
     await page.screenshot({ path: info.outputPath(`day-${width}.png`), fullPage: true });
     const guest = page.getByRole('button', { name: 'Familie Jansen', exact: true });
     await guest.focus();
-    await expect(guest).toHaveCSS('outline-color', 'rgb(37, 99, 235)');
+    await expect(guest).toHaveCSS('outline-color', 'rgb(41, 95, 227)');
     await page.keyboard.press('Enter');
     await expect(page.locator('.edcard h2')).toHaveText('Familie Jansen');
     const save = page.getByRole('button', { name: 'Wijzigingen opslaan', exact: true });
@@ -216,9 +218,9 @@ for (const width of [1600, 1024, 768, 390, 320]) {
     await page.screenshot({ path: info.outputPath(`detail-${width}.png`), fullPage: true });
     await page.getByLabel('Gelegenheid', { exact: true }).fill('Jubileum');
     await expect(page.getByLabel('Gelegenheid', { exact: true })).toHaveCSS('outline-style', 'solid');
-    await expect(page.getByLabel('Gelegenheid', { exact: true })).toHaveCSS('outline-color', 'rgb(37, 99, 235)');
+    await expect(page.getByLabel('Gelegenheid', { exact: true })).toHaveCSS('outline-color', 'rgb(41, 95, 227)');
     await expect(save).toBeEnabled();
-    await expect(save).toHaveCSS('background-color', 'rgb(120, 118, 82)');
+    await expect(save).toHaveCSS('background-color', 'rgb(41, 95, 227)');
     api.holdWrite();
     await save.click();
     await expect(save).toHaveAttribute('aria-busy', 'true');
@@ -238,7 +240,7 @@ test('other views, new reservation and rejected save retain their controls', asy
   await expect(page.locator('.mx-legend .lg.bev')).toHaveCSS('background-color', 'rgb(237, 247, 240)');
   await expect(page.locator('.mx-legend .lg.arr')).toHaveCSS('background-color', 'rgb(237, 244, 251)');
   await page.locator('.mx-blk').first().focus();
-  await expect(page.locator('.mx-blk').first()).toHaveCSS('outline-color', 'rgb(37, 99, 235)');
+  await expect(page.locator('.mx-blk').first()).toHaveCSS('outline-color', 'rgb(41, 95, 227)');
   await page.keyboard.press('Enter');
   // The reservation opens as a slide-over and takes the focus (DR-116); the block keeps the selection marker.
   await expect(page.getByRole('dialog')).toBeVisible();
@@ -603,17 +605,25 @@ for (const width of [320, 390, 430, 640]) {
     expect(Math.abs((await top('.c-time')) - (await top('.c-guest')))).toBeLessThan(8);
     const head = page.locator('.dayhead-bar');
     expect((await head.boundingBox())!.height).toBeLessThan(220);
-    for (const name of ['Vorige dag', 'Volgende dag', 'Filters', 'Lijst'])
+    // OS-002 § 8.2: search, full screen and the filters sit behind Meer opties.
+    for (const name of ['Vorige dag', 'Volgende dag', 'Lijst'])
       await expect(head.getByRole('button', { name, exact: true })).toBeInViewport();
-    await expect(head.getByRole('searchbox')).toBeInViewport();
+    const more = head.getByRole('button', { name: /^Meer opties/ });
+    await expect(more).toBeInViewport();
     const title = await page.locator('#day-title').evaluate((el) => el.scrollWidth - el.clientWidth);
     expect(title).toBeLessThanOrEqual(0);
     const date = await head.locator('.datebox').evaluate((el) => el.scrollWidth - el.clientWidth);
     expect(date).toBeLessThanOrEqual(0);
     await nothingSticksOut(page);
     await noOverflow(page);
-    await head.getByRole('button', { name: 'Filters', exact: true }).click();
+    await more.click();
     await expect(page.locator('#res-filters')).toBeVisible();
+    await nothingSticksOut(page);
+    await page
+      .locator('#res-filters')
+      .getByRole('button', { name: /gast of tafel/i })
+      .click();
+    await expect(page.getByRole('searchbox')).toBeInViewport();
     await nothingSticksOut(page);
     if (width <= 560) {
       const line = await page.locator('.cms-module[aria-current]').evaluate((el) => {
@@ -659,8 +669,16 @@ test.describe('touch scrolling', () => {
     const common = { locationId: LOC, onlineBookable: true, priority: 1, archived: false, version: 1 };
     const stamps = { createdAt: at, updatedAt: at, archivedAt: null };
     const zones = [
-      { ...common, ...stamps, id: ZONE_SERRE, name: 'Serre', overbookPct: 0, sortOrder: 1 },
-      { ...common, ...stamps, id: ORG, name: 'Terras', overbookPct: 0, sortOrder: 2 },
+      {
+        ...common,
+        ...stamps,
+        id: ZONE_SERRE,
+        name: 'Serre',
+        overbookPct: 0,
+        bookingMode: 'instant' as const,
+        sortOrder: 1,
+      },
+      { ...common, ...stamps, id: ORG, name: 'Terras', overbookPct: 0, bookingMode: 'instant' as const, sortOrder: 2 },
     ];
     const tables = Array.from({ length: 12 }, (_, i) => ({
       ...common,

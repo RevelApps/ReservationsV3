@@ -6,7 +6,14 @@ import { importAiFromEnv, simulatedImportAi } from './ai.ts';
 import { ImportFileError } from './errors.ts';
 import { evaluateMapping, validateProposal } from './mapping.ts';
 import { assertMasked, buildAiRequest, maskPhoneValue, shapeToken, UnmaskedDataError } from './masking.ts';
-import { normaliseDate, normaliseDateTime, normaliseValue } from './normalise.ts';
+import {
+  HELD_VALUE,
+  normaliseDate,
+  normaliseDateTime,
+  normaliseField,
+  normaliseValue,
+  valueMapsOf,
+} from './normalise.ts';
 import { discoverSchema, inferValueType } from './schema.ts';
 import { detectDelimiter, detectFormat, excelSerial, parseCsv, readSource } from './source.ts';
 import { parseXml } from './xml.ts';
@@ -397,7 +404,7 @@ describe('masking: every outgoing AI request (acceptance 5; threat T18)', () => 
     const request: AiMappingRequest = {
       instructions: AI_INSTRUCTIONS,
       targetFields: ['guest.name'],
-      valueTargets: { 'reservation.status': [], 'guest.language': [] },
+      valueTargets: { 'reservation.status': [], 'guest.language': [], 'guest.salutation': [], 'guest.status': [] },
       columns: [{ name: 'x', inferredType: 'text', samples: ['anna@example.test'] }],
     };
     expect(() => assertMasked(request)).toThrow(UnmaskedDataError);
@@ -485,15 +492,194 @@ describe('AI answers from fixtures: deterministic validation (acceptance 1, 2, 3
       sent,
       document.header,
     );
-    expect(ok.ok).toBe(true);
-    const bad = validateProposal(
-      answer([status], {
-        valueMappings: [{ sourceColumn: 'Status', sourceValue: 'x', targetValue: 'deleted', confidence: 0.9 }],
+    expect(ok).toMatchObject({
+      ok: true,
+      valueMappings: [{ sourceColumn: 'Status', sourceValue: 'Bevestigd', targetValue: 'confirmed' }],
+      droppedValueMappings: 0,
+    });
+  });
+
+  it('an invalid value mapping is dropped, not the answer: the value waits for the person, the rest stays', () => {
+    // Register DR-178 (i), Alex RS 2026-12-20: before, one bad value mapping rejected the whole answer.
+    const status = { sourceColumn: 'Status', targetField: 'reservation.status', confidence: 0.95 };
+    const result = validateProposal(
+      answer([...good, status], {
+        valueMappings: [
+          { sourceColumn: 'Status', sourceValue: 'Bevestigd', targetValue: 'confirmed', confidence: 0.95 },
+          { sourceColumn: 'Status', sourceValue: 'Geannuleerd', targetValue: 'deleted', confidence: 0.95 },
+        ],
       }),
       sent,
       document.header,
     );
-    expect(bad).toEqual({ ok: false, rejection: 'invalid_value_mapping' });
+    // Codex review of 47f3fb14: the dropped value is held for the person (HELD_VALUE), not left to the normaliser.
+    expect(result).toMatchObject({
+      ok: true,
+      valueMappings: [
+        { sourceColumn: 'Status', sourceValue: 'Bevestigd', targetValue: 'confirmed' },
+        { sourceColumn: 'Status', sourceValue: 'Geannuleerd', targetValue: HELD_VALUE },
+      ],
+      droppedValueMappings: 1,
+    });
+    if (!result.ok) return;
+    expect(result.choices.filter((c) => c.targetField).map((c) => c.targetField)).toEqual([
+      'reservation.date',
+      'reservation.time',
+      'reservation.partySize',
+      'reservation.status',
+    ]);
+    const mapping = evaluateMapping(document, schema, result.choices, result.valueMappings, 'ai', {
+      country: 'NL',
+      version: 1,
+    });
+    expect(mapping.valueMappings).toEqual([
+      { sourceColumn: 'Status', sourceValue: 'Bevestigd', targetValue: 'confirmed' },
+      { sourceColumn: 'Status', sourceValue: 'Geannuleerd', targetValue: HELD_VALUE },
+    ]);
+    expect(mapping.entries.find((e) => e.sourceColumn === 'Status')!.issues).toContain('unmapped_value');
+    expect(mapping.entries.find((e) => e.sourceColumn === 'Datum')).toMatchObject({ level: 'high', issues: [] });
+  });
+
+  it("a held value waits also when it looks canonical; a person's mapping of it is read (Codex review of 47f3fb14)", () => {
+    const values = valueMapsOf([{ sourceColumn: 'Status', sourceValue: 'Confirmed', targetValue: HELD_VALUE }]);
+    expect(normaliseField('reservation.status', 'Confirmed', { country: 'NL', values: values.get('Status') })).toEqual({
+      unmapped: true,
+    });
+    expect(normaliseField('reservation.status', 'Confirmed', { country: 'NL' })).toEqual({
+      ok: true,
+      value: 'confirmed',
+    });
+    const decided = valueMapsOf([{ sourceColumn: 'Status', sourceValue: 'Confirmed', targetValue: 'confirmed' }]);
+    expect(normaliseField('reservation.status', 'Confirmed', { country: 'NL', values: decided.get('Status') })).toEqual(
+      { ok: true, value: 'confirmed' },
+    );
+  });
+
+  // Codex review of 609fae2b, points 1, 2 and 4: an AI answer never decides a value a person has to.
+  describe('AI value mappings a person decides (Codex review of 609fae2b)', () => {
+    const status = { sourceColumn: 'Status', targetField: 'reservation.status', confidence: 0.95 };
+    const proposalOf = (valueMappings: { sourceValue: string; targetValue: string }[]) =>
+      validateProposal(
+        answer([...good, status], {
+          valueMappings: valueMappings.map((m) => ({ sourceColumn: 'Status', confidence: 0.95, ...m })),
+        }),
+        sent,
+        document.header,
+      );
+    const read = (result: ReturnType<typeof validateProposal>, raw: string) =>
+      result.ok
+        ? normaliseField('reservation.status', raw, {
+            country: 'NL',
+            values: valueMapsOf(result.valueMappings).get('Status'),
+          })
+        : null;
+
+    it('an AI answer never flips a canonical status: Cancelled -> confirmed is held, never read as confirmed', () => {
+      const result = proposalOf([{ sourceValue: 'Cancelled', targetValue: 'confirmed' }]);
+      expect(result).toMatchObject({
+        ok: true,
+        valueMappings: [{ sourceColumn: 'Status', sourceValue: 'Cancelled', targetValue: HELD_VALUE }],
+      });
+      expect(read(result, 'Cancelled')).toEqual({ unmapped: true });
+    });
+
+    it.each([
+      ['an invalid and a valid target', 'paid_in_full', 'cancelled'],
+      ['two different valid targets', 'cancelled', 'no_show'],
+    ])('conflicting proposals for one source value (%s) are held, in either order', (_case, first, second) => {
+      for (const order of [
+        [first, second],
+        [second, first],
+      ]) {
+        const result = proposalOf([
+          { sourceValue: 'Bevestigd', targetValue: order[0]! },
+          { sourceValue: ' bevestigd', targetValue: order[1]! },
+        ]);
+        expect(result.ok && result.valueMappings).toEqual([
+          { sourceColumn: 'Status', sourceValue: 'Bevestigd', targetValue: HELD_VALUE },
+        ]);
+        expect(read(result, 'Bevestigd')).toEqual({ unmapped: true });
+      }
+    });
+
+    it.each([
+      [0.95, 0.1],
+      [0.1, 0.95],
+    ])('the same target at %s and %s stands: one sure proposal is enough (Codex review of 8fe13c48)', (a, b) => {
+      const result = validateProposal(
+        answer([...good, status], {
+          valueMappings: [
+            { sourceColumn: 'Status', sourceValue: 'Bevestigd', targetValue: 'confirmed', confidence: a },
+            { sourceColumn: 'Status', sourceValue: 'bevestigd ', targetValue: 'confirmed', confidence: b },
+          ],
+        }),
+        sent,
+        document.header,
+      );
+      expect(result.ok && result.valueMappings).toEqual([
+        { sourceColumn: 'Status', sourceValue: 'Bevestigd', targetValue: 'confirmed' },
+      ]);
+    });
+
+    it('the same target proposed twice is no conflict', () => {
+      const result = proposalOf([
+        { sourceValue: 'Bevestigd', targetValue: 'confirmed' },
+        { sourceValue: 'BEVESTIGD', targetValue: 'confirmed' },
+      ]);
+      expect(read(result, 'Bevestigd')).toEqual({ ok: true, value: 'confirmed' });
+    });
+
+    it("a person's own mapping of a canonical value is read (an explicit override)", () => {
+      const values = valueMapsOf([{ sourceColumn: 'Status', sourceValue: 'Cancelled', targetValue: 'no_show' }]);
+      expect(
+        normaliseField('reservation.status', 'Cancelled', { country: 'NL', values: values.get('Status') }),
+      ).toEqual({ ok: true, value: 'no_show' });
+    });
+  });
+
+  it('a value mapping on a column that is not a value-mapped field, or not in the file, is dropped too', () => {
+    const result = validateProposal(
+      answer(good, {
+        valueMappings: [
+          // Datum is mapped, but to a field without value mappings.
+          { sourceColumn: 'Datum', sourceValue: '14-03-2026', targetValue: 'confirmed', confidence: 0.95 },
+          // Status is in the file but not mapped in this answer.
+          { sourceColumn: 'Status', sourceValue: 'Bevestigd', targetValue: 'confirmed', confidence: 0.95 },
+          // A column that is not in the file at all.
+          { sourceColumn: 'Invented', sourceValue: 'x', targetValue: 'confirmed', confidence: 0.95 },
+        ],
+      }),
+      sent,
+      document.header,
+    );
+    expect(result).toMatchObject({ ok: true, valueMappings: [], droppedValueMappings: 3 });
+  });
+
+  it('a dropped value mapping does not soften the hard rejections of the column mappings', () => {
+    const badValue = {
+      valueMappings: [{ sourceColumn: 'Status', sourceValue: 'x', targetValue: 'deleted', confidence: 0.9 }],
+    };
+    const status = { sourceColumn: 'Status', targetField: 'reservation.status', confidence: 0.9 };
+    const cases = [
+      answer([...good, status, { sourceColumn: 'Invented', targetField: 'guest.name', confidence: 0.9 }], badValue),
+      answer([...good, status, { sourceColumn: 'Naam', targetField: 'guest.isAdmin', confidence: 0.9 }], badValue),
+      answer([...good, status, { sourceColumn: 'Naam', targetField: 'reservation.date', confidence: 0.9 }], badValue),
+      answer([...good, status], { ...badValue, unmapped: ['Invented'] }),
+      answer([...good, status], { valueMappings: [{ sourceColumn: 'Status', sourceValue: 'x', targetValue: 7 }] }),
+    ];
+    const results = cases.map((raw) => validateProposal(raw, sent, document.header));
+    expect(results).toEqual([
+      { ok: false, rejection: 'unknown_column' },
+      { ok: false, rejection: 'unknown_field' },
+      { ok: false, rejection: 'duplicate_target' },
+      { ok: false, rejection: 'unknown_column' },
+      { ok: false, rejection: 'invalid_answer' },
+    ]);
+    // ...while the same answer without the column error is a proposal.
+    expect(validateProposal(answer([...good, status], badValue), sent, document.header)).toMatchObject({
+      ok: true,
+      droppedValueMappings: 1,
+    });
   });
 
   it('nonsense on the sample: phone numbers in the party size drop to LOW (acceptance 3)', () => {

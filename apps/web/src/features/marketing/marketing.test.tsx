@@ -9,6 +9,7 @@ import type {
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { error, fakeApi, type Handler, LOC_A, location, me, ok, ORG, renderApp } from '../../test/harness';
+import { openMenuGroup } from '../../test/menu';
 import { renderPublic } from '../../test/public-kit';
 import { ALL_PERMISSIONS } from '../../test/reservation-fixtures';
 
@@ -186,14 +187,16 @@ describe('the Marketing menu (FEAT-026 P1)', () => {
     expect(warning).toHaveAttribute('data-warning', 'no_reply');
     expect(warning).toHaveTextContent('Noord Utrecht via Guestit <book@guestit.nl>');
     expect(warning).toHaveTextContent(/no-reply-adres/);
-    expect(screen.getAllByRole('link', { name: 'Marketing' }).length).toBeGreaterThan(0);
+    // OS-002: in the menu group Gasten.
+    expect(within((await openMenuGroup('Gasten'))!).getByRole('link', { name: 'Campagnes' })).toBeInTheDocument();
   });
 
   it('is not there without marketing.read', async () => {
     setup({}, ALL_PERMISSIONS);
     renderApp(`/l/${LOC_A}/marketing`);
     expect(await screen.findByRole('heading', { level: 1 })).not.toHaveTextContent('Marketing');
-    expect(screen.queryByRole('link', { name: 'Marketing' })).toBeNull();
+    const group = await openMenuGroup('Gasten');
+    expect(group && within(group).queryByRole('link', { name: 'Marketing' })).toBeNull();
   });
 
   it('says where replies go once a reply-to is set', async () => {
@@ -779,6 +782,19 @@ describe('the public unsubscribe page /unsubscribe/<token> (DR-166; DR-175 i, ch
     expect(screen.getByText('Dit gaat over a***@e***.nl.')).toBeInTheDocument();
     expect(api.count(`GET /public/unsubscribe/${TOKEN}`)).toBe(1);
     expect(api.count(`POST /public/unsubscribe/${TOKEN}`)).toBe(0);
+  });
+
+  // Codex review of 14851207 (the lead, 2026-12-21): after an address change the page names no address.
+  it('without a masked address the page says "your e-mail address" (or "your phone number")', async () => {
+    fakeApi({ [`GET /public/unsubscribe/${TOKEN}`]: () => ok({ ...page('subscribed'), addressMasked: null }) });
+    const { unmount } = renderPublic(`/unsubscribe/${TOKEN}`);
+    expect(await screen.findByText('Dit gaat over je e-mailadres.')).toBeInTheDocument();
+    unmount();
+    fakeApi({
+      [`GET /public/unsubscribe/${TOKEN}`]: () => ok({ ...page('subscribed'), channel: 'sms', addressMasked: null }),
+    });
+    renderPublic(`/unsubscribe/${TOKEN}`);
+    expect(await screen.findByText('Dit gaat over je telefoonnummer.')).toBeInTheDocument();
   });
 
   it('the confirm button unsubscribes once and says booking e-mails keep coming', async () => {

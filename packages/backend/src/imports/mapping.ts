@@ -3,6 +3,7 @@ import {
   AiSourceRecognition,
   type ImportAiRejection,
   IMPORT_LIMITS,
+  MULTI_COLUMN_FIELDS,
   IMPORT_THRESHOLDS,
   type ImportMapping,
   type MappingEntry,
@@ -14,21 +15,23 @@ import {
   TARGET_FIELD_KEYS,
   type TargetField,
   targetSpec,
-  type VALUE_MAPPED_FIELDS,
   type ValueMapping,
-  GUEST_LANGUAGES,
-  RESERVATION_STATUSES,
+  VALUE_TARGETS,
 } from '@guestit/contracts';
-import { normaliseField, valueMapsOf } from './normalise.ts';
+import { cellReader } from './dictionary.ts';
+import { HELD_VALUE, KNOWN_VALUES, normaliseField, valueKey as aliasKey, valueMapsOf } from './normalise.ts';
 import type { SourceDocument } from './source.ts';
 
 /**
  * Deterministic validation (block B23; AI-MIGRATION-ARCHITECTURE § 4–5;
  * threats T17, T19). The AI answer is data: parsed against a strict schema,
  * every field against the allowlist, every column against the file. One
- * violation rejects the whole answer — nothing of it is used and the
- * mapping is manual. What passes is still only a proposal: each entry is
- * checked on the sample, and its level comes from those checks.
+ * violation in the column mappings rejects the whole answer — nothing of it
+ * is used and the mapping is manual. An invalid value mapping is the
+ * exception (register DR-178 i): it alone is dropped and counted, and its
+ * source value stays unmapped for the person. What passes is still only a
+ * proposal: each entry is checked on the sample, and its level comes from
+ * those checks.
  */
 
 export interface ColumnChoice {
@@ -39,14 +42,17 @@ export interface ColumnChoice {
 }
 
 export type ProposalResult =
-  | { ok: true; choices: ColumnChoice[]; valueMappings: ValueMapping[]; source: AiSourceRecognition | null }
+  | {
+      ok: true;
+      choices: ColumnChoice[];
+      valueMappings: ValueMapping[];
+      /** Value mappings dropped as invalid (DR-178 i); low-confidence ones are not counted. */
+      droppedValueMappings: number;
+      source: AiSourceRecognition | null;
+    }
   | { ok: false; rejection: ImportAiRejection };
 
 const ALLOWED = new Set<string>(TARGET_FIELD_KEYS);
-const VALUE_TARGETS: Record<(typeof VALUE_MAPPED_FIELDS)[number], readonly string[]> = {
-  'reservation.status': RESERVATION_STATUSES,
-  'guest.language': GUEST_LANGUAGES,
-};
 
 /**
  * Validates an AI answer against the columns as they were sent (`sentNames`)
@@ -67,7 +73,9 @@ export function validateProposal(
     const column = byName.get(mapping.sourceColumn);
     if (column === undefined) return { ok: false, rejection: 'unknown_column' };
     if (!ALLOWED.has(mapping.targetField)) return { ok: false, rejection: 'unknown_field' };
-    if (targets.has(mapping.targetField)) return { ok: false, rejection: 'duplicate_target' };
+    // DR-189 (part 2): a note-line field takes several columns.
+    if (targets.has(mapping.targetField) && !MULTI_COLUMN_FIELDS.includes(mapping.targetField as TargetField))
+      return { ok: false, rejection: 'duplicate_target' };
     if (choices.has(column)) return { ok: false, rejection: 'invalid_answer' };
     targets.add(mapping.targetField);
     choices.set(column, {
@@ -80,15 +88,58 @@ export function validateProposal(
   for (const name of proposal.unmapped) {
     if (!byName.has(name)) return { ok: false, rejection: 'unknown_column' };
   }
-  const valueMappings: ValueMapping[] = [];
+  // DR-178 (i): an invalid value mapping — a column that is not in the file or not mapped to a
+  // value-mapped field, or a value outside that field's allowed values — is dropped on its own and
+  // counted; its source value stays unmapped for the person. The rest of the answer stays.
+  // Codex review of 609fae2b (points 1 and 2): the AI never decides a value a person has to. Per column and
+  // source value (trimmed, case ignored, as the normaliser reads it): proposals that disagree — an invalid
+  // target beside a valid one, or two different valid targets, in any order — and a proposal that maps a
+  // canonical value onto another one (Cancelled -> confirmed) hold the value for the person.
+  let droppedValueMappings = 0;
+  const proposals = new Map<
+    string,
+    { sourceColumn: string; sourceValue: string; targets: Set<string>; held: boolean; sure: boolean }
+  >();
   for (const mapping of proposal.valueMappings) {
     const column = byName.get(mapping.sourceColumn);
     const field = column === undefined ? undefined : choices.get(column)?.targetField;
-    const allowed = field ? VALUE_TARGETS[field as keyof typeof VALUE_TARGETS] : undefined;
-    if (!allowed || !allowed.includes(mapping.targetValue)) return { ok: false, rejection: 'invalid_value_mapping' };
-    if (mapping.confidence < IMPORT_THRESHOLDS.medium) continue;
-    valueMappings.push({ sourceColumn: column!, sourceValue: mapping.sourceValue, targetValue: mapping.targetValue });
+    const allowed: readonly string[] | undefined = field
+      ? VALUE_TARGETS[field as keyof typeof VALUE_TARGETS]
+      : undefined;
+    const valid = allowed !== undefined && allowed.includes(mapping.targetValue);
+    if (!valid) droppedValueMappings += 1;
+    // A value mapping of a column that is not value-mapped (or not in the file) is only dropped.
+    if (!allowed) continue;
+    const valueKey = mapping.sourceValue.trim().toLowerCase();
+    const key = `${column!}\u0000${valueKey}`;
+    const entry = proposals.get(key) ?? {
+      sourceColumn: column!,
+      sourceValue: mapping.sourceValue,
+      targets: new Set<string>(),
+      held: false,
+      sure: false,
+    };
+    entry.targets.add(mapping.targetValue);
+    if (!valid) entry.held = true;
+    else {
+      // Codex review of 4f42c459, point 1 (DR-194): a value the normaliser reads without the AI — a canonical
+      // value or a built-in alias (Mx is none) — is never overridden by the AI.
+      const known = KNOWN_VALUES[field as keyof typeof KNOWN_VALUES] as Readonly<Record<string, string>> | undefined;
+      const deterministic = allowed.includes(valueKey) ? valueKey : known?.[aliasKey(mapping.sourceValue)];
+      if (deterministic !== undefined && mapping.targetValue !== deterministic) entry.held = true;
+    }
+    // Codex review of 8fe13c48: one sure proposal is enough when every proposal of the value agrees.
+    if (mapping.confidence >= IMPORT_THRESHOLDS.medium) entry.sure = true;
+    proposals.set(key, entry);
   }
+  const valueMappings: ValueMapping[] = [];
+  const held: ValueMapping[] = [];
+  for (const entry of proposals.values()) {
+    const value = { sourceColumn: entry.sourceColumn, sourceValue: entry.sourceValue };
+    if (entry.held || entry.targets.size > 1) held.push({ ...value, targetValue: HELD_VALUE });
+    else if (entry.sure) valueMappings.push({ ...value, targetValue: [...entry.targets][0]! });
+  }
+  valueMappings.push(...held);
   // FEAT-027: the source recognition is checked on its own; an invalid one is dropped and the mapping stays.
   const recognition = AiSourceRecognition.safeParse(proposal.source);
   return {
@@ -98,7 +149,40 @@ export function validateProposal(
       (column) => choices.get(column) ?? { sourceColumn: column, targetField: null, confidence: null, rationale: null },
     ),
     valueMappings,
+    droppedValueMappings,
   };
+}
+
+const RESERVATION_CORE = new Set<TargetField>(['reservation.date', 'reservation.time', 'reservation.partySize']);
+const GUEST_FILE_RATIONALE = 'A guest file has no reservations: no column is mapped to a reservation field.';
+
+/**
+ * A guest file stays a guest file. When no column of an AI proposal is a
+ * reservation date, time or party size, the file holds no reservations (a
+ * guest export such as Zenchef's) and the proposal keeps no reservation
+ * field: a note becomes the guest note when that is still free, every other
+ * reservation field becomes "do not import". Otherwise one stray column
+ * (a no-show flag, a note, a reference) turns the file into a reservations
+ * file whose every row lacks a date, a time and a party size. A person can
+ * still map any column by hand.
+ */
+export function keepGuestFile<T extends { choices: ColumnChoice[]; valueMappings: ValueMapping[] }>(proposal: T): T {
+  if (proposal.choices.some((choice) => choice.targetField && RESERVATION_CORE.has(choice.targetField))) {
+    return proposal;
+  }
+  const taken = new Set(proposal.choices.flatMap((choice) => (choice.targetField ? [choice.targetField] : [])));
+  const changed = new Set<string>();
+  const choices = proposal.choices.map((choice): ColumnChoice => {
+    if (!choice.targetField || targetSpec(choice.targetField).entity !== 'reservation') return choice;
+    changed.add(choice.sourceColumn);
+    if (choice.targetField === 'reservation.note' && !taken.has('guest.notes')) {
+      taken.add('guest.notes');
+      return { ...choice, targetField: 'guest.notes', rationale: GUEST_FILE_RATIONALE };
+    }
+    return { ...choice, targetField: null, confidence: null, rationale: GUEST_FILE_RATIONALE };
+  });
+  const valueMappings = proposal.valueMappings.filter((mapping) => !changed.has(mapping.sourceColumn));
+  return { ...proposal, choices, valueMappings };
 }
 
 /** Manual value mappings: only for a value-mapped field of a mapped column, only to an allowed value. */
@@ -125,6 +209,8 @@ export function evaluateMapping(
   options: { country: string; version: number },
 ): ImportMapping {
   const sample = document.rows.slice(0, IMPORT_LIMITS.sampleRows);
+  // DR-194: a Zenchef export's empty marker is an empty cell.
+  const readCell = cellReader(document.header);
   const maps = valueMapsOf(valueMappings);
   const entries: MappingEntry[] = choices.map((choice) => {
     const index = document.header.indexOf(choice.sourceColumn);
@@ -151,7 +237,7 @@ export function evaluateMapping(
     let valid = 0;
     let unmapped = false;
     for (const row of sample) {
-      const value = (row[index] ?? '').trim();
+      const value = readCell(row[index]);
       if (value === '') continue;
       const result = normaliseField(choice.targetField, value, context);
       if ('unmapped' in result) {

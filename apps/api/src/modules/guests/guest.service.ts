@@ -1,12 +1,16 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type {
+  Birthday,
   ConsentHistoryKind,
+  ConsentHistorySource,
   CreateGuestRequest,
+  InvoiceDetails,
   Guest,
   GuestExport,
   GuestPage,
   GuestQuery,
   RecordConsentRequest,
+  Salutation,
   UpdateGuestRequest,
   Locale,
 } from '@guestit/contracts';
@@ -16,7 +20,7 @@ import {
   normaliseInvoiceDetails,
   type GuestInvoiceDetailsRequest,
 } from '@guestit/contracts';
-import { anonymiseGuest } from '@guestit/backend';
+import { anonymiseGuest, consentKindHasContact, GUEST_TAG_LIMIT, profileConsentKeys } from '@guestit/backend';
 import { sql, type Transaction } from 'kysely';
 import { ApiError } from '../../common/api-error';
 import { Clock } from '../../common/clock';
@@ -29,7 +33,9 @@ import { ScopedRepository } from '../tenancy/scoped-repository';
 import type { RequestContext } from '../tenancy/request-context';
 import { GuestMatcher } from './guest-matcher';
 import {
+  alsoUnblocked,
   findGuest,
+  guestFamily,
   type GuestRecord,
   invoiceDetailsOf,
   mergedFamily,
@@ -48,12 +54,56 @@ interface GuestColumns {
   tags: string[];
   notes: string | null;
   blocked: boolean;
+  /**
+   * DR-189: the FEAT-023 name parts. Absent (undefined) when the request left
+   * them out, so an update keeps the stored value; null clears it.
+   */
+  salutation?: string | null;
+  first_name?: string | null;
+  last_name?: string | null;
+  company_name?: string | null;
+  /** DR-189 (part 2): as the name parts; the birthday is month and day together, never a year. */
+  country?: string | null;
+  birth_month?: number | null;
+  birth_day?: number | null;
 }
 
-const EDITABLE: (keyof GuestColumns)[] = ['name', 'email', 'phone', 'language', 'tags', 'notes', 'blocked'];
+const EDITABLE: (keyof GuestColumns)[] = [
+  'name',
+  'email',
+  'phone',
+  'language',
+  'tags',
+  'notes',
+  'blocked',
+  'salutation',
+  'first_name',
+  'last_name',
+  'company_name',
+  'country',
+  'birth_month',
+  'birth_day',
+];
 
-/** The fields an import may fill on an existing profile, and so revert (block B25). */
-const IMPORT_FILLABLE = new Set(['email', 'phone', 'language', 'notes', 'tags']);
+/**
+ * The fields an import may fill on an existing profile, and so revert (block
+ * B25; DR-189 the name parts, country, birthday and invoice details).
+ */
+const IMPORT_FILLABLE = new Set([
+  'email',
+  'phone',
+  'language',
+  'notes',
+  'tags',
+  'salutation',
+  'first_name',
+  'last_name',
+  'company_name',
+  'country',
+  'birth_month',
+  'birth_day',
+  'invoice_details',
+]);
 
 /** A guest as an import row gives it (block B25). */
 export interface ImportedGuestFields {
@@ -64,7 +114,29 @@ export interface ImportedGuestFields {
   tags: string[];
   notes: string | null;
   blocked: boolean;
+  /** DR-189: the FEAT-023 fields; an existing profile only gets them where it has none. */
+  salutation: Salutation | null;
+  firstName: string | null;
+  lastName: string | null;
+  companyName: string | null;
+  /** DR-189: the last activity of a new profile from the file; default the moment of the import. */
+  lastActivityAt?: Date;
+  /** DR-189 (part 2): only where the profile has none, as the name parts. */
+  country?: string | null;
+  birthday?: Birthday | null;
+  /** DR-189 (part 2): from the file's address columns; only on a profile without invoice details. */
+  invoiceDetails?: InvoiceDetails | null;
+  /** DR-194: customer since, from the file; a new profile only. */
+  customerSince?: Date | null;
 }
+
+/** DR-189: the request field and the column of each FEAT-023 name part. */
+const NAME_PARTS = [
+  ['salutation', 'salutation'],
+  ['firstName', 'first_name'],
+  ['lastName', 'last_name'],
+  ['companyName', 'company_name'],
+] as const;
 
 /**
  * Guests of one organisation (block B08; GUEST-001..004, HQ-005). Every method
@@ -288,6 +360,11 @@ export class GuestService extends ScopedRepository {
       } catch (error) {
         mapDatabaseError(error);
       }
+      // DR-194 (j): a consent was given for the old contact; it does not follow the guest to a new one.
+      await this.withdrawOnContactChange(trx, scope.organisationId, id, before, row, {
+        actorType: 'staff',
+        actorId: ctx.userId,
+      });
       await this.audit.tenant(
         trx,
         {
@@ -301,8 +378,40 @@ export class GuestService extends ScopedRepository {
         },
         this.clock.now(),
       );
+      // DR-191 (BG-2): a profile staff keep or set unblocked clears its whole merge family, or a profile merged
+      // into it would keep the guest blocked (guestBlockedSql). One `guest.updated` per profile cleared, naming
+      // the survivor. Blocking sets this profile only, as before.
+      if (!row.blocked) await this.unblockFamily(trx, ctx, id);
       return this.present(trx, row, ctx);
     });
+  }
+
+  private async unblockFamily(trx: Transaction<DB>, ctx: RequestContext, id: string): Promise<void> {
+    const organisationId = ctx.scope.organisationId;
+    const others = alsoUnblocked(await guestFamily(trx, organisationId, id), id);
+    if (others.length === 0) return;
+    await trx
+      .updateTable('guest')
+      .set((eb) => ({ blocked: false, version: eb('version', '+', 1) }))
+      .where('organisation_id', '=', organisationId)
+      .where('id', 'in', others)
+      .execute();
+    const now = this.clock.now();
+    for (const other of others) {
+      await this.audit.tenant(
+        trx,
+        {
+          organisationId,
+          actorType: 'staff',
+          actorId: ctx.userId,
+          action: 'guest.updated',
+          entityType: 'guest',
+          entityId: other,
+          after: { fields: ['blocked'], unblockedWith: id },
+        },
+        now,
+      );
+    }
   }
 
   // ---- import (block B25; ADR 0006; register DR-103) ----
@@ -324,7 +433,14 @@ export class GuestService extends ScopedRepository {
     try {
       row = await trx
         .insertInto('guest')
-        .values({ organisation_id: organisationId, ...columns, name: fields.name, last_activity_at: now })
+        .values({
+          organisation_id: organisationId,
+          ...columns,
+          name: fields.name,
+          last_activity_at: fields.lastActivityAt ?? now,
+          customer_since: fields.customerSince ?? null,
+          invoice_details: fields.invoiceDetails ? JSON.stringify(fields.invoiceDetails) : null,
+        })
         .returning(['id', 'version'])
         .executeTakeFirstOrThrow();
     } catch (error) {
@@ -338,11 +454,251 @@ export class GuestService extends ScopedRepository {
         action: 'guest.created',
         entityType: 'guest',
         entityId: row.id,
-        after: { fields: filled({ ...columns, name: fields.name ?? '' }), origin: 'import', importJobId },
+        after: {
+          fields: [
+            ...filled({ ...columns, name: fields.name ?? '' }),
+            ...(fields.invoiceDetails ? ['invoice_details'] : []),
+          ],
+          origin: 'import',
+          importJobId,
+        },
       },
       now,
     );
     return row;
+  }
+
+  /**
+   * DR-187: a consent of a profile this import created, as an event of
+   * `kind` (marketing; marketing SMS since DR-189) with source `import` (the
+   * job id in its audit record). Only a yes, and only while the profile has no
+   * event of that kind yet: a later row of the same guest never adds a second
+   * one, and an import never overrides a consent or opt-out recorded
+   * otherwise. An event of another kind does not count. The event names the
+   * job (`import_job_id`, review 2026-12-19), so its rollback finds its own
+   * event only. Returns whether it wrote one.
+   */
+  async recordImportedConsent(
+    trx: Transaction<DB>,
+    organisationId: string,
+    guestId: string,
+    kind: ImportedConsentKind,
+    occurredAt: Date,
+    actor: AuditActor,
+    importJobId: string,
+  ): Promise<boolean> {
+    const existing = await trx
+      .selectFrom('consent_event')
+      .select('id')
+      .where('organisation_id', '=', organisationId)
+      .where('guest_id', '=', guestId)
+      .where('kind', '=', kind)
+      .limit(1)
+      .executeTakeFirst();
+    if (existing) return false;
+    // DR-194 (j), Codex review of 9ce42f96, point 2: the yes is for the profile's contact as the import left it;
+    // a profile without the contact of this kind gets no yes (the database refuses one).
+    const profile = await trx
+      .selectFrom('guest')
+      .select(['email', 'phone'])
+      .where('organisation_id', '=', organisationId)
+      .where('id', '=', guestId)
+      .executeTakeFirst();
+    if (!profile || !consentKindHasContact(kind, profile)) return false;
+    const now = this.clock.now();
+    await trx
+      .insertInto('consent_event')
+      .values({
+        organisation_id: organisationId,
+        guest_id: guestId,
+        kind,
+        granted: true,
+        source: 'import',
+        import_job_id: importJobId,
+        recorded_by: actor.actorType === 'staff' ? actor.actorId : null,
+        occurred_at: occurredAt,
+        ...profileConsentKeys(organisationId, guestId),
+      })
+      .execute();
+    await this.audit.tenant(
+      trx,
+      {
+        organisationId,
+        ...actor,
+        action: 'guest.consent_granted',
+        entityType: 'guest',
+        entityId: guestId,
+        after: {
+          kind,
+          granted: true,
+          source: 'import',
+          occurredAt: occurredAt.toISOString(),
+          importJobId,
+        },
+      },
+      now,
+    );
+    return true;
+  }
+
+  /**
+   * DR-187 (review 2026-12-19): the rollback of an import whose profile could
+   * not be archived (changed meanwhile, or another reservation points at it)
+   * withdraws the consent the import recorded, so the file's yes does not stay
+   * in force. Per kind, only while the import's own event is still the latest
+   * one (the order every consent check reads): a later opt-in or opt-out by the
+   * guest or staff stays as it is. The import's own event is the one that names
+   * this job (`import_job_id`, review 2026-12-19): an event that staff recorded
+   * with the source `import` through recordConsent names no job and is never
+   * withdrawn. The withdrawal is a new event, source `import_rollback`, naming
+   * the job, the job id also in its audit record. Returns the kinds it withdrew.
+   */
+  async withdrawImportedConsent(
+    trx: Transaction<DB>,
+    organisationId: string,
+    guestId: string,
+    actor: AuditActor,
+    importJobId: string,
+  ): Promise<ConsentHistoryKind[]> {
+    const withdrawn: ConsentHistoryKind[] = [];
+    const now = this.clock.now();
+    for (const kind of IMPORTED_CONSENT_KINDS) {
+      const latest = await trx
+        .selectFrom('consent_event')
+        .select(['granted', 'source', 'import_job_id', 'email_key', 'phone_key'])
+        .where('organisation_id', '=', organisationId)
+        .where('guest_id', '=', guestId)
+        .where('kind', '=', kind)
+        .orderBy('occurred_at', 'desc')
+        .orderBy('id', 'desc')
+        .limit(1)
+        .executeTakeFirst();
+      if (!latest || latest.source !== 'import' || latest.import_job_id !== importJobId || !latest.granted) continue;
+      await trx
+        .insertInto('consent_event')
+        .values({
+          organisation_id: organisationId,
+          guest_id: guestId,
+          kind,
+          granted: false,
+          source: 'import_rollback',
+          import_job_id: importJobId,
+          recorded_by: actor.actorType === 'staff' ? actor.actorId : null,
+          occurred_at: now,
+          // The contact of the import's own yes (Codex review of 9ce42f96, point 2).
+          email_key: latest.email_key,
+          phone_key: latest.phone_key,
+        })
+        .execute();
+      await this.audit.tenant(
+        trx,
+        {
+          organisationId,
+          ...actor,
+          action: 'guest.consent_withdrawn',
+          entityType: 'guest',
+          entityId: guestId,
+          after: { kind, granted: false, source: 'import_rollback', importJobId },
+        },
+        now,
+      );
+      withdrawn.push(kind);
+    }
+    return withdrawn;
+  }
+
+  /**
+   * DR-194 (j), Codex round 2, point 2 (the lead, 2026-12-20): a marketing
+   * consent is given for a contact. When the email address or the phone
+   * number of a profile changes (staff edit it), the consent of that channel
+   * in force for the old contact is withdrawn in the same transaction, from
+   * whatever source it came: a new event, source `contact_changed`, kind
+   * `marketing` for the email, `marketing_sms` for the phone (an SMS opt-out
+   * only, so the email consent stays). A change is an old contact that is
+   * replaced or cleared (compared normalised: email key, E.164); filling an
+   * empty one, or another spelling of the same address, is none. Only a
+   * consent in force is withdrawn: for the email the latest `marketing` yes,
+   * for the phone the latest `marketing_sms` yes or a marketing yes that counts
+   * for SMS (marketingYesCounts: not an import's) without an SMS opt-out after
+   * it. The edit carries no consent, so it never gives one again in the same
+   * action. Returns the kinds it withdrew.
+   */
+  async withdrawOnContactChange(
+    trx: Transaction<DB>,
+    organisationId: string,
+    guestId: string,
+    before: { email_key: string | null; phone: string | null },
+    after: { email_key: string | null; phone: string | null },
+    actor: AuditActor,
+  ): Promise<ConsentHistoryKind[]> {
+    const changed = (old: string | null, now: string | null) => old !== null && old !== now;
+    const latest = (kind: 'marketing' | 'marketing_sms') =>
+      trx
+        .selectFrom('consent_event')
+        .select(['granted', 'source'])
+        .where('organisation_id', '=', organisationId)
+        .where('guest_id', '=', guestId)
+        .where('kind', '=', kind)
+        .orderBy('occurred_at', 'desc')
+        .orderBy('id', 'desc')
+        .limit(1)
+        .executeTakeFirst();
+    const marketing = await latest('marketing');
+    const sms = await latest('marketing_sms');
+    // The final Codex review of the assembled branch (190009de): the old number keeps no SMS yes, whatever the
+    // e-mail did meanwhile. The general yes that counts for SMS is read as the SMS decision reads it (mayMarket,
+    // consent_for_sms): without an e-mail change's withdrawal, so an earlier e-mail change cannot hide it.
+    const forSms = await trx
+      .selectFrom('consent_event')
+      .select(['granted', 'source'])
+      .where('organisation_id', '=', organisationId)
+      .where('guest_id', '=', guestId)
+      .where('kind', '=', 'marketing')
+      .where('source', '<>', 'contact_changed')
+      .orderBy('occurred_at', 'desc')
+      .orderBy('id', 'desc')
+      .limit(1)
+      .executeTakeFirst();
+    const kinds: ('marketing' | 'marketing_sms')[] = [];
+    if (changed(before.email_key, after.email_key) && marketing?.granted) kinds.push('marketing');
+    if (
+      changed(before.phone, after.phone) &&
+      (sms?.granted || (sms?.granted !== false && forSms?.granted && forSms.source !== 'import'))
+    ) {
+      kinds.push('marketing_sms');
+    }
+    const now = this.clock.now();
+    for (const kind of kinds) {
+      await trx
+        .insertInto('consent_event')
+        .values({
+          organisation_id: organisationId,
+          guest_id: guestId,
+          kind,
+          granted: false,
+          source: 'contact_changed',
+          recorded_by: actor.actorType === 'staff' ? actor.actorId : null,
+          occurred_at: now,
+          // The contact the withdrawn consent was given for: the old one (Codex review of 0fb2c210, point 1),
+          // keyed by the database (Codex review of 221fb1e3, point 3).
+          email_key: sql<string>`consent_email_key(${before.email_key})`,
+          phone_key: sql<string>`consent_phone_key(${before.phone})`,
+        })
+        .execute();
+      await this.audit.tenant(
+        trx,
+        {
+          organisationId,
+          ...actor,
+          action: 'guest.consent_withdrawn',
+          entityType: 'guest',
+          entityId: guestId,
+          after: { kind, granted: false, source: 'contact_changed' },
+        },
+        now,
+      );
+    }
+    return kinds;
   }
 
   /**
@@ -364,17 +720,46 @@ export class GuestService extends ScopedRepository {
     if (!current) throw ApiError.notFound();
     requireLive(current);
     const wanted = await this.columns(trx, organisationId, { ...fields, name: fields.name ?? '' });
-    const set: Partial<Record<'email' | 'phone' | 'language' | 'notes' | 'tags', unknown>> = {};
+    const set: Partial<
+      Record<
+        | 'email'
+        | 'phone'
+        | 'language'
+        | 'notes'
+        | 'tags'
+        | (typeof NAME_PARTS)[number][1]
+        | 'country'
+        | 'birth_month'
+        | 'birth_day'
+        | 'invoice_details',
+        unknown
+      >
+    > = {};
     if (wanted.email && !current.email) set.email = wanted.email;
     if (wanted.phone && !current.phone) set.phone = wanted.phone;
     if (wanted.language && !current.language) set.language = wanted.language;
+    // DR-189: salutation and name parts only where the profile has none.
+    for (const [, column] of NAME_PARTS) {
+      if (wanted[column] && !current[column]) set[column] = wanted[column];
+    }
+    // DR-189 (part 2): country, birthday (both parts) and invoice details only where the profile has none.
+    if (wanted.country && !current.country) set.country = wanted.country;
+    if (wanted.birth_month && wanted.birth_day && current.birth_month === null) {
+      set.birth_month = wanted.birth_month;
+      set.birth_day = wanted.birth_day;
+    }
+    if (fields.invoiceDetails && current.invoice_details === null) {
+      set.invoice_details = JSON.stringify(fields.invoiceDetails);
+    }
     let notes = current.notes;
     if (wanted.notes && !notes) notes = wanted.notes;
     if (fields.dietaryLine && !(notes ?? '').includes(fields.dietaryLine)) {
       notes = notes ? `${notes}\n${fields.dietaryLine}` : fields.dietaryLine;
     }
     if (notes !== current.notes) set.notes = notes;
-    const tags = [...new Set([...current.tags, ...wanted.tags])];
+    // DR-189 (review 2026-12-19): the profile's tags first, then the file's, up to the limit (guest_tags_check);
+    // the dry run marks the rest not_filled.
+    const tags = [...new Set([...current.tags, ...wanted.tags])].slice(0, GUEST_TAG_LIMIT);
     if (tags.length !== current.tags.length) set.tags = tags;
     const keys = Object.keys(set) as (keyof typeof set)[];
     if (keys.length === 0) return null;
@@ -560,6 +945,11 @@ export class GuestService extends ScopedRepository {
       const row = await findGuest(trx, scope.organisationId, id, { forUpdate: true });
       if (!row) throw ApiError.notFound();
       requireLive(row);
+      // DR-194 (j), Codex review of 9ce42f96, point 2: a yes is for the profile's contact at this moment; without
+      // the contact of its kind there is nothing to say yes for.
+      if (body.granted && !consentKindHasContact(body.kind, row)) {
+        throw ApiError.validation([{ field: 'kind', code: 'no_contact' }]);
+      }
       const now = this.clock.now();
       const source = body.source ?? 'staff';
       await trx
@@ -572,6 +962,7 @@ export class GuestService extends ScopedRepository {
           source,
           recorded_by: ctx.userId,
           occurred_at: now,
+          ...profileConsentKeys(scope.organisationId, id),
         })
         .execute();
       await this.audit.tenant(
@@ -639,7 +1030,7 @@ export class GuestService extends ScopedRepository {
           guestId: event.guest_id,
           kind: event.kind as ConsentHistoryKind,
           granted: event.granted,
-          source: event.source as 'staff' | 'booking' | 'import' | 'guest',
+          source: event.source as ConsentHistorySource,
           occurredAt: new Date(event.occurred_at).toISOString(),
         })),
       };
@@ -664,7 +1055,7 @@ export class GuestService extends ScopedRepository {
       if (!result.ok) throw ApiError.validation([{ field: 'phone', code: 'invalid_phone' }]);
       phone = result.e164;
     }
-    return {
+    const columns: GuestColumns = {
       name: body.name,
       email: body.email ? body.email.trim() : null,
       phone,
@@ -673,6 +1064,18 @@ export class GuestService extends ScopedRepository {
       notes: body.notes ? body.notes : null,
       blocked: body.blocked ?? false,
     };
+    // DR-189: a name part left out stays out (an update keeps it); null or empty clears it.
+    for (const [field, column] of NAME_PARTS) {
+      const value = body[field];
+      if (value !== undefined) columns[column] = value ? value : null;
+    }
+    // DR-189 (part 2): the same for the country and the birthday.
+    if (body.country !== undefined) columns.country = body.country ?? null;
+    if (body.birthday !== undefined) {
+      columns.birth_month = body.birthday?.month ?? null;
+      columns.birth_day = body.birthday?.day ?? null;
+    }
+    return columns;
   }
 
   private async sharedPhones(trx: Transaction<DB>, organisationId: string, rows: GuestRecord[]): Promise<Set<string>> {
@@ -710,7 +1113,7 @@ export function stale(): ApiError {
 function filled(columns: GuestColumns): string[] {
   return EDITABLE.filter((key) => {
     const value = columns[key];
-    return Array.isArray(value) ? value.length > 0 : value !== null && value !== false;
+    return Array.isArray(value) ? value.length > 0 : value !== null && value !== undefined && value !== false;
   });
 }
 
@@ -749,3 +1152,7 @@ function dateOnly(value: Date): string {
   const pad = (n: number) => String(n).padStart(2, '0');
   return `${value.getFullYear()}-${pad(value.getMonth() + 1)}-${pad(value.getDate())}`;
 }
+
+/** DR-187: the consent kinds an import records (recordImportedConsent) and a rollback withdraws. */
+const IMPORTED_CONSENT_KINDS = ['marketing', 'marketing_sms', 'review_email', 'review_sms'] as const;
+type ImportedConsentKind = (typeof IMPORTED_CONSENT_KINDS)[number];

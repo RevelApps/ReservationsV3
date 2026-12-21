@@ -3,6 +3,7 @@ import {
   ErrorEnvelope,
   GiftCardDetail,
   GiftCardProduct,
+  MonthAvailability,
   PublicGiftCardCheck,
   PublicReservationResult,
   ReservationGiftCardLine,
@@ -200,6 +201,97 @@ describe('booking a package through the widget (acceptance 4, 5)', () => {
     expect((await check(sold.code)).status).toBe(404);
   });
 
+  it('DR-191 (K), review round 4: a staff-only type gets times and a hold only with its package’s own usable code', async () => {
+    const created = await staff('post', '/reservation-types', {
+      name: 'Besloten proeverij',
+      colour: '#335577',
+      active: true,
+      visibility: 'staff',
+    });
+    expect(created.status, JSON.stringify(created.body)).toBe(201);
+    const staffType = created.body.id as string;
+    const staffPackage = await product({
+      ...packageProduct,
+      name: 'Besloten proeverij voor twee',
+      reservationTypeId: staffType,
+    });
+    const paths = [
+      `/availability?date=2026-10-27&pax=2&type=${staffType}`,
+      `/availability/month?month=2026-10&pax=2&type=${staffType}`,
+    ];
+    const get = (path: string, code?: string, ip = guestIp()) => {
+      const req = request(app.getHttpServer()).get(`/public/book/pub-${KEY}${path}`).set('X-Forwarded-For', ip);
+      return code ? req.set('X-Gift-Card-Code', code) : req;
+    };
+    const hold = (time: string, code?: string) => {
+      const req = request(app.getHttpServer())
+        .post(`/public/book/pub-${KEY}/holds`)
+        .set('X-Forwarded-For', guestIp())
+        .set(idempotency());
+      return (code ? req.set('X-Gift-Card-Code', code) : req).send({
+        date: '2026-10-27',
+        time,
+        partySize: 2,
+        reservationTypeId: staffType,
+      });
+    };
+    /** Day, month and a hold with this code (or none) all answer `status`; a refusal is the type unknown. */
+    const expectAll = async (status: 200 | 422, code: string | undefined, label: string) => {
+      for (const path of paths) {
+        const res = await get(path, code);
+        expect(res.status, `${label} ${path} ${JSON.stringify(res.body)}`).toBe(status);
+        if (status === 422) expect(err(res).details, label).toEqual([{ field: 'reservationTypeId', code: 'unknown' }]);
+      }
+      const held = await hold('18:30', code);
+      expect(held.status, `${label} hold ${JSON.stringify(held.body)}`).toBe(status === 200 ? 201 : 422);
+      if (held.status === 201) {
+        await owner.query('DELETE FROM capacity_hold WHERE id = $1', [held.body.id]);
+      }
+    };
+
+    const sold = await sell(staffPackage.id);
+    expect(PublicGiftCardCheck.parse((await check(sold.code)).body).reservationTypeId).toBe(staffType);
+    // A card exists, but without its code the type stays unknown (review round 4: the round-3 rule was too wide).
+    await expectAll(422, undefined, 'no code');
+    // Another package's valid code does not open this type.
+    await expectAll(422, (await sell(pkg.id)).code, 'other package');
+    // The package's own code: times, a hold, and the booking.
+    await expectAll(200, sold.code, 'valid code');
+    const held = await hold('19:00', sold.code);
+    expect(held.status, JSON.stringify(held.body)).toBe(201);
+    const res = await book({ giftCardCode: sold.code, date: '2026-10-27', time: '19:00', holdId: held.body.id });
+    expect(res.status, JSON.stringify(res.body)).toBe(201);
+    const { reservation } = PublicReservationResult.parse(res.body);
+    expect((await r.admin.send('get', r.path(`/reservations/${reservation.id}`))).body.reservationTypeId).toBe(
+      staffType,
+    );
+    // Without the code the booking still refuses the staff type.
+    expect((await book({ date: '2026-10-27', time: '20:00', reservationTypeId: staffType })).status).toBe(422);
+    // The card is now reserved for that booking: its code no longer opens the type.
+    await expectAll(422, sold.code, 'claimed card');
+
+    // A card past its last day, and a day after the last day of a card still valid now.
+    const expired = await sell(staffPackage.id);
+    // As the sweep leaves it after its last day.
+    await owner.query(`UPDATE gift_card SET status = 'expired' WHERE id = $1`, [expired.card.id]);
+    await expectAll(422, expired.code, 'expired card');
+    const ending = await sell(staffPackage.id);
+    await owner.query(`UPDATE gift_card SET expires_on = '2026-10-25' WHERE id = $1`, [ending.card.id]);
+    expect((await get(paths[0]!, ending.code)).status, 'after the last day').toBe(422);
+
+    // Archived after the sale, the package still books with its type for a usable card's own code (review round 3).
+    const unused = await sell(staffPackage.id);
+    await owner.query('UPDATE gift_card_product SET archived_at = now() WHERE id = $1', [staffPackage.id]);
+    await expectAll(200, unused.code, 'archived package');
+    await expectAll(422, undefined, 'archived package, no code');
+
+    // A code that cannot be used counts as a miss for the IP, as at the code check; after five, codes are ignored.
+    const ip = '198.18.0.9';
+    for (let i = 0; i < 5; i += 1) expect((await get(paths[0]!, 'ABCD-EFGH-JKLM-NPQ3', ip)).status).toBe(422);
+    expect((await get(paths[0]!, unused.code, ip)).status, 'blocked IP').toBe(422);
+    expect((await get(paths[0]!, unused.code)).status, 'other IP').toBe(200);
+  });
+
   it('a booking after the last day books nothing', async () => {
     const sold = await sell(pkg.id);
     await owner.query(`UPDATE gift_card SET expires_on = '2026-10-21' WHERE id = $1`, [sold.card.id]);
@@ -280,6 +372,110 @@ describe('booking a package through the widget (acceptance 4, 5)', () => {
     });
     expect((await detail(sold.card.id)).entries.map((e) => e.kind)).toEqual(['issue']);
   });
+});
+
+describe('a staff-only type and the guest’s code (Codex review 20-12)', () => {
+  let staffType: string;
+  let staffPackage: GiftCardProduct;
+  /** A code in the right form that matches no card. */
+  const unusable = 'ABCD-EFGH-JKLM-NPQ4';
+  const get = (target: INestApplication, path: string, ip: string, code?: string) => {
+    const req = request(target.getHttpServer()).get(`/public/book/pub-${KEY}${path}`).set('X-Forwarded-For', ip);
+    return code ? req.set('X-Gift-Card-Code', code) : req;
+  };
+
+  beforeAll(async () => {
+    const created = await staff('post', '/reservation-types', {
+      name: 'Besloten diner',
+      colour: '#553377',
+      active: true,
+      visibility: 'staff',
+    });
+    expect(created.status, JSON.stringify(created.body)).toBe(201);
+    staffType = created.body.id as string;
+    staffPackage = await product({ ...packageProduct, name: 'Besloten diner voor twee', reservationTypeId: staffType });
+  });
+
+  it('concurrent unusable codes never wait for a second connection while a transaction holds one', async () => {
+    // A small pool, so the concurrent requests take every connection: a miss written through the pool while the
+    // request's own transaction is open waits for one that never comes (5 s connect timeout, then a 500).
+    const small = await startTestApp({ url: tdb.appUrl, memberships: false, clock, maxConnections: 2 });
+    try {
+      const ips = Array.from({ length: 10 }, (_, i) => `198.18.20.${i + 1}`);
+      const answers = await Promise.all(
+        ips.map((ip) => get(small, `/availability?date=2026-10-27&pax=2&type=${staffType}`, ip, unusable)),
+      );
+      expect(
+        answers.map((a) => a.status),
+        JSON.stringify(answers.map((a) => a.body)),
+      ).toEqual(ips.map(() => 422));
+      for (const a of answers) expect(err(a).details).toEqual([{ field: 'reservationTypeId', code: 'unknown' }]);
+      // Every unusable code is still counted, once, against its own IP.
+      const misses = await owner.query(
+        `SELECT ip, count(*)::int AS n FROM public_request WHERE kind = 'gift_card_miss' AND ip = ANY($1) GROUP BY ip`,
+        [ips],
+      );
+      expect(misses.rows.map((row) => [row.ip, row.n]).sort()).toEqual(ips.map((ip) => [ip, 1]).sort());
+    } finally {
+      await small.close();
+    }
+  }, 60_000);
+
+  it('the month of a staff-only type ends with the last day of the card whose code opened it', async () => {
+    const open = await sell(staffPackage.id);
+    const ending = await sell(staffPackage.id);
+    await owner.query(`UPDATE gift_card SET expires_on = '2026-10-25' WHERE id = $1`, [ending.card.id]);
+    const month = async (code: string) => {
+      const res = await get(app, `/availability/month?month=2026-10&pax=2&type=${staffType}`, guestIp(), code);
+      expect(res.status, JSON.stringify(res.body)).toBe(200);
+      return Object.fromEntries(MonthAvailability.parse(res.body).days.map((d) => [d.date, d.status]));
+    };
+    const after = ['2026-10-26', '2026-10-27', '2026-10-28', '2026-10-29', '2026-10-30', '2026-10-31'];
+    // A card without that last day: the days after the 25th are open for this type.
+    const full = await month(open.code);
+    for (const date of after) expect(full[date], date).toBe('bookable');
+    // The card ending on the 25th: those days are outside its booking window, as its day and hold are refused.
+    const ended = await month(ending.code);
+    for (const date of after) expect(ended[date], date).toBe('outside');
+    for (const date of ['2026-10-21', '2026-10-25']) expect(ended[date], date).toBe(full[date]);
+    expect(
+      (await get(app, `/availability?date=2026-10-26&pax=2&type=${staffType}`, guestIp(), ending.code)).status,
+    ).toBe(422);
+    // The month is shared (cached) with every other asker: the other card still sees its days.
+    expect((await month(open.code))['2026-10-31']).toBe('bookable');
+  });
+
+  it('with gift cards not configured, a code gives a staff-only type the answer of a type that does not exist', async () => {
+    const off = await startTestApp({ url: tdb.appUrl, memberships: false, clock, giftCards: false });
+    try {
+      let n = 0;
+      const ip = () => `198.18.30.${(n += 1)}`;
+      const answers = async (type: string, code?: string) => {
+        const day = await get(off, `/availability?date=2026-10-27&pax=2&type=${type}`, ip(), code);
+        const month = await get(off, `/availability/month?month=2026-10&pax=2&type=${type}`, ip(), code);
+        const holding = request(off.getHttpServer())
+          .post(`/public/book/pub-${KEY}/holds`)
+          .set('X-Forwarded-For', ip())
+          .set(idempotency());
+        const hold = await (code ? holding.set('X-Gift-Card-Code', code) : holding).send({
+          date: '2026-10-27',
+          time: '18:30',
+          partySize: 2,
+          reservationTypeId: type,
+        });
+        return [day, month, hold].map((res) => {
+          const error = ErrorEnvelope.safeParse(res.body).data?.error;
+          return { status: res.status, code: error?.code ?? null, details: error?.details ?? null };
+        });
+      };
+      const missing = await answers('00000000-0000-7000-8000-000000000000', unusable);
+      expect(missing.map((a) => a.status)).toEqual([422, 422, 422]);
+      expect(await answers(staffType, unusable)).toEqual(missing);
+      expect(await answers(staffType)).toEqual(missing);
+    } finally {
+      await off.close();
+    }
+  }, 60_000);
 });
 
 describe('a shared package books with the location’s own type only while HQ allows it (DR-174 h)', () => {

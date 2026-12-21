@@ -15,22 +15,25 @@ import {
   type FeasibleSeat,
   type FeasibleSet,
   feasibleSet,
+  isRequestZone,
+  requestZoneOpen,
   type Seat,
   seatsOf,
   typeAllowsZone,
   typeReasons,
   validateSeat,
   validateZone,
+  type ZoneOptions,
   type World,
 } from '../constraints/constraint-engine';
-import { type LoadedWorld, loadWorld } from '../constraints/constraints.service';
+import { type LoadedWorld, loadEngineZones, loadWorld } from '../constraints/constraints.service';
 import { type BookingWindow, bookingWindowReasons } from '../services/booking-window';
 import { resolveArrival } from '../services/local-arrival';
 import { type ChannelKey, serviceAt, servicesOfDay, stayFor, wallClock } from '../services/service-rules';
 import { PermissionChecker } from '../tenancy/access';
 import { ScopedRepository } from '../tenancy/scoped-repository';
 import { loadReservationSettings } from '../reservations/reservation-records';
-import { typeRuleOf } from '../reservation-types/reservation-type-records';
+import { typeDurationOf, typeRuleOf } from '../reservation-types/reservation-type-records';
 import { loadCapacitySettings, loadLiveBookings, toRuleSettings } from './capacity-records';
 
 /** What to check: a table or combination, or a zone without a table (CAP-008). */
@@ -54,6 +57,12 @@ export interface CapacityRequest {
    * (PRODUCT-DECISIONS § 6).
    */
   typeRules?: { days: boolean; zones: boolean };
+  /**
+   * DR-191 (A): false skips the zones of the arrival's service. A change applies
+   * them only when it moves the seat, the zone or the arrival, like the type's
+   * zone rule. Applied by default.
+   */
+  serviceZones?: boolean;
 }
 
 export interface Override {
@@ -77,6 +86,24 @@ export interface CheckExtras {
   autoSeat?: boolean;
   /** FEAT-023 (DR-160 d), with `autoSeat`: no proposable table keeps the booking without one. */
   autoSeatOrZone?: boolean;
+  /**
+   * DR-191 (B), with `autoSeat` online: when no table outside the request zones
+   * can be proposed, the booking arrives as a request in a request zone.
+   */
+  requestZones?: boolean;
+  /**
+   * DR-191 (B): the booking is not a guest's own (staff, who approve requests
+   * themselves): request zones do not apply, whatever the channel, so the
+   * server may choose a table there.
+   */
+  notGuest?: boolean;
+  /**
+   * ZC item 6, with a named zone: the zone is kept only when the party fits
+   * there; otherwise the first zone with room is taken, by `chooseZone`'s rule,
+   * with the type's zone rule applied to it. No zone with room: `chooseZone`'s
+   * refusal (`422 zoneId no-zone`, or `409` when other bookings fill them).
+   */
+  otherZoneIfFull?: boolean;
 }
 
 /** The outcome of a successful check under the lock. */
@@ -88,6 +115,8 @@ export interface Checked {
   seat: Seat | null;
   zoneId: string;
   overridden: OverridableCode[];
+  /** DR-191 (B): an online booking placed as a request in a request zone (no table). */
+  requestZone?: boolean;
 }
 
 const NIL = '00000000-0000-0000-0000-000000000000';
@@ -223,11 +252,19 @@ export class CapacityService extends ScopedRepository {
     if (extra.autoSeat ? named !== 0 : named !== 1) {
       throw ApiError.validation([{ field: 'seatId', code: 'seat_or_zone' }]);
     }
-    const { world, candidate, base } = await this.evaluate(trx, scope, request, extra, true);
+    const { world, candidate, base, typeZoneIds } = await this.evaluate(trx, scope, request, extra, true);
     if (extra.autoSeat) {
       if (extra.groupRequest) {
         const zoneId = chooseZone(world, candidate);
         return { ...base, seat: null, zoneId, overridden: [] };
+      }
+      if (extra.requestZones && candidate.channel === 'online') {
+        const set = feasibleSet(world, candidate);
+        const instant = rankSeats(onlineSeats(world, candidate, set.feasible), candidate.partySize).some(
+          (seat) => seat.proposable,
+        );
+        const zoneId = instant ? null : requestZoneFor(world, candidate);
+        if (zoneId) return { ...base, seat: null, zoneId, overridden: [], requestZone: true };
       }
       if (extra.autoSeatOrZone) {
         // FEAT-023 (DR-160 d): nothing may be proposed — kept without a table, still checked per zone.
@@ -237,7 +274,7 @@ export class CapacityService extends ScopedRepository {
           return { ...base, seat: null, zoneId: chooseZone(world, candidate), overridden: [] };
         }
       }
-      const seat = chooseSeat(world, candidate);
+      const seat = chooseSeat(world, candidate, { requestZones: !extra.notGuest });
       return { ...base, seat, zoneId: seat.zoneId, overridden: [] };
     }
     if (request.seatId !== undefined) {
@@ -246,7 +283,24 @@ export class CapacityService extends ScopedRepository {
       if (!verdict.ok) refuse(verdict.candidateReasons, verdict.reasons, 'seatId');
       return { ...base, seat, zoneId: seat!.zoneId, overridden: verdict.overridden };
     }
-    const verdict = validateZone(world, candidate, request.zoneId!);
+    // ZC item 6 (Codex): a time proposal and its acceptance judge the request's own zone by the stored table
+    // requirement too (block B19), as the zone picked instead; every other zone check is unchanged.
+    const verdict = validateZone(
+      world,
+      candidate,
+      request.zoneId!,
+      extra.otherZoneIfFull ? { requiredAttributes: true } : {},
+    );
+    if (!verdict.ok && extra.otherZoneIfFull && verdict.candidateReasons.length === 0) {
+      // ZC item 6: the party does not fit the named zone; another zone of this location's world takes it,
+      // under the same lock. A zone other than the named one meets the type's zone rule, and its table for
+      // the party meets the stored table requirement (block B19; Codex: never an inaccessible zone).
+      const moved: Candidate = candidate.typeRule
+        ? { ...candidate, typeRule: { ...candidate.typeRule, zoneIds: typeZoneIds } }
+        : candidate;
+      const zoneId = chooseZone(world, moved, { requiredAttributes: true });
+      return { ...base, candidate: moved, seat: null, zoneId, overridden: [] };
+    }
     if (!verdict.ok) refuse(verdict.candidateReasons, verdict.reasons, 'zoneId');
     return { ...base, seat: null, zoneId: request.zoneId!, overridden: verdict.overridden };
   }
@@ -277,7 +331,13 @@ export class CapacityService extends ScopedRepository {
     request: CapacityRequest,
     extra: CheckExtras,
     lock: boolean,
-  ): Promise<{ world: World; candidate: Candidate; base: Omit<Checked, 'seat' | 'zoneId' | 'overridden'> }> {
+  ): Promise<{
+    world: World;
+    candidate: Candidate;
+    base: Omit<Checked, 'seat' | 'zoneId' | 'overridden'>;
+    /** The type's zone rule, also when this check leaves it out (ZC item 6: a zone picked instead meets it). */
+    typeZoneIds: string[];
+  }> {
     const location = locationOf(scope);
     const loaded = await loadWorld(trx, scope, request.date, []);
     const { services, exceptions } = loaded.world;
@@ -296,11 +356,15 @@ export class CapacityService extends ScopedRepository {
     }
     const typeRule = await typeRuleOf(trx, location, request.reservationTypeId);
     const applies = request.typeRules ?? { days: true, zones: true };
+    // ZC item 8: a length the request names wins, then the type's fixed stay, then the usual rule.
+    const typeMinutes =
+      request.durationMinutes === undefined ? await typeDurationOf(trx, location, request.reservationTypeId) : null;
     const candidate: Candidate = {
       date: request.date,
       time: request.time,
       startsAt: arrival.at,
-      durationMinutes: request.durationMinutes ?? stayFor(loaded.stay, request.partySize, request.date, request.time),
+      durationMinutes:
+        request.durationMinutes ?? typeMinutes ?? stayFor(loaded.stay, request.partySize, request.date, request.time),
       partySize: request.partySize,
       channel: request.channel,
       requiredAttributes: request.requiredAttributes ?? [],
@@ -308,12 +372,27 @@ export class CapacityService extends ScopedRepository {
       overrides: extra.overrides,
       reservationId: extra.reservationId,
       groupRequest: extra.groupRequest,
+      ...(request.serviceZones === false ? { serviceZones: false } : {}),
       ...(typeRule
-        ? { typeRule: { zoneIds: applies.zones ? typeRule.zoneIds : [], days: applies.days ? typeRule.days : [] } }
+        ? {
+            typeRule: {
+              zoneIds: applies.zones ? typeRule.zoneIds : [],
+              days: applies.days ? typeRule.days : [],
+              // DR-191 (K): the period, like the days: checked when the arrival or the type changes, never on what stays.
+              ...(applies.days
+                ? { validFrom: typeRule.validFrom ?? null, validUntil: typeRule.validUntil ?? null }
+                : {}),
+            },
+          }
         : {}),
     };
+    let zones = loaded.world.zones;
     if (lock) {
       await this.lock(trx, scope, lockKeys(loaded, request.date, request.time, arrival.at, candidate.durationMinutes));
+      // DR-191 (B), review rounds 3 and 4: the zones as they are once the lock is held — online or not, archived or
+      // not, instant or request — so a zone staff changed while this write waited never confirms a guest on what it
+      // was before (also a booking with or without a hold).
+      zones = await loadEngineZones(trx, location);
     }
     const [settings, live] = await Promise.all([
       loadCapacitySettings(trx, location),
@@ -332,6 +411,7 @@ export class CapacityService extends ScopedRepository {
     ]);
     const world: World = {
       ...loaded.world,
+      zones,
       occupancies: live.occupancies,
       capacity: { settings: toRuleSettings(settings), bookings: live.bookings },
     };
@@ -342,7 +422,7 @@ export class CapacityService extends ScopedRepository {
       businessDate: arrival.businessDate,
       serviceId: classification?.day.service.id ?? null,
     };
-    return { world, candidate, base };
+    return { world, candidate, base, typeZoneIds: typeRule?.zoneIds ?? [] };
   }
 
   /** Locks the capacity domain one key at a time in the fixed order (ADR 0003), so two writers never deadlock. */
@@ -579,17 +659,39 @@ const API_CODE: Record<string, string> = {
  * seat order. Nothing feasible: the reasons decide between 409 (taken by
  * other bookings) and 422 (nothing fits this party).
  */
-export function chooseSeat(world: World, candidate: Candidate): Seat {
+export function chooseSeat(world: World, candidate: Candidate, options: { requestZones?: boolean } = {}): Seat {
+  // DR-191 (B): request zones apply to a guest's own online booking; staff (`requestZones: false`) may get a table there.
+  const allowed = <T extends { zoneId: string }>(seats: readonly T[]): T[] =>
+    options.requestZones === false ? [...seats] : onlineSeats(world, candidate, seats);
   const set = feasibleSet(world, candidate);
   if (set.candidateReasons.length > 0) refuse(set.candidateReasons, [], 'seatId');
-  const best = rankSeats(set.feasible, candidate.partySize).find((seat) => seat.proposable);
+  const best = rankSeats(allowed(set.feasible), candidate.partySize).find((seat) => seat.proposable);
   if (best) {
     const { warnings: _warnings, proposable: _proposable, ...seat } = best;
     return seat;
   }
-  const taken = set.discarded.filter((seat) => seat.reasons.length > 0 && seat.reasons.every((r) => CHANGED.has(r)));
+  // DR-191 (B): the request zones' tables are left out of the reasons too, or a guest would learn from
+  // 409 (taken) against 422 (nothing fits) whether a table there is booked.
+  const taken = allowed(set.discarded).filter(
+    (seat) => seat.reasons.length > 0 && seat.reasons.every((r) => CHANGED.has(r)),
+  );
   if (taken.length > 0) refuse([], [...new Set(taken.flatMap((seat) => seat.reasons))], 'seatId');
   throw ApiError.validation([{ field: 'seatId', code: 'no-table' }]);
+}
+
+/** DR-191 (B): online, a table in a request zone is never booked at once, held or chosen by the server. */
+export function onlineSeats<T extends { zoneId: string }>(
+  world: World,
+  candidate: Candidate,
+  seats: readonly T[],
+): T[] {
+  return candidate.channel === 'online' ? seats.filter((seat) => !isRequestZone(world, seat.zoneId)) : [...seats];
+}
+
+/** DR-191 (B): the request zone an online booking arrives in, the first in zone order that is open for it; or null. */
+export function requestZoneFor(world: World, candidate: Candidate): string | null {
+  const zones = [...world.zones].sort((a, b) => a.sortOrder - b.sortOrder || (a.id < b.id ? -1 : 1));
+  return zones.find((zone) => requestZoneOpen(world, candidate, zone.id))?.id ?? null;
 }
 
 export type RankedSeat = FeasibleSeat & { /** Not marked "not proposed automatically" (DR-58). */ proposable: boolean };
@@ -602,7 +704,10 @@ export type RankedSeat = FeasibleSeat & { /** Not marked "not proposed automatic
  */
 export function rankSeats(feasible: readonly FeasibleSeat[], partySize: number): RankedSeat[] {
   return feasible
-    .map((seat, order) => ({ seat: { ...seat, proposable: !seat.warnings.includes('excluded') }, order }))
+    .map((seat, order) => ({
+      seat: { ...seat, proposable: !seat.warnings.includes('excluded') && !seat.warnings.includes('blocked') },
+      order,
+    }))
     .sort(
       (a, b) =>
         Number(b.seat.proposable) - Number(a.seat.proposable) ||
@@ -615,9 +720,9 @@ export function rankSeats(feasible: readonly FeasibleSeat[], partySize: number):
 }
 
 /** The zone of a large-party request without a table (RES-014): the first zone, in zone order, with room. */
-export function chooseZone(world: World, candidate: Candidate): string {
+export function chooseZone(world: World, candidate: Candidate, options: ZoneOptions = {}): string {
   const zones = [...world.zones].sort((a, b) => a.sortOrder - b.sortOrder || (a.id < b.id ? -1 : 1));
-  const verdicts = zones.map((zone) => ({ zone, verdict: validateZone(world, candidate, zone.id) }));
+  const verdicts = zones.map((zone) => ({ zone, verdict: validateZone(world, candidate, zone.id, options) }));
   const fit = verdicts.find((entry) => entry.verdict.ok);
   if (fit) return fit.zone.id;
   const first = verdicts[0]?.verdict;

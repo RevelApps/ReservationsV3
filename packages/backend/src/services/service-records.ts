@@ -65,6 +65,17 @@ export async function loadServices(
       rows.map((row) => row.id),
     )
     .execute();
+  // DR-191 (A): the zones each service may seat guests in (none = every zone).
+  const links = await trx
+    .selectFrom('service_zone')
+    .select(['service_id', 'zone_id'])
+    .where(
+      'service_id',
+      'in',
+      rows.map((row) => row.id),
+    )
+    .orderBy('zone_id')
+    .execute();
   return rows.map((row) => {
     const own = policies.filter((policy) => policy.service_id === row.id);
     const start = hhmm(row.start_time)!;
@@ -84,11 +95,14 @@ export async function loadServices(
       capacity: toCapacity(row),
       sortOrder: row.sort_order,
       active: row.active,
+      zoneIds: links.filter((link) => link.service_id === row.id).map((link) => link.zone_id),
       archived: row.archived_at !== null,
       version: row.version,
       createdAt: iso(row.created_at),
       updatedAt: iso(row.updated_at),
       archivedAt: row.archived_at ? iso(row.archived_at) : null,
+      // ZC item 14: the arrival times closed online every week, ascending.
+      onlineClosedTimes: row.online_closed_times ?? [],
     };
   });
 }
@@ -105,6 +119,8 @@ export function toWeekService(service: Service): WeekService {
     sortOrder: service.sortOrder,
     active: service.active,
     archived: service.archived,
+    onlineClosedTimes: service.onlineClosedTimes ?? [],
+    zoneIds: service.zoneIds,
   };
 }
 

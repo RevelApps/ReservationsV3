@@ -24,6 +24,8 @@ export type NotificationIntent =
   | { kind: 'created'; reservationId: string }
   /** Staff confirmed a request: "request confirmed" and the reminder. */
   | { kind: 'request_confirmed'; reservationId: string }
+  /** ZC item 6: staff proposed another time for a request; an unsent earlier proposal is replaced. */
+  | { kind: 'time_proposed'; reservationId: string }
   /** The arrival moved: the planned reminder is replaced. */
   | { kind: 'moved'; reservationId: string }
   /** FEAT-019 item 7: staff moved a confirmed reservation; as `moved`, plus the "change" message. */
@@ -47,12 +49,18 @@ export interface IntentScope {
 }
 
 const DAY = 86_400_000;
+const HOUR = 3_600_000;
+/** The default reminder lead: 24 hours before arrival. */
 export const REMINDER_LEAD_MS = DAY;
+/** ZC item 4: a location may set the lead in hours, from 1 to 168 (a week). */
+export const REMINDER_MAX_LEAD_MS = 168 * HOUR;
 
 interface Messaging {
   sms: boolean;
   reminder: boolean;
   reminderMinDays: number;
+  /** ZC item 4: hours before arrival (default 24). */
+  reminderHours: number;
   cancellation: boolean;
   waitlistOffer: boolean;
   change: boolean;
@@ -70,6 +78,7 @@ async function messaging(trx: Transaction<DB>, locationId: string): Promise<Mess
       'l.sms_enabled',
       's.reminder_enabled',
       's.reminder_min_days',
+      's.reminder_hours',
       's.cancellation_email_enabled',
       's.waitlist_offer_email_enabled',
       's.change_email_enabled',
@@ -82,6 +91,7 @@ async function messaging(trx: Transaction<DB>, locationId: string): Promise<Mess
     sms: row.sms_enabled,
     reminder: row.reminder_enabled ?? true,
     reminderMinDays: row.reminder_min_days ?? 2,
+    reminderHours: row.reminder_hours ?? 24,
     cancellation: row.cancellation_email_enabled ?? true,
     waitlistOffer: row.waitlist_offer_email_enabled ?? true,
     change: row.change_email_enabled ?? true,
@@ -89,10 +99,14 @@ async function messaging(trx: Transaction<DB>, locationId: string): Promise<Mess
   };
 }
 
-/** The reminder's moment (DR-74 e): 24 hours before arrival, only for a booking made N days ahead; else null. */
-export function reminderDue(startAt: Date, bookedAt: Date, minDays: number): Date | null {
+/**
+ * The reminder's moment (DR-74 e): `leadMs` before arrival (24 hours unless the
+ * location set its own, ZC item 4), only for a booking made N days ahead; else null.
+ * N = 0 (ZC item 4, "always"): only the hours window counts.
+ */
+export function reminderDue(startAt: Date, bookedAt: Date, minDays: number, leadMs = REMINDER_LEAD_MS): Date | null {
   if (startAt.getTime() - bookedAt.getTime() < minDays * DAY) return null;
-  const due = new Date(startAt.getTime() - REMINDER_LEAD_MS);
+  const due = new Date(startAt.getTime() - leadMs);
   return due.getTime() > bookedAt.getTime() ? due : null;
 }
 
@@ -283,6 +297,11 @@ export class NotificationPlanner {
         await this.message(trx, scope, subject, template, now, now, true, settings.sms);
         return;
       }
+      case 'time_proposed':
+        if (reservation.booking_status !== 'request' || reservation.visit_status !== 'expected') return;
+        await this.drop(trx, scope, intent.reservationId, 'replaced', ['time_proposal']);
+        await this.message(trx, scope, subject, 'time_proposal', now, now, true, settings.sms);
+        return;
       case 'request_confirmed':
         await this.message(trx, scope, subject, 'request_confirmed', now, now, true, settings.sms);
         await this.reminder(trx, scope, subject, startAt, now, settings);
@@ -329,7 +348,7 @@ export class NotificationPlanner {
     settings: Messaging,
   ): Promise<void> {
     if (!settings.reminder) return;
-    const due = reminderDue(startAt, now, settings.reminderMinDays);
+    const due = reminderDue(startAt, now, settings.reminderMinDays, settings.reminderHours * HOUR);
     if (!due) return;
     await this.message(trx, scope, subject, 'reminder', due, now, true, settings.sms);
   }

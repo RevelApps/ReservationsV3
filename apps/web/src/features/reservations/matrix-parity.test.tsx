@@ -33,6 +33,7 @@ function setup(rows: Reservation[], handlers: Record<string, Handler> = {}) {
             version: 1,
             translations: {},
             availability: { zoneIds: [], days: [] },
+            visibility: 'public' as const,
           },
         ],
       }),
@@ -117,12 +118,13 @@ describe('the time matrix as in the prototype', () => {
 });
 
 describe('the Bookings toolbar as in the prototype', () => {
-  it('has no Today button; the search opens from its icon and Escape closes it', async () => {
+  it('shows Vandaag only on another day (OS-002 § 8.2); the search opens from its icon and Escape closes it', async () => {
     setup([reservation(1, { time: '19:00' })]);
     renderApp(matrix);
     await screen.findByRole('button', { name: /^Gast 1, 19:00/ });
-    expect(screen.queryByRole('button', { name: 'Vandaag' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Vandaag' })).toBeInTheDocument();
     expect(screen.queryByRole('searchbox')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /^Meer opties/ }));
     fireEvent.click(screen.getByRole('button', { name: /gast of tafel/i }));
     const search = screen.getByRole('searchbox', { name: /gast of tafel/i });
     fireEvent.keyDown(search, { key: 'Escape' });
@@ -133,10 +135,10 @@ describe('the Bookings toolbar as in the prototype', () => {
     setup([reservation(1, { time: '19:00' }), reservation(2, { time: '20:00', seatId: null })]);
     renderApp(matrix);
     await screen.findByRole('button', { name: /^Gast 1, 19:00/ });
-    // "N without table" sits in the toolbar.
-    expect(screen.getByRole('button', { name: /zonder tafel/ })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Filters' }));
-    const menu = screen.getByRole('group', { name: 'Filters' });
+    // OS-002 § 8.2: "N without table" is an action in Meer opties.
+    fireEvent.click(screen.getByRole('button', { name: /^Meer opties/ }));
+    const menu = screen.getByRole('group', { name: 'Meer opties' });
+    expect(within(menu).getByRole('button', { name: /zonder tafel/ })).toBeInTheDocument();
     expect(within(menu).getByRole('button', { name: 'Hele dag' })).toHaveAttribute('aria-pressed', 'true');
     expect(within(menu).getByRole('button', { name: /^Bevestigd 2$/ })).toBeInTheDocument();
     expect(within(menu).getAllByRole('button', { name: 'Alle' }).length).toBe(2);
@@ -146,6 +148,7 @@ describe('the Bookings toolbar as in the prototype', () => {
     setup([reservation(1, { time: '19:00' })]);
     renderApp(matrix);
     await screen.findByRole('button', { name: /^Gast 1, 19:00/ });
+    fireEvent.click(screen.getByRole('button', { name: /^Meer opties/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Volledig scherm plannen' }));
     expect(document.documentElement.dataset.planfocus).toBe('1');
     expect(localStorage.getItem('guestit.planFocus')).toBe('1');
@@ -194,10 +197,10 @@ describe('the Week and Month views', () => {
     expect(within(week).getByText('Gesloten: Verbouwing')).toBeInTheDocument();
     // Day-only controls are hidden in the week.
     expect(screen.queryByRole('button', { name: 'Zoek een gast of tafel' })).toBeNull();
-    expect(screen.getByRole('button', { name: 'Week', pressed: true })).toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: 'Periode' })).toHaveValue('week');
     fireEvent.click(busy);
     await waitFor(() => expect(screen.queryByTestId('period-week')).toBeNull());
-    expect(screen.getByRole('button', { name: 'Dag', pressed: true })).toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: 'Periode' })).toHaveValue('day');
   });
 });
 
@@ -208,7 +211,7 @@ describe('the vertical matrix and the list rows', () => {
     renderApp(matrix);
     await screen.findByRole('button', { name: /^Gast 1, 19:00/ });
     expect(document.querySelector('.mx.v')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Filters' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Meer opties/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Verticaal' }));
     expect(document.querySelector('.mx.v')).not.toBeNull();
     expect(localStorage.getItem('guestit.mxOrientation')).toBe('v');
@@ -226,6 +229,7 @@ describe('the vertical matrix and the list rows', () => {
     setup([reservation(1, { time: '19:00' })]);
     renderApp(`/l/${LOC_A}/reservations?date=${DATE}&view=list`);
     await screen.findByText('Gast 1');
+    fireEvent.click(screen.getByRole('button', { name: /^Meer opties/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Volledig scherm plannen' }));
     expect(document.documentElement.dataset.planfocus).toBe('1');
     fireEvent.click(screen.getByRole('button', { name: 'Volledig scherm verlaten (Esc)' }));

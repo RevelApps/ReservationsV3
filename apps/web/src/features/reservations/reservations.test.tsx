@@ -74,6 +74,7 @@ describe('the day and the service (acceptances 4 and 6)', () => {
     expect(within(lines[1]!).getByText('Verjaardag')).toBeInTheDocument();
     // FEAT-014 item 1: the counters left the toolbar.
     expect(screen.queryByText(/3 reserveringen · 6 gasten/)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /^Meer opties/ }));
     expect(screen.getByRole('button', { name: '2 zonder tafel' })).toBeInTheDocument();
   });
 
@@ -107,6 +108,38 @@ describe('the day and the service (acceptances 4 and 6)', () => {
     // A block-B37 booking with detail "google" came through the link as well (DR-96).
     expect(within(lines[2]!).getByText('Google · reserveringslink')).toBeInTheDocument();
     expect(await screen.findByTestId('origin-google')).toHaveTextContent('Google · reserveringslink');
+  });
+
+  it('DR-191 (NM): a transferred booking says no confirmation was sent; the resend stays offered', async () => {
+    const rows = [reservation(4, { time: '18:00', transferred: true }), reservation(5, { time: '18:30' })];
+    setup({ rows });
+    renderApp(page(`&r=${rows[0]!.id}`));
+    expect(await screen.findByTestId('transferred')).toHaveTextContent('Overgezet: geen bevestiging verstuurd.');
+  });
+
+  it('DR-191 (BG): a blocked guest is marked "Geblokkeerde gast" in the list and in the reservation', async () => {
+    const rows = [
+      reservation(4, { time: '18:00', bookingStatus: 'request', seatId: null, assignment: null, guestBlocked: true }),
+      reservation(5, { time: '18:30' }),
+    ];
+    setup({ rows });
+    renderApp(page(`&r=${rows[0]!.id}`));
+    const table = await screen.findByRole('table', { name: 'Reserveringen' });
+    const lines = within(table).getAllByRole('row').slice(1);
+    expect(within(lines[0]!).getByTestId('row-guest-blocked')).toHaveTextContent('Geblokkeerde gast');
+    expect(within(lines[1]!).queryByTestId('row-guest-blocked')).toBeNull();
+    expect(await screen.findByTestId('guest-blocked')).toHaveTextContent('Geblokkeerde gast');
+  });
+
+  it('DR-191 (BG): no warning for a guest who is not blocked', async () => {
+    const rows = [reservation(4, { time: '18:00' })];
+    setup({ rows });
+    renderApp(page(`&r=${rows[0]!.id}`));
+    await screen.findByRole('table', { name: 'Reserveringen' });
+    // The reservation is open (its tabs are shown) before the warning is looked for.
+    await screen.findAllByRole('tab');
+    expect(screen.queryByTestId('guest-blocked')).toBeNull();
+    expect(screen.queryByTestId('row-guest-blocked')).toBeNull();
   });
 
   it('a walk-in the POS reported says so; a staff walk-in stays a walk-in (block B35; DR-99 c)', async () => {
@@ -201,6 +234,69 @@ describe('a new reservation', () => {
       language: 'nl',
     });
     await waitFor(() => expect(router.state.location.search).toContain(`r=${created.id}`));
+  });
+
+  it('DR-191 (NM-2): "no e-mail (transferred)" in the full form sends notifyGuest false; off again for the next booking', async () => {
+    const rows: Reservation[] = [];
+    const first = reservation(7, { guest: { name: 'Bakker', email: null, phone: null }, transferred: true });
+    const second = reservation(8, { guest: { name: 'Visser', email: null, phone: null } });
+    const api = setup({
+      rows,
+      handlers: {
+        [`POST ${BASE}/reservations`]: () => {
+          const created = rows.length === 0 ? first : second;
+          rows.push(created);
+          return result(created);
+        },
+      },
+    });
+    const { router } = renderApp(page('&r=new'));
+    await openAllOptions();
+    fireEvent.change(await screen.findByLabelText(/^Naam/), { target: { value: 'Bakker' } });
+    const box = () => screen.getByRole('checkbox', { name: 'Geen mail sturen (overgezet)' });
+    expect(box()).not.toBeChecked();
+    fireEvent.click(box());
+    await waitFor(() => expect(screen.getByLabelText(/^Tijd\*?$/)).not.toHaveValue(''));
+    fireEvent.click(screen.getByRole('button', { name: 'Opslaan als reservering' }));
+    await screen.findByText('Reservering opgeslagen.');
+    const posts = () => api.calls.filter((c) => c.key === `POST ${BASE}/reservations`);
+    expect(posts()).toHaveLength(1);
+    expect(posts()[0]!.body).toMatchObject({ notifyGuest: false });
+
+    // The saved booking opens; the checkbox is for a new booking only.
+    await waitFor(() => expect(router.state.location.search).toContain(`r=${first.id}`));
+    await screen.findByTestId('transferred');
+    expect(screen.queryByRole('checkbox', { name: 'Geen mail sturen (overgezet)' })).toBeNull();
+
+    // The next new booking starts with the box off; unticked, the field is left out.
+    fireEvent.click(screen.getByRole('button', { name: 'Toevoegen' }));
+    fireEvent.change(await screen.findByLabelText(/^Naam/), { target: { value: 'Visser' } });
+    expect(box()).not.toBeChecked();
+    await waitFor(() => expect(screen.getByLabelText(/^Tijd\*?$/)).not.toHaveValue(''));
+    fireEvent.click(screen.getByRole('button', { name: 'Opslaan als reservering' }));
+    await waitFor(() => expect(posts()).toHaveLength(2));
+    expect(Object.keys(posts()[1]!.body as object)).not.toContain('notifyGuest');
+  });
+
+  it('DR-191 (NM-2): unticked, the full form leaves notifyGuest out', async () => {
+    const api = setup({ handlers: { [`POST ${BASE}/reservations`]: () => result(reservation(9)) } });
+    renderApp(page('&r=new'));
+    await openAllOptions();
+    fireEvent.change(await screen.findByLabelText(/^Naam/), { target: { value: 'Jansen' } });
+    expect(screen.getByRole('checkbox', { name: 'Geen mail sturen (overgezet)' })).not.toBeChecked();
+    await waitFor(() => expect(screen.getByLabelText(/^Tijd\*?$/)).not.toHaveValue(''));
+    fireEvent.click(screen.getByRole('button', { name: 'Opslaan als reservering' }));
+    await screen.findByText('Reservering opgeslagen.');
+    const [post] = api.calls.filter((c) => c.key === `POST ${BASE}/reservations`);
+    expect(Object.keys(post!.body as object)).not.toContain('notifyGuest');
+  });
+
+  it('DR-191 (NM-2): an existing reservation has no "no e-mail (transferred)" checkbox', async () => {
+    const rows = [reservation(4, { time: '18:00', occasion: 'Verjaardag' })];
+    setup({ rows });
+    renderApp(page(`&r=${rows[0]!.id}`));
+    expect(await screen.findByLabelText('Gelegenheid')).toHaveValue('Verjaardag');
+    expect(screen.queryByRole('checkbox', { name: 'Geen mail sturen (overgezet)' })).toBeNull();
   });
 
   it('needs a name before anything is sent', async () => {
@@ -516,6 +612,7 @@ describe('the time matrix', () => {
     renderApp(page('&view=matrix'));
     fireEvent.click(await screen.findByRole('button', { name: 'Kamer', expanded: true }));
     // FEAT-024 P2: the search opens from its icon.
+    fireEvent.click(screen.getByRole('button', { name: /^Meer opties/ }));
     fireEvent.click(screen.getByRole('button', { name: /gast of/i }));
     const search = screen.getByRole('searchbox', { name: /gast of/i });
     fireEvent.change(search, { target: { value: 'Gast 1' } });
@@ -537,6 +634,82 @@ describe('the time matrix', () => {
     renderApp(page(`&view=matrix&zone=${floor().zones[0]!.id}`));
     expect(await screen.findByLabelText('Tafel K1, 4 plaatsen')).toBeInTheDocument();
     expect(screen.queryByRole('button', { expanded: true, name: 'Kamer' })).not.toBeInTheDocument();
+  });
+});
+
+// ZC item 6: a request with an open time proposal says so in the list and in the matrix.
+describe('a request with a proposed time', () => {
+  const rows = [
+    reservation(1, {
+      time: '19:00',
+      bookingStatus: 'request',
+      proposal: { date: DATE, time: '20:30', startAt: `${DATE}T18:30:00.000Z` },
+    }),
+    reservation(2, { time: '21:00', bookingStatus: 'request' }),
+  ];
+
+  it('the list marks it "Voorgesteld", with the proposed time; a request without one has no mark', async () => {
+    setup({ rows });
+    renderApp(page());
+    const table = await screen.findByRole('table', { name: 'Reserveringen' });
+    const [withProposal, without] = within(table).getAllByRole('row').slice(1);
+    const badge = within(withProposal!).getByText('Voorgesteld');
+    expect(badge).toHaveAttribute('title', `Voorgesteld: ${DATE} 20:30`);
+    expect(within(without!).queryByText('Voorgesteld')).toBeNull();
+  });
+
+  it('the matrix marks its block "Voorgesteld", with the proposed time; a request without one has no mark', async () => {
+    setup({ rows });
+    renderApp(page('&view=matrix'));
+    const block = await screen.findByRole('button', { name: /^Gast 1, 19:00/ });
+    const badge = within(block).getByText('Voorgesteld');
+    expect(badge).toHaveAttribute('title', `Voorgesteld: ${DATE} 20:30`);
+    expect(block).toHaveAccessibleName(expect.stringContaining(`Voorgesteld: ${DATE} 20:30`));
+    const other = screen.getByRole('button', { name: /^Gast 2, 21:00/ });
+    expect(within(other).queryByText('Voorgesteld')).toBeNull();
+    expect(other.getAttribute('aria-label')).not.toContain('Voorgesteld');
+  });
+});
+
+// ZC item 6: the mark stands only while the reservation is an open request (as the guest's manage page decides);
+// a proposal whose time has passed keeps it, so staff follow up; once confirmed or cancelled it goes.
+describe('the proposed-time mark follows the open request', () => {
+  const proposal = { date: DATE, time: '20:30', startAt: `${DATE}T18:30:00.000Z` };
+  const rows = [
+    reservation(1, { time: '18:00', bookingStatus: 'confirmed', proposal }),
+    reservation(2, { time: '19:00', bookingStatus: 'cancelled', proposal }),
+    reservation(3, {
+      time: '21:00',
+      bookingStatus: 'request',
+      proposal: { date: '2026-09-21', time: '12:00', startAt: '2026-09-21T10:00:00.000Z' },
+    }),
+  ];
+
+  it('the list marks only the open request, also when its proposal lies in the past', async () => {
+    setup({ rows });
+    renderApp(page());
+    const table = await screen.findByRole('table', { name: 'Reserveringen' });
+    const lines = within(table).getAllByRole('row').slice(1);
+    const line = (name: string) => lines.find((l) => within(l).queryByRole('button', { name }))!;
+    expect(lines).toHaveLength(3);
+    expect(within(line('Gast 1')).queryByText('Voorgesteld')).toBeNull();
+    expect(within(line('Gast 2')).queryByText('Voorgesteld')).toBeNull();
+    expect(within(line('Gast 3')).getByText('Voorgesteld')).toHaveAttribute('title', 'Voorgesteld: 2026-09-21 12:00');
+  });
+
+  it('the matrix marks only the open request, in the pill and in the name', async () => {
+    setup({ rows });
+    renderApp(page('&view=matrix'));
+    const open = await screen.findByRole('button', { name: /^Gast 3, 21:00/ });
+    expect(within(open).getByText('Voorgesteld')).toBeInTheDocument();
+    const confirmed = screen.getByRole('button', { name: /^Gast 1, 18:00/ });
+    expect(within(confirmed).queryByText('Voorgesteld')).toBeNull();
+    expect(confirmed.getAttribute('aria-label')).not.toContain('Voorgesteld');
+    expect(confirmed.getAttribute('title')).not.toContain('Voorgesteld');
+    for (const block of screen.queryAllByRole('button', { name: /^Gast 2,/ })) {
+      expect(within(block).queryByText('Voorgesteld')).toBeNull();
+      expect(block.getAttribute('aria-label')).not.toContain('Voorgesteld');
+    }
   });
 });
 
@@ -571,6 +744,7 @@ describe('reservation types (block B29; FEAT-003 C5, C9–C12)', () => {
     version: 1,
     translations: {},
     availability: { zoneIds: [], days: [] },
+    visibility: 'public' as const,
   });
   const types = [
     type(LUNCH, 'Lunch', '#A8761F'),
@@ -593,8 +767,8 @@ describe('reservation types (block B29; FEAT-003 C5, C9–C12)', () => {
     const table = await screen.findByRole('table', { name: 'Reserveringen' });
     // FEAT-014 item 2: the counts per type are in the Filters menu, no longer a row above the list.
     expect(screen.queryByRole('group', { name: 'Reserveringen per type' })).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Filters' }));
-    const bar = screen.getByRole('group', { name: 'Filters' });
+    fireEvent.click(screen.getByRole('button', { name: /^Meer opties/ }));
+    const bar = screen.getByRole('group', { name: 'Meer opties' });
     // Cancelled bookings are not counted, as in the period report; a switched-off type without bookings is hidden.
     expect(within(bar).getByRole('button', { name: /Lunch 2/ })).toBeVisible();
     expect(within(bar).getByRole('button', { name: /Borrel 1/ })).toBeVisible();
@@ -618,8 +792,8 @@ describe('reservation types (block B29; FEAT-003 C5, C9–C12)', () => {
     setup({ rows: [reservation(1)] });
     renderApp(page(`&r=${reservation(1).id}`));
     await screen.findByRole('table', { name: 'Reserveringen' });
-    fireEvent.click(screen.getByRole('button', { name: 'Filters' }));
-    expect(within(screen.getByRole('group', { name: 'Filters' })).queryByText('Type')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /^Meer opties/ }));
+    expect(within(screen.getByRole('group', { name: 'Meer opties' })).queryByText('Type')).toBeNull();
     expect(await screen.findByText(/Nog geen reserveringstypes/)).toBeVisible();
   });
 

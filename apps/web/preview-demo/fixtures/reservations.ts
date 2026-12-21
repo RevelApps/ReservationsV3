@@ -74,6 +74,7 @@ export function floor(locationId: string, date: string): FloorType {
       onlineBookable: true,
       priority: 0,
       overbookPct: 0,
+      bookingMode: 'instant' as const,
       sortOrder: z.n - 1,
       ...audit,
     })),
@@ -179,6 +180,8 @@ function makeReservation(b: Booking, date: string): Reservation {
     channel: b.source === 'widget' ? 'online' : 'counter',
     source: b.source ?? 'phone',
     sourceDetail: null,
+    transferred: false,
+    guestBlocked: false,
     guestId: null,
     guest: { name: b.name, email: b.email ?? null, phone: b.phone },
     language: 'nl',
@@ -354,13 +357,14 @@ const type = (id: string, name: string, colour: string, position: number, usage:
   active: true,
   translations: {},
   availability: { zoneIds: [], days: [] },
+  visibility: 'public',
   position,
   usage,
   version: 1,
 });
 
 export const RESERVATION_TYPES: ReservationType[] = [
-  type(RT_DINER, 'Diner', '#7D7B57', 0, 214),
+  type(RT_DINER, 'Diner', '#5B7290', 0, 214),
   type(RT_CHEF, 'Chef’s menu', '#2F4B3A', 1, 37),
   type(RT_KERST, 'Kerst', '#8C2F39', 2, 9),
 ];

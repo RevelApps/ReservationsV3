@@ -2,6 +2,7 @@ import type { GiftCard, GiftCardDetail, GiftCardList, GiftCardProduct } from '@g
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { error, fakeApi, type Handler, LOC_A, location, me, ok, ORG, renderApp } from '../../test/harness';
+import { openMenuGroup } from '../../test/menu';
 import { ALL_PERMISSIONS, DATE, floor, operationalDay, reservation } from '../../test/reservation-fixtures';
 
 // FEAT-025 P1 slice 3b (§ 4; DR-169, DR-170): the staff screens —
@@ -178,6 +179,7 @@ function setup(handlers: Record<string, Handler> = {}, permissions = OWNER) {
             usage: 0,
             translations: {},
             availability: { zoneIds: [], days: [] },
+            visibility: 'public' as const,
             version: 1,
           },
         ],
@@ -199,7 +201,9 @@ describe('the Gift cards list (FEAT-025 § 4)', () => {
     expect(within(outstanding).getByText(money('€ 300,00'))).toBeInTheDocument();
     expect(screen.getByText('Voor Sanne')).toBeInTheDocument();
     expect(screen.getByText(/•••• NPQR/)).toBeInTheDocument();
-    expect(screen.getAllByRole('link', { name: 'Cadeaubonnen' }).length).toBeGreaterThan(0);
+    // OS-002: in the menu group Gasten.
+    expect(within((await openMenuGroup('Gasten'))!).getByRole('link', { name: 'Cadeaubonnen' })).toBeInTheDocument();
+    fireEvent.keyDown(document, { key: 'Escape' });
     const before = api.count(`GET ${BASE}/gift-cards`);
     fireEvent.click(screen.getByRole('button', { name: 'Verlopen' }));
     expect(screen.getByRole('button', { name: 'Verlopen' })).toHaveAttribute('aria-pressed', 'true');
@@ -264,7 +268,8 @@ describe('the Gift cards list (FEAT-025 § 4)', () => {
     setup({}, [...ALL_PERMISSIONS, 'settings.modify']);
     renderApp(`/l/${LOC_A}/gift-cards`);
     expect(await screen.findByRole('heading', { level: 1 })).not.toHaveTextContent('Cadeaubonnen');
-    expect(screen.queryByRole('link', { name: 'Cadeaubonnen' })).toBeNull();
+    const group = await openMenuGroup('Gasten');
+    expect(group && within(group).queryByRole('link', { name: 'Cadeaubonnen' })).toBeNull();
   });
 });
 

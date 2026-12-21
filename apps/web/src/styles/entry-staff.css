@@ -2,6 +2,10 @@
    One file per entry on purpose (register DR-122): imported one by one, the
    sheets both entries use became a shared chunk that the build loaded first,
    so tokens and tablet rules lost to the sheets they are meant to override. */
+/* guestit. one (OS-002): the one brand source, first, so the sheets below can use its variables. */
+@import '../../vendor/guestit-one/guestit-one.css';
+/* OS-002: the guestit. one shell (top bar and navigation panel), before Book's own sheets. */
+@import '../../vendor/guestit-one/shell.css';
 @import './tokens.css';
 @import './base.css';
 @import './auth.css';
@@ -21,3 +25,7 @@
 @import './staff-theme.css';
 @import './responsive.css';
 @import './phone.css';
+/* Book inside the guestit. one shell (OS-002), last but for print.css: it places Book's work area in the shell. */
+@import './g1-shell.css';
+/* DR-191 (P): the service list's print view; last, so its @media print wins. */
+@import './print.css';

@@ -223,16 +223,65 @@ describe('the reservation editor as in the prototype', () => {
     let planned = true;
     setup([r], {
       [`GET ${BASE}/reservations/${r.id}/reminder`]: () =>
-        ok({ planned, sms: false, daysAhead: planned ? 5 : 1, minDays: 2, enabled: true }),
+        ok({
+          planned,
+          sms: false,
+          daysAhead: planned ? 5 : 1,
+          minDays: 2,
+          enabled: true,
+          // ZC item 4: the stored moment, here 48 hours before arrival (not the default 24).
+          dueAt: planned ? new Date(Date.parse(r.startAt) - 48 * 3_600_000).toISOString() : null,
+        }),
     });
     const first = renderApp(page(`&r=${r.id}`));
     fireEvent.click(await screen.findByRole('tab', { name: 'Gast' }));
-    expect(await screen.findByText('Herinnering: 24 uur vooraf per e-mail.')).toBeInTheDocument();
+    expect(await screen.findByText('Herinnering: 48 uur vooraf per e-mail.')).toBeInTheDocument();
     first.unmount();
     planned = false;
     renderApp(page(`&r=${r.id}`));
     fireEvent.click(await screen.findByRole('tab', { name: 'Gast' }));
     expect(await screen.findByText('Geen herinnering: 1 dag vooruit geboekt, de drempel is 2.')).toBeInTheDocument();
+  });
+
+  it('a missing reminder never gets a wrong reason: an SMS-only reminder shows, otherwise neutral words (ZC item 4, Codex)', async () => {
+    const r = reservation(1);
+    let state = { planned: false, sms: false, daysAhead: 7, minDays: 0 };
+    setup([r], {
+      [`GET ${BASE}/reservations/${r.id}/reminder`]: () => ok({ ...state, enabled: true, dueAt: null }),
+    });
+    const open = async () => {
+      const view = renderApp(page(`&r=${r.id}`));
+      fireEvent.click(await screen.findByRole('tab', { name: 'Gast' }));
+      return view;
+    };
+    // "Always" and booked a week ahead, but no e-mail reminder (e.g. no e-mail address): not "booked too late".
+    let view = await open();
+    expect(await screen.findByText('Geen herinnering gepland voor deze reservering.')).toBeInTheDocument();
+    expect(screen.queryByText(/geboekt toen/)).toBeNull();
+    view.unmount();
+    // Past the threshold, yet none: the days and the threshold are not the reason.
+    state = { planned: false, sms: false, daysAhead: 7, minDays: 2 };
+    view = await open();
+    expect(await screen.findByText('Geen herinnering gepland voor deze reservering.')).toBeInTheDocument();
+    expect(screen.queryByText(/drempel/)).toBeNull();
+    view.unmount();
+    // Only a phone number: the reminder goes by text message only, never "no reminder".
+    state = { planned: false, sms: true, daysAhead: 7, minDays: 0 };
+    await open();
+    expect(await screen.findByText('Herinnering: alleen per sms.')).toBeInTheDocument();
+    expect(screen.queryByText(/Geen herinnering/)).toBeNull();
+  });
+
+  it('a night service booked the evening before (daysAhead -1) gets the neutral line, not "-1 day ahead" (ZC item 4, Codex)', async () => {
+    const r = reservation(1);
+    setup([r], {
+      [`GET ${BASE}/reservations/${r.id}/reminder`]: () =>
+        ok({ planned: false, sms: false, daysAhead: -1, minDays: 2, enabled: true, dueAt: null }),
+    });
+    renderApp(page(`&r=${r.id}`));
+    fireEvent.click(await screen.findByRole('tab', { name: 'Gast' }));
+    expect(await screen.findByText('Geen herinnering gepland voor deze reservering.')).toBeInTheDocument();
+    expect(screen.queryByText(/drempel/)).toBeNull();
   });
 
   it('agreements: one quiet line, then the form; a discount is recorded, used and listed', async () => {
@@ -294,5 +343,31 @@ describe('the reservation editor as in the prototype', () => {
     expect(await screen.findByText('Toegepast · Niet met andere acties · Sanne')).toBeInTheDocument();
     // Used: no removal any more.
     expect(screen.queryByRole('button', { name: 'Afspraak 15% op de rekening verwijderen' })).toBeNull();
+  });
+});
+
+describe('a reservation under option (ZC item 2, Codex finding 2)', () => {
+  it('after the arrival (seated, done) the option is no longer shown, in the list nor in the editor', async () => {
+    const seated = reservation(1, { visitStatus: 'seated', optionUntil: '2026-09-21T10:00:00.000Z' });
+    const done = reservation(2, { time: '20:00', visitStatus: 'done', optionUntil: '2026-09-21T10:00:00.000Z' });
+    setup([seated, done]);
+    renderApp(page(`&r=${seated.id}`));
+    await screen.findByRole('button', { name: 'Meer acties' });
+    expect(screen.queryAllByTestId('option-pill')).toEqual([]);
+  });
+
+  it('an expected reservation whose option ran out still shows it, and staff can lift it', async () => {
+    // The fixture's day lies in the past: the arrival has passed, the guest is still expected.
+    const r = reservation(1, { optionUntil: '2026-09-21T10:00:00.000Z' });
+    const api = setup([r], {
+      [`POST ${BASE}/reservations/${r.id}/option`]: () => ok({ ...r, optionUntil: null, version: 2 }),
+    });
+    renderApp(page(`&r=${r.id}`));
+    expect((await screen.findAllByTestId('option-pill')).map((p) => p.textContent)).toContain('Optie verlopen');
+    fireEvent.click(screen.getByRole('button', { name: 'Meer acties' }));
+    expect(screen.queryByRole('menuitem', { name: 'Onder optie (1 week)' })).toBeNull();
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Optie opheffen' }));
+    await waitFor(() => expect(api.count(`POST ${BASE}/reservations/${r.id}/option`)).toBe(1));
+    expect(api.calls.find((c) => c.key.endsWith('/option'))!.body).toEqual({ until: null, version: 1 });
   });
 });

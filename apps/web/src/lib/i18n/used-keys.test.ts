@@ -174,6 +174,8 @@ const DYNAMIC = [
     'IMPORT_COMMITTED',
     'IMPORT_BUSY',
     'IMPORT_NOT_INTERRUPTED',
+    'IMPORT_DRY_RUN_STALE',
+    'IMPORT_SOURCE_ERASED',
     'IMPORT_NOT_COMMITTED',
     'IMPORT_ROLLED_BACK',
     'FORBIDDEN',
@@ -211,6 +213,7 @@ const DYNAMIC = [
     'IMPORT_FILE_MISSING',
     'IMPORT_BUSY',
     'IMPORT_FAILED',
+    'IMPORT_BATCH_COMMITTING',
   ].map((k) => `settings.import.errors.${k}`),
   ...TARGET_FIELD_KEYS.map((k) => `settings.import.fields.${k.replace('.', '_')}`),
   // FEAT-027: statuses, failures, stages, notes, categories and the template match chosen at runtime

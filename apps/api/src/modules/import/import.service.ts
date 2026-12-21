@@ -12,7 +12,7 @@ import {
   type IdentityResolution,
   type ImportExceptions,
   type ImportExceptionsQuery,
-  type ImportPreview,
+  ImportPreview,
   type OccupancyChoice,
   type ResolveImportRequest,
   type RowIssue,
@@ -29,15 +29,25 @@ import {
   type MappingEntry,
   type MappingIssue,
   missingFields,
+  MULTI_COLUMN_FIELDS,
   SourceSchema,
   type TargetField,
   type ValueMapping,
 } from '@guestit/contracts';
 import {
   checkValueMappings,
+  isHeldValue,
   type ColumnChoice,
   computePreview,
+  FILL_NOTICES,
+  type FillRow,
   type GroupDecision,
+  type GroupStart,
+  importedInstant,
+  loadFillProfiles,
+  markNotFilled,
+  mergedFillProfile,
+  noticesOf,
   planRow,
   type RecordFacts,
   type RowValues,
@@ -52,6 +62,12 @@ import {
   type ObjectStore,
   loadDocument,
   NeedsExtractionError,
+  jobLocationOf,
+  type JobLocation,
+  DEPENDENCIES_KEY,
+  dependenciesOf,
+  lockBatch,
+  otherLocationColumns,
 } from '@guestit/backend';
 import { sql, type Transaction } from 'kysely';
 import { z } from 'zod';
@@ -64,7 +80,7 @@ import type { DB } from '../../database/db.generated';
 import type { TenantContext } from '../../database/tenant-context';
 import { AuditWriter } from '../audit/audit-writer';
 import { PermissionChecker } from '../tenancy/access';
-import { COMMIT_STATES, commitParts } from './import-commit.records';
+import { assertNotErased, COMMIT_STATES, commitParts, sourceErasedRefused } from './import-commit.records';
 import { ScopedRepository } from '../tenancy/scoped-repository';
 
 export const IMPORT_STORE = Symbol('IMPORT_STORE');
@@ -187,6 +203,16 @@ export class ImportService extends ScopedRepository {
             .executeTakeFirst();
           if (!batch) throw invalid('IMPORT_BATCH', 'batchId', 'This upload does not exist.');
           batchId = batch.id;
+          // DR-194 (k), Codex delta on e5b4df9b, point 3: no file joins a batch that anonymisation erased (the
+          // batch's jobs FOR UPDATE in id order, as erasure locks them).
+          const members = await trx
+            .selectFrom('import_job')
+            .select('erased_at')
+            .where('batch_id', '=', batchId)
+            .orderBy('id')
+            .forUpdate()
+            .execute();
+          if (members.some((m) => m.erased_at !== null)) throw sourceErasedRefused();
           const count = await trx
             .selectFrom('import_job')
             .select((eb) => eb.fn.countAll<string>().as('n'))
@@ -390,9 +416,14 @@ export class ImportService extends ScopedRepository {
   }
 
   async get(scope: TenantContext, id: string): Promise<ImportJob> {
+    // DR-194 (D1): the location, read before the transaction — `resumable` checks it as the resume does.
+    const location = await jobLocationOf(this.db, {
+      organisationId: scope.organisationId,
+      locationId: locationOf(scope),
+    });
     return this.inScope(scope, async (trx) => {
       const row = await this.row(trx, scope, id);
-      return this.detail(trx, row);
+      return this.detail(trx, row, location);
     });
   }
 
@@ -403,6 +434,7 @@ export class ImportService extends ScopedRepository {
       const row = await this.row(trx, scope, id, true);
       checkVersion(row.version, version);
       refuseCommitted(row.status);
+      await assertNotErased(trx, id);
       if (row.status === 'analyzing') throw ApiError.conflict('IMPORT_BUSY', 'The file is being analysed.');
       if (row.status === 'failed') {
         throw ApiError.conflict('IMPORT_FAILED', 'This file could not be read; upload a corrected file.');
@@ -448,6 +480,8 @@ export class ImportService extends ScopedRepository {
       const row = await this.row(trx, scope, id);
       checkVersion(row.version, body.version);
       refuseCommitted(row.status);
+      // DR-194 (k): never load the source of an erased job (checked again under the write lock).
+      await assertNotErased(trx, id);
       if (!MAPPABLE.has(row.status)) {
         throw ApiError.conflict('IMPORT_NOT_ANALYZED', 'Map the columns once the file has been analysed.');
       }
@@ -455,6 +489,13 @@ export class ImportService extends ScopedRepository {
     });
     const schema = SourceSchema.parse(before.schema_json);
     const columns = schema.columns.map((column) => column.name);
+    // DR-194 (D1): a bookings column of another location can only be ignored, also by hand. Codex review of
+    // 3cc150ad: computed again from the names and the job's location, also for a job analysed before the flag.
+    const otherLocation = otherLocationColumns(
+      columns,
+      await jobLocationOf(this.db, { organisationId: scope.organisationId, locationId }),
+    );
+    for (const column of schema.columns) if (column.otherLocation) otherLocation.add(column.name);
 
     // The person's choices: known columns, each once; a target field at most once; value mappings that fit.
     const chosen = new Map<string, TargetField | null>();
@@ -466,8 +507,16 @@ export class ImportService extends ScopedRepository {
       if (chosen.has(mapping.sourceColumn)) {
         throw invalid('IMPORT_DUPLICATE_COLUMN', 'mappings', 'Each column can be mapped once.');
       }
+      if (mapping.targetField && otherLocation.has(mapping.sourceColumn)) {
+        throw invalid(
+          'IMPORT_OTHER_LOCATION_COLUMN',
+          'mappings',
+          'The bookings of another location can only be left out of this import.',
+        );
+      }
       if (mapping.targetField) {
-        if (targets.has(mapping.targetField)) {
+        // DR-189 (part 2): only a note-line field may take several columns.
+        if (targets.has(mapping.targetField) && !MULTI_COLUMN_FIELDS.includes(mapping.targetField)) {
           throw invalid('IMPORT_DUPLICATE_TARGET', 'mappings', 'Each field can be the target of one column only.');
         }
         targets.add(mapping.targetField);
@@ -498,7 +547,7 @@ export class ImportService extends ScopedRepository {
       throw invalid(
         'IMPORT_VALUE_MAPPING',
         'valueMappings',
-        'A value can only be mapped onto an allowed value of a status or language column.',
+        'A value can only be mapped onto an allowed value of a status, language, salutation or guest status column.',
       );
     }
 
@@ -513,7 +562,19 @@ export class ImportService extends ScopedRepository {
     if (!document)
       throw ApiError.conflict('IMPORT_FILE_MISSING', 'The uploaded file is no longer available; upload it again.');
     const nextVersion = before.mapping_version + 1;
-    const evaluated = evaluateMapping(document, schema, choices, body.valueMappings, 'manual', {
+    // DR-178 (i), Codex review of 47f3fb14: a value the AI's answer held for the person keeps waiting while
+    // the column keeps its field, until the person maps that value.
+    const given = new Set(
+      body.valueMappings.map((m) => `${m.sourceColumn}\u0000${m.sourceValue.trim().toLowerCase()}`),
+    );
+    const held = current.flatMap((row) =>
+      row.target_field !== null && chosen.get(row.source_column) === row.target_field
+        ? (row.value_mappings_json as unknown as ValueMapping[]).filter(
+            (m) => isHeldValue(m) && !given.has(`${m.sourceColumn}\u0000${m.sourceValue.trim().toLowerCase()}`),
+          )
+        : [],
+    );
+    const evaluated = evaluateMapping(document, schema, choices, [...body.valueMappings, ...held], 'manual', {
       country: before.country,
       version: nextVersion,
     });
@@ -526,9 +587,18 @@ export class ImportService extends ScopedRepository {
 
     const now = this.clock.now();
     return this.inScope(scope, async (trx) => {
+      // DR-194 (D1; Codex review of 68096c27): the files of the batch are held, in the commit worker's order, and
+      // none is remapped while a file of the batch is queued or committing (its dry run read them).
+      if ((await lockBatch(trx, id)).committing) {
+        throw ApiError.conflict(
+          'IMPORT_BATCH_COMMITTING',
+          'A file of this upload is being imported; change the mapping once it is done.',
+        );
+      }
       const row = await this.row(trx, scope, id, true);
       // Checked again under the row lock: another save or an analysis may have finished in between.
       checkVersion(row.version, body.version);
+      await assertNotErased(trx, id);
       if (row.mapping_version !== before.mapping_version || !MAPPABLE.has(row.status)) {
         throw stale();
       }
@@ -560,7 +630,8 @@ export class ImportService extends ScopedRepository {
           after: {
             mappingVersion: nextVersion,
             mapped: mapping.entries.filter((entry) => entry.targetField).length,
-            valueMappings: mapping.valueMappings.length,
+            // Codex review of 609fae2b, point 3: a value held for the person is no mapping.
+            valueMappings: mapping.valueMappings.filter((value) => !isHeldValue(value)).length,
             missing: mapping.missing,
           },
         },
@@ -590,10 +661,14 @@ export class ImportService extends ScopedRepository {
       if (decision !== 'granted') throw ApiError.forbidden();
     }
     const now = this.clock.now();
+    // DR-194 (D1, the central filter): the location, read before the transaction (no second connection inside it).
+    const location = await jobLocationOf(this.db, { organisationId: scope.organisationId, locationId });
     return this.inScope(scope, async (trx) => {
       const row = await this.row(trx, scope, id, true);
       checkVersion(row.version, body.version);
       refuseCommitted(row.status);
+      // DR-194, Codex delta on cf2ee44a, point 1: never a dry run of a source whose guest was anonymised.
+      await assertNotErased(trx, id);
       if (row.status === 'analyzing' || row.status === 'validating') {
         throw ApiError.conflict('IMPORT_BUSY', 'The import is being processed.');
       }
@@ -608,6 +683,7 @@ export class ImportService extends ScopedRepository {
       if (mapped.length === 0 || missingFields(mapped).length > 0) {
         throw ApiError.conflict('IMPORT_MAPPING_INCOMPLETE', 'Map the mandatory fields before the dry run.');
       }
+      refuseOtherLocation(location, mapping);
       await trx
         .updateTable('import_job')
         .set({
@@ -712,7 +788,8 @@ export class ImportService extends ScopedRepository {
               ? { name: values.name, email: values.email, phone: values.phone }
               : null,
           reservation:
-            values.date || values.time || values.partySize !== null
+            // `!= null`: an anonymised guest's row keeps no values (eraseGuestTraces).
+            values.date || values.time || values.partySize != null
               ? { date: values.date, time: values.time, partySize: values.partySize, areaOrTable: values.areaOrTable }
               : null,
           candidates: own.map((c) => ({
@@ -755,6 +832,8 @@ export class ImportService extends ScopedRepository {
     return this.inScope(scope, async (trx) => {
       const row = await this.row(trx, scope, id, true);
       checkVersion(row.version, body.version);
+      // DR-194, Codex delta on cf2ee44a, point 3: the erased rows are not planned again (409, never a 500).
+      await assertNotErased(trx, id);
       const run = await this.currentRun(trx, id, row.status);
       const job = await trx
         .selectFrom('import_job')
@@ -844,6 +923,7 @@ export class ImportService extends ScopedRepository {
       const found = new Set(affected.map((r) => r.id));
       if (recordIds.some((r) => !found.has(r)))
         throw invalid('IMPORT_UNKNOWN_ROW', 'decisions', 'No such row in this dry run.');
+      const reissued = await this.markDecided(trx, scope, affected, groups, options.dietary, now);
       for (const record of affected) {
         const facts = record.facts_json as unknown as RecordFacts;
         const occurrence = times.get(record.id) ?? (record.occurrence as 'first' | 'second' | null);
@@ -859,11 +939,12 @@ export class ImportService extends ScopedRepository {
           (record.group_key ? groups.get(record.group_key) : undefined) ??
           (await this.storedDecision(trx, id, run, record.group_key, previous.guest));
         const values = record.normalised_json as unknown as RowValues;
+        const issues = reissued.get(record.id) ?? previous.issues ?? [];
         const planned = planRow(
           {
             rowNumber: record.row_number,
             values,
-            issues: previous.issues ?? [],
+            issues,
             hasGuest: previous.entities.guest,
             hasReservation: previous.entities.reservation,
             group: record.group_key,
@@ -880,7 +961,8 @@ export class ImportService extends ScopedRepository {
             guest_action: planned.guestAction,
             reservation_action: planned.reservationAction,
             causes: planned.causes,
-            plan_json: JSON.stringify({ ...planned.plan, issues: previous.issues ?? [], entities: previous.entities }),
+            plan_json: JSON.stringify({ ...planned.plan, issues, entities: previous.entities }),
+            issues: issues.map((issue) => issue.code),
             updated_at: now,
             version: record.version + 1,
           })
@@ -888,10 +970,26 @@ export class ImportService extends ScopedRepository {
           .execute();
       }
 
-      const preview = await computePreview(trx, id, run, job.counts_json as unknown as ImportPreview);
+      // DR-189: the notices again over the whole run (a decision can add or remove them).
+      const stored = await trx
+        .selectFrom('import_record')
+        .select('plan_json')
+        .where('import_job_id', '=', id)
+        .where('run', '=', run)
+        .execute();
+      const fixed = job.counts_json as unknown as ImportPreview;
+      const notices = noticesOf(
+        stored.map((r) => ((r.plan_json as unknown as { issues?: RowIssue[] } | null)?.issues ?? []) as RowIssue[]),
+      );
+      const preview = await computePreview(trx, id, run, { ...fixed, notices });
       await trx
         .updateTable('import_job')
-        .set({ counts_json: JSON.stringify(preview), updated_at: now, version: row.version + 1 })
+        .set({
+          // DR-194 (D1, the dry run's dependencies): the record of what the dry run read stays.
+          counts_json: JSON.stringify({ ...preview, [DEPENDENCIES_KEY]: dependenciesOf(job.counts_json) }),
+          updated_at: now,
+          version: row.version + 1,
+        })
         .where('id', '=', id)
         .execute();
       await this.audit.tenant(
@@ -916,6 +1014,85 @@ export class ImportService extends ScopedRepository {
       );
       return this.detail(trx, await this.row(trx, scope, id));
     });
+  }
+
+  /**
+   * DR-189: the notice not_filled of the decided
+   * groups, again, now that it is known which profile each fills (as the dry
+   * run does for a group it matched): nothing is dropped silently. The parse's
+   * not_filled on a second email or phone stays (DR-194 (j)). A new
+   * guest starts from its first row; a link fills the chosen profile; a merge
+   * takes no values from the file; a skip leaves the group out (no notices).
+   * Returns the new issue lists by record id.
+   */
+  private async markDecided(
+    trx: Transaction<DB>,
+    scope: TenantContext,
+    affected: {
+      id: string;
+      row_number: number;
+      group_key: string | null;
+      normalised_json: unknown;
+      facts_json: unknown;
+      plan_json: unknown;
+    }[],
+    groups: Map<string, GroupDecision>,
+    dietary: boolean,
+    now: Date,
+  ): Promise<Map<string, RowIssue[]>> {
+    const decided = affected
+      .filter((r) => r.group_key !== null && groups.has(r.group_key))
+      .sort((a, b) => a.row_number - b.row_number);
+    const reissued = new Map<string, RowIssue[]>();
+    if (decided.length === 0) return reissued;
+    const ids = [...groups.values()].flatMap((d) => [d.guestId, d.mergeGuestId].filter((g): g is string => !!g));
+    const profiles = await loadFillProfiles(trx, scope.organisationId, ids);
+    const location = await trx
+      .selectFrom('location')
+      .select('timezone')
+      .where('id', '=', locationOf(scope))
+      .executeTakeFirstOrThrow();
+    const rows: FillRow[] = decided.map((r) => {
+      const plan = r.plan_json as { issues?: RowIssue[]; entities: { guest: boolean } };
+      const sources = (r.facts_json as RecordFacts).fill;
+      // DR-194 (j), Codex round 2, point 6: a not_filled on the second email or phone that the fill did not make
+      // is the parse's (useAlternatives: the guest has another value), so it stays. The fill marks those fields
+      // only when the second value became the row's own (fromAlternative); then the parse marked none.
+      const fromParse = (issue: RowIssue) =>
+        (issue.field === 'guest.emailAlt' && !sources?.fromAlternative.email) ||
+        (issue.field === 'guest.phoneAlt' && !sources?.fromAlternative.phone);
+      return {
+        values: r.normalised_json as RowValues,
+        issues: (plan.issues ?? []).filter((issue) => !FILL_NOTICES.includes(issue.code) || fromParse(issue)),
+        hasGuest: plan.entities.guest,
+        sources,
+      };
+    });
+    markNotFilled(
+      rows,
+      decided.map((r) => r.group_key),
+      (group): GroupStart => {
+        const decision = groups.get(group)!;
+        const target = decision.guestId ? profiles.get(decision.guestId) : undefined;
+        if (decision.resolution === 'new') return { kind: 'new' };
+        if (decision.resolution === 'link' && target) return { kind: 'existing', profile: target };
+        const source = decision.mergeGuestId ? profiles.get(decision.mergeGuestId) : undefined;
+        if (decision.resolution === 'merge' && target && source) {
+          return { kind: 'existing', profile: mergedFillProfile(target, source), fills: false };
+        }
+        return { kind: 'pending' };
+      },
+      { dietary, instantOf: (value) => importedInstant(value, location.timezone, now).getTime() },
+    );
+    decided.forEach((r, i) =>
+      reissued.set(
+        r.id,
+        rows[i]!.issues.filter(
+          (issue, at, all) => all.findIndex((other) => other.field === issue.field && other.code === issue.code) === at,
+        ),
+      ),
+    );
+    return reissued;
   }
 
   /** The latest dry run, while its preview is current. */
@@ -1080,7 +1257,8 @@ export class ImportService extends ScopedRepository {
     return map;
   }
 
-  private async detail(trx: Transaction<DB>, row: JobRow): Promise<ImportJob> {
+  /** `location`: only `get` passes it; the steps before the commit never return an interrupted job. */
+  private async detail(trx: Transaction<DB>, row: JobRow, location: JobLocation | null = null): Promise<ImportJob> {
     const batches = await this.batchJobs(trx, row.batch_id ? [row.batch_id] : []);
     const summary = summaryOf(row, await this.sameFileAs(trx, row), batches);
     const schema = row.schema_json ? SourceSchema.parse(row.schema_json) : null;
@@ -1097,7 +1275,10 @@ export class ImportService extends ScopedRepository {
         sampleValid: m.sample_valid === null ? null : Number(m.sample_valid),
         issues: m.issues as MappingIssue[],
       }));
-      const valueMappings = rows.flatMap((m) => m.value_mappings_json as unknown as ValueMapping[]);
+      // A value held for the person (DR-178 i) is not a value mapping: the column's unmapped_value shows it waits.
+      const valueMappings = rows
+        .flatMap((m) => m.value_mappings_json as unknown as ValueMapping[])
+        .filter((m) => !isHeldValue(m));
       mapping = {
         version: row.mapping_version,
         origin: rows.some((m) => m.accepted_by !== null)
@@ -1110,7 +1291,8 @@ export class ImportService extends ScopedRepository {
         missing: missingFields(entries.flatMap((entry) => (entry.targetField ? [entry.targetField] : []))),
       };
     }
-    const preview = row.dry_run > 0 && row.counts_json ? (row.counts_json as unknown as ImportPreview) : null;
+    // Parsed, not cast: what the API sends is the preview's own fields (the dry run's record stays internal).
+    const preview = row.dry_run > 0 && row.counts_json ? ImportPreview.parse(row.counts_json) : null;
     // FEAT-027 (DR-178 g): what the file holds; configuration is reported, not imported.
     const categories = schema
       ? categoriesOf(
@@ -1120,7 +1302,7 @@ export class ImportService extends ScopedRepository {
           summary.source?.categories ?? [],
         )
       : null;
-    return { ...summary, categories, schema, mapping, preview, ...(await commitParts(trx, row)) };
+    return { ...summary, categories, schema, mapping, preview, ...(await commitParts(trx, row, location)) };
   }
 
   private storeOrOff(): ObjectStore {
@@ -1273,4 +1455,27 @@ function problem(status: HttpStatus, code: string, message: string): ApiError {
 
 function invalid(code: string, field: string, message: string): ApiError {
   return new ApiError(HttpStatus.UNPROCESSABLE_ENTITY, 'validation', code, message, [{ field, code }]);
+}
+
+/**
+ * DR-194 (D1; Codex review of 3cc150ad, point 1): a mapping that gives a
+ * bookings column of another location a field is refused (422), also one
+ * saved before D1 — early feedback; the guarantee is the central filter of the
+ * dry run and the commit (DR-194 k). Computed from the column names and the
+ * job's location, read before the caller's transaction.
+ */
+export function refuseOtherLocation(
+  location: JobLocation,
+  mapping: readonly { source_column: string; target_field: string | null }[],
+): void {
+  const given = mapping.filter((m) => m.target_field !== null).map((m) => m.source_column);
+  if (otherLocationColumns(given, location).size > 0) throw otherLocationRefused();
+}
+
+export function otherLocationRefused(): ApiError {
+  return invalid(
+    'IMPORT_OTHER_LOCATION_COLUMN',
+    'mappings',
+    'The bookings of another location can only be left out of this import.',
+  );
 }

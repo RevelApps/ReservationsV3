@@ -7,6 +7,7 @@ import { guestLanguage } from '../../public/language';
 import { LoadingState } from '../../ui/States';
 import { publicApi } from './api';
 import { BookingFlow, type FlowStart } from './BookingFlow';
+import { LocationInfo } from './LocationInfo';
 import { PublicShell } from './PublicShell';
 import { publicImageUrl, WidgetImages } from './widget-images';
 
@@ -122,6 +123,7 @@ function BookingPageBody({ slug, embed }: { slug: string; embed: boolean }) {
   return (
     <PublicShell location={loc} embed={embed}>
       <BookingFlow slug={slug} location={loc} start={start} />
+      <LocationInfo openingHours={loc.openingHours} />
     </PublicShell>
   );
 }

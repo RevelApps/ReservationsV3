@@ -3,6 +3,7 @@ import {
   CancelReservationRequest,
   DeleteReservationRequest,
   ResendConfirmationRequest,
+  SetReservationOptionRequest,
   AgreementVersionRequest,
   CreateAgreementRequest,
   type ReservationAgreement,
@@ -13,6 +14,7 @@ import {
   GOOGLE_SOURCE_DETAILS,
   POS_SOURCE_DETAIL,
   ConfirmRequestRequest,
+  ProposeTimeRequest,
   CreateRedemptionRequest,
   ReverseRedemptionRequest,
   CreateReservationRequest,
@@ -112,6 +114,8 @@ export class ReservationsController {
       source: body.source ?? (body.channel === 'online' ? 'widget' : 'manual'),
       ...(body.sourceDetail ? { sourceDetail: body.sourceDetail } : {}),
       ...(body.bookingStatus ? { bookingStatus: body.bookingStatus } : {}),
+      // DR-191 (NM): only an explicit false changes anything.
+      ...(body.notifyGuest === false ? { notifyGuest: false } : {}),
       ...(body.requestId ? { requestId: body.requestId } : {}),
       ...(body.guestId ? { guestId: body.guestId } : {}),
       ...(body.guest ? { contact: body.guest } : {}),
@@ -187,7 +191,12 @@ export class ReservationsController {
     @Param('reservationId') id: string,
     @Body(new ZodBody(CancelReservationRequest)) body: CancelReservationRequest,
   ): Promise<ReservationDto> {
-    return toDto(await this.reservations.cancel(ctx.scope, idOf(id), staff(ctx), { version: body.version }));
+    return toDto(
+      await this.reservations.cancel(ctx.scope, idOf(id), staff(ctx), {
+        version: body.version,
+        ...(body.late ? { late: true } : {}),
+      }),
+    );
   }
 
   /** FEAT-024 P5 (DR-161 e): "Delete" — cancel and hide; the reservation and its history stay. */
@@ -214,6 +223,23 @@ export class ReservationsController {
     return toDto(await this.reservations.resendConfirmation(ctx.scope, idOf(id), staff(ctx)));
   }
 
+  /** ZC item 2: under option until a moment, or lift it (until: null). */
+  @Post(':reservationId/option')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission('reservation.modify')
+  async setOption(
+    @Ctx() ctx: RequestContext,
+    @Param('reservationId') id: string,
+    @Body(new ZodBody(SetReservationOptionRequest)) body: SetReservationOptionRequest,
+  ): Promise<ReservationDto> {
+    return toDto(
+      await this.reservations.setOption(ctx.scope, idOf(id), staff(ctx), {
+        until: body.until === null ? null : new Date(body.until),
+        version: body.version,
+      }),
+    );
+  }
+
   /** Block B17 (human review #2, finding 1): the domain has had these since block B13. */
   @Post(':reservationId/no-show')
   @HttpCode(HttpStatus.OK)
@@ -235,6 +261,25 @@ export class ReservationsController {
     @Body(new ZodBody(RestoreReservationRequest)) body: RestoreReservationRequest,
   ): Promise<ReservationResult> {
     return toResult(await this.reservations.restore(ctx.scope, idOf(id), staff(ctx), { version: body.version }));
+  }
+
+  /** ZC item 6: propose another time for a request; the guest accepts it from the manage link. */
+  @Post(':reservationId/proposal')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission('reservation.modify')
+  async propose(
+    @Ctx() ctx: RequestContext,
+    @Param('reservationId') id: string,
+    @Body(new ZodBody(ProposeTimeRequest)) body: ProposeTimeRequest,
+  ): Promise<ReservationDto> {
+    return toDto(
+      await this.reservations.proposeTime(ctx.scope, idOf(id), staff(ctx), {
+        date: body.date,
+        time: body.time,
+        ...(body.occurrence ? { occurrence: body.occurrence } : {}),
+        version: body.version,
+      }),
+    );
   }
 
   @Post(':reservationId/confirm')
@@ -401,7 +446,9 @@ export function toDto(r: Reservation): ReservationDto {
     channel: r.channel,
     source: r.source,
     sourceDetail: r.sourceDetail,
+    transferred: r.transferred,
     guestId: r.guestId,
+    guestBlocked: r.guestBlocked,
     guest: r.guest,
     language: r.language,
     occasion: r.occasion,
@@ -424,5 +471,8 @@ export function toDto(r: Reservation): ReservationDto {
     createdAt: r.createdAt,
     updatedAt: r.updatedAt,
     cancelledAt: r.cancelledAt,
+    optionUntil: r.optionUntil,
+    cancelledLate: r.cancelledLate,
+    proposal: r.proposal,
   };
 }

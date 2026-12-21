@@ -270,3 +270,18 @@
   flex-wrap: wrap;
   gap: 6px;
 }
+
+/* OS-002: on a phone the conversations table keeps to the screen; the last message shortens with an ellipsis. */
+@media (max-width: 560px) {
+  .msgtbl {
+    table-layout: fixed;
+    width: 100%;
+  }
+  .msgtbl .msglast {
+    max-width: none;
+  }
+  .msgtbl :is(th, td) {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}

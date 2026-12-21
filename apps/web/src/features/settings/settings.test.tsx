@@ -2,6 +2,7 @@ import { defaultWidgetDesign, type LocationSettings, type Offer, type Phase } fr
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { error, fakeApi, type Handler, LOC_A, location, me, ok, ORG, renderApp } from '../../test/harness';
+import { openMenuGroup } from '../../test/menu';
 import { ALL_PERMISSIONS, DATE, floor, FLOOR_STAFF, reservation, ZONE_SERRE } from '../../test/reservation-fixtures';
 
 // Block B22a component tests: the settings screens (SET-001 … SET-004,
@@ -147,17 +148,24 @@ describe('the settings menu', () => {
   it('opens from the gear, shows the grouped screens and the rail leads back to the reservations', async () => {
     setup();
     const { router } = renderApp(`/l/${LOC_A}/reservations?date=${DATE}`);
-    fireEvent.click(await screen.findByRole('button', { name: 'Beheer' }));
+    // OS-002: Beheer opens its group; the first destination is the general settings.
+    const admin = (await openMenuGroup('Beheer'))!;
+    fireEvent.click(
+      within(admin)
+        .getAllByRole('link')
+        .find((a) => a.getAttribute('href')?.endsWith('/settings/general'))!,
+    );
     await waitFor(() => expect(router.state.location.pathname).toBe(`/l/${LOC_A}/settings/general`));
-    const restaurant = await screen.findByRole('group', { name: 'Restaurant' });
+    // The settings sections are named groups inside Beheer (OS-002).
+    const settings = (await openMenuGroup('Beheer'))!;
+    const restaurant = within(settings).getByRole('group', { name: 'Restaurant' });
     expect(within(restaurant).getByRole('link', { name: 'Boekbaarheid' })).toBeInTheDocument();
-    expect(screen.getByRole('group', { name: 'Gast & reservering' })).toBeInTheDocument();
+    expect(within(settings).getByRole('group', { name: 'Gast & reservering' })).toBeInTheDocument();
+    fireEvent.keyDown(document, { key: 'Escape' });
     // A location membership does not change HQ's defaults (register DR-72 b).
     expect(screen.queryByRole('link', { name: 'Hoofdkantoor' })).not.toBeInTheDocument();
     // FEAT-024 P1: as in the prototype, the rail (not a back link) leads back.
-    fireEvent.click(
-      within(screen.getByRole('navigation', { name: 'Hoofdmenu' })).getByRole('link', { name: 'Boekingen' }),
-    );
+    fireEvent.click(within((await openMenuGroup('Planning'))!).getByRole('link', { name: 'Boekingen' }));
     await waitFor(() => expect(router.state.location.pathname).toBe(`/l/${LOC_A}/reservations`));
   });
 
@@ -223,6 +231,7 @@ describe('group headings that fold (register DR-126)', () => {
     id: id(n),
     name,
     overbookPct: 0,
+    bookingMode: 'instant' as const,
     sortOrder: n,
   });
   const table = (n: number, zoneId: string, label: string) => ({
@@ -292,6 +301,88 @@ describe('group headings that fold (register DR-126)', () => {
     const put = api.calls.find((c) => c.key === `PUT ${BASE}/zones/${id(2)}`)!;
     expect(put.body).toMatchObject({ name: 'Serre', onlineBookable: false, version: 1, archived: false });
     expect(put.headers['Idempotency-Key']).toBeTruthy();
+  });
+
+  it('sets how guests book a zone online: at once or as a request only (DR-191 (B))', async () => {
+    const api = setup({
+      ...floorOf([zone(1, 'Restaurant'), zone(2, 'Serre')]),
+      ...noCombos,
+      [`PUT ${BASE}/zones/${id(2)}`]: (body) => ok({ ...zone(2, 'Serre'), ...(body as object), version: 2 }),
+    });
+    renderApp(`/l/${LOC_A}/settings/zones`);
+    const select = await screen.findByRole('combobox', { name: 'Serre: hoe gasten online boeken' });
+    expect(select).toHaveValue('instant');
+    fireEvent.change(select, { target: { value: 'request' } });
+    await waitFor(() => expect(api.count(`PUT ${BASE}/zones/${id(2)}`)).toBe(1));
+    expect(api.calls.find((c) => c.key === `PUT ${BASE}/zones/${id(2)}`)!.body).toMatchObject({
+      name: 'Serre',
+      bookingMode: 'request',
+      onlineBookable: true,
+      version: 1,
+    });
+  });
+
+  it('table blocks: one block per ticked table, edit one, lift one after a confirmation (DR-191 (T))', async () => {
+    const blockOf = (n: number, tableId: string) => ({
+      id: id(n),
+      locationId: LOC_A,
+      tableId,
+      startsAt: '2026-09-23T15:00:00.000Z',
+      endsAt: '2026-09-23T21:00:00.000Z',
+      localFrom: { date: '2026-09-23', time: '17:00' },
+      localUntil: { date: '2026-09-23', time: '23:00' },
+      reason: 'damaged' as const,
+      note: 'poot los',
+      createdBy: null,
+      version: 1,
+      createdAt: stamps.createdAt,
+      updatedAt: stamps.updatedAt,
+    });
+    const existing = blockOf(41, id(11));
+    const api = setup({
+      ...floorOf([zone(1, 'Restaurant'), zone(2, 'Serre')]),
+      ...noCombos,
+      [`GET ${BASE}/table-blocks`]: () => ok({ items: [existing] }),
+      [`POST ${BASE}/table-blocks`]: (body) => ({
+        status: 201,
+        body: blockOf(42, (body as { tableId: string }).tableId),
+      }),
+      [`PUT ${BASE}/table-blocks/${id(41)}`]: (body) => ok({ ...existing, ...(body as object), version: 2 }),
+      [`DELETE ${BASE}/table-blocks/${id(41)}`]: () => ok(),
+    });
+    renderApp(`/l/${LOC_A}/settings/zones?tab=blocks`);
+    const panel = await screen.findByTestId('table-blocks');
+    expect(await within(panel).findByText('R1')).toBeInTheDocument();
+    expect(within(panel).getByText(/Beschadigd/)).toBeInTheDocument();
+
+    fireEvent.click(within(panel).getByRole('button', { name: 'Blokkade toevoegen' }));
+    const form = within(panel).getByRole('form', { name: 'Nieuwe blokkade' });
+    fireEvent.click(within(form).getByRole('checkbox', { name: 'R2' }));
+    fireEvent.click(within(form).getByRole('checkbox', { name: 'S1' }));
+    fireEvent.change(within(form).getByLabelText('Reden'), { target: { value: 'private_hire' } });
+    fireEvent.click(within(form).getByRole('button', { name: 'Opslaan' }));
+    await waitFor(() => expect(api.count(`POST ${BASE}/table-blocks`)).toBe(2));
+    const posted = api.calls.filter((c) => c.key === `POST ${BASE}/table-blocks`).map((c) => c.body);
+    expect(posted).toEqual([
+      expect.objectContaining({ tableId: id(12), reason: 'private_hire', note: null }),
+      expect.objectContaining({ tableId: id(13), reason: 'private_hire', note: null }),
+    ]);
+
+    fireEvent.click(await within(panel).findByRole('button', { name: 'Blokkade van R1 wijzigen' }));
+    const edit = within(panel).getByRole('form', { name: 'Blokkade wijzigen' });
+    fireEvent.change(within(edit).getByLabelText('Vanaf tijd'), { target: { value: '18:00' } });
+    fireEvent.click(within(edit).getByRole('button', { name: 'Opslaan' }));
+    await waitFor(() => expect(api.count(`PUT ${BASE}/table-blocks/${id(41)}`)).toBe(1));
+    expect(api.calls.find((c) => c.key === `PUT ${BASE}/table-blocks/${id(41)}`)!.body).toMatchObject({
+      tableId: id(11),
+      from: { date: '2026-09-23', time: '18:00' },
+      version: 1,
+    });
+
+    fireEvent.click(await within(panel).findByRole('button', { name: 'Blokkade van R1 opheffen' }));
+    expect(api.count(`DELETE ${BASE}/table-blocks/${id(41)}`)).toBe(0);
+    fireEvent.click(within(panel).getByRole('button', { name: 'Ja, blokkade van R1 opheffen' }));
+    await waitFor(() => expect(api.count(`DELETE ${BASE}/table-blocks/${id(41)}`)).toBe(1));
   });
 
   it('saves each change of a table on its own and refuses a minimum above the maximum', async () => {
@@ -514,6 +605,7 @@ describe('opening hours, closing days and bookability (FEAT-024 P8)', () => {
     capacity: { mode: 'inherit' },
     sortOrder: 0,
     active: true,
+    zoneIds: [] as string[],
     archived: false,
     archivedAt: null,
     version: 1,
@@ -600,6 +692,42 @@ describe('opening hours, closing days and bookability (FEAT-024 P8)', () => {
     expect(await screen.findByText('Diner gekopieerd naar donderdag.')).toBeInTheDocument();
   });
 
+  it('the zones of a service: none ticked is every zone; ticking one saves it (DR-191 (A))', async () => {
+    const zoneOf = (id: string, name: string, sortOrder: number) => ({
+      ...stamps,
+      id,
+      locationId: LOC_A,
+      name,
+      onlineBookable: true,
+      overbookPct: 0,
+      bookingMode: 'instant' as const,
+      priority: 1,
+      sortOrder,
+      archived: false,
+      archivedAt: null,
+      version: 1,
+    });
+    const binnen = zoneOf(sid(81), 'Binnen', 0);
+    const terras = zoneOf(sid(80), 'Terras', 1);
+    const api = setup({
+      [`GET ${BASE}/services`]: () => ok({ items: week }),
+      [`GET ${BASE}/zones`]: () => ok({ items: [binnen, terras] }),
+      [`PUT ${BASE}/services/${sid(2)}`]: (body) => ok({ ...week[1], ...(body as object), version: 2 }),
+    });
+    renderApp(`/l/${LOC_A}/settings/hours`);
+    fireEvent.click(await screen.findByRole('button', { name: 'Lunch · 12:00–14:30' }));
+    const dialog = await screen.findByRole('dialog');
+    const zones = within(dialog).getByTestId('service-zones');
+    expect(within(zones).getByText('Deze dienst gebruikt alle zones.')).toBeInTheDocument();
+    fireEvent.click(await within(zones).findByRole('checkbox', { name: /Terras/ }));
+    await waitFor(() => expect(api.count(`PUT ${BASE}/services/${sid(2)}`)).toBe(1));
+    expect(api.calls.find((c) => c.key === `PUT ${BASE}/services/${sid(2)}`)!.body).toMatchObject({
+      zoneIds: [terras.id],
+      version: 1,
+    });
+    expect(await within(zones).findByText(/alleen de aangevinkte zones \(1\)/)).toBeInTheDocument();
+  });
+
   it('refuses a time that is not hh:mm instead of correcting it', async () => {
     const api = setup({ [`GET ${BASE}/services`]: () => ok({ items: week }) });
     renderApp(`/l/${LOC_A}/settings/hours`);
@@ -611,6 +739,206 @@ describe('opening hours, closing days and bookability (FEAT-024 P8)', () => {
     expect(await screen.findByText(/Tijden schrijf je als uu:mm/)).toBeInTheDocument();
     expect(first).toHaveValue('12:00');
     expect(api.count(`PUT ${BASE}/services/${sid(2)}`)).toBe(0);
+  });
+
+  it('copies the arrival times closed online that are still being saved (ZC item 14, Codex)', async () => {
+    let release = () => {};
+    const api = setup({
+      [`GET ${BASE}/services`]: () => ok({ items: week }),
+      // The save of the closed time answers only after Copy was clicked.
+      [`PUT ${BASE}/services/${sid(1)}`]: (body) =>
+        new Promise((resolve) => {
+          release = () => resolve(ok({ ...week[0], ...(body as object), version: 2 }));
+        }),
+      [`POST ${BASE}/services`]: (body) => ok({ ...week[0], ...(body as object), id: sid(9) }),
+    });
+    renderApp(`/l/${LOC_A}/settings/hours`);
+    fireEvent.click(await screen.findByRole('button', { name: 'Diner · 17:00–22:00' }));
+    const dialog = await screen.findByRole('dialog');
+    const closed = within(dialog).getByLabelText('Online gesloten aankomsttijden');
+    fireEvent.change(closed, { target: { value: '19:00' } });
+    fireEvent.blur(closed);
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Kopiëren naar Donderdag' }));
+    await waitFor(() => expect(api.count(`PUT ${BASE}/services/${sid(1)}`)).toBe(1));
+    release();
+    await waitFor(() => expect(api.count(`POST ${BASE}/services`)).toBe(1));
+    expect(api.calls.find((c) => c.key === `POST ${BASE}/services`)!.body).toMatchObject({
+      weekday: 4,
+      name: 'Diner',
+      onlineClosedTimes: ['19:00'],
+    });
+  });
+
+  it('the closed online times use a text keyboard, with the colon and comma (ZC item 14, Codex)', async () => {
+    setup({ [`GET ${BASE}/services`]: () => ok({ items: week }) });
+    renderApp(`/l/${LOC_A}/settings/hours`);
+    fireEvent.click(await screen.findByRole('button', { name: 'Diner · 17:00–22:00' }));
+    const dialog = await screen.findByRole('dialog');
+    // "19:00, 19:15" needs a colon and a comma, which numeric phone keyboards often leave out.
+    expect(within(dialog).getByLabelText('Online gesloten aankomsttijden')).not.toHaveAttribute('inputmode', 'numeric');
+  });
+
+  it('a refused closed time goes back to the saved times instead of looking saved (ZC item 14, Codex)', async () => {
+    const diner = svc(1, 2, 'Diner', '17:00', '22:00', { onlineClosedTimes: ['18:00'] });
+    const api = setup({
+      [`GET ${BASE}/services`]: () => ok({ items: [diner, ...week.slice(1)] }),
+      [`PUT ${BASE}/services/${sid(1)}`]: () => error(422, 'VALIDATION_FAILED'),
+    });
+    renderApp(`/l/${LOC_A}/settings/hours`);
+    fireEvent.click(await screen.findByRole('button', { name: 'Diner · 17:00–22:00' }));
+    const dialog = await screen.findByRole('dialog');
+    const closed = within(dialog).getByLabelText('Online gesloten aankomsttijden');
+    expect(closed).toHaveValue('18:00');
+    fireEvent.change(closed, { target: { value: '18:00, 19:00' } });
+    fireEvent.blur(closed);
+    await waitFor(() => expect(api.count(`PUT ${BASE}/services/${sid(1)}`)).toBe(1));
+    expect(api.calls.find((c) => c.key === `PUT ${BASE}/services/${sid(1)}`)!.body).toMatchObject({
+      onlineClosedTimes: ['18:00', '19:00'],
+    });
+    // The refusal is shown, and the field shows what is stored, not the refused times.
+    expect(await within(dialog).findByRole('alert')).toBeInTheDocument();
+    await waitFor(() => expect(closed).toHaveValue('18:00'));
+  });
+
+  it('does not copy the service when the save still running is refused (ZC item 14, Codex)', async () => {
+    let refuse = () => {};
+    const api = setup({
+      [`GET ${BASE}/services`]: () => ok({ items: week }),
+      // The save of the closed time is refused only after Copy was clicked.
+      [`PUT ${BASE}/services/${sid(1)}`]: () =>
+        new Promise((resolve) => {
+          refuse = () => resolve(error(422, 'VALIDATION_FAILED'));
+        }),
+      [`POST ${BASE}/services`]: (body) => ok({ ...week[0], ...(body as object), id: sid(9) }),
+    });
+    renderApp(`/l/${LOC_A}/settings/hours`);
+    fireEvent.click(await screen.findByRole('button', { name: 'Diner · 17:00–22:00' }));
+    const dialog = await screen.findByRole('dialog');
+    const closed = within(dialog).getByLabelText('Online gesloten aankomsttijden');
+    fireEvent.change(closed, { target: { value: '19:00' } });
+    fireEvent.blur(closed);
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Kopiëren naar Donderdag' }));
+    await waitFor(() => expect(api.count(`PUT ${BASE}/services/${sid(1)}`)).toBe(1));
+    refuse();
+    // The refusal is shown, and no copy is made of a service whose change was not saved.
+    expect(await within(dialog).findByRole('alert')).toBeInTheDocument();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(api.count(`POST ${BASE}/services`)).toBe(0);
+  });
+
+  it('a late refusal keeps the closed times typed since (ZC item 14, Codex)', async () => {
+    let refuse = () => {};
+    const api = setup({
+      [`GET ${BASE}/services`]: () => ok({ items: week }),
+      [`PUT ${BASE}/services/${sid(1)}`]: () =>
+        new Promise((resolve) => {
+          refuse = () => resolve(error(422, 'VALIDATION_FAILED'));
+        }),
+    });
+    renderApp(`/l/${LOC_A}/settings/hours`);
+    fireEvent.click(await screen.findByRole('button', { name: 'Diner · 17:00–22:00' }));
+    const dialog = await screen.findByRole('dialog');
+    const closed = within(dialog).getByLabelText('Online gesloten aankomsttijden');
+    fireEvent.change(closed, { target: { value: '19:00' } });
+    fireEvent.blur(closed);
+    await waitFor(() => expect(api.count(`PUT ${BASE}/services/${sid(1)}`)).toBe(1));
+    // The user types on before the first save answers; its refusal must not erase that.
+    fireEvent.change(closed, { target: { value: '20:00' } });
+    refuse();
+    expect(await within(dialog).findByRole('alert')).toBeInTheDocument();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(closed).toHaveValue('20:00');
+  });
+
+  it('a cancelled copy keeps its own message when a later save goes through (ZC item 14, Codex)', async () => {
+    let puts = 0;
+    const api = setup({
+      [`GET ${BASE}/services`]: () => ok({ items: week }),
+      // The closed time is refused; the rename after it is saved.
+      [`PUT ${BASE}/services/${sid(1)}`]: (body) =>
+        ++puts === 1 ? error(422, 'VALIDATION_FAILED') : ok({ ...week[0], ...(body as object), version: 2 }),
+      [`POST ${BASE}/services`]: (body) => ok({ ...week[0], ...(body as object), id: sid(9) }),
+    });
+    renderApp(`/l/${LOC_A}/settings/hours`);
+    fireEvent.click(await screen.findByRole('button', { name: 'Diner · 17:00–22:00' }));
+    const dialog = await screen.findByRole('dialog');
+    const closed = within(dialog).getByLabelText('Online gesloten aankomsttijden');
+    fireEvent.change(closed, { target: { value: '19:00' } });
+    fireEvent.blur(closed);
+    const name = within(dialog).getByLabelText(/^Naam van de dienst/);
+    fireEvent.change(name, { target: { value: 'Avond' } });
+    fireEvent.blur(name);
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Kopiëren naar Donderdag' }));
+    await waitFor(() => expect(api.count(`PUT ${BASE}/services/${sid(1)}`)).toBe(2));
+    // The rename's success does not hide that the copy was not made.
+    expect(
+      await within(dialog).findByText('Kopiëren niet uitgevoerd: een wijziging werd geweigerd.'),
+    ).toBeInTheDocument();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(within(dialog).getByText('Kopiëren niet uitgevoerd: een wijziging werd geweigerd.')).toBeInTheDocument();
+    expect(api.count(`POST ${BASE}/services`)).toBe(0);
+  });
+
+  it('a late refusal keeps closed times retyped to the refused text (ZC item 14, Codex)', async () => {
+    let refuse = () => {};
+    const api = setup({
+      [`GET ${BASE}/services`]: () => ok({ items: week }),
+      [`PUT ${BASE}/services/${sid(1)}`]: () =>
+        new Promise((resolve) => {
+          refuse = () => resolve(error(422, 'VALIDATION_FAILED'));
+        }),
+    });
+    renderApp(`/l/${LOC_A}/settings/hours`);
+    fireEvent.click(await screen.findByRole('button', { name: 'Diner · 17:00–22:00' }));
+    const dialog = await screen.findByRole('dialog');
+    const closed = within(dialog).getByLabelText('Online gesloten aankomsttijden');
+    fireEvent.change(closed, { target: { value: '19:00' } });
+    fireEvent.blur(closed);
+    await waitFor(() => expect(api.count(`PUT ${BASE}/services/${sid(1)}`)).toBe(1));
+    // Edited since, back to the same text: still a newer edit, which the refusal must not erase.
+    fireEvent.change(closed, { target: { value: '20:00' } });
+    fireEvent.change(closed, { target: { value: '19:00' } });
+    refuse();
+    expect(await within(dialog).findByRole('alert')).toBeInTheDocument();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(closed).toHaveValue('19:00');
+  });
+
+  it('a late refusal after an overlapping save shows the times that were saved (ZC item 14, Codex)', async () => {
+    const answers: Array<(body: unknown) => void> = [];
+    const api = setup({
+      [`GET ${BASE}/services`]: () => ok({ items: week }),
+      // Each save waits for the test: 19:00 is saved, 20:00 is refused after it.
+      [`PUT ${BASE}/services/${sid(1)}`]: (body) =>
+        new Promise((resolve) => {
+          answers.push(() =>
+            resolve(
+              answers.length === 1
+                ? ok({ ...week[0], ...(body as object), version: 2 })
+                : error(422, 'VALIDATION_FAILED'),
+            ),
+          );
+        }),
+    });
+    renderApp(`/l/${LOC_A}/settings/hours`);
+    fireEvent.click(await screen.findByRole('button', { name: 'Diner · 17:00–22:00' }));
+    const dialog = await screen.findByRole('dialog');
+    const closed = within(dialog).getByLabelText('Online gesloten aankomsttijden');
+    fireEvent.change(closed, { target: { value: '19:00' } });
+    fireEvent.blur(closed);
+    await waitFor(() => expect(api.count(`PUT ${BASE}/services/${sid(1)}`)).toBe(1));
+    fireEvent.change(closed, { target: { value: '20:00' } });
+    fireEvent.blur(closed);
+    answers[0]!(undefined);
+    await waitFor(() => expect(api.count(`PUT ${BASE}/services/${sid(1)}`)).toBe(2));
+    expect(api.calls.filter((c) => c.key === `PUT ${BASE}/services/${sid(1)}`)[1]!.body).toMatchObject({
+      onlineClosedTimes: ['20:00'],
+    });
+    answers[1]!(undefined);
+    // 20:00 is refused; 19:00 is what is stored, so the field shows 19:00, not the empty start.
+    expect(await within(dialog).findByRole('alert')).toBeInTheDocument();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(closed).toHaveValue('19:00');
   });
 
   it('a closing day can close part of the day, with a notice for guests and a preview', async () => {
@@ -826,6 +1154,7 @@ describe('general and reservation rules as parts (FEAT-024 P8)', () => {
     name: 'Terras',
     onlineBookable: true,
     overbookPct: 0,
+    bookingMode: 'instant' as const,
     priority: 1,
     sortOrder: 1,
     archived: false,
@@ -839,7 +1168,8 @@ describe('general and reservation rules as parts (FEAT-024 P8)', () => {
     setup({ [`GET ${BASE}`]: () => ok(location(LOC_A, 'Noord Utrecht')) });
     const { router } = renderApp(`/l/${LOC_A}/settings/general?part=wait`);
     const list = await screen.findByRole('table', { name: 'Algemeen' });
-    expect(within(list).getAllByRole('row')).toHaveLength(1 + 9);
+    // Nine parts, and since DR-191 (2) the opening hours shown to guests.
+    expect(within(list).getAllByRole('row')).toHaveLength(1 + 10);
     expect(within(list).getByText('sloten van 15 min · max 8 gasten')).toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'Wachtlijst' })).toBeInTheDocument();
     fireEvent.click(within(list).getByRole('button', { name: 'Boekingen' }));
@@ -908,6 +1238,52 @@ describe('general and reservation rules as parts (FEAT-024 P8)', () => {
       deposit: { fromParty: 8, perGuest: '15', currency: 'EUR' },
       version: 3,
     });
+  });
+});
+
+describe('the change window of its own (ZC item 3)', () => {
+  it('off by default; on starts from the cancellation window, the stepper saves, off sends null', async () => {
+    let current = settings();
+    const api = setup({
+      [`GET ${BASE}/settings`]: () => ok(current),
+      [`PUT ${BASE}/settings`]: (body) => {
+        current = { ...current, ...(body as Partial<LocationSettings>), version: current.version + 1 };
+        return ok(current);
+      },
+    });
+    const puts = () => api.calls.filter((c) => c.key === `PUT ${BASE}/settings`).map((c) => c.body);
+    renderApp(`/l/${LOC_A}/settings/rules?part=noshow`);
+    const noshow = await screen.findByRole('region', { name: 'No-shows en annuleren' });
+    const own = within(noshow).getByRole('switch', { name: 'Eigen termijn voor wijzigen' });
+    expect(own).toHaveAttribute('aria-checked', 'false');
+    expect(within(noshow).queryByRole('group', { name: 'Online wijzigen tot' })).toBeNull();
+
+    fireEvent.click(own);
+    await waitFor(() => expect(puts()).toHaveLength(1));
+    expect(puts()[0]).toMatchObject({ changeHours: 24, version: 3 });
+    const stepper = await within(noshow).findByRole('group', { name: 'Online wijzigen tot' });
+    expect(within(stepper).getByText('24 uur vooraf')).toBeInTheDocument();
+
+    fireEvent.click(within(stepper).getByRole('button', { name: 'Online wijzigen tot lager' }));
+    await waitFor(() => expect(puts()).toHaveLength(2));
+    expect(puts()[1]).toMatchObject({ changeHours: 23, version: 4 });
+
+    fireEvent.click(within(noshow).getByRole('switch', { name: 'Eigen termijn voor wijzigen' }));
+    await waitFor(() => expect(puts()).toHaveLength(3));
+    expect(puts()[2]).toMatchObject({ changeHours: null, version: 5 });
+    await waitFor(() => expect(within(noshow).queryByRole('group', { name: 'Online wijzigen tot' })).toBeNull());
+  });
+
+  it('shows a stored window as switched on with its hours', async () => {
+    setup({ [`GET ${BASE}/settings`]: () => ok(settings({ changeHours: 1 })) });
+    renderApp(`/l/${LOC_A}/settings/rules?part=noshow`);
+    const noshow = await screen.findByRole('region', { name: 'No-shows en annuleren' });
+    expect(within(noshow).getByRole('switch', { name: 'Eigen termijn voor wijzigen' })).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
+    const stepper = within(noshow).getByRole('group', { name: 'Online wijzigen tot' });
+    expect(within(stepper).getByText('1 uur vooraf')).toBeInTheDocument();
   });
 });
 
@@ -1330,6 +1706,7 @@ describe('reservation types (block B29; FEAT-003 C4, C8, C13; register DR-78 c)'
       version: 1,
       translations: {},
       availability: NONE,
+      visibility: 'public' as const,
     },
     {
       id: T2,
@@ -1341,6 +1718,7 @@ describe('reservation types (block B29; FEAT-003 C4, C8, C13; register DR-78 c)'
       version: 2,
       translations: {},
       availability: NONE,
+      visibility: 'public' as const,
     },
   ];
   const typesApi = (extra: Record<string, Handler> = {}, permissions?: string[]) =>
@@ -1386,9 +1764,333 @@ describe('reservation types (block B29; FEAT-003 C4, C8, C13; register DR-78 c)'
       colour: '#5B7290',
       active: true,
       translations: { de: { name: 'Mittagessen' } },
-      // FEAT-020: a new type starts without restrictions.
-      availability: { zoneIds: [], days: [] },
+      // FEAT-020: a new type starts without restrictions (DR-191 (K): no period either).
+      availability: { zoneIds: [], days: [], validFrom: null, validUntil: null },
+      visibility: 'public' as const,
+      // ZC item 8: and with the usual stay rule.
+      durationMinutes: null,
     });
+  });
+
+  it('ZC item 8: a type’s length of stay is chosen and saved on its own', async () => {
+    const api = typesApi({
+      [`GET ${BASE}/floor`]: () => ok(floor()),
+      [`PUT ${BASE}/reservation-types/${T1}`]: () => ok({ ...types[0], durationMinutes: 150, version: 2 }),
+    });
+    renderApp(`/l/${LOC_A}/settings/rtypes`);
+    fireEvent.click(await screen.findByRole('button', { name: 'Lunch' }));
+    const stay = await screen.findByRole('combobox', { name: 'Verblijfsduur' });
+    expect(stay).toHaveValue('rule');
+    fireEvent.change(stay, { target: { value: '150' } });
+    await waitFor(() => expect(api.count(`PUT ${BASE}/reservation-types/${T1}`)).toBe(1));
+    expect(api.calls.find((c) => c.key === `PUT ${BASE}/reservation-types/${T1}`)!.body).toMatchObject({
+      name: 'Lunch',
+      durationMinutes: 150,
+      version: 1,
+    });
+  });
+
+  // e2e type-availability: leaving the name and a click arrive together, and changes go on while the new type is
+  // being created and saved; it is created once, and the last change is saved before the editor reopens on it.
+  it('a new type is created once and every change made while it is created is saved', async () => {
+    const NEW = '0192f0a0-0000-7000-8000-00000000c023';
+    const POST = `POST ${BASE}/reservation-types`;
+    const PUT = `PUT ${BASE}/reservation-types/${NEW}`;
+    const gates: (() => void)[] = [];
+    const later = <T,>(answer: T) => new Promise<T>((done) => gates.push(() => done(answer)));
+    let stored: (typeof types)[number] | null = null;
+    const keep = (body: unknown, version: number) =>
+      (stored = { ...types[1]!, ...(body as object), id: NEW, usage: 0, version } as (typeof types)[number]);
+    const api = typesApi({
+      [`GET ${BASE}/reservation-types`]: () => ok({ items: stored ? [...types, stored] : types }),
+      [POST]: (body) => later(ok(keep(body, 1))),
+      [PUT]: (body) => later(ok(keep(body, (stored?.version ?? 1) + 1))),
+    });
+    renderApp(`/l/${LOC_A}/settings/rtypes`);
+    fireEvent.click(await screen.findByRole('button', { name: /^Type/ }));
+    const name = screen.getByLabelText(/^Naam\b(?! ·)/);
+    fireEvent.change(name, { target: { value: 'Weekendbrunch' } });
+    fireEvent.blur(name);
+    fireEvent.click(
+      within(screen.getByRole('group', { name: 'Snelkeuze dagen' })).getByRole('button', { name: 'Weekend' }),
+    );
+    await waitFor(() => expect(gates).toHaveLength(1));
+    fireEvent.change(screen.getByRole('combobox', { name: 'zaterdag: laatste aankomst' }), {
+      target: { value: '20:00' },
+    });
+    // The create answers; the changes so far are saved.
+    gates.shift()!();
+    await waitFor(() => expect(api.count(PUT)).toBe(1));
+    // Sunday gets Saturday's times while that save is on its way.
+    fireEvent.click(screen.getByRole('button', { name: 'Tijden van zaterdag ook op zondag' }));
+    gates.shift()!();
+    await waitFor(() => expect(api.count(PUT)).toBe(2));
+    gates.shift()!();
+    await waitFor(() => expect(stored?.version).toBe(3));
+    expect(api.count(POST)).toBe(1);
+    expect((api.calls.filter((c) => c.key === PUT).at(-1)!.body as { availability: unknown }).availability).toEqual({
+      zoneIds: [],
+      days: [6, 7].map((weekday) => ({ weekday, from: null, until: '20:00' })),
+      // DR-191 (K): a new type's period, empty.
+      validFrom: null,
+      validUntil: null,
+    });
+  });
+
+  it('a change set back while its save is on its way is saved too', async () => {
+    const PUT = `PUT ${BASE}/reservation-types/${T1}`;
+    const gates: (() => void)[] = [];
+    let version = types[0]!.version;
+    const api = typesApi({
+      [PUT]: (body) =>
+        new Promise((done) =>
+          gates.push(() => done(ok({ ...types[0]!, ...(body as object), version: (version += 1) }))),
+        ),
+    });
+    renderApp(`/l/${LOC_A}/settings/rtypes`);
+    fireEvent.click(await screen.findByRole('button', { name: 'Lunch' }));
+    fireEvent.click(await screen.findByRole('button', { name: '#5B7290' }));
+    await waitFor(() => expect(gates).toHaveLength(1));
+    // Back to the stored colour before that save answers: the server must end with it.
+    fireEvent.click(screen.getByRole('button', { name: types[0]!.colour }));
+    gates.shift()!();
+    await waitFor(() => expect(api.count(PUT)).toBe(2));
+    gates.shift()!();
+    expect(api.calls.filter((c) => c.key === PUT).map((c) => (c.body as { colour: string }).colour)).toEqual([
+      '#5B7290',
+      types[0]!.colour,
+    ]);
+  });
+
+  // Codex (autosave): saves are queued by sequence, not by body. A → B → A → B and then A while the last B is on
+  // its way: the final A is saved, although an earlier save also carried B.
+  it('a change made after repeated reversals is saved while the last queued save is on its way', async () => {
+    const PUT = `PUT ${BASE}/reservation-types/${T1}`;
+    const A = types[0]!.colour;
+    const B = '#5B7290';
+    const gates: (() => void)[] = [];
+    let version = types[0]!.version;
+    const api = typesApi({
+      [PUT]: (body) =>
+        new Promise((done) =>
+          gates.push(() => done(ok({ ...types[0]!, ...(body as object), version: (version += 1) }))),
+        ),
+    });
+    renderApp(`/l/${LOC_A}/settings/rtypes`);
+    fireEvent.click(await screen.findByRole('button', { name: 'Lunch' }));
+    fireEvent.click(await screen.findByRole('button', { name: B }));
+    await waitFor(() => expect(gates).toHaveLength(1));
+    fireEvent.click(screen.getByRole('button', { name: A }));
+    fireEvent.click(screen.getByRole('button', { name: B }));
+    gates.shift()!();
+    await waitFor(() => expect(api.count(PUT)).toBe(2));
+    gates.shift()!();
+    await waitFor(() => expect(api.count(PUT)).toBe(3));
+    // The third save (B) is on its way: A again must still be sent.
+    fireEvent.click(screen.getByRole('button', { name: A }));
+    gates.shift()!();
+    await waitFor(() => expect(api.count(PUT)).toBe(4));
+    gates.shift()!();
+    expect(api.calls.filter((c) => c.key === PUT).map((c) => (c.body as { colour: string }).colour)).toEqual([
+      B,
+      A,
+      B,
+      A,
+    ]);
+  });
+
+  // Codex (autosave, ZC item 8 point 2): a refused save does not drop the later edits. A → B → C, B is refused as
+  // stale, then A while C is on its way: A is saved after C.
+  it('a refused save does not throw away a change made while a later save is on its way', async () => {
+    const PUT = `PUT ${BASE}/reservation-types/${T1}`;
+    const A = types[0]!.colour;
+    const B = '#5B7290';
+    const C = '#7D7B57';
+    const gates: ((refuse?: boolean) => void)[] = [];
+    let version = types[0]!.version;
+    const api = typesApi({
+      [PUT]: (body) =>
+        new Promise((done) =>
+          gates.push((refuse) =>
+            done(
+              refuse ? error(409, 'STALE_VERSION') : ok({ ...types[0]!, ...(body as object), version: (version += 1) }),
+            ),
+          ),
+        ),
+    });
+    renderApp(`/l/${LOC_A}/settings/rtypes`);
+    fireEvent.click(await screen.findByRole('button', { name: 'Lunch' }));
+    fireEvent.click(await screen.findByRole('button', { name: B }));
+    await waitFor(() => expect(gates).toHaveLength(1));
+    fireEvent.click(screen.getByRole('button', { name: C }));
+    gates.shift()!(true);
+    await waitFor(() => expect(api.count(PUT)).toBe(2));
+    // C is on its way: A must still be sent.
+    fireEvent.click(screen.getByRole('button', { name: A }));
+    gates.shift()!();
+    await waitFor(() => expect(api.count(PUT)).toBe(3));
+    gates.shift()!();
+    expect(api.calls.filter((c) => c.key === PUT).map((c) => (c.body as { colour: string }).colour)).toEqual([B, C, A]);
+  });
+
+  // Codex (autosave, ZC item 8 point 3): the create succeeds and the follow-up save is refused. The created type is
+  // kept: the next change updates it with its id and version; it is never created a second time.
+  it('a refused save after the create keeps the created type and never creates it again', async () => {
+    const NEW = '0192f0a0-0000-7000-8000-00000000c023';
+    const POST = `POST ${BASE}/reservation-types`;
+    const PUT = `PUT ${BASE}/reservation-types/${NEW}`;
+    let release: (() => void) | null = null;
+    let stored: (typeof types)[number] | null = null;
+    let puts = 0;
+    const keep = (body: unknown, version: number) =>
+      (stored = { ...types[1]!, ...(body as object), id: NEW, usage: 0, version } as (typeof types)[number]);
+    const api = typesApi({
+      [`GET ${BASE}/reservation-types`]: () => ok({ items: stored ? [...types, stored] : types }),
+      [POST]: (body) => new Promise((done) => (release = () => done(ok(keep(body, 1))))),
+      [PUT]: (body) => {
+        puts += 1;
+        // The first follow-up save is refused (e.g. a name in use on the server).
+        if (puts === 1) return error(409, 'NAME_TAKEN');
+        return ok(keep(body, (stored?.version ?? 1) + 1));
+      },
+    });
+    renderApp(`/l/${LOC_A}/settings/rtypes`);
+    fireEvent.click(await screen.findByRole('button', { name: /^Type/ }));
+    const name = screen.getByLabelText(/^Naam\b(?! ·)/);
+    fireEvent.change(name, { target: { value: 'High Wine' } });
+    fireEvent.blur(name);
+    await waitFor(() => expect(release).not.toBeNull());
+    // A change while the create is on its way: its save is refused.
+    fireEvent.click(screen.getByRole('button', { name: '#5B7290' }));
+    release!();
+    await waitFor(() => expect(api.count(PUT)).toBe(1));
+    // The next change updates the created type with the version the create returned.
+    fireEvent.click(screen.getByRole('button', { name: '#7D7B57' }));
+    await waitFor(() => expect(api.count(PUT)).toBe(2));
+    await waitFor(() => expect(stored?.version).toBe(2));
+    expect(api.count(POST)).toBe(1);
+    expect(api.calls.filter((c) => c.key === PUT).at(-1)!.body).toMatchObject({ colour: '#7D7B57', version: 1 });
+  });
+
+  // A change made while the refused follow-up save was on its way gets its own save; nothing is created again.
+  it('a change made while a refused save after the create is on its way is still saved', async () => {
+    const NEW = '0192f0a0-0000-7000-8000-00000000c023';
+    const POST = `POST ${BASE}/reservation-types`;
+    const PUT = `PUT ${BASE}/reservation-types/${NEW}`;
+    const gates: (() => void)[] = [];
+    let stored: (typeof types)[number] | null = null;
+    let puts = 0;
+    const keep = (body: unknown, version: number) =>
+      (stored = { ...types[1]!, ...(body as object), id: NEW, usage: 0, version } as (typeof types)[number]);
+    const api = typesApi({
+      [`GET ${BASE}/reservation-types`]: () => ok({ items: stored ? [...types, stored] : types }),
+      [POST]: (body) => new Promise((done) => gates.push(() => done(ok(keep(body, 1))))),
+      [PUT]: (body) => {
+        puts += 1;
+        // The first follow-up save is refused once it answers.
+        if (puts === 1) return new Promise((done) => gates.push(() => done(error(409, 'NAME_TAKEN'))));
+        return ok(keep(body, (stored?.version ?? 1) + 1));
+      },
+    });
+    renderApp(`/l/${LOC_A}/settings/rtypes`);
+    fireEvent.click(await screen.findByRole('button', { name: /^Type/ }));
+    const name = screen.getByLabelText(/^Naam\b(?! ·)/);
+    fireEvent.change(name, { target: { value: 'High Wine' } });
+    fireEvent.blur(name);
+    await waitFor(() => expect(gates).toHaveLength(1));
+    fireEvent.click(screen.getByRole('button', { name: '#5B7290' }));
+    gates.shift()!();
+    await waitFor(() => expect(gates).toHaveLength(1));
+    // Another change while the follow-up save is on its way; then that save is refused.
+    fireEvent.click(screen.getByRole('button', { name: '#7D7B57' }));
+    gates.shift()!();
+    await waitFor(() => expect(api.count(PUT)).toBe(2));
+    await waitFor(() => expect(stored?.version).toBe(2));
+    expect(api.count(POST)).toBe(1);
+    expect(api.calls.filter((c) => c.key === PUT).at(-1)!.body).toMatchObject({ colour: '#7D7B57', version: 1 });
+  });
+
+  // Codex (autosave, last round): someone else changed the new type meanwhile. The stale save is refused, the
+  // editor reads the type again and replaces the whole draft with the server copy, so nothing old is left to send.
+  const staleAfterCreate = (refuseNext: boolean) => {
+    const NEW = '0192f0a0-0000-7000-8000-00000000c023';
+    const paths = {
+      POST: `POST ${BASE}/reservation-types`,
+      PUT: `PUT ${BASE}/reservation-types/${NEW}`,
+      LIST: `GET ${BASE}/reservation-types`,
+    };
+    const state: { release: (() => void) | null; stored: (typeof types)[number] | null } = {
+      release: null,
+      stored: null,
+    };
+    const api = typesApi({
+      [paths.LIST]: () => ok({ items: state.stored ? [...types, state.stored] : types }),
+      [paths.POST]: (body) =>
+        new Promise((done) => {
+          state.release = () => {
+            const created = { ...types[1]!, ...(body as object), id: NEW, usage: 0, version: 1 };
+            // Someone else saves the new type before our follow-up save arrives.
+            state.stored = { ...created, name: 'Afternoon Tea', colour: '#4D8A8C', version: 2 };
+            done(ok(created));
+          };
+        }),
+      // The server checks the version.
+      [paths.PUT]: (body) => {
+        const { version, ...rest } = body as { version: number };
+        if (version !== state.stored!.version) return error(409, 'STALE_VERSION');
+        if (refuseNext) return error(422, 'VALIDATION_FAILED', [{ field: 'name', code: 'too_long' }]);
+        state.stored = { ...state.stored!, ...rest, version: version + 1 } as (typeof types)[number];
+        return ok(state.stored);
+      },
+    });
+    return { api, paths, state };
+  };
+  const STALE_TEXT =
+    'Dit type is intussen door iemand anders gewijzigd. Jouw laatste wijziging is niet opgeslagen; voer hem opnieuw in.';
+  const reachStale = async (state: { release: (() => void) | null }) => {
+    renderApp(`/l/${LOC_A}/settings/rtypes`);
+    fireEvent.click(await screen.findByRole('button', { name: /^Type/ }));
+    const name = screen.getByLabelText(/^Naam\b(?! ·)/);
+    fireEvent.change(name, { target: { value: 'High Wine' } });
+    fireEvent.blur(name);
+    await waitFor(() => expect(state.release).not.toBeNull());
+    fireEvent.click(screen.getByRole('button', { name: '#5B7290' }));
+    state.release!();
+    expect(await screen.findByText(STALE_TEXT)).toBeVisible();
+    return name;
+  };
+
+  it('a stale save after the create replaces the draft with the server copy; leaving the name sends nothing', async () => {
+    const { api, paths, state } = staleAfterCreate(false);
+    const name = await reachStale(state);
+    expect(api.count(paths.PUT)).toBe(1);
+    expect(api.count(paths.LIST)).toBeGreaterThan(0);
+    // The draft is the server copy.
+    expect(name).toHaveValue('Afternoon Tea');
+    expect(screen.getByRole('button', { name: '#4D8A8C' })).toHaveAttribute('aria-pressed', 'true');
+    // Leaving the name sends nothing: nothing old is left to overwrite the other change.
+    fireEvent.blur(name);
+    await new Promise((done) => setTimeout(done, 50));
+    expect(api.count(paths.PUT)).toBe(1);
+    expect(screen.getByText(STALE_TEXT)).toBeVisible();
+    // The next edit clears the message and saves with the server's version.
+    fireEvent.click(screen.getByRole('button', { name: '#7D7B57' }));
+    expect(screen.queryByText(STALE_TEXT)).toBeNull();
+    await waitFor(() => expect(state.stored?.version).toBe(3));
+    expect(api.count(paths.POST)).toBe(1);
+    expect(api.calls.filter((c) => c.key === paths.PUT).map((c) => (c.body as { version: number }).version)).toEqual([
+      1, 2,
+    ]);
+    expect(state.stored).toMatchObject({ name: 'Afternoon Tea', colour: '#7D7B57', version: 3 });
+  });
+
+  it('an error after the stale save is shown, not hidden by the stale message', async () => {
+    const { api, paths, state } = staleAfterCreate(true);
+    await reachStale(state);
+    fireEvent.click(screen.getByRole('button', { name: '#7D7B57' }));
+    await waitFor(() => expect(api.count(paths.PUT)).toBe(2));
+    await waitFor(() => expect(screen.getByRole('alert')).not.toHaveTextContent(STALE_TEXT));
+    expect(screen.getByRole('alert').textContent).not.toBe('');
   });
 
   it('FEAT-020: zones, days and arrival times with quick picks, copies and a summary', async () => {
@@ -1444,7 +2146,36 @@ describe('reservation types (block B29; FEAT-003 C4, C8, C13; register DR-78 c)'
         ...[1, 2, 3, 4, 5].map((weekday) => ({ weekday, from: null, until: '19:30' })),
         ...[6, 7].map((weekday) => ({ weekday, from: null, until: '20:00' })),
       ],
+      validFrom: null,
+      validUntil: null,
     });
+  });
+
+  it('DR-191 (K): a period and who may choose the type are saved; an end before the start is not', async () => {
+    const api = typesApi({
+      [`GET ${BASE}/floor`]: () => ok(floor()),
+      [`PUT ${BASE}/reservation-types/${T1}`]: () => ok({ ...types[0], version: 2 }),
+    });
+    renderApp(`/l/${LOC_A}/settings/rtypes`);
+    fireEvent.click(await screen.findByRole('button', { name: 'Lunch' }));
+    const period = await screen.findByRole('group', { name: 'Periode' });
+    const puts = () => api.calls.filter((c) => c.key === `PUT ${BASE}/reservation-types/${T1}`);
+    fireEvent.change(within(period).getByLabelText('Geldig vanaf'), { target: { value: '2026-12-25' } });
+    fireEvent.change(within(period).getByLabelText('Geldig tot en met'), { target: { value: '2026-12-26' } });
+    await waitFor(() =>
+      expect((puts().at(-1)!.body as { availability: object }).availability).toMatchObject({
+        validFrom: '2026-12-25',
+        validUntil: '2026-12-26',
+      }),
+    );
+    fireEvent.change(screen.getByLabelText('Wie kan dit type kiezen'), { target: { value: 'staff' } });
+    await waitFor(() => expect(puts().at(-1)!.body).toMatchObject({ visibility: 'staff' }));
+
+    const sent = puts().length;
+    fireEvent.change(within(period).getByLabelText('Geldig vanaf'), { target: { value: '2026-12-27' } });
+    expect(within(period).getByRole('alert')).toHaveTextContent('De einddatum ligt voor de begindatum.');
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(puts().length).toBe(sent);
   });
 
   it('switching a type off sends its version; order buttons send the whole order', async () => {
@@ -1769,6 +2500,79 @@ describe('restaurant details linked to the restaurant system (block B34; DR-98 b
     expect(await screen.findByLabelText(/^Naam/)).toBeEnabled();
     expect(screen.queryByTestId('externally-owned')).not.toBeInTheDocument();
     expect(screen.queryByText('Btw-nummer')).not.toBeInTheDocument();
+  });
+});
+
+describe('restaurant details: what guests see (DR-191)', () => {
+  it('hiding the phone from guests saves the switch with the rest of the details; the number stays for staff', async () => {
+    const shown = { ...location(LOC_A, 'Noord Utrecht'), phone: '030 111 2233' };
+    const api = setup({
+      [`GET ${BASE}`]: () => ok(shown),
+      [`PUT ${BASE}`]: (body) => ok({ ...shown, ...(body as object), version: 2 }),
+    });
+    renderApp(`/l/${LOC_A}/settings/general`);
+    const hide = await screen.findByRole('switch', { name: 'Verberg het telefoonnummer voor gasten' });
+    expect(hide).not.toBeChecked();
+    fireEvent.click(hide);
+    await waitFor(() => expect(api.count(`PUT ${BASE}`)).toBe(1));
+    expect(api.calls.find((c) => c.key === `PUT ${BASE}`)!.body).toMatchObject({
+      phone: '030 111 2233',
+      hidePhoneInGuestMessages: true,
+      version: 1,
+    });
+    await waitFor(() =>
+      expect(screen.getByRole('switch', { name: 'Verberg het telefoonnummer voor gasten' })).toBeChecked(),
+    );
+  });
+
+  it('a linked location may still hide its phone: the switch is Guestit’s own', async () => {
+    const linked = { ...location(LOC_A, 'Brasserie De Zon'), phone: '030 111 2233', externallyOwned: true };
+    setup({ [`GET ${BASE}`]: () => ok(linked) });
+    renderApp(`/l/${LOC_A}/settings/general`);
+    expect(await screen.findByLabelText(/^Telefoon/)).toBeDisabled();
+    expect(screen.getByRole('switch', { name: 'Verberg het telefoonnummer voor gasten' })).toBeEnabled();
+  });
+
+  it('opening hours for guests: blocks per day, past midnight allowed, an overlap blocks saving (DR-191 (2))', async () => {
+    const plain = location(LOC_A, 'Noord Utrecht');
+    const api = setup({
+      [`GET ${BASE}`]: () => ok(plain),
+      [`PUT ${BASE}`]: (body) => ok({ ...plain, ...(body as object), version: 2 }),
+    });
+    renderApp(`/l/${LOC_A}/settings/general?part=guestHours`);
+    await screen.findByTestId('opening-hours-editor');
+    expect(screen.getAllByText('Gesloten')).toHaveLength(7);
+    const day = 'vrijdag';
+    fireEvent.click(screen.getByRole('button', { name: new RegExp(`^Blok toevoegen op ${day}$`, 'i') }));
+    fireEvent.change(screen.getByRole('combobox', { name: new RegExp(`${day}: open vanaf`, 'i') }), {
+      target: { value: '18:00' },
+    });
+    fireEvent.change(screen.getByRole('combobox', { name: new RegExp(`${day}: sluit om`, 'i') }), {
+      target: { value: '23:00' },
+    });
+    // A second block, from 22:00 past midnight: it overlaps the first, so saving waits.
+    fireEvent.click(screen.getByRole('button', { name: new RegExp(`^Blok toevoegen op ${day}$`, 'i') }));
+    const opens = screen.getAllByRole('combobox', { name: new RegExp(`${day}: open vanaf`, 'i') });
+    const closes = screen.getAllByRole('combobox', { name: new RegExp(`${day}: sluit om`, 'i') });
+    fireEvent.change(opens[1]!, { target: { value: '22:00' } });
+    fireEvent.change(closes[1]!, { target: { value: '03:00' } });
+    expect(screen.getByText('Overlapt een ander blok')).toBeInTheDocument();
+    expect(screen.getByText('volgende dag')).toBeInTheDocument();
+    const saveButton = screen.getByRole('button', { name: 'Openingstijden opslaan' });
+    expect(saveButton).toBeDisabled();
+    fireEvent.change(screen.getAllByRole('combobox', { name: new RegExp(`${day}: open vanaf`, 'i') })[1]!, {
+      target: { value: '23:00' },
+    });
+    expect(screen.queryByText('Overlapt een ander blok')).not.toBeInTheDocument();
+    fireEvent.click(saveButton);
+    await waitFor(() => expect(api.count(`PUT ${BASE}`)).toBe(1));
+    expect(api.calls.find((c) => c.key === `PUT ${BASE}`)!.body).toMatchObject({
+      openingHours: [
+        { weekday: 5, opens: '18:00', closes: '23:00', closesNextDay: false },
+        { weekday: 5, opens: '23:00', closes: '03:00', closesNextDay: true },
+      ],
+      version: 1,
+    });
   });
 });
 

@@ -5,7 +5,7 @@ import { useParams } from 'react-router';
 import { API_BASE } from '../../lib/api/client';
 import { Icon } from '../../ui/Icon';
 import { LanguageSwitch } from '../../ui/LanguageSwitch';
-import { Wordmark } from '../../ui/Wordmark';
+import { PublicWordmark } from '../../ui/PublicWordmark';
 import { type EditSlot, useWidgetImages } from './widget-images';
 
 interface Props {
@@ -241,7 +241,7 @@ export function PublicShell({ location, preview = false, embed = false, children
                 <LegacyBrand name={location.name} town={location.town} />
               )
             ) : (
-              <Wordmark />
+              <PublicWordmark />
             )}
           </header>
         ) : null}

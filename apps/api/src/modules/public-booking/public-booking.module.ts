@@ -7,13 +7,7 @@ import { WidgetDesignModule } from '../widget-design/widget-design.module';
 import { MenusModule } from '../menus/menus.module';
 import { ReviewsModule } from '../reviews/reviews.module';
 import { GiftCardsModule } from '../gift-cards/gift-cards.module';
-import {
-  CAPTCHA_PROVIDER,
-  captchaProviderFromEnv,
-  captchaVerifierFor,
-  CaptchaVerifier,
-  PublicAbuseGuard,
-} from './public-abuse';
+import { CAPTCHA_PROVIDERS, CAPTCHA_SETTINGS, CaptchaVerifier, PublicAbuseGuard } from './public-abuse';
 import { FramePolicyController, ManageController, PublicBookingController } from './public-booking.controller';
 import { PublicBookingService } from './public-booking.service';
 import { PublicVoucherController } from './public-voucher.controller';
@@ -21,10 +15,11 @@ import { ManageTokenGuard, PublicBookingGuard, PublicScopeResolver, VoucherToken
 
 /**
  * The public booking API and guest self-service (block B15). The captcha
- * provider is not chosen yet (register DR-67): by default UnconfiguredCaptcha
- * verifies nothing, so a request that triggers the abuse signals is refused
- * until one is configured. CAPTCHA_PROVIDER=test binds the test double for the
- * end-to-end tests (block B37; register DR-77); integration tests bind their own.
+ * comes from CAPTCHA_PROVIDER, checked at start (captchaFromEnv; register
+ * DR-67 a, DR-77 a): `turnstile` = Cloudflare Turnstile; unset =
+ * UnconfiguredCaptcha, which verifies nothing, so a request that triggers the
+ * abuse signals is refused; `test` = the test double for the end-to-end tests.
+ * Integration tests bind their own verifier.
  */
 @Module({
   imports: [
@@ -39,12 +34,7 @@ import { ManageTokenGuard, PublicBookingGuard, PublicScopeResolver, VoucherToken
   ],
   controllers: [PublicBookingController, ManageController, FramePolicyController, PublicVoucherController],
   providers: [
-    { provide: CAPTCHA_PROVIDER, useFactory: () => captchaProviderFromEnv() },
-    {
-      provide: CaptchaVerifier,
-      useFactory: (provider: ReturnType<typeof captchaProviderFromEnv>) => captchaVerifierFor(provider),
-      inject: [CAPTCHA_PROVIDER],
-    },
+    ...CAPTCHA_PROVIDERS,
     PublicAbuseGuard,
     PublicScopeResolver,
     PublicBookingGuard,
@@ -53,6 +43,6 @@ import { ManageTokenGuard, PublicBookingGuard, PublicScopeResolver, VoucherToken
     PublicBookingService,
   ],
   /** Self-registration (block B28a) shares the limits and the captcha. */
-  exports: [PublicAbuseGuard, CaptchaVerifier, CAPTCHA_PROVIDER],
+  exports: [PublicAbuseGuard, CaptchaVerifier, CAPTCHA_SETTINGS],
 })
 export class PublicBookingModule {}

@@ -15,6 +15,7 @@ import { useReservationTypes } from './queries';
 import { useWidgetAssets } from './useWidgetAssets';
 import { useWidgetDesign } from './useWidgetDesign';
 import { embedSnippet } from './WidgetEmbedTab';
+import { REQUIRE_TEXT } from './WidgetPanel';
 import { WidgetPreview } from './WidgetPreview';
 
 type Ask = 'widgetAskPhone' | 'widgetAskOccasion' | 'widgetAskReservationType' | 'widgetAskNote' | 'widgetAskMarketing';
@@ -213,6 +214,17 @@ function QuestionsCard({ loc, readOnly, onTypes }: { loc: Loc; readOnly: boolean
       onChange={(v) => store(() => ({ [key]: v }))}
     />
   );
+  // ZC item 11: an asked occasion or note can also be required online.
+  const required = (key: 'widgetRequireOccasion' | 'widgetRequireNote') => (
+    <Row title={t(REQUIRE_TEXT[key].title)} hint={t(REQUIRE_TEXT[key].hint)}>
+      <Switch
+        label={t(REQUIRE_TEXT[key].title)}
+        checked={settings[key] ?? false}
+        disabled={readOnly}
+        onChange={(v) => store(() => ({ [key]: v }))}
+      />
+    </Row>
+  );
   return (
     <div className="card">
       <h3 className="t-h3">{t('settings.widgetOverview.questions')}</h3>
@@ -231,6 +243,7 @@ function QuestionsCard({ loc, readOnly, onTypes }: { loc: Loc; readOnly: boolean
       >
         {sw('widgetAskOccasion')}
       </Row>
+      {settings.widgetAskOccasion ? required('widgetRequireOccasion') : null}
       <Row
         title={t('settings.widget.widgetAskReservationType.title')}
         hint={
@@ -249,6 +262,7 @@ function QuestionsCard({ loc, readOnly, onTypes }: { loc: Loc; readOnly: boolean
       <Row title={t('settings.widget.widgetAskNote.title')} hint={t('settings.widget.widgetAskNote.hint')}>
         {sw('widgetAskNote')}
       </Row>
+      {settings.widgetAskNote ? required('widgetRequireNote') : null}
       <Row title={t('settings.widget.widgetAskMarketing.title')} hint={t('settings.widget.widgetAskMarketing.hint')}>
         {sw('widgetAskMarketing')}
       </Row>

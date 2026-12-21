@@ -614,3 +614,26 @@ describe('engine and validation agree (acceptance 1, property-based)', () => {
     }
   });
 });
+
+// ZC item 6 (Codex): a time proposal for a party with a table requirement needs a table it may actually take.
+describe('validateZone for a time proposal with a table requirement (ZC item 6, Codex)', () => {
+  const accessible = (extra: Partial<EngineTable> = {}) =>
+    world({
+      tables: [table('tk', 'zk', 6, { attributes: ['wheelchair'], ...extra }), table('tc1', 'zc', 2)],
+      combinations: [],
+    });
+  const wheelchair = (extra: Partial<Candidate> = {}) =>
+    candidate({ channel: 'online', partySize: 4, requiredAttributes: ['wheelchair'], ...extra });
+
+  it('an online party below the accessible table’s minimum does not fit there', () => {
+    const w = accessible({ minParty: 6 });
+    expect(validateZone(w, wheelchair(), 'zk', { requiredAttributes: true }).reasons).toEqual(['no-fitting-seat']);
+    // Staff may seat below the minimum (a warning, DR-58), and the party of six fits online.
+    expect(validateZone(w, wheelchair({ channel: 'counter' }), 'zk', { requiredAttributes: true }).ok).toBe(true);
+    expect(validateZone(w, wheelchair({ partySize: 6 }), 'zk', { requiredAttributes: true }).ok).toBe(true);
+  });
+
+  it('without the option the zone check is unchanged', () => {
+    expect(validateZone(accessible({ minParty: 6 }), wheelchair(), 'zk').ok).toBe(true);
+  });
+});

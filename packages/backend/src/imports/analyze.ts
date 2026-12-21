@@ -9,19 +9,29 @@ import type {
   TargetField,
   ValueMapping,
 } from '@guestit/contracts';
-import { ImportNote, TARGET_FIELD_KEYS } from '@guestit/contracts';
+import { ImportNote, MULTI_COLUMN_FIELDS, TARGET_FIELD_KEYS } from '@guestit/contracts';
 import { z } from 'zod';
 import { currentCorrelationId, type Logger } from '@guestit/observability/node';
 import type { Transaction } from 'kysely';
 import type { Database } from '../database/database.ts';
 import type { DB } from '../database/db.generated.ts';
 import { withTenantContext } from '../database/tenant-context.ts';
+import { jobErased } from './erasure.ts';
 import type { ObjectStore } from '../files/object-store.ts';
 import type { AiUsage, ImportAiProvider } from './ai.ts';
 import { estimateCostMicros } from './anthropic.ts';
+import {
+  bookingsForLocation,
+  dictionaryChoices,
+  isBookingsColumn,
+  isOtherLocationColumn,
+  isZenchefGuestExport,
+  recognisedSource,
+  ZENCHEF_BUILTIN_TEMPLATE,
+} from './dictionary.ts';
 import { ImportFileError, NeedsExtractionError } from './errors.ts';
 import { importAiSwitchOn } from './ai-switch.ts';
-import { type ColumnChoice, evaluateMapping, validateProposal } from './mapping.ts';
+import { type ColumnChoice, evaluateMapping, keepGuestFile, validateProposal } from './mapping.ts';
 import { assertMasked, buildAiRequest } from './masking.ts';
 import { discoverSchema } from './schema.ts';
 import { loadTemplates, recordTemplateUse } from './template-store.ts';
@@ -36,7 +46,8 @@ import { documentFromExtraction, type ExtractedDocument, extractionRequest, PAGE
  * proposal when one is configured, validate that proposal deterministically
  * and store it as mapping version 1 (append-only). Without an AI provider, or
  * when its answer is rejected or the call fails, no proposal is stored and
- * the mapping is manual (AIMIG-003). A file that cannot be read fails the job
+ * the mapping is manual (AIMIG-003); an invalid value mapping alone only drops
+ * that value mapping (register DR-178 i). A file that cannot be read fails the job
  * once, without a retry; a database or storage error is retried.
  *
  * Never logs a value from the file: only ids, counts and outcomes.
@@ -68,8 +79,10 @@ export async function analyzeImport(
       .selectFrom('import_job as j')
       .innerJoin('import_source as s', 's.import_job_id', 'j.id')
       .innerJoin('organisation as o', 'o.id', 'j.organisation_id')
+      .innerJoin('location as l', 'l.id', 'j.location_id')
       .select([
         'j.id',
+        'l.name as location_name',
         'j.location_id',
         'j.status',
         'j.version',
@@ -92,6 +105,12 @@ export async function analyzeImport(
     });
     return 'skipped';
   }
+  // DR-194, Codex delta on cf2ee44a, point 1: anonymising a guest erased rows of this job; its source is never
+  // read again (the request is refused too; this is a run queued before).
+  const erased = await withTenantContext(db, scope, (trx) =>
+    trx.selectFrom('import_job').select('erased_at').where('id', '=', importJobId).executeTakeFirst(),
+  );
+  if (erased?.erased_at) return fail(deps, scope, job, 'file_missing');
   // FEAT-027 part 7: the platform's AI import switch — off means no AI call at all.
   if ((deps.ai || deps.documents) && !(await importAiSwitchOn(db))) {
     logger.info('import AI switched off by Guestit: the mapping is manual', fields);
@@ -139,14 +158,38 @@ export async function analyzeImport(
   if (!document) return fail(deps, scope, job, 'file_missing');
   const schema = discoverSchema(document);
   const notes = mergeNotes(job.notes_json, [...(document.notes ?? []), ...(extracted?.notes ?? [])]);
+  // DR-194 (Codex delta review, point 2): the names of the organisation's other locations, to never guess
+  // which location a "Bookings number <location>" column is about.
+  // Read at the organisation's level: a location's context sees only its own location (row-level security);
+  // only the names, only of this organisation.
+  const otherLocations = (
+    await withTenantContext(db, { organisationId: scope.organisationId }, (trx) =>
+      trx
+        .selectFrom('location')
+        .select('name')
+        .where('organisation_id', '=', scope.organisationId)
+        .where('id', '!=', job.location_id)
+        .execute(),
+    )
+  ).map((row) => row.name);
+  const location = { name: job.location_name, others: otherLocations };
+  let ambiguousBookings = 0;
+  // DR-194 (D1): the bookings columns that are not this location's are marked; they can only be ignored.
+  schema.columns = schema.columns.map((column) =>
+    isOtherLocationColumn(column.name, location) ? { ...column, otherLocation: true } : column,
+  );
 
   // FEAT-027: a learned template of the organisation — the same columns need no AI call at all.
+  // DR-194 (l), Alex 2026-12-21: the standard Zenchef guest export is mapped by the built-in template, without
+  // any AI call and before a template the organisation learned (which may carry an earlier AI answer).
+  const builtin = !extracted && isZenchefGuestExport(document.header);
   const print = fingerprintOf(document.header);
-  const stored = await withTenantContext(db, scope, (trx) => loadTemplates(trx, scope.organisationId, print));
+  const stored = builtin
+    ? { exact: null, candidates: [] }
+    : await withTenantContext(db, scope, (trx) => loadTemplates(trx, scope.organisationId, print));
   // An extracted document is already in target fields: no template, no mapping call.
-  const matched: TemplateMatch | null = extracted
-    ? null
-    : matchTemplate(document.header, print, stored.exact, stored.candidates);
+  const matched: TemplateMatch | null =
+    extracted || builtin ? null : matchTemplate(document.header, print, stored.exact, stored.candidates);
 
   let outcome: ImportAiOutcome = 'off';
   let rejection: ImportAiRejection | null = null;
@@ -168,7 +211,7 @@ export async function analyzeImport(
       }),
       valueMappings: [],
     };
-  } else if (deps.ai && matched?.match !== 'exact') {
+  } else if (deps.ai && !builtin && matched?.match !== 'exact') {
     const { request, names } = buildAiRequest(document, schema);
     // Throws before anything is sent when a value slipped through the masking.
     assertMasked(request);
@@ -185,6 +228,15 @@ export async function analyzeImport(
         outcome = 'proposed';
         source = result.source;
         proposal = { choices: result.choices, valueMappings: result.valueMappings };
+        // DR-178 (i): only the count — never a value, a target value or a column name.
+        if (result.droppedValueMappings > 0) {
+          logger.warn('import AI value mappings dropped as invalid; those values wait for the person', {
+            ...fields,
+            droppedValueMappings: result.droppedValueMappings,
+          });
+        }
+        // A guest file stays a guest file; an approved template's own choices are left as they are.
+        if (!matched) proposal = keepGuestFile(proposal);
       } else {
         outcome = 'rejected';
         rejection = result.rejection;
@@ -193,10 +245,36 @@ export async function analyzeImport(
     }
   }
 
+  // DR-194: the deterministic header pass, also without the AI. Known column names get their field;
+  // an AI choice for another column with that field is dropped (one column per field).
+  // DR-194: only for a file recognised as a known export by its columns; any other file keeps its proposal (or none).
+  if (!extracted && matched?.match !== 'exact' && recognisedSource(document.header)) {
+    proposal = withDictionary(proposal, dictionaryChoices(document.header, { locationName: job.location_name }));
+    source ??= recognisedSource(document.header);
+  }
+  if (builtin) {
+    // DR-194 (l): the built-in template is the whole proposal: no AI value mappings, every value is read by the
+    // normaliser's own rules; the source is Zenchef by the header alone.
+    outcome = 'template';
+    const recognised = recognisedSource(document.header)!;
+    source = { ...recognised, evidence: [...recognised.evidence, `built-in template ${ZENCHEF_BUILTIN_TEMPLATE}`] };
+  }
+  // DR-194 (Codex review, point 4): a bookings column of another location is never this location's, also when
+  // the AI chose it for a file the header pass did not recognise.
+  if (proposal) {
+    const recomputed = bookingsForLocation(proposal, location);
+    proposal = { choices: recomputed.choices, valueMappings: recomputed.valueMappings };
+    ambiguousBookings = recomputed.ambiguous;
+  }
+
   const options = { country: job.country, version: job.mapping_version + 1 };
   if (matched) {
     // Known columns follow the approved template; new columns keep the AI's proposal or wait for the person.
-    const merged = mergeChoices(document.header, matched, proposal);
+    // DR-194 (Codex review, point 4): the organisation's template may come from another location.
+    // Codex delta review, point 1: recomputed for this location, so the template's own count of another
+    // location, or its note line, never carries over.
+    const merged = bookingsForLocation(mergeChoices(document.header, matched, proposal), location);
+    ambiguousBookings = merged.ambiguous;
     if (matched.match === 'exact') outcome = 'template';
     const evaluated = evaluateMapping(document, schema, merged.choices, merged.valueMappings, 'ai', options);
     const fromAi = new Set(proposal?.choices.flatMap((c) => (c.targetField ? [c.sourceColumn] : [])) ?? []);
@@ -213,7 +291,14 @@ export async function analyzeImport(
       ),
     };
   } else if (proposal) {
-    mapping = evaluateMapping(document, schema, proposal.choices, proposal.valueMappings, 'ai', options);
+    mapping = evaluateMapping(
+      document,
+      schema,
+      proposal.choices,
+      proposal.valueMappings,
+      builtin ? 'template' : 'ai',
+      options,
+    );
     if (extracted) {
       // The page column is a reference for the person, not something to review.
       mapping = {
@@ -226,7 +311,13 @@ export async function analyzeImport(
   }
 
   const now = deps.now();
+  let erasedMeanwhile = false;
   const saved = await withTenantContext(db, scope, async (trx) => {
+    // DR-194 (k), the central rule: under the job's lock, after the work and before the write.
+    if (await jobErased(trx, job.id)) {
+      erasedMeanwhile = true;
+      return false;
+    }
     const updated = await trx
       .updateTable('import_job')
       .set({
@@ -265,7 +356,12 @@ export async function analyzeImport(
         sheet: schema.sheet,
         record_count: schema.recordCount,
         schema_json: JSON.stringify(schema),
-        notes_json: JSON.stringify(notes),
+        // DR-194 (Codex delta review, point 2): the preview says why a bookings column was not imported.
+        notes_json: JSON.stringify(
+          ambiguousBookings > 0
+            ? mergeNotes(notes, [{ code: 'bookings_location_ambiguous', count: ambiguousBookings }])
+            : notes.filter((note) => note.code !== 'bookings_location_ambiguous'),
+        ),
         ...(extractedRef ? { extracted_ref: extractedRef } : {}),
       })
       .where('import_job_id', '=', job.id)
@@ -296,11 +392,13 @@ export async function analyzeImport(
         mappingVersion: mapping?.version ?? null,
         templateId: matched?.template.id ?? null,
         templateMatch: matched?.match ?? null,
+        builtinTemplate: builtin ? ZENCHEF_BUILTIN_TEMPLATE : null,
       },
       now,
     );
     return true;
   });
+  if (erasedMeanwhile) return fail(deps, scope, job, 'file_missing');
   if (!saved) {
     logger.info('import analysis discarded: the job changed meanwhile', fields);
     return 'skipped';
@@ -476,4 +574,36 @@ export async function auditImport(
       correlation_id: currentCorrelationId() ?? null,
     })
     .execute();
+}
+
+/**
+ * DR-194: the AI layer's proposal (or none) with the deterministic header pass
+ * laid over it: a column the pass knows takes its field; another column the
+ * AI gave that field loses it (except a note-line field, which takes several);
+ * the AI's value mappings stay only for columns whose field did not change.
+ */
+export function withDictionary(
+  proposal: { choices: ColumnChoice[]; valueMappings: ValueMapping[] } | null,
+  known: readonly ColumnChoice[],
+): { choices: ColumnChoice[]; valueMappings: ValueMapping[] } | null {
+  const fixed = new Set(known.flatMap((choice) => (choice.targetField ? [choice.targetField] : [])));
+  if (fixed.size === 0) return proposal;
+  const fromAi = new Map(proposal?.choices.map((choice) => [choice.sourceColumn, choice]) ?? []);
+  const choices = known.map((choice): ColumnChoice => {
+    if (choice.targetField) return choice;
+    // DR-194 (Codex review, point 4): a bookings column the pass did not give this location stays not imported.
+    if (isBookingsColumn(choice.sourceColumn)) return choice;
+    const ai = fromAi.get(choice.sourceColumn);
+    if (!ai?.targetField || (fixed.has(ai.targetField) && !MULTI_COLUMN_FIELDS.includes(ai.targetField))) {
+      return { sourceColumn: choice.sourceColumn, targetField: null, confidence: null, rationale: null };
+    }
+    return ai;
+  });
+  const fieldOf = new Map(choices.map((choice) => [choice.sourceColumn, choice.targetField]));
+  const valueMappings = (proposal?.valueMappings ?? []).filter(
+    (mapping) =>
+      fieldOf.get(mapping.sourceColumn) !== null &&
+      fieldOf.get(mapping.sourceColumn) === fromAi.get(mapping.sourceColumn)?.targetField,
+  );
+  return { choices, valueMappings };
 }

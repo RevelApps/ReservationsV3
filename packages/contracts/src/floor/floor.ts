@@ -44,11 +44,22 @@ export const TableShape = z.enum(['round', 'square', 'rectangle']);
 
 // ---- zones ----
 
+/**
+ * DR-191 (B): how a guest books a zone online. `instant`: a free table is booked
+ * at once. `request`: an online booking whose only possible zones are request
+ * zones arrives as a request without a table, which the team confirms; staff
+ * bookings are confirmed at once (staff are the approver). Never on a public answer.
+ */
+export const ZoneBookingMode = z.enum(['instant', 'request']);
+export type ZoneBookingMode = z.infer<typeof ZoneBookingMode>;
+
 const ZoneFields = {
   name: trimmed(100),
   onlineBookable: z.boolean().optional(),
   priority: Priority.optional(),
   sortOrder: z.int().min(0).max(10_000).optional(),
+  /** DR-191 (B): default `instant`; on update, leaving it out keeps the stored mode. */
+  bookingMode: ZoneBookingMode.optional(),
 };
 
 /** The overbooking margin is not set here: PUT /zones/{id}/overbooking (capacity.modify). */
@@ -73,6 +84,7 @@ export const Zone = z.object({
   priority: z.int(),
   overbookPct: z.int(),
   sortOrder: z.int(),
+  bookingMode: ZoneBookingMode,
   archived: z.boolean(),
   version: z.int(),
   createdAt: Instant,

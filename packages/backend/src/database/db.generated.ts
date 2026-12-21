@@ -204,15 +204,27 @@ export interface CombinationTable {
 
 export interface ConsentEvent {
   created_at: Generated<Timestamp>;
+  /**
+   * DR-194 (j): the key (consent_email_key, sha256) of the address the decision was given for; the organisation-wide opt-out checks read it. Events before 20270108100000: the profile's address then. Cleared on a yes when the guest is anonymised.
+   */
+  email_key: string | null;
   granted: boolean;
   guest_id: string;
   id: Generated<string>;
   /**
-   * marketing = marketing e-mail; sms = every SMS (STOP reply, staff); marketing_sms = marketing SMS only (the SMS opt-out link, DR-176).
+   * DR-187: the import job that wrote this event (source import or import_rollback); null for every other event.
+   */
+  import_job_id: string | null;
+  /**
+   * marketing = marketing e-mail; sms = every SMS (STOP reply, staff); marketing_sms = marketing SMS only (the SMS opt-out link, DR-176); review_email, review_sms = review requests (DR-194).
    */
   kind: string;
   occurred_at: Timestamp;
   organisation_id: string;
+  /**
+   * DR-194 (j): the key (consent_phone_key, sha256) of the number the decision was given for; the organisation-wide opt-out checks read it. Events before 20270108100000: the profile's number then. Cleared on a yes when the guest is anonymised.
+   */
+  phone_key: string | null;
   recorded_by: string | null;
   source: string;
 }
@@ -570,12 +582,28 @@ export interface Guest {
    * Block B25 (DR-103 d): archived by an import rollback — hidden from search, lists and matching; readable from its own reservations.
    */
   archived_at: Timestamp | null;
+  /**
+   * Birthday day of the month, with birth_month; 29 February allowed (DR-189).
+   */
+  birth_day: number | null;
+  /**
+   * Birthday month 1-12, with birth_day; never a year (DR-189).
+   */
+  birth_month: number | null;
   blocked: Generated<boolean>;
   /**
    * FEAT-023: the company of a business guest (salutation company).
    */
   company_name: string | null;
+  /**
+   * ISO 3166-1 alpha-2 (DR-189).
+   */
+  country: string | null;
   created_at: Generated<Timestamp>;
+  /**
+   * Customer since, from an imported guest export (DR-194); null: not known.
+   */
+  customer_since: Timestamp | null;
   email: string | null;
   /**
    * Normalised email (trimmed, lower case): the matching key; unique among live profiles (DR-26).
@@ -622,9 +650,37 @@ export interface Guest {
   version: Generated<number>;
 }
 
+export interface GuestAllergy {
+  allergens: Generated<string[]>;
+  confirmed_at: Timestamp | null;
+  confirmed_by: string | null;
+  created_at: Generated<Timestamp>;
+  guest_id: string;
+  import_job_id: string | null;
+  organisation_id: string;
+  source: string;
+  text: string | null;
+  updated_at: Generated<Timestamp>;
+  version: Generated<number>;
+}
+
 export interface GuestLocationData {
   created_at: Generated<Timestamp>;
   guest_id: string;
+  /**
+   * The source system's own booking count at this location, as given (DR-194); never part of visits.
+   */
+  imported_bookings: number | null;
+  imported_job_id: string | null;
+  /**
+   * The source system's flag that the guest ever did not turn up (DR-194); never part of no_shows.
+   */
+  imported_no_show: boolean | null;
+  imported_source: string | null;
+  /**
+   * How often this guest cancelled late at this location (ZC item 1). Staff only.
+   */
+  late_cancellations: Generated<number>;
   location_id: string;
   no_shows: Generated<number>;
   notes: string | null;
@@ -758,6 +814,10 @@ export interface ImportJob {
   dry_run: Generated<number>;
   dry_run_at: Timestamp | null;
   duplicate_confirmed_by: string | null;
+  /**
+   * DR-194: when anonymising a guest erased rows of this job; the job then reads its source never again.
+   */
+  erased_at: Timestamp | null;
   extraction_consent_at: Timestamp | null;
   extraction_consent_by: string | null;
   extraction_json: Json | null;
@@ -902,6 +962,10 @@ export interface Location {
   created_at: Generated<Timestamp>;
   default_language: Generated<string>;
   email: string | null;
+  /**
+   * DR-191 (1): true = guests never see the location phone (public booking page, gift card shop, manage page).
+   */
+  hide_phone_in_guest_messages: Generated<boolean>;
   id: Generated<string>;
   name: string;
   organisation_id: string;
@@ -976,6 +1040,16 @@ export interface LocationMenuView {
   views: Generated<number>;
 }
 
+export interface LocationOpeningHours {
+  closes: string;
+  closes_next_day: boolean;
+  created_at: Generated<Timestamp>;
+  location_id: string;
+  opens: string;
+  organisation_id: string;
+  weekday: number;
+}
+
 export interface LocationOptimizerConfig {
   created_at: Generated<Timestamp>;
   cutoff_minutes: number | null;
@@ -994,6 +1068,10 @@ export interface LocationReservationSettings {
   cancel_hours: number | null;
   cancellation_email_enabled: Generated<boolean>;
   change_email_enabled: Generated<boolean>;
+  /**
+   * Guests change online up to and including exactly this many hours before arrival (ZC item 3); null = cancel_hours.
+   */
+  change_hours: number | null;
   created_at: Generated<Timestamp>;
   deposit_currency: string | null;
   /**
@@ -1006,6 +1084,10 @@ export interface LocationReservationSettings {
    * How far ahead online bookings may be made; null = from HQ (block B22a).
    */
   horizon_days: number | null;
+  /**
+   * Guests may still cancel online after cancel_hours; such a cancellation is marked reservation.cancelled_late. Off by default.
+   */
+  late_cancel_online: Generated<boolean>;
   /**
    * Minimum notice for online bookings; null = from HQ (organisation_settings; block B22a).
    */
@@ -1020,7 +1102,11 @@ export interface LocationReservationSettings {
   organisation_id: string;
   reminder_enabled: Generated<boolean>;
   /**
-   * A reminder goes 24 hours before arrival only for a booking made at least this many days ahead (DR-74 e).
+   * The reminder goes this many hours before arrival (ZC item 4; 1-168, default 24), for bookings made reminder_min_days ahead.
+   */
+  reminder_hours: Generated<number>;
+  /**
+   * A reminder goes reminder_hours before arrival only for a booking made at least this many days ahead (DR-74 e); 0 = always, only the hours window counts (ZC item 4).
    */
   reminder_min_days: Generated<number>;
   review_link: string | null;
@@ -1035,6 +1121,10 @@ export interface LocationReservationSettings {
    * The waitlist is in use (prototype rules.waitlist; block B17).
    */
   waitlist_enabled: Generated<boolean>;
+  /**
+   * Most open waitlist entries (waiting or offered) per business date; null = no limit (ZC item 7).
+   */
+  waitlist_max_parties: number | null;
   waitlist_offer_email_enabled: Generated<boolean>;
   /**
    * Wait time quoted to a new waitlist guest; null = not mentioned (prototype gen.quotedWait).
@@ -1080,6 +1170,14 @@ export interface LocationWidgetSettings {
   headings: string | null;
   location_id: string;
   organisation_id: string;
+  /**
+   * ZC item 11: an online booking must carry a note while ask_note is on (422 note required).
+   */
+  require_note: Generated<boolean>;
+  /**
+   * ZC item 11: an online booking must name the occasion while ask_occasion is on (422 occasion required).
+   */
+  require_occasion: Generated<boolean>;
   /**
    * Select reservation type in the booking widget (FEAT-003 C1, P2): when on and the location has an active type, the guest must choose one. Off by default.
    */
@@ -1247,6 +1345,10 @@ export interface MarketingSettings {
 }
 
 export interface MarketingUnsubscribeToken {
+  /**
+   * DR-194 (j): the key (consent_email_key or consent_phone_key) of the address or number the message went to; NULL for a token minted before 20270108100000.
+   */
+  contact_key: string | null;
   created_at: Generated<Timestamp>;
   location_id: string;
   organisation_id: string;
@@ -1636,6 +1738,10 @@ export interface Reservation {
   booking_status: Generated<string>;
   business_date: Timestamp;
   cancelled_at: Timestamp | null;
+  /**
+   * The guest cancelled online after the free-cancellation deadline (late cancellation). Only on a cancelled reservation; cleared when it is restored.
+   */
+  cancelled_late: Generated<boolean>;
   channel: string;
   created_at: Generated<Timestamp>;
   deposit_amount: Numeric | null;
@@ -1646,6 +1752,10 @@ export interface Reservation {
    */
   deposit_status: Generated<string>;
   duration_min: number;
+  /**
+   * The free-cancellation deadline that had passed when the guest moved the booking online (ZC item 3); the online cancellation deadline never goes past it. Null = cancel_hours before arrival.
+   */
+  guest_cancel_until: Timestamp | null;
   /**
    * FEAT-023: the company on this booking (salutation company).
    */
@@ -1706,6 +1816,10 @@ export interface Reservation {
    * The offer the guest booked (SET-004; block B22a); validity checked by the server at booking time.
    */
   offer_id: string | null;
+  /**
+   * Under option until this moment (ZC item 2), or null. Set and lifted by staff (reservation.modify); never cancels by itself.
+   */
+  option_until: Timestamp | null;
   organisation_id: string;
   party_size: number;
   /**
@@ -1716,6 +1830,10 @@ export interface Reservation {
    * Table attributes the guest would like (block B19): a preference in the optimizer score (guestPreference), never a restriction.
    */
   preferred_attributes: Generated<string[]>;
+  /**
+   * ZC item 6: the arrival staff proposed for this request, or null. Cleared when the booking status or the arrival changes.
+   */
+  proposed_start_at: Timestamp | null;
   request_id: string | null;
   /**
    * Table attributes the reservation requires (block B19): the hard ones (wheelchair) restrict every re-validation, including an optimizer plan.
@@ -1731,6 +1849,10 @@ export interface Reservation {
   start_at: Timestamp;
   tags: Generated<string[]>;
   time_zone: string;
+  /**
+   * DR-191 (NM): created by staff with notifyGuest=false; no confirmation or reminder was planned at creation.
+   */
+  transferred: Generated<boolean>;
   updated_at: Generated<Timestamp>;
   version: Generated<number>;
   /**
@@ -1870,6 +1992,10 @@ export interface ReservationType {
    */
   colour: string;
   created_at: Generated<Timestamp>;
+  /**
+   * Stay in minutes of a booking with this type when it names none; null = the usual stay rule (ZC item 8).
+   */
+  duration_minutes: number | null;
   id: Generated<string>;
   location_id: string;
   name: string;
@@ -1877,7 +2003,19 @@ export interface ReservationType {
   position: number;
   translations: Generated<Json>;
   updated_at: Generated<Timestamp>;
+  /**
+   * DR-191 (K): first local date the type is offered (inclusive); null = no limit.
+   */
+  valid_from: Timestamp | null;
+  /**
+   * DR-191 (K): last local date the type is offered (inclusive); null = no limit.
+   */
+  valid_until: Timestamp | null;
   version: Generated<number>;
+  /**
+   * DR-191 (K): public = guests and staff; staff = staff form only, never public.
+   */
+  visibility: Generated<string>;
 }
 
 export interface ReservationTypeDay {
@@ -1945,6 +2083,10 @@ export interface Service {
   id: Generated<string>;
   location_id: string;
   name: string;
+  /**
+   * ZC item 14: arrival times (HH:MM, wall clock) the online channel does not offer in this service, every week. Empty = none.
+   */
+  online_closed_times: Generated<string[]>;
   organisation_id: string;
   sort_order: Generated<number>;
   start_time: string;
@@ -1993,6 +2135,13 @@ export interface ServiceExceptionShift {
   organisation_id: string;
   service_id: string;
   start_time: string | null;
+}
+
+export interface ServiceZone {
+  location_id: string;
+  organisation_id: string;
+  service_id: string;
+  zone_id: string;
 }
 
 export interface Session {
@@ -2287,6 +2436,10 @@ export interface WidgetEmbed {
 
 export interface Zone {
   archived_at: Timestamp | null;
+  /**
+   * DR-191 (B): instant = online books a free table at once; request = online bookings arrive as requests without a table; staff bookings are confirmed at once.
+   */
+  booking_mode: Generated<string>;
   created_at: Generated<Timestamp>;
   id: Generated<string>;
   location_id: string;
@@ -2342,6 +2495,7 @@ export interface DB {
   gift_card_shop: GiftCardShop;
   google_integration: GoogleIntegration;
   guest: Guest;
+  guest_allergy: GuestAllergy;
   guest_location_data: GuestLocationData;
   guest_merge: GuestMerge;
   guest_message: GuestMessage;
@@ -2358,6 +2512,7 @@ export interface DB {
   location_capacity_settings: LocationCapacitySettings;
   location_menu: LocationMenu;
   location_menu_view: LocationMenuView;
+  location_opening_hours: LocationOpeningHours;
   location_optimizer_config: LocationOptimizerConfig;
   location_reservation_settings: LocationReservationSettings;
   location_service_settings: LocationServiceSettings;
@@ -2410,6 +2565,7 @@ export interface DB {
   service_channel_policy: ServiceChannelPolicy;
   service_exception: ServiceException;
   service_exception_shift: ServiceExceptionShift;
+  service_zone: ServiceZone;
   session: Session;
   sms_usage_ledger: SmsUsageLedger;
   staff_permission_override: StaffPermissionOverride;

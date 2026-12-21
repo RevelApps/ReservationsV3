@@ -12,6 +12,7 @@ describe('error messages', () => {
       [new ApiError(401, 'INVALID_CREDENTIALS'), 'errors.INVALID_CREDENTIALS'],
       [new ApiError(429, 'RATE_LIMITED'), 'errors.RATE_LIMITED'],
       [new ApiError(409, 'VERSION_CONFLICT'), 'errors.CONFLICT'],
+      [new ApiError(409, 'MERGE_UNDO_LEGACY'), 'errors.MERGE_UNDO_LEGACY'],
       [new ApiError(500, 'SERVER_ERROR'), 'errors.SERVER_ERROR'],
       [new ApiError(418, 'SOMETHING_NEW'), 'errors.UNKNOWN'],
       [new NetworkError(), 'errors.NETWORK'],

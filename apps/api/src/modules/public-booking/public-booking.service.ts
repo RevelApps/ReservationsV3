@@ -1,12 +1,13 @@
 import { HttpStatus, Inject, Injectable, Logger, type OnModuleInit } from '@nestjs/common';
 import { MenusService } from '../menus/menus.service';
 import type {
-  CaptchaProvider,
+  CaptchaSettings,
   DayAvailability,
   ExperienceEventRequest,
   ExperienceOfferQuery,
   ExperienceOffers,
   ManageAvailabilityMonthQuery,
+  ManageCancelRequest,
   ManageAvailabilityQuery,
   ManageChangeRequest,
   ManageView,
@@ -36,20 +37,43 @@ import { CapacityService } from '../capacity/capacity.service';
 import { chosenExperience } from '../experiences/experience-gate';
 import { ExperienceOffersService } from '../experiences/experience-offers.service';
 import { type IdempotencyCaller, type IdempotencyReplayer, IdempotencyReplayers } from '../idempotency/idempotency';
-import { loadReservation, loadReservationSettings, type Reservation } from '../reservations/reservation-records';
-import { loadExceptions } from '../services/service-records';
+import {
+  guestCancelDeadline,
+  keptGuestCancelUntil,
+  loadReservation,
+  loadReservationSettings,
+  type Reservation,
+  type ReservationSettings,
+} from '../reservations/reservation-records';
+import { loadExceptions, loadSettings, toStaySettings } from '../services/service-records';
+import { stayRule } from '../services/service-rules';
 import { type CreateReservationInput, guestMayChange, ReservationsService } from '../reservations/reservations.service';
 import { currentOnlineOffers } from '../settings/offer-records';
-import { askedReservationTypes, reservationTypeName } from '../reservation-types/reservation-type-records';
+import {
+  askedReservationTypes,
+  refuseStaffType,
+  reservationTypeName,
+  typeDurationOf,
+} from '../reservation-types/reservation-type-records';
 import { googleState } from '../integrations/google/google-records';
 import { loadWidgetRow, loadWidgetSettings } from '../settings/settings-records';
 import { publishedDesign } from '../widget-design/widget-design-records';
+import { openingHoursOf } from '../tenancy/opening-hours-records';
 import { ScopedRepository } from '../tenancy/scoped-repository';
-import { CAPTCHA_PROVIDER } from './public-abuse';
+import { CAPTCHA_SETTINGS } from './public-abuse';
 import type { ManageScope, PublicScope } from './public-scope';
 
 const HOUR = 3_600_000;
 export const PUBLIC_RESERVATION_REPLAY = 'public.reservation';
+
+/**
+ * DR-191 (K), review round 4: the gift card code a guest gave, for availability and holds of a package's
+ * staff-only type; `miss` counts a code that cannot be used against the IP, as the code check does.
+ */
+export interface GuestCode {
+  code: string;
+  miss: () => Promise<void>;
+}
 
 /**
  * The public booking API and guest self-service (block B15; RES-002, RES-013,
@@ -73,7 +97,7 @@ export class PublicBookingService extends ScopedRepository implements OnModuleIn
     @Inject(CapacityService) private readonly capacity: CapacityService,
     @Inject(ReservationsService) private readonly reservations: ReservationsService,
     @Inject(IdempotencyReplayers) private readonly replayers: IdempotencyReplayers,
-    @Inject(CAPTCHA_PROVIDER) private readonly captchaProvider: CaptchaProvider,
+    @Inject(CAPTCHA_SETTINGS) private readonly captcha: CaptchaSettings,
     @Inject(ExperienceOffersService) private readonly experiences: ExperienceOffersService,
     @Inject(MenusService) private readonly menus: MenusService,
     @Inject(GiftCardsService) private readonly giftCards: GiftCardsService,
@@ -89,7 +113,7 @@ export class PublicBookingService extends ScopedRepository implements OnModuleIn
     return this.inScope(scope, async (trx) => {
       const location = await trx
         .selectFrom('location')
-        .select(['name', 'town', 'phone', 'timezone', 'default_language'])
+        .select(['name', 'town', 'phone', 'hide_phone_in_guest_messages', 'timezone', 'default_language'])
         .where('organisation_id', '=', scope.organisationId)
         .where('id', '=', scope.locationId)
         .executeTakeFirstOrThrow();
@@ -104,12 +128,15 @@ export class PublicBookingService extends ScopedRepository implements OnModuleIn
         trx,
         scope.locationId,
         (await loadWidgetRow(trx, scope.locationId)).askReservationType,
+        // DR-191 (K): a type whose period has ended is no longer offered.
+        today,
       );
       return {
         name: location.name,
         town: location.town,
-        phone: location.phone,
+        phone: guestPhone(location),
         timeZone: location.timezone,
+        openingHours: (await openingHoursOf(trx, [scope.locationId])).get(scope.locationId) ?? [],
         today,
         onlineMaxParty: settings.onlineMaxParty,
         groupRequestsEnabled: settings.groupRequestsEnabled,
@@ -156,7 +183,7 @@ export class PublicBookingService extends ScopedRepository implements OnModuleIn
         publicBooking: 'open',
         // Block B28b (DR-83 a): the trial ended its grace period; the page says so, holds and bookings are refused.
         bookingClosed: await bookingClosed(trx, scope.organisationId),
-        captcha: { provider: this.captchaProvider },
+        captcha: { ...this.captcha },
         // FEAT-024 P8 (DR-161 s): coming closures with a widget notice; no reason or note.
         notices: (
           await loadExceptions(trx, scope.locationId, {
@@ -177,7 +204,8 @@ export class PublicBookingService extends ScopedRepository implements OnModuleIn
     });
   }
 
-  async day(scope: PublicScope, query: PublicAvailabilityQuery): Promise<DayAvailability> {
+  async day(scope: PublicScope, query: PublicAvailabilityQuery, code?: GuestCode): Promise<DayAvailability> {
+    await this.guestType(scope, query.type, code, query.date);
     const day = await this.availability.day(scope, { ...query, channel: 'online' });
     await this.countDemand(scope, day);
     return day;
@@ -231,16 +259,81 @@ export class PublicBookingService extends ScopedRepository implements OnModuleIn
     return this.experiences.event(scope, body);
   }
 
-  month(scope: PublicScope, query: PublicAvailabilityMonthQuery): Promise<MonthAvailability> {
-    return this.availability.month(scope, { ...query, channel: 'online' });
+  async month(scope: PublicScope, query: PublicAvailabilityMonthQuery, code?: GuestCode): Promise<MonthAvailability> {
+    const lastDay = await this.guestType(scope, query.type, code, null);
+    const month = await this.availability.month(scope, { ...query, channel: 'online' });
+    if (lastDay === null) return month;
+    // Codex review 20-12: a staff-only type opened by a package's code books up to the card's last day only, as its
+    // days and holds are checked; the month is shared through the cache, so the answer is a copy.
+    return {
+      ...month,
+      days: month.days.map((day) => (day.date > lastDay ? { ...day, status: 'outside' as const } : day)),
+    };
+  }
+
+  /**
+   * DR-191 (K): a staff-only type is unknown to a guest (422 `reservationTypeId` `unknown`), unless the guest's
+   * own gift card code is for a package that books with it (review round 4): the widget then asks with the
+   * package's type and sends the code.
+   */
+  private async guestType(
+    scope: PublicScope,
+    typeId: string | undefined,
+    code: GuestCode | undefined,
+    date: string | null,
+  ): Promise<string | null> {
+    if (!typeId) return null;
+    const lookup = this.codeLookup(scope, code, date);
+    await lookup.settled(
+      this.inScope(scope, (trx) =>
+        refuseStaffType(trx, scope.locationId, typeId, { packageType: lookup.packageType(trx) }),
+      ),
+    );
+    return lookup.lastDayOf(typeId);
+  }
+
+  /**
+   * The type the package behind the guest's code books with (null: no usable package; counted as a miss). The miss
+   * is written only after the request's transaction has ended (Codex review 20-12): written through the pool while
+   * that transaction holds a connection, concurrent requests with unusable codes could take every connection and
+   * each wait for one more. Without gift card configuration a code is as no code (Codex review 20-12): no lookup
+   * and no miss, so a staff-only type is refused as a type that does not exist, never with 503.
+   */
+  private codeLookup(scope: PublicScope, code: GuestCode | undefined, date: string | null) {
+    let missed = false;
+    let found: { reservationTypeId: string; lastDay: string } | null = null;
+    return {
+      packageType: (trx: Transaction<DB>): (() => Promise<string | null>) | undefined =>
+        code && this.giftCards.codesConfigured
+          ? async () => {
+              found = await this.giftCards.packageTypeOf(trx, scope, code.code, date);
+              if (found === null) missed = true;
+              return found?.reservationTypeId ?? null;
+            }
+          : undefined,
+      /** The last day of the card whose code opened this type (null: the code opened nothing). */
+      lastDayOf: (typeId: string): string | null => (found?.reservationTypeId === typeId ? found.lastDay : null),
+      /** The transaction's outcome, once it has ended and a miss it found is counted (also when it refused). */
+      settled: async <T>(work: Promise<T>): Promise<T> => {
+        try {
+          return await work;
+        } finally {
+          if (missed && code) await code.miss();
+        }
+      },
+    };
   }
 
   /** A hold for a party that books a table; large-party requests book without one (RES-014). */
-  async hold(scope: PublicScope, body: PublicHoldRequest): Promise<PublicHold> {
-    const settings = await this.inScope(scope, async (trx) => {
-      if (await bookingClosed(trx, scope.organisationId)) throw publicBookingClosed();
-      return loadReservationSettings(trx, scope.locationId);
-    });
+  async hold(scope: PublicScope, body: PublicHoldRequest, code?: GuestCode): Promise<PublicHold> {
+    const lookup = this.codeLookup(scope, code, body.date);
+    const settings = await lookup.settled(
+      this.inScope(scope, async (trx) => {
+        if (await bookingClosed(trx, scope.organisationId)) throw publicBookingClosed();
+        await refuseStaffType(trx, scope.locationId, body.reservationTypeId, { packageType: lookup.packageType(trx) });
+        return loadReservationSettings(trx, scope.locationId);
+      }),
+    );
     if (body.partySize > settings.onlineMaxParty) {
       throw ApiError.validation([
         { field: 'partySize', code: settings.groupRequestsEnabled ? 'request-only' : 'maxpax' },
@@ -341,8 +434,14 @@ export class PublicBookingService extends ScopedRepository implements OnModuleIn
     // Block B33 (FEAT-009 P4): Google paused or off refuses Google-tagged bookings; the plain link still books.
     if (input.source === 'google' && (await googleState(trx, scope.locationId)) !== 'active') throw googlePaused();
     // The widget's requested fields (block B22a; SET-003): a required phone, offers only when shown.
+    // ZC item 11: an asked occasion or note may be required too; every missing field in one 422.
     const widget = await loadWidgetSettings(trx, scope.organisationId, scope.locationId);
-    if (widget.askPhone && !body.guest.phone) throw ApiError.validation([{ field: 'guest.phone', code: 'required' }]);
+    const missing = [
+      ...(widget.askPhone && !body.guest.phone ? ['guest.phone'] : []),
+      ...(widget.askOccasion && widget.requireOccasion && !body.occasion ? ['occasion'] : []),
+      ...(widget.askNote && widget.requireNote && !body.note ? ['note'] : []),
+    ];
+    if (missing.length) throw ApiError.validation(missing.map((field) => ({ field, code: 'required' })));
     if (body.offerId && !widget.showOffers) throw ApiError.validation([{ field: 'offerId', code: 'unknown' }]);
     // Block B29 (FEAT-003 C2, § 7): a type is required while the page lists any; one switched off after the
     // guest chose it still counts; without the question, a type is refused.
@@ -356,19 +455,37 @@ export class PublicBookingService extends ScopedRepository implements OnModuleIn
       input.allowInactiveType = true;
     } else if (body.reservationTypeId) {
       if (!asks) throw ApiError.validation([{ field: 'reservationTypeId', code: 'unknown' }]);
+      await refuseStaffType(trx, scope.locationId, body.reservationTypeId);
       input.reservationTypeId = body.reservationTypeId;
       input.allowInactiveType = true;
-    } else if (await askedReservationTypes(trx, scope.locationId, asks)) {
+    } else if (await askedReservationTypes(trx, scope.locationId, asks, body.date)) {
       throw ApiError.validation([{ field: 'reservationTypeId', code: 'required' }]);
     }
     await this.refuseDuplicate(trx, scope, body);
     if (body.holdId) Object.assign(input, await this.fromHold(trx, scope, body, body.holdId));
     else input.autoSeat = true;
     // Block B32 (FEAT-007 P5, P8): the offer is decided under the lock in the write path; its stay is needed first.
+    let experienceMinutes: number | null = null;
     if (body.experience) {
       const experience = await chosenExperience(trx, scope.locationId, body.experience.id);
       input.experience = body.experience;
+      experienceMinutes = experience.durationMinutes;
       if (!body.holdId && experience.durationMinutes !== null) input.durationMinutes = experience.durationMinutes;
+    }
+    // ZC item 8 (Codex): a hold carries the stay it was made for, and that stay wins. A hold made without the
+    // type, or with another, must not book at a length the booked type does not allow: a type with a fixed
+    // stay needs exactly that stay; otherwise the stay may not be shorter than the usual rule allows. An
+    // experience's own length still comes first.
+    if (body.holdId && experienceMinutes === null) {
+      const held = input.durationMinutes;
+      const fixed = await typeDurationOf(trx, scope.locationId, input.reservationTypeId);
+      const shortest =
+        fixed ??
+        stayRule(toStaySettings(await loadSettings(trx, scope.locationId)), body.partySize, body.date, body.time)
+          .minMinutes;
+      if (held === undefined || (fixed !== null ? held !== fixed : held < shortest)) {
+        throw ApiError.validation([{ field: 'holdId', code: 'hold-mismatch' }]);
+      }
     }
   }
 
@@ -403,17 +520,77 @@ export class PublicBookingService extends ScopedRepository implements OnModuleIn
     return this.inScope(scope, (trx) => this.view(trx, scope));
   }
 
-  /** Free cancellation up to and including exactly cancelHours before arrival; later 409 CANCEL_WINDOW_CLOSED. */
-  async manageCancel(scope: ManageScope): Promise<ManageView> {
+  /**
+   * Free cancellation up to and including exactly cancelHours before arrival; later 409 CANCEL_WINDOW_CLOSED,
+   * unless the location lets guests cancel late online (ZC item 1): then it is cancelled and marked late,
+   * but only when the guest confirmed it as late (`acceptLate`); otherwise 409 LATE_CANCEL_NOT_CONFIRMED
+   * and nothing changes, so a guest whose page still showed the free cancellation is asked again.
+   */
+  async manageCancel(scope: ManageScope, body: ManageCancelRequest = {}): Promise<ManageView> {
     const current = await this.manageView(scope);
     if (current.reservation.bookingStatus === 'cancelled') return current;
-    if (this.clock.now().getTime() > new Date(current.cancelUntil).getTime()) {
-      throw ApiError.conflict(
-        'CANCEL_WINDOW_CLOSED',
-        'Free cancellation is no longer possible online; please contact the restaurant.',
-      );
+    const decide = (eligibility: { inWindow: boolean; lateCancel: boolean }): boolean => {
+      if (eligibility.inWindow) return false;
+      if (!eligibility.lateCancel) {
+        throw ApiError.conflict(
+          'CANCEL_WINDOW_CLOSED',
+          'Free cancellation is no longer possible online; please contact the restaurant.',
+        );
+      }
+      if (body.acceptLate !== true) {
+        throw ApiError.conflict(
+          'LATE_CANCEL_NOT_CONFIRMED',
+          'The free-cancellation deadline has passed; a cancellation now counts as late. Please confirm again.',
+        );
+      }
+      return true;
+    };
+    // A quick answer without the lock; the decision that counts is taken again under it (Codex finding).
+    decide({
+      inWindow: this.clock.now().getTime() <= new Date(current.cancelUntil).getTime(),
+      lateCancel: current.lateCancel === true,
+    });
+    await this.reservations.cancel(scope, scope.reservationId, GUEST_ACTOR, {
+      // Under the reservation's row lock, from the reservation as it is now: a reschedule by staff in
+      // between moves the deadline, and the mark follows the deadline that holds at the cancellation.
+      decideLate: async (trx, locked) =>
+        decide(
+          cancelEligibility(
+            locked,
+            await loadReservationSettings(trx, scope.locationId),
+            this.clock.now(),
+            // ZC item 3: the deadline kept at a late guest move, read under the same lock.
+            await keptGuestCancelUntil(trx, scope.locationId, scope.reservationId),
+          ),
+        ),
+    });
+    return this.manageView(scope);
+  }
+
+  /**
+   * ZC item 6: the guest accepts the time the restaurant proposed: moved and
+   * confirmed in one step (the engine checks it again). Twice is one acceptance.
+   * `seen` is the proposal the page showed; another one standing now is refused.
+   */
+  async manageAcceptProposal(scope: ManageScope, seen: { date: string; time: string }): Promise<ManageView> {
+    const closed = await this.inScope(scope, (trx) => bookingClosed(trx, scope.organisationId));
+    if (closed) throw publicBookingClosed();
+    try {
+      await this.reservations.acceptProposal(scope, scope.reservationId, seen);
+    } catch (error) {
+      // Codex (ZC item 6): why the proposal no longer stands (staff's table lock, the engine's zone and capacity
+      // reasons, a change meanwhile) is staff business; the guest gets the one generic conflict.
+      if (
+        error instanceof ApiError &&
+        (error.status === HttpStatus.CONFLICT || error.status === HttpStatus.UNPROCESSABLE_ENTITY)
+      ) {
+        throw ApiError.conflict(
+          'NO_PROPOSAL',
+          'This proposal can no longer be accepted; please contact the restaurant.',
+        );
+      }
+      throw error;
     }
-    await this.reservations.cancel(scope, scope.reservationId, GUEST_ACTOR);
     return this.manageView(scope);
   }
 
@@ -445,7 +622,8 @@ export class PublicBookingService extends ScopedRepository implements OnModuleIn
     if (closed) throw publicBookingClosed();
     const current = await this.manageView(scope);
     if (!current.canChange) {
-      if (this.clock.now().getTime() > new Date(current.cancelUntil).getTime()) {
+      // ZC item 3: the change window may differ from the cancellation window; the code stays the same for clients.
+      if (this.clock.now().getTime() > new Date(current.changeUntil ?? current.cancelUntil).getTime()) {
         throw ApiError.conflict(
           'CANCEL_WINDOW_CLOSED',
           'The reservation can no longer be changed online; please contact the restaurant.',
@@ -485,13 +663,18 @@ export class PublicBookingService extends ScopedRepository implements OnModuleIn
     if (!reservation) throw ApiError.notFound();
     const location = await trx
       .selectFrom('location')
-      .select(['name', 'town', 'phone', 'timezone'])
+      .select(['name', 'town', 'phone', 'hide_phone_in_guest_messages', 'timezone'])
       .where('organisation_id', '=', scope.organisationId)
       .where('id', '=', scope.locationId)
       .executeTakeFirstOrThrow();
     const settings = await loadReservationSettings(trx, scope.locationId);
-    const cancelUntil = new Date(new Date(reservation.startAt).getTime() - settings.cancelHours * HOUR);
-    const open = reservation.bookingStatus === 'confirmed' || reservation.bookingStatus === 'request';
+    // ZC item 3 (Codex): a guest's move after the free-cancellation deadline keeps that deadline.
+    const { cancelUntil, canCancel, lateCancel, changeUntil, changeInWindow } = cancelEligibility(
+      reservation,
+      settings,
+      this.clock.now(),
+      await keptGuestCancelUntil(trx, scope.locationId, scope.reservationId),
+    );
     return {
       reservation: {
         date: reservation.date,
@@ -506,11 +689,30 @@ export class PublicBookingService extends ScopedRepository implements OnModuleIn
         reservationType: await reservationTypeName(trx, scope.locationId, reservation.reservationTypeId),
         experience: publicExperience(reservation),
       },
-      location: { name: location.name, town: location.town, phone: location.phone, timeZone: location.timezone },
+      location: {
+        name: location.name,
+        town: location.town,
+        phone: guestPhone(location),
+        timeZone: location.timezone,
+        openingHours: (await openingHoursOf(trx, [scope.locationId])).get(scope.locationId) ?? [],
+      },
       cancelUntil: cancelUntil.toISOString(),
-      canCancel: open && reservation.visitStatus === 'expected' && this.clock.now().getTime() <= cancelUntil.getTime(),
-      canChange: guestMayChange(reservation) && this.clock.now().getTime() <= cancelUntil.getTime(),
+      canCancel,
+      lateCancel,
+      // ZC item 3: changing online has its own window (changeHours; null = the cancellation window).
+      canChange: guestMayChange(reservation) && changeInWindow,
+      changeUntil: changeUntil.toISOString(),
       maxPartySize: settings.onlineMaxParty,
+      // ZC item 6: only a standing proposal for an open request; the date and time, nothing else.
+      // A table staff locked fixes the stay, so the proposal cannot be accepted then (block B18).
+      proposal:
+        reservation.proposal &&
+        reservation.bookingStatus === 'request' &&
+        reservation.visitStatus === 'expected' &&
+        !reservation.assignment?.locked &&
+        new Date(reservation.proposal.startAt).getTime() > this.clock.now().getTime()
+          ? { date: reservation.proposal.date, time: reservation.proposal.time }
+          : null,
     };
   }
 
@@ -620,6 +822,17 @@ function detailOf(ref: string): string {
   return ref === 'google' ? 'link' : ref;
 }
 
+/**
+ * DR-191 (1): the location's phone as guests may see it — null while the
+ * location hides it. These two public answers (the booking page, which the
+ * gift card shop reads too, and the guest's own reservation page) are the
+ * only places the location's phone leaves the staff app; guest e-mails and
+ * text messages never carry it.
+ */
+function guestPhone(location: { phone: string | null; hide_phone_in_guest_messages: boolean }): string | null {
+  return location.hide_phone_in_guest_messages ? null : location.phone;
+}
+
 /** Block B33 (FEAT-009 P4): Google is paused or off; the plain link keeps working. */
 function googlePaused(): ApiError {
   return ApiError.conflict('GOOGLE_PAUSED', 'Online booking through Google is not possible at the moment.');
@@ -678,4 +891,46 @@ function publicBookingClosed(): ApiError {
     'PUBLIC_BOOKING_CLOSED',
     'This restaurant does not take online bookings at the moment.',
   );
+}
+
+/**
+ * The guest's one eligibility rule online, for the manage page and the cancellation alike:
+ * - cancel free up to and including cancelUntil (RES-013): cancelHours before arrival, but never later
+ *   than the deadline kept at a late guest move (`kept`, reservation.guest_cancel_until; ZC item 3), so a
+ *   move does not reopen free cancellation;
+ * - after it, cancel late only where the location allows late cancellation and only while the visit has
+ *   not begun (startAt); such a cancellation is marked late (ZC item 1);
+ * - change online up to and including changeUntil: changeHours before arrival, null = cancelHours (ZC item 3).
+ */
+export function cancelEligibility(
+  reservation: Pick<Reservation, 'startAt' | 'bookingStatus' | 'visitStatus'>,
+  settings: Pick<ReservationSettings, 'cancelHours' | 'lateCancelOnline' | 'changeHours'>,
+  now: Date,
+  kept: Date | null,
+): {
+  cancelUntil: Date;
+  inWindow: boolean;
+  canCancel: boolean;
+  lateCancel: boolean;
+  changeUntil: Date;
+  changeInWindow: boolean;
+} {
+  const start = new Date(reservation.startAt).getTime();
+  const cancelUntil = guestCancelDeadline(reservation.startAt, settings.cancelHours, kept);
+  const live =
+    (reservation.bookingStatus === 'confirmed' || reservation.bookingStatus === 'request') &&
+    reservation.visitStatus === 'expected';
+  const inWindow = now.getTime() <= cancelUntil.getTime();
+  const lateCancel = live && !inWindow && settings.lateCancelOnline && now.getTime() < start;
+  // ZC item 3: the guest's online change has a window of its own; null = the cancellation window.
+  const changeUntil = new Date(start - (settings.changeHours ?? settings.cancelHours) * HOUR);
+  const changeInWindow = now.getTime() <= changeUntil.getTime();
+  return {
+    cancelUntil,
+    inWindow,
+    canCancel: (live && inWindow) || lateCancel,
+    lateCancel,
+    changeUntil,
+    changeInWindow,
+  };
 }

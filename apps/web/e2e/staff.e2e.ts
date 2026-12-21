@@ -19,7 +19,7 @@ test('without a session every staff route goes to sign-in (acceptance 1)', async
   for (const path of ['/', '/select-location', `/l/${env.locations.utrecht}/reservations`, '/org/overview']) {
     await page.goto(path);
     await expect(page).toHaveURL(/\/login/);
-    await expect(page.getByRole('heading', { level: 1, name: 'Welkom bij Guestit Book' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Welkom bij guestit. one Book' })).toBeVisible();
   }
 });
 
@@ -29,10 +29,8 @@ test('sign-in → empty day view for a manager of one location (acceptance 4)', 
   await expect(page).toHaveURL(new RegExp(`/l/${env.locations.utrecht}/reservations$`));
   await expect(page.getByRole('region', { name: 'Tijdmatrix' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Wissel van locatie' })).toContainText('Utrecht');
-  // The switcher offers only the manager's own location.
-  await page.getByRole('button', { name: 'Wissel van locatie' }).click();
-  await expect(page.getByRole('menuitemradio')).toHaveCount(1);
-  await page.keyboard.press('Escape');
+  // OS-002: with only the manager's own location there is nothing to switch to; the switch is disabled.
+  await expect(page.getByRole('button', { name: 'Wissel van locatie' })).toBeDisabled();
   // Another location of the same organisation answers "not found".
   await page.goto(`/l/${env.locations.amersfoort}/reservations`);
   await expect(page.getByRole('heading', { name: 'Pagina niet gevonden' })).toBeVisible();
@@ -69,6 +67,9 @@ test('keyboard only: sign in with Tab and Enter', async ({ page }) => {
   await page.getByRole('button', { name: 'Volgende dag' }).focus();
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(/\?date=\d{4}-\d{2}-\d{2}$/);
+  // The day buttons count from the day they show: wait until the view shows the new day before going back.
+  const shown = new URL(page.url()).searchParams.get('date');
+  await expect(page.locator(`time[datetime="${shown}"]`)).toBeVisible();
   // FEAT-024 P2: no Today button; the previous day brings back today (and drops the date from the address).
   await page.getByRole('button', { name: 'Vorige dag' }).focus();
   await page.keyboard.press('Enter');
@@ -113,7 +114,7 @@ test('language switch keeps unsaved input and is saved for the user (acceptances
   await expect(page.getByLabel('Email address')).toHaveValue('half-typed@exam');
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
   await page.reload();
-  await expect(page.getByRole('heading', { level: 1, name: 'Welcome to Guestit Book' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Welcome to guestit. one Book' })).toBeVisible();
 
   // Signed in (stored language Dutch wins after sign-in), switch with a half-typed PIN.
   await signIn(page, env.people.manager);

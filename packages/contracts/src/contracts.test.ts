@@ -49,6 +49,7 @@ import {
   UpdateLocationPaymentSettingsRequest,
 } from './gift-cards/shop.ts';
 import { buildOpenApiDocument } from './openapi/registry.ts';
+import { ChangeHours, LocationSettings, UpdateLocationSettingsRequest } from './settings/settings.ts';
 import { ManageView, PublicLocation } from './public/public-booking.ts';
 import { ReservationQuery } from './reservations/reservation.ts';
 import { ReservationTypeCountsQuery } from './reservations/reservation-types.ts';
@@ -126,6 +127,7 @@ describe('contracts smoke', () => {
       '/manage/{token}/availability/month',
       '/manage/{token}/cancel',
       '/manage/{token}/change',
+      '/manage/{token}/proposal/accept',
       '/manage/{token}/review',
       '/me',
       '/memberships/{membershipId}',
@@ -285,7 +287,9 @@ describe('contracts smoke', () => {
       '/orgs/{orgId}/locations/{locationId}/reservations/{reservationId}/delete',
       '/orgs/{orgId}/locations/{locationId}/reservations/{reservationId}/gift-card',
       '/orgs/{orgId}/locations/{locationId}/reservations/{reservationId}/no-show',
+      '/orgs/{orgId}/locations/{locationId}/reservations/{reservationId}/option',
       '/orgs/{orgId}/locations/{locationId}/reservations/{reservationId}/phase',
+      '/orgs/{orgId}/locations/{locationId}/reservations/{reservationId}/proposal',
       '/orgs/{orgId}/locations/{locationId}/reservations/{reservationId}/redemptions',
       '/orgs/{orgId}/locations/{locationId}/reservations/{reservationId}/redemptions/{redemptionId}/reverse',
       '/orgs/{orgId}/locations/{locationId}/reservations/{reservationId}/reminder',
@@ -447,6 +451,7 @@ describe('contracts smoke', () => {
       '/public/book/{slug}/gift-card-check',
       '/manage/{token}/cancel',
       '/manage/{token}/change',
+      '/manage/{token}/proposal/accept',
       '/manage/{token}/review',
       '/auth/login',
       '/auth/email-code/request',
@@ -595,10 +600,30 @@ describe('contracts smoke', () => {
     }
     expect(PublicReservationRequest.safeParse({ ...booking, guest: { name: 'An' } }).success).toBe(false);
   });
+  it('ZC item 1: the guest sees only the late-cancel warning, never the mark or the counter', () => {
+    expect(Object.keys(ManageView.shape)).toContain('lateCancel');
+    const manage = JSON.stringify(buildOpenApiDocument('0.0.0-test').components?.schemas?.ManageView);
+    expect(manage).not.toMatch(/cancelledLate|lateCancellations/);
+    expect(Object.keys(ManageView.shape.reservation.shape)).not.toContain('cancelledLate');
+  });
+
+  it('ZC item 6: the guest sees only the proposed date and time, nothing of the staff side', () => {
+    const proposal = ManageView.shape.proposal.unwrap().unwrap();
+    expect(Object.keys(proposal.shape).sort()).toEqual(['date', 'time']);
+    expect(ManageView.shape.proposal.isOptional()).toBe(true);
+  });
   it('guest payloads carry the name of a type and never its colour (block B29; FEAT-003 C6, decision B13)', () => {
     const offered = PublicLocation.shape.reservationTypes.unwrap().element;
-    // FEAT-019 item 4: plus the name per language; FEAT-020: plus the weekdays it is offered on; still no colour.
-    expect(Object.keys(offered.shape).sort()).toEqual(['id', 'name', 'translations', 'weekdays']);
+    // FEAT-019 item 4: plus the name per language; FEAT-020: plus the weekdays it is offered on;
+    // DR-191 (K): plus its period (never its visibility: staff-only types are not listed); still no colour.
+    expect(Object.keys(offered.shape).sort()).toEqual([
+      'id',
+      'name',
+      'translations',
+      'validFrom',
+      'validUntil',
+      'weekdays',
+    ]);
     expect(PublicLocation.shape.reservationTypes.isOptional()).toBe(true);
     expect(Object.keys(ManageView.shape.reservation.shape)).toContain('reservationType');
     expect(JSON.stringify(buildOpenApiDocument('0.0.0-test').components?.schemas?.PublicLocation)).not.toMatch(
@@ -919,5 +944,31 @@ describe('contracts smoke', () => {
     expect(Object.keys(GiftCardShopSettings.shape)).toEqual(
       expect.arrayContaining(['paynlServiceId', 'paynlUsesDefault', 'testMode']),
     );
+  });
+});
+
+describe('the change window (ZC item 3)', () => {
+  it('is whole hours from 0 to 720', () => {
+    for (const ok of [0, 1, 720]) expect(ChangeHours.safeParse(ok).success, String(ok)).toBe(true);
+    for (const bad of [-1, 721, 1.5, '1', null]) expect(ChangeHours.safeParse(bad).success, String(bad)).toBe(false);
+  });
+
+  it('is optional and nullable in the update (left out = unchanged) and in the answer (older servers)', () => {
+    const update = UpdateLocationSettingsRequest.shape.changeHours;
+    expect(update.safeParse(undefined).success).toBe(true);
+    expect(update.safeParse(null).success).toBe(true);
+    expect(update.safeParse(3).success).toBe(true);
+    expect(update.safeParse(721).success).toBe(false);
+    const answer = LocationSettings.shape.changeHours;
+    expect(answer.safeParse(undefined).success).toBe(true);
+    expect(answer.safeParse(null).success).toBe(true);
+    expect(answer.safeParse(-1).success).toBe(false);
+  });
+
+  it('ManageView.changeUntil is optional for older clients and an instant when given', () => {
+    const changeUntil = ManageView.shape.changeUntil;
+    expect(changeUntil.safeParse(undefined).success).toBe(true);
+    expect(changeUntil.safeParse('2026-10-01T16:00:00.000Z').success).toBe(true);
+    expect(changeUntil.safeParse('tomorrow').success).toBe(false);
   });
 });

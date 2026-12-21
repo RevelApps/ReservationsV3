@@ -306,6 +306,7 @@
 }
 .datebox {
   min-width: 96px;
+  justify-content: center;
   padding: 0 10px;
   height: var(--btn-h);
   border: 1px solid var(--hairline);

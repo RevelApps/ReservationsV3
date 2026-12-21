@@ -236,10 +236,73 @@ describe('the reminder rule (DR-74 e)', () => {
   });
 });
 
+describe('the reminder lead in hours (ZC item 4)', () => {
+  const start = new Date('2026-09-29T17:00:00.000Z');
+  it('4 hours before arrival when the location set 4, next to the N-days rule', () => {
+    expect(reminderDue(start, new Date('2026-09-24T10:00:00.000Z'), 2, 4 * 3_600_000)).toEqual(
+      new Date('2026-09-29T13:00:00.000Z'),
+    );
+    // Booked too late for the N-days rule: none, whatever the lead.
+    expect(reminderDue(start, new Date('2026-09-28T17:00:00.000Z'), 2, 4 * 3_600_000)).toBeNull();
+    // The moment has already passed when booked: none.
+    expect(reminderDue(start, new Date('2026-09-29T14:00:00.000Z'), 0, 4 * 3_600_000)).toBeNull();
+  });
+  it('the default stays 24 hours', () => {
+    expect(reminderDue(start, new Date('2026-09-24T10:00:00.000Z'), 2)).toEqual(new Date('2026-09-28T17:00:00.000Z'));
+  });
+});
+
 describe('send errors in the log', () => {
   it('are a short class, never the provider’s text', () => {
     expect(sendErrorCode(new Error('550 mailbox unavailable for jan@example.nl'))).toBe('provider_rejected');
     expect(sendErrorCode(new Error('connect ECONNREFUSED'))).toBe('provider_unavailable');
     expect(sendErrorCode(new EmailDeliveryOffError())).toBe('provider_not_configured');
+  });
+});
+
+// Codex (ZC item 6): the time proposal is accepted only through its link, so no text may lose it.
+describe('the time proposal always carries its accept link (ZC item 6, Codex)', () => {
+  const values = {
+    name: 'Sanne',
+    party: '4',
+    date: 'vrijdag 2 oktober',
+    time: '20:00',
+    restaurant: 'Proef',
+    link: 'https://reserve.test/manage/abc_DEF-123',
+    type: '',
+  };
+  const anchor = `<a href="${values.link}"`;
+
+  it('a {type} line that also holds {link} loses the type without a type, never the link', () => {
+    const out = renderMessage(
+      'en',
+      { subject: 's', body: 'Hello {name}\nConfirm {type} here: {link}\nBye' },
+      values,
+      undefined,
+      'time_proposal',
+    );
+    expect(out.text).toContain(values.link);
+    expect(out.html).toContain(anchor);
+    expect(out.text).not.toContain('Confirm');
+  });
+
+  it('a stored text without {link} still gets the link, in the text and the HTML part', () => {
+    const out = renderMessage(
+      'nl',
+      { subject: 's', body: 'Beste {name},\n\nTot dan' },
+      values,
+      undefined,
+      'time_proposal',
+    );
+    expect(out.text).toContain(values.link);
+    expect(out.html).toContain(anchor);
+  });
+
+  it('the built-in proposal in every language keeps the link without a type', () => {
+    for (const locale of NotificationLocale.options) {
+      const out = renderMessage(locale, defaultTemplate(locale, 'time_proposal'), values, undefined, 'time_proposal');
+      expect(out.text.split(values.link).length - 1, locale).toBe(1);
+      expect(out.html, locale).toContain(anchor);
+    }
   });
 });

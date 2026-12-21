@@ -6,7 +6,9 @@ import {
   NotificationTemplateKey,
   NotificationTemplateList,
   Reservation,
+  ReservationReminder,
   ReservationResult,
+  type WidgetDesign,
   WidgetDesignState,
 } from '@guestit/contracts';
 import { applyTenantContext, NotificationPlanner } from '@guestit/backend';
@@ -191,6 +193,31 @@ describe('the confirmation (acceptance 5)', () => {
     const all = (mail!.subject + mail!.text + mail!.html).toLowerCase();
     expect(mail!.text).toContain('Booked for: High Wine');
     expect(all).not.toContain('7a2e8c');
+  });
+
+  it('never names a staff-only type to the guest: its line is left out (DR-191 K)', async () => {
+    const created = await send('post', r.path('/reservation-types'), {
+      name: 'Team Proeverij',
+      colour: '#2E7A8C',
+      active: true,
+      visibility: 'staff',
+    });
+    expect(created.status, JSON.stringify(created.body)).toBe(201);
+    const to = address();
+    await book({
+      guest: { name: 'Staf Gast', email: to },
+      language: 'en',
+      reservationTypeId: created.body.id,
+      time: '18:30',
+    });
+    const [mail] = await eventually(() => {
+      const sent = mailsTo(to);
+      expect(sent).toHaveLength(1);
+      return sent;
+    });
+    const all = mail!.subject + mail!.text + mail!.html;
+    expect(all).not.toContain('Team Proeverij');
+    expect(mail!.text).not.toContain('Booked for');
   });
 
   it('is queued in the transaction of the booking and sent in the guest’s language with its own manage link', async () => {
@@ -653,6 +680,97 @@ describe('change and review request (FEAT-019 item 7; DR-148)', () => {
   }, 40_000);
 });
 
+describe('review request and review consent (DR-194)', () => {
+  it('a guest who withdrew consent to review requests gets none; without any event the switch decides', async () => {
+    const withdrawn = address();
+    const silent = address();
+    const first = await book({ date: '2026-09-24', time: '19:00', guest: { name: 'Geen Review', email: withdrawn } });
+    const second = await book({ date: '2026-09-24', time: '19:00', guest: { name: 'Wel Review', email: silent } });
+    await eventually(() => expect(mailsTo(withdrawn)).toHaveLength(1));
+    await eventually(() => expect(mailsTo(silent)).toHaveLength(1));
+    const guestOf = async (id: string) =>
+      (await owner.query<{ guest_id: string }>('SELECT guest_id FROM reservation WHERE id = $1', [id])).rows[0]!
+        .guest_id;
+    // An imported yes, later withdrawn: the latest event decides.
+    for (const [granted, at] of [
+      [true, '2025-01-01T10:00:00Z'],
+      [false, '2026-01-01T10:00:00Z'],
+    ] as const) {
+      await owner.query(
+        `INSERT INTO consent_event (organisation_id, guest_id, kind, granted, source, occurred_at, email_key, phone_key)
+         VALUES ($1, $2, 'review_email', $3, 'import', $4, (SELECT consent_email_key(email_key) FROM guest WHERE id = $2), (SELECT consent_phone_key(phone) FROM guest WHERE id = $2))`,
+        [r.scope.organisationId, await guestOf(first.id), granted, at],
+      );
+    }
+    const visit = async (id: string, visitStatus: string) => {
+      const res = await send('post', r.path(`/reservations/${id}/visit`), { visitStatus });
+      expect(res.status, JSON.stringify(res.body)).toBe(200);
+    };
+    await putSettings({ reviewRequestEnabled: true, reviewLink: 'https://g.page/r/notify/review' });
+    setClock(new Date('2026-09-24T17:00:00.000Z'));
+    try {
+      for (const booked of [first, second]) await visit(booked.id, 'seated');
+      setClock(new Date('2026-09-24T19:00:00.000Z'));
+      for (const booked of [first, second]) await visit(booked.id, 'done');
+      setClock(new Date('2026-09-24T22:00:30.000Z'));
+      await worker.boss.send('notification.dispatch', { payload: {} });
+      await eventually(() => expect(mailsTo(silent)).toHaveLength(2));
+      await eventually(async () => {
+        const review = (await rowsOf(first.id)).filter((n) => n.template === 'review_request');
+        expect(review.map((n) => [n.status, n.skip_reason])).toEqual([['skipped', 'stale']]);
+      });
+      expect(mailsTo(withdrawn)).toHaveLength(1);
+    } finally {
+      setClock(START);
+      await putSettings({ reviewRequestEnabled: false });
+    }
+  }, 40_000);
+});
+
+describe('review withdrawal across a merge (Codex review of e960dd01, point 5; DR-194)', () => {
+  it("a withdrawal recorded on a profile merged into the booking's guest stops the review request", async () => {
+    const to = address();
+    const booked = await book({ date: '2026-09-24', time: '19:00', guest: { name: 'Samen Gevoegd', email: to } });
+    await eventually(() => expect(mailsTo(to)).toHaveLength(1));
+    const guestId = (
+      await owner.query<{ guest_id: string }>('SELECT guest_id FROM reservation WHERE id = $1', [booked.id])
+    ).rows[0]!.guest_id;
+    // The profile the withdrawal was given on was merged into the booking's guest.
+    const merged = (
+      await owner.query<{ id: string }>(
+        `INSERT INTO guest (organisation_id, name, merged_into_id) VALUES ($1, 'Samen G.', $2) RETURNING id`,
+        [r.scope.organisationId, guestId],
+      )
+    ).rows[0]!.id;
+    await owner.query(
+      `INSERT INTO consent_event (organisation_id, guest_id, kind, granted, source, occurred_at, email_key, phone_key)
+       VALUES ($1, $2, 'review_email', false, 'staff', '2026-01-01T10:00:00Z', (SELECT consent_email_key(email_key) FROM guest WHERE id = $2), (SELECT consent_phone_key(phone) FROM guest WHERE id = $2))`,
+      [r.scope.organisationId, merged],
+    );
+    const visit = async (visitStatus: string) => {
+      const res = await send('post', r.path(`/reservations/${booked.id}/visit`), { visitStatus });
+      expect(res.status, JSON.stringify(res.body)).toBe(200);
+    };
+    await putSettings({ reviewRequestEnabled: true, reviewLink: 'https://g.page/r/notify/review' });
+    setClock(new Date('2026-09-24T17:00:00.000Z'));
+    try {
+      await visit('seated');
+      setClock(new Date('2026-09-24T19:00:00.000Z'));
+      await visit('done');
+      setClock(new Date('2026-09-24T22:00:30.000Z'));
+      await worker.boss.send('notification.dispatch', { payload: {} });
+      await eventually(async () => {
+        const review = (await rowsOf(booked.id)).filter((n) => n.template === 'review_request');
+        expect(review.map((n) => [n.status, n.skip_reason])).toEqual([['skipped', 'stale']]);
+      });
+      expect(mailsTo(to)).toHaveLength(1);
+    } finally {
+      setClock(START);
+      await putSettings({ reviewRequestEnabled: false });
+    }
+  }, 40_000);
+});
+
 describe('texts: built-in → HQ → location (DR-74 g)', () => {
   const put = (path: string, body: object) => send('put', path, body);
 
@@ -666,8 +784,8 @@ describe('texts: built-in → HQ → location (DR-74 g)', () => {
     expect(NotificationTemplate.parse(hq.body)).toMatchObject({ source: 'organisation', version: 1 });
 
     const list = NotificationTemplateList.parse((await send('get', r.path('/notification-templates'))).body);
-    // FEAT-019: eight messages in four languages.
-    expect(list.items).toHaveLength(32);
+    // FEAT-019: eight messages in four languages; ZC item 6: plus the time proposal.
+    expect(list.items).toHaveLength(36);
     const inherited = list.items.find((t) => t.key === 'confirmation' && t.locale === 'nl')!;
     expect(inherited).toMatchObject({ source: 'organisation', subject: 'HQ: {restaurant}', version: 0 });
     expect(list.items.find((t) => t.key === 'confirmation' && t.locale === 'en')!.source).toBe('default');
@@ -894,5 +1012,201 @@ describe('the designed confirmation e-mail (FEAT-022)', () => {
     expect(page.text).toContain('>Change reservation</a>');
     expect((await send('get', r.path('/widget-design/email-preview?language=xx'))).status).toBe(422);
     expect((await other.admin.send('get', r.path('/widget-design/email-preview?language=nl'))).status).toBe(404);
+  });
+
+  it('a published design with fields of a later release, at any depth, still designs the e-mail (ZC tolerant read)', async () => {
+    // Its own design, published here, so it depends on no other test.
+    const start = WidgetDesignState.parse((await send('get', r.path('/widget-design'))).body);
+    const own: WidgetDesign = {
+      ...start.draft,
+      palette: { ...start.draft.palette, button: '#2B4C3F', page: '#F4EFE6' },
+      font: 'classic_serif',
+      texts: { nl: { title: 'Reserveer' } },
+      email: {
+        ...start.draft.email,
+        heading: { nl: 'Fijn dat je komt!' },
+        promotion: { ...start.draft.email.promotion, enabled: false, url: null },
+      },
+    };
+    const saved = await send('put', r.path('/widget-design/draft'), { version: start.version, design: own });
+    expect(saved.status, JSON.stringify(saved.body)).toBe(200);
+    const published = await send('post', r.path('/widget-design/publish'), { version: saved.body.version });
+    expect(published.status, JSON.stringify(published.body)).toBe(200);
+
+    const design = {
+      ...own,
+      later: { anything: 1 },
+      texts: { nl: { title: 'Reserveer', subtitle: 'Welkom' } },
+      email: {
+        ...own.email,
+        logo: { ...own.email.logo, shadow: true },
+        promotion: { ...own.email.promotion, colour: '#000000' },
+      },
+    };
+    const updated = await owner.query(
+      `UPDATE widget_design SET design = $1::jsonb WHERE location_id = $2 AND status = 'published'`,
+      [JSON.stringify(design), r.scope.locationId],
+    );
+    expect(updated.rowCount).toBe(1);
+
+    const to = address();
+    await book({ guest: { name: 'Later Gast', email: to }, date: '2026-10-02', time: '17:00', language: 'nl' });
+    const mail = await mailOf(to);
+    expect(mail.html).toContain('background:#F4EFE6');
+    expect(mail.html).toContain("font-family:Georgia,'Times New Roman',serif");
+    expect(mail.html).toContain('>Fijn dat je komt!</h1>');
+    expect(buttons(mail.html).map((b) => [b.label, b.background])).toEqual([
+      ['Reservering wijzigen', '#2B4C3F'],
+      ['Annuleren', '#B42318'],
+    ]);
+
+    // The editor reads it back intact too, without the unknown fields.
+    const state = WidgetDesignState.parse((await send('get', r.path('/widget-design'))).body);
+    expect(state.published).toEqual(own);
+  });
+});
+
+describe('the reminder lead in hours (ZC item 4)', () => {
+  const reminderOf = async (id: string) =>
+    ReservationReminder.parse((await send('get', r.path(`/reservations/${id}/reminder`))).body);
+  const remindersOf = async (id: string) =>
+    (await rowsOf(id)).filter((n) => n.template === 'reminder').map((n) => [n.status, n.due_at.toISOString()]);
+
+  it('is a location setting: 24 by default, 1 to 168, left out = unchanged, and per location', async () => {
+    expect((await settings()).reminderHours).toBe(24);
+    expect((await putSettings({ reminderHours: 4 })).reminderHours).toBe(4);
+    try {
+      const { locationId: _l, inherited, reminderHours: _h, ...local } = await settings();
+      const overrides = Object.fromEntries(
+        Object.entries(inherited).map(([key, v]) => [key, v.source === 'location' ? v.value : null]),
+      );
+      for (const bad of [0, 169, 2.5]) {
+        const refused = await send('put', r.path('/settings'), { ...local, overrides, reminderHours: bad });
+        expect(refused.status, `reminderHours ${bad}`).toBe(422);
+      }
+      // Left out of an update: unchanged.
+      const kept = await send('put', r.path('/settings'), { ...local, overrides });
+      expect(kept.status, JSON.stringify(kept.body)).toBe(200);
+      expect(LocationSettings.parse(kept.body).reminderHours).toBe(4);
+      expect((await settings()).reminderHours).toBe(4);
+      // The other restaurant keeps its own lead.
+      const elsewhere = LocationSettings.parse((await other.admin.send('get', other.path('/settings'))).body);
+      expect(elsewhere.reminderHours).toBe(24);
+    } finally {
+      await putSettings({ reminderHours: 24 });
+    }
+  });
+
+  it('plans at the location’s lead and shows staff that stored moment; a planned reminder keeps it when the lead changes; the sweep sends both', async () => {
+    const to4 = address();
+    const to48 = address();
+    await putSettings({ reminderHours: 4 });
+    try {
+      // 20 October 19:00 in Amsterdam is 17:00Z; 4 hours before is 13:00Z.
+      const four = await book({ date: '2026-10-20', guest: { name: 'Vier Uur', email: to4 }, language: 'nl' });
+      expect(await remindersOf(four.id)).toEqual([['queued', '2026-10-20T13:00:00.000Z']]);
+      expect(await reminderOf(four.id)).toMatchObject({ planned: true, dueAt: '2026-10-20T13:00:00.000Z' });
+
+      // Another restaurant (another tenant) still plans at its own 24 hours.
+      const elsewhere = await other.admin.send(
+        'post',
+        other.path('/reservations'),
+        {
+          date: '2026-10-20',
+          time: '19:00',
+          partySize: 2,
+          channel: 'counter',
+          seat: { type: 'zone', id: other.kamer.id },
+          guest: { name: 'Ander Huis', email: address() },
+        },
+        { headers: idempotency() },
+      );
+      expect(elsewhere.status, JSON.stringify(elsewhere.body)).toBe(201);
+      expect(await remindersOf(ReservationResult.parse(elsewhere.body).reservation.id)).toEqual([
+        ['queued', '2026-10-19T17:00:00.000Z'],
+      ]);
+
+      // The lead changes to 48: the planned reminder keeps its moment, and staff see that moment.
+      await putSettings({ reminderHours: 48 });
+      expect(await remindersOf(four.id)).toEqual([['queued', '2026-10-20T13:00:00.000Z']]);
+      expect((await reminderOf(four.id)).dueAt).toBe('2026-10-20T13:00:00.000Z');
+      // A new booking gets the new lead: 21 October 19:00 local, 48 hours before.
+      const fortyEight = await book({ date: '2026-10-21', guest: { name: 'Twee Dagen', email: to48 }, language: 'nl' });
+      expect(await remindersOf(fortyEight.id)).toEqual([['queued', '2026-10-19T17:00:00.000Z']]);
+      expect((await reminderOf(fortyEight.id)).dueAt).toBe('2026-10-19T17:00:00.000Z');
+      await eventually(() => {
+        expect(mailsTo(to4)).toHaveLength(1);
+        expect(mailsTo(to48)).toHaveLength(1);
+      });
+
+      // Both are current for the sender (due before arrival, within 168 hours) and go out.
+      setClock(new Date('2026-10-20T13:00:30.000Z'));
+      await worker.boss.send('notification.dispatch', { payload: {} });
+      await eventually(() => {
+        expect(mailsTo(to4)).toHaveLength(2);
+        expect(mailsTo(to48)).toHaveLength(2);
+      });
+      expect(mailsTo(to4)[1]!.subject).toBe('Herinnering: je reservering op dinsdag 20 oktober om 19:00');
+      expect(mailsTo(to48)[1]!.subject).toBe('Herinnering: je reservering op woensdag 21 oktober om 19:00');
+    } finally {
+      setClock(START);
+      await putSettings({ reminderHours: 24 });
+    }
+  }, 40_000);
+});
+
+describe('reminderMinDays 0: only the hours window counts (ZC item 4)', () => {
+  const remindersOf = async (id: string) =>
+    (await rowsOf(id)).filter((n) => n.template === 'reminder').map((n) => [n.status, n.due_at.toISOString()]);
+
+  it('0 is accepted as a setting; 5 is refused (422)', async () => {
+    try {
+      expect((await putSettings({ reminderMinDays: 0 })).reminderMinDays).toBe(0);
+      expect((await settings()).reminderMinDays).toBe(0);
+      const { locationId: _l, inherited, ...local } = await settings();
+      const overrides = Object.fromEntries(
+        Object.entries(inherited).map(([key, v]) => [key, v.source === 'location' ? v.value : null]),
+      );
+      const refused = await send('put', r.path('/settings'), { ...local, overrides, reminderMinDays: 5 });
+      expect(refused.status).toBe(422);
+      expect((await settings()).reminderMinDays).toBe(0);
+    } finally {
+      await putSettings({ reminderMinDays: 2 });
+    }
+  });
+
+  it('with 0 and a 4-hour lead, a booking made today for tonight gets a reminder 4 hours before arrival', async () => {
+    await putSettings({ reminderMinDays: 0, reminderHours: 4 });
+    try {
+      // The clock stands on 24 September 12:00 local (10:00Z); 19:00 tonight is 17:00Z, 7 hours ahead.
+      const tonight = await book({
+        date: '2026-09-24',
+        time: '19:00',
+        guest: { name: 'Zelfde Dag', email: address() },
+        // In the Serre: tonight's Kamer is taken by the review tests (DR-194) that book the same evening.
+        seat: { type: 'zone', id: r.serre.id },
+      });
+      expect(await remindersOf(tonight.id)).toEqual([['queued', '2026-09-24T13:00:00.000Z']]);
+      expect(
+        ReservationReminder.parse((await send('get', r.path(`/reservations/${tonight.id}/reminder`))).body),
+      ).toMatchObject({ planned: true, minDays: 0, dueAt: '2026-09-24T13:00:00.000Z' });
+    } finally {
+      await putSettings({ reminderMinDays: 2, reminderHours: 24 });
+    }
+  });
+
+  it('with 1 and a 4-hour lead, the same booking gets none', async () => {
+    await putSettings({ reminderMinDays: 1, reminderHours: 4 });
+    try {
+      const tonight = await book({
+        date: '2026-09-24',
+        time: '19:30',
+        guest: { name: 'Eén Dag', email: address() },
+        seat: { type: 'zone', id: r.serre.id },
+      });
+      expect(await remindersOf(tonight.id)).toEqual([]);
+    } finally {
+      await putSettings({ reminderMinDays: 2, reminderHours: 24 });
+    }
   });
 });

@@ -58,7 +58,7 @@ import {
   type UpdateMenuRequest,
   WidgetAssetUploadResult,
   WidgetEmbed,
-  WidgetDesignState,
+  WidgetDesignStateResponse,
   ActivityPage,
   ActivityPeople,
   type ActivityQuery,
@@ -155,11 +155,17 @@ import {
   type UpdateZoneOverbookingRequest,
   Zone,
   ZoneList,
+  TableBlock,
+  TableBlockList,
+  type CreateTableBlockRequest,
+  type UpdateTableBlockRequest,
   ZoneRemovalImpact,
   ZoneRemovalResult,
   ZoneRemovalUndoResult,
   type CancelReservationRequest,
+  type SetReservationOptionRequest,
   type ConfirmRequestRequest,
+  type ProposeTimeRequest,
   type CreateReservationRequest,
   type CreateWaitlistEntryRequest,
   DeviceStaffList,
@@ -329,8 +335,13 @@ export const MARKETING_ANSWERS = [
 
 /** One function per API route the staff app uses (blocks B05, B06, B16). */
 export const api = {
-  login: (email: string, password: string) =>
-    apiRequest('POST', '/auth/login', { body: { email, password }, schema: SessionResponse, anonymous: true }),
+  login: (email: string, password: string, signal?: AbortSignal) =>
+    apiRequest('POST', '/auth/login', {
+      body: { email, password },
+      schema: SessionResponse,
+      anonymous: true,
+      ...(signal ? { signal } : {}),
+    }),
   logout: () => apiRequest('POST', '/auth/logout'),
   // Anonymous: a 401 here means "nobody signed in"; the auth guard decides what to show.
   me: () => apiRequest('GET', '/me', { schema: Me, anonymous: true }),
@@ -472,11 +483,12 @@ export const api = {
       schema: PosEventList,
     }),
   stepUp: (password: string) => apiRequest('POST', '/auth/step-up', { body: { password }, schema: SessionResponse }),
-  requestEmailCode: (email: string, remember: boolean) =>
+  requestEmailCode: (email: string, remember: boolean, signal?: AbortSignal) =>
     apiRequest('POST', '/auth/email-code/request', {
       body: { email, remember },
       schema: EmailCodeChallenge,
       anonymous: true,
+      ...(signal ? { signal } : {}),
     }),
   verifyEmailCode: (challengeId: string, loginCode: string) =>
     apiRequest('POST', '/auth/email-code/verify', {
@@ -540,6 +552,9 @@ export const api = {
       body: {},
       schema: Reservation,
     }),
+  /** ZC item 2: under option until a moment, or lift it (until: null). */
+  setReservationOption: (scope: Scope, id: string, body: SetReservationOptionRequest) =>
+    apiRequest('POST', at(scope, `/reservations/${encodeURIComponent(id)}/option`), { body, schema: Reservation }),
   agreements: (scope: Scope, id: string) =>
     apiRequest('GET', at(scope, `/reservations/${encodeURIComponent(id)}/agreements`), {
       schema: ReservationAgreementList,
@@ -571,6 +586,9 @@ export const api = {
       body,
       schema: ReservationResult,
     }),
+  /** ZC item 6: propose another time for a request; the guest accepts it from the manage link. */
+  proposeTime: (scope: Scope, id: string, body: ProposeTimeRequest) =>
+    apiRequest('POST', at(scope, `/reservations/${encodeURIComponent(id)}/proposal`), { body, schema: Reservation }),
   confirmRequest: (scope: Scope, id: string, body: ConfirmRequestRequest) =>
     apiRequest('POST', at(scope, `/reservations/${encodeURIComponent(id)}/confirm`), {
       body,
@@ -640,13 +658,13 @@ export const api = {
   updateLocationSettings: (scope: Scope, body: UpdateLocationSettingsRequest) =>
     apiRequest('PUT', at(scope, '/settings'), { body, schema: LocationSettings }),
   // FEAT-021: the widget editor's draft, Publish and Restore.
-  widgetDesign: (scope: Scope) => apiRequest('GET', at(scope, '/widget-design'), { schema: WidgetDesignState }),
+  widgetDesign: (scope: Scope) => apiRequest('GET', at(scope, '/widget-design'), { schema: WidgetDesignStateResponse }),
   saveWidgetDraft: (scope: Scope, body: SaveWidgetDraftRequest, keepalive = false) =>
-    apiRequest('PUT', at(scope, '/widget-design/draft'), { body, schema: WidgetDesignState, keepalive }),
+    apiRequest('PUT', at(scope, '/widget-design/draft'), { body, schema: WidgetDesignStateResponse, keepalive }),
   publishWidgetDesign: (scope: Scope, version: number) =>
-    apiRequest('POST', at(scope, '/widget-design/publish'), { body: { version }, schema: WidgetDesignState }),
+    apiRequest('POST', at(scope, '/widget-design/publish'), { body: { version }, schema: WidgetDesignStateResponse }),
   restoreWidgetDesign: (scope: Scope, version: number) =>
-    apiRequest('POST', at(scope, '/widget-design/restore'), { body: { version }, schema: WidgetDesignState }),
+    apiRequest('POST', at(scope, '/widget-design/restore'), { body: { version }, schema: WidgetDesignStateResponse }),
   // FEAT-021 part (b): widget images and the allowed-domain list.
   widgetAssets: (scope: Scope) => apiRequest('GET', at(scope, '/widget-assets'), { schema: WidgetAssetList }),
   uploadWidgetAsset: (scope: Scope, file: Blob) =>
@@ -1088,6 +1106,15 @@ export const api = {
   /** The zone's overbooking margin, 0–30 % (block B12; capacity.modify). */
   updateZoneOverbooking: (scope: Scope, id: string, body: UpdateZoneOverbookingRequest) =>
     apiRequest('PUT', at(scope, `/zones/${encodeURIComponent(id)}/overbooking`), { body, schema: Zone }),
+  /** DR-191 (T): table blocks (settings.modify); each change is audited by the server. */
+  tableBlocks: (scope: Scope, params: { from?: string; to?: string } = {}) =>
+    apiRequest('GET', at(scope, `/table-blocks${query(params)}`), { schema: TableBlockList }),
+  createTableBlock: (scope: Scope, body: CreateTableBlockRequest) =>
+    apiRequest('POST', at(scope, '/table-blocks'), { body, schema: TableBlock }),
+  updateTableBlock: (scope: Scope, id: string, body: UpdateTableBlockRequest) =>
+    apiRequest('PUT', at(scope, `/table-blocks/${encodeURIComponent(id)}`), { body, schema: TableBlock }),
+  deleteTableBlock: (scope: Scope, id: string) =>
+    apiRequest('DELETE', at(scope, `/table-blocks/${encodeURIComponent(id)}`)),
   // ---- FEAT-013: zone order, removal with relocation, undo (DR-137, DR-140, DR-153) ----
   reorderZones: (scope: Scope, ids: string[]) =>
     apiRequest('PUT', at(scope, '/zones/order'), { body: { ids }, schema: ZoneList }),

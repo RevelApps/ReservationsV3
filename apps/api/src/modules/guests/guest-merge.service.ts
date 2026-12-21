@@ -24,6 +24,15 @@ interface ProfileSnapshot {
   notes: string | null;
   /** Block B31: the saved invoice details; absent in snapshots of merges made before B31. */
   invoiceDetails?: unknown;
+  /** DR-189: the FEAT-023 name parts; absent in snapshots of merges made before DR-189. */
+  salutation?: string | null;
+  firstName?: string | null;
+  lastName?: string | null;
+  companyName?: string | null;
+  /** DR-189 (part 2): absent in snapshots of merges made before part 2. */
+  country?: string | null;
+  birthMonth?: number | null;
+  birthDay?: number | null;
   blocked: boolean;
   externalSystem: string | null;
   externalId: string | null;
@@ -38,9 +47,22 @@ interface LocationSnapshot {
   tags: string[];
   visits: number;
   noShows: number;
+  /**
+   * ZC item 1. Absent in the audit of a merge made by code without the counter (main before ZC item 1):
+   * such a merge cannot be undone automatically (409 MERGE_UNDO_LEGACY, see `isLegacy`).
+   */
+  lateCancellations?: number;
 }
 
+/**
+ * ZC item 1: the audit format of a merge. 2 = the location rows carry lateCancellations. Main's audit
+ * has no format (legacy, never undone automatically).
+ */
+const MERGE_AUDIT_FORMAT = 2;
+
 interface MergeBefore {
+  /** Absent in a merge audited before ZC item 1. */
+  format?: number;
   target: ProfileSnapshot;
   source: ProfileSnapshot;
   targetLocations: LocationSnapshot[];
@@ -109,6 +131,7 @@ export class GuestMergeService extends ScopedRepository {
       const targetLocations = await this.locations(trx, scope.organisationId, targetId);
       const sourceLocations = await this.locations(trx, scope.organisationId, source.id);
       const before: MergeBefore = {
+        format: MERGE_AUDIT_FORMAT,
         target: snapshot(target),
         source: snapshot(source),
         targetLocations: targetLocations.map(locationSnapshot),
@@ -136,6 +159,15 @@ export class GuestMergeService extends ScopedRepository {
             notes: joinNotes(target.notes, source.notes),
             // Block B31: the survivor's saved invoice details win; empty is filled from the other profile.
             invoice_details: target.invoice_details ?? source.invoice_details,
+            // DR-189: so do the salutation and the name parts.
+            salutation: target.salutation ?? source.salutation,
+            first_name: target.first_name ?? source.first_name,
+            last_name: target.last_name ?? source.last_name,
+            company_name: target.company_name ?? source.company_name,
+            // DR-189 (part 2): the country too; the birthday as one (day and month from the same profile).
+            country: target.country ?? source.country,
+            birth_month: target.birth_month !== null ? target.birth_month : source.birth_month,
+            birth_day: target.birth_month !== null ? target.birth_day : source.birth_day,
             blocked: target.blocked || source.blocked,
             external_system: target.external_id ? target.external_system : source.external_system,
             external_id: target.external_id ? target.external_id : source.external_id,
@@ -160,6 +192,7 @@ export class GuestMergeService extends ScopedRepository {
               tags: [...new Set([...own.tags, ...other.tags])],
               visits: own.visits + other.visits,
               no_shows: own.no_shows + other.no_shows,
+              late_cancellations: own.late_cancellations + other.late_cancellations,
               version: eb('version', '+', 1),
             }))
             .where('organisation_id', '=', scope.organisationId)
@@ -247,7 +280,8 @@ export class GuestMergeService extends ScopedRepository {
   /**
    * The undo in the caller's transaction (block B25: the rollback of an
    * import undoes the merges it made). The same checks: a profile changed
-   * since refuses with MERGE_CHANGED_SINCE.
+   * since refuses with MERGE_CHANGED_SINCE; a merge audited before the
+   * late-cancellation counter refuses with MERGE_UNDO_LEGACY.
    */
   async undoWithin(
     trx: Transaction<DB>,
@@ -283,6 +317,14 @@ export class GuestMergeService extends ScopedRepository {
         .executeTakeFirst();
       const before = event?.before_json as unknown as MergeBefore | null;
       const after = event?.after_json as unknown as MergeAfter | null;
+      // ZC item 1 (Codex): a merge audited without the late-cancellation counter cannot say whose late
+      // cancellations the survivor's counter holds; an undo could leave one on the wrong guest. Refused.
+      if (before && after && isLegacy(before, after)) {
+        throw ApiError.conflict(
+          'MERGE_UNDO_LEGACY',
+          'This merge was made before the update and cannot be undone automatically.',
+        );
+      }
       const currentLocations = (await this.locations(trx, scope.organisationId, target.id)).map(locationSnapshot);
       if (
         !before ||
@@ -405,6 +447,14 @@ export class GuestMergeService extends ScopedRepository {
           tags: profile.tags,
           notes: profile.notes,
           ...(profile.invoiceDetails !== undefined ? { invoice_details: profile.invoiceDetails as never } : {}),
+          ...(profile.salutation !== undefined ? { salutation: profile.salutation } : {}),
+          ...(profile.firstName !== undefined ? { first_name: profile.firstName } : {}),
+          ...(profile.lastName !== undefined ? { last_name: profile.lastName } : {}),
+          ...(profile.companyName !== undefined ? { company_name: profile.companyName } : {}),
+          ...(profile.country !== undefined ? { country: profile.country } : {}),
+          ...(profile.birthMonth !== undefined
+            ? { birth_month: profile.birthMonth, birth_day: profile.birthDay ?? null }
+            : {}),
           blocked: profile.blocked,
           external_system: profile.externalSystem,
           external_id: profile.externalId,
@@ -436,6 +486,7 @@ export class GuestMergeService extends ScopedRepository {
         tags: row.tags,
         visits: row.visits,
         no_shows: row.noShows,
+        late_cancellations: row.lateCancellations ?? 0,
         version: eb('version', '+', 1),
       }))
       .where('organisation_id', '=', organisationId)
@@ -455,6 +506,13 @@ function snapshot(row: GuestRecord): ProfileSnapshot {
     tags: row.tags,
     notes: row.notes,
     invoiceDetails: row.invoice_details,
+    salutation: row.salutation,
+    firstName: row.first_name,
+    lastName: row.last_name,
+    companyName: row.company_name,
+    country: row.country,
+    birthMonth: row.birth_month,
+    birthDay: row.birth_day,
     blocked: row.blocked,
     externalSystem: row.external_system,
     externalId: row.external_id,
@@ -465,18 +523,37 @@ function snapshot(row: GuestRecord): ProfileSnapshot {
 }
 
 function locationSnapshot(row: LocationDataRecord): LocationSnapshot {
-  return { locationId: row.location_id, notes: row.notes, tags: row.tags, visits: row.visits, noShows: row.no_shows };
+  return {
+    locationId: row.location_id,
+    notes: row.notes,
+    tags: row.tags,
+    visits: row.visits,
+    noShows: row.no_shows,
+    lateCancellations: row.late_cancellations,
+  };
 }
 
-function sameLocations(a: LocationSnapshot[], b: LocationSnapshot[]): boolean {
+/**
+ * A merge audited by code without the late-cancellation counter (main before ZC item 1). Told by the
+ * audit's format marker, not by the location rows (main's audit of guests without location data has
+ * empty arrays). Without the marker (audits of this branch before the marker) the merge counts as
+ * current only when it has location rows and every one carries the counter; otherwise it is refused.
+ */
+function isLegacy(before: MergeBefore, after: MergeAfter): boolean {
+  if (before.format !== undefined && before.format >= MERGE_AUDIT_FORMAT) return false;
+  const rows = [...before.targetLocations, ...before.sourceLocations, ...after.targetLocations];
+  return rows.length === 0 || rows.some((row) => row.lateCancellations === undefined);
+}
+
+function sameLocations(current: LocationSnapshot[], recorded: LocationSnapshot[]): boolean {
   // Field by field: the audit's jsonb does not keep the key order.
   const key = (rows: LocationSnapshot[]) =>
     JSON.stringify(
       [...rows]
         .sort((x, y) => x.locationId.localeCompare(y.locationId))
-        .map((r) => [r.locationId, r.notes, [...r.tags].sort(), r.visits, r.noShows]),
+        .map((r) => [r.locationId, r.notes, [...r.tags].sort(), r.visits, r.noShows, r.lateCancellations ?? 0]),
     );
-  return key(a) === key(b);
+  return key(current) === key(recorded);
 }
 
 function joinNotes(own: string | null, other: string | null): string | null {

@@ -124,6 +124,8 @@ export interface TestAppOptions {
   logs?: string[];
   /** Test-only controllers, behind the same global guard (block B06 permission probes). */
   controllers?: Type[];
+  /** FEAT-025: false leaves gift cards unconfigured (no code secret), as an install without one; default: a key of its own. */
+  giftCards?: false;
   /** The app's pool size; default 4. The concurrency suite (block B12) uses more, so writers really run in parallel. */
   maxConnections?: number;
   /** The captcha check of the public routes (block B15); default: the production one, which verifies nothing. */
@@ -156,7 +158,11 @@ export async function startTestApp(options: TestAppOptions): Promise<INestApplic
   let builder = Test.createTestingModule({ imports: [AppModule], controllers: options.controllers ?? [] })
     // FEAT-025: every test app can sell gift cards, with a key of its own.
     .overrideProvider(GiftCardCodes)
-    .useValue(new GiftCardCodes(randomBytes(32).toString('base64url'), TEST_ENCRYPTION_KEY))
+    .useValue(
+      options.giftCards === false
+        ? null
+        : new GiftCardCodes(randomBytes(32).toString('base64url'), TEST_ENCRYPTION_KEY),
+    )
     // FEAT-025 P2: the shop's order tokens are sealed under the test key (payments stay off unless a test sets
     // PAYMENTS_PROVIDER before it starts the app).
     .overrideProvider(OrderTokens)

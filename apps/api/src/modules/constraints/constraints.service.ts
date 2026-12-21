@@ -118,6 +118,26 @@ export function candidateOf(loaded: LoadedWorld, request: SeatingRequest): Candi
 }
 
 /** Reads the engine's input inside the caller's transaction (the capacity service reads it under its lock). */
+/** A zone as the engine reads it. */
+function engineZone(zone: Awaited<ReturnType<typeof loadZones>>[number]): World['zones'][number] {
+  return {
+    id: zone.id,
+    onlineBookable: zone.onlineBookable,
+    archived: zone.archived,
+    sortOrder: zone.sortOrder,
+    overbookPct: zone.overbookPct,
+    bookingMode: zone.bookingMode,
+  };
+}
+
+/**
+ * The engine's zones of a location, archived ones too, as `loadWorld` reads
+ * them: read again once the capacity lock is held (DR-191 (B), review round 4).
+ */
+export async function loadEngineZones(trx: Transaction<DB>, locationId: string): Promise<World['zones']> {
+  return (await loadZones(trx, locationId, { includeArchived: true })).map(engineZone);
+}
+
 export function loadWorld(
   trx: Transaction<DB>,
   scope: TenantContext,
@@ -166,13 +186,7 @@ export async function loadWorldRange(
     timeZone,
     stay: toStaySettings(settings),
     world: {
-      zones: zones.map((zone) => ({
-        id: zone.id,
-        onlineBookable: zone.onlineBookable,
-        archived: zone.archived,
-        sortOrder: zone.sortOrder,
-        overbookPct: zone.overbookPct,
-      })),
+      zones: zones.map(engineZone),
       tables: tables.map((table) => ({
         id: table.id,
         zoneId: table.zoneId,

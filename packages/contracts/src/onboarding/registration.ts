@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { SessionResponse } from '../auth/auth.ts';
 import { Locale } from '../common/locale.ts';
-import { CaptchaProvider } from '../public/public-booking.ts';
+import { CaptchaSettings } from '../public/public-booking.ts';
 
 /**
  * Self-registration and the trial (block B28a; FEAT-002 with its v2.0 update;
@@ -115,9 +115,9 @@ export const RegistrationErrorCode = z.enum([
   'REGISTRATION_PROVISIONING_LIMIT',
 ]);
 
-/** GET /onboarding/settings: what the sign-up page needs before the first request (the captcha provider, DR-67). */
+/** GET /onboarding/settings: what the sign-up page needs before the first request (the captcha, DR-67, DR-77 a). */
 export const RegistrationSettings = z.object({
-  captcha: z.object({ provider: CaptchaProvider }),
+  captcha: CaptchaSettings,
   countries: z.array(RegistrationCountry),
 });
 export type RegistrationSettings = z.infer<typeof RegistrationSettings>;

@@ -2,6 +2,7 @@ import type { ActivityEntry } from '@guestit/contracts';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fakeApi, type Handler, LOC_A, location, me, ok, ORG, renderApp } from '../../test/harness';
+import { openMenuGroup } from '../../test/menu';
 
 // FEAT-016 component tests: Reports → Log against a fake API. The server
 // filters and resolves names (apps/api/test/audit/activity.integration.test.ts);
@@ -105,6 +106,34 @@ describe('Reports → Log (FEAT-016)', () => {
     expect(Object.fromEntries(first!.searchParams)).toMatchObject({ from: today, to: today, limit: '100' });
   });
 
+  it('an option set and lifted reads as such, with its deadline (ZC item 2)', async () => {
+    setup({
+      handlers: {
+        [`GET ${BASE}/activity`]: () =>
+          ok({
+            items: [
+              entry({
+                action: 'reservation.option_set',
+                kinds: ['status'],
+                changes: [{ field: 'option', from: null, to: '2026-09-22 14:00' }],
+              }),
+              entry({
+                id: '0192f0a0-0000-7000-8000-000000000a05',
+                action: 'reservation.option_cleared',
+                kinds: ['status'],
+                changes: [{ field: 'option', from: '2026-09-22 14:00', to: null }],
+              }),
+            ],
+            nextCursor: null,
+          }),
+      },
+    });
+    renderApp(`/l/${LOC_A}/reports/log`);
+    const rows = await screen.findAllByRole('button', { name: /Okonkwo/ });
+    expect(rows[0]).toHaveTextContent(/Onder optie gezet.*— → .*22 sep.*14:00/);
+    expect(rows[1]).toHaveTextContent(/Optie opgeheven.*22 sep.*14:00 → —/);
+  });
+
   it('period, kind, who and text go to the server together', async () => {
     setup();
     renderApp(`/l/${LOC_A}/reports/log`);
@@ -188,8 +217,7 @@ describe('Reports → Log (FEAT-016)', () => {
   it('a user who may only view the log reaches it from the menu', async () => {
     setup({ permissions: ['location.read', 'reservation.read', 'audit.activity_read'] });
     const { router } = renderApp(`/l/${LOC_A}/reservations`);
-    const rail = await screen.findByRole('navigation', { name: 'Hoofdmenu' });
-    fireEvent.click(within(rail).getByRole('link', { name: 'Rapportage' }));
+    fireEvent.click(within((await openMenuGroup('Inzichten'))!).getByRole('link', { name: 'Rapportage' }));
     await waitFor(() => expect(router.state.location.pathname).toBe(`/l/${LOC_A}/reports/log`));
     expect((await screen.findAllByText('Tafel gewijzigd')).length).toBe(2);
     expect(screen.queryByRole('link', { name: 'Overzicht' })).not.toBeInTheDocument();

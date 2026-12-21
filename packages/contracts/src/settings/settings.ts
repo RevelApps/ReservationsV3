@@ -98,9 +98,15 @@ const LocalFields = {
   widgetBookingExperiences: z.boolean(),
   /** Messages to guests (block B22b; DR-74 d, e). SMS is off for every new location (decision B18). */
   smsEnabled: z.boolean(),
-  /** The reminder: 24 hours before arrival, only for a booking made at least `reminderMinDays` ahead. */
+  /**
+   * The reminder: `reminderHours` before arrival, only for a booking made at least `reminderMinDays` ahead.
+   * ZC item 4: `reminderMinDays` 0 = always, only the hours window counts (a booking for tonight made
+   * before that window gets one too).
+   */
   reminderEnabled: z.boolean(),
-  reminderMinDays: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(7)]),
+  reminderMinDays: z.union([z.literal(0), z.literal(1), z.literal(2), z.literal(3), z.literal(7)]),
+  /** ZC item 4: hours before arrival, 1 to 168 (default 24). Optional: left out of an update = unchanged. */
+  reminderHours: z.int().min(1).max(168).optional(),
   cancellationEmailEnabled: z.boolean(),
   waitlistOfferEmailEnabled: z.boolean(),
 };
@@ -123,6 +129,41 @@ const MessageFields = {
   reviewLink: ReviewLink.nullable(),
 };
 
+/**
+ * ZC item 7: the most open waitlist entries (waiting or offered) one business
+ * date may hold; a new entry beyond it is refused (409 WAITLIST_FULL). Null =
+ * no limit. Optional in the response and the update (left out: unchanged).
+ */
+export const WaitlistMaxParties = z.int().min(1).max(500).nullable();
+
+/**
+ * ZC item 1 (late cancellation): guests may still cancel online after `cancelHours`; such a
+ * cancellation is marked `cancelledLate`, never blocked or charged. Off by default; left out of an
+ * update: unchanged.
+ */
+const LateCancelFields = {
+  lateCancelOnline: z.boolean(),
+};
+
+/**
+ * ZC item 11: the occasion and the note are required online, not only asked.
+ * They apply only while the field is asked (`widgetAskOccasion` / `widgetAskNote`);
+ * the public booking API refuses a booking without them (422 `occasion` / `note`
+ * `required`). Off by default. Optional in the answer (older servers) and in an
+ * update (left out: unchanged).
+ */
+const RequiredFieldFields = {
+  widgetRequireOccasion: z.boolean().optional(),
+  widgetRequireNote: z.boolean().optional(),
+};
+
+/**
+ * ZC item 3: guests change their booking online up to this many hours before
+ * arrival (Zenchef: 1 hour), apart from the cancellation window; null = the
+ * same as `cancelHours`. Left out of an update: unchanged.
+ */
+export const ChangeHours = z.int().min(0).max(720);
+
 export const LocationSettings = z.object({
   locationId: z.uuid(),
   inherited: z.object({
@@ -137,6 +178,11 @@ export const LocationSettings = z.object({
   }),
   ...LocalFields,
   ...MessageFields,
+  waitlistMaxParties: WaitlistMaxParties.optional(),
+  // Optional in the answer for older fixtures and clients; the server always sends it.
+  lateCancelOnline: LateCancelFields.lateCancelOnline.optional(),
+  ...RequiredFieldFields,
+  changeHours: ChangeHours.nullable().optional(),
   version: Version,
 });
 export type LocationSettings = z.infer<typeof LocationSettings>;
@@ -157,6 +203,10 @@ export const UpdateLocationSettingsRequest = z.strictObject({
   changeEmailEnabled: MessageFields.changeEmailEnabled.optional(),
   reviewRequestEnabled: MessageFields.reviewRequestEnabled.optional(),
   reviewLink: MessageFields.reviewLink.optional(),
+  waitlistMaxParties: WaitlistMaxParties.optional(),
+  lateCancelOnline: LateCancelFields.lateCancelOnline.optional(),
+  ...RequiredFieldFields,
+  changeHours: ChangeHours.nullable().optional(),
   version: Version,
 });
 export type UpdateLocationSettingsRequest = z.infer<typeof UpdateLocationSettingsRequest>;

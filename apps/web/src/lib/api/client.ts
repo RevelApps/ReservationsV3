@@ -112,6 +112,8 @@ export interface RequestOptions<T> {
    * body only), for a save made while the user leaves.
    */
   keepalive?: boolean;
+  /** Cancels the request (Codex f8bba602: a timed-out sign-in code request must not answer late). */
+  signal?: AbortSignal;
 }
 
 /** 409 answers the screen explains itself (blocks B27a, B27b): not "someone changed this", no refresh. */
@@ -151,6 +153,7 @@ export async function apiRequest<T = void>(method: Method, path: string, options
       credentials: 'same-origin',
       body: options.body === undefined ? undefined : JSON.stringify(options.body),
       ...(options.keepalive ? { keepalive: true } : {}),
+      ...(options.signal ? { signal: options.signal } : {}),
     });
   } catch {
     throw new NetworkError();

@@ -1,5 +1,15 @@
 import { useCallback, useRef } from 'react';
-import { newIdempotencyKey } from './client';
+import { ApiError, NetworkError, newIdempotencyKey } from './client';
+
+/**
+ * Whether a failed submit keeps its key: a lost connection (the change may have
+ * arrived) and 403 CAPTCHA_REQUIRED (DR-77, review round 3: the challenge's
+ * answer repeats the same change, so a change whose answer got lost is replayed,
+ * never made twice). Any other answer is definite and renews it.
+ */
+export function keepsSubmitKey(error: unknown): boolean {
+  return error instanceof NetworkError || (error instanceof ApiError && error.code === 'CAPTCHA_REQUIRED');
+}
 
 /**
  * The Idempotency-Key of one submit (block B17; BUILD-PLAN: "one

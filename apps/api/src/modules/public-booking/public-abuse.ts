@@ -1,6 +1,7 @@
-import { HttpStatus, Inject, Injectable } from '@nestjs/common';
-import { type CaptchaProvider, TEST_CAPTCHA_TOKEN } from '@guestit/contracts';
+import { HttpStatus, Inject, Injectable, Logger, type Provider } from '@nestjs/common';
+import { type CaptchaProvider, type CaptchaSettings, TEST_CAPTCHA_TOKEN } from '@guestit/contracts';
 import { sql } from 'kysely';
+import { z } from 'zod';
 import { ApiError } from '../../common/api-error';
 import { Clock } from '../../common/clock';
 import { DATABASE } from '../../database/database.module';
@@ -91,10 +92,11 @@ export const PUBLIC_LIMITS = {
 const WRITES: readonly PublicKind[] = ['hold', 'reservation'];
 
 /**
- * Verifies a captcha answer. The provider is not chosen yet (register DR-67):
- * production binds UnconfiguredCaptcha, which verifies nothing, so when abuse
- * signals fire the booking is refused until the provider is configured; tests
- * bind a test double.
+ * Verifies a captcha answer (register DR-67 a, DR-77 a). CAPTCHA_PROVIDER
+ * picks the implementation: TurnstileCaptcha (Cloudflare Turnstile, the
+ * provider for now), UnconfiguredCaptcha (verifies nothing, so when abuse
+ * signals fire the request is refused) or the test double. Every failure
+ * fails closed: false, and the guard answers 403 CAPTCHA_REQUIRED.
  */
 export abstract class CaptchaVerifier {
   abstract verify(token: string, ip: string | null): Promise<boolean>;
@@ -117,11 +119,178 @@ export class TestDoubleCaptcha extends CaptchaVerifier {
   }
 }
 
+/** Cloudflare's server-side check of a Turnstile token (register DR-77 a). */
+export const TURNSTILE_SITEVERIFY_URL = 'https://challenges.cloudflare.com/turnstile/v0/siteverify';
+/** How long the api waits for Cloudflare before it refuses the request (fail closed). */
+export const TURNSTILE_TIMEOUT_MS = 4000;
+
+const SiteverifyAnswer = z.object({
+  success: z.boolean(),
+  hostname: z.string().optional(),
+  'error-codes': z.array(z.string()).optional(),
+});
+
 /**
- * CAPTCHA_PROVIDER: unset = `unconfigured` (production until a provider is
- * chosen, DR-67 a); `test` = the test double, refused when NODE_ENV is
- * production. Any other value stops the api at start.
+ * Cloudflare Turnstile (register DR-67 a, DR-77 a: the provider for now,
+ * because it is free; Cloudflare is a US party, an EU service may follow).
+ * Sends only the secret and the widget's token to siteverify — never the
+ * client address: `remoteip` is optional and left out (DR-77, data
+ * minimisation: the guest's IP does not go to Cloudflare) — and accepts only
+ * `success: true` from a widget on an allowed hostname.
+ * Cloudflare refusing, answering anything unexpected, being unreachable or
+ * slower than the timeout all mean false: the request is refused. The secret
+ * is a private field and is never logged; neither is the token.
  */
+export class TurnstileCaptcha extends CaptchaVerifier {
+  readonly #secret: string;
+  private readonly allowed: ReadonlySet<string>;
+  private readonly logger = new Logger('TurnstileCaptcha');
+
+  constructor(
+    secret: string,
+    allowedHostnames: readonly string[],
+    private readonly fetchFn: typeof fetch = (input, init) => fetch(input, init),
+    private readonly timeoutMs: number = TURNSTILE_TIMEOUT_MS,
+  ) {
+    super();
+    this.#secret = secret;
+    this.allowed = new Set(allowedHostnames.map((host) => host.toLowerCase()));
+  }
+
+  async verify(token: string): Promise<boolean> {
+    // No `remoteip` (DR-77): the client address the guard passes stays here.
+    const form = new URLSearchParams({ secret: this.#secret, response: token });
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), this.timeoutMs);
+    try {
+      const response = await this.fetchFn(TURNSTILE_SITEVERIFY_URL, {
+        method: 'POST',
+        body: form,
+        signal: controller.signal,
+      });
+      if (!response.ok) {
+        this.logger.warn(`turnstile siteverify answered HTTP ${response.status}; captcha refused`);
+        return false;
+      }
+      const answer = SiteverifyAnswer.safeParse(await response.json().catch(() => undefined));
+      if (!answer.success) {
+        this.logger.warn('turnstile siteverify answered an unexpected body; captcha refused');
+        return false;
+      }
+      if (!answer.data.success) {
+        const codes = (answer.data['error-codes'] ?? []).filter((code) => /^[a-z-]{1,64}$/.test(code)).join(',');
+        this.logger.log(`turnstile token not accepted (${codes || 'no error code'})`);
+        return false;
+      }
+      // A success without a hostname is refused too: the token's hostname must be one allowed (DR-77).
+      const hostname = answer.data.hostname?.toLowerCase() ?? '';
+      if (hostname === '' || !this.allowed.has(hostname)) {
+        this.logger.warn('turnstile token solved on a hostname that is not allowed; captcha refused');
+        return false;
+      }
+      return true;
+    } catch (error) {
+      const reason = controller.signal.aborted ? 'timed out' : 'unreachable';
+      this.logger.warn(
+        `turnstile siteverify ${reason}; captcha refused (${error instanceof Error ? error.name : 'error'})`,
+      );
+      return false;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+}
+
+/** What the captcha configuration gives the api: the public settings for the pages and the verifier. */
+export interface CaptchaSetup {
+  settings: CaptchaSettings;
+  verifier: CaptchaVerifier;
+}
+
+/**
+ * Cloudflare's public Turnstile testing keys: site keys such as
+ * 1x00000000000000000000AA and dummy secret keys such as
+ * 1x0000000000000000000000000000000AA. They pass, fail or challenge every
+ * token whatever the guest does, so with NODE_ENV=production the api refuses
+ * to start with one (DR-77). Real keys begin with `0x`.
+ */
+const TURNSTILE_TEST_KEY = /^[123]x0{20,}[A-F]{2}$/i;
+
+const HOSTNAME = /^(?=.{1,253}$)[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*$/;
+
+/**
+ * The hostnames a Turnstile token may be solved on: TURNSTILE_ALLOWED_HOSTNAMES
+ * (comma-separated) when set, else the hosts of PUBLIC_BOOKING_BASE_URL (the
+ * booking pages) and APP_BASE_URL (the staff app with /signup).
+ */
+export function turnstileHostnames(env: NodeJS.ProcessEnv): string[] {
+  const listed = (env.TURNSTILE_ALLOWED_HOSTNAMES ?? '')
+    .split(',')
+    .map((host) => host.trim().toLowerCase())
+    .filter((host) => host !== '');
+  if (listed.length) {
+    for (const host of listed) {
+      if (!HOSTNAME.test(host)) {
+        throw new Error(`TURNSTILE_ALLOWED_HOSTNAMES: "${host}" is not a hostname (no scheme, port or path)`);
+      }
+    }
+    return [...new Set(listed)];
+  }
+  const derived = [env.PUBLIC_BOOKING_BASE_URL, env.APP_BASE_URL].flatMap((url) => {
+    if (!url?.trim()) return [];
+    try {
+      // A URL without a host (file:///book) adds nothing: an empty hostname is never allowed.
+      const host = new URL(url.trim()).hostname.toLowerCase();
+      return host ? [host] : [];
+    } catch {
+      return [];
+    }
+  });
+  return [...new Set(derived)];
+}
+
+/**
+ * CAPTCHA_PROVIDER (register DR-67 a, DR-77 a), checked when the api starts —
+ * a throw here stops it:
+ * - unset or `unconfigured`: no provider; a challenged request is refused;
+ * - `test`: the test double, refused when NODE_ENV is production;
+ * - `turnstile`: Cloudflare Turnstile. Needs TURNSTILE_SECRET_KEY (server
+ *   environment only, never logged), TURNSTILE_SITE_KEY (public, sent to the
+ *   pages) and at least one allowed hostname (turnstileHostnames); in
+ *   production neither key may be one of Cloudflare's public test keys.
+ * Any other value stops the api too.
+ */
+export function captchaFromEnv(env: NodeJS.ProcessEnv = process.env, fetchFn?: typeof fetch): CaptchaSetup {
+  const provider = captchaProviderFromEnv(env);
+  if (provider === 'test') return { settings: { provider }, verifier: new TestDoubleCaptcha() };
+  if (provider === 'unconfigured') return { settings: { provider }, verifier: new UnconfiguredCaptcha() };
+  const secret = env.TURNSTILE_SECRET_KEY?.trim() ?? '';
+  if (secret === '') throw new Error('CAPTCHA_PROVIDER=turnstile needs TURNSTILE_SECRET_KEY');
+  const siteKey = env.TURNSTILE_SITE_KEY?.trim() ?? '';
+  if (siteKey === '') throw new Error('CAPTCHA_PROVIDER=turnstile needs TURNSTILE_SITE_KEY');
+  // The site key goes to every page; the same value in both means the secret was pasted there (DR-77).
+  if (siteKey === secret) throw new Error('TURNSTILE_SITE_KEY must differ from TURNSTILE_SECRET_KEY');
+  if (env.NODE_ENV === 'production') {
+    // The message names the variable, never its value.
+    for (const [name, value] of [
+      ['TURNSTILE_SITE_KEY', siteKey],
+      ['TURNSTILE_SECRET_KEY', secret],
+    ] as const) {
+      if (TURNSTILE_TEST_KEY.test(value)) {
+        throw new Error(`${name} is a Cloudflare Turnstile test key, which is not allowed in production`);
+      }
+    }
+  }
+  const hostnames = turnstileHostnames(env);
+  if (!hostnames.length) {
+    throw new Error(
+      'CAPTCHA_PROVIDER=turnstile needs TURNSTILE_ALLOWED_HOSTNAMES or PUBLIC_BOOKING_BASE_URL/APP_BASE_URL',
+    );
+  }
+  return { settings: { provider, siteKey }, verifier: new TurnstileCaptcha(secret, hostnames, fetchFn) };
+}
+
+/** CAPTCHA_PROVIDER alone: `unconfigured`, `test` (not in production) or `turnstile`; anything else throws. */
 export function captchaProviderFromEnv(env: NodeJS.ProcessEnv = process.env): CaptchaProvider {
   const value = env.CAPTCHA_PROVIDER?.trim() ?? '';
   if (value === '' || value === 'unconfigured') return 'unconfigured';
@@ -129,15 +298,25 @@ export function captchaProviderFromEnv(env: NodeJS.ProcessEnv = process.env): Ca
     if (env.NODE_ENV === 'production') throw new Error('CAPTCHA_PROVIDER=test is not allowed in production');
     return 'test';
   }
+  if (value === 'turnstile') return 'turnstile';
   throw new Error(`CAPTCHA_PROVIDER: unknown provider "${value}"`);
 }
 
-export function captchaVerifierFor(provider: CaptchaProvider): CaptchaVerifier {
-  return provider === 'test' ? new TestDoubleCaptcha() : new UnconfiguredCaptcha();
-}
+/** The captcha configuration read at start (captchaFromEnv). */
+export const CAPTCHA_SETUP = Symbol('guestit.captchaSetup');
+/** The public captcha settings (provider, Turnstile site key) for the booking page and the sign-up page. */
+export const CAPTCHA_SETTINGS = Symbol('guestit.captchaSettings');
 
-/** The configured provider's name, for the public location answer. */
-export const CAPTCHA_PROVIDER = Symbol('guestit.captchaProvider');
+/**
+ * The captcha providers of PublicBookingModule: the configuration is read and
+ * checked once when the api starts. Without CAPTCHA_PROVIDER (and without any
+ * TURNSTILE_* variable) this is UnconfiguredCaptcha, exactly as before.
+ */
+export const CAPTCHA_PROVIDERS: Provider[] = [
+  { provide: CAPTCHA_SETUP, useFactory: (): CaptchaSetup => captchaFromEnv() },
+  { provide: CAPTCHA_SETTINGS, useFactory: (setup: CaptchaSetup) => setup.settings, inject: [CAPTCHA_SETUP] },
+  { provide: CaptchaVerifier, useFactory: (setup: CaptchaSetup) => setup.verifier, inject: [CAPTCHA_SETUP] },
+];
 
 @Injectable()
 export class PublicAbuseGuard {
@@ -163,12 +342,7 @@ export class PublicAbuseGuard {
     if ((await this.count([kind], since, { ip })) > PUBLIC_LIMITS.perIp[kind]) throw rateLimited();
     // FEAT-025 slice 3: after five codes that matched nothing, code checks from this IP wait. A coded booking is
     // held to the booking limits and the captcha above.
-    if (
-      kind === 'gift_card_check' &&
-      (await this.count(['gift_card_miss'], since, { ip })) >= PUBLIC_LIMITS.perIp.gift_card_miss
-    ) {
-      throw rateLimited();
-    }
+    if (kind === 'gift_card_check' && (await this.codesBlocked(ip))) throw rateLimited();
     const locationLimit = PUBLIC_LIMITS.perLocation[kind];
     if (
       locationId &&
@@ -200,6 +374,15 @@ export class PublicAbuseGuard {
   }
 
   /** FEAT-025 slice 3: a gift card code that matched nothing usable (brute-force protection, § 3.4). */
+  /**
+   * Whether codes from this IP wait: five codes that matched nothing in the window (the code check answers 429;
+   * availability and holds ignore the code, DR-191 (K) review round 4).
+   */
+  async codesBlocked(ip: string | null): Promise<boolean> {
+    const since = new Date(this.clock.now().getTime() - PUBLIC_LIMITS.windowMs);
+    return (await this.count(['gift_card_miss'], since, { ip })) >= PUBLIC_LIMITS.perIp.gift_card_miss;
+  }
+
   async miss(ip: string | null, locationId: string): Promise<void> {
     await this.db
       .insertInto('public_request')
