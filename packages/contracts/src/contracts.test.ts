@@ -267,6 +267,7 @@ describe('contracts smoke', () => {
       '/orgs/{orgId}/locations/{locationId}/pos-connections/{posConnectionId}/secret',
       '/orgs/{orgId}/locations/{locationId}/pos-events',
       '/orgs/{orgId}/locations/{locationId}/predictions',
+      '/orgs/{orgId}/locations/{locationId}/reports/advice',
       '/orgs/{orgId}/locations/{locationId}/reports/booking-experiences',
       '/orgs/{orgId}/locations/{locationId}/reports/channels',
       '/orgs/{orgId}/locations/{locationId}/reports/gift-cards',
