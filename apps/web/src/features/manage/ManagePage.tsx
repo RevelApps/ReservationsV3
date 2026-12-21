@@ -167,11 +167,12 @@ function ManageDetails({
       }
     });
   // The note stays when the fresh state no longer shows the proposal (Codex: e.g. staff locked the table).
-  const acceptNote = acceptFailed && reservation.bookingStatus === 'request' ? (
-    <p className="pub-note pub-warn" role="alert">
-      {t('pub.manage.proposal.failed')} {contact}
-    </p>
-  ) : null;
+  const acceptNote =
+    acceptFailed && reservation.bookingStatus === 'request' ? (
+      <p className="pub-note pub-warn" role="alert">
+        {t('pub.manage.proposal.failed')} {contact}
+      </p>
+    ) : null;
   const proposal = data.proposal ? (
     <div className="pub-confirm" role="group" aria-label={t('pub.manage.proposal.title')}>
       <p>

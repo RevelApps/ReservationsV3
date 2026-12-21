@@ -649,11 +649,10 @@ describe('a time proposed for a large request that needs an accessible table (ZC
 
   // Codex (ZC item 6): an accessible table that is taken at the proposed time does not count.
   it('the only accessible table for the party is taken at the proposed time: 422 no-zone, nothing proposed', async () => {
-    await a.reservations.create(
-      a.scope,
-      booking({ date: '2026-10-07', time: '20:00', partySize: 2, seatId: t1Id }),
-      { actorType: 'staff', actorId: a.adminId },
-    );
+    await a.reservations.create(a.scope, booking({ date: '2026-10-07', time: '20:00', partySize: 2, seatId: t1Id }), {
+      actorType: 'staff',
+      actorId: a.adminId,
+    });
     const { asked } = await askWheelchair('rolstoel-bezet@test.nl', '2026-10-07', 14);
     const before = await get(asked.id);
     const refused = await proposeIn(asked.id, { date: '2026-10-07', time: '20:00', version: before.version });

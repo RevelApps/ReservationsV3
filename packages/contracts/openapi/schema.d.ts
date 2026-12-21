@@ -23827,7 +23827,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description NO_PROPOSAL (none, passed, not the one shown, or no longer possible), STALE_VERSION (changed meanwhile), CAPACITY_CHANGED, IDEMPOTENCY_MISMATCH */
+            /** @description NO_PROPOSAL (the proposal can no longer be accepted: none, passed, not the one shown, changed meanwhile or no room; the reason stays internal), IDEMPOTENCY_MISMATCH */
             409: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
