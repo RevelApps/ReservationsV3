@@ -1020,6 +1020,8 @@ function candidateOf(reservation: Reservation, typeZones: TypeZones): PlanItem['
     partySize: reservation.partySize,
     channel: reservation.channel,
     requiredAttributes: reservation.requiredAttributes,
+    // DR-191 (A): the service's zones never push a booking out of the zone it already sits in.
+    keepZoneId: reservation.zoneId,
   };
 }
 

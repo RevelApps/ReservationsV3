@@ -962,6 +962,10 @@ export interface Location {
   created_at: Generated<Timestamp>;
   default_language: Generated<string>;
   email: string | null;
+  /**
+   * DR-191 (1): true = guests never see the location phone (public booking page, gift card shop, manage page).
+   */
+  hide_phone_in_guest_messages: Generated<boolean>;
   id: Generated<string>;
   name: string;
   organisation_id: string;
@@ -1034,6 +1038,16 @@ export interface LocationMenuView {
   month: Timestamp;
   organisation_id: string;
   views: Generated<number>;
+}
+
+export interface LocationOpeningHours {
+  closes: string;
+  closes_next_day: boolean;
+  created_at: Generated<Timestamp>;
+  location_id: string;
+  opens: string;
+  organisation_id: string;
+  weekday: number;
 }
 
 export interface LocationOptimizerConfig {
@@ -1831,6 +1845,10 @@ export interface Reservation {
   start_at: Timestamp;
   tags: Generated<string[]>;
   time_zone: string;
+  /**
+   * DR-191 (NM): created by staff with notifyGuest=false; no confirmation or reminder was planned at creation.
+   */
+  transferred: Generated<boolean>;
   updated_at: Generated<Timestamp>;
   version: Generated<number>;
   /**
@@ -1981,7 +1999,19 @@ export interface ReservationType {
   position: number;
   translations: Generated<Json>;
   updated_at: Generated<Timestamp>;
+  /**
+   * DR-191 (K): first local date the type is offered (inclusive); null = no limit.
+   */
+  valid_from: Timestamp | null;
+  /**
+   * DR-191 (K): last local date the type is offered (inclusive); null = no limit.
+   */
+  valid_until: Timestamp | null;
   version: Generated<number>;
+  /**
+   * DR-191 (K): public = guests and staff; staff = staff form only, never public.
+   */
+  visibility: Generated<string>;
 }
 
 export interface ReservationTypeDay {
@@ -2101,6 +2131,13 @@ export interface ServiceExceptionShift {
   organisation_id: string;
   service_id: string;
   start_time: string | null;
+}
+
+export interface ServiceZone {
+  location_id: string;
+  organisation_id: string;
+  service_id: string;
+  zone_id: string;
 }
 
 export interface Session {
@@ -2395,6 +2432,10 @@ export interface WidgetEmbed {
 
 export interface Zone {
   archived_at: Timestamp | null;
+  /**
+   * DR-191 (B): instant = online books a free table at once; request = online bookings arrive as requests without a table; staff bookings are confirmed at once.
+   */
+  booking_mode: Generated<string>;
   created_at: Generated<Timestamp>;
   id: Generated<string>;
   location_id: string;
@@ -2467,6 +2508,7 @@ export interface DB {
   location_capacity_settings: LocationCapacitySettings;
   location_menu: LocationMenu;
   location_menu_view: LocationMenuView;
+  location_opening_hours: LocationOpeningHours;
   location_optimizer_config: LocationOptimizerConfig;
   location_reservation_settings: LocationReservationSettings;
   location_service_settings: LocationServiceSettings;
@@ -2519,6 +2561,7 @@ export interface DB {
   service_channel_policy: ServiceChannelPolicy;
   service_exception: ServiceException;
   service_exception_shift: ServiceExceptionShift;
+  service_zone: ServiceZone;
   session: Session;
   sms_usage_ledger: SmsUsageLedger;
   staff_permission_override: StaffPermissionOverride;

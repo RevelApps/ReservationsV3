@@ -17,6 +17,9 @@ export interface PublicReservationType {
   translations: Record<string, { name?: string }>;
   /** FEAT-020: the weekdays (ISO 1–7) it is offered on; empty = every day. */
   weekdays: number[];
+  /** DR-191 (K): the dates it is offered, both inclusive; absent = no limit. */
+  validFrom?: string;
+  validUntil?: string;
 }
 
 /**
@@ -44,24 +47,35 @@ export async function checkReservationType(
 }
 
 /** The active types of the location in its order: names only, never a colour (C6). */
+/** DR-191 (K): `from` leaves out a type whose period ended before that date (it can no longer be booked). */
 export async function activeReservationTypes(
   trx: Transaction<DB>,
   locationId: string,
+  from?: string,
 ): Promise<PublicReservationType[]> {
   const rows = await trx
     .selectFrom('reservation_type')
     .select(['id', 'name', 'translations'])
     .where('location_id', '=', locationId)
     .where('active', '=', true)
+    // DR-191 (K): a staff-only type is never offered to guests.
+    .where('visibility', '=', 'public')
     .orderBy('position')
     .orderBy('id')
     .execute();
   const rules = await typeAvailabilities(trx, locationId);
-  return rows.map((row) => ({
+  const live = rows.filter((row) => {
+    const until = rules.get(row.id)?.validUntil;
+    return !from || !until || until >= from;
+  });
+  return live.map((row) => ({
     id: row.id,
     name: row.name,
     translations: (row.translations ?? {}) as PublicReservationType['translations'],
     weekdays: (rules.get(row.id)?.days ?? []).map((day) => day.weekday),
+    // DR-191 (K): only when set, so a type without a period looks to a guest exactly as before.
+    ...(rules.get(row.id)?.validFrom ? { validFrom: rules.get(row.id)!.validFrom! } : {}),
+    ...(rules.get(row.id)?.validUntil ? { validUntil: rules.get(row.id)!.validUntil! } : {}),
   }));
 }
 
@@ -74,9 +88,10 @@ export async function askedReservationTypes(
   trx: Transaction<DB>,
   locationId: string,
   askReservationType: boolean,
+  from?: string,
 ): Promise<PublicReservationType[] | null> {
   if (!askReservationType) return null;
-  const types = await activeReservationTypes(trx, locationId);
+  const types = await activeReservationTypes(trx, locationId, from);
   return types.length > 0 ? types : null;
 }
 
@@ -108,9 +123,21 @@ export async function typeAvailabilities(
     zones = zones.where('reservation_type_id', 'in', typeIds);
     days = days.where('reservation_type_id', 'in', typeIds);
   }
-  const [zoneRows, dayRows] = await Promise.all([
+  // DR-191 (K): the period lives on the type itself.
+  let periods = trx
+    .selectFrom('reservation_type')
+    .select([
+      'id',
+      sql<string | null>`to_char(valid_from, 'YYYY-MM-DD')`.as('from'),
+      sql<string | null>`to_char(valid_until, 'YYYY-MM-DD')`.as('until'),
+    ])
+    .where('location_id', '=', locationId)
+    .where((eb) => eb.or([eb('valid_from', 'is not', null), eb('valid_until', 'is not', null)]));
+  if (typeIds) periods = periods.where('id', 'in', typeIds);
+  const [zoneRows, dayRows, periodRows] = await Promise.all([
     zones.orderBy('zone_id').execute(),
     days.orderBy('weekday').execute(),
+    periods.execute(),
   ]);
   const map = new Map<string, ReservationTypeAvailability>();
   const of = (id: string) => {
@@ -119,6 +146,7 @@ export async function typeAvailabilities(
     return entry;
   };
   for (const row of zoneRows) of(row.reservation_type_id).zoneIds.push(row.zone_id);
+  for (const row of periodRows) Object.assign(of(row.id), { validFrom: row.from, validUntil: row.until });
   for (const row of dayRows) {
     of(row.reservation_type_id).days.push({ weekday: row.weekday, from: row.from, until: row.until });
   }
@@ -144,7 +172,9 @@ export async function typeRuleOf(
     .executeTakeFirst();
   if (!exists) throw ApiError.validation([{ field: 'reservationTypeId', code: 'unknown' }]);
   const rule = (await typeAvailabilities(trx, locationId, [typeId])).get(typeId);
-  return rule && (rule.zoneIds.length > 0 || rule.days.length > 0) ? rule : undefined;
+  return rule && (rule.zoneIds.length > 0 || rule.days.length > 0 || rule.validFrom || rule.validUntil)
+    ? rule
+    : undefined;
 }
 
 /**
@@ -166,7 +196,12 @@ export async function typeDurationOf(
   return row?.duration_minutes ?? null;
 }
 
-/** The name of a reservation's type (the guest's manage page; decision B13), or null. */
+/**
+ * The name of a reservation's type as the guest may see it (the guest's
+ * manage page; decision B13), or null. DR-191 (K): a staff-only type's name
+ * is internal, so a guest never gets it, also when staff gave the guest's own
+ * booking that type.
+ */
 export async function reservationTypeName(
   trx: Transaction<DB>,
   locationId: string,
@@ -175,11 +210,11 @@ export async function reservationTypeName(
   if (id === null) return null;
   const row = await trx
     .selectFrom('reservation_type')
-    .select('name')
+    .select(['name', 'visibility'])
     .where('location_id', '=', locationId)
     .where('id', '=', id)
     .executeTakeFirst();
-  return row?.name ?? null;
+  return row?.visibility === 'public' ? row.name : null;
 }
 
 /** How many active types the location has (switching the widget question on needs one; FEAT-003 P2). */
@@ -189,6 +224,43 @@ export async function countActiveReservationTypes(trx: Transaction<DB>, location
     .select(sql<number>`count(*)::int`.as('n'))
     .where('location_id', '=', locationId)
     .where('active', '=', true)
+    // DR-191 (K): a staff-only type is no choice for a guest, so it does not count.
+    .where('visibility', '=', 'public')
     .executeTakeFirstOrThrow();
   return row.n;
+}
+
+/**
+ * DR-191 (K): a type a guest chooses must be one the booking page may offer.
+ * A staff-only type does not exist for a guest, also in a hand-made request:
+ * the same 422 `reservationTypeId` `unknown` as an unknown id. Only the
+ * guest's own choice is checked — a package's type (chosen by the business)
+ * and the type a reservation already carries (manage page) stay as they are.
+ *
+ * `packageType` (review round 4): availability and holds of a guest who gave a
+ * gift card code. A staff-only type passes only when it is the type the
+ * package behind that code books with, the code checked as the booking checks
+ * it (usable here, active, not past its last day, not reserved for another
+ * live booking). Without a code, or with one that cannot be used, it stays
+ * unknown. An id that is no type here asks the code too (Codex review 20-12).
+ */
+export async function refuseStaffType(
+  trx: Transaction<DB>,
+  locationId: string,
+  typeId: string | null | undefined,
+  options: { packageType?: () => Promise<string | null> } = {},
+): Promise<void> {
+  if (!typeId) return;
+  const row = await trx
+    .selectFrom('reservation_type')
+    .select('visibility')
+    .where('location_id', '=', locationId)
+    .where('id', '=', typeId)
+    .executeTakeFirst();
+  if (row?.visibility === 'public') return;
+  // Codex review 20-12: an id that is no type here consults the guest's code as a staff-only type does, so neither
+  // the answer nor the code's miss count tells the two apart; the unknown id is then refused as before.
+  const opened = options.packageType ? (await options.packageType()) === typeId : false;
+  if (!row || opened) return;
+  throw ApiError.validation([{ field: 'reservationTypeId', code: 'unknown' }]);
 }

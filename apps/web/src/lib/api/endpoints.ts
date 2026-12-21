@@ -155,6 +155,10 @@ import {
   type UpdateZoneOverbookingRequest,
   Zone,
   ZoneList,
+  TableBlock,
+  TableBlockList,
+  type CreateTableBlockRequest,
+  type UpdateTableBlockRequest,
   ZoneRemovalImpact,
   ZoneRemovalResult,
   ZoneRemovalUndoResult,
@@ -1098,6 +1102,15 @@ export const api = {
   /** The zone's overbooking margin, 0–30 % (block B12; capacity.modify). */
   updateZoneOverbooking: (scope: Scope, id: string, body: UpdateZoneOverbookingRequest) =>
     apiRequest('PUT', at(scope, `/zones/${encodeURIComponent(id)}/overbooking`), { body, schema: Zone }),
+  /** DR-191 (T): table blocks (settings.modify); each change is audited by the server. */
+  tableBlocks: (scope: Scope, params: { from?: string; to?: string } = {}) =>
+    apiRequest('GET', at(scope, `/table-blocks${query(params)}`), { schema: TableBlockList }),
+  createTableBlock: (scope: Scope, body: CreateTableBlockRequest) =>
+    apiRequest('POST', at(scope, '/table-blocks'), { body, schema: TableBlock }),
+  updateTableBlock: (scope: Scope, id: string, body: UpdateTableBlockRequest) =>
+    apiRequest('PUT', at(scope, `/table-blocks/${encodeURIComponent(id)}`), { body, schema: TableBlock }),
+  deleteTableBlock: (scope: Scope, id: string) =>
+    apiRequest('DELETE', at(scope, `/table-blocks/${encodeURIComponent(id)}`)),
   // ---- FEAT-013: zone order, removal with relocation, undo (DR-137, DR-140, DR-153) ----
   reorderZones: (scope: Scope, ids: string[]) =>
     apiRequest('PUT', at(scope, '/zones/order'), { body: { ids }, schema: ZoneList }),

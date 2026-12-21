@@ -36,6 +36,7 @@ export function publicLocation(overrides: Record<string, unknown> = {}) {
     town: 'Utrecht',
     phone: '030 123 4567',
     timeZone: 'Europe/Amsterdam',
+    openingHours: [],
     today: TODAY,
     onlineMaxParty: 8,
     groupRequestsEnabled: true,
@@ -170,7 +171,13 @@ export function manageView(overrides: Record<string, unknown> = {}, reservation:
       experience: null,
       ...reservation,
     },
-    location: { name: 'De Gouden Lepel', town: 'Utrecht', phone: '030 123 4567', timeZone: 'Europe/Amsterdam' },
+    location: {
+      name: 'De Gouden Lepel',
+      town: 'Utrecht',
+      phone: '030 123 4567',
+      timeZone: 'Europe/Amsterdam',
+      openingHours: [],
+    },
     cancelUntil: '2026-11-24T18:00:00.000Z',
     canCancel: true,
     // FEAT-022: off unless a test is about the change, so the cancel tests see only cancel.

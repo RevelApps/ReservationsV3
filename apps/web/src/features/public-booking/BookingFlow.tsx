@@ -127,6 +127,8 @@ export function BookingFlow({
   // FEAT-025 § 3.4 (slice 3c): a code the server accepted. A package books with its own type, until its last day.
   const [giftCard, setGiftCard] = useState<AppliedGiftCard | null>(null);
   const packageCheck = giftCard?.check.kind === 'package' ? giftCard.check : null;
+  // DR-191 (K), review round 4: the package's code goes with availability and holds, so its type is offered.
+  const packageCode = packageCheck ? giftCard!.code : null;
   const packageType = packageCheck?.reservationTypeId ?? null;
   const [hold, setHold] = useState<PublicHold | null>(null);
   const [result, setResult] = useState<PublicReservation | null>(null);
@@ -151,8 +153,8 @@ export function BookingFlow({
   const months = [...new Set(dates.map(monthOf))];
   const monthQueries = useQueries({
     queries: months.map((month) => ({
-      queryKey: ['pub', 'month', slug, month, pax, packageType ?? typeId],
-      queryFn: () => publicApi.month(slug, month, pax, packageType ?? typeId),
+      queryKey: ['pub', 'month', slug, month, pax, packageType ?? typeId, packageCode],
+      queryFn: () => publicApi.month(slug, month, pax, packageType ?? typeId, packageCode),
       enabled: step === 'choose',
     })),
   });
@@ -171,16 +173,25 @@ export function BookingFlow({
         : null;
   // FEAT-020 (AC-1): only the types offered on the date shown; a chosen type the date leaves out no longer counts.
   const typesOfDay = date
-    ? types.filter((type) => type.weekdays.length === 0 || type.weekdays.includes(weekdayOf(date)))
+    ? types.filter(
+        (type) =>
+          (type.weekdays.length === 0 || type.weekdays.includes(weekdayOf(date))) &&
+          // DR-191 (K): only inside the type's period (both ends inclusive).
+          (!type.validFrom || date >= type.validFrom) &&
+          (!type.validUntil || date <= type.validUntil),
+      )
     : types;
   const chosenType = typesOfDay.some((type) => type.id === typeId) ? typeId : null;
   // A package with a type replaces the guest's choice (the server enforces it): no question, no missing type.
   const bookedType = packageType ?? chosenType;
-  const typeMissing = !packageType && types.length > 0 && chosenType === null;
-  const noTypeThisDay = !packageType && types.length > 0 && typesOfDay.length === 0;
+  // DR-191 (K, review round 2): as the server, a type whose period ended before the date no longer asks for a
+  // choice; with none left that day the booking needs no type (as once the type left the page).
+  const typesAsked = date ? types.filter((type) => !type.validUntil || type.validUntil >= date) : types;
+  const typeMissing = !packageType && typesAsked.length > 0 && chosenType === null;
+  const noTypeThisDay = !packageType && typesAsked.length > 0 && typesOfDay.length === 0;
   const dayQuery = useQuery({
-    queryKey: ['pub', 'day', slug, date, pax, bookedType],
-    queryFn: () => publicApi.day(slug, date!, pax, bookedType),
+    queryKey: ['pub', 'day', slug, date, pax, bookedType, packageCode],
+    queryFn: () => publicApi.day(slug, date!, pax, bookedType, packageCode),
     enabled: step === 'choose' && date !== null && route !== 'too-large',
     staleTime: 0,
   });
@@ -284,7 +295,7 @@ export function BookingFlow({
         ...(bookedType ? { reservationTypeId: bookedType } : {}),
         ...extra,
       },
-      { idempotencyKey: holdKey.current(), ...(captchaToken ? { captchaToken } : {}) },
+      { idempotencyKey: holdKey.current(), giftCardCode: packageCode, ...(captchaToken ? { captchaToken } : {}) },
     );
     holdKey.renew();
     return taken;
@@ -387,7 +398,7 @@ export function BookingFlow({
           partySize: pax,
           ...(bookedType ? { reservationTypeId: bookedType } : {}),
         },
-        { idempotencyKey: newIdempotencyKey() },
+        { idempotencyKey: newIdempotencyKey(), giftCardCode: packageCode },
       );
       setSlot(own);
       setHold(taken);

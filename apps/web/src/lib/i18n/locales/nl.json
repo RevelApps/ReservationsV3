@@ -542,7 +542,8 @@
       "lastChanged": "Laatst gewijzigd — {who}",
       "notSaved": "Niet opgeslagen",
       "undoChange": "Wijziging terugdraaien",
-      "conflict": "Iemand anders heeft deze reservering intussen gewijzigd; je ziet nu de nieuwste versie."
+      "conflict": "Iemand anders heeft deze reservering intussen gewijzigd; je ziet nu de nieuwste versie.",
+      "transferred": "Overgezet: geen bevestiging verstuurd. Opnieuw sturen kan met ‘Bevestiging opnieuw’."
     },
     "field": {
       "date": "Datum",
@@ -645,6 +646,8 @@
         "type-day": "Dit reserveringstype is op deze dag niet te reserveren.",
         "type-time": "Dit reserveringstype is op dit tijdstip niet te reserveren.",
         "type-zone": "Dit reserveringstype is in deze zone niet te reserveren.",
+        "service-zone": "Deze dienst plaatst geen gasten in deze zone.",
+        "type-period": "Dit type is op deze datum niet geldig.",
         "until/option_in_past": "Een optie moet in de toekomst eindigen.",
         "until/option_after_arrival": "Een optie kan niet na de aankomst eindigen."
       },
@@ -755,7 +758,9 @@
       "addFile": "Bijlage toevoegen",
       "businessInvoice": "Zakelijke factuur",
       "allOptions": "Alle opties openen",
-      "newAt": "Nieuwe reservering om {time}"
+      "newAt": "Nieuwe reservering om {time}",
+      "outsidePeriod": "buiten de periode",
+      "noMail": "Geen mail sturen (overgezet)"
     },
     "salutation": {
       "mr": "Dhr.",
@@ -838,6 +843,28 @@
       "off": "Geen herinnering: herinneringen staan uit voor deze locatie.",
       "none": "{count, plural, one {Geen herinnering: # dag vooruit geboekt, de drempel is {min}.} other {Geen herinnering: # dagen vooruit geboekt, de drempel is {min}.}}",
       "noneNeutral": "Geen herinnering gepland voor deze reservering."
+    },
+    "print": {
+      "button": "Servicelijst afdrukken",
+      "heading": "{date} · {service} · {location}",
+      "wholeDay": "Hele dag",
+      "time": "Tijd",
+      "party": "Pers.",
+      "guest": "Gast",
+      "table": "Tafel",
+      "status": "Status",
+      "source": "Bron",
+      "created": "Gemaakt",
+      "resNote": "Notitie: {note}",
+      "guestNote": "Gastprofiel: {note}",
+      "tags": "Labels: {tags}",
+      "slotTotal": "{time}: {count, plural, one {# reservering} other {# reserveringen}}, {guests, plural, one {# gast} other {# gasten}}",
+      "total": "Totaal: {count, plural, one {# reservering} other {# reserveringen}}, {guests, plural, one {# gast} other {# gasten}}",
+      "noGuestNotes": "Notities en labels uit het gastprofiel staan er niet bij: je hebt geen recht om gastprofielen te lezen."
+    },
+    "guestBlocked": {
+      "title": "Geblokkeerde gast",
+      "detail": "Een online boeking van deze gast komt binnen als aanvraag zonder tafel; de gast ziet dit niet. Bevestig alleen bewust."
     },
     "toolbar": {
       "more": "Meer opties",
@@ -1009,7 +1036,9 @@
     "dock": {
       "title": "Geen tafel geopend",
       "body": "Klik op een bezette tafel om de reservering te openen, of op een vrije tafel om er iemand te plaatsen."
-    }
+    },
+    "blocked": "Geblokkeerd · {reason} · tot {until}",
+    "tileBlocked": "Tafel {table}, geblokkeerd: {reason}"
   },
   "walkin": {
     "button": "Walk-in",
@@ -1198,6 +1227,8 @@
       "timezone": "Tijdzone",
       "defaultLanguage": "Standaardtaal",
       "defaultLanguageHint": "De eerste taal van nieuwe medewerkers en van je reserveringspagina's, als de link of de browser geen andere taal noemt. Gasten en medewerkers kiezen zelf.",
+      "hidePhone": "Verberg het telefoonnummer voor gasten",
+      "hidePhoneHint": "Gasten zien dit nummer niet meer op de reserveringspagina, in de cadeaukaartwinkel of op de pagina van hun reservering. Je team ziet het wel. E-mails en sms’jes aan gasten bevatten het nooit.",
       "publicSlug": "Adres van de boekingspagina",
       "publicSlugHint": "Kleine letters, cijfers en streepjes.",
       "service": "Service",
@@ -1732,7 +1763,8 @@
       "tab": {
         "zones": "Zones",
         "tables": "Tafels",
-        "combos": "Combinaties"
+        "combos": "Combinaties",
+        "blocks": "Blokkades"
       },
       "zoneFilter": "Zone kiezen",
       "order": "Volgorde",
@@ -1868,6 +1900,11 @@
         "round": "Ronde tafel",
         "rectangle": "Rechthoekige tafel",
         "square": "Vierkante tafel"
+      },
+      "bookingModeNamed": "{zone}: hoe gasten online boeken",
+      "bookingMode": {
+        "instant": "Direct boeken",
+        "request": "Alleen aanvraag"
       }
     },
     "emails": {
@@ -2116,6 +2153,21 @@
       "andMore": "En nog {count}.",
       "noneOnDay": "Op deze dag staat dit type op geen enkele reservering.",
       "neverUsed": "Nooit gebruikt",
+      "period": {
+        "title": "Periode",
+        "fromLabel": "Geldig vanaf",
+        "untilLabel": "Geldig tot en met",
+        "bad": "De einddatum ligt voor de begindatum.",
+        "hint": "Leeg = geen grens. Online alleen binnen de periode; je team kan er met een reden buiten boeken.",
+        "between": "{from} t/m {until}",
+        "from": "vanaf {from}",
+        "until": "t/m {until}"
+      },
+      "visibility": {
+        "label": "Wie kan dit type kiezen",
+        "public": "Gasten en team",
+        "staff": "Alleen het team"
+      },
       "durationSec": "Verblijfsduur",
       "durationHint": "Hoe lang een reservering van dit type de tafel houdt. Een lengte die je bij de reservering zelf kiest, gaat voor. Bestaande reserveringen veranderen niet.",
       "durationRule": "Zoals de verblijfsregels"
@@ -3463,6 +3515,11 @@
       "cSec3Sub": "Alleen voor je team zichtbaar.",
       "closureRemoved": "Sluitingsdag verwijderd.",
       "closureFoot": "Sluiting",
+      "zones": "Zones",
+      "zonesSub": "Vink de zones aan waar gasten van deze dienst mogen zitten. Niets aangevinkt: alle zones. Een wijziging verplaatst nooit een bestaande reservering.",
+      "zoneArchived": "gearchiveerd",
+      "zonesAll": "Deze dienst gebruikt alle zones.",
+      "zonesSome": "Deze dienst gebruikt alleen de aangevinkte zones ({count}); het team kan een gast met een uitzondering toch elders plaatsen.",
       "onlineClosed": "Online gesloten aankomsttijden",
       "onlineClosedHint": "Deze tijden biedt de boekingspagina elke week niet aan, bijvoorbeeld 19:00, 19:15. De balie kan ze wel boeken. Leeg = geen."
     },
@@ -3892,6 +3949,10 @@
       "d2Sub": "Sluiten wist alles onherroepelijk. Exporteer eerst.",
       "close": "Account sluiten",
       "closeContact": "Neem contact op met Guestit om je account te sluiten.",
+      "guestHours": "Openingstijden voor gasten",
+      "guestHoursSub": "Op de reserveringspagina; wanneer je kunt boeken blijft bij de diensten.",
+      "sumGuestHours": "{count} van 7 dagen open",
+      "sumGuestHoursNone": "Niet getoond",
       "maxParties": "Maximum op de wachtlijst",
       "maxPartiesHint": "Hoeveel gezelschappen per dag tegelijk op de wachtlijst mogen staan. Daarna kan er niemand meer bij.",
       "noLimit": "Geen maximum",
@@ -4339,6 +4400,50 @@
         "right": "Rechtsonder",
         "left": "Linksonder"
       }
+    },
+    "openingHours": {
+      "hint": "Gasten zien deze tijden op de reserveringspagina en op de pagina van hun reservering. Ze zijn alleen informatie: wanneer gasten kunnen boeken bepalen de diensten en sluitingsdagen, nooit deze tijden. Meerdere blokken per dag mogen; een blok mag over middernacht lopen.",
+      "closed": "Gesloten",
+      "opens": "{day}: open vanaf",
+      "closes": "{day}: sluit om",
+      "nextDay": "volgende dag",
+      "overlap": "Overlapt een ander blok",
+      "remove": "{day} vanaf {opens} verwijderen",
+      "add": "Blok toevoegen op {day}",
+      "addShort": "Toevoegen",
+      "save": "Openingstijden opslaan",
+      "discard": "Wijzigingen weggooien"
+    },
+    "blocks": {
+      "title": "Tafelblokkades",
+      "sub": "Een tafel die een tijd niet bruikbaar is. Online is hij dan nooit vrij; je team kan er met een reden toch iemand plaatsen.",
+      "add": "Blokkade toevoegen",
+      "addTitle": "Nieuwe blokkade",
+      "editTitle": "Blokkade wijzigen",
+      "tables": "Tafels",
+      "table": "Tafel",
+      "period": "Periode",
+      "fromDate": "Vanaf datum",
+      "fromTime": "Vanaf tijd",
+      "untilDate": "Tot datum",
+      "untilTime": "Tot tijd",
+      "reason": "Reden",
+      "note": "Notitie (alleen voor je team)",
+      "reasons": {
+        "maintenance": "Onderhoud",
+        "private_hire": "Besloten verhuur",
+        "damaged": "Beschadigd",
+        "other": "Anders"
+      },
+      "order": "Het einde moet na het begin liggen.",
+      "save": "Opslaan",
+      "cancel": "Annuleren",
+      "saved": "Blokkade opgeslagen.",
+      "lifted": "Blokkade opgeheven.",
+      "none": "Geen blokkades vanaf vandaag.",
+      "edit": "Blokkade van {table} wijzigen",
+      "lift": "Blokkade van {table} opheffen",
+      "liftConfirm": "Ja, blokkade van {table} opheffen"
     }
   },
   "notify": {
@@ -4855,6 +4960,13 @@
         "confirmBody": "Geen nieuws en aanbiedingen per sms meer van {restaurant}? Bevestig hieronder.",
         "bookings": "Sms'jes over je eigen reserveringen blijven komen."
       }
+    },
+    "info": {
+      "openingHours": "Openingstijden",
+      "closed": "Gesloten",
+      "block": "{opens}–{closes}",
+      "blockNextDay": "{opens}–{closes} (volgende dag)",
+      "hoursNote": "De tijden om te reserveren kunnen afwijken van de openingstijden."
     }
   },
   "admin": {

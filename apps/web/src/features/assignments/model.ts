@@ -48,6 +48,8 @@ export interface TableState {
   table: Floor['tables'][number];
   /** The party at the table now: arrived or seated, not yet left. */
   current: Reservation | null;
+  /** DR-191 (T): the table block in force now, if any (a block on a combination is not a table block). */
+  block: Floor['blocks'][number] | null;
   /** The next booking still to arrive, starting after now (or overdue but not yet arrived). */
   next: Reservation | null;
   /** Whole minutes until `next` starts; negative when it is late. */
@@ -86,6 +88,9 @@ export function tableStates(
           r !== current && r.visitStatus === 'expected' && Date.parse(r.startAt) + r.durationMinutes * 60_000 > now,
       ) ?? null;
     const minutesToNext = next ? Math.round((Date.parse(next.startAt) - now) / 60_000) : null;
-    return { table, current, next, minutesToNext };
+    const block =
+      floor.blocks.find((b) => b.tableId === table.id && Date.parse(b.startsAt) <= now && now < Date.parse(b.endsAt)) ??
+      null;
+    return { table, current, next, minutesToNext, block };
   });
 }

@@ -174,6 +174,26 @@ name, public slug and town of the other non-archived, opted-in locations of
 the same organisation, only while the organisation's switch is on), because
 public routes have no tenant context.
 
+*DR-191 (1):* `hide_phone_in_guest_messages` (boolean, default false) — while
+true, the public booking page and the guest's reservation page answer no
+phone; staff screens keep the number.
+
+*DR-191 (2):* `location_opening_hours` (`organisation_id`, `location_id`,
+`weekday` ISO 1–7, `opens`, `closes` as `time` in the location's zone,
+`closes_next_day`; key `(location_id, weekday, opens)`) — the opening hours
+shown to guests, several blocks a day, a block may run past midnight. Display
+only: availability never reads them; closing days stay in `service_exception`.
+The application replaces a location's blocks at once and refuses overlaps.
+
+*DR-191 (A):* `service_zone` (`organisation_id`, `location_id`, `service_id`,
+`zone_id`; key `(service_id, zone_id)`) — the zones a service may seat guests
+in; no rows = every zone. The constraint engine applies it (overridable as
+`service-zone`); a zone is archived, never deleted, so its links stay.
+
+*DR-191 (B):* `zone.booking_mode` (`instant` default | `request`) — online,
+a request zone's tables are never booked at once; an online booking that
+only a request zone can take arrives there as a request without a table.
+
 ### User
 Purpose: a person (staff, HQ, Guestit Admin). Global, not tenant-bound.
 Fields: `id`, `email` (citext, unique), `email_verified_at`, `name`, `locale`
@@ -480,7 +500,8 @@ written only by the public booking path and read as Google evidence; `pos` for
 a walk-in imported from a POS), `channel`
 (`online|counter`), `language` (`nl|en`, for messages to the guest),
 `reservation_type_id` (FEAT-003), `occasion` (free text; stays alongside types,
-decision B13), `note`, `tags`, `offer_id`, `marketing_consent`, `deposit_required`,
+decision B13), `transferred` (DR-191 NM: created by staff with `notifyGuest: false`, no
+confirmation or reminder planned at creation; default false), `note`, `tags`, `offer_id`, `marketing_consent`, `deposit_required`,
 `deposit_amount`, `deposit_currency`, `deposit_status` (`none|required|waived`;
 payment statuses arrive with online payments after launch, decision B19), `no_show_fee`,
 `manage_token_hash`, `request_id`, `version` (int, optimistic locking),
@@ -710,6 +731,13 @@ carries cannot be deleted (`409 RESERVATION_TYPE_IN_USE`, the foreign key is
 the second lock) and is switched off instead. There is no archived state
 (DR-78 c). A type changes no capacity or duration (FEAT-003 P9).
 
+DR-191 (K): `valid_from` and `valid_until` (`date`, both inclusive, on the
+location's calendar; null = no limit on that side; CHECK from on or before
+until) limit the dates the type is offered; staff may book outside them as an
+override (`type-period`). `visibility` (`public` default, `staff`; CHECK):
+a staff type never reaches a guest and does not count for the widget's type
+question.
+
 FEAT-020 (DR-139, DR-151) replaces P9 for days, times and zones:
 `reservation_type_zone` (`organisation_id`, `location_id`,
 `reservation_type_id`, `zone_id`; key type + zone; composite foreign keys to
@@ -892,6 +920,10 @@ import's rollback deletes it.
 An anonymised guest keeps no name, email, phone, notes, tags or external id
 (a check constraint); a merged guest stays as a row with `merged_into_id`,
 so the merge can be undone. The application may not delete guests.
+DR-191 (BG): a guest counts as blocked when its canonical profile (followed up
+`merged_into_id`) or any profile merged into it is `blocked`; a partial index
+`guest_merged_into_idx` on `(organisation_id, merged_into_id)` for merged profiles
+serves the way down the chain.
 `ConsentEvent`: `id`, `organisation_id`, `guest_id`, `kind` (`marketing|sms|marketing_sms|review_email|review_sms`;
 the review kinds are register DR-194),
 `granted`, `source` (`staff|booking|import|guest`), `recorded_by`,

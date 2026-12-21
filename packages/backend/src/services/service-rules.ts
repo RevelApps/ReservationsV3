@@ -30,6 +30,8 @@ export interface WeekService {
    * offer in this service, every week. Availability leaves them out; absent = none.
    */
   onlineClosedTimes?: string[];
+  /** DR-191 (A): the zones the service may seat guests in; absent or empty = every zone. */
+  zoneIds?: string[];
 }
 
 export interface DateException {

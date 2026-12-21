@@ -542,7 +542,8 @@
       "lastChanged": "Dernière modification — {who}",
       "notSaved": "Non enregistré",
       "undoChange": "Annuler la modification",
-      "conflict": "Quelqu'un d'autre a modifié cette réservation entre-temps ; vous voyez maintenant la dernière version."
+      "conflict": "Quelqu'un d'autre a modifié cette réservation entre-temps ; vous voyez maintenant la dernière version.",
+      "transferred": "Transférée : aucune confirmation envoyée. Vous pouvez encore l’envoyer avec « Renvoyer la confirmation »."
     },
     "field": {
       "date": "Date",
@@ -645,6 +646,8 @@
         "type-day": "Ce type de réservation n’est pas proposé ce jour-là.",
         "type-time": "Ce type de réservation n’est pas proposé à cette heure.",
         "type-zone": "Ce type de réservation n’est pas réservable dans cette zone.",
+        "service-zone": "Ce service ne place pas de clients dans cette zone.",
+        "type-period": "Ce type n’est pas valable à cette date.",
         "until/option_in_past": "Une option doit se terminer dans le futur.",
         "until/option_after_arrival": "Une option ne peut pas se terminer après l’arrivée."
       },
@@ -755,7 +758,9 @@
       "addFile": "Ajouter une pièce jointe",
       "businessInvoice": "Facture professionnelle",
       "allOptions": "Ouvrir toutes les options",
-      "newAt": "Nouvelle réservation à {time}"
+      "newAt": "Nouvelle réservation à {time}",
+      "outsidePeriod": "hors de sa période",
+      "noMail": "N’envoyer aucun e-mail (transféré)"
     },
     "salutation": {
       "mr": "M.",
@@ -838,6 +843,28 @@
       "off": "Pas de rappel : les rappels sont désactivés pour ce site.",
       "none": "{count, plural, one {Pas de rappel : réservé # jour à l’avance, le seuil est {min}.} other {Pas de rappel : réservé # jours à l’avance, le seuil est {min}.}}",
       "noneNeutral": "Aucun rappel prévu pour cette réservation."
+    },
+    "print": {
+      "button": "Imprimer la liste du service",
+      "heading": "{date} · {service} · {location}",
+      "wholeDay": "Journée entière",
+      "time": "Heure",
+      "party": "Couv.",
+      "guest": "Client",
+      "table": "Table",
+      "status": "Statut",
+      "source": "Source",
+      "created": "Créée",
+      "resNote": "Note : {note}",
+      "guestNote": "Profil client : {note}",
+      "tags": "Étiquettes : {tags}",
+      "slotTotal": "{time} : {count, plural, one {# réservation} other {# réservations}}, {guests, plural, one {# client} other {# clients}}",
+      "total": "Total : {count, plural, one {# réservation} other {# réservations}}, {guests, plural, one {# client} other {# clients}}",
+      "noGuestNotes": "Les notes et étiquettes du profil client ne figurent pas : vous ne pouvez pas lire les profils clients."
+    },
+    "guestBlocked": {
+      "title": "Client bloqué",
+      "detail": "Une réservation en ligne de ce client arrive comme demande sans table ; le client ne le voit pas. Ne confirmez qu’en connaissance de cause."
     },
     "toolbar": {
       "more": "Plus d'options",
@@ -1009,7 +1036,9 @@
     "dock": {
       "title": "Aucune table ouverte",
       "body": "Cliquez sur une table occupée pour ouvrir la réservation, ou sur une table libre pour installer quelqu'un."
-    }
+    },
+    "blocked": "Bloquée · {reason} · jusqu’à {until}",
+    "tileBlocked": "Table {table}, bloquée : {reason}"
   },
   "walkin": {
     "button": "Sans réservation",
@@ -1198,6 +1227,8 @@
       "timezone": "Fuseau horaire",
       "defaultLanguage": "Langue par défaut",
       "defaultLanguageHint": "La première langue des nouveaux collaborateurs et de vos pages de réservation, lorsque le lien ou le navigateur n'indique aucune autre langue. Clients et collaborateurs choisissent eux-mêmes.",
+      "hidePhone": "Masquer le numéro de téléphone aux clients",
+      "hidePhoneHint": "Les clients ne voient plus ce numéro sur la page de réservation, dans la boutique de cartes cadeaux ni sur la page de leur réservation. Votre équipe le voit toujours. Les e-mails et SMS aux clients ne le contiennent jamais.",
       "publicSlug": "Adresse de la page de réservation",
       "publicSlugHint": "Lettres minuscules, chiffres et tirets.",
       "service": "Service",
@@ -1732,7 +1763,8 @@
       "tab": {
         "zones": "Zones",
         "tables": "Tables",
-        "combos": "Combinaisons"
+        "combos": "Combinaisons",
+        "blocks": "Blocages"
       },
       "zoneFilter": "Choisir une zone",
       "order": "Ordre",
@@ -1868,6 +1900,11 @@
         "round": "Table ronde",
         "rectangle": "Table rectangulaire",
         "square": "Table carrée"
+      },
+      "bookingModeNamed": "{zone} : comment les clients réservent en ligne",
+      "bookingMode": {
+        "instant": "Réservation immédiate",
+        "request": "Sur demande uniquement"
       }
     },
     "emails": {
@@ -2116,6 +2153,21 @@
       "andMore": "Et {count} de plus.",
       "noneOnDay": "Aucune réservation n'a ce type ce jour-là.",
       "neverUsed": "Jamais utilisé",
+      "period": {
+        "title": "Période",
+        "fromLabel": "Valable à partir du",
+        "untilLabel": "Valable jusqu’au (inclus)",
+        "bad": "La date de fin précède la date de début.",
+        "hint": "Vide = sans limite. En ligne uniquement pendant la période ; votre équipe peut réserver en dehors avec un motif.",
+        "between": "du {from} au {until}",
+        "from": "à partir du {from}",
+        "until": "jusqu’au {until}"
+      },
+      "visibility": {
+        "label": "Qui peut choisir ce type",
+        "public": "Clients et équipe",
+        "staff": "Équipe uniquement"
+      },
       "durationSec": "Durée du séjour",
       "durationHint": "Combien de temps une réservation de ce type occupe la table. Une durée choisie sur la réservation elle-même est prioritaire. Les réservations existantes ne changent pas.",
       "durationRule": "Selon les règles de séjour"
@@ -3463,6 +3515,11 @@
       "cSec3Sub": "Visible uniquement par votre équipe.",
       "closureRemoved": "Jour de fermeture supprimé.",
       "closureFoot": "Fermeture",
+      "zones": "Zones",
+      "zonesSub": "Cochez les zones où les clients de ce service peuvent être placés. Rien de coché : toutes les zones. Une modification ne déplace jamais une réservation existante.",
+      "zoneArchived": "archivée",
+      "zonesAll": "Ce service utilise toutes les zones.",
+      "zonesSome": "Ce service n'utilise que les zones cochées ({count}) ; l'équipe peut quand même placer un client ailleurs avec une dérogation.",
       "onlineClosed": "Heures d'arrivée fermées en ligne",
       "onlineClosedHint": "La page de réservation ne propose pas ces heures, chaque semaine, par exemple 19:00, 19:15. Le comptoir peut toujours les réserver. Vide = aucune."
     },
@@ -3892,6 +3949,10 @@
       "d2Sub": "La fermeture efface tout définitivement. Exportez d’abord.",
       "close": "Fermer le compte",
       "closeContact": "Contactez Guestit pour fermer votre compte.",
+      "guestHours": "Horaires d'ouverture pour les clients",
+      "guestHoursSub": "Affichés sur la page de réservation ; les heures de réservation restent dans les services.",
+      "sumGuestHours": "Ouvert {count} jours sur 7",
+      "sumGuestHoursNone": "Non affichés",
       "maxParties": "Maximum sur la liste d'attente",
       "maxPartiesHint": "Combien de groupes peuvent être sur la liste d'attente en même temps par jour. Ensuite, plus personne ne peut être ajouté.",
       "noLimit": "Pas de maximum",
@@ -4339,6 +4400,50 @@
         "right": "En bas à droite",
         "left": "En bas à gauche"
       }
+    },
+    "openingHours": {
+      "hint": "Les clients voient ces horaires sur la page de réservation et sur la page de leur réservation. Ils sont purement informatifs : les services et les jours de fermeture déterminent quand réserver, jamais ces horaires. Plusieurs plages par jour sont possibles ; une plage peut dépasser minuit.",
+      "closed": "Fermé",
+      "opens": "{day} : ouverture",
+      "closes": "{day} : fermeture",
+      "nextDay": "lendemain",
+      "overlap": "Chevauche une autre plage",
+      "remove": "Supprimer {day} à partir de {opens}",
+      "add": "Ajouter une plage le {day}",
+      "addShort": "Ajouter",
+      "save": "Enregistrer les horaires",
+      "discard": "Annuler les modifications"
+    },
+    "blocks": {
+      "title": "Blocages de tables",
+      "sub": "Une table inutilisable pendant un temps. En ligne, elle n’est jamais libre ; votre équipe peut quand même y placer quelqu’un avec un motif.",
+      "add": "Ajouter un blocage",
+      "addTitle": "Nouveau blocage",
+      "editTitle": "Modifier le blocage",
+      "tables": "Tables",
+      "table": "Table",
+      "period": "Période",
+      "fromDate": "Date de début",
+      "fromTime": "Heure de début",
+      "untilDate": "Date de fin",
+      "untilTime": "Heure de fin",
+      "reason": "Motif",
+      "note": "Note (équipe uniquement)",
+      "reasons": {
+        "maintenance": "Entretien",
+        "private_hire": "Privatisation",
+        "damaged": "Endommagée",
+        "other": "Autre"
+      },
+      "order": "La fin doit être après le début.",
+      "save": "Enregistrer",
+      "cancel": "Annuler",
+      "saved": "Blocage enregistré.",
+      "lifted": "Blocage levé.",
+      "none": "Aucun blocage à partir d’aujourd’hui.",
+      "edit": "Modifier le blocage de {table}",
+      "lift": "Lever le blocage de {table}",
+      "liftConfirm": "Oui, lever le blocage de {table}"
     }
   },
   "notify": {
@@ -4855,6 +4960,13 @@
         "confirmBody": "Vous ne voulez plus d’actualités ni d’offres par SMS de {restaurant} ? Confirmez ci-dessous.",
         "bookings": "Les SMS concernant vos propres réservations continuent d’arriver."
       }
+    },
+    "info": {
+      "openingHours": "Horaires d'ouverture",
+      "closed": "Fermé",
+      "block": "{opens}–{closes}",
+      "blockNextDay": "{opens}–{closes} (le lendemain)",
+      "hoursNote": "Les heures de réservation peuvent différer des horaires d'ouverture."
     }
   },
   "admin": {

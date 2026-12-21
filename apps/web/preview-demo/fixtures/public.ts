@@ -42,6 +42,7 @@ function publicLocation(slug: string) {
     town: utrecht ? 'Utrecht' : 'Amersfoort',
     phone: utrecht ? '030 123 4567' : '033 765 4321',
     timeZone: TZ,
+    openingHours: [],
     today: today(),
     onlineMaxParty: 8,
     groupRequestsEnabled: true,

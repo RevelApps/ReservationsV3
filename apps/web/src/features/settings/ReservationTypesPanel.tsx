@@ -70,6 +70,8 @@ interface Draft {
   availability: ReservationTypeAvailability;
   /** ZC item 8: the type's fixed stay; null = the usual stay rule. */
   durationMinutes: number | null;
+  /** DR-191 (K) */
+  visibility: 'public' | 'staff';
 }
 
 /** FEAT-020: the location's live zones, from today's floor plan. */
@@ -362,6 +364,9 @@ function TypeIntro({ asked }: { asked: boolean }) {
   );
 }
 
+/** DR-191 (K): an end before the start is never saved. */
+const badPeriod = (a: ReservationTypeAvailability) => !!a.validFrom && !!a.validUntil && a.validFrom > a.validUntil;
+
 const bodyOf = (d: Draft) => ({
   name: d.name.trim(),
   colour: d.colour,
@@ -369,6 +374,7 @@ const bodyOf = (d: Draft) => ({
   translations: d.translations,
   availability: normalised(d.availability),
   durationMinutes: d.durationMinutes,
+  visibility: d.visibility,
 });
 
 /**
@@ -409,7 +415,8 @@ function TypeEditor({
           colour: TYPE_COLOURS[0]!,
           active: true,
           translations: {},
-          availability: { zoneIds: [], days: [] },
+          availability: { zoneIds: [], days: [], validFrom: null, validUntil: null },
+          visibility: 'public',
           durationMinutes: null,
         },
   );
@@ -490,6 +497,7 @@ function TypeEditor({
   const used = (type?.usage ?? 0) > 0;
   const commit = (next: Draft) => {
     if (readOnly || next.name.trim() === '' || next.availability.days.some(badWindow)) return;
+    if (badPeriod(next.availability)) return;
     const rival = rivals(created.current?.saved.id ?? null);
     if (rival.some((x) => x.name.trim().toLowerCase() === next.name.trim().toLowerCase())) return;
     if (!type) {
@@ -664,6 +672,41 @@ function TypeEditor({
           readOnly={readOnly}
           onChange={(availability) => change({ availability })}
         />
+        {/* DR-191 (K): the dates the type is offered, and who may book it. */}
+        <fieldset className="typeperiod" data-testid="type-period">
+          <legend>{t('settings.rtypes.period.title')}</legend>
+          <label>
+            {t('settings.rtypes.period.fromLabel')}
+            <input
+              type="date"
+              value={draft.availability.validFrom ?? ''}
+              disabled={readOnly}
+              onChange={(e) => change({ availability: { ...draft.availability, validFrom: e.target.value || null } })}
+            />
+          </label>
+          <label>
+            {t('settings.rtypes.period.untilLabel')}
+            <input
+              type="date"
+              value={draft.availability.validUntil ?? ''}
+              disabled={readOnly}
+              onChange={(e) => change({ availability: { ...draft.availability, validUntil: e.target.value || null } })}
+            />
+          </label>
+          {badPeriod(draft.availability) ? <p role="alert">{t('settings.rtypes.period.bad')}</p> : null}
+          <p className="t-sm ink3">{t('settings.rtypes.period.hint')}</p>
+        </fieldset>
+        <label className="typevis">
+          {t('settings.rtypes.visibility.label')}
+          <select
+            value={draft.visibility}
+            disabled={readOnly}
+            onChange={(e) => change({ visibility: e.target.value as Draft['visibility'] })}
+          >
+            <option value="public">{t('settings.rtypes.visibility.public')}</option>
+            <option value="staff">{t('settings.rtypes.visibility.staff')}</option>
+          </select>
+        </label>
         <div onBlur={() => commit(draft)}>
           <TranslationFields
             fields={[{ key: 'name', label: t('settings.tags.name'), maxLength: 60 }]}

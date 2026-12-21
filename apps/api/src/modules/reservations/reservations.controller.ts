@@ -113,6 +113,8 @@ export class ReservationsController {
       source: body.source ?? (body.channel === 'online' ? 'widget' : 'manual'),
       ...(body.sourceDetail ? { sourceDetail: body.sourceDetail } : {}),
       ...(body.bookingStatus ? { bookingStatus: body.bookingStatus } : {}),
+      // DR-191 (NM): only an explicit false changes anything.
+      ...(body.notifyGuest === false ? { notifyGuest: false } : {}),
       ...(body.requestId ? { requestId: body.requestId } : {}),
       ...(body.guestId ? { guestId: body.guestId } : {}),
       ...(body.guest ? { contact: body.guest } : {}),
@@ -424,7 +426,9 @@ export function toDto(r: Reservation): ReservationDto {
     channel: r.channel,
     source: r.source,
     sourceDetail: r.sourceDetail,
+    transferred: r.transferred,
     guestId: r.guestId,
+    guestBlocked: r.guestBlocked,
     guest: r.guest,
     language: r.language,
     occasion: r.occasion,

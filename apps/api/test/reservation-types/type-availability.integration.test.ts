@@ -145,7 +145,7 @@ afterAll(async () => {
 describe('the rules on a type (item 1)', () => {
   it('are saved, returned, versioned and audited; no rules is the default', async () => {
     const plain = await addType('Diner');
-    expect(plain.availability).toEqual({ zoneIds: [], days: [] });
+    expect(plain.availability).toEqual({ zoneIds: [], days: [], validFrom: null, validUntil: null });
     const res = await putAvailability(plain, {
       zoneIds: [r.serre.id],
       days: [...weekdays(null, '19:30', 1, 2, 3, 4, 5), ...weekdays('17:30', '20:00', 6, 7)],

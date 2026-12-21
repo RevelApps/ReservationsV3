@@ -25,5 +25,7 @@
 @import './staff-theme.css';
 @import './responsive.css';
 @import './phone.css';
-/* Book inside the guestit. one shell (OS-002), last: it places Book's work area in the shell. */
+/* Book inside the guestit. one shell (OS-002), last but for print.css: it places Book's work area in the shell. */
 @import './g1-shell.css';
+/* DR-191 (P): the service list's print view; last, so its @media print wins. */
+@import './print.css';

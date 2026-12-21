@@ -56,13 +56,31 @@ export const ReservationTypeAvailability = z
   .strictObject({
     zoneIds: z.array(z.uuid()).max(100),
     days: z.array(ReservationTypeDay).max(7),
+    /**
+     * DR-191 (K): the dates the type is offered, both inclusive, on the location's
+     * calendar (the arrival's local date); null = no limit on that side. Left out
+     * on a save keeps the stored period.
+     */
+    validFrom: LocalDateString.nullable().optional(),
+    validUntil: LocalDateString.nullable().optional(),
   })
   .refine((a) => new Set(a.zoneIds).size === a.zoneIds.length, { message: 'each zone once', path: ['zoneIds'] })
+  .refine((a) => !a.validFrom || !a.validUntil || a.validFrom <= a.validUntil, {
+    message: 'validFrom on or before validUntil',
+    path: ['validUntil'],
+  })
   .refine((a) => new Set(a.days.map((d) => d.weekday)).size === a.days.length, {
     message: 'each weekday once',
     path: ['days'],
   });
 export type ReservationTypeAvailability = z.infer<typeof ReservationTypeAvailability>;
+
+/**
+ * DR-191 (K): `public` (default) — offered to guests and staff; `staff` — never on
+ * the public booking page or in public availability, always in the staff form.
+ */
+export const ReservationTypeVisibility = z.enum(['public', 'staff']);
+export type ReservationTypeVisibility = z.infer<typeof ReservationTypeVisibility>;
 
 const TypeFields = {
   name: z.string().trim().min(1).max(60),
@@ -85,6 +103,8 @@ const RequestFields = {
   availability: ReservationTypeAvailability.optional(),
   /** ZC item 8: left out = unchanged (a new type: null, the usual rule). */
   durationMinutes: ReservationTypeDuration.optional(),
+  /** DR-191 (K): left out = `public` for a new type, unchanged on a save. */
+  visibility: ReservationTypeVisibility.optional(),
 };
 export const CreateReservationTypeRequest = z.strictObject(RequestFields);
 export type CreateReservationTypeRequest = z.infer<typeof CreateReservationTypeRequest>;
@@ -101,6 +121,7 @@ export const ReservationType = z.object({
   availability: ReservationTypeAvailability,
   /** ZC item 8: the type's fixed stay; null = the usual stay rule. Optional for older servers. */
   durationMinutes: ReservationTypeDuration.optional(),
+  visibility: ReservationTypeVisibility,
   position: z.int(),
   /** How many reservations carry the type (any status); above 0 it can no longer be deleted. */
   usage: z.int(),

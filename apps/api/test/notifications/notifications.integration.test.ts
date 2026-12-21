@@ -195,6 +195,31 @@ describe('the confirmation (acceptance 5)', () => {
     expect(all).not.toContain('7a2e8c');
   });
 
+  it('never names a staff-only type to the guest: its line is left out (DR-191 K)', async () => {
+    const created = await send('post', r.path('/reservation-types'), {
+      name: 'Team Proeverij',
+      colour: '#2E7A8C',
+      active: true,
+      visibility: 'staff',
+    });
+    expect(created.status, JSON.stringify(created.body)).toBe(201);
+    const to = address();
+    await book({
+      guest: { name: 'Staf Gast', email: to },
+      language: 'en',
+      reservationTypeId: created.body.id,
+      time: '18:30',
+    });
+    const [mail] = await eventually(() => {
+      const sent = mailsTo(to);
+      expect(sent).toHaveLength(1);
+      return sent;
+    });
+    const all = mail!.subject + mail!.text + mail!.html;
+    expect(all).not.toContain('Team Proeverij');
+    expect(mail!.text).not.toContain('Booked for');
+  });
+
   it('is queued in the transaction of the booking and sent in the guest’s language with its own manage link', async () => {
     const to = address();
     const booked = await book({ guest: { name: 'Jane Doe', email: to }, language: 'en' });

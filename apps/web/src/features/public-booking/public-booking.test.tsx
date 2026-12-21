@@ -1382,6 +1382,92 @@ describe('the reservation type question (block B29; FEAT-003 C1, C2, C6, C7)', (
     expect(calls.calls.find((c) => c.key === HOLDS)!.body).toMatchObject({ reservationTypeId: HIGH_WINE });
   });
 
+  it('DR-191 (K): a type is offered only inside its period, both ends inclusive; none that day says so', async () => {
+    const calls = api({
+      [`GET ${BOOK}`]: () =>
+        ok(
+          publicLocation({
+            reservationTypes: [
+              // TODAY is 20 November 2026.
+              { id: LUNCH, name: 'Lunch', translations: {}, weekdays: [], validFrom: null, validUntil: '2026-11-19' },
+              {
+                id: HIGH_WINE,
+                name: 'High Wine',
+                translations: {},
+                weekdays: [],
+                validFrom: '2026-11-20',
+                validUntil: '2026-11-20',
+              },
+            ],
+          }),
+        ),
+    });
+    renderPublic(`/book/${SLUG}`);
+    const group = await screen.findByRole('radiogroup', { name: /Waar kom je voor/ });
+    await waitFor(() =>
+      expect(
+        within(group)
+          .getAllByRole('radio')
+          .map((b) => b.textContent),
+      ).toEqual(['High Wine']),
+    );
+    expect(calls.calls.length).toBeGreaterThan(0);
+  });
+
+  it('DR-191 (K): with every type outside its period the page says so and never shows an empty choice', async () => {
+    api({
+      [`GET ${BOOK}`]: () =>
+        ok(
+          publicLocation({
+            reservationTypes: [
+              {
+                id: LUNCH,
+                name: 'Kerstdiner',
+                translations: {},
+                weekdays: [],
+                validFrom: '2026-12-25',
+                validUntil: '2026-12-26',
+              },
+            ],
+          }),
+        ),
+    });
+    renderPublic(`/book/${SLUG}`);
+    expect(await screen.findByText('Op deze dag is online niets te reserveren. Kies een andere dag.')).toBeVisible();
+    expect(screen.queryByRole('radiogroup', { name: /Waar kom je voor/ })).toBeNull();
+  });
+
+  it('DR-191 (K): after the only type ended, a later date books without a type, as the server allows', async () => {
+    const LATER = '2026-11-27';
+    const calls = api({
+      [`GET ${BOOK}`]: () =>
+        ok(
+          publicLocation({
+            reservationTypes: [
+              // TODAY is 20 November 2026; the type ends tomorrow.
+              { id: LUNCH, name: 'Lunch', translations: {}, weekdays: [], validFrom: null, validUntil: '2026-11-21' },
+            ],
+          }),
+        ),
+      [DAY]: () => ok(day(LATER, 2, [slot('19:00')])),
+      [HOLDS]: () => ({ status: 201, body: { ...hold('19:00', 2), date: LATER } }),
+    });
+    renderPublic(`/book/${SLUG}`);
+    // Today the type is still asked for: Continue waits for it.
+    await screen.findByRole('radiogroup', { name: /Waar kom je voor/ });
+    fireEvent.click(await screen.findByRole('button', { name: '19:00' }));
+    expect(screen.getByRole('button', { name: 'Verder' })).toBeDisabled();
+    // A week later the type has ended: no question, no "nothing to book", and Continue takes the time.
+    fireEvent.change(await dateSelect(TODAY), { target: { value: LATER } });
+    await dateSelect(LATER);
+    await waitFor(() => expect(screen.queryByRole('radiogroup', { name: /Waar kom je voor/ })).toBeNull());
+    expect(screen.queryByText('Op deze dag is online niets te reserveren. Kies een andere dag.')).toBeNull();
+    await chooseTime();
+    await screen.findByRole('heading', { name: 'Je gegevens', level: 1 });
+    const holdCall = calls.calls.find((c) => c.key === HOLDS)!;
+    expect(holdCall.body).toEqual({ date: LATER, time: '19:00', occurrence: null, partySize: 2 });
+  });
+
   it('FEAT-019: a type shows its name in the guest language, else the stored name', async () => {
     withTypes();
     renderPublic(`/book/${SLUG}`, 'de');

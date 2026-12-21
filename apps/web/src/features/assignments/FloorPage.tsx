@@ -210,7 +210,7 @@ export function FloorPage() {
               </div>
             ) : (
               <ul className="fgrid" aria-label={t('floor.tablesLabel', { zone: zone?.name ?? '' })}>
-                {states.map(({ table, current, next, minutesToNext }) => {
+                {states.map(({ table, current, next, minutesToNext, block }) => {
                   const soon = next && minutesToNext !== null && minutesToNext < SOON_MINUTES && minutesToNext >= 0;
                   const nextText = next
                     ? t('floor.next', {
@@ -225,7 +225,12 @@ export function FloorPage() {
                         name: current.guest?.name ?? t('walkin.name'),
                         count: current.partySize,
                       })
-                    : t('floor.tileFree', { table: table.label });
+                    : block
+                      ? t('floor.tileBlocked', {
+                          table: table.label,
+                          reason: t(`settings.blocks.reasons.${block.reason}`),
+                        })
+                      : t('floor.tileFree', { table: table.label });
                   return (
                     <li key={table.id}>
                       <button
@@ -262,6 +267,15 @@ export function FloorPage() {
                           </>
                         ) : (
                           <>
+                            {/* DR-191 (T): a blocked table says so, with its reason and end. */}
+                            {block ? (
+                              <span className="pill neu" data-testid="floor-blocked">
+                                {t('floor.blocked', {
+                                  reason: t(`settings.blocks.reasons.${block.reason}`),
+                                  until: block.localUntil.time,
+                                })}
+                              </span>
+                            ) : null}
                             <span className="ft-gast vrij">{t('floor.free')}</span>
                             <span className="ft-sub">
                               {next ? t('floor.nextAt', { time: next.time }) : t('floor.restFree')}
@@ -294,7 +308,11 @@ export function FloorPage() {
               defaults={full}
               floor={floor.data}
               onClose={closePanel}
-              onCreated={(r) => go({ r: r.id, table: null })}
+              onCreated={(r) => {
+                // The quick panel's draft belongs to this booking only (DR-191 NM-2: never remembered).
+                setFull(null);
+                go({ r: r.id, table: null });
+              }}
             />
           </SlideOver>
         ) : selected === 'new' && can('reservation.create') ? (

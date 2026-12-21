@@ -25,9 +25,10 @@ import { useAutosave } from './autosave';
 import { Switch } from './controls';
 import { Choice, InheritedStepper, NotYet, PartCard, PartsScreen, Row, useLocationAutosave, usePart } from './parts';
 import { useSettingsKey, useSetupSteps, useStaff } from './queries';
+import { OpeningHoursEditor } from './OpeningHoursEditor';
 import { SETUP_STEP_LOOK } from './SetupPanel';
 
-const KEYS = ['venue', 'wait', 'msg', 'book', 'floor', 'users', 'plan', 'setupg', 'privacy'] as const;
+const KEYS = ['venue', 'guestHours', 'wait', 'msg', 'book', 'floor', 'users', 'plan', 'setupg', 'privacy'] as const;
 type Key = (typeof KEYS)[number];
 /** Decision B9: guest data is kept 60 months after the last visit, then anonymised. */
 const RETENTION_MONTHS = 60;
@@ -47,6 +48,7 @@ function detailsOf(location: Location): UpdateLocationRequest {
     phone: location.phone,
     email: location.email,
     defaultLanguage: location.defaultLanguage,
+    hidePhoneInGuestMessages: location.hidePhoneInGuestMessages,
     version: location.version,
   };
 }
@@ -128,6 +130,9 @@ export function GeneralPanel({ readOnly }: { readOnly: boolean }) {
 
   const summary: Record<Key, string> = {
     venue: [d.name, d.address.town].filter(Boolean).join(' · '),
+    guestHours: d.openingHours.length
+      ? t('settings.general2.sumGuestHours', { count: new Set(d.openingHours.map((b) => b.weekday)).size })
+      : t('settings.general2.sumGuestHoursNone'),
     wait: s.waitlistEnabled
       ? t('settings.general2.sumWaitOn', { minutes: s.waitlistAnswerMinutes })
       : t('settings.general2.off'),
@@ -162,6 +167,14 @@ export function GeneralPanel({ readOnly }: { readOnly: boolean }) {
         readOnly={!can('location.manage')}
         onSave={storeDetails}
         onLanguage={(l) => storeDetails({ defaultLanguage: l })}
+      />
+    ),
+    // DR-191 (2): shown to guests only; when guests can book stays with the services.
+    guestHours: (
+      <OpeningHoursEditor
+        value={d.openingHours}
+        readOnly={!can('location.manage')}
+        onSave={(blocks) => storeDetails({ openingHours: blocks })}
       />
     ),
     wait: (
@@ -655,6 +668,15 @@ function Venue({
             onCommit={(v) => onSave({ email: nullable(v) })}
           />
         </div>
+        {/* DR-191 (1): staff keep the number; guests no longer see it anywhere. */}
+        <Row title={t('settings.general.hidePhone')} hint={t('settings.general.hidePhoneHint')}>
+          <Switch
+            label={t('settings.general.hidePhone')}
+            checked={location.hidePhoneInGuestMessages}
+            disabled={readOnly}
+            onChange={(v) => onSave({ hidePhoneInGuestMessages: v })}
+          />
+        </Row>
       </div>
       <div className="edsec">
         <h3>{t('settings.general2.v3')}</h3>

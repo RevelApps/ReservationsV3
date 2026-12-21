@@ -1,6 +1,8 @@
 /** Line icons in the prototype's style (24-unit grid, stroke = currentColor). Decorative: aria-hidden. */
 const PATHS = {
   calendar: 'M4 6h16v14H4zM4 10h16M9 3v4M15 3v4',
+  // DR-191 (P): the service list's print button.
+  print: 'M6 9V3h12v6M6 18H4v-7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v7h-2M6 14h12v7H6z',
   chart: 'M3 21h18M7 21V10M12 21V4M17 21v-7',
   user: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0',
   chev: 'M6 9l6 6 6-6',

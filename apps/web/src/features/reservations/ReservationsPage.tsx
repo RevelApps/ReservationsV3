@@ -35,6 +35,7 @@ import { useReservationTypes } from '../settings/queries';
 import { ReservationList, type RowActions, type TypeInfo } from './ReservationList';
 import { FilterRow, FiltersMenu } from './FiltersMenu';
 import { TypeBar } from './TypeBar';
+import { ServicePrint } from './ServicePrint';
 import { useFloor, useOperationalDay, useRefreshReservations, useReservations, useScope } from './queries';
 import { type MatrixActions, TimeMatrix } from './TimeMatrix';
 import { useNow } from './useNow';
@@ -101,6 +102,9 @@ export function ReservationsPage() {
   const [focus, setFocus] = usePlanFocus();
   const [vertical, setVertical] = useMatrixOrientation();
   const [walkIn, setWalkIn] = useState(false);
+  // DR-191 (P): the print view of this service's list, while the browser prints it.
+  const [printing, setPrinting] = useState(false);
+  const donePrinting = useCallback(() => setPrinting(false), []);
   // FEAT-024 P2 (prototype wisselBalk): a drop on a table that another booking holds asks to swap.
   const [swapAsk, setSwapAsk] = useState<{
     a: Reservation;
@@ -789,7 +793,32 @@ export function ReservationsPage() {
           </FiltersMenu>
         </div>
         <div className="ph-right">
-          {inDay && (searchOpen || q) ? (
+          {inDay ? (
+            <button
+              type="button"
+              className="icbtn"
+              aria-label={t('res.print.button')}
+              title={t('res.print.button')}
+              disabled={printing || reservations.isPending}
+              onClick={() => setPrinting(true)}
+            >
+              <Icon name="print" />
+            </button>
+          ) : null}
+          {printing ? (
+            <ServicePrint
+              rows={scoped}
+              date={date}
+              serviceName={service !== null && service >= 0 ? (services[service]?.name ?? '') : t('res.print.wholeDay')}
+              locationName={location.name}
+              organisationId={scope.organisationId}
+              timeZone={location.timezone}
+              locale={locale}
+              seats={seats}
+              onDone={donePrinting}
+            />
+          ) : null}
+          {!inDay ? null : searchOpen || q ? (
             <div className="srch klein open">
               <Icon name="search" />
               <input
@@ -969,7 +998,11 @@ export function ReservationsPage() {
             defaults={defaults}
             floor={floor.data}
             onClose={closePanel}
-            onCreated={(r) => update({ r: r.id, date: r.businessDate === today ? null : r.businessDate })}
+            onCreated={(r) => {
+              // The quick panel's draft belongs to this booking only (DR-191 NM-2: never remembered).
+              setDefaults(({ draft: _draft, ...rest }) => rest);
+              update({ r: r.id, date: r.businessDate === today ? null : r.businessDate });
+            }}
           />
         </SlideOver>
       ) : selectedReservation ? (

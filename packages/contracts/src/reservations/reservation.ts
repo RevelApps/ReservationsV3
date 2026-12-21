@@ -91,11 +91,16 @@ export const OverridableCode = z.enum([
   'type-day',
   'type-time',
   'type-zone',
+  'service-zone',
+  // DR-191 (T): a blocked table, staff only.
+  'blocked',
+  // DR-191 (K): an arrival date outside the type's period.
+  'type-period',
 ]);
 export type OverridableCode = z.infer<typeof OverridableCode>;
 
 export const OverrideRequest = z.strictObject({
-  codes: z.array(OverridableCode).min(1).max(6),
+  codes: z.array(OverridableCode).min(1).max(9),
   reason: z.string().trim().min(3).max(500),
 });
 
@@ -152,6 +157,13 @@ export const CreateReservationRequest = z.strictObject({
   override: OverrideRequest.optional(),
   /** Block B31 (FEAT-006): optional invoice details; a set without any value stores nothing. */
   invoiceDetails: InvoiceDetailsInput.nullable().optional(),
+  /**
+   * DR-191 (NM): `false` = a booking re-entered from another system (the guest
+   * already has its confirmation there): no confirmation, request_received or
+   * reminder is planned at creation; later changes and cancellations follow the
+   * normal rules. Default true. Staff only; the public request refuses it.
+   */
+  notifyGuest: z.boolean().optional(),
 });
 export type CreateReservationRequest = z.infer<typeof CreateReservationRequest>;
 
@@ -479,7 +491,15 @@ export const Reservation = z.object({
   channel: z.enum(['online', 'counter']),
   source: ReservationSource,
   sourceDetail: z.string().nullable(),
+  /** DR-191 (NM): created with `notifyGuest: false` (transferred): no confirmation was sent at creation. */
+  transferred: z.boolean(),
   guestId: z.uuid().nullable(),
+  /**
+   * DR-191 (BG): the linked guest is blocked now (its own profile or one merged
+   * into it). Staff only: never on a public answer. An online booking by a
+   * blocked guest is stored as a request without a table.
+   */
+  guestBlocked: z.boolean(),
   guest: z
     .object({
       name: z.string(),

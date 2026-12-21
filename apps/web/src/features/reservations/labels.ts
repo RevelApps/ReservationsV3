@@ -62,6 +62,9 @@ export const OVERRIDABLE = [
   'type-day',
   'type-time',
   'type-zone',
+  'service-zone',
+  'blocked',
+  'type-period',
 ] as const;
 export type OverridableCode = (typeof OVERRIDABLE)[number];
 

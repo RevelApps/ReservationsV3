@@ -8,6 +8,7 @@ import { PublicSibling } from '../hq/hq.ts';
 import { PublicMenu } from '../settings/menus.ts';
 import { ExperienceChoice, RewardBasis } from '../experiences/experiences.ts';
 import { GiftCardCode } from '../gift-cards/gift-cards.ts';
+import { OpeningHoursBlock } from '../tenancy/location.ts';
 
 /**
  * The public booking API and guest self-service (block B15; RES-002, RES-013,
@@ -27,6 +28,11 @@ import { GiftCardCode } from '../gift-cards/gift-cards.ts';
  */
 
 export const CAPTCHA_HEADER = 'X-Captcha-Token';
+/**
+ * DR-191 (K), review round 4: the guest's gift card code on availability and
+ * holds (a header, never the URL), so a package's staff-only type is offered.
+ */
+export const GIFT_CARD_CODE_HEADER = 'X-Gift-Card-Code';
 
 const Instant = z.iso.datetime({ offset: true });
 const PartySize = z.coerce.number().int().min(1).max(1000);
@@ -68,8 +74,11 @@ export const PublicLocation = z.object({
    */
   bookingClosed: z.boolean(),
   town: z.string(),
+  /** Null without a number, and while the location hides it from guests (DR-191 (1)). */
   phone: z.string().nullable(),
   timeZone: z.string(),
+  /** DR-191 (2): the opening hours to show (information only; times to book come from availability). */
+  openingHours: z.array(OpeningHoursBlock),
   /** The location's calendar date now. */
   today: LocalDateString,
   /** Online parties above this become a request (RES-014), or cannot book online when requests are off. */
@@ -148,6 +157,9 @@ export const PublicLocation = z.object({
         translations: ReservationTypeTranslations,
         /** FEAT-020: the weekdays (ISO 1–7) the type is offered on; empty = every day. */
         weekdays: z.array(z.int().min(1).max(7)),
+        /** DR-191 (K): the dates it is offered, both inclusive (local); null = no limit. Staff-only types are never listed. */
+        validFrom: LocalDateString.nullable().optional(),
+        validUntil: LocalDateString.nullable().optional(),
       }),
     )
     .optional(),
@@ -343,8 +355,18 @@ export const ManageView = z.object({
     /** Block B32 (FEAT-007 P4): the agreed Booking Experience, or null. */
     experience: PublicExperience.nullable(),
   }),
-  /** `timeZone` (block B37): the location's IANA zone, to show `cancelUntil` on its wall clock. */
-  location: z.object({ name: z.string(), town: z.string(), phone: z.string().nullable(), timeZone: z.string() }),
+  /**
+   * `timeZone` (block B37): the location's IANA zone, to show `cancelUntil` on its wall clock.
+   * `phone` is null while the location hides it from guests (DR-191 (1)); `openingHours` are
+   * information only (DR-191 (2)).
+   */
+  location: z.object({
+    name: z.string(),
+    town: z.string(),
+    phone: z.string().nullable(),
+    timeZone: z.string(),
+    openingHours: z.array(OpeningHoursBlock),
+  }),
   /** The last instant a free cancellation is possible (inclusive). */
   cancelUntil: Instant,
   canCancel: z.boolean(),

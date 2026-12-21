@@ -1298,6 +1298,39 @@
   gap: 12px;
   padding: 14px 22px 18px;
 }
+/* DR-191 (2): the opening hours under the booking card, folded until asked for. */
+.pub-info {
+  margin: 18px 0 0;
+  padding-top: 14px;
+  border-top: 1px solid var(--pub-line, rgba(0, 0, 0, 0.1));
+  font-size: 14px;
+}
+.pub-info summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.pub-hours {
+  display: grid;
+  gap: 4px;
+  margin: 10px 0 0;
+}
+.pub-hours-day {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+.pub-hours-day dt::first-letter {
+  text-transform: uppercase;
+}
+.pub-hours-day dd {
+  margin: 0;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.pub-hours-note {
+  margin: 10px 0 0;
+  opacity: 0.75;
+}
 .pub-foot .seg {
   display: flex;
   gap: 6px;

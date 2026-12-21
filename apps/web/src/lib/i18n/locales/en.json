@@ -542,7 +542,8 @@
       "lastChanged": "Last changed — {who}",
       "notSaved": "Not saved",
       "undoChange": "Undo the change",
-      "conflict": "Someone else changed this reservation in the meantime; you now see the latest version."
+      "conflict": "Someone else changed this reservation in the meantime; you now see the latest version.",
+      "transferred": "Transferred: no confirmation sent. You can still send it with ‘Resend confirmation’."
     },
     "field": {
       "date": "Date",
@@ -645,6 +646,8 @@
         "type-day": "This reservation type is not offered on this day.",
         "type-time": "This reservation type is not offered at this time.",
         "type-zone": "This reservation type cannot be booked in this zone.",
+        "service-zone": "This service does not seat guests in this zone.",
+        "type-period": "This type is not valid on this date.",
         "until/option_in_past": "An option must end in the future.",
         "until/option_after_arrival": "An option cannot end after the arrival."
       },
@@ -755,7 +758,9 @@
       "addFile": "Add attachment",
       "businessInvoice": "Business invoice",
       "allOptions": "Open all options",
-      "newAt": "New reservation at {time}"
+      "newAt": "New reservation at {time}",
+      "outsidePeriod": "outside its period",
+      "noMail": "Send no e-mail (transferred)"
     },
     "salutation": {
       "mr": "Mr",
@@ -838,6 +843,28 @@
       "off": "No reminder: reminders are off for this location.",
       "none": "{count, plural, one {No reminder: booked # day ahead, the threshold is {min}.} other {No reminder: booked # days ahead, the threshold is {min}.}}",
       "noneNeutral": "No reminder planned for this reservation."
+    },
+    "print": {
+      "button": "Print the service list",
+      "heading": "{date} · {service} · {location}",
+      "wholeDay": "Whole day",
+      "time": "Time",
+      "party": "Party",
+      "guest": "Guest",
+      "table": "Table",
+      "status": "Status",
+      "source": "Source",
+      "created": "Created",
+      "resNote": "Note: {note}",
+      "guestNote": "Guest profile: {note}",
+      "tags": "Tags: {tags}",
+      "slotTotal": "{time}: {count, plural, one {# reservation} other {# reservations}}, {guests, plural, one {# guest} other {# guests}}",
+      "total": "Total: {count, plural, one {# reservation} other {# reservations}}, {guests, plural, one {# guest} other {# guests}}",
+      "noGuestNotes": "Notes and tags from the guest profile are left out: you may not read guest profiles."
+    },
+    "guestBlocked": {
+      "title": "Blocked guest",
+      "detail": "An online booking by this guest arrives as a request without a table; the guest does not see this. Confirm only on purpose."
     },
     "toolbar": {
       "more": "More options",
@@ -1009,7 +1036,9 @@
     "dock": {
       "title": "No table opened",
       "body": "Click an occupied table to open the reservation, or a free table to seat someone."
-    }
+    },
+    "blocked": "Blocked · {reason} · until {until}",
+    "tileBlocked": "Table {table}, blocked: {reason}"
   },
   "walkin": {
     "button": "Walk-in",
@@ -1198,6 +1227,8 @@
       "timezone": "Time zone",
       "defaultLanguage": "Default language",
       "defaultLanguageHint": "The first language of new staff and of your booking pages, when the link or the browser names no other language. Guests and staff choose for themselves.",
+      "hidePhone": "Hide the phone number from guests",
+      "hidePhoneHint": "Guests no longer see this number on the booking page, in the gift card shop or on the page of their reservation. Your team still sees it. E-mails and text messages to guests never contain it.",
       "publicSlug": "Booking page address",
       "publicSlugHint": "Lower-case letters, digits and hyphens.",
       "service": "Service",
@@ -1732,7 +1763,8 @@
       "tab": {
         "zones": "Zones",
         "tables": "Tables",
-        "combos": "Combinations"
+        "combos": "Combinations",
+        "blocks": "Blocks"
       },
       "zoneFilter": "Choose a zone",
       "order": "Order",
@@ -1868,6 +1900,11 @@
         "round": "Round table",
         "rectangle": "Rectangular table",
         "square": "Square table"
+      },
+      "bookingModeNamed": "{zone}: how guests book online",
+      "bookingMode": {
+        "instant": "Book at once",
+        "request": "Request only"
       }
     },
     "emails": {
@@ -2116,6 +2153,21 @@
       "andMore": "And {count} more.",
       "noneOnDay": "No reservation has this type on this day.",
       "neverUsed": "Never used",
+      "period": {
+        "title": "Period",
+        "fromLabel": "Valid from",
+        "untilLabel": "Valid until (inclusive)",
+        "bad": "The end date is before the start date.",
+        "hint": "Empty = no limit. Online only inside the period; your team can book outside it with a reason.",
+        "between": "{from} to {until}",
+        "from": "from {from}",
+        "until": "until {until}"
+      },
+      "visibility": {
+        "label": "Who can choose this type",
+        "public": "Guests and team",
+        "staff": "Team only"
+      },
       "durationSec": "Length of stay",
       "durationHint": "How long a reservation of this type holds the table. A length chosen on the reservation itself comes first. Existing reservations do not change.",
       "durationRule": "As the stay rules"
@@ -3463,6 +3515,11 @@
       "cSec3Sub": "Visible to your team only.",
       "closureRemoved": "Closing day deleted.",
       "closureFoot": "Closure",
+      "zones": "Zones",
+      "zonesSub": "Tick the zones guests of this service may be seated in. Nothing ticked: every zone. Changing this never moves an existing reservation.",
+      "zoneArchived": "archived",
+      "zonesAll": "Every zone is used for this service.",
+      "zonesSome": "Only the ticked zones ({count}) are used for this service; staff can still seat a guest elsewhere with an override.",
       "onlineClosed": "Arrival times closed online",
       "onlineClosedHint": "The booking page does not offer these times, every week, for example 19:00, 19:15. The desk can still book them. Empty = none."
     },
@@ -3892,6 +3949,10 @@
       "d2Sub": "Closing erases everything for good. Export first.",
       "close": "Close account",
       "closeContact": "Contact Guestit to close your account.",
+      "guestHours": "Opening hours for guests",
+      "guestHoursSub": "Shown on the booking page; booking times stay with the services.",
+      "sumGuestHours": "Open {count} of 7 days",
+      "sumGuestHoursNone": "Not shown",
       "maxParties": "Waiting list maximum",
       "maxPartiesHint": "How many parties may be on the waiting list at the same time per day. After that, no one else can be added.",
       "noLimit": "No maximum",
@@ -4339,6 +4400,50 @@
         "right": "Bottom right",
         "left": "Bottom left"
       }
+    },
+    "openingHours": {
+      "hint": "Guests see these hours on the booking page and on the page of their reservation. They are information only: when guests can book is set by the services and closing days, never here. Several blocks per day are allowed; a block may run past midnight.",
+      "closed": "Closed",
+      "opens": "{day}: opens",
+      "closes": "{day}: closes",
+      "nextDay": "next day",
+      "overlap": "Overlaps another block",
+      "remove": "Remove {day} from {opens}",
+      "add": "Add a block on {day}",
+      "addShort": "Add",
+      "save": "Save opening hours",
+      "discard": "Discard changes"
+    },
+    "blocks": {
+      "title": "Table blocks",
+      "sub": "A table that cannot be used for a while. Online it is never free; your team can still seat someone there with a reason.",
+      "add": "Add block",
+      "addTitle": "New block",
+      "editTitle": "Edit block",
+      "tables": "Tables",
+      "table": "Table",
+      "period": "Period",
+      "fromDate": "From date",
+      "fromTime": "From time",
+      "untilDate": "Until date",
+      "untilTime": "Until time",
+      "reason": "Reason",
+      "note": "Note (team only)",
+      "reasons": {
+        "maintenance": "Maintenance",
+        "private_hire": "Private hire",
+        "damaged": "Damaged",
+        "other": "Other"
+      },
+      "order": "The end must be after the start.",
+      "save": "Save",
+      "cancel": "Cancel",
+      "saved": "Block saved.",
+      "lifted": "Block lifted.",
+      "none": "No blocks from today.",
+      "edit": "Edit the block of {table}",
+      "lift": "Lift the block of {table}",
+      "liftConfirm": "Yes, lift the block of {table}"
     }
   },
   "notify": {
@@ -4855,6 +4960,13 @@
         "confirmBody": "No longer want news and offers by text message from {restaurant}? Confirm below.",
         "bookings": "Text messages about your own reservations keep coming."
       }
+    },
+    "info": {
+      "openingHours": "Opening hours",
+      "closed": "Closed",
+      "block": "{opens}–{closes}",
+      "blockNextDay": "{opens}–{closes} (next day)",
+      "hoursNote": "Booking times may differ from the opening hours."
     }
   },
   "admin": {

@@ -51,18 +51,29 @@ import { type CreateReservationInput, guestMayChange, ReservationsService } from
 import { currentOnlineOffers } from '../settings/offer-records';
 import {
   askedReservationTypes,
+  refuseStaffType,
   reservationTypeName,
   typeDurationOf,
 } from '../reservation-types/reservation-type-records';
 import { googleState } from '../integrations/google/google-records';
 import { loadWidgetRow, loadWidgetSettings } from '../settings/settings-records';
 import { publishedDesign } from '../widget-design/widget-design-records';
+import { openingHoursOf } from '../tenancy/opening-hours-records';
 import { ScopedRepository } from '../tenancy/scoped-repository';
 import { CAPTCHA_PROVIDER } from './public-abuse';
 import type { ManageScope, PublicScope } from './public-scope';
 
 const HOUR = 3_600_000;
 export const PUBLIC_RESERVATION_REPLAY = 'public.reservation';
+
+/**
+ * DR-191 (K), review round 4: the gift card code a guest gave, for availability and holds of a package's
+ * staff-only type; `miss` counts a code that cannot be used against the IP, as the code check does.
+ */
+export interface GuestCode {
+  code: string;
+  miss: () => Promise<void>;
+}
 
 /**
  * The public booking API and guest self-service (block B15; RES-002, RES-013,
@@ -102,7 +113,7 @@ export class PublicBookingService extends ScopedRepository implements OnModuleIn
     return this.inScope(scope, async (trx) => {
       const location = await trx
         .selectFrom('location')
-        .select(['name', 'town', 'phone', 'timezone', 'default_language'])
+        .select(['name', 'town', 'phone', 'hide_phone_in_guest_messages', 'timezone', 'default_language'])
         .where('organisation_id', '=', scope.organisationId)
         .where('id', '=', scope.locationId)
         .executeTakeFirstOrThrow();
@@ -117,12 +128,15 @@ export class PublicBookingService extends ScopedRepository implements OnModuleIn
         trx,
         scope.locationId,
         (await loadWidgetRow(trx, scope.locationId)).askReservationType,
+        // DR-191 (K): a type whose period has ended is no longer offered.
+        today,
       );
       return {
         name: location.name,
         town: location.town,
-        phone: location.phone,
+        phone: guestPhone(location),
         timeZone: location.timezone,
+        openingHours: (await openingHoursOf(trx, [scope.locationId])).get(scope.locationId) ?? [],
         today,
         onlineMaxParty: settings.onlineMaxParty,
         groupRequestsEnabled: settings.groupRequestsEnabled,
@@ -190,7 +204,8 @@ export class PublicBookingService extends ScopedRepository implements OnModuleIn
     });
   }
 
-  async day(scope: PublicScope, query: PublicAvailabilityQuery): Promise<DayAvailability> {
+  async day(scope: PublicScope, query: PublicAvailabilityQuery, code?: GuestCode): Promise<DayAvailability> {
+    await this.guestType(scope, query.type, code, query.date);
     const day = await this.availability.day(scope, { ...query, channel: 'online' });
     await this.countDemand(scope, day);
     return day;
@@ -244,16 +259,81 @@ export class PublicBookingService extends ScopedRepository implements OnModuleIn
     return this.experiences.event(scope, body);
   }
 
-  month(scope: PublicScope, query: PublicAvailabilityMonthQuery): Promise<MonthAvailability> {
-    return this.availability.month(scope, { ...query, channel: 'online' });
+  async month(scope: PublicScope, query: PublicAvailabilityMonthQuery, code?: GuestCode): Promise<MonthAvailability> {
+    const lastDay = await this.guestType(scope, query.type, code, null);
+    const month = await this.availability.month(scope, { ...query, channel: 'online' });
+    if (lastDay === null) return month;
+    // Codex review 20-12: a staff-only type opened by a package's code books up to the card's last day only, as its
+    // days and holds are checked; the month is shared through the cache, so the answer is a copy.
+    return {
+      ...month,
+      days: month.days.map((day) => (day.date > lastDay ? { ...day, status: 'outside' as const } : day)),
+    };
+  }
+
+  /**
+   * DR-191 (K): a staff-only type is unknown to a guest (422 `reservationTypeId` `unknown`), unless the guest's
+   * own gift card code is for a package that books with it (review round 4): the widget then asks with the
+   * package's type and sends the code.
+   */
+  private async guestType(
+    scope: PublicScope,
+    typeId: string | undefined,
+    code: GuestCode | undefined,
+    date: string | null,
+  ): Promise<string | null> {
+    if (!typeId) return null;
+    const lookup = this.codeLookup(scope, code, date);
+    await lookup.settled(
+      this.inScope(scope, (trx) =>
+        refuseStaffType(trx, scope.locationId, typeId, { packageType: lookup.packageType(trx) }),
+      ),
+    );
+    return lookup.lastDayOf(typeId);
+  }
+
+  /**
+   * The type the package behind the guest's code books with (null: no usable package; counted as a miss). The miss
+   * is written only after the request's transaction has ended (Codex review 20-12): written through the pool while
+   * that transaction holds a connection, concurrent requests with unusable codes could take every connection and
+   * each wait for one more. Without gift card configuration a code is as no code (Codex review 20-12): no lookup
+   * and no miss, so a staff-only type is refused as a type that does not exist, never with 503.
+   */
+  private codeLookup(scope: PublicScope, code: GuestCode | undefined, date: string | null) {
+    let missed = false;
+    let found: { reservationTypeId: string; lastDay: string } | null = null;
+    return {
+      packageType: (trx: Transaction<DB>): (() => Promise<string | null>) | undefined =>
+        code && this.giftCards.codesConfigured
+          ? async () => {
+              found = await this.giftCards.packageTypeOf(trx, scope, code.code, date);
+              if (found === null) missed = true;
+              return found?.reservationTypeId ?? null;
+            }
+          : undefined,
+      /** The last day of the card whose code opened this type (null: the code opened nothing). */
+      lastDayOf: (typeId: string): string | null => (found?.reservationTypeId === typeId ? found.lastDay : null),
+      /** The transaction's outcome, once it has ended and a miss it found is counted (also when it refused). */
+      settled: async <T>(work: Promise<T>): Promise<T> => {
+        try {
+          return await work;
+        } finally {
+          if (missed && code) await code.miss();
+        }
+      },
+    };
   }
 
   /** A hold for a party that books a table; large-party requests book without one (RES-014). */
-  async hold(scope: PublicScope, body: PublicHoldRequest): Promise<PublicHold> {
-    const settings = await this.inScope(scope, async (trx) => {
-      if (await bookingClosed(trx, scope.organisationId)) throw publicBookingClosed();
-      return loadReservationSettings(trx, scope.locationId);
-    });
+  async hold(scope: PublicScope, body: PublicHoldRequest, code?: GuestCode): Promise<PublicHold> {
+    const lookup = this.codeLookup(scope, code, body.date);
+    const settings = await lookup.settled(
+      this.inScope(scope, async (trx) => {
+        if (await bookingClosed(trx, scope.organisationId)) throw publicBookingClosed();
+        await refuseStaffType(trx, scope.locationId, body.reservationTypeId, { packageType: lookup.packageType(trx) });
+        return loadReservationSettings(trx, scope.locationId);
+      }),
+    );
     if (body.partySize > settings.onlineMaxParty) {
       throw ApiError.validation([
         { field: 'partySize', code: settings.groupRequestsEnabled ? 'request-only' : 'maxpax' },
@@ -375,9 +455,10 @@ export class PublicBookingService extends ScopedRepository implements OnModuleIn
       input.allowInactiveType = true;
     } else if (body.reservationTypeId) {
       if (!asks) throw ApiError.validation([{ field: 'reservationTypeId', code: 'unknown' }]);
+      await refuseStaffType(trx, scope.locationId, body.reservationTypeId);
       input.reservationTypeId = body.reservationTypeId;
       input.allowInactiveType = true;
-    } else if (await askedReservationTypes(trx, scope.locationId, asks)) {
+    } else if (await askedReservationTypes(trx, scope.locationId, asks, body.date)) {
       throw ApiError.validation([{ field: 'reservationTypeId', code: 'required' }]);
     }
     await this.refuseDuplicate(trx, scope, body);
@@ -555,7 +636,7 @@ export class PublicBookingService extends ScopedRepository implements OnModuleIn
     if (!reservation) throw ApiError.notFound();
     const location = await trx
       .selectFrom('location')
-      .select(['name', 'town', 'phone', 'timezone'])
+      .select(['name', 'town', 'phone', 'hide_phone_in_guest_messages', 'timezone'])
       .where('organisation_id', '=', scope.organisationId)
       .where('id', '=', scope.locationId)
       .executeTakeFirstOrThrow();
@@ -581,7 +662,13 @@ export class PublicBookingService extends ScopedRepository implements OnModuleIn
         reservationType: await reservationTypeName(trx, scope.locationId, reservation.reservationTypeId),
         experience: publicExperience(reservation),
       },
-      location: { name: location.name, town: location.town, phone: location.phone, timeZone: location.timezone },
+      location: {
+        name: location.name,
+        town: location.town,
+        phone: guestPhone(location),
+        timeZone: location.timezone,
+        openingHours: (await openingHoursOf(trx, [scope.locationId])).get(scope.locationId) ?? [],
+      },
       cancelUntil: cancelUntil.toISOString(),
       canCancel,
       lateCancel,
@@ -696,6 +783,17 @@ function sourceOf(ref: string | undefined): CreateReservationInput['source'] {
 /** Block B33 (DR-96): a booking through the Google-tagged link is `source = google`, `source_detail = link`. */
 function detailOf(ref: string): string {
   return ref === 'google' ? 'link' : ref;
+}
+
+/**
+ * DR-191 (1): the location's phone as guests may see it — null while the
+ * location hides it. These two public answers (the booking page, which the
+ * gift card shop reads too, and the guest's own reservation page) are the
+ * only places the location's phone leaves the staff app; guest e-mails and
+ * text messages never carry it.
+ */
+function guestPhone(location: { phone: string | null; hide_phone_in_guest_messages: boolean }): string | null {
+  return location.hide_phone_in_guest_messages ? null : location.phone;
 }
 
 /** Block B33 (FEAT-009 P4): Google is paused or off; the plain link keeps working. */

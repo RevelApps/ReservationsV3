@@ -104,7 +104,9 @@ export class ExperienceOffersService extends ScopedRepository {
           const slot = slotsAt(input, query.date, time, {
             ...(experience.durationMinutes !== null ? { durationMinutes: experience.durationMinutes } : {}),
           })[0];
-          if (!slot || !leadTimeHolds(experience, new Date(slot.startAt), now)) continue;
+          // DR-191 (B), review round 3: an alternative must book at once; a request-only time is never offered (it
+          // holds no table, so the offer's hold would fail).
+          if (!slot || slot.route !== 'book' || !leadTimeHolds(experience, new Date(slot.startAt), now)) continue;
           let score = manualScore(experience, time);
           if (smart) {
             if (!chosenSlot) continue;

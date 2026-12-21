@@ -29,9 +29,10 @@ import {
   type Override,
   type RankedSeat,
 } from '../capacity/capacity.service';
-import type { CandidateReason } from '../constraints/constraint-engine';
+import { type CandidateReason, isRequestZone } from '../constraints/constraint-engine';
 import { OVERRIDABLE, type OverridableCode } from '../constraints/capacity-rules';
 import { type BookingContact, GuestLinker, type LinkOutcome } from '../guests/guest-linker';
+import { isGuestBlocked } from '../guests/guest-records';
 import { loadExceptions, loadServices, toDateException, toWeekService } from '../services/service-records';
 import {
   addDays,
@@ -129,6 +130,11 @@ export interface CreateReservationInput extends CapacityRequest {
    * booking at a table.
    */
   seatedNow?: boolean;
+  /**
+   * DR-191 (NM): false = transferred from another system; nothing is planned
+   * for the guest at creation (no confirmation, request_received or reminder).
+   */
+  notifyGuest?: boolean;
 }
 
 /**
@@ -225,7 +231,8 @@ const MINUTE = 60_000;
  * system, so the service time and the arrival and service limits are not
  * applied; the table's own occupancy, blocks, fit and the zone limits are.
  */
-const IMPORT_WAIVED = OVERRIDABLE;
+// DR-191 (T): `blocked` is overridable for staff only; an import never lands on a blocked table.
+const IMPORT_WAIVED = OVERRIDABLE.filter((code) => code !== 'blocked');
 
 /** One reservation of an import commit (block B25). */
 export interface ImportReservationInput {
@@ -396,9 +403,10 @@ export class ReservationsService extends ScopedRepository {
     if (current.visitStatus === 'done') throw ApiError.invalidTransition('visitStatus', 'visit-done');
     const { seatId: _seat, zoneId: _zone, ...request } = this.requestFor(current, { version: current.version });
     // FEAT-020: the seats offered respect the type's zones; its day and time rules judge moves, not this list.
+    // DR-191 (A, review round 2): every seat listed is a seat change, so the service's zones apply too.
     const { set, ranked } = await this.capacity.feasible(
       scope,
-      { ...request, typeRules: { days: false, zones: true } },
+      { ...request, typeRules: { days: false, zones: true }, serviceZones: true },
       { reservationId: id },
     );
     return { ranked, reasons: set.candidateReasons, partySize: current.partySize };
@@ -625,6 +633,9 @@ export class ReservationsService extends ScopedRepository {
       });
     }
     const { bookingStatus, groupRequest } = this.statusFor(input, settings);
+    // DR-191 (B): request zones apply to a guest's own online booking only (as BG below); staff approve
+    // requests themselves, so their bookings are never turned into one, whatever the channel.
+    const guestOnline = input.channel === 'online' && actor.actorType === 'guest';
     let checked: Checked;
     try {
       checked = await this.capacity.lockAndCheck(trx, scope, input, {
@@ -634,6 +645,9 @@ export class ReservationsService extends ScopedRepository {
         bookingWindow: input.channel === 'online' ? settings : undefined,
         autoSeat: input.autoSeat,
         autoSeatOrZone: input.autoSeatOrZone,
+        // DR-191 (B): online, without a hold, a booking whose only possible zones are request zones becomes a request.
+        requestZones: guestOnline && input.autoSeat === true && !input.holdId && !groupRequest,
+        notGuest: actor.actorType !== 'guest',
       });
     } catch (error) {
       // The same request committed while this one waited for the capacity lock: it is that reservation.
@@ -646,6 +660,13 @@ export class ReservationsService extends ScopedRepository {
       throw error;
     }
     if (input.holdId) await this.capacity.claimHold(trx, scope, input.holdId);
+    // DR-191 (B): a guest's table in a zone that is in request mode now — a hold taken before staff switched
+    // the zone (the mode read under the capacity lock) — is not booked at once either.
+    const seatInRequestZone =
+      guestOnline && checked.seat !== null && isRequestZone(checked.loaded.world, checked.seat.zoneId);
+    // DR-191 (B): placed in a request zone, the booking arrives as a request without a table.
+    const requestZoned = checked.requestZone === true || seatInRequestZone;
+    const checkedStatus = requestZoned ? 'request' : bookingStatus;
     const now = this.clock.now();
     let guestId = input.guestId ?? null;
     let guestLink: CreatedReservation['guestLink'] = input.guestId ? 'given' : 'none';
@@ -659,6 +680,15 @@ export class ReservationsService extends ScopedRepository {
       guestId = linked.guestId;
       guestLink = linked.outcome;
     }
+    // DR-191 (BG): a guest's own online booking (booking page, Google link, gift card) by a blocked guest is
+    // stored as a request without a table. The capacity check above ran as for anyone, so the guest meets the
+    // same refusals; the seat it chose (or the hold's) is simply not taken. Staff bookings are unchanged.
+    const blockedGuest =
+      input.channel === 'online' &&
+      actor.actorType === 'guest' &&
+      guestId !== null &&
+      (await isGuestBlocked(trx, scope.organisationId, guestId));
+    const status = blockedGuest ? 'request' : checkedStatus;
     const plannedEnd = new Date(checked.candidate.startsAt.getTime() + checked.candidate.durationMinutes * MINUTE);
     const row = await trx
       .insertInto('reservation')
@@ -671,7 +701,7 @@ export class ReservationsService extends ScopedRepository {
         duration_min: checked.candidate.durationMinutes,
         party_size: checked.candidate.partySize,
         zone_id: checked.zoneId,
-        booking_status: bookingStatus,
+        booking_status: status,
         channel: input.channel,
         source: input.source,
         source_detail: input.sourceDetail ?? null,
@@ -696,6 +726,7 @@ export class ReservationsService extends ScopedRepository {
         manage_token_hash: input.manageTokenHash ?? null,
         manage_token_expires_at: input.manageTokenHash ? plannedEnd : null,
         ...depositColumns(input.deposit ?? { status: 'none' }),
+        transferred: input.notifyGuest === false,
       })
       .returning('id')
       .executeTakeFirstOrThrow();
@@ -711,7 +742,7 @@ export class ReservationsService extends ScopedRepository {
             time: input.time,
             partySize: checked.candidate.partySize,
             language: input.language ?? 'nl',
-            groupRequest,
+            groupRequest: groupRequest || requestZoned,
             startsAt: checked.candidate.startsAt,
             durationMinutes: checked.candidate.durationMinutes,
             services: checked.loaded.world.services,
@@ -722,7 +753,7 @@ export class ReservationsService extends ScopedRepository {
       : null;
     // The advisory stay, no-show and cancellation prediction, before the table so the decision log has it (B21b).
     await this.predictions.record(trx, scope, predictionInput(row.id, checked, input.date, input.time), now);
-    if (checked.seat) {
+    if (checked.seat && !blockedGuest && !seatInRequestZone) {
       await this.seat(
         trx,
         scope,
@@ -752,6 +783,18 @@ export class ReservationsService extends ScopedRepository {
     }
     const created = (await loadReservation(trx, location, row.id))!;
     await this.record(trx, scope, actor, 'reservation.create', row.id, undefined, snapshot(created));
+    if (blockedGuest) {
+      // DR-191 (BG): what the check would have given, and that the blocked guest's booking became a request.
+      await this.record(
+        trx,
+        scope,
+        actor,
+        'reservation.blocked_guest_request',
+        row.id,
+        { bookingStatus: checkedStatus, seatId: checked.seat?.seatId ?? null },
+        { bookingStatus: 'request', seatId: null, guestId },
+      );
+    }
     if (invoice) await this.recordInvoice(trx, scope, actor, row.id, [], filledInvoiceFields(invoice));
     if (experience) {
       // P11: the guest's own time before, the booked time and the experience after.
@@ -766,7 +809,8 @@ export class ReservationsService extends ScopedRepository {
       );
     }
     await this.recordOverride(trx, scope, actor, row.id, checked, input.override);
-    await this.notify(trx, scope, { kind: 'created', reservationId: row.id });
+    // DR-191 (NM): a transferred booking plans nothing for the guest now; the resend stays available.
+    if (input.notifyGuest !== false) await this.notify(trx, scope, { kind: 'created', reservationId: row.id });
     return { ...created, overridden: checked.overridden, guestLink };
   }
 
@@ -810,6 +854,8 @@ export class ReservationsService extends ScopedRepository {
             channel: 'counter',
             durationMinutes: input.durationMinutes,
             seatId: input.seatId!,
+            // DR-191 (A): an imported booking keeps the table it names, whatever the service's zones.
+            serviceZones: false,
           },
           { overrides: [...IMPORT_WAIVED] },
         );
@@ -1341,10 +1387,17 @@ export class ReservationsService extends ScopedRepository {
       .execute();
   }
 
+  /**
+   * Whether the change moves the seat or the zone. A zone without a table
+   * arrives as `seatId: null` with the zone; for a reservation without a
+   * table that is still a move when the zone differs (DR-191 review round 2:
+   * it needs `table.assign` and meets the zone rules of the type and the
+   * service).
+   */
   private seatChange(current: Reservation, patch: UpdateReservationInput): boolean {
-    if (patch.seatId !== undefined) return patch.seatId !== current.seatId;
-    if (patch.zoneId !== undefined) return current.seatId !== null || patch.zoneId !== current.zoneId;
-    return false;
+    if (patch.seatId) return patch.seatId !== current.seatId;
+    if (patch.seatId === null && current.seatId !== null) return true;
+    return patch.zoneId !== undefined && (current.seatId !== null || patch.zoneId !== current.zoneId);
   }
 
   private requestFor(current: Reservation, patch: UpdateReservationInput, guest = false): CapacityRequest {
@@ -1371,6 +1424,8 @@ export class ReservationsService extends ScopedRepository {
       // FEAT-020: the type after the change; its rules apply to what the change moves (CapacityRequest.typeRules).
       reservationTypeId: patch.reservationTypeId !== undefined ? patch.reservationTypeId : current.reservationTypeId,
       typeRules: { days: typeChanges || moves, zones: typeChanges || this.seatChange(current, patch) },
+      // DR-191 (A): the service's zones apply when the change moves the seat, the zone or the arrival.
+      serviceZones: guest || moves || this.seatChange(current, patch),
       partySize: patch.partySize ?? current.partySize,
       durationMinutes: patch.durationMinutes ?? (patch.partySize === undefined ? current.durationMinutes : undefined),
       channel: current.channel,
@@ -1421,7 +1476,14 @@ export class ReservationsService extends ScopedRepository {
       typeRules: { days: false, zones: true },
     };
     // The arrival stays as it is: only the seat is checked again (never the type's zone rule away).
-    const overrides: OverridableCode[] = ['outside-service', 'arrival-cap', 'service-cap', 'type-day', 'type-time'];
+    const overrides: OverridableCode[] = [
+      'outside-service',
+      'arrival-cap',
+      'service-cap',
+      'type-day',
+      'type-time',
+      'type-period',
+    ];
     let checked: Checked | null = null;
     try {
       if ('seatId' in target) {
@@ -1748,6 +1810,8 @@ export class ReservationsService extends ScopedRepository {
           durationMinutes: current.durationMinutes,
           channel: current.channel,
           ...seat,
+          // DR-191 (A): the service's zones judge a seat or zone named now, never the booking's own place.
+          serviceZones: choice.seatId !== undefined || choice.zoneId !== undefined,
         },
         { reservationId: id, overrides: choice.override?.codes },
       );
@@ -2481,6 +2545,8 @@ function snapshot(reservation: Reservation): Record<string, unknown> {
     channel: reservation.channel,
     source: reservation.source,
     sourceDetail: reservation.sourceDetail,
+    // DR-191 (NM): `true` in reservation.create = no confirmation sent at creation.
+    transferred: reservation.transferred,
     guestId: reservation.guestId,
     hasContact: reservation.guest !== null,
     language: reservation.language,

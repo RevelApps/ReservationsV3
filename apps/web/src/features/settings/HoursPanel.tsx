@@ -521,6 +521,7 @@ function ServiceEditor({ service, readOnly, onClose }: { service: Service; readO
   const id = useId();
   const auto = useAutosave(service);
   const capacity = useQuery({ queryKey: useSettingsKey('capacity'), queryFn: () => api.capacitySettings(scope) });
+  const zones = useQuery({ queryKey: useSettingsKey('zones'), queryFn: () => api.zones(scope) });
   const [name, setName] = useState(service.name);
   // ZC item 14 (Codex): a cancelled copy says so until the next copy, even when a later save clears the refusal.
   const [copyRefused, setCopyRefused] = useState(false);
@@ -549,6 +550,7 @@ function ServiceEditor({ service, readOnly, onClose }: { service: Service; readO
         endTime: from.endTime,
         channels: from.channels,
         capacity: from.capacity,
+        zoneIds: from.zoneIds,
         ...(from.onlineClosedTimes?.length ? { onlineClosedTimes: from.onlineClosedTimes } : {}),
       });
     },
@@ -777,6 +779,39 @@ function ServiceEditor({ service, readOnly, onClose }: { service: Service; readO
               />
             ) : null}
           </div>
+        </div>
+        {/* DR-191 (A): the zones this service seats guests in; none ticked = every zone. */}
+        <div className="edsec" data-testid="service-zones">
+          <h3>{t('settings.hours2.zones')}</h3>
+          <p className="sub">{t('settings.hours2.zonesSub')}</p>
+          {(zones.data?.items ?? [])
+            .filter((zone) => !zone.archived || s.zoneIds.includes(zone.id))
+            .map((zone) => {
+              const linked = s.zoneIds.includes(zone.id);
+              return (
+                <label key={zone.id} className="linkrow" style={{ cursor: readOnly ? undefined : 'pointer' }}>
+                  <input
+                    type="checkbox"
+                    checked={linked}
+                    disabled={readOnly}
+                    onChange={() =>
+                      send({
+                        zoneIds: linked ? s.zoneIds.filter((other) => other !== zone.id) : [...s.zoneIds, zone.id],
+                      })
+                    }
+                  />
+                  <span className="tx">
+                    <b>{zone.name}</b>
+                    {zone.archived ? <span>{t('settings.hours2.zoneArchived')}</span> : null}
+                  </span>
+                </label>
+              );
+            })}
+          <p className="hint">
+            {s.zoneIds.length === 0
+              ? t('settings.hours2.zonesAll')
+              : t('settings.hours2.zonesSome', { count: s.zoneIds.length })}
+          </p>
         </div>
         {readOnly ? null : (
           <div className="edsec">
