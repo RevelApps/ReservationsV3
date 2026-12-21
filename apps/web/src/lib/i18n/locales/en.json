@@ -48,7 +48,8 @@
     "TRIAL_READ_ONLY": "Your trial has ended: you can view everything and download your data, but not make changes. Contact Guestit to become a customer.",
     "ROLE_NOT_GRANTABLE": "You can only give a role whose permissions you hold yourself.",
     "PERMISSION_NOT_GRANTABLE": "You can only give or take away a permission you hold yourself.",
-    "OWN_PERMISSIONS": "You cannot change your own role or permissions."
+    "OWN_PERMISSIONS": "You cannot change your own role or permissions.",
+    "MERGE_UNDO_LEGACY": "This merge dates from before the update and cannot be undone automatically."
   },
   "passwordPolicy": {
     "too_short": "At least 12 characters.",

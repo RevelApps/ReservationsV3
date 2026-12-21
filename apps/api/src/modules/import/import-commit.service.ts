@@ -822,7 +822,10 @@ export class ImportCommitService extends ScopedRepository {
     } catch (error) {
       if (
         error instanceof ApiError &&
-        (error.code === 'MERGE_CHANGED_SINCE' || error.code === 'MERGE_ALREADY_UNDONE')
+        (error.code === 'MERGE_CHANGED_SINCE' ||
+          error.code === 'MERGE_ALREADY_UNDONE' ||
+          // ZC item 1: a merge audited before the late-cancellation counter is skipped and reported.
+          error.code === 'MERGE_UNDO_LEGACY')
       ) {
         return { result: 'skipped', code: 'merge_changed' };
       }

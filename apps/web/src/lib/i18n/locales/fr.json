@@ -48,7 +48,8 @@
     "TRIAL_READ_ONLY": "Votre période d'essai est terminée : vous pouvez tout consulter et télécharger vos données, mais pas effectuer de modifications. Contactez Guestit pour devenir client.",
     "ROLE_NOT_GRANTABLE": "Vous ne pouvez donner qu’une fonction dont vous avez vous-même les droits.",
     "PERMISSION_NOT_GRANTABLE": "Vous ne pouvez donner ou retirer qu’un droit que vous avez vous-même.",
-    "OWN_PERMISSIONS": "Vous ne pouvez pas modifier votre propre fonction ni vos droits."
+    "OWN_PERMISSIONS": "Vous ne pouvez pas modifier votre propre fonction ni vos droits.",
+    "MERGE_UNDO_LEGACY": "Cette fusion date d’avant la mise à jour et ne peut pas être annulée automatiquement."
   },
   "passwordPolicy": {
     "too_short": "Au moins 12 caractères.",

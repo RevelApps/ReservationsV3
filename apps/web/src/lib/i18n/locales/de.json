@@ -48,7 +48,8 @@
     "TRIAL_READ_ONLY": "Ihr Testzeitraum ist abgelaufen: Sie können alles ansehen und Ihre Daten herunterladen, aber keine Änderungen vornehmen. Kontaktieren Sie Guestit, um Kunde zu werden.",
     "ROLE_NOT_GRANTABLE": "Sie können nur eine Rolle vergeben, deren Rechte Sie selbst haben.",
     "PERMISSION_NOT_GRANTABLE": "Sie können nur ein Recht vergeben oder entziehen, das Sie selbst haben.",
-    "OWN_PERMISSIONS": "Sie können Ihre eigene Rolle oder Ihre Rechte nicht ändern."
+    "OWN_PERMISSIONS": "Sie können Ihre eigene Rolle oder Ihre Rechte nicht ändern.",
+    "MERGE_UNDO_LEGACY": "Diese Zusammenführung stammt aus der Zeit vor dem Update und kann nicht automatisch rückgängig gemacht werden."
   },
   "passwordPolicy": {
     "too_short": "Mindestens 12 Zeichen.",

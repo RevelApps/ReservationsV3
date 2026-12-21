@@ -994,7 +994,7 @@ function registerGuests(registry: OpenAPIRegistry): void {
     responses: {
       200: withRequestId('Undone', 'UndoMergeResult'),
       ...write,
-      409: err('MERGE_ALREADY_UNDONE, MERGE_CHANGED_SINCE or GUEST_EMAIL_EXISTS'),
+      409: err('MERGE_ALREADY_UNDONE, MERGE_CHANGED_SINCE, MERGE_UNDO_LEGACY or GUEST_EMAIL_EXISTS'),
     },
   });
   registry.registerPath({
