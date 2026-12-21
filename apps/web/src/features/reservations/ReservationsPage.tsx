@@ -151,9 +151,11 @@ export function ReservationsPage() {
   const zoneNames = useMemo(() => new Map((floor.data?.zones ?? []).map((z) => [z.id, z.name])), [floor.data]);
   // Codex 740360c6: while another day's floor loads, the toolbar keeps the zones it knew, so the zone choice never
   // disappears and nothing beside it moves (OS-002 § 8.2, nothing jumps).
-  const [knownZones, setKnownZones] = useState(zones);
-  if (floor.data && knownZones !== zones) setKnownZones(zones);
-  const barZones = floor.data ? zones : knownZones;
+  // Codex a81ed4c7: the kept zones belong to one restaurant; another restaurant starts without them.
+  const zonesOf = `${scope.organisationId}/${scope.locationId}`;
+  const [known, setKnown] = useState({ of: zonesOf, zones });
+  if (floor.data && (known.zones !== zones || known.of !== zonesOf)) setKnown({ of: zonesOf, zones });
+  const barZones = floor.data ? zones : known.of === zonesOf ? known.zones : [];
   const rows = useMemo(() => reservations.data?.items ?? [], [reservations.data]);
   // Block B29: the location's reservation types (colours for the team; FEAT-003 C5, C10).
   const reservationTypes = useReservationTypes();

@@ -1,7 +1,7 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { addDays } from '../../lib/i18n';
-import { fakeApi, LOC_A, location, me, ok, ORG, renderApp } from '../../test/harness';
+import { fakeApi, LOC_A, LOC_B, location, me, ok, ORG, renderApp } from '../../test/harness';
 import { ALL_PERMISSIONS, DATE, floor, operationalDay } from '../../test/reservation-fixtures';
 
 // OS-002 § 8.2: the day view's one compact toolbar (the product owner's example 20-12-2026). It never jumps: every control
@@ -92,6 +92,33 @@ describe('the day toolbar (OS-002 § 8.2)', () => {
     fireEvent.click(screen.getByRole('button', { name: /^Meer opties/ }));
     const menu = screen.getByRole('group', { name: 'Meer opties' });
     expect(within(menu).getByRole('button', { name: 'Serre' })).toBeInTheDocument();
+  });
+
+  it('another restaurant never shows the zones of the one before while its floor loads (Codex a81ed4c7)', async () => {
+    fakeApi({
+      'GET /me': () => ok(me({ locationId: LOC_A, permissions: ALL_PERMISSIONS })),
+      [`GET /orgs/${ORG}/locations`]: () =>
+        ok({ items: [location(LOC_A, 'Noord Utrecht'), location(LOC_B, 'Zuid Utrecht')] }),
+      [`GET ${BASE}/reservations`]: () => ok({ items: [] }),
+      [`GET ${BASE}/operational-day`]: () => ok(operationalDay()),
+      [`GET ${BASE}/floor`]: () => ok(floor()),
+      [`GET ${BASE}/day-summary`]: () => ok({ items: [], today: DATE }),
+      [`GET /orgs/${ORG}/locations/${LOC_B}/reservations`]: () => ok({ items: [] }),
+      [`GET /orgs/${ORG}/locations/${LOC_B}/operational-day`]: () => ok(operationalDay()),
+      // B's floor never answers, so B stays loading
+      [`GET /orgs/${ORG}/locations/${LOC_B}/floor`]: () => new Promise(() => undefined),
+      [`GET /orgs/${ORG}/locations/${LOC_B}/day-summary`]: () => ok({ items: [], today: DATE }),
+    });
+    const { router } = renderApp(`/l/${LOC_A}/reservations?date=${DATE}&view=list`);
+    await waitFor(() => expect(screen.getAllByRole('combobox')).toHaveLength(2));
+    expect(screen.getAllByRole('option', { name: 'Serre' }).length).toBeGreaterThan(0);
+    await router.navigate(`/l/${LOC_B}/reservations?date=${DATE}&view=list`);
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/l/${LOC_B}/reservations`));
+    await new Promise((done) => setTimeout(done, 50));
+    expect(screen.queryByRole('option', { name: 'Serre' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /^Meer opties/ }));
+    const menu = screen.getByRole('group', { name: 'Meer opties' });
+    expect(within(menu).queryByRole('button', { name: 'Serre' })).not.toBeInTheDocument();
   });
 
   it('a new render does not format the date samples again (Codex 740360c6)', async () => {
