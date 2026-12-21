@@ -9,6 +9,7 @@ import { BOOKING_PILL, bookingLabel, guestLabel, originLabel } from './labels';
 import { OptionPill } from './OptionPill';
 import { isLive, isNextDay, nextVisit, type SeatInfo } from './model';
 import { topTag } from './block-colour';
+import { openProposal, ProposalBadge } from './ProposeTime';
 import { stackTable } from '../../ui/stackTable';
 
 /** A reservation type as the team sees it (block B29): the name and the colour. */
@@ -212,6 +213,12 @@ const Row = memo(function Row({ r, selected, seat, zone, type, showEnd, can, act
       <td className="c-status">
         <span className={`pill ${BOOKING_PILL[r.bookingStatus]}`}>{bookingLabel(t, r)}</span>
         <OptionPill r={r} />
+        {openProposal(r) ? (
+          <>
+            {' '}
+            <ProposalBadge reservation={r} />
+          </>
+        ) : null}
         {live && r.visitStatus !== 'expected' ? (
           <>
             {' '}

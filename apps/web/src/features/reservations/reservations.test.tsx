@@ -637,6 +637,82 @@ describe('the time matrix', () => {
   });
 });
 
+// ZC item 6: a request with an open time proposal says so in the list and in the matrix.
+describe('a request with a proposed time', () => {
+  const rows = [
+    reservation(1, {
+      time: '19:00',
+      bookingStatus: 'request',
+      proposal: { date: DATE, time: '20:30', startAt: `${DATE}T18:30:00.000Z` },
+    }),
+    reservation(2, { time: '21:00', bookingStatus: 'request' }),
+  ];
+
+  it('the list marks it "Voorgesteld", with the proposed time; a request without one has no mark', async () => {
+    setup({ rows });
+    renderApp(page());
+    const table = await screen.findByRole('table', { name: 'Reserveringen' });
+    const [withProposal, without] = within(table).getAllByRole('row').slice(1);
+    const badge = within(withProposal!).getByText('Voorgesteld');
+    expect(badge).toHaveAttribute('title', `Voorgesteld: ${DATE} 20:30`);
+    expect(within(without!).queryByText('Voorgesteld')).toBeNull();
+  });
+
+  it('the matrix marks its block "Voorgesteld", with the proposed time; a request without one has no mark', async () => {
+    setup({ rows });
+    renderApp(page('&view=matrix'));
+    const block = await screen.findByRole('button', { name: /^Gast 1, 19:00/ });
+    const badge = within(block).getByText('Voorgesteld');
+    expect(badge).toHaveAttribute('title', `Voorgesteld: ${DATE} 20:30`);
+    expect(block).toHaveAccessibleName(expect.stringContaining(`Voorgesteld: ${DATE} 20:30`));
+    const other = screen.getByRole('button', { name: /^Gast 2, 21:00/ });
+    expect(within(other).queryByText('Voorgesteld')).toBeNull();
+    expect(other.getAttribute('aria-label')).not.toContain('Voorgesteld');
+  });
+});
+
+// ZC item 6: the mark stands only while the reservation is an open request (as the guest's manage page decides);
+// a proposal whose time has passed keeps it, so staff follow up; once confirmed or cancelled it goes.
+describe('the proposed-time mark follows the open request', () => {
+  const proposal = { date: DATE, time: '20:30', startAt: `${DATE}T18:30:00.000Z` };
+  const rows = [
+    reservation(1, { time: '18:00', bookingStatus: 'confirmed', proposal }),
+    reservation(2, { time: '19:00', bookingStatus: 'cancelled', proposal }),
+    reservation(3, {
+      time: '21:00',
+      bookingStatus: 'request',
+      proposal: { date: '2026-09-21', time: '12:00', startAt: '2026-09-21T10:00:00.000Z' },
+    }),
+  ];
+
+  it('the list marks only the open request, also when its proposal lies in the past', async () => {
+    setup({ rows });
+    renderApp(page());
+    const table = await screen.findByRole('table', { name: 'Reserveringen' });
+    const lines = within(table).getAllByRole('row').slice(1);
+    const line = (name: string) => lines.find((l) => within(l).queryByRole('button', { name }))!;
+    expect(lines).toHaveLength(3);
+    expect(within(line('Gast 1')).queryByText('Voorgesteld')).toBeNull();
+    expect(within(line('Gast 2')).queryByText('Voorgesteld')).toBeNull();
+    expect(within(line('Gast 3')).getByText('Voorgesteld')).toHaveAttribute('title', 'Voorgesteld: 2026-09-21 12:00');
+  });
+
+  it('the matrix marks only the open request, in the pill and in the name', async () => {
+    setup({ rows });
+    renderApp(page('&view=matrix'));
+    const open = await screen.findByRole('button', { name: /^Gast 3, 21:00/ });
+    expect(within(open).getByText('Voorgesteld')).toBeInTheDocument();
+    const confirmed = screen.getByRole('button', { name: /^Gast 1, 18:00/ });
+    expect(within(confirmed).queryByText('Voorgesteld')).toBeNull();
+    expect(confirmed.getAttribute('aria-label')).not.toContain('Voorgesteld');
+    expect(confirmed.getAttribute('title')).not.toContain('Voorgesteld');
+    for (const block of screen.queryAllByRole('button', { name: /^Gast 2,/ })) {
+      expect(within(block).queryByText('Voorgesteld')).toBeNull();
+      expect(block.getAttribute('aria-label')).not.toContain('Voorgesteld');
+    }
+  });
+});
+
 describe('English (acceptance 9)', () => {
   it('the whole screen follows the user language', async () => {
     setup({ rows: [reservation(1, { occasion: 'Birthday' })], locale: 'en' });

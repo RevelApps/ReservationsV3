@@ -14,6 +14,7 @@ import {
   GOOGLE_SOURCE_DETAILS,
   POS_SOURCE_DETAIL,
   ConfirmRequestRequest,
+  ProposeTimeRequest,
   CreateRedemptionRequest,
   ReverseRedemptionRequest,
   CreateReservationRequest,
@@ -262,6 +263,25 @@ export class ReservationsController {
     return toResult(await this.reservations.restore(ctx.scope, idOf(id), staff(ctx), { version: body.version }));
   }
 
+  /** ZC item 6: propose another time for a request; the guest accepts it from the manage link. */
+  @Post(':reservationId/proposal')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission('reservation.modify')
+  async propose(
+    @Ctx() ctx: RequestContext,
+    @Param('reservationId') id: string,
+    @Body(new ZodBody(ProposeTimeRequest)) body: ProposeTimeRequest,
+  ): Promise<ReservationDto> {
+    return toDto(
+      await this.reservations.proposeTime(ctx.scope, idOf(id), staff(ctx), {
+        date: body.date,
+        time: body.time,
+        ...(body.occurrence ? { occurrence: body.occurrence } : {}),
+        version: body.version,
+      }),
+    );
+  }
+
   @Post(':reservationId/confirm')
   @HttpCode(HttpStatus.OK)
   @RequirePermission('reservation.modify')
@@ -453,5 +473,6 @@ export function toDto(r: Reservation): ReservationDto {
     cancelledAt: r.cancelledAt,
     optionUntil: r.optionUntil,
     cancelledLate: r.cancelledLate,
+    proposal: r.proposal,
   };
 }

@@ -14,6 +14,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import {
+  AcceptProposalRequest,
   type DayAvailability,
   ExperienceEventRequest,
   ExperienceOfferQuery,
@@ -312,6 +313,17 @@ export class ManageController {
     @Query(new ZodBody(ManageAvailabilityMonthQuery)) query: ManageAvailabilityMonthQuery,
   ): Promise<MonthAvailability> {
     return this.booking.manageMonth(scope, query);
+  }
+
+  // ZC item 6: the guest accepts the time the restaurant proposed for their request.
+  @Post('proposal/accept')
+  @HttpCode(HttpStatus.OK)
+  @PublicKindOf('manage_cancel')
+  acceptProposal(
+    @PublicScoped() scope: ManageScope,
+    @Body(new ZodBody(AcceptProposalRequest)) body: AcceptProposalRequest,
+  ): Promise<ManageView> {
+    return this.booking.manageAcceptProposal(scope, { date: body.date, time: body.time });
   }
 
   @Post('change')

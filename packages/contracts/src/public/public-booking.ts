@@ -385,8 +385,22 @@ export const ManageView = z.object({
   /** ZC item 3: the last instant a change is possible online (inclusive); optional for older clients. */
   changeUntil: Instant.optional(),
   maxPartySize: z.int().min(1),
+  /**
+   * ZC item 6: the time the restaurant proposed for this request, which the
+   * guest may accept (POST /manage/{token}/proposal/accept); null without one.
+   * Only the date and time, nothing of the staff side.
+   */
+  proposal: z.object({ date: LocalDateString, time: LocalTimeOfDay }).nullable().optional(),
 });
 export type ManageView = z.infer<typeof ManageView>;
+
+/**
+ * ZC item 6: the proposal the guest accepts, exactly as the manage page showed
+ * it (`ManageView.proposal`). A proposal replaced in the meantime is not
+ * accepted (409 NO_PROPOSAL), so a stale page never confirms another time.
+ */
+export const AcceptProposalRequest = z.strictObject({ date: LocalDateString, time: LocalTimeOfDay });
+export type AcceptProposalRequest = z.infer<typeof AcceptProposalRequest>;
 
 export const ManageCancelRequest = z.strictObject({
   /**

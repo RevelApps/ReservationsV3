@@ -20,6 +20,8 @@ export const NotificationTemplateKey = z.enum([
   'change',
   /** FEAT-019 item 7: three hours after the visit, by e-mail, with the location's review link. */
   'review_request',
+  /** ZC item 6: staff propose another time for a request; {date} and {time} are the proposed ones. */
+  'time_proposal',
 ]);
 export type NotificationTemplateKey = z.infer<typeof NotificationTemplateKey>;
 
@@ -60,7 +62,23 @@ export const TEMPLATE_PLACEHOLDERS: Record<NotificationTemplateKey, readonly Not
   waitlist_offer: ['name', 'party', 'time', 'restaurant', 'minutes'],
   change: [...BASE, 'link', 'type', 'experience'],
   review_request: ['name', 'restaurant', 'review'],
+  time_proposal: [...BASE, 'link', 'type'],
 };
+
+/**
+ * ZC item 6: the placeholders a message's body must keep. The time proposal is
+ * accepted only on the manage page and the e-mail has no button for it (decision
+ * of the product owner), so its text always carries `{link}`.
+ */
+export const REQUIRED_BODY_PLACEHOLDERS: Partial<Record<NotificationTemplateKey, readonly NotificationPlaceholder[]>> =
+  {
+    time_proposal: ['link'],
+  };
+
+/** The placeholders a body must keep and does not (empty = valid). */
+export function missingPlaceholders(key: NotificationTemplateKey, body: string): string[] {
+  return (REQUIRED_BODY_PLACEHOLDERS[key] ?? []).filter((name) => !body.includes(`{${name}}`));
+}
 
 /** The placeholders in a text that the message does not offer (empty = valid). */
 export function unknownPlaceholders(key: NotificationTemplateKey, text: string, part: 'subject' | 'body'): string[] {

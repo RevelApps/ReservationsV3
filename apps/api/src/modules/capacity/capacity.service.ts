@@ -23,6 +23,7 @@ import {
   typeReasons,
   validateSeat,
   validateZone,
+  type ZoneOptions,
   type World,
 } from '../constraints/constraint-engine';
 import { type LoadedWorld, loadEngineZones, loadWorld } from '../constraints/constraints.service';
@@ -96,6 +97,13 @@ export interface CheckExtras {
    * server may choose a table there.
    */
   notGuest?: boolean;
+  /**
+   * ZC item 6, with a named zone: the zone is kept only when the party fits
+   * there; otherwise the first zone with room is taken, by `chooseZone`'s rule,
+   * with the type's zone rule applied to it. No zone with room: `chooseZone`'s
+   * refusal (`422 zoneId no-zone`, or `409` when other bookings fill them).
+   */
+  otherZoneIfFull?: boolean;
 }
 
 /** The outcome of a successful check under the lock. */
@@ -244,7 +252,7 @@ export class CapacityService extends ScopedRepository {
     if (extra.autoSeat ? named !== 0 : named !== 1) {
       throw ApiError.validation([{ field: 'seatId', code: 'seat_or_zone' }]);
     }
-    const { world, candidate, base } = await this.evaluate(trx, scope, request, extra, true);
+    const { world, candidate, base, typeZoneIds } = await this.evaluate(trx, scope, request, extra, true);
     if (extra.autoSeat) {
       if (extra.groupRequest) {
         const zoneId = chooseZone(world, candidate);
@@ -275,7 +283,24 @@ export class CapacityService extends ScopedRepository {
       if (!verdict.ok) refuse(verdict.candidateReasons, verdict.reasons, 'seatId');
       return { ...base, seat, zoneId: seat!.zoneId, overridden: verdict.overridden };
     }
-    const verdict = validateZone(world, candidate, request.zoneId!);
+    // ZC item 6 (Codex): a time proposal and its acceptance judge the request's own zone by the stored table
+    // requirement too (block B19), as the zone picked instead; every other zone check is unchanged.
+    const verdict = validateZone(
+      world,
+      candidate,
+      request.zoneId!,
+      extra.otherZoneIfFull ? { requiredAttributes: true } : {},
+    );
+    if (!verdict.ok && extra.otherZoneIfFull && verdict.candidateReasons.length === 0) {
+      // ZC item 6: the party does not fit the named zone; another zone of this location's world takes it,
+      // under the same lock. A zone other than the named one meets the type's zone rule, and its table for
+      // the party meets the stored table requirement (block B19; Codex: never an inaccessible zone).
+      const moved: Candidate = candidate.typeRule
+        ? { ...candidate, typeRule: { ...candidate.typeRule, zoneIds: typeZoneIds } }
+        : candidate;
+      const zoneId = chooseZone(world, moved, { requiredAttributes: true });
+      return { ...base, candidate: moved, seat: null, zoneId, overridden: [] };
+    }
     if (!verdict.ok) refuse(verdict.candidateReasons, verdict.reasons, 'zoneId');
     return { ...base, seat: null, zoneId: request.zoneId!, overridden: verdict.overridden };
   }
@@ -306,7 +331,13 @@ export class CapacityService extends ScopedRepository {
     request: CapacityRequest,
     extra: CheckExtras,
     lock: boolean,
-  ): Promise<{ world: World; candidate: Candidate; base: Omit<Checked, 'seat' | 'zoneId' | 'overridden'> }> {
+  ): Promise<{
+    world: World;
+    candidate: Candidate;
+    base: Omit<Checked, 'seat' | 'zoneId' | 'overridden'>;
+    /** The type's zone rule, also when this check leaves it out (ZC item 6: a zone picked instead meets it). */
+    typeZoneIds: string[];
+  }> {
     const location = locationOf(scope);
     const loaded = await loadWorld(trx, scope, request.date, []);
     const { services, exceptions } = loaded.world;
@@ -391,7 +422,7 @@ export class CapacityService extends ScopedRepository {
       businessDate: arrival.businessDate,
       serviceId: classification?.day.service.id ?? null,
     };
-    return { world, candidate, base };
+    return { world, candidate, base, typeZoneIds: typeRule?.zoneIds ?? [] };
   }
 
   /** Locks the capacity domain one key at a time in the fixed order (ADR 0003), so two writers never deadlock. */
@@ -689,9 +720,9 @@ export function rankSeats(feasible: readonly FeasibleSeat[], partySize: number):
 }
 
 /** The zone of a large-party request without a table (RES-014): the first zone, in zone order, with room. */
-export function chooseZone(world: World, candidate: Candidate): string {
+export function chooseZone(world: World, candidate: Candidate, options: ZoneOptions = {}): string {
   const zones = [...world.zones].sort((a, b) => a.sortOrder - b.sortOrder || (a.id < b.id ? -1 : 1));
-  const verdicts = zones.map((zone) => ({ zone, verdict: validateZone(world, candidate, zone.id) }));
+  const verdicts = zones.map((zone) => ({ zone, verdict: validateZone(world, candidate, zone.id, options) }));
   const fit = verdicts.find((entry) => entry.verdict.ok);
   if (fit) return fit.zone.id;
   const first = verdicts[0]?.verdict;

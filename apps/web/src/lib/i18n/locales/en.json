@@ -407,6 +407,7 @@
       "noShow": "No-show",
       "restore": "Restore to confirmed",
       "confirm": "Confirm request",
+      "propose": "Propose another time",
       "resend": "Resend confirmation",
       "toWaitlist": "To waiting list",
       "delete": "Delete",
@@ -419,6 +420,7 @@
       "noShow": "Marked as no-show.",
       "restored": "Reservation restored.",
       "confirmed": "Request confirmed.",
+      "proposed": "Proposal sent to the guest.",
       "resent": "Confirmation queued to be sent again.",
       "deleted": "Reservation deleted (cancelled and hidden; it stays in the history).",
       "optionSet": "The reservation is under option.",
@@ -843,6 +845,15 @@
       "off": "No reminder: reminders are off for this location.",
       "none": "{count, plural, one {No reminder: booked # day ahead, the threshold is {min}.} other {No reminder: booked # days ahead, the threshold is {min}.}}",
       "noneNeutral": "No reminder planned for this reservation."
+    },
+    "proposal": {
+      "title": "Propose another time",
+      "sub": "The guest gets an e-mail with this time and can confirm it with one click. Nothing is held until the guest confirms.",
+      "date": "Date",
+      "time": "Time",
+      "send": "Send proposal",
+      "pill": "Proposed: {date} {time}",
+      "badge": "Proposed"
     },
     "print": {
       "button": "Print the service list",
@@ -1999,6 +2010,7 @@
         "confirmation": "Confirmation",
         "request_received": "Request received",
         "request_confirmed": "Request confirmed",
+        "time_proposal": "Another time proposed",
         "reminder": "Reminder",
         "cancellation": "Cancellation",
         "waitlist_offer": "Waitlist — table free",
@@ -2011,6 +2023,7 @@
         "confirmation": "Right after booking",
         "request_received": "Right after a request",
         "request_confirmed": "When you confirm a request",
+        "time_proposal": "When you propose another time for a request",
         "reminder": "{count, plural, one {# hour before} other {# hours before}}",
         "cancellation": "After a cancellation",
         "waitlist_offer": "When you offer a table",
@@ -2041,6 +2054,7 @@
         "minutes": "Answer time"
       },
       "unknown": "This field does not exist in this message: {fields}",
+      "missing": "The text must keep this field: {fields}",
       "preview": "Preview",
       "sample": {
         "name": "Jane Doe",
@@ -4763,6 +4777,12 @@
         "taken": "This time has just been taken. Please choose another time.",
         "failed": "The change did not go through. Please try again.",
         "rules": "You can change while free cancellation is possible. For anything else: {contact}"
+      },
+      "proposal": {
+        "title": "A proposal from the restaurant",
+        "body": "The restaurant can welcome you on {when}. Does that suit you?",
+        "accept": "Yes, confirm this time",
+        "failed": "This proposal can no longer be confirmed."
       }
     },
     "type": {

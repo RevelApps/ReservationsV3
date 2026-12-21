@@ -165,6 +165,7 @@ import {
   type CancelReservationRequest,
   type SetReservationOptionRequest,
   type ConfirmRequestRequest,
+  type ProposeTimeRequest,
   type CreateReservationRequest,
   type CreateWaitlistEntryRequest,
   DeviceStaffList,
@@ -585,6 +586,9 @@ export const api = {
       body,
       schema: ReservationResult,
     }),
+  /** ZC item 6: propose another time for a request; the guest accepts it from the manage link. */
+  proposeTime: (scope: Scope, id: string, body: ProposeTimeRequest) =>
+    apiRequest('POST', at(scope, `/reservations/${encodeURIComponent(id)}/proposal`), { body, schema: Reservation }),
   confirmRequest: (scope: Scope, id: string, body: ConfirmRequestRequest) =>
     apiRequest('POST', at(scope, `/reservations/${encodeURIComponent(id)}/confirm`), {
       body,

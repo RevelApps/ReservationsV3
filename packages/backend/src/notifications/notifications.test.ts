@@ -259,3 +259,50 @@ describe('send errors in the log', () => {
     expect(sendErrorCode(new EmailDeliveryOffError())).toBe('provider_not_configured');
   });
 });
+
+// Codex (ZC item 6): the time proposal is accepted only through its link, so no text may lose it.
+describe('the time proposal always carries its accept link (ZC item 6, Codex)', () => {
+  const values = {
+    name: 'Sanne',
+    party: '4',
+    date: 'vrijdag 2 oktober',
+    time: '20:00',
+    restaurant: 'Proef',
+    link: 'https://reserve.test/manage/abc_DEF-123',
+    type: '',
+  };
+  const anchor = `<a href="${values.link}"`;
+
+  it('a {type} line that also holds {link} loses the type without a type, never the link', () => {
+    const out = renderMessage(
+      'en',
+      { subject: 's', body: 'Hello {name}\nConfirm {type} here: {link}\nBye' },
+      values,
+      undefined,
+      'time_proposal',
+    );
+    expect(out.text).toContain(values.link);
+    expect(out.html).toContain(anchor);
+    expect(out.text).not.toContain('Confirm');
+  });
+
+  it('a stored text without {link} still gets the link, in the text and the HTML part', () => {
+    const out = renderMessage(
+      'nl',
+      { subject: 's', body: 'Beste {name},\n\nTot dan' },
+      values,
+      undefined,
+      'time_proposal',
+    );
+    expect(out.text).toContain(values.link);
+    expect(out.html).toContain(anchor);
+  });
+
+  it('the built-in proposal in every language keeps the link without a type', () => {
+    for (const locale of NotificationLocale.options) {
+      const out = renderMessage(locale, defaultTemplate(locale, 'time_proposal'), values, undefined, 'time_proposal');
+      expect(out.text.split(values.link).length - 1, locale).toBe(1);
+      expect(out.html, locale).toContain(anchor);
+    }
+  });
+});

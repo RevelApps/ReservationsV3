@@ -4,6 +4,7 @@ import {
   type NotificationTemplate,
   type NotificationTemplateKey,
   type NotificationTemplateList,
+  missingPlaceholders,
   unknownPlaceholders,
 } from '@guestit/contracts';
 import type { UseQueryResult } from '@tanstack/react-query';
@@ -24,6 +25,8 @@ const KEYS: NotificationTemplateKey[] = [
   // FEAT-024 P1: the change and review e-mails (FEAT-019 item 7) were missing here.
   'change',
   'review_request',
+  // ZC item 6: another time proposed for a request.
+  'time_proposal',
 ];
 const LOCALES: readonly NotificationLocale[] = SUPPORTED_LOCALES;
 
@@ -151,6 +154,8 @@ function TemplateEditor({
     subject: unknownPlaceholders(item.key, draft.subject, 'subject'),
     body: unknownPlaceholders(item.key, draft.body, 'body'),
   };
+  // ZC item 6: the time proposal keeps its {link}.
+  const missing = missingPlaceholders(item.key, draft.body);
   const bad = invalidFields(error);
   const insert = (name: string) => {
     const el = body.current;
@@ -174,7 +179,12 @@ function TemplateEditor({
     review: 'https://g.page/…',
   };
   const fill = (text: string) => text.replace(/\{([a-z]+)\}/g, (m, name: string) => sample[name] ?? m);
-  const invalid = unknown.subject.length > 0 || unknown.body.length > 0 || !draft.subject.trim() || !draft.body.trim();
+  const invalid =
+    unknown.subject.length > 0 ||
+    unknown.body.length > 0 ||
+    missing.length > 0 ||
+    !draft.subject.trim() ||
+    !draft.body.trim();
   return (
     <div className="tpledit">
       <div className="spread">
@@ -209,8 +219,8 @@ function TemplateEditor({
           maxLength={5000}
           value={draft.body}
           disabled={readOnly}
-          className={unknown.body.length || bad.has('body') ? 'bad' : undefined}
-          aria-invalid={unknown.body.length > 0 || undefined}
+          className={unknown.body.length || missing.length || bad.has('body') ? 'bad' : undefined}
+          aria-invalid={unknown.body.length > 0 || missing.length > 0 || undefined}
           onChange={(e) => setDraft((d) => ({ ...d, body: e.target.value }))}
         />
         <p className="hint">{t('settings.templates.bodyHint')}</p>
@@ -218,6 +228,11 @@ function TemplateEditor({
       {unknown.body.length ? (
         <p className="field-error" role="alert">
           {t('settings.templates.unknown', { fields: unknown.body.map((f) => `{${f}}`).join(', ') })}
+        </p>
+      ) : null}
+      {missing.length ? (
+        <p className="field-error" role="alert">
+          {t('settings.templates.missing', { fields: missing.map((f) => `{${f}}`).join(', ') })}
         </p>
       ) : null}
       {readOnly ? null : (

@@ -4,6 +4,7 @@ import {
   type NotificationTemplate,
   type NotificationTemplateKey,
   SUPPORTED_LOCALES,
+  missingPlaceholders,
   unknownPlaceholders,
 } from '@guestit/contracts';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -53,6 +54,7 @@ const MESSAGES: { key: NotificationTemplateKey; toggle: Toggle | null }[] = [
   { key: 'confirmation', toggle: null },
   { key: 'request_received', toggle: null },
   { key: 'request_confirmed', toggle: null },
+  { key: 'time_proposal', toggle: null },
   { key: 'reminder', toggle: 'reminderEnabled' },
   { key: 'review_request', toggle: 'reviewRequestEnabled' },
   { key: 'waitlist_offer', toggle: 'waitlistOfferEmailEnabled' },
@@ -402,12 +404,15 @@ function TextEditor({ item, readOnly }: { item: NotificationTemplate; readOnly: 
     subject: unknownPlaceholders(item.key, subject, 'subject'),
     body: unknownPlaceholders(item.key, body, 'body'),
   };
+  // ZC item 6: the time proposal keeps its {link}.
+  const missing = missingPlaceholders(item.key, body);
   const own = item.source === 'location';
   const commit = (next: { subject: string; body: string }) => {
     const s = next.subject.trim();
     const b = next.body.trim();
     if (!s || !b) return;
     if (unknownPlaceholders(item.key, s, 'subject').length || unknownPlaceholders(item.key, b, 'body').length) return;
+    if (missingPlaceholders(item.key, b).length) return;
     const stored = auto.latest.current ?? item;
     if (s === stored.subject && b === stored.body) return;
     void auto
@@ -493,8 +498,8 @@ function TextEditor({ item, readOnly }: { item: NotificationTemplate; readOnly: 
             maxLength={5000}
             value={body}
             disabled={readOnly}
-            className={unknown.body.length || !body.trim() ? 'bad' : undefined}
-            aria-invalid={unknown.body.length > 0 || undefined}
+            className={unknown.body.length || missing.length || !body.trim() ? 'bad' : undefined}
+            aria-invalid={unknown.body.length > 0 || missing.length > 0 || undefined}
             onChange={(e) => setBody(e.target.value)}
             onBlur={() => commit({ subject, body })}
           />
@@ -503,6 +508,11 @@ function TextEditor({ item, readOnly }: { item: NotificationTemplate; readOnly: 
         {unknown.body.length ? (
           <p className="field-error" role="alert">
             {t('settings.templates.unknown', { fields: unknown.body.map((f) => `{${f}}`).join(', ') })}
+          </p>
+        ) : null}
+        {missing.length ? (
+          <p className="field-error" role="alert">
+            {t('settings.templates.missing', { fields: missing.map((f) => `{${f}}`).join(', ') })}
           </p>
         ) : null}
         {readOnly ? null : (

@@ -115,6 +115,8 @@ export interface Reservation {
   optionUntil: string | null;
   /** ZC item 1: cancelled online after the free-cancellation deadline. */
   cancelledLate: boolean;
+  /** ZC item 6: the arrival staff proposed for this request, on the location's wall clock; null without one. */
+  proposal: { date: string; time: string; startAt: string } | null;
 }
 
 const iso = (value: Date | string | null) => (value === null ? null : new Date(value).toISOString());
@@ -277,7 +279,15 @@ function toReservation(row: ReservationRow, locationId: string, seat: Assignment
     cancelledAt: iso(row.cancelled_at),
     optionUntil: iso(row.option_until),
     cancelledLate: row.cancelled_late,
+    proposal: proposalOf(row.proposed_start_at, row.time_zone),
   };
+}
+
+function proposalOf(at: Date | string | null, zone: string): Reservation['proposal'] {
+  if (at === null) return null;
+  const start = new Date(at);
+  const local = toLocal(start, zone);
+  return { date: local.date, time: local.time, startAt: start.toISOString() };
 }
 
 /** The seat a cancelled or no-show reservation last had, to try again on restore. */

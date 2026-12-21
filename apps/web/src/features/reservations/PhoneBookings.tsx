@@ -13,6 +13,7 @@ import { SlideOver } from '../../ui/SlideOver';
 import { BOOKING_PILL, guestLabel } from './labels';
 import { isLive, seatIndex, totals } from './model';
 import { infoFacts, Paperclip } from './Paperclip';
+import { ProposalBadge } from './ProposeTime';
 import { type EditorDefaults, ReservationEditor } from './ReservationEditor';
 import { useFloor, useReservations, useScope } from './queries';
 
@@ -204,6 +205,7 @@ function Line({ r, table, onOpen }: { r: Reservation; table: string | null; onOp
         <span className={`pill ${BOOKING_PILL[r.bookingStatus]}`}>
           {live && r.visitStatus !== 'expected' ? t(`res.visit.${r.visitStatus}`) : t(`res.booking.${r.bookingStatus}`)}
         </span>
+        <ProposalBadge reservation={r} />
         <span>
           <Icon name="users" className="cardicon" />
           {r.partySize}

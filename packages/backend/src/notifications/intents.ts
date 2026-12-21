@@ -24,6 +24,8 @@ export type NotificationIntent =
   | { kind: 'created'; reservationId: string }
   /** Staff confirmed a request: "request confirmed" and the reminder. */
   | { kind: 'request_confirmed'; reservationId: string }
+  /** ZC item 6: staff proposed another time for a request; an unsent earlier proposal is replaced. */
+  | { kind: 'time_proposed'; reservationId: string }
   /** The arrival moved: the planned reminder is replaced. */
   | { kind: 'moved'; reservationId: string }
   /** FEAT-019 item 7: staff moved a confirmed reservation; as `moved`, plus the "change" message. */
@@ -295,6 +297,11 @@ export class NotificationPlanner {
         await this.message(trx, scope, subject, template, now, now, true, settings.sms);
         return;
       }
+      case 'time_proposed':
+        if (reservation.booking_status !== 'request' || reservation.visit_status !== 'expected') return;
+        await this.drop(trx, scope, intent.reservationId, 'replaced', ['time_proposal']);
+        await this.message(trx, scope, subject, 'time_proposal', now, now, true, settings.sms);
+        return;
       case 'request_confirmed':
         await this.message(trx, scope, subject, 'request_confirmed', now, now, true, settings.sms);
         await this.reminder(trx, scope, subject, startAt, now, settings);

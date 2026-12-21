@@ -407,6 +407,7 @@
       "noShow": "No-Show",
       "restore": "Wieder auf bestätigt setzen",
       "confirm": "Anfrage bestätigen",
+      "propose": "Andere Uhrzeit vorschlagen",
       "resend": "Bestätigung erneut senden",
       "toWaitlist": "Auf die Warteliste",
       "delete": "Löschen",
@@ -419,6 +420,7 @@
       "noShow": "Als No-Show markiert.",
       "restored": "Reservierung wiederhergestellt.",
       "confirmed": "Anfrage bestätigt.",
+      "proposed": "Vorschlag an den Gast gesendet.",
       "resent": "Bestätigung wird erneut gesendet.",
       "deleted": "Reservierung gelöscht (storniert und ausgeblendet; bleibt im Verlauf).",
       "optionSet": "Die Reservierung steht unter Option.",
@@ -843,6 +845,15 @@
       "off": "Keine Erinnerung: Erinnerungen sind für diesen Standort aus.",
       "none": "{count, plural, one {Keine Erinnerung: # Tag im Voraus gebucht, die Schwelle ist {min}.} other {Keine Erinnerung: # Tage im Voraus gebucht, die Schwelle ist {min}.}}",
       "noneNeutral": "Keine Erinnerung für diese Reservierung geplant."
+    },
+    "proposal": {
+      "title": "Andere Uhrzeit vorschlagen",
+      "sub": "Der Gast erhält eine E-Mail mit dieser Uhrzeit und kann sie mit einem Klick bestätigen. Bis dahin wird nichts reserviert.",
+      "date": "Datum",
+      "time": "Uhrzeit",
+      "send": "Vorschlag senden",
+      "pill": "Vorgeschlagen: {date} {time}",
+      "badge": "Vorgeschlagen"
     },
     "print": {
       "button": "Serviceliste drucken",
@@ -1999,6 +2010,7 @@
         "confirmation": "Bestätigung",
         "request_received": "Anfrage erhalten",
         "request_confirmed": "Anfrage bestätigt",
+        "time_proposal": "Andere Uhrzeit vorgeschlagen",
         "reminder": "Erinnerung",
         "cancellation": "Stornierung",
         "waitlist_offer": "Warteliste — Tisch frei",
@@ -2011,6 +2023,7 @@
         "confirmation": "Direkt nach der Buchung",
         "request_received": "Direkt nach einer Anfrage",
         "request_confirmed": "Wenn Sie eine Anfrage bestätigen",
+        "time_proposal": "Wenn Sie für eine Anfrage eine andere Uhrzeit vorschlagen",
         "reminder": "{count, plural, one {# Stunde vorher} other {# Stunden vorher}}",
         "cancellation": "Nach einer Stornierung",
         "waitlist_offer": "Wenn Sie einen Tisch anbieten",
@@ -2041,6 +2054,7 @@
         "minutes": "Reaktionszeit"
       },
       "unknown": "Dieses Feld gibt es in dieser Nachricht nicht: {fields}",
+      "missing": "Der Text muss dieses Feld behalten: {fields}",
       "preview": "Vorschau",
       "sample": {
         "name": "Max Mustermann",
@@ -4763,6 +4777,12 @@
         "taken": "Diese Uhrzeit ist gerade vergeben worden. Bitte wählen Sie eine andere.",
         "failed": "Die Änderung ist nicht gelungen. Bitte versuchen Sie es erneut.",
         "rules": "Ändern ist möglich, solange kostenloses Stornieren möglich ist. Für alles andere: {contact}"
+      },
+      "proposal": {
+        "title": "Ein Vorschlag des Restaurants",
+        "body": "Das Restaurant kann Sie am {when} empfangen. Passt Ihnen das?",
+        "accept": "Ja, diese Uhrzeit bestätigen",
+        "failed": "Dieser Vorschlag kann nicht mehr bestätigt werden."
       }
     },
     "type": {

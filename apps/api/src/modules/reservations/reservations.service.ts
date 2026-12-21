@@ -40,6 +40,7 @@ import {
   type NotificationIntent,
   NotificationPlanner,
   syncDecisionOutcome,
+  toLocal,
 } from '@guestit/backend';
 import { serviceAt } from '../services/service-rules';
 import { analyse } from '../optimizer/explanation';
@@ -1768,13 +1769,108 @@ export class ReservationsService extends ScopedRepository {
     return this.reactivate(scope, id, actor, 'confirm', input, input);
   }
 
+  /**
+   * ZC item 6 (Zenchef: propose a new time on a request): staff propose another
+   * arrival for a request. The time is checked like the request itself (the
+   * full check, no large-party exemption) but nothing is held. The request's
+   * zone is kept when the party fits there at the proposed time; otherwise the
+   * first zone with room takes it (the guest's acceptance checks again and
+   * moves the zone). The guest gets
+   * the `time_proposal` message and accepts from the manage link. A new
+   * proposal replaces the old; confirming, cancelling or moving the request
+   * clears it (database trigger).
+   */
+  async proposeTime(
+    scope: TenantContext,
+    id: string,
+    actor: AuditActor,
+    input: { date: string; time: string; occurrence?: 'first' | 'second'; version: number },
+  ): Promise<Reservation> {
+    await this.authorise(scope, actor, 'reservation.modify');
+    const location = locationOf(scope);
+    return this.inScope(scope, async (trx) => {
+      const current = await loadReservation(trx, location, id);
+      if (!current) throw ApiError.notFound();
+      if (current.bookingStatus !== 'request' || current.visitStatus !== 'expected') {
+        throw ApiError.invalidTransition('bookingStatus', `${current.bookingStatus}->proposal`);
+      }
+      // A locked table fixes the stay: unlock before proposing another time (block B18; DR-71 b).
+      if (current.assignment?.locked) throw assignmentLocked();
+      const checked = await this.capacity.lockAndCheck(
+        trx,
+        scope,
+        {
+          date: input.date,
+          time: input.time,
+          ...(input.occurrence ? { occurrence: input.occurrence } : {}),
+          partySize: current.partySize,
+          durationMinutes: current.durationMinutes,
+          channel: current.channel,
+          zoneId: current.zoneId,
+          // A move keeps the stored table requirement (block B19) and meets the type's day and time rules
+          // (FEAT-020); a zone that stays is not judged by its zone rule again (as requestFor).
+          requiredAttributes: current.requiredAttributes,
+          reservationTypeId: current.reservationTypeId,
+          typeRules: { days: true, zones: false },
+        },
+        // The party may not fit the request's zone (an online large-party request lands in the first open
+        // zone without a table): then a zone where it fits, as the free-zone search picks one.
+        { reservationId: id, otherZoneIfFull: true },
+      );
+      const startAt = checked.candidate.startsAt;
+      if (startAt.getTime() <= this.clock.now().getTime()) {
+        throw ApiError.validation([{ field: 'time', code: 'proposal_in_past' }]);
+      }
+      const before = await this.locked(trx, scope, id, input.version);
+      if (before.bookingStatus !== 'request') {
+        throw ApiError.invalidTransition('bookingStatus', `${before.bookingStatus}->proposal`);
+      }
+      if (before.assignment?.locked) throw assignmentLocked();
+      await trx
+        .updateTable('reservation')
+        .set((eb) => ({ proposed_start_at: startAt, version: eb('version', '+', 1) }))
+        .where('location_id', '=', location)
+        .where('id', '=', id)
+        .execute();
+      await this.record(
+        trx,
+        scope,
+        actor,
+        'reservation.time_proposed',
+        id,
+        { proposedStartAt: before.proposal?.startAt ?? null },
+        { proposedStartAt: startAt.toISOString() },
+      );
+      await this.notify(trx, scope, { kind: 'time_proposed', reservationId: id });
+      return (await loadReservation(trx, location, id))!;
+    });
+  }
+
+  /**
+   * ZC item 6: the guest accepts the proposed time from the manage link: the
+   * request moves there and is confirmed in one transaction, with the full
+   * check run again (nothing was held). Accepting twice answers the confirmed
+   * reservation; without a standing proposal 409 NO_PROPOSAL. `seen` is the
+   * proposal the guest's page showed: when staff replaced it meanwhile, the
+   * guest is not confirmed at a time they never saw (409 NO_PROPOSAL).
+   */
+  acceptProposal(scope: TenantContext, id: string, seen: { date: string; time: string }): Promise<CreatedReservation> {
+    return this.reactivate(scope, id, GUEST_ACTOR, 'confirm', {}, { acceptProposal: seen });
+  }
+
   private reactivate(
     scope: TenantContext,
     id: string,
     actor: AuditActor,
     command: Extract<BookingCommand, 'restore' | 'confirm'>,
     options: StatusOptions,
-    choice: { seatId?: string; zoneId?: string; override?: Override },
+    choice: {
+      seatId?: string;
+      zoneId?: string;
+      override?: Override;
+      /** ZC item 6: the proposal the guest accepts, as their page showed it. */
+      acceptProposal?: { date: string; time: string };
+    },
   ): Promise<CreatedReservation> {
     const location = locationOf(scope);
     return this.inScope(scope, async (trx) => {
@@ -1783,6 +1879,20 @@ export class ReservationsService extends ScopedRepository {
       const first = bookingTransition(current.bookingStatus, current.visitStatus, command);
       if (first.kind === 'noop') return { ...current, overridden: [] };
       if (first.kind === 'invalid') throw ApiError.invalidTransition('bookingStatus', first.code);
+      // ZC item 6: accepting a proposal confirms at the proposed arrival, in the request's zone when the party
+      // fits there, otherwise in a zone where it fits (as the proposal was checked).
+      const seen = choice.acceptProposal;
+      const moveTo = seen && current.proposal ? new Date(current.proposal.startAt) : null;
+      if (seen && (!moveTo || moveTo.getTime() <= this.clock.now().getTime())) {
+        throw ApiError.conflict('NO_PROPOSAL', 'There is no proposed time to accept; please contact the restaurant.');
+      }
+      // The guest accepts the proposal their page showed, never one staff put in its place meanwhile.
+      if (seen && (current.proposal!.date !== seen.date || current.proposal!.time !== seen.time)) {
+        throw ApiError.conflict('NO_PROPOSAL', 'The proposed time changed; please look at the reservation again.');
+      }
+      const at = moveTo ? toLocal(moveTo, current.timeZone) : null;
+      // ZC item 6: accepting moves the stay, and a locked table fixes it (block B18): staff unlock it first.
+      if (moveTo && current.assignment?.locked) throw assignmentLocked();
       // A locked table stays (block B18): confirming keeps it, naming another seat is refused.
       if (
         current.assignment?.locked &&
@@ -1794,8 +1904,8 @@ export class ReservationsService extends ScopedRepository {
       const seat =
         choice.seatId !== undefined
           ? { seatId: choice.seatId }
-          : choice.zoneId !== undefined
-            ? { zoneId: choice.zoneId }
+          : choice.zoneId !== undefined || moveTo
+            ? { zoneId: choice.zoneId ?? current.zoneId }
             : previousSeat
               ? { seatId: previousSeat }
               : { zoneId: current.zoneId };
@@ -1803,26 +1913,51 @@ export class ReservationsService extends ScopedRepository {
         trx,
         scope,
         {
-          date: current.date,
-          time: current.time,
-          occurrence: occurrenceOf(new Date(current.startAt), current.timeZone),
+          date: at?.date ?? current.date,
+          time: at?.time ?? current.time,
+          occurrence: occurrenceOf(moveTo ?? new Date(current.startAt), current.timeZone),
           partySize: current.partySize,
           durationMinutes: current.durationMinutes,
           channel: current.channel,
           ...seat,
           // DR-191 (A): the service's zones judge a seat or zone named now, never the booking's own place.
           serviceZones: choice.seatId !== undefined || choice.zoneId !== undefined,
+          // ZC item 6: accepting moves the arrival, so the stored table requirement (block B19) and the
+          // type's day and time rules (FEAT-020) apply as for any move; a zone that stays is not judged by its
+          // zone rule again.
+          ...(moveTo
+            ? {
+                requiredAttributes: current.requiredAttributes,
+                reservationTypeId: current.reservationTypeId,
+                typeRules: { days: true, zones: false },
+              }
+            : {}),
         },
-        { reservationId: id, overrides: choice.override?.codes },
+        {
+          reservationId: id,
+          overrides: choice.override?.codes,
+          ...(moveTo && choice.zoneId === undefined ? { otherZoneIfFull: true } : {}),
+        },
       );
       const before = await this.locked(trx, scope, id, options.version, true);
       // Block B32 (ADR 0008): a restored agreement takes a cap place again — after the capacity lock.
       if (command === 'restore' && before.experience) {
         await recheckRestoredAgreement(trx, location, id, before.experience);
       }
+      // ZC item 6: the proposal checked above must still be the one that stands, under the row lock.
+      if (moveTo && before.proposal?.startAt !== current.proposal?.startAt) {
+        throw ApiError.conflict('NO_PROPOSAL', 'The proposed time changed; please look at the reservation again.');
+      }
+      // The table may have been locked while this acceptance waited for the row (locking takes the row first).
+      if (moveTo && before.assignment?.locked) throw assignmentLocked();
       const verdict = bookingTransition(before.bookingStatus, before.visitStatus, command);
       if (verdict.kind === 'noop') return { ...before, overridden: [] };
       if (verdict.kind === 'invalid') throw ApiError.invalidTransition('bookingStatus', verdict.code);
+      // ZC item 6: the capacity was checked with the request as read before the locks (party, length);
+      // an edit that landed meanwhile is never overwritten by the move below.
+      if (moveTo && before.version !== current.version) {
+        throw ApiError.conflict('STALE_VERSION', 'The reservation was changed meanwhile; please look at it again.');
+      }
       const now = this.clock.now();
       await trx
         .updateTable('reservation')
@@ -1841,6 +1976,8 @@ export class ReservationsService extends ScopedRepository {
         .where('location_id', '=', location)
         .where('id', '=', id)
         .execute();
+      // ZC item 6: the accepted proposal's arrival (the trigger clears the proposal).
+      if (moveTo) await this.writeStay(trx, location, id, checked);
       if (!before.assignment?.locked) {
         await this.assignments.release(trx, withLocation(scope), id, now);
         if (checked.seat) {
@@ -1863,8 +2000,13 @@ export class ReservationsService extends ScopedRepository {
         actor,
         command === 'restore' ? 'reservation.restore' : 'reservation.confirm',
         id,
-        { bookingStatus: before.bookingStatus, seatId: before.seatId },
-        { bookingStatus: after.bookingStatus, seatId: after.seatId, zoneId: after.zoneId },
+        { bookingStatus: before.bookingStatus, seatId: before.seatId, ...(moveTo ? { startAt: before.startAt } : {}) },
+        {
+          bookingStatus: after.bookingStatus,
+          seatId: after.seatId,
+          zoneId: after.zoneId,
+          ...(moveTo ? { startAt: after.startAt, proposalAccepted: true } : {}),
+        },
       );
       await this.recordOverride(trx, scope, actor, id, checked, choice.override);
       // A confirmed request is told so; a restored reservation gets its reminder planned again.

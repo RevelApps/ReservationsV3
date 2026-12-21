@@ -407,6 +407,7 @@
       "noShow": "No-show",
       "restore": "Rétablir comme confirmée",
       "confirm": "Confirmer la demande",
+      "propose": "Proposer un autre horaire",
       "resend": "Renvoyer la confirmation",
       "toWaitlist": "Vers la liste d’attente",
       "delete": "Supprimer",
@@ -419,6 +420,7 @@
       "noShow": "Marquée comme no-show.",
       "restored": "Réservation rétablie.",
       "confirmed": "Demande confirmée.",
+      "proposed": "Proposition envoyée au client.",
       "resent": "La confirmation sera renvoyée.",
       "deleted": "Réservation supprimée (annulée et masquée ; elle reste dans l’historique).",
       "optionSet": "La réservation est sous option.",
@@ -843,6 +845,15 @@
       "off": "Pas de rappel : les rappels sont désactivés pour ce site.",
       "none": "{count, plural, one {Pas de rappel : réservé # jour à l’avance, le seuil est {min}.} other {Pas de rappel : réservé # jours à l’avance, le seuil est {min}.}}",
       "noneNeutral": "Aucun rappel prévu pour cette réservation."
+    },
+    "proposal": {
+      "title": "Proposer un autre horaire",
+      "sub": "Le client reçoit un e-mail avec cet horaire et peut le confirmer en un clic. Rien n'est bloqué avant sa confirmation.",
+      "date": "Date",
+      "time": "Heure",
+      "send": "Envoyer la proposition",
+      "pill": "Proposé : {date} {time}",
+      "badge": "Proposé"
     },
     "print": {
       "button": "Imprimer la liste du service",
@@ -1999,6 +2010,7 @@
         "confirmation": "Confirmation",
         "request_received": "Demande reçue",
         "request_confirmed": "Demande confirmée",
+        "time_proposal": "Autre horaire proposé",
         "reminder": "Rappel",
         "cancellation": "Annulation",
         "waitlist_offer": "Liste d'attente — table libre",
@@ -2011,6 +2023,7 @@
         "confirmation": "Juste après la réservation",
         "request_received": "Juste après une demande",
         "request_confirmed": "Lorsque vous confirmez une demande",
+        "time_proposal": "Quand vous proposez un autre horaire pour une demande",
         "reminder": "{count, plural, one {# heure avant} other {# heures avant}}",
         "cancellation": "Après une annulation",
         "waitlist_offer": "Lorsque vous proposez une table",
@@ -2041,6 +2054,7 @@
         "minutes": "Délai de réponse"
       },
       "unknown": "Ce champ n'existe pas dans ce message : {fields}",
+      "missing": "Le texte doit garder ce champ : {fields}",
       "preview": "Aperçu",
       "sample": {
         "name": "Jean Dupont",
@@ -4763,6 +4777,12 @@
         "taken": "Cette heure vient d’être prise. Veuillez en choisir une autre.",
         "failed": "La modification n’a pas abouti. Veuillez réessayer.",
         "rules": "La modification est possible tant que l’annulation gratuite l’est. Pour toute autre demande : {contact}"
+      },
+      "proposal": {
+        "title": "Une proposition du restaurant",
+        "body": "Le restaurant peut vous accueillir le {when}. Cela vous convient ?",
+        "accept": "Oui, confirmer cet horaire",
+        "failed": "Cette proposition ne peut plus être confirmée."
       }
     },
     "type": {

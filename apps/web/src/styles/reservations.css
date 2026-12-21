@@ -3839,7 +3839,8 @@ select.selin {
   padding: 12px;
 }
 
-/* ============================================================
+/* =====================================================}
+
    OS-002 § 8.2 (the product owner's design 20-12-2026): one toolbar for the day view.
    Left the date, Vandaag and the period; in the middle zones, "zonder tafel", Filters and the view;
    right search, full screen, Walk-in and + Reservering in the guestit. one action blue.
@@ -3973,4 +3974,9 @@ select.selin {
 /* the text button Vandaag is a 44 px target like every control in the toolbar */
 .dayhead-bar .todaybtn {
   min-height: 44px;
+=======
+/* ZC item 6: the "Voorgesteld" mark on a request with an open time proposal, in a matrix block. */
+.mx-blk .propmark {
+  flex: none;
+  padding: 1px 7px;
 }

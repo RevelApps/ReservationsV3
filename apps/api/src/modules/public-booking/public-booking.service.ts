@@ -567,6 +567,33 @@ export class PublicBookingService extends ScopedRepository implements OnModuleIn
     return this.manageView(scope);
   }
 
+  /**
+   * ZC item 6: the guest accepts the time the restaurant proposed: moved and
+   * confirmed in one step (the engine checks it again). Twice is one acceptance.
+   * `seen` is the proposal the page showed; another one standing now is refused.
+   */
+  async manageAcceptProposal(scope: ManageScope, seen: { date: string; time: string }): Promise<ManageView> {
+    const closed = await this.inScope(scope, (trx) => bookingClosed(trx, scope.organisationId));
+    if (closed) throw publicBookingClosed();
+    try {
+      await this.reservations.acceptProposal(scope, scope.reservationId, seen);
+    } catch (error) {
+      // Codex (ZC item 6): why the proposal no longer stands (staff's table lock, the engine's zone and capacity
+      // reasons, a change meanwhile) is staff business; the guest gets the one generic conflict.
+      if (
+        error instanceof ApiError &&
+        (error.status === HttpStatus.CONFLICT || error.status === HttpStatus.UNPROCESSABLE_ENTITY)
+      ) {
+        throw ApiError.conflict(
+          'NO_PROPOSAL',
+          'This proposal can no longer be accepted; please contact the restaurant.',
+        );
+      }
+      throw error;
+    }
+    return this.manageView(scope);
+  }
+
   // ---- FEAT-022: the guest's own change (DR-147, DR-159) ----
 
   /** The times for a change: as the booking page, with the reservation's own type. */
@@ -676,6 +703,16 @@ export class PublicBookingService extends ScopedRepository implements OnModuleIn
       canChange: guestMayChange(reservation) && changeInWindow,
       changeUntil: changeUntil.toISOString(),
       maxPartySize: settings.onlineMaxParty,
+      // ZC item 6: only a standing proposal for an open request; the date and time, nothing else.
+      // A table staff locked fixes the stay, so the proposal cannot be accepted then (block B18).
+      proposal:
+        reservation.proposal &&
+        reservation.bookingStatus === 'request' &&
+        reservation.visitStatus === 'expected' &&
+        !reservation.assignment?.locked &&
+        new Date(reservation.proposal.startAt).getTime() > this.clock.now().getTime()
+          ? { date: reservation.proposal.date, time: reservation.proposal.time }
+          : null,
     };
   }
 

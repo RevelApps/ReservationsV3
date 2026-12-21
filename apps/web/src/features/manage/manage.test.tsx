@@ -1,5 +1,5 @@
 import { focusManager } from '@tanstack/react-query';
-import { act, fireEvent, screen } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { error, fakeApi, ok } from '../../test/harness';
 import { manageView, renderPublic } from '../../test/public-kit';
@@ -183,6 +183,71 @@ describe('the manage page', () => {
     renderPublic(`/manage/${TOKEN}`);
     expect(await screen.findByRole('heading', { name: 'Your reservation', level: 1 })).toBeVisible();
     expect(screen.getByRole('button', { name: 'Cancel reservation' })).toBeVisible();
+  });
+});
+
+describe('a time proposed by the restaurant on the manage page (ZC item 6)', () => {
+  const ACCEPT = `POST /manage/${TOKEN}/proposal/accept`;
+  const proposed = () => manageView({ proposal: { date: '2026-11-26', time: '20:00' } }, { bookingStatus: 'request' });
+
+  // The zone with room filled up before the guest accepted (409), or none has room (422): the request stays
+  // open and the page says so in the guest's language, with the restaurant's phone.
+  it.each([
+    ['409 CAPACITY_CHANGED', () => error(409, 'CAPACITY_CHANGED', [{ field: 'zoneId', code: 'zone-cap' }])],
+    ['422 no-zone', () => error(422, 'VALIDATION_FAILED', [{ field: 'zoneId', code: 'no-zone' }])],
+  ])('no zone has room any more (%s): a clear message, no confirmation', async (_name, answer) => {
+    const calls = fakeApi({ [VIEW]: () => ok(proposed()), [ACCEPT]: answer });
+    renderPublic(`/manage/${TOKEN}`);
+    fireEvent.click(await screen.findByRole('button', { name: 'Ja, dit tijdstip bevestigen' }));
+    expect(
+      await screen.findByText(
+        'Dit voorstel kan niet meer bevestigd worden. Neem contact op met het restaurant: 030 123 4567.',
+      ),
+    ).toBeVisible();
+    expect(calls.count(ACCEPT)).toBe(1);
+    expect(screen.queryByText('Bevestigd')).toBeNull();
+  });
+
+  // Codex (ZC item 6): staff locked the table meanwhile. The guest gets a generic 409 and the fresh state no
+  // longer shows the proposal; the page still says it cannot be confirmed, with the restaurant's phone.
+  it('the proposal is gone after a generic 409: the message stays, the request stays open', async () => {
+    let views = 0;
+    const calls = fakeApi({
+      [VIEW]: () => ok((views += 1) === 1 ? proposed() : manageView({ proposal: null }, { bookingStatus: 'request' })),
+      [ACCEPT]: () => error(409, 'NO_PROPOSAL'),
+    });
+    renderPublic(`/manage/${TOKEN}`);
+    fireEvent.click(await screen.findByRole('button', { name: 'Ja, dit tijdstip bevestigen' }));
+    // The fresh state, fetched after the 409, no longer holds the proposal.
+    await waitFor(() => expect(screen.queryByRole('group', { name: 'Voorstel van het restaurant' })).toBeNull());
+    expect(screen.queryByText('Ja, dit tijdstip bevestigen')).toBeNull();
+    expect(views).toBeGreaterThanOrEqual(2);
+    expect(
+      screen.getByText(
+        'Dit voorstel kan niet meer bevestigd worden. Neem contact op met het restaurant: 030 123 4567.',
+      ),
+    ).toBeVisible();
+    expect(calls.count(ACCEPT)).toBe(1);
+    expect(screen.queryByText(/lock|vergrendel/i)).toBeNull();
+  });
+
+  // Codex (ZC item 6): a failed acceptance's note does not outlive a cancellation.
+  it('a failed acceptance, then a cancellation: only the cancellation is shown', async () => {
+    fakeApi({
+      [VIEW]: () => ok(proposed()),
+      [ACCEPT]: () => error(409, 'NO_PROPOSAL'),
+      [CANCEL]: () => ok(manageView({ canCancel: false, proposal: null }, { bookingStatus: 'cancelled' })),
+    });
+    renderPublic(`/manage/${TOKEN}`);
+    fireEvent.click(await screen.findByRole('button', { name: 'Ja, dit tijdstip bevestigen' }));
+    const failed = 'Dit voorstel kan niet meer bevestigd worden. Neem contact op met het restaurant: 030 123 4567.';
+    expect(await screen.findByText(failed)).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Reservering annuleren' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Ja, annuleren' }));
+    expect(
+      await screen.findByText('Je reservering is geannuleerd. De tafel is weer vrij voor andere gasten.'),
+    ).toBeVisible();
+    expect(screen.queryByText(failed)).toBeNull();
   });
 });
 
