@@ -269,9 +269,12 @@ describe('a dated import yes against an opt-out on another profile', () => {
         `INSERT INTO guest (organisation_id, name, email, archived_at) VALUES ($1, 'Oud', $2, now()) RETURNING id`,
         [organisationId, email],
       );
+      // DR-194 (j) items 14 and 17: every writer records the contact it acted on; a no without a key binds only
+      // its own profile (here an archived one), never the address on another profile. So the opt-out of the
+      // address carries its key, as an unsubscribe or staff no records it (e2cd61a8 keyed the other fixtures).
       await owner.query(
-        `INSERT INTO consent_event (organisation_id, guest_id, kind, granted, source, occurred_at)
-         VALUES ($1, $2, $3, false, 'guest', $4)`,
+        `INSERT INTO consent_event (organisation_id, guest_id, kind, granted, source, occurred_at, email_key)
+         VALUES ($1, $2, $3, false, 'guest', $4, (SELECT consent_email_key(email_key) FROM guest WHERE id = $2))`,
         [organisationId, rows[0]!.id, kind, at],
       );
     };
