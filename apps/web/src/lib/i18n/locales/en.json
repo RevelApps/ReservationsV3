@@ -2529,6 +2529,7 @@
       "formats": "CSV, Excel (.xlsx, .xls), OpenDocument, JSON, XML, HTML, Word (.docx), SQL, PDF, photos or ZIP, up to {mb} MB. Several files at once form one upload.",
       "choose": "Choose export files or drop them here",
       "uploading": "Uploading and analysing…",
+      "noFolder": "Drop files, not a folder.",
       "history": "Earlier imports",
       "empty": "No imports yet.",
       "noName": "Unnamed file",

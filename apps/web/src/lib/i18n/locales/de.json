@@ -2529,6 +2529,7 @@
       "formats": "CSV, Excel (.xlsx, .xls), OpenDocument, JSON, XML, HTML, Word (.docx), SQL, PDF, Fotos oder ZIP, bis {mb} MB. Mehrere Dateien zugleich bilden einen Upload.",
       "choose": "Exportdateien auswählen oder hierher ziehen",
       "uploading": "Wird hochgeladen und analysiert…",
+      "noFolder": "Legen Sie Dateien ab, keinen Ordner.",
       "history": "Frühere Importe",
       "empty": "Noch keine Importe.",
       "noName": "Unbenannte Datei",

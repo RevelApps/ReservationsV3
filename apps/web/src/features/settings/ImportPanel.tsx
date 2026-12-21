@@ -139,9 +139,34 @@ export function ImportPanel() {
   );
 }
 
+/**
+ * The files of a drop, or null when the drop holds a folder: a folder arrives
+ * as a file without content, so it is refused instead of uploaded.
+ */
+function droppedFiles(data: DataTransfer): File[] | null {
+  const items = Array.from(data.items ?? []);
+  if (items.some((item) => item.webkitGetAsEntry?.()?.isDirectory)) return null;
+  return Array.from(data.files);
+}
+
 function UploadCard({ onAnalyzing }: { onAnalyzing: (id: string) => void }) {
   const { t } = useTranslation();
   const scope = useScope();
+  const toast = useToast();
+  // A file dropped beside the box must not open in the tab: the browser would
+  // show the whole export (every guest in it) and leave the import screen.
+  // Only file drags are stopped, and only while this screen is open.
+  useEffect(() => {
+    const keep = (event: DragEvent) => {
+      if (event.dataTransfer?.types.includes('Files')) event.preventDefault();
+    };
+    window.addEventListener('dragover', keep);
+    window.addEventListener('drop', keep);
+    return () => {
+      window.removeEventListener('dragover', keep);
+      window.removeEventListener('drop', keep);
+    };
+  }, []);
   const queryClient = useQueryClient();
   const listKey = useSettingsKey('imports');
   const inputId = useId();
@@ -195,14 +220,16 @@ function UploadCard({ onAnalyzing }: { onAnalyzing: (id: string) => void }) {
           data-testid="import-drop"
           onDragOver={(event) => {
             event.preventDefault();
-            setDragging(true);
+            if (!upload.isPending) setDragging(true);
           }}
           onDragLeave={() => setDragging(false)}
           onDrop={(event) => {
             event.preventDefault();
             setDragging(false);
-            const files = [...event.dataTransfer.files];
-            if (files.length > 0 && !upload.isPending) upload.mutate(files);
+            if (upload.isPending) return;
+            const files = droppedFiles(event.dataTransfer);
+            if (!files) toast.show(t('settings.import.noFolder'));
+            else if (files.length > 0) upload.mutate(files);
           }}
         >
           <Icon name="file" />

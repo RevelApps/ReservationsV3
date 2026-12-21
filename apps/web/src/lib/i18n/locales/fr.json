@@ -2529,6 +2529,7 @@
       "formats": "CSV, Excel (.xlsx, .xls), OpenDocument, JSON, XML, HTML, Word (.docx), SQL, PDF, photos ou ZIP, jusqu’à {mb} Mo. Plusieurs fichiers à la fois forment un seul import.",
       "choose": "Choisissez des fichiers d’export ou déposez-les ici",
       "uploading": "Téléversement et analyse en cours…",
+      "noFolder": "Déposez des fichiers, pas un dossier.",
       "history": "Imports précédents",
       "empty": "Aucun import pour l’instant.",
       "noName": "Fichier sans nom",
