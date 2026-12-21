@@ -711,6 +711,18 @@ export function BookingFlow({
                 : null
             }
             onExperienceGone={() => void experienceGone()}
+            // ZC item 11: the server required a field the page's settings did not; reload them. Fetched and set
+            // directly, so a failed reload leaves the page (and what the guest typed) as it is. Only a current
+            // reload writes: one a newer reload or a newer 422 outdated never overwrites newer settings.
+            onSettingsStale={
+              preview
+                ? undefined
+                : async (isCurrent) => {
+                    const fresh = await publicApi.location(slug);
+                    if (!isCurrent()) throw new Error('superseded');
+                    queryClient.setQueryData(['pub', 'location', slug], fresh);
+                  }
+            }
             onBack={() => {
               setHold(null);
               setExperience(null);

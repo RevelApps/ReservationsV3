@@ -309,6 +309,98 @@ describe('each setting changes behaviour (acceptance 3)', () => {
     expect(ok.status, JSON.stringify(ok.body)).toBe(201);
     await putSettings({ widgetAskPhone: true });
   });
+
+  it('ZC item 11: an asked occasion and note can be required online; every missing field is named in one 422', async () => {
+    expect(await settings()).toMatchObject({ widgetRequireOccasion: false, widgetRequireNote: false });
+    expect(await putSettings({ widgetRequireOccasion: true, widgetRequireNote: true })).toMatchObject({
+      widgetRequireOccasion: true,
+      widgetRequireNote: true,
+    });
+    const page = PublicLocation.parse((await publicClient().get('/public/book/pub-settings-a')).body);
+    expect(page.widget).toMatchObject({ askOccasion: true, requireOccasion: true, askNote: true, requireNote: true });
+    const path = '/public/book/pub-settings-a/reservations';
+    const body = {
+      date: '2026-10-02',
+      time: '19:30',
+      partySize: 2,
+      language: 'nl',
+      guest: { name: 'Verplicht', email: 'verplicht@example.nl' },
+    };
+    const refused = await publicClient().post(path, body);
+    expect(refused.status).toBe(422);
+    expect(errorOf(refused).details).toEqual([
+      { field: 'guest.phone', code: 'required' },
+      { field: 'occasion', code: 'required' },
+      { field: 'note', code: 'required' },
+    ]);
+    // A field that is not asked is never required: without the note question only the occasion is needed.
+    await putSettings({ widgetAskNote: false });
+    const complete = { ...body, guest: { ...body.guest, phone: '+31 6 1234 5678' }, occasion: 'Verjaardag' };
+    const ok = await publicClient().post(path, complete);
+    expect(ok.status, JSON.stringify(ok.body)).toBe(201);
+    // Left out of an update: unchanged.
+    const { widgetRequireOccasion: _o, widgetRequireNote: _n, ...rest } = bodyOf(await settings());
+    const kept = await send('put', r.path('/settings'), { ...rest, widgetAskNote: true });
+    expect(kept.status, JSON.stringify(kept.body)).toBe(200);
+    expect(LocationSettings.parse(kept.body)).toMatchObject({ widgetRequireOccasion: true, widgetRequireNote: true });
+    await putSettings({ widgetRequireOccasion: false, widgetRequireNote: false });
+  });
+
+  it('ZC item 11 (Codex): each restaurant enforces only its own required fields', async () => {
+    // A second restaurant with its own organisation and capacity (pub-settings-c), so both can really book.
+    const c = await restaurant(app, 'settings-c');
+    const sendC = (method: 'get' | 'put', suffix: string, payload?: object) =>
+      method === 'get'
+        ? c.admin.send('get', c.path(suffix))
+        : c.admin.send(method, c.path(suffix), payload ?? {}, { headers: idempotency() });
+    const putC = async (change: Record<string, unknown>) => {
+      const current = await sendC('get', '/settings');
+      expect(current.status, JSON.stringify(current.body)).toBe(200);
+      const res = await sendC('put', '/settings', { ...bodyOf(LocationSettings.parse(current.body)), ...change });
+      expect(res.status, JSON.stringify(res.body)).toBe(200);
+      return LocationSettings.parse(res.body);
+    };
+    const reserve = (slug: string, time: string, email: string, extra: Record<string, unknown> = {}) =>
+      publicClient().post(`/public/book/${slug}/reservations`, {
+        date: '2026-10-03',
+        time,
+        partySize: 2,
+        language: 'nl',
+        guest: { name: 'Gast', email, phone: '+31 6 1234 5678' },
+        ...extra,
+      });
+
+    // A requires the occasion and the note; C requires nothing.
+    await putSettings({ widgetRequireOccasion: true, widgetRequireNote: true });
+    expect(await putC({ widgetRequireOccasion: false, widgetRequireNote: false })).toMatchObject({
+      widgetRequireOccasion: false,
+      widgetRequireNote: false,
+    });
+    const pageA = PublicLocation.parse((await publicClient().get('/public/book/pub-settings-a')).body);
+    const pageC = PublicLocation.parse((await publicClient().get('/public/book/pub-settings-c')).body);
+    expect(pageA.widget).toMatchObject({ requireOccasion: true, requireNote: true });
+    expect(pageC.widget).toMatchObject({ requireOccasion: false, requireNote: false });
+    const refusedA = await reserve('pub-settings-a', '18:00', 'a1@example.nl');
+    expect(refusedA.status).toBe(422);
+    expect(errorOf(refusedA).details).toEqual([
+      { field: 'occasion', code: 'required' },
+      { field: 'note', code: 'required' },
+    ]);
+    const okC = await reserve('pub-settings-c', '18:00', 'c1@example.nl');
+    expect(okC.status, JSON.stringify(okC.body)).toBe(201);
+
+    // Flipped: C requires only the note; A requires nothing and books without either.
+    await putSettings({ widgetRequireOccasion: false, widgetRequireNote: false });
+    await putC({ widgetRequireNote: true });
+    const refusedC = await reserve('pub-settings-c', '18:30', 'c2@example.nl');
+    expect(refusedC.status).toBe(422);
+    expect(errorOf(refusedC).details).toEqual([{ field: 'note', code: 'required' }]);
+    const okA = await reserve('pub-settings-a', '18:30', 'a2@example.nl');
+    expect(okA.status, JSON.stringify(okA.body)).toBe(201);
+    const okC2 = await reserve('pub-settings-c', '18:30', 'c2@example.nl', { note: 'Bij het raam' });
+    expect(okC2.status, JSON.stringify(okC2.body)).toBe(201);
+    await putC({ widgetRequireNote: false });
+  });
 });
 
 describe('the visible settings that had no behaviour test (block B26; SET-001..007)', () => {

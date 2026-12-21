@@ -193,6 +193,9 @@ export class SettingsService extends ScopedRepository {
         ask_phone: body.widgetAskPhone,
         ask_occasion: body.widgetAskOccasion,
         ask_note: body.widgetAskNote,
+        // ZC item 11: left out = unchanged (Kysely skips undefined; an insert takes the column default).
+        require_occasion: body.widgetRequireOccasion,
+        require_note: body.widgetRequireNote,
         ask_marketing: body.widgetAskMarketing,
         fuller_times_hint: body.widgetFullerTimesHint,
         show_offers: body.widgetShowOffers,
@@ -298,6 +301,8 @@ export async function loadLocationSettings(
     widgetAskPhone: widget.askPhone,
     widgetAskOccasion: widget.askOccasion,
     widgetAskNote: widget.askNote,
+    widgetRequireOccasion: widget.requireOccasion,
+    widgetRequireNote: widget.requireNote,
     widgetAskMarketing: widget.askMarketing,
     widgetFullerTimesHint: widget.fullerTimesHint,
     widgetShowOffers: widget.showOffers,

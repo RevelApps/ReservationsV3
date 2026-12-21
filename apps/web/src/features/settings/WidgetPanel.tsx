@@ -1170,6 +1170,18 @@ function PriceField({
   );
 }
 
+/** ZC item 11: the texts of the "required" switches (literal keys, so the locale check sees them). */
+export const REQUIRE_TEXT = {
+  widgetRequireOccasion: {
+    title: 'settings.widget.widgetRequireOccasion.title',
+    hint: 'settings.widget.widgetRequireOccasion.hint',
+  },
+  widgetRequireNote: {
+    title: 'settings.widget.widgetRequireNote.title',
+    hint: 'settings.widget.widgetRequireNote.hint',
+  },
+} as const;
+
 /** The questions the guest form asks (block B22a; SET-003): location settings, saved at once with their own button. */
 function QuestionsCard({ readOnly }: { readOnly: boolean }) {
   const { t } = useTranslation();
@@ -1197,6 +1209,17 @@ function QuestionsCard({ readOnly }: { readOnly: boolean }) {
       />
     </SettingRow>
   );
+  // ZC item 11: an asked occasion or note can also be required online (off when the server sends nothing).
+  const requireRow = (key: 'widgetRequireOccasion' | 'widgetRequireNote') => (
+    <SettingRow title={t(REQUIRE_TEXT[key].title)} hint={t(REQUIRE_TEXT[key].hint)}>
+      <Switch
+        label={t(REQUIRE_TEXT[key].title)}
+        checked={d.draft![key] ?? false}
+        disabled={readOnly}
+        onChange={(v) => d.update({ [key]: v })}
+      />
+    </SettingRow>
+  );
   return (
     <>
       <SaveBar dirty={d.dirty} saving={d.saving} onSave={d.save} onReset={d.reset} readOnly={readOnly} />
@@ -1204,7 +1227,9 @@ function QuestionsCard({ readOnly }: { readOnly: boolean }) {
       <p className="sub">{t('settings.widgetEditor.questionsSub')}</p>
       {ask('widgetAskPhone', true)}
       {ask('widgetAskOccasion')}
+      {d.draft.widgetAskOccasion ? requireRow('widgetRequireOccasion') : null}
       {ask('widgetAskNote')}
+      {d.draft.widgetAskNote ? requireRow('widgetRequireNote') : null}
       {ask('widgetAskMarketing')}
       {/* widgetFullerTimesHint: hidden until the booking page shows the hint (block B26, DR-111 b). */}
       {ask('widgetShowOffers')}

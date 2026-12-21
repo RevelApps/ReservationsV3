@@ -1256,6 +1256,14 @@
         "title": "Opmerking toestaan",
         "hint": "Een vrij tekstveld voor de gast."
       },
+      "widgetRequireOccasion": {
+        "title": "Gelegenheid verplicht",
+        "hint": "Gasten kunnen online alleen boeken als ze de gelegenheid invullen."
+      },
+      "widgetRequireNote": {
+        "title": "Opmerking verplicht",
+        "hint": "Gasten kunnen online alleen boeken met een opmerking."
+      },
       "widgetAskMarketing": {
         "title": "Nieuwsbrief aanbieden",
         "hint": "De gast kiest zelf; standaard uit."
@@ -4547,7 +4555,9 @@
       "email": "E-mailadres",
       "phone": "Mobiel nummer",
       "occasion": "Gelegenheid (optioneel)",
+      "occasionRequired": "Gelegenheid",
       "note": "Allergie of voorkeur (optioneel)",
+      "noteRequired": "Opmerking voor het restaurant",
       "marketing": "Houd me op de hoogte van nieuws en aanbiedingen",
       "cancelPolicy": "Gratis annuleren tot {hours} uur van tevoren.",
       "deposit": "Voor groepen vanaf {from} gasten vraagt het restaurant een aanbetaling van {amount} per gast. Online betaal je niets.",

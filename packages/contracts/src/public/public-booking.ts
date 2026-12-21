@@ -82,7 +82,12 @@ export const PublicLocation = z.object({
   languages: z.array(ReservationLanguage),
   /** FEAT-019: the language the guest pages start in when neither the link nor the browser names one. */
   defaultLanguage: ReservationLanguage,
-  /** Block B22a (SET-003): the widget's styling and requested fields; a required phone is enforced on booking. */
+  /**
+   * Block B22a (SET-003): the widget's styling and requested fields; name and
+   * e-mail are always required and an asked phone is required. ZC item 11:
+   * `requireOccasion` / `requireNote` make an asked occasion or note required
+   * as well (absent = optional). Every required field is enforced on booking.
+   */
   widget: z.object({
     style: WidgetStyle,
     accent: z.string(),
@@ -91,6 +96,8 @@ export const PublicLocation = z.object({
     askPhone: z.boolean(),
     askOccasion: z.boolean(),
     askNote: z.boolean(),
+    requireOccasion: z.boolean().optional(),
+    requireNote: z.boolean().optional(),
     askMarketing: z.boolean(),
     fullerTimesHint: z.boolean(),
     showOffers: z.boolean(),
@@ -238,6 +245,7 @@ export const PublicReservationRequest = z.strictObject({
     phone: z.string().trim().min(6).max(32).optional(),
     marketingConsent: z.boolean().optional(),
   }),
+  /** ZC item 11: required (422 `occasion` / `note` `required`) while the widget asks and requires it. */
   occasion: z.string().trim().min(1).max(200).optional(),
   note: z.string().trim().min(1).max(1000).optional(),
   /**

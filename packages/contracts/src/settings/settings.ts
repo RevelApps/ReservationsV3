@@ -145,6 +145,18 @@ const LateCancelFields = {
   lateCancelOnline: z.boolean(),
 };
 
+/**
+ * ZC item 11: the occasion and the note are required online, not only asked.
+ * They apply only while the field is asked (`widgetAskOccasion` / `widgetAskNote`);
+ * the public booking API refuses a booking without them (422 `occasion` / `note`
+ * `required`). Off by default. Optional in the answer (older servers) and in an
+ * update (left out: unchanged).
+ */
+const RequiredFieldFields = {
+  widgetRequireOccasion: z.boolean().optional(),
+  widgetRequireNote: z.boolean().optional(),
+};
+
 export const LocationSettings = z.object({
   locationId: z.uuid(),
   inherited: z.object({
@@ -162,6 +174,7 @@ export const LocationSettings = z.object({
   waitlistMaxParties: WaitlistMaxParties.optional(),
   // Optional in the answer for older fixtures and clients; the server always sends it.
   lateCancelOnline: LateCancelFields.lateCancelOnline.optional(),
+  ...RequiredFieldFields,
   version: Version,
 });
 export type LocationSettings = z.infer<typeof LocationSettings>;
@@ -184,6 +197,7 @@ export const UpdateLocationSettingsRequest = z.strictObject({
   reviewLink: MessageFields.reviewLink.optional(),
   waitlistMaxParties: WaitlistMaxParties.optional(),
   lateCancelOnline: LateCancelFields.lateCancelOnline.optional(),
+  ...RequiredFieldFields,
   version: Version,
 });
 export type UpdateLocationSettingsRequest = z.infer<typeof UpdateLocationSettingsRequest>;
