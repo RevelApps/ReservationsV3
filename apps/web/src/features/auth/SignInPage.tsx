@@ -221,16 +221,25 @@ function PasswordStep({
       ?.querySelector<HTMLInputElement>(initialEmail ? 'input[name=password]' : 'input')
       ?.focus({ preventScroll: true });
   }, [initialEmail]);
+  // Codex a81ed4c7: a sign-in that is left behind (any navigation away, or a newer sign-in) is cancelled, and an answer
+  // that still arrives is ignored, so on a shared device it can never replace the next person's session.
+  const pending = useRef<AbortController | null>(null);
+  useEffect(() => () => pending.current?.abort(), []);
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     if (busy) return;
+    pending.current?.abort();
+    const request = new AbortController();
+    pending.current = request;
     setBusy(true);
     setError(null);
     try {
-      await api.login(email.trim(), password);
+      await api.login(email.trim(), password, request.signal);
+      if (request.signal.aborted) return;
       await onSignedIn();
     } catch (failure) {
+      if (request.signal.aborted) return;
       setError(failure);
       setPassword('');
       setBusy(false);
