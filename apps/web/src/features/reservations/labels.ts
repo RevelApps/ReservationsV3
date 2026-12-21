@@ -23,6 +23,12 @@ export function optionExpired(r: Pick<Reservation, 'optionUntil'>, now: number):
   return !!r.optionUntil && Date.parse(r.optionUntil) <= now;
 }
 
+/** The status pill's text; a late cancellation (ZC item 1) says so. */
+export function bookingLabel(t: TFunction, r: Pick<Reservation, 'bookingStatus' | 'cancelledLate'>): string {
+  if (r.bookingStatus === 'cancelled' && r.cancelledLate) return t('res.booking.cancelledLate');
+  return t(`res.booking.${r.bookingStatus}`);
+}
+
 /** The block colour in the time matrix (the prototype's blokKlasse). */
 export function blockClass(r: Reservation): string {
   if (r.bookingStatus === 'cancelled') return 'gean';

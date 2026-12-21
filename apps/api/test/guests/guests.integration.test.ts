@@ -470,19 +470,25 @@ describe('consent (GUEST-004; acceptance 5)', () => {
 });
 
 describe('merge and undo (acceptances 1 and 4)', () => {
-  async function seedLocationData(guestId: string, locationId: string, data: { notes: string; visits: number }) {
+  async function seedLocationData(
+    guestId: string,
+    locationId: string,
+    data: { notes: string; visits: number; lateCancellations?: number },
+  ) {
     await owner.query(
-      `INSERT INTO guest_location_data (guest_id, organisation_id, location_id, notes, tags, visits, no_shows)
-       VALUES ($1, $2, $3, $4, '{}', $5, 1)`,
-      [guestId, org.organisationId, locationId, data.notes, data.visits],
+      `INSERT INTO guest_location_data (guest_id, organisation_id, location_id, notes, tags, visits, no_shows,
+         late_cancellations)
+       VALUES ($1, $2, $3, $4, '{}', $5, 1, $6)`,
+      [guestId, org.organisationId, locationId, data.notes, data.visits, data.lateCancellations ?? 0],
     );
   }
 
   it('merges transactionally, keeps both profiles in the audit, and the undo restores both', async () => {
     const target = await create({ name: 'Ivo Ilse', phone: '0612345620', tags: ['vip'], notes: 'Raam' });
     const source = await create({ name: 'I. Ilse', email: nextEmail('ivo'), tags: ['wijn'], language: 'en' });
-    await seedLocationData(target.id, org.locationId, { notes: 'Vaste tafel', visits: 3 });
-    await seedLocationData(source.id, org.locationId, { notes: 'Notitie bron', visits: 2 });
+    // ZC item 1 (Codex): the late-cancellation counters are summed and given back by the undo.
+    await seedLocationData(target.id, org.locationId, { notes: 'Vaste tafel', visits: 3, lateCancellations: 2 });
+    await seedLocationData(source.id, org.locationId, { notes: 'Notitie bron', visits: 2, lateCancellations: 3 });
     await seedLocationData(source.id, secondLocation, { notes: 'Tweede zaak', visits: 5 });
     await admin.send(
       'post',
@@ -515,6 +521,7 @@ describe('merge and undo (acceptances 1 and 4)', () => {
     expect(byLocation.get(org.locationId)).toMatchObject({
       visits: 5,
       noShows: 2,
+      lateCancellations: 5,
       notes: 'Vaste tafel\n\nNotitie bron',
     });
     expect(byLocation.get(secondLocation)).toMatchObject({ visits: 5, notes: 'Tweede zaak' });
@@ -552,10 +559,15 @@ describe('merge and undo (acceptances 1 and 4)', () => {
     expect(restored.restored).toMatchObject({ id: source.id, email: source.email, status: 'live', mergedIntoId: null });
     expect(restored.guest.consent.find((c) => c.kind === 'marketing')!.granted).toBe(false);
     const targetData = new Map(restored.guest.locations.map((l) => [l.locationId, l]));
-    expect(targetData.get(org.locationId)).toMatchObject({ visits: 3, noShows: 1, notes: 'Vaste tafel' });
+    expect(targetData.get(org.locationId)).toMatchObject({
+      visits: 3,
+      noShows: 1,
+      lateCancellations: 2,
+      notes: 'Vaste tafel',
+    });
     expect(targetData.has(secondLocation)).toBe(false);
     const sourceData = new Map(restored.restored.locations.map((l) => [l.locationId, l]));
-    expect(sourceData.get(org.locationId)).toMatchObject({ visits: 2, notes: 'Notitie bron' });
+    expect(sourceData.get(org.locationId)).toMatchObject({ visits: 2, lateCancellations: 3, notes: 'Notitie bron' });
     expect(sourceData.get(secondLocation)).toMatchObject({ visits: 5, notes: 'Tweede zaak' });
 
     const again = await admin.send(
@@ -566,6 +578,98 @@ describe('merge and undo (acceptances 1 and 4)', () => {
     );
     expect(again.status).toBe(409);
     expect(errorOf(again).code).toBe('MERGE_ALREADY_UNDONE');
+  });
+
+  it('refuses to undo a merge recorded without the late-cancellation counter (a legacy audit): 409 MERGE_UNDO_LEGACY', async () => {
+    // ZC item 1 (Codex): main's merge audit has no lateCancellations. A late cancellation after such a
+    // merge cannot be given back to the right guest, so the undo is refused and nothing changes.
+    const target = await create({ name: 'Lot Legacy', email: nextEmail('lot') });
+    const source = await create({ name: 'L. Legacy', phone: '0612345622' });
+    await seedLocationData(target.id, org.locationId, { notes: 'Eigen zaak', visits: 3, lateCancellations: 2 });
+    await seedLocationData(source.id, secondLocation, { notes: 'Andere zaak', visits: 1, lateCancellations: 3 });
+    const merged = MergeResult.parse(
+      (
+        await admin.send(
+          'post',
+          `${base()}/guests/${target.id}/merge`,
+          { sourceGuestId: source.id, version: 1, sourceVersion: 1, reason: 'Dubbel profiel' },
+          { headers: idempotency() },
+        )
+      ).body,
+    );
+    // The audit as main's code wrote it: location rows without the counter.
+    const strip = (doc: string, field: string) =>
+      `jsonb_set(${doc}, '{${field}}', (SELECT coalesce(jsonb_agg(e - 'lateCancellations'), '[]'::jsonb)
+         FROM jsonb_array_elements(${doc}->'${field}') e))`;
+    const updated = await owner.query(
+      `UPDATE audit_event
+          SET before_json = ${strip(strip('before_json', 'targetLocations'), 'sourceLocations')} - 'format',
+              after_json = ${strip('after_json', 'targetLocations')}
+        WHERE entity_id = $1 AND action = 'guest.merged'`,
+      [merged.mergeId],
+    );
+    expect(updated.rowCount).toBe(1);
+    const { rows } = await owner.query<{ after_json: { targetLocations: Record<string, unknown>[] } }>(
+      "SELECT after_json FROM audit_event WHERE entity_id = $1 AND action = 'guest.merged'",
+      [merged.mergeId],
+    );
+    expect(rows[0]!.after_json.targetLocations.some((l) => 'lateCancellations' in l)).toBe(false);
+
+    const undo = await admin.send(
+      'post',
+      `${base()}/guest-merges/${merged.mergeId}/undo`,
+      { reason: 'Twee mensen' },
+      { headers: idempotency() },
+    );
+    expect(undo.status, JSON.stringify(undo.body)).toBe(409);
+    expect(errorOf(undo).code).toBe('MERGE_UNDO_LEGACY');
+    // Nothing was restored: both profiles and the counters are as the merge left them.
+    expect(await fetchGuest(source.id)).toMatchObject({ status: 'merged', mergedIntoId: target.id });
+    const survivor = new Map((await fetchGuest(target.id)).locations.map((l) => [l.locationId, l]));
+    expect(survivor.get(org.locationId)).toMatchObject({ lateCancellations: 2 });
+    expect(survivor.get(secondLocation)).toMatchObject({ lateCancellations: 3 });
+    const { rows: still } = await owner.query('SELECT undone_at FROM guest_merge WHERE id = $1', [merged.mergeId]);
+    expect(still[0]!.undone_at).toBeNull();
+  });
+
+  it('refuses to undo a legacy merge with no location data at all (empty arrays): 409 MERGE_UNDO_LEGACY', async () => {
+    // ZC item 1 (Codex): legacy is told by the audit's format marker, not by the location rows: main's
+    // audit of two guests without location data has empty arrays and no counter key to miss.
+    const target = await create({ name: 'Leeg Legacy', email: nextEmail('leeg') });
+    const source = await create({ name: 'L. Leeg', phone: '0612345623' });
+    const merged = MergeResult.parse(
+      (
+        await admin.send(
+          'post',
+          `${base()}/guests/${target.id}/merge`,
+          { sourceGuestId: source.id, version: 1, sourceVersion: 1, reason: 'Dubbel profiel' },
+          { headers: idempotency() },
+        )
+      ).body,
+    );
+    const { rows } = await owner.query<{
+      before_json: Record<string, unknown[]>;
+      after_json: Record<string, unknown[]>;
+    }>("SELECT before_json, after_json FROM audit_event WHERE entity_id = $1 AND action = 'guest.merged'", [
+      merged.mergeId,
+    ]);
+    expect(rows[0]!.before_json.targetLocations).toEqual([]);
+    expect(rows[0]!.before_json.sourceLocations).toEqual([]);
+    expect(rows[0]!.after_json.targetLocations).toEqual([]);
+    // The audit as main's code wrote it: no format marker.
+    await owner.query(
+      "UPDATE audit_event SET before_json = before_json - 'format' WHERE entity_id = $1 AND action = 'guest.merged'",
+      [merged.mergeId],
+    );
+    const undo = await admin.send(
+      'post',
+      `${base()}/guest-merges/${merged.mergeId}/undo`,
+      { reason: 'Twee mensen' },
+      { headers: idempotency() },
+    );
+    expect(undo.status, JSON.stringify(undo.body)).toBe(409);
+    expect(errorOf(undo).code).toBe('MERGE_UNDO_LEGACY');
+    expect(await fetchGuest(source.id)).toMatchObject({ status: 'merged', mergedIntoId: target.id });
   });
 
   it('an undo is refused once the surviving profile changed after the merge', async () => {

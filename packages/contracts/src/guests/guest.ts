@@ -171,6 +171,8 @@ export const GuestLocationData = z.object({
   importedNoShow: z.boolean().nullable().optional(),
   /** DR-194: the system they came from (e.g. `zenchef`). */
   importedSource: z.string().nullable().optional(),
+  /** ZC item 1: late cancellations at this location. Staff only; optional for older clients. */
+  lateCancellations: z.int().min(0).optional(),
 });
 export type GuestLocationData = z.infer<typeof GuestLocationData>;
 

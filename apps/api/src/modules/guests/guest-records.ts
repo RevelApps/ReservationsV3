@@ -157,6 +157,7 @@ export function toLocationData(row: LocationDataRecord): GuestLocationData {
     importedBookings: row.imported_bookings,
     importedNoShow: row.imported_no_show,
     importedSource: row.imported_source,
+    lateCancellations: row.late_cancellations,
   };
 }
 

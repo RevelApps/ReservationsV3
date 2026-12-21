@@ -596,6 +596,12 @@ describe('contracts smoke', () => {
     }
     expect(PublicReservationRequest.safeParse({ ...booking, guest: { name: 'An' } }).success).toBe(false);
   });
+  it('ZC item 1: the guest sees only the late-cancel warning, never the mark or the counter', () => {
+    expect(Object.keys(ManageView.shape)).toContain('lateCancel');
+    const manage = JSON.stringify(buildOpenApiDocument('0.0.0-test').components?.schemas?.ManageView);
+    expect(manage).not.toMatch(/cancelledLate|lateCancellations/);
+    expect(Object.keys(ManageView.shape.reservation.shape)).not.toContain('cancelledLate');
+  });
   it('guest payloads carry the name of a type and never its colour (block B29; FEAT-003 C6, decision B13)', () => {
     const offered = PublicLocation.shape.reservationTypes.unwrap().element;
     // FEAT-019 item 4: plus the name per language; FEAT-020: plus the weekdays it is offered on; still no colour.

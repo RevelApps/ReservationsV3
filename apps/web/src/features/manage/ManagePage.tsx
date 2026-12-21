@@ -97,7 +97,15 @@ function ManageDetails({
   const { t, i18n } = useTranslation();
   const locale = (i18n.resolvedLanguage ?? 'nl') as Locale;
   const key = useSubmitKey();
-  const [confirming, setConfirming] = useState(false);
+  // ZC item 1 (Codex): the confirmation belongs to the eligibility the guest saw when asked (late or free).
+  // A refresh that flips lateCancel (the deadline passed while the page was open) closes it, so the
+  // guest is asked again with the right text and an old button can never send acceptLate.
+  const late = data.lateCancel === true;
+  const [askedLate, setAskedLate] = useState<boolean | null>(null);
+  // A stale confirmation is dropped (adjusting state while rendering), so it never comes back by itself.
+  if (askedLate !== null && askedLate !== late) setAskedLate(null);
+  const confirming = askedLate === late;
+  const setConfirming = (on: boolean) => setAskedLate(on ? late : null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<'cancelled' | 'failed' | null>(null);
   const confirmRef = useRef<HTMLButtonElement>(null);
@@ -121,7 +129,8 @@ function ManageDetails({
     key.once(async () => {
       setBusy(true);
       try {
-        const next = await publicApi.manageCancel(token, key.current());
+        // ZC item 1: a late cancellation only when the guest saw the warning; else 409 and they are asked again.
+        const next = await publicApi.manageCancel(token, key.current(), late);
         key.renew();
         setConfirming(false);
         setMessage('cancelled');
@@ -129,7 +138,8 @@ function ManageDetails({
       } catch (error) {
         if (!(error instanceof NetworkError)) key.renew();
         setConfirming(false);
-        // 409 CANCEL_WINDOW_CLOSED: the deadline passed while the page was open; show the fresh state.
+        // 409 CANCEL_WINDOW_CLOSED or LATE_CANCEL_NOT_CONFIRMED: the deadline passed while the page was
+        // open; show the fresh state (the late warning, to confirm again).
         if (error instanceof ApiError && error.status === 409) onStale();
         else setMessage('failed');
       } finally {
@@ -147,7 +157,14 @@ function ManageDetails({
   } else if (data.canCancel) {
     action = (
       <>
-        <p>{t('pub.manage.cancelUntil', { when: cancelUntil })}</p>
+        {/* ZC item 1: past the deadline the restaurant still allows it; the guest is told it counts as late. */}
+        {late ? (
+          <p className="pub-note pub-warn" role="status">
+            {t('pub.manage.lateCancel', { when: cancelUntil })}
+          </p>
+        ) : (
+          <p>{t('pub.manage.cancelUntil', { when: cancelUntil })}</p>
+        )}
         {message === 'failed' ? (
           <p className="pub-note pub-warn" role="alert">
             {t('pub.manage.failed')}

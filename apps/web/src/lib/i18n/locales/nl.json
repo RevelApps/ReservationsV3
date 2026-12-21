@@ -48,7 +48,8 @@
     "TRIAL_READ_ONLY": "Je proefperiode is voorbij: je kunt alles bekijken en je gegevens downloaden, maar niets wijzigen. Neem contact op met Guestit om klant te worden.",
     "ROLE_NOT_GRANTABLE": "Je kunt alleen een functie geven waarvan je de rechten zelf hebt.",
     "PERMISSION_NOT_GRANTABLE": "Je kunt alleen een recht geven of afnemen dat je zelf hebt.",
-    "OWN_PERMISSIONS": "Je kunt je eigen functie of rechten niet wijzigen."
+    "OWN_PERMISSIONS": "Je kunt je eigen functie of rechten niet wijzigen.",
+    "MERGE_UNDO_LEGACY": "Deze samenvoeging is van vóór de update en kan niet automatisch worden teruggedraaid."
   },
   "passwordPolicy": {
     "too_short": "Minstens 12 tekens.",
@@ -376,7 +377,8 @@
       "confirmed": "Bevestigd",
       "request": "Aangevraagd",
       "cancelled": "Geannuleerd",
-      "no_show": "No-show"
+      "no_show": "No-show",
+      "cancelledLate": "Te laat geannuleerd"
     },
     "visit": {
       "expected": "Verwacht",
@@ -401,6 +403,7 @@
     },
     "action": {
       "cancel": "Annuleren",
+      "cancelLate": "Annuleren (te laat)",
       "noShow": "No-show",
       "restore": "Terugzetten naar bevestigd",
       "confirm": "Aanvraag bevestigen",
@@ -412,6 +415,7 @@
     },
     "done": {
       "cancelled": "Reservering geannuleerd.",
+      "cancelledLate": "Reservering geannuleerd als te late annulering.",
       "noShow": "Gemarkeerd als no-show.",
       "restored": "Reservering teruggezet.",
       "confirmed": "Aanvraag bevestigd.",
@@ -3733,7 +3737,9 @@
       "n3": "3. Betaalprovider",
       "n3Sub": "Aanbetalingen lopen via je eigen provider. Het geld gaat nooit via Guestit.",
       "providerBody": "Nog niet te koppelen: in deze versie worden bedragen getoond, nooit afgeschreven.",
-      "effect": "Effect op de boekingspagina"
+      "effect": "Effect op de boekingspagina",
+      "lateCancel": "Annuleren na de termijn toestaan",
+      "lateCancelHint": "Gasten kunnen ook na de termijn nog online annuleren. Zo’n annulering krijgt het label Te laat geannuleerd; er wordt niets afgeschreven."
     },
     "general2": {
       "title": "Algemeen",
@@ -4603,6 +4609,7 @@
         "no_show": "Niet verschenen"
       },
       "cancelUntil": "Gratis annuleren kan tot {when}.",
+      "lateCancel": "De gratis annuleringstermijn is voorbij ({when}). Je kunt nog online annuleren, maar het restaurant ziet dit als te laat geannuleerd.",
       "cancel": "Reservering annuleren",
       "confirmCancel": "Wil je deze reservering annuleren?",
       "yesCancel": "Ja, annuleren",
@@ -6043,6 +6050,7 @@
       "message": "Bericht sturen",
       "lastChanged": "Laatst gewijzigd — {at}",
       "conflict": "Iemand anders heeft deze gast intussen gewijzigd; je ziet nu de nieuwste versie.",
+      "lateCancellations": "{count}× te laat geannuleerd",
       "noSalutation": "Geen",
       "country": "Land",
       "noCountry": "Geen",

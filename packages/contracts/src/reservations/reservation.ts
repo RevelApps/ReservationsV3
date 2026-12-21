@@ -221,7 +221,11 @@ export const SwapTablesRequest = z.strictObject({
 });
 export type SwapTablesRequest = z.infer<typeof SwapTablesRequest>;
 
-export const CancelReservationRequest = z.strictObject({ version: z.int().min(1).optional() });
+/** ZC item 1: `late` marks a staff cancellation as a late cancellation (reservation.cancel; audited). */
+export const CancelReservationRequest = z.strictObject({
+  version: z.int().min(1).optional(),
+  late: z.boolean().optional(),
+});
 export type CancelReservationRequest = z.infer<typeof CancelReservationRequest>;
 
 /**
@@ -525,6 +529,11 @@ export const Reservation = z.object({
   cancelledAt: Instant.nullable(),
   /** ZC item 2: "under option" until this moment, or null. Always sent by the server; optional for older clients. */
   optionUntil: Instant.nullable().optional(),
+  /**
+   * ZC item 1: the guest cancelled online after the free-cancellation deadline ("late cancellation").
+   * Only true on a cancelled reservation. Always sent by the server; optional for older clients.
+   */
+  cancelledLate: z.boolean().optional(),
 });
 export type Reservation = z.infer<typeof Reservation>;
 

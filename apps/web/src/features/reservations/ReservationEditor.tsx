@@ -31,7 +31,15 @@ import { Icon } from '../../ui/Icon';
 import { Menu } from '../../ui/Menu';
 import { useToast } from '../../ui/Toast';
 import { InvoiceSection, invoiceDetailsOf, type InvoiceForm, invoiceFormOf } from './InvoiceSection';
-import { BOOKING_PILL, describeProblem, guestLabel, optionUntilFor, originLabel, type Problem } from './labels';
+import {
+  BOOKING_PILL,
+  bookingLabel,
+  describeProblem,
+  guestLabel,
+  optionUntilFor,
+  originLabel,
+  type Problem,
+} from './labels';
 import { OptionPill } from './OptionPill';
 import { useNow } from './useNow';
 import { infoFacts } from './Paperclip';
@@ -604,6 +612,10 @@ export function ReservationEditor({ reservation, defaults, floor, onClose, onCre
     if (reservation && to !== reservation.visitStatus) visit.mutate({ r: reservation, to });
   };
   const cancel = useReservationCommand((s, r) => api.cancelReservation(s, r.id, { version: r.version }));
+  // ZC item 1: staff record a late cancellation (it counts on the guest's card).
+  const cancelLate = useReservationCommand((s, r) =>
+    api.cancelReservation(s, r.id, { version: r.version, late: true }),
+  );
   const noShow = useReservationCommand((s, r) => api.noShow(s, r.id, { version: r.version }));
   const restore = useReservationCommand((s, r) => api.restoreReservation(s, r.id, { version: r.version }));
   const confirm = useReservationCommand((s, r) => api.confirmRequest(s, r.id, { version: r.version }));
@@ -790,6 +802,14 @@ export function ReservationEditor({ reservation, defaults, floor, onClose, onCre
               key: 'cancel',
               label: t('res.action.cancel'),
               run: () => command(cancel, 'res.done.cancelled'),
+              danger: true,
+            }
+          : null,
+        live && r.visitStatus === 'expected' && can('reservation.cancel')
+          ? {
+              key: 'cancelLate',
+              label: t('res.action.cancelLate'),
+              run: () => command(cancelLate, 'res.done.cancelledLate'),
               danger: true,
             }
           : null,
@@ -1651,7 +1671,7 @@ export function ReservationEditor({ reservation, defaults, floor, onClose, onCre
           ) : null}
           {r ? (
             <div className="op-chips">
-              <span className={`pill ${BOOKING_PILL[r.bookingStatus]}`}>{t(`res.booking.${r.bookingStatus}`)}</span>
+              <span className={`pill ${BOOKING_PILL[r.bookingStatus]}`}>{bookingLabel(t, r)}</span>
               <OptionPill r={r} />
               {currentType ? <TypePill name={currentType.name} colour={currentType.colour} /> : null}
               {live && r.visitStatus !== 'expected' ? (

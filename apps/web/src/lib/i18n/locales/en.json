@@ -48,7 +48,8 @@
     "TRIAL_READ_ONLY": "Your trial has ended: you can view everything and download your data, but not make changes. Contact Guestit to become a customer.",
     "ROLE_NOT_GRANTABLE": "You can only give a role whose permissions you hold yourself.",
     "PERMISSION_NOT_GRANTABLE": "You can only give or take away a permission you hold yourself.",
-    "OWN_PERMISSIONS": "You cannot change your own role or permissions."
+    "OWN_PERMISSIONS": "You cannot change your own role or permissions.",
+    "MERGE_UNDO_LEGACY": "This merge dates from before the update and cannot be undone automatically."
   },
   "passwordPolicy": {
     "too_short": "At least 12 characters.",
@@ -376,7 +377,8 @@
       "confirmed": "Confirmed",
       "request": "Requested",
       "cancelled": "Cancelled",
-      "no_show": "No-show"
+      "no_show": "No-show",
+      "cancelledLate": "Cancelled late"
     },
     "visit": {
       "expected": "Expected",
@@ -401,6 +403,7 @@
     },
     "action": {
       "cancel": "Cancel",
+      "cancelLate": "Cancel (late)",
       "noShow": "No-show",
       "restore": "Restore to confirmed",
       "confirm": "Confirm request",
@@ -412,6 +415,7 @@
     },
     "done": {
       "cancelled": "Reservation cancelled.",
+      "cancelledLate": "Reservation cancelled as a late cancellation.",
       "noShow": "Marked as no-show.",
       "restored": "Reservation restored.",
       "confirmed": "Request confirmed.",
@@ -3733,7 +3737,9 @@
       "n3": "3. Payment provider",
       "n3Sub": "Deposits run through your own provider. The money never goes through Guestit.",
       "providerBody": "Cannot be linked yet: in this version amounts are shown, never charged.",
-      "effect": "Effect on the booking page"
+      "effect": "Effect on the booking page",
+      "lateCancel": "Allow cancelling after the deadline",
+      "lateCancelHint": "Guests can still cancel online after the deadline. Such a cancellation is labelled Cancelled late; nothing is charged."
     },
     "general2": {
       "title": "General",
@@ -4603,6 +4609,7 @@
         "no_show": "Not shown"
       },
       "cancelUntil": "Free cancellation until {when}.",
+      "lateCancel": "Free cancellation ended at {when}. You can still cancel online, but the restaurant will see it as a late cancellation.",
       "cancel": "Cancel reservation",
       "confirmCancel": "Do you want to cancel this reservation?",
       "yesCancel": "Yes, cancel",
@@ -6043,6 +6050,7 @@
       "message": "Send message",
       "lastChanged": "Last changed — {at}",
       "conflict": "Someone else changed this guest in the meantime; you now see the newest version.",
+      "lateCancellations": "{count}× cancelled late",
       "noSalutation": "None",
       "country": "Country",
       "noCountry": "None",

@@ -136,6 +136,15 @@ const MessageFields = {
  */
 export const WaitlistMaxParties = z.int().min(1).max(500).nullable();
 
+/**
+ * ZC item 1 (late cancellation): guests may still cancel online after `cancelHours`; such a
+ * cancellation is marked `cancelledLate`, never blocked or charged. Off by default; left out of an
+ * update: unchanged.
+ */
+const LateCancelFields = {
+  lateCancelOnline: z.boolean(),
+};
+
 export const LocationSettings = z.object({
   locationId: z.uuid(),
   inherited: z.object({
@@ -151,6 +160,8 @@ export const LocationSettings = z.object({
   ...LocalFields,
   ...MessageFields,
   waitlistMaxParties: WaitlistMaxParties.optional(),
+  // Optional in the answer for older fixtures and clients; the server always sends it.
+  lateCancelOnline: LateCancelFields.lateCancelOnline.optional(),
   version: Version,
 });
 export type LocationSettings = z.infer<typeof LocationSettings>;
@@ -172,6 +183,7 @@ export const UpdateLocationSettingsRequest = z.strictObject({
   reviewRequestEnabled: MessageFields.reviewRequestEnabled.optional(),
   reviewLink: MessageFields.reviewLink.optional(),
   waitlistMaxParties: WaitlistMaxParties.optional(),
+  lateCancelOnline: LateCancelFields.lateCancelOnline.optional(),
   version: Version,
 });
 export type UpdateLocationSettingsRequest = z.infer<typeof UpdateLocationSettingsRequest>;

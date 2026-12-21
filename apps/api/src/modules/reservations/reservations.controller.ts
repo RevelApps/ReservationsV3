@@ -188,7 +188,12 @@ export class ReservationsController {
     @Param('reservationId') id: string,
     @Body(new ZodBody(CancelReservationRequest)) body: CancelReservationRequest,
   ): Promise<ReservationDto> {
-    return toDto(await this.reservations.cancel(ctx.scope, idOf(id), staff(ctx), { version: body.version }));
+    return toDto(
+      await this.reservations.cancel(ctx.scope, idOf(id), staff(ctx), {
+        version: body.version,
+        ...(body.late ? { late: true } : {}),
+      }),
+    );
   }
 
   /** FEAT-024 P5 (DR-161 e): "Delete" — cancel and hide; the reservation and its history stay. */
@@ -443,5 +448,6 @@ export function toDto(r: Reservation): ReservationDto {
     updatedAt: r.updatedAt,
     cancelledAt: r.cancelledAt,
     optionUntil: r.optionUntil,
+    cancelledLate: r.cancelledLate,
   };
 }

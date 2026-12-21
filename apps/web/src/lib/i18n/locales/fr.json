@@ -48,7 +48,8 @@
     "TRIAL_READ_ONLY": "Votre période d'essai est terminée : vous pouvez tout consulter et télécharger vos données, mais pas effectuer de modifications. Contactez Guestit pour devenir client.",
     "ROLE_NOT_GRANTABLE": "Vous ne pouvez donner qu’une fonction dont vous avez vous-même les droits.",
     "PERMISSION_NOT_GRANTABLE": "Vous ne pouvez donner ou retirer qu’un droit que vous avez vous-même.",
-    "OWN_PERMISSIONS": "Vous ne pouvez pas modifier votre propre fonction ni vos droits."
+    "OWN_PERMISSIONS": "Vous ne pouvez pas modifier votre propre fonction ni vos droits.",
+    "MERGE_UNDO_LEGACY": "Cette fusion date d’avant la mise à jour et ne peut pas être annulée automatiquement."
   },
   "passwordPolicy": {
     "too_short": "Au moins 12 caractères.",
@@ -376,7 +377,8 @@
       "confirmed": "Confirmée",
       "request": "Demandée",
       "cancelled": "Annulée",
-      "no_show": "No-show"
+      "no_show": "No-show",
+      "cancelledLate": "Annulé tardivement"
     },
     "visit": {
       "expected": "Attendu",
@@ -401,6 +403,7 @@
     },
     "action": {
       "cancel": "Annuler",
+      "cancelLate": "Annuler (tardif)",
       "noShow": "No-show",
       "restore": "Rétablir comme confirmée",
       "confirm": "Confirmer la demande",
@@ -412,6 +415,7 @@
     },
     "done": {
       "cancelled": "Réservation annulée.",
+      "cancelledLate": "Réservation annulée comme annulation tardive.",
       "noShow": "Marquée comme no-show.",
       "restored": "Réservation rétablie.",
       "confirmed": "Demande confirmée.",
@@ -3733,7 +3737,9 @@
       "n3": "3. Prestataire de paiement",
       "n3Sub": "Les acomptes passent par votre propre prestataire. L’argent ne transite jamais par Guestit.",
       "providerBody": "Pas encore connectable : dans cette version, les montants sont affichés, jamais prélevés.",
-      "effect": "Effet sur la page de réservation"
+      "effect": "Effet sur la page de réservation",
+      "lateCancel": "Autoriser l’annulation après le délai",
+      "lateCancelHint": "Les clients peuvent encore annuler en ligne après le délai. Une telle annulation est marquée Annulé tardivement ; rien n’est facturé."
     },
     "general2": {
       "title": "Général",
@@ -4603,6 +4609,7 @@
         "no_show": "Non présenté"
       },
       "cancelUntil": "Annulation gratuite jusqu’au {when}.",
+      "lateCancel": "L’annulation gratuite était possible jusqu’au {when}. Vous pouvez encore annuler en ligne, mais le restaurant la verra comme une annulation tardive.",
       "cancel": "Annuler la réservation",
       "confirmCancel": "Voulez-vous annuler cette réservation ?",
       "yesCancel": "Oui, annuler",
@@ -6043,6 +6050,7 @@
       "message": "Envoyer un message",
       "lastChanged": "Dernière modification — {at}",
       "conflict": "Quelqu’un d’autre a modifié ce client entre-temps ; vous voyez la version la plus récente.",
+      "lateCancellations": "{count}× annulé tardivement",
       "noSalutation": "Aucune",
       "country": "Pays",
       "noCountry": "Aucun",

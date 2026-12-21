@@ -341,6 +341,11 @@ export const ManageView = z.object({
   cancelUntil: Instant,
   canCancel: z.boolean(),
   /**
+   * ZC item 1: the deadline has passed but the restaurant still lets the guest cancel online; a
+   * cancellation now is marked late (never charged). Always sent by the server.
+   */
+  lateCancel: z.boolean().optional(),
+  /**
    * FEAT-022 (DR-147, DR-159): the guest may change date, time and party size
    * themselves — a confirmed booking, inside the cancellation window, without a
    * locked table or an agreed Booking Experience. `maxPartySize` is the online
@@ -351,7 +356,14 @@ export const ManageView = z.object({
 });
 export type ManageView = z.infer<typeof ManageView>;
 
-export const ManageCancelRequest = z.strictObject({});
+export const ManageCancelRequest = z.strictObject({
+  /**
+   * ZC item 1: the guest saw that the free-cancellation deadline has passed and confirms a late
+   * cancellation (the page showed `lateCancel`). Without it a late cancellation is refused with
+   * 409 LATE_CANCEL_NOT_CONFIRMED and nothing changes. The server still decides whether it is late.
+   */
+  acceptLate: z.boolean().optional(),
+});
 export type ManageCancelRequest = z.infer<typeof ManageCancelRequest>;
 
 /** FEAT-022: the times the guest may change to; the reservation's own type applies. */

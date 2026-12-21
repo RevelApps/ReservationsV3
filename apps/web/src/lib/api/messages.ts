@@ -21,6 +21,8 @@ const KNOWN = new Set([
   'ROLE_NOT_GRANTABLE',
   'PERMISSION_NOT_GRANTABLE',
   'OWN_PERMISSIONS',
+  // ZC item 1: a guest merge from before the late-cancellation update (a 409 with its own text).
+  'MERGE_UNDO_LEGACY',
 ]);
 
 /** The locale key of the message for an error (stable API codes → translated text). */
@@ -28,6 +30,7 @@ export function errorKey(error: unknown): string {
   if (error instanceof NetworkError) return 'errors.NETWORK';
   if (error instanceof ApiError) {
     if (error.code === 'CODE_INVALID') return 'auth.code.invalid';
+    if (error.code === 'MERGE_UNDO_LEGACY') return 'errors.MERGE_UNDO_LEGACY';
     if (error.status === 409) return 'errors.CONFLICT';
     if (KNOWN.has(error.code)) return `errors.${error.code}`;
     if (error.status >= 500) return 'errors.SERVER_ERROR';
