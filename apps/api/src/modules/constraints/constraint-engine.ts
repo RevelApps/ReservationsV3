@@ -304,7 +304,8 @@ export interface ZoneOptions {
   /**
    * ZC item 6 (Codex): for a time proposal and its acceptance, a party with
    * a stored table requirement (block B19), such as a wheelchair-accessible
-   * table, needs a table in the zone that meets it and is free for the stay.
+   * table, needs a table in the zone that meets it, is free for the stay and,
+   * online, takes the party (its minimum party).
    */
   requiredAttributes?: boolean;
 }
@@ -339,6 +340,8 @@ export function validateZone(
       // Codex: such a table counts only when it is free for the stay: not held by another booking, not blocked.
       if (seat.tableIds.some((id) => context.taken.has(id))) return false;
       if (isSeatBlocked(seat.seatId, context.from, context.to, world.combinations, world.blocks)) return false;
+      // Online, the seat's minimum party is hard (DR-58), as in the seat check.
+      if (online && candidate.partySize < seat.minParty) return false;
     }
     return !online || ((combination?.onlineBookable ?? true) && members.every((table) => table.onlineBookable));
   });
