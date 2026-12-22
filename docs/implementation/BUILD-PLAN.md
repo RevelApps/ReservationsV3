@@ -1554,7 +1554,7 @@ table" tab of the reservation editor.
 **Objective.** Operational reporting, optimizer KPIs and the first predictions
 (historical baselines) — advisory only (decisions B11, B12).
 
-**Features.** REP-001 to REP-004, OPT-010, PRED-001 to PRED-005.
+**Features.** REP-001 to REP-004, OPT-010, OPT-013, PRED-001 to PRED-005.
 
 **Prerequisites.** Block B20; register DR-21 confirmed; KPI definitions
 confirmed.

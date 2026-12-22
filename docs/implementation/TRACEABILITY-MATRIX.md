@@ -69,6 +69,7 @@ Feature → rule (product decisions, FEAT file) → block → pull request → t
 | OPT-005 to OPT-008 | §4, §11 | advice only (decision B11) | new | nothing changes without a staff action; a locked assignment never moves |
 | OPT-009 to OPT-011 | — | scope on models and logs | new | every decision is traceable to its components |
 | OPT-012 | §4 | — | new | a blocked table leaves the solutions; its reservation stays, shown as a conflict |
+| OPT-013 | §4 | — | new | the watcher shows advice with the figures behind it; nothing changes without a confirmed action |
 | PRED-001 to PRED-005 | §4 | advisory only | new | a no-show score never changes a confirmed reservation |
 | SYS-001 to SYS-003 | §11 | webhook signature | new | a notification failure never touches a reservation; a duplicate webhook gives one update |
 

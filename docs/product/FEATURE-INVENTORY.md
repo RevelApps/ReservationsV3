@@ -513,6 +513,11 @@ log.
 **Acceptance:** a blocked table drops out of the valid solutions and existing
 reservations on it are shown as a conflict, not moved.
 
+### OPT-013 — The watcher: read-only advice on tables and their rules (FEAT-037)
+**Permission:** `report.read`. Register DR-197. **Acceptance:** per period it shows
+advice on tables, combinations and online rules with the figures behind it;
+nothing changes without a confirmed action.
+
 ---
 
 ## Domain: Prediction (PRED)

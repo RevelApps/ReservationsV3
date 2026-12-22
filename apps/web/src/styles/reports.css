@@ -373,3 +373,68 @@
     display: none;
   }
 }
+
+/* FEAT-037: the watcher's advice; one item per finding, the advice itself as the last line. */
+.advicelist {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.adviceitem {
+  border: 1px solid var(--hairline);
+  border-left: 3px solid var(--color-brand-primary);
+  border-radius: var(--r-btn);
+  padding: 10px 12px;
+  background: var(--surface-0);
+}
+.adviceitem p {
+  margin: 4px 0 0;
+  color: var(--ink-2);
+}
+.adviceitem .advicedo {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+/* FEAT-037 part 2: carrying advice out with one click, after confirming. */
+.adviceactions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+.adviceactions button {
+  min-height: 44px;
+}
+.adviceconfirm {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--hairline);
+}
+.adviceconfirm ul {
+  margin: 8px 0 0;
+  padding-left: 20px;
+}
+.advicenote {
+  margin-top: 12px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+/* FEAT-037 part 4: Claude's wording of the advice. */
+.advicesummary {
+  margin-top: 12px;
+  padding: 12px 16px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-btn);
+  background: var(--surface-0);
+}
+.advicesummary p {
+  margin: 0;
+}
+.advicesummary p + p {
+  margin-top: 6px;
+}
