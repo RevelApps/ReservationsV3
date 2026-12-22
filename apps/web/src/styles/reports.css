@@ -414,6 +414,8 @@
 .ba-notes {
   margin: 8px 0 0;
   padding-left: 18px;
+}
+
 /* FEAT-037: the watcher's advice; one item per finding, the advice itself as the last line. */
 .advicelist {
   list-style: none;
