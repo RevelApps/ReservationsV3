@@ -54,7 +54,7 @@ async function chooseFirstTime(page: Page): Promise<string> {
   await expect(first).toBeVisible();
   const time = (await first.textContent())!.trim().slice(0, 5);
   await first.click();
-  const next = page.getByRole('button', { name: /^(Verder|Continue)$/ });
+  const next = page.getByRole('button', { name: /^(Verder|Continue) · / });
   await expect(next).toBeEnabled();
   await next.click();
   await expect(page.getByRole('heading', { name: /^(Je gegevens|Your details)$/, level: 1 })).toBeVisible();
@@ -217,7 +217,7 @@ test('on a full date the group’s other locations are linked; there is no unifi
   await expect(sibling).toHaveCount(1);
   await expect(sibling).toHaveAttribute('href', `/book/${slugs.amersfoort}?date=${date}&pax=9`);
   await expect(page.getByText('Op deze dag is voor dit gezelschap niets vrij. Kies een andere datum.')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Verder' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Kies een tijd' })).toBeDisabled();
   await sibling.click();
   await expect(page).toHaveURL(new RegExp(`/book/${slugs.amersfoort}\\?`));
   await expect(page.getByText('Noord Amersfoort').first()).toBeVisible();
@@ -265,11 +265,11 @@ test('at 360 px wide and by keyboard alone a guest books; nothing scrolls sidewa
   await page.goto(`/book/${slugs.utrecht}?date=${amsterdam(35)}`);
   await expect(page.getByRole('heading', { name: 'Reserveer je tafel' })).toBeVisible();
   await noSideScroll();
-  // The party and the date are native lists, reachable by keyboard; the link's date is chosen.
-  const dateList = page.getByRole('combobox', { name: 'Datum' });
-  await dateList.focus();
-  await expect(dateList).toBeFocused();
-  await expect(dateList).toHaveValue(amsterdam(35));
+  // The party stepper and the week row are buttons, reachable by keyboard; the link's date is chosen.
+  const day = page.getByRole('group', { name: 'Datum' }).locator(`[data-date="${amsterdam(35)}"]`);
+  await day.focus();
+  await expect(day).toBeFocused();
+  await expect(day).toHaveAttribute('aria-pressed', 'true');
   // Enter on a time selects it; Enter on Continue takes it and moves the focus to the next step.
   const first = page.getByRole('group', { name: 'Beschikbare tijden' }).getByRole('button').first();
   await first.focus();

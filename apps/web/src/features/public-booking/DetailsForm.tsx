@@ -315,9 +315,15 @@ export function DetailsForm({
       ) : null}
       {/* The prototype's summary box (`ww-sam`): when, and for how many. */}
       <div className="pub-sam">
-        <b>
-          {formatBusinessDate(date, locale)} · {slot.time}
-        </b>
+        {/* B37 redesign: the summary can be changed, back on the first step with the choice kept. */}
+        <span className="pub-sam-row">
+          <b>
+            {formatBusinessDate(date, locale)} · {slot.time}
+          </b>
+          <button type="button" className="pub-link" onClick={onBack}>
+            {t('pub.details.change')}
+          </button>
+        </span>
         <span>{t('pub.party.persons', { count: pax })}</span>
       </div>
       {reward ? (
@@ -441,12 +447,14 @@ export function DetailsForm({
           {formError}
         </p>
       ) : null}
-      <button type="submit" className="pub-cta" disabled={busy} aria-disabled={busy}>
-        {busy ? t('pub.details.busy') : request ? t('pub.details.sendRequest') : t('pub.details.confirm')}
-      </button>
-      <button type="button" className="pub-back" onClick={onBack}>
-        ← {t('pub.details.back')}
-      </button>
+      <div className="pub-actbar">
+        <button type="submit" className="pub-cta" disabled={busy} aria-disabled={busy}>
+          {busy ? t('pub.details.busy') : request ? t('pub.details.sendRequest') : t('pub.details.confirm')}
+        </button>
+        <button type="button" className="pub-back" onClick={onBack}>
+          ← {t('pub.details.back')}
+        </button>
+      </div>
     </form>
   );
 }

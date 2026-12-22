@@ -6,7 +6,19 @@ import { API_BASE } from '../../lib/api/client';
 import { Icon } from '../../ui/Icon';
 import { LanguageSwitch } from '../../ui/LanguageSwitch';
 import { PublicWordmark } from '../../ui/PublicWordmark';
+import { GuestitMark } from '../../../vendor/guestit-one/react/GuestitMark';
 import { type EditSlot, useWidgetImages } from './widget-images';
+
+/** Whether the page colour is dark, so the guestit. one mark in the footer takes its white version. */
+function isDark(hex: string | null | undefined): boolean {
+  if (!hex || !/^#[0-9A-Fa-f]{6}$/.test(hex)) return false;
+  const n = parseInt(hex.slice(1), 16);
+  const lin = (v: number) => {
+    const c = v / 255;
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  };
+  return 0.2126 * lin((n >> 16) & 255) + 0.7152 * lin((n >> 8) & 255) + 0.0722 * lin(n & 255) < 0.18;
+}
 
 interface Props {
   /** The restaurant, once known: its name heads the page and its widget styling applies (SET-003). */
@@ -92,6 +104,7 @@ export function PublicShell({ location, preview = false, embed = false, children
   const { slug } = useParams();
   const images = useWidgetImages();
   const design = location?.design;
+  const dark = isDark(design?.palette.page);
   useEmbedHeight(embed);
   // Part (b): the logo image and the top photo, when the design has them and they can be shown.
   const logoUrl = images.url(design?.logo.image);
@@ -214,6 +227,10 @@ export function PublicShell({ location, preview = false, embed = false, children
         </p>
       ) : null}
       <div className="pub-widget">
+        {/* B37 (product owner, 21-12-2026): the language choice at the top, where guests see it before anything else. */}
+        <div className="pub-langbar">
+          <LanguageSwitch codes remember={!preview} />
+        </div>
         {design && (variant === 'logo_above_photo' || (variant === 'logo' && bar)) ? (
           <div className={`pub-kop${bar ? '' : ' pub-kop-light'}`} style={bar ? plate : undefined}>
             {brand(bar)}
@@ -265,9 +282,10 @@ export function PublicShell({ location, preview = false, embed = false, children
           {children}
         </main>
         <footer className="pub-foot">
-          <LanguageSwitch codes remember={!preview} />
+          {/* B37 (product owner, 21-12-2026): "by guestit. one", the original mark; the language moved to the top. */}
           <p className="pub-door">
-            {t('pub.poweredBy')} <b>guestit.</b>
+            <span>{t('pub.poweredBy')}</span>
+            <GuestitMark className="pub-door-mark" width={128} background={dark ? 'dark' : 'light'} />
           </p>
         </footer>
       </div>

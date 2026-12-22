@@ -3986,7 +3986,11 @@
       "maxParties": "Maximum op de wachtlijst",
       "maxPartiesHint": "Hoeveel gezelschappen per dag tegelijk op de wachtlijst mogen staan. Daarna kan er niemand meer bij.",
       "noLimit": "Geen maximum",
-      "parties": "{count, plural, one {# gezelschap} other {# gezelschappen}}"
+      "parties": "{count, plural, one {# gezelschap} other {# gezelschappen}}",
+      "softMin": "Zacht minimum online",
+      "softMinHint": "Is er geen tafel meer vrij die bij de groep past, dan mag een kleinere groep online toch aan een grotere tafel, met hooguit zoveel lege stoelen.",
+      "softMinOff": "Uit",
+      "softMinSeats": "{count, plural, one {# lege stoel} other {# lege stoelen}}"
     },
     "widgetOverview": {
       "title": "Boekingswidget",
@@ -4620,7 +4624,8 @@
       "packageUntil": "Te boeken tot en met {date}.",
       "giftCard": "Cadeaubon met {amount} saldo.",
       "giftCardNoted": "We laten het restaurant weten dat je hem meeneemt; je gebruikt hem bij je bezoek.",
-      "remove": "Weghalen"
+      "remove": "Weghalen",
+      "title": "Cadeaubon of arrangement"
     },
     "documentTitle": "Reserveer je tafel · {name}",
     "loading": "De reserveringspagina wordt geladen…",
@@ -4657,7 +4662,10 @@
         "full": "niets vrij voor deze groep",
         "closed": "gesloten",
         "outside": "buiten de boekingsperiode"
-      }
+      },
+      "title": "Kies een datum",
+      "today": "Vandaag",
+      "tomorrow": "Morgen"
     },
     "date": {
       "full": "Op {date} is er online niets vrij voor {guests}.",
@@ -4678,7 +4686,9 @@
       "shortened": "Om {time} kan de tafel {minutes} minuten voor je vrij blijven, tot {until}.",
       "request": "aanvraag",
       "holding": "De tafel wordt vastgehouden…",
-      "noneDay": "Op deze dag is voor dit gezelschap niets vrij. Kies een andere datum."
+      "noneDay": "Op deze dag is voor dit gezelschap niets vrij. Kies een andere datum.",
+      "all": "Alle tijden ({count})",
+      "fewer": "Minder tijden"
     },
     "offers": {
       "label": "Aanbiedingen die gelden",
@@ -4723,7 +4733,8 @@
         "failed": "De reservering kon niet worden afgerond. Probeer het opnieuw.",
         "PUBLIC_BOOKING_CLOSED": "Dit restaurant neemt op dit moment geen online reserveringen aan.",
         "GOOGLE_PAUSED": "Reserveren via Google kan op dit moment niet. Bel het restaurant."
-      }
+      },
+      "change": "Wijzig"
     },
     "captcha": {
       "title": "Bevestig dat je geen robot bent",
@@ -4872,7 +4883,7 @@
       }
     },
     "continue": "Verder",
-    "poweredBy": "mogelijk gemaakt door",
+    "poweredBy": "by",
     "shop": {
       "documentTitle": "Cadeaubonnen · {name}",
       "loading": "De webshop wordt geladen…",
@@ -5005,6 +5016,13 @@
       "block": "{opens}–{closes}",
       "blockNextDay": "{opens}–{closes} (volgende dag)",
       "hoursNote": "De tijden om te reserveren kunnen afwijken van de openingstijden."
+    },
+    "continueAt": "{label} · {time}",
+    "week": {
+      "previous": "Vorige week",
+      "next": "Volgende week",
+      "open": "Kalender openen, {month}",
+      "full": "vol"
     }
   },
   "admin": {
@@ -5728,6 +5746,43 @@
         "soldPackages": "Verkochte arrangementen",
         "file": "cadeaubonnen"
       }
+    },
+    "advice": {
+      "title": "Meekijker",
+      "sub": "{count, plural, one {Advies over je tafels en hun regels, uitgerekend met wat de widget gasten online aanbiedt, vandaag. Book verandert zelf niets.} other {Advies over je tafels en hun regels, uitgerekend met wat de widget gasten online aanbiedt, de komende # dagen. Book verandert zelf niets.}}",
+      "none": "{count, plural, one {Niets gevonden. Bekeken: # dag met reserveringen.} other {Niets gevonden. Bekeken: # dagen met reserveringen.}}",
+      "minimumTitle": "{count, plural, one {Gasten alleen kunnen online niet boeken ({days}×)} other {Groepen van # kunnen online niet boeken ({days}×)}}",
+      "minimumBody": "{count, plural, one {Een gast alleen krijgt online geen tijd op {dates}.} other {Groepen van # krijgen online geen tijd op {dates}.}}",
+      "moreDates": "{count, plural, one {En nog # dag.} other {En nog # dagen.}}",
+      "minimumTables": "{count, plural, one {Tafel {tables} is dan vrij en groot genoeg, maar heeft een hoger minimum.} other {De tafels {tables} zijn dan vrij en groot genoeg, maar hebben een hoger minimum.}}",
+      "demand": "Afgelopen 4 weken: {count} keer gezocht voor {party}, waarvan {rejected} keer zonder enige tijd die dag.",
+      "minimumDo": "{count, plural, one {Advies: zet daar het minimum op 1, of maak een kleine tafel bij.} other {Advies: zet daar het minimum op #, of maak meer tafels voor # die je aan elkaar kunt schuiven.}}",
+      "combinationTitle": "Combinatie {name} belooft meer plaatsen dan er stoelen zijn",
+      "combinationBody": "{name} staat op maximaal {max} gasten, maar de tafels hebben samen {seats} stoelen.",
+      "combinationDo": "Advies: zet het maximum op {seats}.",
+      "largeTitle": "{tables}: online te boeken voor kleine groepen",
+      "largeBody": "Een stel kan online een tafel van 20 plaatsen of meer krijgen als de rest vol is.",
+      "largeDo": "Advies: zet online boeken daar uit, of het minimum hoger.",
+      "apply": "Advies toepassen",
+      "confirmTitle": "{count, plural, one {Deze wijziging wordt doorgevoerd:} other {Deze # wijzigingen worden doorgevoerd:}}",
+      "confirm": "Bevestigen",
+      "cancel": "Annuleren",
+      "applied": "Doorgevoerd. Het advies wordt opnieuw berekend.",
+      "stale": "Niet doorgevoerd: de tafels zijn intussen gewijzigd. Laad de pagina opnieuw.",
+      "failed": "Niet gelukt. Probeer het opnieuw of pas het aan bij Tafels & zones.",
+      "changeMin": "{label}: minimum {from} → {to}",
+      "changeSeats": "{label}: maximum {from} → {to}",
+      "changeOnline": "{label}: niet meer online te boeken",
+      "searchesTitle": "{count, plural, one {Groepen van # vinden online vaak geen enkele tijd} other {Groepen van # vinden online vaak geen enkele tijd}}",
+      "searchesBody": "{count, plural, one {# keer} other {# keer}} zocht een groep van {party} de afgelopen 4 weken een hele dag zonder één vrije tijd, van de {of} zoekopdrachten voor die grootte.",
+      "searchesDo": "Advies: kijk of er tafels of combinaties voor deze grootte bij kunnen, of zet zulke groepen op aanvraag.",
+      "idleTitle": "{count, plural, one {# tafel werd 4 weken niet gebruikt} other {# tafels werden 4 weken niet gebruikt}}",
+      "idleBody": "{count, plural, one {Tafel {tables} is online te boeken, maar kreeg geen enkele van de {bookings} boekingen van de afgelopen 4 weken.} other {De tafels {tables} zijn online te boeken, maar kregen geen enkele van de {bookings} boekingen van de afgelopen 4 weken.}}",
+      "idleDo": "{count, plural, one {Advies: kijk of deze tafel een te hoog minimum heeft, slecht ligt of beter anders ingedeeld kan worden.} other {Advies: kijk of deze tafels een te hoog minimum hebben, slecht liggen of beter anders ingedeeld kunnen worden.}}",
+      "noShowTitle": "Veel no-shows op {day} ({share})",
+      "noShowBody": "Van de {of} afgeronde boekingen op {day} in de afgelopen 90 dagen kwamen er {count} niet opdagen.",
+      "noShowDo": "Advies: stuur op die dag een extra herinnering of vraag een aanbetaling.",
+      "summaryBy": "Samengevat door Claude op basis van de berekende cijfers hieronder. Controleer het advies zelf."
     }
   },
   "predict": {

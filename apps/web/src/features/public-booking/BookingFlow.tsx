@@ -16,8 +16,10 @@ import { ApiError, newIdempotencyKey, randomId } from '../../lib/api/client';
 import { keepsSubmitKey, useSubmitKey } from '../../lib/api/submit-key';
 import { challengeWaits, refusedAnswers } from '../../lib/captcha/Turnstile';
 import { addDays, formatBusinessDate, formatMoney, formatTime } from '../../lib/i18n';
+import { Icon } from '../../ui/Icon';
 import { LoadingState } from '../../ui/States';
 import { publicApi } from './api';
+import { Calendar, selectable } from './Calendar';
 import { CaptchaChallenge } from './CaptchaChallenge';
 import { DetailsForm, type GuestDetails } from './DetailsForm';
 import { type AppliedGiftCard, GiftCardCode } from './GiftCardCode';
@@ -40,13 +42,54 @@ const monthOf = (date: string) => date.slice(0, 7);
 const MAX_DATES = 90;
 const slotKey = (slot: AvailabilitySlot) => `${slot.time}-${slot.occurrence ?? ''}`;
 
-/** "Zo 13 dec": the prototype's date label (wedDatumLbl), in the guest's language. */
-function dateLabel(date: string, locale: string): string {
-  const text = new Intl.DateTimeFormat(locale, { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' })
+/** How many times the first screen shows before "All times" (B37 redesign, product owner 21-12-2026). */
+export const FIRST_TIMES = 8;
+
+/**
+ * At most `max` times spread evenly over the list, in their own order; the
+ * guest's own choice always stays in view, in place of the nearest pick.
+ */
+export function representativeTimes<T>(list: readonly T[], keep: T | null, max = FIRST_TIMES): T[] {
+  if (list.length <= max) return [...list];
+  const picked = new Set<number>();
+  for (let i = 0; i < max; i++) picked.add(Math.round((i * (list.length - 1)) / (max - 1)));
+  const kept = keep === null ? -1 : list.indexOf(keep);
+  if (kept >= 0 && !picked.has(kept)) {
+    let nearest = -1;
+    let best = Infinity;
+    for (const i of picked) {
+      if (Math.abs(i - kept) < best) {
+        best = Math.abs(i - kept);
+        nearest = i;
+      }
+    }
+    picked.delete(nearest);
+    picked.add(kept);
+  }
+  return [...picked].sort((a, b) => a - b).map((i) => list[i]!);
+}
+
+/** YYYY-MM moved by whole months. */
+function shiftMonth(month: string, step: number): string {
+  const [y, m] = month.split('-').map(Number) as [number, number];
+  return new Date(Date.UTC(y, m - 1 + step, 1)).toISOString().slice(0, 7);
+}
+
+function formatDay(date: string, locale: string, options: Intl.DateTimeFormatOptions): string {
+  return new Intl.DateTimeFormat(locale, { ...options, timeZone: 'UTC' })
     .format(new Date(`${date}T12:00:00Z`))
     .replace(/\./g, '');
-  return text.charAt(0).toUpperCase() + text.slice(1);
 }
+
+/** "december 2026", or both months (and years) when the week crosses a boundary. */
+export function weekLabel(first: string, last: string, locale: string): string {
+  if (first.slice(0, 7) === last.slice(0, 7)) return formatDay(first, locale, { month: 'long', year: 'numeric' });
+  const end = formatDay(last, locale, { month: 'short', year: 'numeric' });
+  return first.slice(0, 4) === last.slice(0, 4)
+    ? `${formatDay(first, locale, { month: 'short' })} – ${end}`
+    : `${formatDay(first, locale, { month: 'short', year: 'numeric' })} – ${end}`;
+}
+
 const isCode = (error: unknown, code: string) => error instanceof ApiError && error.code === code;
 
 /** ISO weekday of a calendar date, 1 = Monday … 7 = Sunday (FEAT-020: the weekdays a type is offered on). */
@@ -111,6 +154,12 @@ export function BookingFlow({
   const today = location.today;
 
   const [step, setStep] = useState<Step>('choose');
+  // B37 redesign: the first step's own sub-views (the month calendar, the gift card code), the week shown
+  // (an index into the dates; null follows the chosen date), the calendar's month and "all times".
+  const [view, setView] = useState<'main' | 'calendar' | 'gift'>('main');
+  const [weekStart, setWeekStart] = useState<number | null>(null);
+  const [calendarMonth, setCalendarMonth] = useState<string | null>(null);
+  const [allTimes, setAllTimes] = useState(false);
   const [pax, setPax] = useState(start.pax);
   // The date the guest picked (or the link preselected); else the first date with room.
   const [chosen, setChosen] = useState<string | null>(start.date && start.date >= today ? start.date : null);
@@ -212,7 +261,7 @@ export function BookingFlow({
       return;
     }
     heading.current?.focus({ preventScroll: preview });
-  }, [step, preview]);
+  }, [step, view, preview]);
 
   const guests = t('pub.party.guests', { count: pax });
   const status = date ? statuses?.[date] : undefined;
@@ -221,6 +270,7 @@ export function BookingFlow({
   const go = (next: Step) => {
     setChallenge(null);
     setReholding(false);
+    setView('main');
     setStep(next);
   };
 
@@ -495,13 +545,107 @@ export function BookingFlow({
   };
 
   let body: ReactNode;
-  if (step === 'choose') {
-    const slots = dayQuery.data?.slots ?? [];
-    const maxPax = location.groupRequestsEnabled
-      ? Math.max(20, location.onlineMaxParty)
-      : Math.max(12, location.onlineMaxParty);
-    const typeName = packageCheck?.productName ?? types.find((type) => type.id === chosenType)?.name;
+  const slots = dayQuery.data?.slots ?? [];
+  // B37 redesign: the guest's time stays chosen while the new date or party still offers it, never another one.
+  const current =
+    selected && date && status === 'bookable'
+      ? (slots.find((option) => slotKey(option) === slotKey(selected)) ?? null)
+      : null;
+  const maxPax = location.groupRequestsEnabled
+    ? Math.max(20, location.onlineMaxParty)
+    : Math.max(12, location.onlineMaxParty);
+  /** A date from the week, the calendar or a suggestion; the time stays if that date offers it too. */
+  const pickDate = (next: string) => {
+    setChosen(next);
+    setOffers(null);
+    setWeekStart(null);
+    setCalendarMonth(null);
+    setView('main');
+  };
+  const back = (label: string) => (
+    <button type="button" className="pub-round" aria-label={label} onClick={() => setView('main')}>
+      <Icon name="left" />
+    </button>
+  );
+  if (step === 'choose' && view === 'calendar') {
+    const first = dates[0]!.slice(0, 7);
+    const last = dates[dates.length - 1]!.slice(0, 7);
+    const month = calendarMonth ?? (date ?? today).slice(0, 7);
+    const tomorrow = addDays(today, 1);
+    body = (
+      <>
+        <div className="pub-subhead">
+          {back(t('pub.details.back'))}
+          <h1 ref={heading} tabIndex={-1}>
+            {t('pub.calendar.title')}
+          </h1>
+        </div>
+        <Calendar
+          month={month}
+          statuses={statuses}
+          selected={date}
+          onSelect={pickDate}
+          onMonth={(stepBy) => setCalendarMonth(shiftMonth(month, stepBy))}
+          canPrevious={month > first}
+          canNext={month < last}
+        />
+        <div className="pub-quick">
+          <button
+            type="button"
+            className="pub-outline"
+            disabled={!selectable(statuses?.[today])}
+            onClick={() => pickDate(today)}
+          >
+            {t('pub.calendar.today')}
+          </button>
+          <button
+            type="button"
+            className="pub-outline"
+            disabled={!dates.includes(tomorrow) || !selectable(statuses?.[tomorrow])}
+            onClick={() => pickDate(tomorrow)}
+          >
+            {t('pub.calendar.tomorrow')}
+          </button>
+        </div>
+      </>
+    );
+  } else if (step === 'choose' && view === 'gift') {
+    body = (
+      <>
+        <div className="pub-subhead">
+          {back(t('pub.details.back'))}
+          <h1 ref={heading} tabIndex={-1}>
+            {t('pub.giftCard.title')}
+          </h1>
+        </div>
+        <GiftCardCode
+          slug={slug}
+          preview={preview}
+          applied={null}
+          startOpen
+          onApply={(applied) => {
+            setGiftCard(applied);
+            setSelected(null);
+            setOffers(null);
+            // A package suggests its guests; the guest may still change the party.
+            const guestsOfPackage = applied.check.kind === 'package' ? applied.check.packageGuests : null;
+            if (guestsOfPackage && guestsOfPackage <= maxPax) setPax(guestsOfPackage);
+            setView('main');
+          }}
+          onRemove={() => setGiftCard(null)}
+        />
+      </>
+    );
+  } else if (step === 'choose') {
     const tooLarge = route === 'too-large';
+    // The week shown: seven dates from today on, the one with the chosen date unless the guest paged.
+    const at = date ? Math.max(0, dates.indexOf(date)) : 0;
+    const weekFrom = Math.min(weekStart ?? at - (at % 7), Math.max(0, dates.length - 1));
+    const week = dates.slice(weekFrom, weekFrom + 7);
+    const monthText = week.length ? weekLabel(week[0]!, week[week.length - 1]!, locale) : '';
+    const shownTimes = allTimes ? slots : representativeTimes(slots, current);
+    const ownButton = Boolean(location.design.texts[locale]?.button?.trim());
+    const label = own('button', t('pub.continue'));
     body = (
       <>
         <h1 ref={heading} tabIndex={-1}>
@@ -511,62 +655,96 @@ export function BookingFlow({
         <Notices location={location} locale={locale} />
         {/* Locked while a challenge is open (DR-77): its answer repeats exactly the hold the guest asked for. */}
         <fieldset className="pub-choose-fields" disabled={challenge !== null}>
-          <div className="pub-row">
-            <label className="pub-sel">
-              <select
-                aria-label={t('pub.party.label')}
-                value={pax}
-                onChange={(event) => {
-                  setPax(Number(event.target.value));
-                  setSelected(null);
+          {/* B37 redesign: the party with − and +, the inspiration's first row. */}
+          <div className="pub-partyrow" role="group" aria-label={t('pub.party.label')}>
+            <span className="pub-partycount" aria-live="polite">
+              <Icon name="users" />
+              {t('pub.party.persons', { count: pax })}
+            </span>
+            <span className="pub-stepper">
+              <button
+                type="button"
+                aria-label={t('pub.party.less')}
+                disabled={pax <= 1}
+                onClick={() => {
+                  setPax(pax - 1);
                   setOffers(null);
                 }}
               >
-                {Array.from({ length: Math.max(maxPax, pax) }, (_, i) => i + 1).map((n) => (
-                  <option key={n} value={n}>
-                    {t('pub.party.persons', { count: n })}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="pub-sel">
-              <select
-                aria-label={t('pub.date.label')}
-                value={date ?? ''}
-                onChange={(event) => {
-                  setChosen(event.target.value);
-                  setSelected(null);
+                −
+              </button>
+              <button
+                type="button"
+                aria-label={t('pub.party.more')}
+                disabled={pax >= maxPax}
+                onClick={() => {
+                  setPax(pax + 1);
                   setOffers(null);
                 }}
               >
-                {date === null ? <option value="">{t('pub.date.label')}</option> : null}
-                {dates.map((d) => (
-                  <option key={d} value={d} disabled={statuses ? !open(statuses[d]) : false}>
-                    {dateLabel(d, locale)}
-                    {statuses?.[d] === 'closed' ? ` · ${t('pub.date.closed')}` : ''}
-                  </option>
-                ))}
-              </select>
-            </label>
+                +
+              </button>
+            </span>
           </div>
-          <GiftCardCode
-            slug={slug}
-            preview={preview}
-            applied={giftCard}
-            onApply={(applied) => {
-              setGiftCard(applied);
-              setSelected(null);
-              setOffers(null);
-              // A package suggests its guests; the guest may still change the party.
-              const guestsOfPackage = applied.check.kind === 'package' ? applied.check.packageGuests : null;
-              if (guestsOfPackage && guestsOfPackage <= maxPax) setPax(guestsOfPackage);
-            }}
-            onRemove={() => {
-              setGiftCard(null);
-              setSelected(null);
-              setOffers(null);
-            }}
-          />
+          {/* Seven dates in a row; the month opens the whole calendar. */}
+          <div className="pub-dayhead">
+            <button
+              type="button"
+              className="pub-monthbtn"
+              aria-label={t('pub.week.open', { month: monthText })}
+              onClick={() => {
+                setCalendarMonth(null);
+                setView('calendar');
+              }}
+            >
+              <Icon name="cal" />
+              <span>{monthText}</span>
+              <Icon name="chev" />
+            </button>
+            <span className="pub-weeknav">
+              <button
+                type="button"
+                aria-label={t('pub.week.previous')}
+                disabled={weekFrom === 0}
+                onClick={() => setWeekStart(Math.max(0, weekFrom - 7))}
+              >
+                <Icon name="left" />
+              </button>
+              <button
+                type="button"
+                aria-label={t('pub.week.next')}
+                disabled={weekFrom + 7 >= dates.length}
+                onClick={() => setWeekStart(weekFrom + 7)}
+              >
+                <Icon name="right" />
+              </button>
+            </span>
+          </div>
+          <div className="pub-week" role="group" aria-label={t('pub.date.label')}>
+            {week.map((d) => {
+              const dayStatus = statuses?.[d];
+              return (
+                <button
+                  key={d}
+                  type="button"
+                  className="pub-wday"
+                  data-date={d}
+                  data-status={dayStatus ?? 'loading'}
+                  aria-pressed={d === date}
+                  // Tappable while the month loads; only a known closed, past or outside day is shut.
+                  disabled={dayStatus !== undefined && !open(dayStatus)}
+                  aria-label={`${formatBusinessDate(d, locale)}${
+                    dayStatus && dayStatus !== 'bookable' ? `, ${t(`pub.calendar.day.${dayStatus}`)}` : ''
+                  }`}
+                  onClick={() => pickDate(d)}
+                >
+                  <small>{formatDay(d, locale, { weekday: 'short' })}</small>
+                  <b>{Number(d.slice(8))}</b>
+                  {dayStatus === 'full' ? <i>{t('pub.week.full')}</i> : null}
+                </button>
+              );
+            })}
+          </div>
         </fieldset>
         {route === 'request' ? (
           <p className="pub-note">{t('pub.party.request', { max: location.onlineMaxParty })}</p>
@@ -684,9 +862,22 @@ export function BookingFlow({
                 </div>
               </>
             ) : null}
-            <h2 className="pub-h" id="pub-times-h">
-              {own('timesHeading', t('pub.time.label'))}
-            </h2>
+            <div className="pub-timeshead">
+              <h2 className="pub-h" id="pub-times-h">
+                {own('timesHeading', t('pub.time.label'))}
+              </h2>
+              {date && status === 'bookable' && slots.length > FIRST_TIMES && !challenge ? (
+                <button
+                  type="button"
+                  className="pub-more"
+                  aria-expanded={allTimes}
+                  onClick={() => setAllTimes(!allTimes)}
+                >
+                  {allTimes ? t('pub.time.fewer') : t('pub.time.all', { count: slots.length })}
+                  <Icon name={allTimes ? 'chevup' : 'chev'} />
+                </button>
+              ) : null}
+            </div>
             {experienceNotice ? (
               <p className="pub-note pub-warn" role="alert">
                 {t('pub.experience.goneTaken', { alternative: experienceNotice.alternative })}
@@ -711,37 +902,36 @@ export function BookingFlow({
             ) : (
               <div className="pub-times" role="group" aria-labelledby="pub-times-h" aria-busy={busy || undefined}>
                 {date && status === 'bookable' && slots.length ? (
-                  slots.map((option) => (
-                    <button
-                      key={slotKey(option)}
-                      type="button"
-                      className="pub-time"
-                      disabled={busy}
-                      aria-pressed={selected ? slotKey(selected) === slotKey(option) : false}
-                      onClick={() => {
-                        setNotice(null);
-                        setExperienceNotice(null);
-                        setOffers(null);
-                        setPicked(null);
-                        setSelected(option);
-                      }}
-                    >
-                      {option.time}
-                      {option.route === 'request' ? <small> {t('pub.time.request')}</small> : null}
-                    </button>
-                  ))
+                  shownTimes.map((option) => {
+                    const on = current ? slotKey(current) === slotKey(option) : false;
+                    return (
+                      <button
+                        key={slotKey(option)}
+                        type="button"
+                        className="pub-time"
+                        disabled={busy}
+                        aria-pressed={on}
+                        onClick={() => {
+                          setNotice(null);
+                          setExperienceNotice(null);
+                          setOffers(null);
+                          setPicked(null);
+                          setSelected(option);
+                        }}
+                      >
+                        {on ? <Icon name="check" /> : null}
+                        {option.time}
+                        {option.route === 'request' ? <small> {t('pub.time.request')}</small> : null}
+                      </button>
+                    );
+                  })
                 ) : (
                   <span className="pub-none">{t('pub.time.noneDay')}</span>
                 )}
               </div>
             )}
             {busy ? <p role="status">{t('pub.time.holding')}</p> : null}
-            {selected && !challenge ? (
-              <p className="pub-choice">
-                {[t('pub.party.persons', { count: pax }), selected.time, typeName].filter(Boolean).join(' · ')}
-              </p>
-            ) : null}
-            {typeMissing && selected ? <p className="pub-hint">{t('pub.type.choose')}</p> : null}
+            {typeMissing && current ? <p className="pub-hint">{t('pub.type.choose')}</p> : null}
             {offers && !challenge ? (
               <ExperienceCard
                 offers={offers.list}
@@ -754,15 +944,48 @@ export function BookingFlow({
                 }}
                 onContinue={() => takeHold(offers.chosen, picked ?? undefined)}
               />
+            ) : null}
+            {/* B37 redesign: the gift card or package as one row, with a step of its own. */}
+            {giftCard ? (
+              <GiftCardCode
+                slug={slug}
+                preview={preview}
+                applied={giftCard}
+                onApply={() => undefined}
+                onRemove={() => {
+                  setGiftCard(null);
+                  setSelected(null);
+                  setOffers(null);
+                }}
+              />
             ) : (
               <button
                 type="button"
-                className="pub-cta"
-                disabled={!selected || typeMissing || busy || challenge !== null}
-                onClick={() => selected && chooseTime(selected)}
+                className="pub-giftrow"
+                disabled={challenge !== null}
+                onClick={() => setView('gift')}
               >
-                {own('button', t('pub.continue'))}
+                <Icon name="gift" />
+                <span>{t('pub.giftCard.open')}</span>
+                <Icon name="right" />
               </button>
+            )}
+            {offers && !challenge ? null : (
+              // The action stays in view at the bottom while the middle scrolls; it names the chosen time.
+              <div className="pub-actbar">
+                <button
+                  type="button"
+                  className="pub-cta"
+                  disabled={!current || typeMissing || busy || challenge !== null}
+                  onClick={() => current && chooseTime(current)}
+                >
+                  {current
+                    ? t('pub.continueAt', { label, time: current.time })
+                    : ownButton
+                      ? label
+                      : t('pub.date.choose')}
+                </button>
+              </div>
             )}
           </>
         )}
@@ -812,10 +1035,10 @@ export function BookingFlow({
                   }
             }
             onBack={() => {
+              // B37 redesign: back to change the choice; the time stays chosen, Continue holds it again.
               setHold(null);
               setExperience(null);
               setExperienceNotice(null);
-              setSelected(null);
               go('choose');
             }}
             submit={async (details: GuestDetails, idempotencyKey: string, captchaToken?: string) => {

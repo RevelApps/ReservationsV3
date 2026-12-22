@@ -57,6 +57,9 @@ export class CapacitySettingsRepository extends ScopedRepository {
         arrival_max_per_slot: body.arrivalMaxPerSlot,
         overbooking_enabled: body.overbookingEnabled,
         hold_minutes: body.holdMinutes,
+        // DR-198: left out keeps what is stored, so an older screen never switches it off.
+        soft_minimum_extra_seats:
+          body.softMinimumExtraSeats === undefined ? before.softMinimumExtraSeats : body.softMinimumExtraSeats,
       };
       if (current) {
         await trx

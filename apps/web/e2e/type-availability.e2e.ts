@@ -97,6 +97,9 @@ test('a weekend type with a last arrival: set in the settings, followed by the b
   await expect(question.getByRole('radio', { name: TYPE })).toHaveAttribute('aria-checked', 'true');
   const times = guest.getByRole('group', { name: 'Beschikbare tijden' }).getByRole('button');
   await expect(times.first()).toBeVisible();
+  // B37: the first screen shows a spread of times; open them all to read the last one.
+  const all = guest.getByRole('button', { name: /^Alle tijden/ });
+  if (await all.isVisible()) await all.click();
   const offered = (await times.allTextContents()).map((text) => text.trim().slice(0, 5));
   // AC-2: the last arrival is 20:00, though the restaurant is open all day.
   expect(offered.at(-1)).toBe('20:00');

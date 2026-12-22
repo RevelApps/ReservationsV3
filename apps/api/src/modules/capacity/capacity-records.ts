@@ -23,6 +23,7 @@ export const DEFAULT_CAPACITY = {
   arrivalMaxPerSlot: null,
   overbookingEnabled: false,
   holdMinutes: 10,
+  softMinimumExtraSeats: null,
 } as const;
 
 const hhmm = (value: string) => value.slice(0, 5);
@@ -52,6 +53,7 @@ export async function loadCapacitySettings(trx: Transaction<DB>, locationId: str
     arrivalMaxPerSlot: row.arrival_max_per_slot,
     overbookingEnabled: row.overbooking_enabled,
     holdMinutes: row.hold_minutes,
+    softMinimumExtraSeats: row.soft_minimum_extra_seats,
     arrivalWindows,
     version: row.version,
   };
@@ -63,6 +65,7 @@ export const toRuleSettings = (settings: CapacitySettings): RuleSettings => ({
   arrivalMaxPerSlot: settings.arrivalMaxPerSlot,
   overbookingEnabled: settings.overbookingEnabled,
   arrivalWindows: settings.arrivalWindows,
+  softMinimumExtraSeats: settings.softMinimumExtraSeats,
 });
 
 /** Meaning the contract cannot check: ordered windows that do not overlap on one weekday. */

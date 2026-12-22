@@ -184,6 +184,8 @@ import {
   DayStrip,
   ConversationThread,
   OptimizerKpis,
+  AdviceSummary,
+  LocationAdvice,
   Predictions,
   type PredictionKind,
   OrganisationReport,
@@ -1024,6 +1026,11 @@ export const api = {
   /** The table planner's figures over business dates from–to (report.read; OPT-010). */
   optimizerKpis: (scope: Scope, from: string, to: string) =>
     apiRequest('GET', at(scope, `/reports/optimizer${query({ from, to })}`), { schema: OptimizerKpis }),
+  /** The watcher (FEAT-037; DR-197): read-only advice on tables and their rules for business dates from–to (report.read). */
+  locationAdvice: (scope: Scope, from: string, to: string) =>
+    apiRequest('GET', at(scope, `/reports/advice${query({ from, to })}`), { schema: LocationAdvice }),
+  locationAdviceSummary: (scope: Scope, from: string, to: string, locale: string) =>
+    apiRequest('GET', at(scope, `/reports/advice/summary${query({ from, to, locale })}`), { schema: AdviceSummary }),
   /** Advisory predictions for one business date (prediction.read; PRED-001..005). */
   predictions: (scope: Scope, date: string, kind?: PredictionKind) =>
     apiRequest('GET', at(scope, `/predictions${query({ date, kind })}`), { schema: Predictions }),

@@ -129,6 +129,10 @@ test('at 600 px the Google page fits', async ({ browser }) => {
 test('a guest books through the link on a phone: Google · link, and only then "Verbonden"', async ({ browser }) => {
   const guest = await guestPage(browser, '10.33.0.1', { width: 390, height: 844 });
   await guest.goto(`/book/${slug}?ref=google&date=${amsterdam(73)}`);
+  // B37: the first screen shows a spread of times; every time is one tap away.
+  await expect(guest.getByRole('group', { name: 'Beschikbare tijden' }).getByRole('button').first()).toBeVisible();
+  const all = guest.getByRole('button', { name: /^Alle tijden/ });
+  if (await all.isVisible()) await all.click();
   await guest.getByRole('group', { name: 'Beschikbare tijden' }).getByRole('button', { name: '19:00' }).click();
   await guest.getByRole('button', { name: 'Verder' }).click();
   // A Booking Experience offer may come first: the guest keeps their own time.
@@ -178,10 +182,10 @@ test('paused, a visitor from Google gets the phone page; the plain link books; r
   await visitor.goto(`/book/${slug}?ref=google&date=${amsterdam(74)}`);
   await expect(visitor.getByRole('heading', { name: 'Reserveren via Google kan nu niet', level: 1 })).toBeVisible();
   await expect(visitor.getByText('Je kunt het restaurant bellen: 030 123 4567.')).toBeVisible();
-  await expect(visitor.getByRole('button', { name: 'Verder' })).toHaveCount(0);
+  await expect(visitor.getByRole('button', { name: /^(Verder|Kies een tijd)/ })).toHaveCount(0);
   await shot(visitor, '07-google-paused.390.nl');
   await visitor.goto(`/book/${slug}?date=${amsterdam(74)}`);
-  await expect(visitor.getByRole('button', { name: 'Verder' })).toBeVisible();
+  await expect(visitor.getByRole('button', { name: /^(Verder|Kies een tijd)/ })).toBeVisible();
   await visitor.context().close();
 
   await page.getByRole('button', { name: 'Weer aanzetten' }).click();

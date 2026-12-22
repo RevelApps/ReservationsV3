@@ -9,9 +9,16 @@
  * - own_button: every element with data-guestit-open on the page opens it;
  * - embedded: the booking page sits where the script tag is.
  * The page is the published widget at /embed/<slug>, which only the
- * location's allowed hosts may frame. The button label and colours follow
- * the published design (data-label and data-colour are the fallback). No
+ * location's allowed hosts may frame. The button label and corner follow the
+ * published design (data-label and data-position are the fallback). No
  * cookies, nothing is stored on the restaurant's site.
+ *
+ * B37 (21-12-2026, product owner): the floating button and the panel around
+ * the widget wear guestit. one (linen, graphite, action blue); the panel grows
+ * out of the button: a side panel on a wide screen, a sheet from below on a
+ * phone. Inside the panel the widget keeps the restaurant's own design.
+ * Everything this script adds carries the gi- prefix and one <style> element,
+ * so it never touches the site's own styles. Reduced motion: no animation.
  */
 (function () {
   'use strict';
@@ -26,11 +33,16 @@
   var src = origin + '/embed/' + slug + (langs[lang] ? '?lang=' + lang : '');
   var frames = [];
   var Z = 2147483000;
+  // guestit. one brand values (apps/web/vendor/guestit-one/tokens.json; embed-launcher.test.ts keeps them equal).
+  var G1 = { graphite: '#0E1118', linen: '#F6F3ED', action: '#295FE3', outline: '#739EFF' };
+  var CLOSE = { nl: 'Sluiten', en: 'Close', de: 'Schließen', fr: 'Fermer' };
+  var title = script.getAttribute('data-title') || 'Reserveren';
+  var closeLabel = script.getAttribute('data-close') || CLOSE[lang] || CLOSE.nl;
 
   function frame(height) {
     var f = document.createElement('iframe');
     f.src = src;
-    f.title = script.getAttribute('data-title') || 'Reserveren';
+    f.title = title;
     f.setAttribute('data-guestit-frame', slug);
     f.style.cssText = 'display:block;border:0;width:100%;height:' + height + ';background:transparent';
     frames.push(f);
@@ -63,49 +75,150 @@
     return;
   }
 
+  var EASE = 'cubic-bezier(.22,.9,.25,1)';
+  var OPEN_MS = 460;
+  var CLOSE_MS = 320;
+  var CSS =
+    '.gi-launch{position:fixed;bottom:24px;z-index:' + (Z - 1) + ';display:inline-flex;align-items:center;gap:12px;' +
+    'height:60px;margin:0;padding:0 22px 0 14px;border:0;border-radius:30px;cursor:pointer;' +
+    'background:' + G1.linen + ';color:' + G1.graphite + ';font:700 16px/1 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;' +
+    'letter-spacing:0;box-shadow:0 10px 30px rgba(14,17,24,.28),0 0 0 1px rgba(14,17,24,.10);' +
+    'transform:translateY(110px);opacity:0;transition:transform 600ms ' + EASE + ',opacity 300ms ease,box-shadow .2s ease}' +
+    '.gi-launch.gi-in{transform:none;opacity:1}' +
+    '.gi-launch:hover{box-shadow:0 14px 36px rgba(14,17,24,.34),0 0 0 2px ' + G1.action + '}' +
+    '.gi-launch:active{transform:scale(.97)}' +
+    '.gi-launch:focus-visible,.gi-close:focus-visible{outline:3px solid ' + G1.outline + ';outline-offset:3px}' +
+    '.gi-launch.gi-hide{opacity:0;pointer-events:none;transition-duration:120ms}' +
+    '.gi-ico{flex:none;display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:' + G1.action + ';color:#fff}' +
+    '.gi-root{position:fixed;inset:0;z-index:' + Z + '}' +
+    '.gi-scrim{position:absolute;inset:0;background:rgba(14,17,24,.45);opacity:0;transition:opacity ' + OPEN_MS + 'ms ease}' +
+    '.gi-root.gi-open .gi-scrim{opacity:1}' +
+    '.gi-sheet{position:absolute;top:16px;right:16px;bottom:16px;width:min(440px,calc(100vw - 32px));overflow:hidden;' +
+    'background:' + G1.linen + ';border-radius:20px;box-shadow:0 24px 60px rgba(14,17,24,.40),0 0 0 1px rgba(14,17,24,.10)}' +
+    '.gi-root[data-side=left] .gi-sheet{right:auto;left:16px}' +
+    '.gi-sheet iframe{height:100%!important;opacity:0;transition:opacity 260ms ease 160ms}' +
+    '.gi-root.gi-open .gi-sheet iframe{opacity:1}' +
+    '.gi-close{position:absolute;top:10px;right:10px;z-index:1;display:grid;place-items:center;width:44px;height:44px;margin:0;padding:0;' +
+    'border:0;border-radius:50%;background:' + G1.graphite + ';color:#fff;cursor:pointer;box-shadow:0 2px 8px rgba(14,17,24,.3)}' +
+    '@media (max-width:560px){' +
+    '.gi-launch{bottom:16px;height:56px;padding:0 18px 0 12px}' +
+    '.gi-sheet,.gi-root[data-side=left] .gi-sheet{top:auto;left:0;right:0;bottom:0;width:100%;height:min(92vh,820px);border-radius:20px 20px 0 0}}' +
+    '@media (prefers-reduced-motion:reduce){.gi-launch,.gi-scrim,.gi-sheet,.gi-sheet iframe{transition:none!important}}';
+  var CAL =
+    '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" ' +
+    'stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4M16 3v4M3 10h18"/></svg>';
+  var CROSS =
+    '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" ' +
+    'aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+
+  function addStyle() {
+    if (document.getElementById('gi-style')) return;
+    var style = document.createElement('style');
+    style.id = 'gi-style';
+    style.textContent = CSS;
+    (document.head || document.documentElement).appendChild(style);
+  }
+  function still() {
+    return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  }
+
   var panel = null;
   var opener = null;
+  var side = script.getAttribute('data-position') === 'left' ? 'left' : 'right';
+
+  // The panel's clip as the rectangle of the element it grows from (its own coordinates).
+  function clipFrom(sheet, from) {
+    if (!from || !from.getBoundingClientRect) return 'inset(40% 0 0 0 round 20px)';
+    var b = from.getBoundingClientRect();
+    var p = sheet.getBoundingClientRect();
+    if (!b.width || !b.height) return 'inset(40% 0 0 0 round 20px)';
+    var top = Math.min(Math.max(0, b.top - p.top), p.height - 1);
+    var left = Math.min(Math.max(0, b.left - p.left), p.width - 1);
+    var right = Math.min(Math.max(0, p.right - b.right), p.width - left - 1);
+    var bottom = Math.min(Math.max(0, p.bottom - b.bottom), p.height - top - 1);
+    return 'inset(' + top + 'px ' + right + 'px ' + bottom + 'px ' + left + 'px round ' + Math.min(30, b.height / 2) + 'px)';
+  }
+
   function close() {
     if (!panel) return;
-    panel.parentNode.removeChild(panel);
+    var root = panel;
+    var sheet = root.querySelector('.gi-sheet');
     panel = null;
     document.removeEventListener('keydown', onKey);
+    root.removeAttribute('role');
+    root.removeAttribute('aria-modal');
+    root.setAttribute('aria-hidden', 'true');
+    var done = function () {
+      if (root.parentNode) root.parentNode.removeChild(root);
+    };
+    if (button) button.classList.remove('gi-hide');
+    if (still()) done();
+    else {
+      sheet.style.transition = 'clip-path ' + CLOSE_MS + 'ms ' + EASE;
+      sheet.style.clipPath = clipFrom(sheet, opener);
+      root.classList.remove('gi-open');
+      setTimeout(done, CLOSE_MS);
+    }
     if (opener && opener.focus) opener.focus();
   }
   function onKey(event) {
     if (event.key === 'Escape') close();
+    // Keep the focus inside the panel: the close button and the widget frame.
+    if (event.key === 'Tab' && panel) {
+      var shut = panel.querySelector('.gi-close');
+      var f = panel.querySelector('iframe');
+      if (event.shiftKey && document.activeElement === shut) {
+        event.preventDefault();
+        f.focus();
+      } else if (!event.shiftKey && document.activeElement === f) {
+        event.preventDefault();
+        shut.focus();
+      }
+    }
   }
   function open(from) {
     if (panel) return;
+    addStyle();
     opener = from || null;
     panel = document.createElement('div');
+    panel.className = 'gi-root';
     panel.setAttribute('data-guestit-panel', slug);
+    panel.setAttribute('data-side', side);
     panel.setAttribute('role', 'dialog');
     panel.setAttribute('aria-modal', 'true');
-    panel.setAttribute('aria-label', script.getAttribute('data-title') || 'Reserveren');
-    panel.style.cssText =
-      'position:fixed;inset:0;z-index:' + Z + ';background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center';
+    panel.setAttribute('aria-label', title);
+    var scrim = document.createElement('div');
+    scrim.className = 'gi-scrim';
+    scrim.addEventListener('click', close);
     var sheet = document.createElement('div');
-    sheet.style.cssText =
-      'position:relative;width:min(480px,100%);height:min(760px,100%);background:#fff;border-radius:12px;overflow:hidden;box-shadow:0 12px 40px rgba(0,0,0,.3)';
+    sheet.className = 'gi-sheet';
     var shut = document.createElement('button');
     shut.type = 'button';
-    shut.textContent = '×';
-    shut.setAttribute('aria-label', script.getAttribute('data-close') || 'Sluiten');
-    shut.style.cssText =
-      'position:absolute;top:6px;right:6px;z-index:1;width:36px;height:36px;border:0;border-radius:18px;background:rgba(255,255,255,.9);font:24px/36px sans-serif;cursor:pointer';
+    shut.className = 'gi-close';
+    shut.innerHTML = CROSS;
+    shut.setAttribute('aria-label', closeLabel);
     shut.addEventListener('click', close);
-    panel.addEventListener('click', function (event) {
-      if (event.target === panel) close();
-    });
     sheet.appendChild(shut);
     sheet.appendChild(frame('100%'));
+    panel.appendChild(scrim);
     panel.appendChild(sheet);
     document.body.appendChild(panel);
     document.addEventListener('keydown', onKey);
-    shut.focus();
+    if (button) button.classList.add('gi-hide');
+    if (still()) {
+      panel.classList.add('gi-open');
+    } else {
+      // Start at the button's own shape, then grow to the panel.
+      sheet.style.clipPath = clipFrom(sheet, from);
+      void sheet.getBoundingClientRect();
+      sheet.style.transition = 'clip-path ' + OPEN_MS + 'ms ' + EASE;
+      sheet.style.clipPath = 'inset(0 0 0 0 round 20px)';
+      panel.classList.add('gi-open');
+    }
+    shut.focus({ preventScroll: true });
   }
 
+  var button = null;
   if (placement === 'own_button') {
     document.addEventListener('click', function (event) {
       var target = event.target && event.target.closest ? event.target.closest('[data-guestit-open]') : null;
@@ -117,31 +230,35 @@
   }
 
   // floating
-  var button = document.createElement('button');
+  button = document.createElement('button');
   button.type = 'button';
+  button.className = 'gi-launch';
   button.setAttribute('data-guestit-button', slug);
-  button.textContent = script.getAttribute('data-label') || 'Reserveren';
-  var colour = script.getAttribute('data-colour') || '#7D7B57';
-  var ink = script.getAttribute('data-ink') || '#FFFFFF';
-  // FEAT-024 (DR-161 ao): bottom right or bottom left (the published design decides; data-position is the fallback).
-  var side = script.getAttribute('data-position') === 'left' ? 'left' : 'right';
+  button.setAttribute('aria-haspopup', 'dialog');
+  button.innerHTML = '<span class="gi-ico">' + CAL + '</span>';
+  var label = document.createElement('span');
+  label.textContent = script.getAttribute('data-label') || 'Reserveren';
+  button.appendChild(label);
   function paint() {
-    button.style.cssText =
-      'position:fixed;' + side + ':20px;bottom:20px;z-index:' + (Z - 1) + ';padding:14px 22px;border:0;border-radius:999px;' +
-      'font:600 16px/1.2 system-ui,sans-serif;cursor:pointer;box-shadow:0 6px 20px rgba(0,0,0,.25);background:' +
-      colour + ';color:' + ink;
+    button.style.left = side === 'left' ? '24px' : 'auto';
+    button.style.right = side === 'left' ? 'auto' : '24px';
   }
   paint();
   button.addEventListener('click', function () {
     open(button);
   });
   function place() {
+    addStyle();
     document.body.appendChild(button);
+    // The button slides in once the page has settled; it never opens the panel by itself.
+    setTimeout(function () {
+      button.classList.add('gi-in');
+    }, still() ? 0 : 600);
   }
   if (document.body) place();
   else document.addEventListener('DOMContentLoaded', place);
 
-  // The published label and colours (FEAT-021: they follow Publish); the attributes stay if this fails.
+  // The published label and corner (FEAT-021: they follow Publish); the attributes stay if this fails.
   if (window.fetch) {
     window
       .fetch(origin + '/api/public/book/' + slug, { credentials: 'omit' })
@@ -153,28 +270,10 @@
         var design = location.design;
         var code = langs[lang] ? lang : location.defaultLanguage;
         var own = design.texts && design.texts[code] && design.texts[code].floatingButton;
-        if (own && own.trim()) button.textContent = own.trim();
-        if (/^#[0-9A-Fa-f]{6}$/.test(design.palette.button)) colour = design.palette.button;
-        ink = buttonInk(design);
+        if (own && own.trim()) label.textContent = own.trim();
         if (design.floatingCorner === 'left' || design.floatingCorner === 'right') side = design.floatingCorner;
         paint();
       })
       .catch(function () {});
-  }
-
-  function channel(v) {
-    var c = v / 255;
-    return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
-  }
-  function luminance(hex) {
-    var n = parseInt(hex.slice(1), 16);
-    return 0.2126 * channel((n >> 16) & 255) + 0.7152 * channel((n >> 8) & 255) + 0.0722 * channel(n & 255);
-  }
-  // As buttonTextColour in packages/contracts (AC-5).
-  function buttonInk(design) {
-    if (design.buttonText === 'white') return '#FFFFFF';
-    if (design.buttonText === 'black') return '#000000';
-    var l = luminance(colour);
-    return (1.05 / (l + 0.05) >= (l + 0.05) / 0.05) ? '#FFFFFF' : '#000000';
   }
 })();

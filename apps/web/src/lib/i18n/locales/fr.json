@@ -3986,7 +3986,11 @@
       "maxParties": "Maximum sur la liste d'attente",
       "maxPartiesHint": "Combien de groupes peuvent être sur la liste d'attente en même temps par jour. Ensuite, plus personne ne peut être ajouté.",
       "noLimit": "Pas de maximum",
-      "parties": "{count, plural, one {# groupe} other {# groupes}}"
+      "parties": "{count, plural, one {# groupe} other {# groupes}}",
+      "softMin": "Minimum souple en ligne",
+      "softMinHint": "Quand aucune table adaptée n’est libre, un petit groupe peut quand même réserver en ligne une table plus grande, avec au plus ce nombre de places vides.",
+      "softMinOff": "Désactivé",
+      "softMinSeats": "{count, plural, one {# place vide} other {# places vides}}"
     },
     "widgetOverview": {
       "title": "Widget de réservation",
@@ -4620,7 +4624,8 @@
       "packageUntil": "Réservable jusqu'au {date} inclus.",
       "giftCard": "Bon cadeau avec un solde de {amount}.",
       "giftCardNoted": "Nous prévenons le restaurant que vous l'apportez ; vous l'utilisez lors de votre visite.",
-      "remove": "Retirer"
+      "remove": "Retirer",
+      "title": "Carte cadeau ou formule"
     },
     "documentTitle": "Réservez votre table · {name}",
     "loading": "Chargement de la page de réservation…",
@@ -4657,7 +4662,10 @@
         "full": "rien de libre pour ce groupe",
         "closed": "fermé",
         "outside": "hors période de réservation"
-      }
+      },
+      "title": "Choisir une date",
+      "today": "Aujourd’hui",
+      "tomorrow": "Demain"
     },
     "date": {
       "full": "Rien n’est disponible en ligne le {date} pour {guests}.",
@@ -4678,7 +4686,9 @@
       "shortened": "À {time}, la table peut être à vous pendant {minutes} minutes, jusqu’à {until}.",
       "request": "demande",
       "holding": "Réservation temporaire de la table…",
-      "noneDay": "Rien n’est libre ce jour-là pour ce groupe. Choisissez une autre date."
+      "noneDay": "Rien n’est libre ce jour-là pour ce groupe. Choisissez une autre date.",
+      "all": "Tous les horaires ({count})",
+      "fewer": "Moins d’horaires"
     },
     "offers": {
       "label": "Offres applicables",
@@ -4723,7 +4733,8 @@
         "failed": "La réservation n’a pas pu être finalisée. Veuillez réessayer.",
         "PUBLIC_BOOKING_CLOSED": "Ce restaurant n’accepte pas de réservations en ligne pour le moment.",
         "GOOGLE_PAUSED": "La réservation via Google n’est pas possible pour le moment. Veuillez appeler le restaurant."
-      }
+      },
+      "change": "Modifier"
     },
     "captcha": {
       "title": "Veuillez confirmer que vous n’êtes pas un robot",
@@ -4872,7 +4883,7 @@
       }
     },
     "continue": "Continuer",
-    "poweredBy": "propulsé par",
+    "poweredBy": "by",
     "shop": {
       "documentTitle": "Bons cadeaux · {name}",
       "loading": "Chargement de la boutique…",
@@ -5005,6 +5016,13 @@
       "block": "{opens}–{closes}",
       "blockNextDay": "{opens}–{closes} (le lendemain)",
       "hoursNote": "Les heures de réservation peuvent différer des horaires d'ouverture."
+    },
+    "continueAt": "{label} · {time}",
+    "week": {
+      "previous": "Semaine précédente",
+      "next": "Semaine suivante",
+      "open": "Ouvrir le calendrier, {month}",
+      "full": "complet"
     }
   },
   "admin": {
@@ -5728,6 +5746,43 @@
         "soldPackages": "Formules vendues",
         "file": "bons-cadeaux"
       }
+    },
+    "advice": {
+      "title": "Veilleur",
+      "sub": "{count, plural, one {Conseils sur vos tables et leurs règles, calculés à partir de ce que le widget propose en ligne, aujourd’hui. Book ne modifie rien lui-même.} other {Conseils sur vos tables et leurs règles, calculés à partir de ce que le widget propose en ligne, les # prochains jours. Book ne modifie rien lui-même.}}",
+      "none": "{count, plural, one {Rien trouvé. Examiné : # jour avec réservations.} other {Rien trouvé. Examiné : # jours avec réservations.}}",
+      "minimumTitle": "{count, plural, one {Les clients seuls ne peuvent pas réserver en ligne ({days}×)} other {Les groupes de # ne peuvent pas réserver en ligne ({days}×)}}",
+      "minimumBody": "{count, plural, one {Un client seul n’obtient aucun horaire en ligne le {dates}.} other {Les groupes de # n’obtiennent aucun horaire en ligne le {dates}.}}",
+      "moreDates": "{count, plural, one {Et encore # jour.} other {Et encore # jours.}}",
+      "minimumTables": "{count, plural, one {La table {tables} est alors libre et assez grande, mais a un minimum plus élevé.} other {Les tables {tables} sont alors libres et assez grandes, mais ont un minimum plus élevé.}}",
+      "demand": "4 dernières semaines : {count} recherches pour {party}, dont {rejected} sans aucun horaire ce jour-là.",
+      "minimumDo": "{count, plural, one {Conseil : mettez-y le minimum à 1, ou ajoutez une petite table.} other {Conseil : mettez-y le minimum à #, ou créez plus de tables pour # que l’on peut rapprocher.}}",
+      "combinationTitle": "La combinaison {name} promet plus de places qu’il n’y a de chaises",
+      "combinationBody": "{name} accepte au plus {max} clients, mais ses tables ont {seats} chaises ensemble.",
+      "combinationDo": "Conseil : mettez le maximum à {seats}.",
+      "largeTitle": "{tables} : réservable en ligne par de petits groupes",
+      "largeBody": "Un couple peut obtenir en ligne une table de 20 places ou plus une fois le reste complet.",
+      "largeDo": "Conseil : désactivez la réservation en ligne ici, ou augmentez le minimum.",
+      "apply": "Appliquer le conseil",
+      "confirmTitle": "{count, plural, one {Cette modification sera appliquée :} other {Ces # modifications seront appliquées :}}",
+      "confirm": "Confirmer",
+      "cancel": "Annuler",
+      "applied": "Appliqué. Le conseil est recalculé.",
+      "stale": "Non appliqué : les tables ont changé entre-temps. Rechargez la page.",
+      "failed": "Cela n’a pas fonctionné. Réessayez ou modifiez-le dans Tables et zones.",
+      "changeMin": "{label} : minimum {from} → {to}",
+      "changeSeats": "{label} : maximum {from} → {to}",
+      "changeOnline": "{label} : plus réservable en ligne",
+      "searchesTitle": "{count, plural, one {Les groupes de # ne trouvent souvent aucun horaire en ligne} other {Les groupes de # ne trouvent souvent aucun horaire en ligne}}",
+      "searchesBody": "{count, plural, one {# fois} other {# fois}} ces 4 dernières semaines, un groupe de {party} a cherché une journée entière sans aucun horaire libre, sur {of} recherches pour cette taille.",
+      "searchesDo": "Conseil : voyez si des tables ou combinaisons pour cette taille sont possibles, ou prenez ces groupes sur demande.",
+      "idleTitle": "{count, plural, one {# table n’a pas servi pendant 4 semaines} other {# tables n’ont pas servi pendant 4 semaines}}",
+      "idleBody": "{count, plural, one {La table {tables} est réservable en ligne mais n’a reçu aucune des {bookings} réservations des 4 dernières semaines.} other {Les tables {tables} sont réservables en ligne mais n’ont reçu aucune des {bookings} réservations des 4 dernières semaines.}}",
+      "idleDo": "{count, plural, one {Conseil : vérifiez si cette table a un minimum trop élevé, un mauvais emplacement ou mérite une autre configuration.} other {Conseil : vérifiez si ces tables ont un minimum trop élevé, un mauvais emplacement ou méritent une autre configuration.}}",
+      "noShowTitle": "Beaucoup de no-shows le {day} ({share})",
+      "noShowBody": "Sur les {of} réservations terminées le {day} ces 90 derniers jours, {count} ne se sont pas présentées.",
+      "noShowDo": "Conseil : envoyez un rappel supplémentaire ce jour-là ou demandez un acompte.",
+      "summaryBy": "Résumé par Claude à partir des chiffres calculés ci-dessous. Vérifiez le conseil vous-même."
     }
   },
   "predict": {

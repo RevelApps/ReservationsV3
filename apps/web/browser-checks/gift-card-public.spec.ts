@@ -209,7 +209,9 @@ for (const width of [390, 768]) {
     await expect(page.getByText(/Arrangement: Kerstarrangement voor 4 personen/)).toBeVisible();
     await expect(page.getByRole('radiogroup', { name: /Waar kom je voor/ })).toHaveCount(0);
     await page.getByRole('button', { name: '19:00' }).click();
-    await expect(page.getByText('4 personen · 19:00 · Kerstarrangement')).toBeVisible();
+    // B37 widget redesign: the party row and the action bar say it; the arrangement stays named above.
+    await expect(page.getByText('4 personen', { exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Verder · 19:00' })).toBeEnabled();
     await noSidewaysScroll(page);
     await page.screenshot({ path: `test-results/cms-ui/gift-card-public/widget-${width}.png`, fullPage: true });
   });

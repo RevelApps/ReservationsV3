@@ -1004,6 +1004,10 @@ export interface LocationCapacitySettings {
   organisation_id: string;
   overbooking_enabled: Generated<boolean>;
   service_cap: number | null;
+  /**
+   * DR-198: online, below a minimum only when no table that takes the party by its minimum is free, with at most this many empty seats; NULL = off.
+   */
+  soft_minimum_extra_seats: number | null;
   updated_at: Generated<Timestamp>;
   version: Generated<number>;
 }

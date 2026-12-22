@@ -154,7 +154,7 @@ test('editor and preview scroll on their own from 761 px; a phone gets no editor
     await expect(page.getByRole('tab', { name: 'Huisstijl' })).toBeInViewport();
     // The preview scrolls inside its own frame.
     const device = page.locator('.wde-device');
-    await expect(device.getByRole('button', { name: 'Verder' })).toBeVisible();
+    await expect(device.getByRole('button', { name: /^(Verder|Kies een tijd)/ })).toBeVisible();
     await shot(page, `branding-${width}`);
     await page.context().close();
   }

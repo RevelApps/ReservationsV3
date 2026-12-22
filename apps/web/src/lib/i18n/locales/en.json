@@ -3986,7 +3986,11 @@
       "maxParties": "Waiting list maximum",
       "maxPartiesHint": "How many parties may be on the waiting list at the same time per day. After that, no one else can be added.",
       "noLimit": "No maximum",
-      "parties": "{count, plural, one {# party} other {# parties}}"
+      "parties": "{count, plural, one {# party} other {# parties}}",
+      "softMin": "Soft minimum online",
+      "softMinHint": "When no table that suits the party is free, a smaller party may still book a larger table online, leaving at most this many seats empty.",
+      "softMinOff": "Off",
+      "softMinSeats": "{count, plural, one {# empty seat} other {# empty seats}}"
     },
     "widgetOverview": {
       "title": "Booking widget",
@@ -4620,7 +4624,8 @@
       "packageUntil": "Bookable up to and including {date}.",
       "giftCard": "Gift card with {amount} balance.",
       "giftCardNoted": "We let the restaurant know you are bringing it; you use it at your visit.",
-      "remove": "Remove"
+      "remove": "Remove",
+      "title": "Gift card or package"
     },
     "documentTitle": "Reserve your table · {name}",
     "loading": "Loading the booking page…",
@@ -4657,7 +4662,10 @@
         "full": "nothing free for this group",
         "closed": "closed",
         "outside": "outside the booking period"
-      }
+      },
+      "title": "Choose a date",
+      "today": "Today",
+      "tomorrow": "Tomorrow"
     },
     "date": {
       "full": "Nothing is free online on {date} for {guests}.",
@@ -4678,7 +4686,9 @@
       "shortened": "At {time} the table can be yours for {minutes} minutes, until {until}.",
       "request": "request",
       "holding": "Holding the table…",
-      "noneDay": "Nothing is free on this day for this party. Choose another date."
+      "noneDay": "Nothing is free on this day for this party. Choose another date.",
+      "all": "All times ({count})",
+      "fewer": "Fewer times"
     },
     "offers": {
       "label": "Offers that apply",
@@ -4723,7 +4733,8 @@
         "failed": "The booking could not be completed. Please try again.",
         "PUBLIC_BOOKING_CLOSED": "This restaurant is not taking online bookings at the moment.",
         "GOOGLE_PAUSED": "Booking through Google is not possible right now. Please call the restaurant."
-      }
+      },
+      "change": "Change"
     },
     "captcha": {
       "title": "Please confirm you are not a robot",
@@ -4872,7 +4883,7 @@
       }
     },
     "continue": "Continue",
-    "poweredBy": "powered by",
+    "poweredBy": "by",
     "shop": {
       "documentTitle": "Gift cards · {name}",
       "loading": "Loading the shop…",
@@ -5005,6 +5016,13 @@
       "block": "{opens}–{closes}",
       "blockNextDay": "{opens}–{closes} (next day)",
       "hoursNote": "Booking times may differ from the opening hours."
+    },
+    "continueAt": "{label} · {time}",
+    "week": {
+      "previous": "Previous week",
+      "next": "Next week",
+      "open": "Open the calendar, {month}",
+      "full": "full"
     }
   },
   "admin": {
@@ -5728,6 +5746,43 @@
         "soldPackages": "Packages sold",
         "file": "gift-cards"
       }
+    },
+    "advice": {
+      "title": "Watcher",
+      "sub": "{count, plural, one {Advice on your tables and their rules, worked out from what the widget offers guests online, today. Book changes nothing itself.} other {Advice on your tables and their rules, worked out from what the widget offers guests online, the next # days. Book changes nothing itself.}}",
+      "none": "{count, plural, one {Nothing found. Looked at: # day with bookings.} other {Nothing found. Looked at: # days with bookings.}}",
+      "minimumTitle": "{count, plural, one {Single guests cannot book online ({days}×)} other {Parties of # cannot book online ({days}×)}}",
+      "minimumBody": "{count, plural, one {A single guest gets no time online on {dates}.} other {Parties of # get no time online on {dates}.}}",
+      "moreDates": "{count, plural, one {And # more day.} other {And # more days.}}",
+      "minimumTables": "{count, plural, one {Table {tables} is free and big enough then, but has a higher minimum.} other {Tables {tables} are free and big enough then, but have a higher minimum.}}",
+      "demand": "Last 4 weeks: {count} searches for {party}, {rejected} of them with no time at all that day.",
+      "minimumDo": "{count, plural, one {Advice: set the minimum there to 1, or add a small table.} other {Advice: set the minimum there to #, or add more tables for # that can be pushed together.}}",
+      "combinationTitle": "Combination {name} promises more places than there are chairs",
+      "combinationBody": "{name} takes at most {max} guests, but its tables have {seats} chairs together.",
+      "combinationDo": "Advice: set the maximum to {seats}.",
+      "largeTitle": "{tables}: bookable online by small parties",
+      "largeBody": "A couple can get a table of 20 places or more online once the rest is full.",
+      "largeDo": "Advice: turn online booking off there, or raise the minimum.",
+      "apply": "Apply advice",
+      "confirmTitle": "{count, plural, one {This change will be made:} other {These # changes will be made:}}",
+      "confirm": "Confirm",
+      "cancel": "Cancel",
+      "applied": "Done. The advice is being recalculated.",
+      "stale": "Not applied: the tables changed in the meantime. Reload the page.",
+      "failed": "That did not work. Try again or change it under Tables & zones.",
+      "changeMin": "{label}: minimum {from} → {to}",
+      "changeSeats": "{label}: maximum {from} → {to}",
+      "changeOnline": "{label}: no longer bookable online",
+      "searchesTitle": "{count, plural, one {Parties of # often find no time at all online} other {Parties of # often find no time at all online}}",
+      "searchesBody": "{count, plural, one {# time} other {# times}} in the past 4 weeks a party of {party} searched a whole day without a single free time, out of {of} searches for that size.",
+      "searchesDo": "Advice: see whether tables or combinations for this size can be added, or take such parties as requests.",
+      "idleTitle": "{count, plural, one {# table was not used for 4 weeks} other {# tables were not used for 4 weeks}}",
+      "idleBody": "{count, plural, one {Table {tables} is bookable online but got none of the {bookings} bookings of the past 4 weeks.} other {Tables {tables} are bookable online but got none of the {bookings} bookings of the past 4 weeks.}}",
+      "idleDo": "{count, plural, one {Advice: check whether this table has too high a minimum, a poor spot, or is better set up differently.} other {Advice: check whether these tables have too high a minimum, a poor spot, or are better set up differently.}}",
+      "noShowTitle": "Many no-shows on {day} ({share})",
+      "noShowBody": "Of the {of} settled bookings on {day} in the past 90 days, {count} did not show up.",
+      "noShowDo": "Advice: send an extra reminder on that day or ask for a deposit.",
+      "summaryBy": "Summarised by Claude from the computed figures below. Check the advice yourself."
     }
   },
   "predict": {

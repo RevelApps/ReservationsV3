@@ -63,7 +63,7 @@ async function bookWithType(page: Page, type: string, days: number) {
   await page.goto(`/book/${slug}?date=${amsterdam(days)}`);
   const question = page.getByRole('radiogroup', { name: /Waar kom je voor/ });
   await expect(question).toBeVisible();
-  const next = page.getByRole('button', { name: 'Verder' });
+  const next = page.getByRole('button', { name: /^(Verder|Kies een tijd)/ });
   // The choice is required: a time alone does not continue without a type.
   await expect(next).toBeDisabled();
   await page.getByRole('group', { name: 'Beschikbare tijden' }).getByRole('button').first().click();
