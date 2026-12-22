@@ -2,9 +2,13 @@
 
 Asked by the product owner on 2026-12-21, after the table assignment test for the pilot customer:
 
-> Dat is eigenlijk de reden dat ik nu al AI wil laten meedenken en volgen. Want wat jij nu doet is precies hetgeen wat ik hoop te krijgen van een AI systeem dat meekijkt in de widget en de reserveringen.
+> That is really the reason I want AI to think along and follow now already. Because what you are doing now is exactly what I hope to get from an AI system that watches the widget and the reservations. (translated)
 
 Register entry: DR-197.
+
+## v2.0 decision update (2026-12-22)
+
+Specified after the v2.0 decision update; no v2.0 decision changes this feature. Its decisions are in the register under DR-197.
 
 ## 1. What it is
 
@@ -65,7 +69,7 @@ Before go-live the location has little history, so these signals stay quiet at f
 - `AI_PROVIDER_VERIFIED=true`, once DR-23 is verified;
 - `AI_ADVICE_TRIAL=true`, the internal trial.
 
-The trial was the product owner's decision on 21 Dec 2026: "Zet aan voor deze interne test. We gebruiken dit uitsluitend om te zien of het iets oplevert en vragen daarna de officiële zaken aan".
+The trial was the product owner's decision on 21 Dec 2026: "Switch it on for this internal test. We use it only to see whether it is worth it, and then apply for the official arrangements" (translated).
 
 The watcher does not use `AI_PROVIDER`, so the trial never opens the AI import, which keeps its own DR-23 gate. Any configuration problem means off; it never stops the server.
 
