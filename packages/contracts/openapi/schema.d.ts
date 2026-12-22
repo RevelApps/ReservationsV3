@@ -2835,6 +2835,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/orgs/{orgId}/locations/{locationId}/reports/advice": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The watcher over business dates `from`–`to` (report.read; FEAT-037, DR-197): per party size the dates on which online times are missing only because of a minimum, combinations that take more guests than their seats, and large tables bookable online by small parties. Read only; no guest data. */
+        get: operations["getLocationAdvice"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/locations/{locationId}/reports/advice/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The watcher worded by Claude (report.read; FEAT-037, DR-197): only the computed facts are sent, no guest data. `available` is false while the AI is off (DR-23) or gave no usable answer. */
+        get: operations["getLocationAdviceSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/orgs/{orgId}/locations/{locationId}/predictions": {
         parameters: {
             query?: never;
@@ -7426,6 +7460,8 @@ export interface components {
                 to: string;
                 maxGuests: number;
             }[];
+            /** @default null */
+            softMinimumExtraSeats: number | null;
             version: number;
         };
         UpdateCapacitySettingsRequest: {
@@ -7440,6 +7476,7 @@ export interface components {
                 to: string;
                 maxGuests: number;
             }[];
+            softMinimumExtraSeats?: number | null;
             version: number;
         };
         CreateHoldRequest: {
@@ -11415,6 +11452,51 @@ export interface components {
                 }[];
             };
             modelVersions: string[];
+        };
+        LocationAdvice: {
+            /** Format: uuid */
+            locationId: string;
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            datesChecked: number;
+            items: {
+                /** @enum {string} */
+                kind: "minimum-blocks" | "combination-seats" | "large-table-online" | "searches-without-time" | "idle-tables" | "no-shows";
+                partySize: number | null;
+                days: {
+                    /** Format: date */
+                    date: string;
+                    times: string[];
+                    tables: string[];
+                }[];
+                subjects: string[];
+                maxParty: number | null;
+                seats: number | null;
+                demand: {
+                    requests: number;
+                    rejected: number;
+                } | null;
+                weekday: number | null;
+                count: number | null;
+                of: number | null;
+                changes: {
+                    /** @enum {string} */
+                    target: "table" | "combination";
+                    /** Format: uuid */
+                    id: string;
+                    label: string;
+                    /** @enum {string} */
+                    field: "minParty" | "seats" | "onlineBookable";
+                    from: number | boolean;
+                    to: number | boolean;
+                }[];
+            }[];
+        };
+        AdviceSummary: {
+            available: boolean;
+            text: string | null;
         };
         Predictions: {
             /** Format: uuid */
@@ -31456,6 +31538,141 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OptimizerKpis"];
+                };
+            };
+            /** @description No valid session (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description In scope, but without report.read (FORBIDDEN) */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Organisation or location outside the caller’s scope (NOT_FOUND) */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description VALIDATION_FAILED: from after to, or more than 366 days */
+            422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    getLocationAdvice: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+            };
+            header?: never;
+            path: {
+                orgId: components["parameters"]["OrgId"];
+                locationId: components["parameters"]["LocationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The advice */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LocationAdvice"];
+                };
+            };
+            /** @description No valid session (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description In scope, but without report.read (FORBIDDEN) */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Organisation or location outside the caller’s scope (NOT_FOUND) */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description VALIDATION_FAILED: from after to, or more than 366 days */
+            422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    getLocationAdviceSummary: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+                locale: "nl" | "en" | "de" | "fr";
+            };
+            header?: never;
+            path: {
+                orgId: components["parameters"]["OrgId"];
+                locationId: components["parameters"]["LocationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The summary */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdviceSummary"];
                 };
             };
             /** @description No valid session (UNAUTHENTICATED) */
