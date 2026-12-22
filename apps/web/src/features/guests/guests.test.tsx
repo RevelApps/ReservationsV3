@@ -193,6 +193,33 @@ describe('Guests', () => {
     });
   });
 
+  it('a click anywhere on another row switches the open profile, without closing it first (B18)', async () => {
+    const full = (n: string, name: string) => ({ ...created, id: summary(n, '').id, name, version: 1 });
+    const tessa = full('01', 'Tessa de Vries');
+    const bram = full('02', 'Bram Bakker');
+    setup({
+      [`GET /orgs/${ORG}/guests/${tessa.id}`]: () => ok(tessa),
+      [`GET /orgs/${ORG}/guests/${bram.id}`]: () => ok(bram),
+      [`GET /orgs/${ORG}/locations/${LOC_A}/reservations/guest/${tessa.id}`]: () => ok({ items: [] }),
+      [`GET /orgs/${ORG}/locations/${LOC_A}/reservations/guest/${bram.id}`]: () => ok({ items: [] }),
+      [`GET /orgs/${ORG}/locations/${LOC_A}/tags`]: () => ok({ items: [] }),
+    });
+    const { router } = renderApp(`/l/${LOC_A}/guests`);
+    // The contact line under the name, not the name itself.
+    fireEvent.click(await screen.findByText('+31612345678'));
+    await waitFor(() => expect(router.state.location.search).toContain(`g=${tessa.id}`));
+    expect(await screen.findByRole('region', { name: 'Tessa de Vries' })).toBeInTheDocument();
+    // The first cell of another row, outside its name button.
+    const row = document.querySelector(`tr[data-guest="${bram.id}"] td`)!;
+    fireEvent.click(row);
+    await waitFor(() => expect(router.state.location.search).toContain(`g=${bram.id}`));
+    expect(await screen.findByRole('region', { name: 'Bram Bakker' })).toBeInTheDocument();
+    // The name button still switches back.
+    fireEvent.click(screen.getByRole('button', { name: 'Tessa de Vries' }));
+    await waitFor(() => expect(router.state.location.search).toContain(`g=${tessa.id}`));
+    expect(await screen.findByRole('region', { name: 'Tessa de Vries' })).toBeInTheDocument();
+  });
+
   it('Delete anonymises with a reason, for guest.merge only (FEAT-024 P6, DR-161 e)', async () => {
     const guest = { ...created, name: 'Wis Wendy', version: 2 };
     const id = guest.id;
