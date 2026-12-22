@@ -835,7 +835,7 @@ security like every tenant table; every row carries `organisation_id` and
   Steps the page reports and steps the server records (searches, answers,
   confirmations, with `reservation_id`, unique per location). No personal
   data: the device is a category, times are local wall-clock times.
-  `public_request.kind` gains `attempt_event`.
+  `public_request.kind` gains `attempt_event`. Since 22 Dec 2026: `withheld` (jsonb, `availability_returned` only) holds per reason how many arrival times the online channel left out (online maximum, booking window, closed online, limit, type rule, table or zone setting, full), never shown to a guest; the kind `party_too_large` carries the party the widget refused online.
 - `location_widget_settings.booking_experiences_enabled` — the master switch
   (P18; DR-95 d), default true; `public_request.kind` gains
   `experience_event`.

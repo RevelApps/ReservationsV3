@@ -73,7 +73,10 @@ interface Stored {
   sent: string[];
 }
 
-type BaseTracker = Omit<AttemptTracker, 'start' | 'onStart'>;
+type BaseTracker = Omit<AttemptTracker, 'start' | 'onStart'> & {
+  /** An attempt the guest already started in this tab, less than 30 minutes ago (a reload, a return). */
+  live(): boolean;
+};
 
 function makeTracker(slug: string): BaseTracker {
   let memory: Stored | null = null;
@@ -111,6 +114,19 @@ function makeTracker(slug: string): BaseTracker {
     publicApi.attemptEvent(slug, body, eventId).catch(() => {});
   };
   return {
+    live() {
+      try {
+        const stored = read();
+        return Boolean(
+          stored &&
+          typeof stored.id === 'string' &&
+          Date.now() - stored.lastAt < QUIET_MS &&
+          stored.sent.includes('widget_opened'),
+        );
+      } catch {
+        return false;
+      }
+    },
     track(kind, extra = {}, once = false) {
       try {
         const attempt = current();
@@ -154,7 +170,7 @@ function makeTracker(slug: string): BaseTracker {
 
 /** Nothing is sent, and no search carries the attempt, before the guest's first action. */
 function gated(tracker: BaseTracker): AttemptTracker {
-  let started = false;
+  let started = tracker.live();
   let run: (() => void) | null = null;
   return {
     track: (kind, extra, once) => {

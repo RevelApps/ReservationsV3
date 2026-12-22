@@ -399,6 +399,39 @@ describe('booking analysis: edge cases', () => {
     expect(withheld('booking_window')).toEqual({ reason: 'booking_window', searches: 1, times: 2 });
   });
 
+  it('the last thing the guest saw decides, and a day searched again counts once', () => {
+    clock = 0;
+    const answer = (
+      id: string,
+      q: string,
+      partySize: number,
+      offered: string[],
+      withheld: AttemptEvent['withheld'],
+    ) => [
+      event(id, 'availability_requested', { queryId: q, date: DATE, partySize }),
+      event(id, 'availability_returned', { queryId: q, date: DATE, partySize, offeredTimes: offered, withheld }),
+    ];
+    const events = [
+      // Saw times for 10, then pressed + to 13: the "too large" message is the last thing seen.
+      event('t1', 'widget_opened'),
+      ...answer('t1', 'a', 10, ['19:00'], {}),
+      event('t1', 'party_too_large', { partySize: 13 }),
+      // The same full day and party searched three times: once in the withheld times.
+      event('t2', 'widget_opened'),
+      ...answer('t2', 'b', 2, [], { full: 4 }),
+      ...answer('t2', 'c', 2, [], { full: 4 }),
+      ...answer('t2', 'd', 2, [], { full: 4 }),
+    ];
+    const { missed } = analyse(input(events, { widgetBookingIds: [] }));
+    expect(missed.byReason.find((r) => r.reason === 'online_max')).toEqual({
+      reason: 'online_max',
+      attempts: 1,
+      guests: 13,
+    });
+    expect(missed.leftWithOffer.attempts).toBe(0);
+    expect(missed.withheld.find((r) => r.reason === 'full')).toEqual({ reason: 'full', searches: 1, times: 4 });
+  });
+
   it('a booked, still open or never searched attempt is not left on the table', () => {
     clock = 0;
     const events = [event('n1', 'widget_opened'), event('n1', 'week_browsed')];

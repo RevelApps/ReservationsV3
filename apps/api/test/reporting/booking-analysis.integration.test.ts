@@ -199,21 +199,40 @@ describe('booking analysis through the real routes (FEAT-039 § 5)', () => {
     expect(result.quality.linkedBookings).toEqual({ numerator: 3, denominator: 3, share: 1 });
   });
 
-  it('records why the online channel left times out, for the analysis only: the guest sees the same answer', async () => {
+  it('what is left on the table: a date past the booking horizon, through the real routes; the guest sees the same answer', async () => {
     const W = attempt('pub-analysis-a');
     await W.step('widget_opened');
-    const res = await W.search(TOMORROW, null);
+    // Two years ahead: past the online horizon, so the online channel offers nothing there.
+    const res = await W.search('2029-01-17', null);
     expect(res.status).toBe(200);
+    expect(DayAvailability.parse(res.body).slots).toEqual([]);
     expect(JSON.stringify(res.body)).not.toContain('withheld');
+    // Close the attempt: its steps an hour earlier (more than 30 minutes quiet), still on the same local date.
     const owner = new Client({ connectionString: tdb.migrationUrl });
     await owner.connect();
     const rows = await owner.query(
-      "SELECT jsonb_typeof(withheld) AS kind FROM booking_attempt_event WHERE attempt_id = $1 AND kind = 'availability_returned'",
+      "SELECT withheld FROM booking_attempt_event WHERE attempt_id = $1 AND kind = 'availability_returned'",
+      [W.id],
+    );
+    await owner.query(
+      "UPDATE booking_attempt_event SET occurred_at = occurred_at - interval '1 hour' WHERE attempt_id = $1",
       [W.id],
     );
     await owner.end();
-    expect(rows.rows).toEqual([{ kind: 'object' }]);
-    expect((await report(a)).missed.noTime.attempts).toBeGreaterThanOrEqual(0);
+    const times = (rows.rows[0] as { withheld: Record<string, number> }).withheld.booking_window ?? 0;
+    expect(times).toBeGreaterThan(0);
+    expect(Object.keys((rows.rows[0] as { withheld: Record<string, number> }).withheld)).toEqual(['booking_window']);
+    const { missed } = await report(a);
+    expect(missed.byReason.find((row) => row.reason === 'booking_window')).toEqual({
+      reason: 'booking_window',
+      attempts: 1,
+      guests: 2,
+    });
+    expect(missed.withheld.find((row) => row.reason === 'booking_window')).toEqual({
+      reason: 'booking_window',
+      searches: 1,
+      times,
+    });
   });
 
   it("keeps locations apart: B sees none of A's attempts and cannot read A's analysis", async () => {
@@ -234,6 +253,7 @@ describe('booking analysis through the real routes (FEAT-039 § 5)', () => {
   it('a filter on the party size leaves out attempts without one, and says how many', async () => {
     const result = await report(a, '&partySize=2');
     expect(result.excludedUnknown).toBe(2);
-    expect(result.funnel.opened).toBe(6);
+    // The six of A–H and the attempt past the horizon (party of two).
+    expect(result.funnel.opened).toBe(7);
   });
 });

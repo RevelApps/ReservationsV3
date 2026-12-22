@@ -20,7 +20,7 @@ import {
  * time it is computed. The measurement plan is this object: change it only with a new version.
  */
 export const MEASUREMENT = {
-  version: 'RM1-2026-12-21',
+  version: 'RM1-2026-12-22',
   /** An attempt with no open request closes after this much quiet. */
   inactivityMinutes: 30,
   /** The party size of the main question. */
@@ -92,8 +92,16 @@ export interface Attempt {
   submitted: boolean;
   /** The largest party the widget said was above the online maximum (requests off); null = none. */
   tooLarge: number | null;
+  /** When the widget last said the party was too large. */
+  tooLargeAt: number | null;
   /** Every valid answer of the attempt: its party, how many times it offered, and why it left others out. */
-  answers: { partySize: number; offered: number; withheld: Partial<Record<WithheldReason, number>> | null }[];
+  answers: {
+    at: number;
+    date: string;
+    partySize: number;
+    offered: number;
+    withheld: Partial<Record<WithheldReason, number>> | null;
+  }[];
   /** Signals that the shown days or times did not fit. */
   signals: { calendar: boolean; weeks: boolean; allTimes: boolean };
   technicalError: boolean;
@@ -216,7 +224,13 @@ export function summariseAttempt(
         .map((e) => e.partySize!);
       return sizes.length ? Math.max(...sizes) : null;
     })(),
+    tooLargeAt: (() => {
+      const too = sorted.filter((event) => event.kind === 'party_too_large');
+      return too.length ? too[too.length - 1]!.at.getTime() : null;
+    })(),
     answers: answers.map((event) => ({
+      at: event.at.getTime(),
+      date: event.date!,
       partySize: event.partySize!,
       offered: event.offeredTimes?.length ?? 0,
       withheld: event.withheld,
@@ -275,17 +289,19 @@ const SETTING_REASONS = WITHHELD_REASONS.filter((reason) => reason !== 'full');
  */
 export function missedOf(attempt: Attempt): { reason: MissedReason | 'offered'; guests: number } | null {
   if (!attempt.closed || attempt.converted || attempt.reservation || attempt.linkedWithoutReservation) return null;
+  // The last thing the guest saw decides: the "too large" message, or the answer to the last search.
   const last = attempt.answers.at(-1);
-  if (attempt.answers.some((answer) => answer.offered > 0)) return { reason: 'offered', guests: last!.partySize };
-  if (attempt.tooLarge !== null) return { reason: 'online_max', guests: attempt.tooLarge };
+  if (attempt.tooLarge !== null && (!last || attempt.tooLargeAt! > last.at)) {
+    return { reason: 'online_max', guests: attempt.tooLarge };
+  }
   if (!last) return null;
-  const known = attempt.answers.filter((answer) => answer.withheld !== null);
-  if (known.length === 0) return { reason: 'unknown', guests: last.partySize };
-  const total = (reason: WithheldReason) => known.reduce((sum, answer) => sum + (answer.withheld![reason] ?? 0), 0);
+  if (last.offered > 0) return { reason: 'offered', guests: last.partySize };
+  if (last.withheld === null) return { reason: 'unknown', guests: last.partySize };
+  const count = (reason: WithheldReason) => last.withheld![reason] ?? 0;
   let best: WithheldReason | null = null;
-  for (const reason of SETTING_REASONS) if (total(reason) > 0 && (!best || total(reason) > total(best))) best = reason;
+  for (const reason of SETTING_REASONS) if (count(reason) > 0 && (!best || count(reason) > count(best))) best = reason;
   if (best) return { reason: best, guests: last.partySize };
-  return { reason: total('full') > 0 ? 'full' : 'no_times', guests: last.partySize };
+  return { reason: count('full') > 0 ? 'full' : 'no_times', guests: last.partySize };
 }
 
 export interface AnalysisInput {
@@ -410,7 +426,10 @@ export function analyse(input: AnalysisInput): BookingAnalysis {
     const inGroup = missed.filter((verdict) => test(verdict.reason));
     return { attempts: inGroup.length, guests: inGroup.reduce((sum, verdict) => sum + verdict.guests, 0) };
   };
-  const answersAll = attempts.flatMap((attempt) => attempt.answers);
+  // The same day and party searched again (the stepper, fresh times, a refetch) counts once per attempt: its latest answer.
+  const answersAll = attempts.flatMap((attempt) => [
+    ...new Map(attempt.answers.map((answer) => [`${answer.date}|${answer.partySize}`, answer])).values(),
+  ]);
 
   return {
     locationId: input.locationId,

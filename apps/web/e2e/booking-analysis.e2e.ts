@@ -77,6 +77,12 @@ test.describe('booking analysis', () => {
     expect(Number(booked[0]!.n)).toBe(2);
     // Let the widgets' last steps arrive.
     await desktop.waitForTimeout(500);
+    // Close the phone's attempt: its steps an hour earlier, so it has been quiet for more than 30 minutes.
+    await sql(
+      env.ownerUrl,
+      "UPDATE booking_attempt_event SET occurred_at = occurred_at - interval '1 hour' WHERE location_id = $1 AND device = 'mobile' AND occurred_at > now() - interval '15 minutes'",
+      [UTRECHT],
+    );
 
     await signIn(page, env.people.manager);
     await page.goto(`/l/${UTRECHT}/reports`);
@@ -92,8 +98,10 @@ test.describe('booking analysis', () => {
     await expect(page.locator('[data-ba="funnel"] ~ .ba-notes')).toContainText(
       '1 poging bladerde naar een andere week',
     );
-    // What is left on the table: the attempts are still open (under 30 minutes quiet), so nothing is missed yet.
-    await expect(page.locator('[data-ba="missed"]')).toContainText('Nog geen poging gemist.');
+    // What is left on the table: the phone saw times, went quiet and did not book.
+    await expect(page.locator('[data-ba="missed"] .ba-notes')).toContainText(
+      '1 poging zag wel tijden en boekte niet, samen 2 gasten',
+    );
     await page.screenshot({ path: 'test-results/booking-analysis-1440.png', fullPage: true });
 
     await page.setViewportSize({ width: 1024, height: 768 });
