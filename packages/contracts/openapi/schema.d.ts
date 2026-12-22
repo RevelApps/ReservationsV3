@@ -11499,13 +11499,17 @@ export interface components {
             datesChecked: number;
             items: {
                 /** @enum {string} */
-                kind: "minimum-blocks" | "combination-seats" | "large-table-online" | "searches-without-time" | "idle-tables" | "no-shows";
+                kind: "minimum-blocks" | "combination-seats" | "large-table-online" | "minimum-hindsight" | "searches-without-time" | "idle-tables" | "no-shows";
                 partySize: number | null;
                 days: {
                     /** Format: date */
                     date: string;
                     times: string[];
                     tables: string[];
+                    /** @enum {string} */
+                    verdict?: "open" | "missed" | "deliberate";
+                    attempts?: number;
+                    guests?: number;
                 }[];
                 subjects: string[];
                 maxParty: number | null;

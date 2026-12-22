@@ -178,6 +178,7 @@ function AdviceText({ item, locale }: { item: AdviceItem; locale: Locale }) {
       </>
     );
   }
+  if (item.kind === 'minimum-hindsight') return <HindsightText item={item} locale={locale} />;
   const party = item.partySize ?? 0;
   const named = item.days.slice(0, NAMED_DATES).map((day) => {
     const times = day.times.length === 1 ? day.times[0]! : `${day.times[0]}–${day.times.at(-1)}`;
@@ -199,7 +200,48 @@ function AdviceText({ item, locale }: { item: AdviceItem; locale: Locale }) {
           {t('reports.advice.demand', { count: item.demand.requests, rejected: item.demand.rejected, party })}
         </p>
       ) : null}
+      <p className="t-sm ink3">{t('reports.advice.minimumOpen')}</p>
       <p className="advicedo">{t('reports.advice.minimumDo', { count: party })}</p>
+    </>
+  );
+}
+
+/** FEAT-039: looking back. Missed only when the tables stayed empty; filled tables mean the minimum was right. */
+function HindsightText({ item, locale }: { item: AdviceItem; locale: Locale }) {
+  const { t } = useTranslation();
+  const list = (values: string[]) => new Intl.ListFormat(locale, { type: 'conjunction' }).format(values);
+  const party = item.partySize ?? 0;
+  const dates = (verdict: 'missed' | 'deliberate') => {
+    const days = item.days.filter((day) => day.verdict === verdict);
+    const named = days.slice(0, NAMED_DATES).map((day) => formatBusinessDate(day.date, locale));
+    const more = days.length - named.length;
+    return {
+      count: days.length,
+      text: list(named) + (more > 0 ? ` ${t('reports.advice.moreDates', { count: more })}` : ''),
+    };
+  };
+  const missed = dates('missed');
+  const deliberate = dates('deliberate');
+  const lost = item.count ?? 0;
+  return (
+    <>
+      <strong>
+        {missed.count > 0
+          ? t('reports.advice.hindsightMissedTitle', { count: party, guests: lost })
+          : t('reports.advice.hindsightDeliberateTitle', { count: party })}
+      </strong>
+      {missed.count > 0 ? (
+        <p>{t('reports.advice.hindsightMissedBody', { count: party, guests: lost, dates: missed.text })}</p>
+      ) : null}
+      {missed.count > 0 && item.subjects.length > 0 ? (
+        <p>{t('reports.advice.hindsightTables', { count: item.subjects.length, tables: list(item.subjects) })}</p>
+      ) : null}
+      {deliberate.count > 0 ? (
+        <p>{t('reports.advice.hindsightDeliberateBody', { count: party, dates: deliberate.text })}</p>
+      ) : null}
+      <p className="advicedo">
+        {missed.count > 0 ? t('reports.advice.minimumDo', { count: party }) : t('reports.advice.hindsightDeliberateDo')}
+      </p>
     </>
   );
 }

@@ -89,3 +89,17 @@ The answer names its `measureVersion`; a new plan gets a new version.
   location separation, measuring off, filters.
 - `apps/web/e2e/booking-analysis.e2e.ts`: three guests in the browser (computer, phone, measurement route down),
   the manager's page, the device filter, the "off" state.
+
+## Looking back on a minimum (product owner, 22 Dec 2026)
+
+Refusing a party only counts as missed when the tables that refused it by their minimum then stayed empty. If
+larger parties filled them, the minimum was a sound, deliberate choice and there is nothing to advise.
+
+- The watcher gets a `minimum-hindsight` item per party size: past dates (the 28 days before today) on which
+  widget attempts of that size got no time because of a table rule (`withheld.table_rule` in the last answer)
+  and booked nothing.
+- Each such date is computed again with the bookings as they ended up, as if the guest asked at noon the day
+  before. A minimum that still keeps times from the party = `missed` (those tables stood empty; guests lost,
+  one-click change offered). No such minimum any more = `deliberate` (the tables filled; advice: leave it).
+- `minimum-blocks` (dates still to come) says it is still open: the tables may still fill.
+- A no-show does not occupy a table here, as in the engine.

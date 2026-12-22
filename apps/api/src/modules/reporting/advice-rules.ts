@@ -193,6 +193,67 @@ function minimumDay(input: AvailabilityInput, date: string): { day: AdviceDay; b
   };
 }
 
+/** One past date and party size on which widget attempts got no time by a table rule and booked nothing. */
+export interface Refused {
+  date: string;
+  partySize: number;
+  attempts: number;
+  guests: number;
+}
+
+/**
+ * Looking back (FEAT-039; product owner, 22 Dec 2026): refusing a party only counts as missed when the
+ * tables that refused it by their minimum then stayed empty. If they filled up, the minimum was a sound
+ * choice and there is nothing to advise. Each past date is computed again with the bookings as they ended
+ * up, as if the guest asked at `before(date)`: when a minimum still keeps times from the party, those
+ * tables stood empty (missed); when it does not, they filled or the minimum was not the cause (deliberate).
+ * A date of today or later is not judged here: `minimumAdvice` shows it as still open.
+ */
+export function hindsightAdvice(
+  input: AvailabilityInput,
+  refused: Refused[],
+  before: (date: string) => Date,
+): AdviceItem[] {
+  const items: AdviceItem[] = [];
+  const sizes = [...new Set(refused.map((row) => row.partySize))].sort((a, b) => a - b);
+  for (const partySize of sizes) {
+    const party = { ...input, partySize };
+    if (party.channel !== 'online' || partyRoute(party) !== 'book') continue;
+    const rows = refused.filter((row) => row.partySize === partySize).sort((a, b) => a.date.localeCompare(b.date));
+    const days: AdviceDay[] = [];
+    const blockers = new Map<string, Blocker>();
+    let missedGuests = 0;
+    let allGuests = 0;
+    for (const row of rows) {
+      allGuests += row.guests;
+      const found = minimumDay({ ...party, now: before(row.date) }, row.date);
+      if (!found) {
+        days.push({
+          date: row.date,
+          times: [],
+          tables: [],
+          verdict: 'deliberate',
+          attempts: row.attempts,
+          guests: row.guests,
+        });
+        continue;
+      }
+      missedGuests += row.guests;
+      days.push({ ...found.day, verdict: 'missed', attempts: row.attempts, guests: row.guests });
+      for (const blocker of found.blockers) blockers.set(blocker.id, blocker);
+    }
+    if (days.length === 0) continue;
+    const missed = days.filter((day) => day.verdict === 'missed');
+    const subjects = [...new Set(missed.flatMap((day) => day.tables))];
+    const changes = [...blockers.values()].map((b) =>
+      change(b.target, b.id, b.label, 'minParty', b.minParty, partySize),
+    );
+    items.push(item('minimum-hindsight', { partySize, days, subjects, count: missedGuests, of: allGuests, changes }));
+  }
+  // The hardest advice first: guests missed while tables stood empty.
+  return items.sort((a, b) => (b.count ?? 0) - (a.count ?? 0));
+}
+
 const bySort = (a: EngineTable, b: EngineTable) => a.label.localeCompare(b.label, 'nl', { numeric: true });
 
 function change(

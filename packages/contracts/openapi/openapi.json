@@ -35106,6 +35106,7 @@
                     "minimum-blocks",
                     "combination-seats",
                     "large-table-online",
+                    "minimum-hindsight",
                     "searches-without-time",
                     "idle-tables",
                     "no-shows"
@@ -35144,6 +35145,24 @@
                         "items": {
                           "type": "string"
                         }
+                      },
+                      "verdict": {
+                        "type": "string",
+                        "enum": [
+                          "open",
+                          "missed",
+                          "deliberate"
+                        ]
+                      },
+                      "attempts": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      "guests": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
                       }
                     },
                     "required": [
