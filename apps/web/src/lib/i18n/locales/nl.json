@@ -496,7 +496,7 @@
       "zoneInfo": "{tables} tafels · {seats} plaatsen",
       "lane": "Tafel {table}, {seats} plaatsen",
       "unassigned": "Zonder tafel",
-      "hint": "Sleep een blok om te verzetten · sleep de rand om de duur te wijzigen.",
+      "hint": "Veeg of sleep de lege ruimte om door de dag te gaan · scroll boven de tijdbalk om vooruit te kijken · sleep een blok om te verzetten (op een tablet: even vasthouden) · sleep de rand om de duur te wijzigen.",
       "turn": "Omdekken {minutes} min — tafel weer vrij om {time}",
       "inUse": "{count} in gebruik",
       "time": "Tijd",
