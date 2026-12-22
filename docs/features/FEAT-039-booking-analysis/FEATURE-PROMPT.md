@@ -6,6 +6,10 @@ Phase 1 of the product owner's revenue manager brief (`Guestit-Book-AI-Revenue-M
 **measure** how guests move through the booking widget, and show it read-only under Reports → Booking analysis.
 Phases 2–4 (advice, experiments, automatic steering) are **not** part of this feature: no code, screens or menu items.
 
+## v2.0 decision update (2026-12-22)
+
+Specified after the v2.0 decision update; no v2.0 decision changes this feature. Its decisions are in the register under DR-199.
+
 ## What it does
 
 - The widget reports its own steps; the server records what it answers. One **attempt** is one guest's visit:

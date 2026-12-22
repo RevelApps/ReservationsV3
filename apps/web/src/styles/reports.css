@@ -155,6 +155,10 @@
 }
 .rep-tab {
   flex: none;
+  /* Three tabs (overview, booking analysis, log) are wider than a 320 px phone: scroll, never stick out. */
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
 }
 .rep-tab a {
   display: inline-flex;
