@@ -3986,7 +3986,11 @@
       "maxParties": "Maximum op de wachtlijst",
       "maxPartiesHint": "Hoeveel gezelschappen per dag tegelijk op de wachtlijst mogen staan. Daarna kan er niemand meer bij.",
       "noLimit": "Geen maximum",
-      "parties": "{count, plural, one {# gezelschap} other {# gezelschappen}}"
+      "parties": "{count, plural, one {# gezelschap} other {# gezelschappen}}",
+      "softMin": "Zacht minimum online",
+      "softMinHint": "Is er geen tafel meer vrij die bij de groep past, dan mag een kleinere groep online toch aan een grotere tafel, met hooguit zoveel lege stoelen.",
+      "softMinOff": "Uit",
+      "softMinSeats": "{count, plural, one {# lege stoel} other {# lege stoelen}}"
     },
     "widgetOverview": {
       "title": "Boekingswidget",

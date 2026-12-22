@@ -1004,6 +1004,7 @@ export interface LocationCapacitySettings {
   organisation_id: string;
   overbooking_enabled: Generated<boolean>;
   service_cap: number | null;
+  soft_minimum_extra_seats: number | null;
   updated_at: Generated<Timestamp>;
   version: Generated<number>;
 }

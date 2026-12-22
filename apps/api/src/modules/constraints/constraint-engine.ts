@@ -417,6 +417,8 @@ interface Context {
   overridden: OverridableCode[];
   /** DR-191 (A): the zones of the arrival's service; empty = every zone. */
   serviceZoneIds: string[];
+  /** DR-198: whether a seat that takes the party by its own minimum is valid; computed once, when needed. */
+  compliantFree?: boolean;
   from: Date;
   to: Date;
   /** Tables held by other bookings in a way that collides with the candidate (turn time included). */
@@ -574,11 +576,12 @@ function judge(context: Context, seat: Seat): { reasons: SeatReason[]; warnings:
       members.every((table) => table.onlineBookable);
     if (!online) reasons.push('not-online');
   }
-  // Capacity and party size: the maximum is always hard; below the minimum is hard online and a warning for staff (DR-58).
+  // Capacity and party size: the maximum is always hard; below the minimum is hard online and a warning for staff (DR-58),
+  // unless the location's soft minimum lets an online party below it (DR-198).
   if (candidate.partySize > seat.seats) reasons.push('too-small');
   if (candidate.partySize < seat.minParty) {
-    if (candidate.channel === 'online') reasons.push('below-minimum');
-    else warnings.push('below-minimum');
+    if (candidate.channel !== 'online' || softMinimumAllows(context, seat)) warnings.push('below-minimum');
+    else reasons.push('below-minimum');
   }
   // Accessibility and required attributes: every table of the seat must have the hard ones.
   if (!members.every((table) => meetsRequirements(table.attributes, candidate.requiredAttributes))) {
@@ -604,6 +607,27 @@ function judge(context: Context, seat: Seat): { reasons: SeatReason[]; warnings:
   // Not proposed automatically: valid, flagged.
   if (members.some((table) => table.excluded)) warnings.push('excluded');
   return { reasons, warnings };
+}
+
+/**
+ * DR-198 (FEAT-038): the soft online minimum. A seat whose minimum the party
+ * is below is allowed online only when the location switched it on, the seat
+ * leaves at most the allowed empty seats, and no seat that takes the party by
+ * its own minimum passes every other rule. So every seat that fits the
+ * minimum is used first, in availability, holds and bookings alike, and a
+ * far larger table (a private room) is never given to a small party.
+ */
+function softMinimumAllows(context: Context, seat: Seat): boolean {
+  const extra = context.world.capacity?.settings.softMinimumExtraSeats ?? null;
+  if (extra === null || extra < 1) return false;
+  if (seat.seats - context.candidate.partySize > extra) return false;
+  if (context.compliantFree === undefined) {
+    // A seat the party meets the minimum of never reaches this function again, so this does not recurse.
+    context.compliantFree = context.seats.some(
+      (other) => context.candidate.partySize >= other.minParty && judge(context, other).reasons.length === 0,
+    );
+  }
+  return !context.compliantFree;
 }
 
 /**

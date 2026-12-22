@@ -3986,7 +3986,11 @@
       "maxParties": "Waiting list maximum",
       "maxPartiesHint": "How many parties may be on the waiting list at the same time per day. After that, no one else can be added.",
       "noLimit": "No maximum",
-      "parties": "{count, plural, one {# party} other {# parties}}"
+      "parties": "{count, plural, one {# party} other {# parties}}",
+      "softMin": "Soft minimum online",
+      "softMinHint": "When no table that suits the party is free, a smaller party may still book a larger table online, leaving at most this many seats empty.",
+      "softMinOff": "Off",
+      "softMinSeats": "{count, plural, one {# empty seat} other {# empty seats}}"
     },
     "widgetOverview": {
       "title": "Booking widget",

@@ -47,6 +47,8 @@ export interface CapacitySettings {
   overbookingEnabled: boolean;
   /** In position order. */
   arrivalWindows: ArrivalWindowRule[];
+  /** DR-198: the soft online minimum, the empty seats it allows; null or absent = off. */
+  softMinimumExtraSeats?: number | null;
 }
 
 export interface CapacityInput {
