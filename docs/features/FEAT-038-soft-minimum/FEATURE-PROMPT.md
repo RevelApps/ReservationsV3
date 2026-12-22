@@ -2,11 +2,15 @@
 
 Asked by the product owner on 2026-12-21, after the table assignment test for the pilot customer:
 
-> ik zou het persoonlijk alleen doen als er geen tweetjes meer beschikbaar zijn
+> personally I would only do it when no tables for two are left (translated)
 
 and, choosing between the follow-ups: "Toch alle vier".
 
 Register entry: DR-198.
+
+## v2.0 decision update (2026-12-22)
+
+Specified after the v2.0 decision update; no v2.0 decision changes this feature. Its decisions are in the register under DR-198.
 
 ## Rule
 
