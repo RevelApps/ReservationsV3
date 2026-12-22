@@ -294,6 +294,45 @@ describe('the quick panel (FEAT-023)', () => {
     expect(posts[0]!.body).toMatchObject({ notifyGuest: false });
   });
 
+  it('B18: with no table free, Save first asks to take it without a table; nothing is sent before yes', async () => {
+    const created = reservation(9, { seatId: null });
+    const api = setup({
+      [`POST ${BASE}/assignments/feasible-draft`]: () => ok({ items: [], reasons: [], durationMinutes: 120 }),
+      [`POST ${BASE}/reservations`]: () => ok({ reservation: created, overridden: [] }),
+    });
+    renderApp(page('&r=new'));
+    const dlg = await panel();
+    await within(dlg).findByText(/geen tafel vrij, toewijzen kan later/);
+    fireEvent.change(within(dlg).getByLabelText('Achternaam, verplicht'), { target: { value: 'Bakker' } });
+    fireEvent.change(within(dlg).getByLabelText('Telefoon, verplicht'), { target: { value: '06 1234 5678' } });
+    fireEvent.click(within(dlg).getByRole('button', { name: 'Opslaan' }));
+    const ask = await within(dlg).findByRole('alert');
+    expect(ask).toHaveTextContent('Geen tafel vrij om 17:00 voor 2 personen. Toch aannemen zonder tafel?');
+    expect(api.count(`POST ${BASE}/reservations`)).toBe(0);
+    fireEvent.click(within(ask).getByRole('button', { name: 'Andere tijd kiezen' }));
+    expect(within(dlg).queryByRole('alert')).toBeNull();
+    expect(api.count(`POST ${BASE}/reservations`)).toBe(0);
+    fireEvent.click(within(dlg).getByRole('button', { name: 'Opslaan' }));
+    fireEvent.click(
+      within(await within(dlg).findByRole('alert')).getByRole('button', { name: 'Toch aannemen zonder tafel' }),
+    );
+    await screen.findByText('Reservering opgeslagen zonder tafel. Wijs later een tafel toe.');
+    expect(api.count(`POST ${BASE}/reservations`)).toBe(1);
+  });
+
+  it('B18: with a table free, Save books at once without asking', async () => {
+    const api = setup({ [`POST ${BASE}/reservations`]: () => ok({ reservation: reservation(9, {}), overridden: [] }) });
+    renderApp(page('&r=new'));
+    const dlg = await panel();
+    await within(dlg).findByText(/· tafel K1 \(automatisch\)/);
+    fireEvent.change(within(dlg).getByLabelText('Achternaam, verplicht'), { target: { value: 'Bakker' } });
+    fireEvent.change(within(dlg).getByLabelText('Telefoon, verplicht'), { target: { value: '06 1234 5678' } });
+    fireEvent.click(within(dlg).getByRole('button', { name: 'Opslaan' }));
+    await screen.findByText('Reservering opgeslagen.');
+    expect(within(dlg).queryByText(/Toch aannemen zonder tafel/)).toBeNull();
+    expect(api.count(`POST ${BASE}/reservations`)).toBe(1);
+  });
+
   it('Escape closes the panel without saving', async () => {
     const api = setup();
     renderApp(page('&r=new'));

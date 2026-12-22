@@ -147,6 +147,12 @@ export function QuickReservationPanel({ date, slot, seat, tap, floor, onClose, o
   const [invoice, setInvoice] = useState<InvoiceForm>(() => invoiceFormOf(null));
   const [missing, setMissing] = useState<'lastName' | 'company' | 'phone' | null>(null);
   const [refusal, setRefusal] = useState<string[]>([]);
+  /**
+   * B18: the moment (date, time, party, type) staff confirmed taking the booking without a table. Asked again
+   * when any of them changes, so a later "Opslaan" never takes a tableless booking that was not seen.
+   */
+  const [withoutTableFor, setWithoutTableFor] = useState<string | null>(null);
+  const [askWithoutTable, setAskWithoutTable] = useState(false);
   const lastNameField = useRef<HTMLInputElement>(null);
   const companyField = useRef<HTMLInputElement>(null);
   const phoneField = useRef<HTMLInputElement>(null);
@@ -232,6 +238,11 @@ export function QuickReservationPanel({ date, slot, seat, tap, floor, onClose, o
   const best = seats.find((s) => s.best);
   const label = (key: string) => seats.find((s) => `${s.type}:${s.id}` === key)?.label ?? tableName(floor, key);
   const stay = draft.data?.durationMinutes;
+  const moment = `${arrival?.date}|${arrival?.time}|${partySize}|${typeId}`;
+  // B18: "automatic", the engine answered, nothing blocks the booking, and yet no table is free.
+  const noTableFree =
+    table === 'auto' && mayAssign && draft.data !== undefined && draft.data.reasons.length === 0 && !best;
+  if (askWithoutTable && !noTableFree) setAskWithoutTable(false);
   const status = (() => {
     if (refusal.length) return null;
     if (draft.data?.reasons.length) {
@@ -338,7 +349,10 @@ export function QuickReservationPanel({ date, slot, seat, tap, floor, onClose, o
         }
       }
       await refresh();
-      toast.show(t('res.editor.created'));
+      // B18: the server may still have found no table (taken in the meantime): say so, never silently.
+      toast.show(
+        table === 'auto' && !result.reservation.seatId ? t('res.quick.createdNoTable') : t('res.editor.created'),
+      );
       onCreated(result.reservation);
     },
     onError: (error) => {
@@ -372,6 +386,10 @@ export function QuickReservationPanel({ date, slot, seat, tap, floor, onClose, o
     }
     if (!arrival) return;
     setRefusal([]);
+    if (noTableFree && withoutTableFor !== moment) {
+      setAskWithoutTable(true);
+      return;
+    }
     submitKey.once(() => create.mutateAsync(submitKey.current()));
   };
 
@@ -520,6 +538,28 @@ export function QuickReservationPanel({ date, slot, seat, tap, floor, onClose, o
       >
         {refusal.length ? refusal.join(' ') : status}
       </p>
+
+      {askWithoutTable && arrival ? (
+        <div className="qp-notable" role="alert">
+          <p>{t('res.quick.noTableAsk', { time: arrival.time, count: partySize })}</p>
+          <div className="qp-notable-acts">
+            <button
+              type="button"
+              className="btn-primary"
+              onClick={() => {
+                setWithoutTableFor(moment);
+                setAskWithoutTable(false);
+                submitKey.once(() => create.mutateAsync(submitKey.current()));
+              }}
+            >
+              {t('res.quick.noTableTake')}
+            </button>
+            <button type="button" className="btn-secondary" onClick={() => setAskWithoutTable(false)}>
+              {t('res.quick.noTableOther')}
+            </button>
+          </div>
+        </div>
+      ) : null}
 
       <div className="qp-salutation" role="group" aria-label={t('res.quick.salutation')}>
         {SALUTATIONS.map((value) => (
