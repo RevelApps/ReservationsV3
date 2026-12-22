@@ -83,7 +83,7 @@ function api(overrides: Record<string, Parameters<typeof fakeApi>[0][string]> = 
 /** FEAT-024: tapping 19:00 selects it; Continue asks for offers (or holds when there are none). */
 async function chooseSeven() {
   fireEvent.click(await screen.findByRole('button', { name: '19:00' }));
-  const next = screen.getByRole('button', { name: 'Verder' });
+  const next = screen.getByRole('button', { name: /^(Verder|Kies een tijd)/ });
   await waitFor(() => expect(next).toBeEnabled());
   fireEvent.click(next);
 }
@@ -128,7 +128,7 @@ describe('the Booking Experience card', () => {
       await chooseSeven();
       const card = await screen.findByRole('group', { name: 'Kom iets eerder' });
       fireEvent.click(within(card).getByRole('button', { name: /17:30 – Inclusief/ }));
-      fireEvent.click(within(card).getByRole('button', { name: 'Verder' }));
+      fireEvent.click(within(card).getByRole('button', { name: /^(Verder|Kies een tijd)/ }));
       expect(await screen.findByRole('heading', { name: 'Je gegevens', level: 1 })).toBeVisible();
       // One solve for the challenge, one more after the alternative spent it; never a loop.
       expect(render).toHaveBeenCalledTimes(2);
@@ -187,7 +187,7 @@ describe('the Booking Experience card', () => {
     await waitFor(() =>
       expect(calls.calls.some((c) => c.key === EVENTS && (c.body as { kind: string }).kind === 'selected')).toBe(true),
     );
-    fireEvent.click(within(card).getByRole('button', { name: 'Verder' }));
+    fireEvent.click(within(card).getByRole('button', { name: /^(Verder|Kies een tijd)/ }));
 
     await screen.findByRole('heading', { name: 'Je gegevens', level: 1 });
     expect(calls.calls.find((c) => c.key === HOLDS)!.body).toEqual({
@@ -215,7 +215,9 @@ describe('the Booking Experience card', () => {
     renderPublic(`/book/${SLUG}`);
     await chooseSeven();
     fireEvent.click(
-      within(await screen.findByRole('group', { name: 'Kom iets eerder' })).getByRole('button', { name: 'Verder' }),
+      within(await screen.findByRole('group', { name: 'Kom iets eerder' })).getByRole('button', {
+        name: /^(Verder|Kies een tijd)/,
+      }),
     );
     await screen.findByRole('heading', { name: 'Je gegevens', level: 1 });
     expect(calls.calls.find((c) => c.key === HOLDS)!.body).toEqual({
@@ -246,7 +248,7 @@ describe('the Booking Experience card', () => {
     await chooseSeven();
     const card = await screen.findByRole('group', { name: 'Kom iets eerder' });
     fireEvent.click(within(card).getByRole('button', { name: /17:30 – Inclusief/ }));
-    fireEvent.click(within(card).getByRole('button', { name: 'Verder' }));
+    fireEvent.click(within(card).getByRole('button', { name: /^(Verder|Kies een tijd)/ }));
     await screen.findByRole('heading', { name: 'Je gegevens', level: 1 });
     fillGuest();
     fireEvent.click(screen.getByRole('button', { name: 'Reserveren' }));
@@ -288,7 +290,7 @@ describe('the Booking Experience card', () => {
     await chooseSeven();
     const card = await screen.findByRole('group', { name: 'Kom iets eerder' });
     fireEvent.click(within(card).getByRole('button', { name: /17:30 – Inclusief/ }));
-    fireEvent.click(within(card).getByRole('button', { name: 'Verder' }));
+    fireEvent.click(within(card).getByRole('button', { name: /^(Verder|Kies een tijd)/ }));
     await screen.findByRole('heading', { name: 'Je gegevens', level: 1 });
     fillGuest();
     fireEvent.click(screen.getByRole('button', { name: 'Reserveren' }));
@@ -326,7 +328,7 @@ describe('the Booking Experience card', () => {
     await chooseSeven();
     const card = await screen.findByRole('group', { name: 'Kom iets eerder' });
     fireEvent.click(within(card).getByRole('button', { name: /17:30 – Inclusief/ }));
-    fireEvent.click(within(card).getByRole('button', { name: 'Verder' }));
+    fireEvent.click(within(card).getByRole('button', { name: /^(Verder|Kies een tijd)/ }));
     await screen.findByRole('heading', { name: 'Je gegevens', level: 1 });
     fillGuest();
     fireEvent.click(screen.getByRole('button', { name: 'Reserveren' }));
@@ -364,7 +366,7 @@ describe('the Booking Experience card', () => {
     await chooseSeven();
     const card = await screen.findByRole('group', { name: 'Kom iets eerder' });
     fireEvent.click(within(card).getByRole('button', { name: /17:30 – Inclusief/ }));
-    fireEvent.click(within(card).getByRole('button', { name: 'Verder' }));
+    fireEvent.click(within(card).getByRole('button', { name: /^(Verder|Kies een tijd)/ }));
     await screen.findByRole('heading', { name: 'Je gegevens', level: 1 });
     fillGuest();
     fireEvent.click(screen.getByRole('button', { name: 'Reserveren' }));
@@ -381,7 +383,7 @@ describe('the Booking Experience card', () => {
     await chooseSeven();
     const again = await screen.findByRole('group', { name: 'Kom iets eerder' });
     fireEvent.click(within(again).getByRole('button', { name: /19:00 – Gewone reservering/ }));
-    fireEvent.click(within(again).getByRole('button', { name: 'Verder' }));
+    fireEvent.click(within(again).getByRole('button', { name: /^(Verder|Kies een tijd)/ }));
     await screen.findByRole('heading', { name: 'Je gegevens', level: 1 });
     await waitFor(() => expect(calls.count(HOLDS)).toBe(3));
     fillGuest();

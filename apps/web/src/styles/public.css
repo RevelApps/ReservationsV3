@@ -977,7 +977,8 @@
   background: var(--pub-surface, #f8f7f5);
   color: var(--pub-ink, #1f1f1c);
   border-radius: calc(var(--pub-radius) * 1.4);
-  overflow: hidden;
+  /* clip, not hidden: hidden makes the card a scroll container and the action bar could not stick (B37). */
+  overflow: clip;
   box-shadow: 0 10px 34px rgb(0 0 0 / 0.14);
   font-size: 15px;
   line-height: 1.4;
@@ -1331,15 +1332,15 @@
   margin: 10px 0 0;
   opacity: 0.75;
 }
-.pub-foot .seg {
+.pub-langbar .seg {
   display: flex;
   gap: 6px;
   border: 0;
   background: none;
   padding: 0;
 }
-.pub-foot .seg button,
-.pub-foot .seg button + button {
+.pub-langbar .seg button,
+.pub-langbar .seg button + button {
   min-width: 38px;
   min-height: 38px;
   padding: 0 8px;
@@ -1353,15 +1354,15 @@
   letter-spacing: 0.02em;
   cursor: pointer;
 }
-.pub-foot .seg button[aria-pressed='true'] {
+.pub-langbar .seg button[aria-pressed='true'] {
   background: var(--pub-btn, var(--pub-accent));
   border-color: var(--pub-btn, var(--pub-accent));
   color: var(--pub-btn-ink, #fff);
 }
-.pub-foot .lang-full {
+.pub-langbar .lang-full {
   display: none;
 }
-.pub-foot .lang-short {
+.pub-langbar .lang-short {
   display: inline;
 }
 .pub-door {
@@ -1370,9 +1371,27 @@
   text-align: center;
   opacity: 0.75;
 }
-.pub-door b {
-  font-weight: 800;
-  letter-spacing: -0.02em;
+/* B37: "by" and the guestit. one mark (the original SVG, never text). */
+.pub-door {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.pub-door-mark {
+  display: block;
+  width: 128px;
+  height: auto;
+}
+/* B37 (product owner, 21-12-2026): the language choice at the top of the widget. */
+.pub-langbar {
+  display: flex;
+  justify-content: flex-end;
+  padding: 10px 14px;
+}
+/* In the panel of embed.js the close button sits top right: the languages go left. */
+.pub-embed .pub-langbar {
+  justify-content: flex-start;
+  padding-right: 64px;
 }
 /* /embed/<slug>: the restaurant's site gives the space; the card sits at the top of its frame. */
 .pub-embed .pub-widget {
@@ -1992,4 +2011,341 @@
 .pub-terms .gc-terms-extra {
   margin: 8px 0 0;
   white-space: pre-line;
+}
+
+/* ------------------------------------------------------------------------
+   B37 widget redesign (product owner 21-12-2026, after the Noord inspiration):
+   the party with − and +, seven dates in a row with the month calendar behind
+   them, at most eight times first, the chosen time with a check, the gift
+   card as one row and an action bar that stays at the bottom. Colours come
+   from the restaurant's design variables; touch targets are 44 px or more.
+   ------------------------------------------------------------------------ */
+.pub-flow {
+  --pub-tint: color-mix(in srgb, var(--pub-btn, var(--pub-accent)) 11%, var(--pub-field, #fff));
+  --pub-soft: color-mix(in srgb, currentColor 5%, transparent);
+}
+.pub-partycount svg,
+.pub-monthbtn svg,
+.pub-weeknav svg,
+.pub-flow .pub-time svg,
+.pub-giftrow svg,
+.pub-round svg,
+.pub-more svg {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.pub-choose-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.pub-partyrow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 64px;
+  border-bottom: 1px solid var(--pub-line);
+}
+.pub-partycount {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 17px;
+  font-weight: 700;
+}
+/* Scoped to the party row: the manage page keeps its own stepper (PartyField). */
+.pub-partyrow .pub-stepper {
+  display: inline-flex;
+  gap: 10px;
+  border: 0;
+  border-radius: 0;
+  overflow: visible;
+}
+.pub-partyrow .pub-stepper button,
+.pub-round {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid var(--pub-line);
+  border-radius: 50%;
+  background: var(--pub-field);
+  color: inherit;
+  font: inherit;
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+}
+.pub-partyrow .pub-stepper button:last-child {
+  background: var(--pub-tint);
+  border-color: transparent;
+}
+.pub-partyrow .pub-stepper button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.pub-dayhead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 10px 0 8px;
+}
+.pub-monthbtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+}
+.pub-monthbtn span::first-letter {
+  text-transform: uppercase;
+}
+.pub-weeknav {
+  display: inline-flex;
+  margin-right: -10px;
+}
+.pub-weeknav button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+.pub-weeknav button:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+.pub-week {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: clamp(3px, 1.2vw, 6px);
+}
+.pub-wday {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-width: 0;
+  min-height: 60px;
+  padding: 0;
+  border: 0;
+  border-radius: calc(var(--pub-radius) * 1.1);
+  background: var(--pub-soft);
+  color: inherit;
+  font: inherit;
+  line-height: 1;
+  cursor: pointer;
+}
+.pub-wday small {
+  font-size: 13px;
+  opacity: 0.75;
+}
+.pub-wday small::first-letter {
+  text-transform: uppercase;
+}
+.pub-wday b {
+  font-size: 18px;
+  font-variant-numeric: tabular-nums;
+}
+.pub-wday i {
+  font-size: 10px;
+  font-style: normal;
+  font-weight: 700;
+}
+.pub-wday[aria-pressed='true'] {
+  background: var(--pub-btn, var(--pub-accent));
+  color: var(--pub-btn-ink, #fff);
+}
+.pub-wday[aria-pressed='true'] small {
+  opacity: 1;
+}
+.pub-wday:disabled {
+  background: transparent;
+  opacity: 0.45;
+  cursor: default;
+}
+.pub-wday:disabled b {
+  text-decoration: line-through;
+}
+.pub-timeshead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 44px;
+  border-bottom: 1px solid var(--pub-line);
+}
+.pub-timeshead .pub-h {
+  margin: 0;
+}
+.pub-more {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--pub-btn, var(--pub-accent));
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.pub-more svg {
+  width: 16px;
+  height: 16px;
+}
+.pub-flow .pub-time {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 2px 4px;
+}
+.pub-flow .pub-time small {
+  flex-basis: 100%;
+  text-align: center;
+}
+.pub-flow .pub-time[aria-pressed='true'] {
+  background: var(--pub-tint);
+  border-color: var(--pub-btn, var(--pub-accent));
+  box-shadow: inset 0 0 0 1px var(--pub-btn, var(--pub-accent));
+  color: inherit;
+  font-weight: 700;
+}
+.pub-flow .pub-time[aria-pressed='true'] svg {
+  width: 16px;
+  height: 16px;
+  stroke-width: 2.6;
+  color: var(--pub-btn, var(--pub-accent));
+}
+.pub-giftrow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 52px;
+  padding: 0;
+  border: 0;
+  border-top: 1px solid var(--pub-line);
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 15px;
+  text-align: left;
+  cursor: pointer;
+}
+.pub-giftrow span {
+  flex: 1 1 auto;
+}
+.pub-giftrow svg:last-child {
+  opacity: 0.6;
+}
+.pub-subhead {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.pub-round {
+  font-size: 16px;
+}
+.pub-quick {
+  display: flex;
+  gap: 8px;
+}
+.pub-outline {
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid var(--pub-line);
+  border-radius: var(--pub-radius);
+  background: var(--pub-field);
+  color: inherit;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.pub-outline:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.pub-sam-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.pub-sam-row .pub-link {
+  min-height: 44px;
+  flex: none;
+}
+/* The action bar: in view at the bottom of the screen while the page scrolls. Inside a frame that grows
+   with its page (/embed inline) nothing scrolls, so it simply ends the card. */
+.pub-actbar {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0 -22px;
+  padding: 12px 22px max(12px, env(safe-area-inset-bottom));
+  background: var(--pub-surface, #f8f7f5);
+  box-shadow: 0 -10px 18px -14px rgb(0 0 0 / 0.22);
+}
+.pub-actbar .pub-cta {
+  width: 100%;
+  min-height: 54px;
+  font-weight: 700;
+}
+.pub-actbar .pub-back {
+  align-self: center;
+}
+@media (hover: hover) {
+  .pub-wday:not(:disabled):not([aria-pressed='true']):hover,
+  .pub-flow .pub-time:not([aria-pressed='true']):hover {
+    background: var(--pub-tint);
+  }
+  .pub-weeknav button:not(:disabled):hover,
+  .pub-round:hover {
+    background: var(--pub-soft);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .pub-wday,
+  .pub-flow .pub-time {
+    transition:
+      background-color 0.14s,
+      border-color 0.14s;
+  }
 }

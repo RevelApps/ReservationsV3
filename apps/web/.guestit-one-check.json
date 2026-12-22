@@ -32,6 +32,10 @@
     {
       "path": "^src/features/reservations/QuickReservationPanel\\.tsx$",
       "reason": "#111111 is dark ink for contrast, not a brand value"
+    },
+    {
+      "path": "^public/embed\\.js$",
+      "reason": "runs on the restaurant's own site, where no guestit. one CSS variables exist; it carries the brand values itself and src/public/embed-launcher.test.ts keeps them equal to vendor tokens.json (B37, product owner 21-12-2026)"
     }
   ]
 }

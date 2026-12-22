@@ -209,7 +209,7 @@ describe('the widget editor (FEAT-021)', () => {
     const page = within(await screen.findByRole('region', { name: 'Voorbeeld' }));
     expect(await page.findByRole('note')).toHaveTextContent('Voorbeeld — er wordt niets geboekt of verstuurd.');
     fireEvent.click(await page.findByRole('button', { name: '19:00' }));
-    const next = page.getByRole('button', { name: 'Verder' });
+    const next = page.getByRole('button', { name: 'Verder · 19:00' });
     await waitFor(() => expect(next).toBeEnabled());
     fireEvent.click(next);
     await page.findByRole('heading', { name: 'Je gegevens', level: 1 });

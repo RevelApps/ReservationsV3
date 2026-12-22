@@ -4620,7 +4620,8 @@
       "packageUntil": "Te boeken tot en met {date}.",
       "giftCard": "Cadeaubon met {amount} saldo.",
       "giftCardNoted": "We laten het restaurant weten dat je hem meeneemt; je gebruikt hem bij je bezoek.",
-      "remove": "Weghalen"
+      "remove": "Weghalen",
+      "title": "Cadeaubon of arrangement"
     },
     "documentTitle": "Reserveer je tafel · {name}",
     "loading": "De reserveringspagina wordt geladen…",
@@ -4657,7 +4658,10 @@
         "full": "niets vrij voor deze groep",
         "closed": "gesloten",
         "outside": "buiten de boekingsperiode"
-      }
+      },
+      "title": "Kies een datum",
+      "today": "Vandaag",
+      "tomorrow": "Morgen"
     },
     "date": {
       "full": "Op {date} is er online niets vrij voor {guests}.",
@@ -4678,7 +4682,9 @@
       "shortened": "Om {time} kan de tafel {minutes} minuten voor je vrij blijven, tot {until}.",
       "request": "aanvraag",
       "holding": "De tafel wordt vastgehouden…",
-      "noneDay": "Op deze dag is voor dit gezelschap niets vrij. Kies een andere datum."
+      "noneDay": "Op deze dag is voor dit gezelschap niets vrij. Kies een andere datum.",
+      "all": "Alle tijden ({count})",
+      "fewer": "Minder tijden"
     },
     "offers": {
       "label": "Aanbiedingen die gelden",
@@ -4723,7 +4729,8 @@
         "failed": "De reservering kon niet worden afgerond. Probeer het opnieuw.",
         "PUBLIC_BOOKING_CLOSED": "Dit restaurant neemt op dit moment geen online reserveringen aan.",
         "GOOGLE_PAUSED": "Reserveren via Google kan op dit moment niet. Bel het restaurant."
-      }
+      },
+      "change": "Wijzig"
     },
     "captcha": {
       "title": "Bevestig dat je geen robot bent",
@@ -4872,7 +4879,7 @@
       }
     },
     "continue": "Verder",
-    "poweredBy": "mogelijk gemaakt door",
+    "poweredBy": "by",
     "shop": {
       "documentTitle": "Cadeaubonnen · {name}",
       "loading": "De webshop wordt geladen…",
@@ -5005,6 +5012,13 @@
       "block": "{opens}–{closes}",
       "blockNextDay": "{opens}–{closes} (volgende dag)",
       "hoursNote": "De tijden om te reserveren kunnen afwijken van de openingstijden."
+    },
+    "continueAt": "{label} · {time}",
+    "week": {
+      "previous": "Vorige week",
+      "next": "Volgende week",
+      "open": "Kalender openen, {month}",
+      "full": "vol"
     }
   },
   "admin": {
