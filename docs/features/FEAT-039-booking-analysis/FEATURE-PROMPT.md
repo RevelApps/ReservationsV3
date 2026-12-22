@@ -37,6 +37,20 @@ Phases 2–4 (advice, experiments, automatic steering) are **not** part of this 
   server (`server`) or never reached it (`network`). A booking the server refused for a reason the guest can act
   on (time taken, captcha, expired hold, a missing field) is `booking_failed` with that code and is **not**
   technical.
+- **An attempt starts with the guest's first action** (Alex, 22 Dec 2026): a click, tap, activating key or typing
+  in the widget. Showing the widget, or opening it from the restaurant's floating button, is not an attempt, and
+  nothing is sent before that action. A date given by the link or the button is searched by the page itself; at
+  the first action that search is sent again with the attempt (the B21b demand counter then counts it twice).
+- **What we leave on the table** (Alex, 22 Dec 2026): with every recorded search the server stores, per reason, how
+  many times the online channel left out (`withheld`, from the engine's own checks; never in the answer to the
+  guest). Own settings: online maximum, booking window, online closed times, limit per arrival or service, the
+  reservation type's rules, table or zone settings (not online, zone limit, minimum, blocked, excluded, request
+  zone); otherwise "full". An online setting (closed online, online maximum, booking window) only counts for a
+  time that would have had a free table without it; a time with no free table anyway is "full". A closed attempt without a booking that never got a time is put under the setting that
+  hid the most times, else "full", else "no times left". Above the online maximum with requests off the widget
+  reports `party_too_large`. The withheld times are an upper bound of what other settings could show, not
+  refused bookings: without a wish step we do not know which time the guest wanted. Closed days and days past the
+  horizon cannot be chosen in the widget, so demand for them is not seen.
 - **Looking further (no wish asked):** opening the month calendar, browsing to another week and opening all times
   are counted per attempt. They say the days or times shown first did not fit; they are a hint, not the main
   question. A tap on a time is "time chosen"; the hold follows with the fixed "Verder" button.

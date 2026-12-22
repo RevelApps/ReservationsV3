@@ -6,7 +6,7 @@ import {
   type AttemptDevice,
   type AttemptEventRequest,
 } from '@guestit/contracts';
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo } from 'react';
 import { randomId } from '../../lib/api/client';
 import { publicApi } from './api';
 
@@ -32,9 +32,20 @@ export interface AttemptTracker {
   headers(): Record<string, string>;
   /** After a booking: the next step starts a new attempt. */
   finish(): void;
+  /** The guest's first action: true only the first time. Before it nothing is sent. */
+  start(): boolean;
+  /** What to do at that first action (the latest one set counts). */
+  onStart(run: () => void): void;
 }
 
-const OFF: AttemptTracker = { track: () => {}, search: () => ({}), headers: () => ({}), finish: () => {} };
+const OFF: AttemptTracker = {
+  track: () => {},
+  search: () => ({}),
+  headers: () => ({}),
+  finish: () => {},
+  start: () => false,
+  onStart: () => {},
+};
 
 function deviceOf(): AttemptDevice {
   try {
@@ -62,7 +73,9 @@ interface Stored {
   sent: string[];
 }
 
-function makeTracker(slug: string): AttemptTracker {
+type BaseTracker = Omit<AttemptTracker, 'start' | 'onStart'>;
+
+function makeTracker(slug: string): BaseTracker {
   let memory: Stored | null = null;
   const read = (): Stored | null => {
     try {
@@ -139,39 +152,50 @@ function makeTracker(slug: string): AttemptTracker {
   };
 }
 
+/** Nothing is sent, and no search carries the attempt, before the guest's first action. */
+function gated(tracker: BaseTracker): AttemptTracker {
+  let started = false;
+  let run: (() => void) | null = null;
+  return {
+    track: (kind, extra, once) => {
+      if (started) tracker.track(kind, extra, once);
+    },
+    search: (date, partySize) => (started ? tracker.search(date, partySize) : {}),
+    headers: () => (started ? tracker.headers() : {}),
+    finish: () => tracker.finish(),
+    start: () => {
+      if (started) return false;
+      started = true;
+      tracker.track('widget_opened', {}, true);
+      try {
+        run?.();
+      } catch {
+        // Never in the guest's way.
+      }
+      return true;
+    },
+    onStart: (next) => {
+      run = next;
+    },
+  };
+}
+
 /**
- * The tracker for this widget. `widget_opened` is sent once the widget is actually on screen: a frame loaded
- * out of view, or in a hidden tab, does not count until the guest can see it.
+ * The tracker for this widget. An attempt starts with the guest's first action in the widget (a click, a tap, a
+ * key that activates, typing): showing the widget, or opening it from the restaurant's floating button, is not an
+ * attempt. What the page does at that moment is set with `onStart`.
  */
 export function useAttempt(slug: string, on: boolean): AttemptTracker {
-  const tracker = useMemo(() => (on ? makeTracker(slug) : OFF), [slug, on]);
-  const opened = useRef(false);
+  const tracker = useMemo(() => (on ? gated(makeTracker(slug)) : OFF), [slug, on]);
   useEffect(() => {
-    if (!on || opened.current) return;
-    const open = () => {
-      if (opened.current || document.visibilityState !== 'visible') return;
-      opened.current = true;
-      tracker.track('widget_opened', {}, true);
+    if (!on) return;
+    const start = () => {
+      tracker.start();
     };
-    // Without IntersectionObserver the page counts as on screen once the tab is visible.
-    let onScreen = typeof IntersectionObserver !== 'function';
-    let observer: IntersectionObserver | null = null;
-    if (!onScreen) {
-      observer = new IntersectionObserver((entries) => {
-        onScreen = entries.some((entry) => entry.isIntersecting);
-        if (onScreen) open();
-      });
-      observer.observe(document.body);
-    } else {
-      open();
-    }
-    const onVisible = () => {
-      if (onScreen) open();
-    };
-    document.addEventListener('visibilitychange', onVisible);
+    const events = ['click', 'input', 'change'] as const;
+    for (const name of events) document.addEventListener(name, start, true);
     return () => {
-      observer?.disconnect();
-      document.removeEventListener('visibilitychange', onVisible);
+      for (const name of events) document.removeEventListener(name, start, true);
     };
   }, [on, tracker]);
   return tracker;

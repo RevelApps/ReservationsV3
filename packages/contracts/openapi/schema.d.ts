@@ -11785,6 +11785,28 @@ export interface components {
                 };
                 notMeasured: string[];
             };
+            missed: {
+                byReason: {
+                    /** @enum {string} */
+                    reason: "online_max" | "booking_window" | "online_closed" | "limit" | "type_rule" | "table_rule" | "full" | "no_times" | "unknown";
+                    attempts: number;
+                    guests: number;
+                }[];
+                noTime: {
+                    attempts: number;
+                    guests: number;
+                };
+                leftWithOffer: {
+                    attempts: number;
+                    guests: number;
+                };
+                withheld: {
+                    /** @enum {string} */
+                    reason: "online_max" | "booking_window" | "online_closed" | "limit" | "type_rule" | "table_rule" | "full";
+                    searches: number;
+                    times: number;
+                }[];
+            };
             availability: {
                 outcomes: {
                     /** @enum {string} */
@@ -11856,7 +11878,7 @@ export interface components {
             /** @default null */
             queryId: string | null;
             /** @enum {string} */
-            kind: "widget_opened" | "preference_selected" | "offer_viewed" | "slot_selected" | "form_started" | "booking_submitted" | "booking_failed" | "technical_error" | "calendar_opened" | "week_browsed" | "all_times_opened";
+            kind: "widget_opened" | "preference_selected" | "offer_viewed" | "slot_selected" | "form_started" | "booking_submitted" | "booking_failed" | "technical_error" | "calendar_opened" | "week_browsed" | "all_times_opened" | "party_too_large";
             /** @enum {string} */
             device: "mobile" | "tablet" | "desktop" | "unknown";
             /** @enum {string} */

@@ -6,6 +6,7 @@ import {
   AttemptDevice,
   AttemptEventRequest,
   type DayAvailability,
+  type WithheldReason,
 } from '@guestit/contracts';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import type { Insertable } from 'kysely';
@@ -14,6 +15,7 @@ import { Clock } from '../../common/clock';
 import { DATABASE } from '../../database/database.module';
 import type { Database } from '../../database/database';
 import type { BookingAttemptEvent } from '../../database/db.generated';
+import { AvailabilityService } from '../availability/availability.service';
 import { MEASUREMENT } from '../reporting/booking-analysis-rules';
 import { ScopedRepository } from '../tenancy/scoped-repository';
 import type { PublicScope } from './public-scope';
@@ -71,8 +73,28 @@ export class BookingAttemptsService extends ScopedRepository {
   constructor(
     @Inject(DATABASE) database: Database | null,
     @Inject(Clock) private readonly clock: Clock,
+    @Inject(AvailabilityService) private readonly availability: AvailabilityService | null = null,
   ) {
     super(database);
+  }
+
+  /** Why the online channel left times out; null when that could not be worked out (never stops the search). */
+  private async withheldOf(
+    scope: PublicScope,
+    query: { date: string; pax: number; type?: string | undefined },
+  ): Promise<Partial<Record<WithheldReason, number>> | null> {
+    if (!this.availability) return null;
+    try {
+      return await this.availability.withheld(scope, {
+        date: query.date,
+        pax: query.pax,
+        channel: 'online',
+        ...(query.type ? { type: query.type } : {}),
+      });
+    } catch (error) {
+      this.logger.warn(`withheld times not recorded: ${error instanceof Error ? error.message : 'unknown'}`);
+      return null;
+    }
   }
 
   /** A step the widget reports. Not measured here: accepted and dropped, so the widget behaves the same. */
@@ -99,7 +121,7 @@ export class BookingAttemptsService extends ScopedRepository {
   async search(
     scope: PublicScope,
     headers: AttemptHeaders,
-    query: { date: string; pax: number },
+    query: { date: string; pax: number; type?: string | undefined },
     day: DayAvailability | null,
     errorCode?: string,
   ): Promise<void> {
@@ -119,6 +141,7 @@ export class BookingAttemptsService extends ScopedRepository {
         kind: 'availability_returned',
         offered_times: day.slots.map((slot) => slot.time),
         day_status: day.status,
+        withheld: await this.withheldOf(scope, query),
       });
     } else {
       await this.write(scope, {

@@ -5911,6 +5911,32 @@
         "refusedOfTwo": "Refused wishes for 2 guests",
         "met": "Enough",
         "notMet": "Not yet"
+      },
+      "missed": {
+        "title": "What we leave on the table",
+        "sub": "Attempts that ended without a booking. For an attempt that got no time at all, the reason is shown: an own setting comes before \"full\".",
+        "none": "No attempt missed yet.",
+        "reason": "Reason",
+        "attempts": "Attempts",
+        "guests": "Guests",
+        "noTime": "{count, plural, one {# attempt} other {# attempts}} without any time, {guests, plural, one {# guest} other {# guests}} in all",
+        "leftWithOffer": "{count, plural, one {# attempt saw} other {# attempts saw}} times and did not book, {guests, plural, one {# guest} other {# guests}} in all",
+        "withheldTitle": "Times not offered online",
+        "withheldSub": "Per reason: in how many searches and how many times. An upper bound of what wider settings could have shown, not refused bookings.",
+        "withheldNone": "No times held back.",
+        "searches": "Searches",
+        "times": "Times",
+        "reasons": {
+          "online_max": "Party above the online maximum",
+          "booking_window": "Outside the booking window (too short notice or too far ahead)",
+          "online_closed": "Time closed online",
+          "limit": "Limit per arrival or per service",
+          "type_rule": "Rule of the reservation type",
+          "table_rule": "Table or zone setting (not online, zone limit, minimum, blocked, request zone)",
+          "full": "Full: no fitting table free",
+          "no_times": "No times left that day",
+          "unknown": "Reason unknown"
+        }
       }
     }
   },

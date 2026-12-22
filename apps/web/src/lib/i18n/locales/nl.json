@@ -5911,6 +5911,32 @@
         "refusedOfTwo": "Geweigerde wensen voor 2 personen",
         "met": "Voldoende",
         "notMet": "Nog niet"
+      },
+      "missed": {
+        "title": "Wat we laten liggen",
+        "sub": "Pogingen die zonder boeking eindigden. Bij een poging die geen enkele tijd kreeg staat de reden: een eigen instelling gaat voor \"vol\".",
+        "none": "Nog geen poging gemist.",
+        "reason": "Reden",
+        "attempts": "Pogingen",
+        "guests": "Gasten",
+        "noTime": "{count, plural, one {# poging} other {# pogingen}} zonder enige tijd, samen {guests, plural, one {# gast} other {# gasten}}",
+        "leftWithOffer": "{count, plural, one {# poging zag} other {# pogingen zagen}} wel tijden en boekte niet, samen {guests, plural, one {# gast} other {# gasten}}",
+        "withheldTitle": "Tijden die online niet werden aangeboden",
+        "withheldSub": "Per reden: in hoeveel zoekopdrachten en hoeveel tijden. Een bovengrens van wat ruimere instellingen hadden kunnen tonen, geen geweigerde boekingen.",
+        "withheldNone": "Geen tijden tegengehouden.",
+        "searches": "Zoekopdrachten",
+        "times": "Tijden",
+        "reasons": {
+          "online_max": "Groep boven het online maximum",
+          "booking_window": "Buiten de boektermijn (te kort van tevoren of te ver vooruit)",
+          "online_closed": "Tijd online gesloten",
+          "limit": "Limiet per aankomst of per dienst",
+          "type_rule": "Regel van het reserveringstype",
+          "table_rule": "Tafel- of zone-instelling (niet online, zonelimiet, minimum, geblokkeerd, aanvraagzone)",
+          "full": "Vol: geen passende tafel vrij",
+          "no_times": "Geen tijden meer die dag",
+          "unknown": "Reden onbekend"
+        }
       }
     }
   },

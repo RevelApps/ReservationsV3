@@ -62,6 +62,10 @@ test.describe('booking analysis', () => {
     await expect(phone.getByRole('group', { name: 'Beschikbare tijden' }).getByRole('button').first()).toBeVisible();
     // The phone looks further: another week (a hint that the days shown did not fit).
     await phone.getByRole('button', { name: 'Volgende week' }).click();
+    // Someone opens the widget with a date and does nothing: not an attempt, although the page searched.
+    const passerBy = await guest(browser, '198.51.100.74', { width: 1280, height: 900 });
+    await passerBy.goto(`/book/${slug}?date=${DAY}`);
+    await expect(passerBy.getByRole('group', { name: 'Beschikbare tijden' }).getByRole('button').first()).toBeVisible();
     const outage = await guest(browser, '198.51.100.73', { width: 1280, height: 900 });
     await outage.route('**/attempt-events', (route) => route.abort());
     await book(outage, 'Storing');
@@ -85,7 +89,11 @@ test.describe('booking analysis', () => {
     // Each share names its count and its base.
     await expect(page.locator('[data-ba="funnel"]')).toContainText(' van ');
     await expect(page.locator('.ba-sentence')).toContainText('de widget vraagt geen voorkeurstijd');
-    await expect(page.locator('.ba-notes').first()).toContainText('1 poging bladerde naar een andere week');
+    await expect(page.locator('[data-ba="funnel"] ~ .ba-notes')).toContainText(
+      '1 poging bladerde naar een andere week',
+    );
+    // What is left on the table: the attempts are still open (under 30 minutes quiet), so nothing is missed yet.
+    await expect(page.locator('[data-ba="missed"]')).toContainText('Nog geen poging gemist.');
     await page.screenshot({ path: 'test-results/booking-analysis-1440.png', fullPage: true });
 
     await page.setViewportSize({ width: 1024, height: 768 });

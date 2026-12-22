@@ -1,4 +1,4 @@
-import type { BookingAnalysis, BookingAnalysisQuery } from '@guestit/contracts';
+import type { BookingAnalysis, BookingAnalysisQuery, WithheldReason } from '@guestit/contracts';
 import { Inject, Injectable } from '@nestjs/common';
 import { sql } from 'kysely';
 import { Clock } from '../../common/clock';
@@ -46,6 +46,7 @@ export class BookingAnalysisService extends ScopedRepository {
         desired_time: string | null;
         offered_times: string[] | null;
         day_status: string | null;
+        withheld: Partial<Record<WithheldReason, number>> | null;
         chosen_time: string | null;
         error_code: string | null;
         reservation_id: string | null;
@@ -60,7 +61,7 @@ export class BookingAnalysisService extends ScopedRepository {
         SELECT e.attempt_id, e.query_id, e.kind, e.occurred_at, e.device, e.service_date::text AS service_date,
                e.party_size, e.preference, to_char(e.desired_time, 'HH24:MI') AS desired_time,
                ARRAY(SELECT to_char(t, 'HH24:MI') FROM unnest(e.offered_times) AS t) AS offered_times,
-               e.day_status, to_char(e.chosen_time, 'HH24:MI') AS chosen_time, e.error_code,
+               e.day_status, e.withheld, to_char(e.chosen_time, 'HH24:MI') AS chosen_time, e.error_code,
                e.reservation_id, e.booking_status
           FROM booking_attempt_event e
           JOIN started s ON s.attempt_id = e.attempt_id
@@ -128,6 +129,7 @@ export class BookingAnalysisService extends ScopedRepository {
           desiredTime: row.desired_time,
           offeredTimes: row.kind === 'availability_returned' || row.offered_times?.length ? row.offered_times : null,
           dayStatus: row.day_status,
+          withheld: row.withheld,
           chosenTime: row.chosen_time,
           errorCode: row.error_code,
           reservationId: row.reservation_id,

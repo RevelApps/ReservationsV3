@@ -153,6 +153,7 @@ export function BookingFlow({
   const photoOf = (id: string) => (packages.photo === 'none' ? null : images.url(packageOf(id)?.photo));
   const queryClient = useQueryClient();
   // FEAT-039 (DR-199): the booking analysis, only where the location measures; never in the editor's preview.
+  // FEAT-039: the attempt starts with the guest's first action; see `attempt.onStart` below.
   const attempt = useAttempt(slug, location.measureAttempts === true && !preview);
   /** The booking call, telling the analysis when it never reached the server. */
   const reserveMeasured: typeof publicApi.reserve = (...args) =>
@@ -260,6 +261,19 @@ export function BookingFlow({
     enabled: step === 'choose' && date !== null && route !== 'too-large',
     staleTime: 0,
   });
+  // FEAT-039: a date from the link or the floating button was searched before the guest acted. At the first
+  // action that search is recorded again, with the attempt, and the times on screen count as seen.
+  useEffect(() => {
+    attempt.onStart(() => {
+      if (step !== 'choose' || !date || route === 'too-large' || !dayQuery.data) return;
+      publicApi.day(slug, date, pax, bookedType, packageCode, attempt.search(date, pax)).catch(() => {});
+      attempt.track('offer_viewed', { offeredTimes: dayQuery.data.slots.map((option) => option.time).slice(0, 200) });
+    });
+  });
+  // FEAT-039: above the online maximum with requests off the widget shows no times; the party is the demand.
+  useEffect(() => {
+    if (route === 'too-large') attempt.track('party_too_large', { partySize: pax });
+  }, [route, pax, attempt]);
   // FEAT-039: the times the guest was offered for this search; a failure that never reached the server.
   useEffect(() => {
     if (step === 'choose' && dayQuery.data) {

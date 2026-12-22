@@ -29,6 +29,8 @@ export const ATTEMPT_CLIENT_KINDS = [
   'calendar_opened',
   'week_browsed',
   'all_times_opened',
+  // The party is above the online maximum and requests are off: the widget shows no times (partySize set).
+  'party_too_large',
 ] as const;
 export const AttemptClientKind = z.enum(ATTEMPT_CLIENT_KINDS);
 export type AttemptClientKind = z.infer<typeof AttemptClientKind>;
@@ -111,6 +113,30 @@ export type BookingAnalysisQuery = z.infer<typeof BookingAnalysisQuery>;
 
 const Count = z.int();
 
+/**
+ * Why the online channel left an arrival time out (FEAT-039 § missed demand), from the engine itself. All but
+ * `full` are the restaurant's own settings: `online_max` the online maximum party, `booking_window` the lead time
+ * or the horizon, `online_closed` a time the service closes online, `limit` the limit per arrival or per service,
+ * `type_rule` the rules of the reservation type, `table_rule` a table or zone setting (not online, zone limit,
+ * minimum party, blocked, excluded or a request zone). `full`: no fitting table is free.
+ */
+export const WITHHELD_REASONS = [
+  'online_max',
+  'booking_window',
+  'online_closed',
+  'limit',
+  'type_rule',
+  'table_rule',
+  'full',
+] as const;
+export const WithheldReason = z.enum(WITHHELD_REASONS);
+export type WithheldReason = z.infer<typeof WithheldReason>;
+/** Why an attempt that got no time at all ended without a booking: a withheld reason, no time left, or unknown. */
+export const MISSED_REASONS = [...WITHHELD_REASONS, 'no_times', 'unknown'] as const;
+export const MissedReason = z.enum(MISSED_REASONS);
+export type MissedReason = z.infer<typeof MissedReason>;
+const MissedGroup = z.object({ attempts: Count, guests: Count });
+
 export const BookingAnalysis = z.object({
   locationId: z.uuid(),
   from: LocalDateString,
@@ -155,6 +181,17 @@ export const BookingAnalysis = z.object({
     fromSearched: Ratio,
     /** Steps the widget does not report, or that were never seen in this period. */
     notMeasured: z.array(z.string()),
+  }),
+  /**
+   * What the widget leaves on the table. `byReason`: closed attempts without a booking that never got a time, with
+   * the reason that hid the most times (a setting before `full`). `withheld`: per reason the searches and times the
+   * online channel left out; an upper bound of what other settings could offer, not refused bookings.
+   */
+  missed: z.object({
+    byReason: z.array(z.object({ reason: MissedReason, attempts: Count, guests: Count })),
+    noTime: MissedGroup,
+    leftWithOffer: MissedGroup,
+    withheld: z.array(z.object({ reason: WithheldReason, searches: Count, times: Count })),
   }),
   availability: z.object({
     outcomes: z.array(z.object({ outcome: AnswerOutcome, attempts: Count, booked: Count })),

@@ -119,10 +119,16 @@ export class PublicBookingController {
     try {
       day = await this.booking.day(scope, query, await this.guestCode(scope, request));
     } catch (error) {
-      await this.attempts.search(scope, headers, { date: query.date, pax: query.pax }, null, errorCodeOf(error));
+      await this.attempts.search(
+        scope,
+        headers,
+        { date: query.date, pax: query.pax, type: query.type },
+        null,
+        errorCodeOf(error),
+      );
       throw error;
     }
-    await this.attempts.search(scope, headers, { date: query.date, pax: query.pax }, day);
+    await this.attempts.search(scope, headers, { date: query.date, pax: query.pax, type: query.type }, day);
     return day;
   }
 

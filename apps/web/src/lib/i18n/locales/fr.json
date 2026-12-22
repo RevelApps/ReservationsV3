@@ -5911,6 +5911,32 @@
         "refusedOfTwo": "Souhaits refusés pour 2 personnes",
         "met": "Suffisant",
         "notMet": "Pas encore"
+      },
+      "missed": {
+        "title": "Ce que nous laissons passer",
+        "sub": "Les tentatives terminées sans réservation. Pour une tentative sans aucun horaire, la raison est indiquée : un réglage propre passe avant « complet ».",
+        "none": "Aucune tentative manquée pour l’instant.",
+        "reason": "Raison",
+        "attempts": "Tentatives",
+        "guests": "Convives",
+        "noTime": "{count, plural, one {# tentative} other {# tentatives}} sans aucun horaire, {guests, plural, one {# convive} other {# convives}} au total",
+        "leftWithOffer": "{count, plural, one {# tentative a vu} other {# tentatives ont vu}} des horaires sans réserver, {guests, plural, one {# convive} other {# convives}} au total",
+        "withheldTitle": "Horaires non proposés en ligne",
+        "withheldSub": "Par raison : dans combien de recherches et combien d’horaires. Une limite haute de ce que des réglages plus larges auraient pu montrer, pas des réservations refusées.",
+        "withheldNone": "Aucun horaire retenu.",
+        "searches": "Recherches",
+        "times": "Horaires",
+        "reasons": {
+          "online_max": "Groupe au-delà du maximum en ligne",
+          "booking_window": "Hors délai de réservation (trop tard ou trop loin)",
+          "online_closed": "Horaire fermé en ligne",
+          "limit": "Limite par arrivée ou par service",
+          "type_rule": "Règle du type de réservation",
+          "table_rule": "Réglage de table ou de zone (pas en ligne, limite de zone, minimum, bloquée, zone de demande)",
+          "full": "Complet : aucune table adaptée libre",
+          "no_times": "Plus d’horaires ce jour-là",
+          "unknown": "Raison inconnue"
+        }
       }
     }
   },

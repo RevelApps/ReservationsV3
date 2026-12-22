@@ -199,6 +199,23 @@ describe('booking analysis through the real routes (FEAT-039 § 5)', () => {
     expect(result.quality.linkedBookings).toEqual({ numerator: 3, denominator: 3, share: 1 });
   });
 
+  it('records why the online channel left times out, for the analysis only: the guest sees the same answer', async () => {
+    const W = attempt('pub-analysis-a');
+    await W.step('widget_opened');
+    const res = await W.search(TOMORROW, null);
+    expect(res.status).toBe(200);
+    expect(JSON.stringify(res.body)).not.toContain('withheld');
+    const owner = new Client({ connectionString: tdb.migrationUrl });
+    await owner.connect();
+    const rows = await owner.query(
+      "SELECT jsonb_typeof(withheld) AS kind FROM booking_attempt_event WHERE attempt_id = $1 AND kind = 'availability_returned'",
+      [W.id],
+    );
+    await owner.end();
+    expect(rows.rows).toEqual([{ kind: 'object' }]);
+    expect((await report(a)).missed.noTime.attempts).toBeGreaterThanOrEqual(0);
+  });
+
   it("keeps locations apart: B sees none of A's attempts and cannot read A's analysis", async () => {
     const own = await report(b);
     expect(own.quality.attempts).toBe(0);

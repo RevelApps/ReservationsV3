@@ -65,6 +65,17 @@ const DYNAMIC = [
   ),
   ...['preference', 'other_party', 'other_date', 'other_time', 'unknown'].map((k) => `reports.analysis.bookedAs.${k}`),
   ...['same_day', 'week', 'month', 'later'].map((k) => `reports.analysis.horizon.${k}`),
+  ...[
+    'online_max',
+    'booking_window',
+    'online_closed',
+    'limit',
+    'type_rule',
+    'table_rule',
+    'full',
+    'no_times',
+    'unknown',
+  ].map((k) => `reports.analysis.missed.reasons.${k}`),
   ...['days', 'weekendDays', 'searchedAttempts', 'linkedShare', 'refusedOfTwo'].map(
     (k) => `reports.analysis.review.${k}`,
   ),

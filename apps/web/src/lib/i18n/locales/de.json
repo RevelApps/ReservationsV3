@@ -5911,6 +5911,32 @@
         "refusedOfTwo": "Abgelehnte Wünsche für 2 Personen",
         "met": "Ausreichend",
         "notMet": "Noch nicht"
+      },
+      "missed": {
+        "title": "Was wir liegen lassen",
+        "sub": "Versuche, die ohne Buchung endeten. Bei einem Versuch ohne jede Zeit steht der Grund: eine eigene Einstellung geht vor „voll“.",
+        "none": "Noch kein Versuch verpasst.",
+        "reason": "Grund",
+        "attempts": "Versuche",
+        "guests": "Gäste",
+        "noTime": "{count, plural, one {# Versuch} other {# Versuche}} ohne jede Zeit, zusammen {guests, plural, one {# Gast} other {# Gäste}}",
+        "leftWithOffer": "{count, plural, one {# Versuch sah} other {# Versuche sahen}} Zeiten und buchten nicht, zusammen {guests, plural, one {# Gast} other {# Gäste}}",
+        "withheldTitle": "Online nicht angebotene Zeiten",
+        "withheldSub": "Je Grund: in wie vielen Suchen und wie viele Zeiten. Eine Obergrenze dessen, was weitere Einstellungen hätten zeigen können, keine abgelehnten Buchungen.",
+        "withheldNone": "Keine Zeiten zurückgehalten.",
+        "searches": "Suchen",
+        "times": "Zeiten",
+        "reasons": {
+          "online_max": "Gruppe über dem Online-Maximum",
+          "booking_window": "Außerhalb der Buchungsfrist (zu kurzfristig oder zu weit voraus)",
+          "online_closed": "Zeit online geschlossen",
+          "limit": "Limit je Ankunft oder je Service",
+          "type_rule": "Regel des Reservierungstyps",
+          "table_rule": "Tisch- oder Zoneneinstellung (nicht online, Zonenlimit, Minimum, gesperrt, Anfragezone)",
+          "full": "Voll: kein passender Tisch frei",
+          "no_times": "Keine Zeiten mehr an diesem Tag",
+          "unknown": "Grund unbekannt"
+        }
       }
     }
   },

@@ -35,6 +35,7 @@ function event(attemptId: string, kind: AttemptEvent['kind'], extra: Partial<Att
     desiredTime: null,
     offeredTimes: null,
     dayStatus: null,
+    withheld: null,
     chosenTime: null,
     errorCode: null,
     reservationId: null,
@@ -358,6 +359,52 @@ describe('booking analysis: edge cases', () => {
     ];
     const result = analyse(input(events, { widgetBookingIds: [] }));
     expect(result.funnel.signals).toEqual({ calendar: 1, weeks: 1, allTimes: 1 });
+  });
+
+  it('what is left on the table: per reason the attempts and guests without a time, and the times withheld', () => {
+    clock = 0;
+    const answer = (id: string, offered: string[], withheld: AttemptEvent['withheld'], partySize = 2) => [
+      event(id, 'widget_opened'),
+      event(id, 'availability_requested', { queryId: `q-${id}`, date: DATE, partySize }),
+      event(id, 'availability_returned', {
+        queryId: `q-${id}`,
+        date: DATE,
+        partySize,
+        offeredTimes: offered,
+        withheld,
+      }),
+    ];
+    const events = [
+      // A setting hid 3 times and 5 were taken: the setting is what kept the guest out.
+      ...answer('m1', [], { limit: 3, full: 5 }),
+      ...answer('m2', [], { full: 4 }, 4),
+      ...answer('m3', ['19:00'], { booking_window: 2 }),
+      ...answer('m4', [], {}),
+      ...answer('m5', [], null),
+      event('m6', 'widget_opened'),
+      event('m6', 'party_too_large', { partySize: 13 }),
+      event('m6', 'party_too_large', { partySize: 14 }),
+    ];
+    const { missed } = analyse(input(events, { widgetBookingIds: [] }));
+    const row = (reason: string) => missed.byReason.find((r) => r.reason === reason)!;
+    expect(row('limit')).toEqual({ reason: 'limit', attempts: 1, guests: 2 });
+    expect(row('full')).toEqual({ reason: 'full', attempts: 1, guests: 4 });
+    expect(row('online_max')).toEqual({ reason: 'online_max', attempts: 1, guests: 14 });
+    expect(row('no_times')).toEqual({ reason: 'no_times', attempts: 1, guests: 2 });
+    expect(row('unknown')).toEqual({ reason: 'unknown', attempts: 1, guests: 2 });
+    expect(missed.noTime).toEqual({ attempts: 5, guests: 24 });
+    expect(missed.leftWithOffer).toEqual({ attempts: 1, guests: 2 });
+    const withheld = (reason: string) => missed.withheld.find((r) => r.reason === reason)!;
+    expect(withheld('full')).toEqual({ reason: 'full', searches: 2, times: 9 });
+    expect(withheld('booking_window')).toEqual({ reason: 'booking_window', searches: 1, times: 2 });
+  });
+
+  it('a booked, still open or never searched attempt is not left on the table', () => {
+    clock = 0;
+    const events = [event('n1', 'widget_opened'), event('n1', 'week_browsed')];
+    const { missed } = analyse(input(events, { widgetBookingIds: [] }));
+    expect(missed.noTime.attempts).toBe(0);
+    expect(missed.leftWithOffer.attempts).toBe(0);
   });
 
   it('a refused booking is the normal flow; only a server or network failure is technical', () => {

@@ -36620,6 +36620,132 @@
             ],
             "additionalProperties": false
           },
+          "missed": {
+            "type": "object",
+            "properties": {
+              "byReason": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "reason": {
+                      "type": "string",
+                      "enum": [
+                        "online_max",
+                        "booking_window",
+                        "online_closed",
+                        "limit",
+                        "type_rule",
+                        "table_rule",
+                        "full",
+                        "no_times",
+                        "unknown"
+                      ]
+                    },
+                    "attempts": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "guests": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "reason",
+                    "attempts",
+                    "guests"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "noTime": {
+                "type": "object",
+                "properties": {
+                  "attempts": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "guests": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "attempts",
+                  "guests"
+                ],
+                "additionalProperties": false
+              },
+              "leftWithOffer": {
+                "type": "object",
+                "properties": {
+                  "attempts": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "guests": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "attempts",
+                  "guests"
+                ],
+                "additionalProperties": false
+              },
+              "withheld": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "reason": {
+                      "type": "string",
+                      "enum": [
+                        "online_max",
+                        "booking_window",
+                        "online_closed",
+                        "limit",
+                        "type_rule",
+                        "table_rule",
+                        "full"
+                      ]
+                    },
+                    "searches": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "times": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "reason",
+                    "searches",
+                    "times"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": [
+              "byReason",
+              "noTime",
+              "leftWithOffer",
+              "withheld"
+            ],
+            "additionalProperties": false
+          },
           "availability": {
             "type": "object",
             "properties": {
@@ -37007,6 +37133,7 @@
           "excludedUnknown",
           "headline",
           "funnel",
+          "missed",
           "availability",
           "quality"
         ],
@@ -37051,7 +37178,8 @@
               "technical_error",
               "calendar_opened",
               "week_browsed",
-              "all_times_opened"
+              "all_times_opened",
+              "party_too_large"
             ]
           },
           "device": {

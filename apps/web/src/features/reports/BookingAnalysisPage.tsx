@@ -154,6 +154,7 @@ function AnalysisBody({ data }: { data: BookingAnalysis }) {
   return (
     <div className="reportstack ba-stack" data-analysis-status={data.status}>
       <Headline data={data} />
+      <Missed data={data} />
       <Funnel data={data} />
       <Availability data={data} />
       <Quality data={data} />
@@ -190,6 +191,74 @@ function Headline({ data }: { data: BookingAnalysis }) {
       {data.excludedUnknown > 0 ? (
         <p className="t-sm ink3">{t('reports.analysis.excluded', { count: data.excludedUnknown })}</p>
       ) : null}
+    </section>
+  );
+}
+
+function Missed({ data }: { data: BookingAnalysis }) {
+  const { t } = useTranslation();
+  const m = data.missed;
+  const reasons = m.byReason.filter((row) => row.attempts > 0);
+  const withheld = m.withheld.filter((row) => row.times > 0);
+  return (
+    <section className="card reportcard" aria-labelledby="ba-missed" data-ba="missed">
+      <h2 id="ba-missed">{t('reports.analysis.missed.title')}</h2>
+      <p className="t-sm ink3">{t('reports.analysis.missed.sub')}</p>
+      {reasons.length === 0 ? (
+        <p className="t-sm">{t('reports.analysis.missed.none')}</p>
+      ) : (
+        <table className="tbl ba-table" data-ba="missed-reasons">
+          <thead>
+            <tr>
+              <th scope="col">{t('reports.analysis.missed.reason')}</th>
+              <th scope="col">{t('reports.analysis.missed.attempts')}</th>
+              <th scope="col">{t('reports.analysis.missed.guests')}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {reasons.map((row) => (
+              <tr key={row.reason} data-reason={row.reason}>
+                <th scope="row">{t(`reports.analysis.missed.reasons.${row.reason}`)}</th>
+                <td>{row.attempts}</td>
+                <td>{row.guests}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      <ul className="t-sm ink3 ba-notes">
+        <li>{t('reports.analysis.missed.noTime', { count: m.noTime.attempts, guests: m.noTime.guests })}</li>
+        <li>
+          {t('reports.analysis.missed.leftWithOffer', {
+            count: m.leftWithOffer.attempts,
+            guests: m.leftWithOffer.guests,
+          })}
+        </li>
+      </ul>
+      <h3 className="t-sm">{t('reports.analysis.missed.withheldTitle')}</h3>
+      <p className="t-sm ink3">{t('reports.analysis.missed.withheldSub')}</p>
+      {withheld.length === 0 ? (
+        <p className="t-sm">{t('reports.analysis.missed.withheldNone')}</p>
+      ) : (
+        <table className="tbl ba-table" data-ba="missed-withheld">
+          <thead>
+            <tr>
+              <th scope="col">{t('reports.analysis.missed.reason')}</th>
+              <th scope="col">{t('reports.analysis.missed.searches')}</th>
+              <th scope="col">{t('reports.analysis.missed.times')}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {withheld.map((row) => (
+              <tr key={row.reason} data-reason={row.reason}>
+                <th scope="row">{t(`reports.analysis.missed.reasons.${row.reason}`)}</th>
+                <td>{row.searches}</td>
+                <td>{row.times}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
     </section>
   );
 }

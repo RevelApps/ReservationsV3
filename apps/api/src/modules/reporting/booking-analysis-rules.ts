@@ -1,14 +1,18 @@
-import type {
-  AnalysisPeriod,
-  AnswerOutcome,
-  AttemptDevice,
-  AttemptEventKind,
-  AttemptPreference,
-  BookedAs,
-  BookingAnalysis,
-  BookingAnalysisQuery,
-  BookingStatus,
-  Ratio,
+import {
+  type AnalysisPeriod,
+  type AnswerOutcome,
+  type AttemptDevice,
+  type AttemptEventKind,
+  type AttemptPreference,
+  type BookedAs,
+  type BookingAnalysis,
+  type BookingAnalysisQuery,
+  type BookingStatus,
+  MISSED_REASONS,
+  type MissedReason,
+  type Ratio,
+  WITHHELD_REASONS,
+  type WithheldReason,
 } from '@guestit/contracts';
 
 /**
@@ -46,6 +50,8 @@ export interface AttemptEvent {
   offeredTimes: string[] | null;
   /** `availability_returned`: the day's status; an empty offer on a bookable or full day is "no offer". */
   dayStatus: string | null;
+  /** `availability_returned`: per reason the times the online channel left out; null when not known. */
+  withheld: Partial<Record<WithheldReason, number>> | null;
   chosenTime: string | null;
   errorCode: string | null;
   reservationId: string | null;
@@ -84,6 +90,10 @@ export interface Attempt {
   slotSelected: boolean;
   formStarted: boolean;
   submitted: boolean;
+  /** The largest party the widget said was above the online maximum (requests off); null = none. */
+  tooLarge: number | null;
+  /** Every valid answer of the attempt: its party, how many times it offered, and why it left others out. */
+  answers: { partySize: number; offered: number; withheld: Partial<Record<WithheldReason, number>> | null }[];
   /** Signals that the shown days or times did not fit. */
   signals: { calendar: boolean; weeks: boolean; allTimes: boolean };
   technicalError: boolean;
@@ -200,6 +210,17 @@ export function summariseAttempt(
     formStarted: has('form_started'),
     submitted: has('booking_submitted'),
     signals: { calendar: has('calendar_opened'), weeks: has('week_browsed'), allTimes: has('all_times_opened') },
+    tooLarge: (() => {
+      const sizes = sorted
+        .filter((event) => event.kind === 'party_too_large' && event.partySize)
+        .map((e) => e.partySize!);
+      return sizes.length ? Math.max(...sizes) : null;
+    })(),
+    answers: answers.map((event) => ({
+      partySize: event.partySize!,
+      offered: event.offeredTimes?.length ?? 0,
+      withheld: event.withheld,
+    })),
     technicalError,
     followUpFailed,
     reservation,
@@ -243,6 +264,29 @@ function horizonOf(openedOn: string, date: string): 'same_day' | 'week' | 'month
 }
 
 const REFUSED: ReadonlySet<AnswerOutcome> = new Set(['alternative_only', 'no_offer']);
+
+const SETTING_REASONS = WITHHELD_REASONS.filter((reason) => reason !== 'full');
+
+/**
+ * What a closed attempt without a booking left on the table. `offered`: it saw times and left. Otherwise the reason
+ * it got no time: above the online maximum, else the setting that hid the most times (a setting before `full`), else
+ * `full`, else `no_times` (nothing left that day); `unknown` when the searches carry no reasons. Null: it booked, a
+ * request waits or was declined, it is still open, or it never searched.
+ */
+export function missedOf(attempt: Attempt): { reason: MissedReason | 'offered'; guests: number } | null {
+  if (!attempt.closed || attempt.converted || attempt.reservation || attempt.linkedWithoutReservation) return null;
+  const last = attempt.answers.at(-1);
+  if (attempt.answers.some((answer) => answer.offered > 0)) return { reason: 'offered', guests: last!.partySize };
+  if (attempt.tooLarge !== null) return { reason: 'online_max', guests: attempt.tooLarge };
+  if (!last) return null;
+  const known = attempt.answers.filter((answer) => answer.withheld !== null);
+  if (known.length === 0) return { reason: 'unknown', guests: last.partySize };
+  const total = (reason: WithheldReason) => known.reduce((sum, answer) => sum + (answer.withheld![reason] ?? 0), 0);
+  let best: WithheldReason | null = null;
+  for (const reason of SETTING_REASONS) if (total(reason) > 0 && (!best || total(reason) > total(best))) best = reason;
+  if (best) return { reason: best, guests: last.partySize };
+  return { reason: total('full') > 0 ? 'full' : 'no_times', guests: last.partySize };
+}
 
 export interface AnalysisInput {
   locationId: string;
@@ -359,6 +403,15 @@ export function analyse(input: AnalysisInput): BookingAnalysis {
   if (all.length > 0 && !preferenceMeasurable) notMeasured.push('preference_selected');
   const confirmed = count((attempt) => attempt.converted);
 
+  const missed = attempts
+    .map(missedOf)
+    .filter((verdict): verdict is NonNullable<ReturnType<typeof missedOf>> => verdict !== null);
+  const group = (test: (reason: MissedReason | 'offered') => boolean) => {
+    const inGroup = missed.filter((verdict) => test(verdict.reason));
+    return { attempts: inGroup.length, guests: inGroup.reduce((sum, verdict) => sum + verdict.guests, 0) };
+  };
+  const answersAll = attempts.flatMap((attempt) => attempt.answers);
+
   return {
     locationId: input.locationId,
     from: input.query.from,
@@ -405,6 +458,16 @@ export function analyse(input: AnalysisInput): BookingAnalysis {
         searched,
       ),
       notMeasured,
+    },
+    missed: {
+      byReason: MISSED_REASONS.map((reason) => ({ reason, ...group((r) => r === reason) })),
+      noTime: group((reason) => reason !== 'offered'),
+      leftWithOffer: group((reason) => reason === 'offered'),
+      withheld: WITHHELD_REASONS.map((reason) => ({
+        reason,
+        searches: answersAll.filter((answer) => (answer.withheld?.[reason] ?? 0) > 0).length,
+        times: answersAll.reduce((sum, answer) => sum + (answer.withheld?.[reason] ?? 0), 0),
+      })),
     },
     availability: {
       outcomes: (['preference_available', 'alternative_only', 'no_offer', 'unknown_with_offer'] as const).map(

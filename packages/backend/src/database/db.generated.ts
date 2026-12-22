@@ -130,6 +130,10 @@ export interface BookingAttemptEvent {
   reservation_id: string | null;
   service_date: Timestamp | null;
   surface: string | null;
+  /**
+   * availability_returned only: per reason the arrival times the online channel left out (FEAT-039). Never shown to a guest.
+   */
+  withheld: Json | null;
 }
 
 export interface BookingExperience {

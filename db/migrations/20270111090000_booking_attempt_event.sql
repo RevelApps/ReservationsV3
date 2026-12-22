@@ -27,6 +27,7 @@ CREATE TABLE booking_attempt_event (
   desired_time time,
   offered_times time[],
   day_status text,
+  withheld jsonb,
   chosen_time time,
   error_code text,
   reservation_id uuid,
@@ -38,7 +39,7 @@ CREATE TABLE booking_attempt_event (
   CONSTRAINT booking_attempt_event_kind_check CHECK (kind IN (
     'widget_opened', 'preference_selected', 'availability_requested', 'availability_returned', 'offer_viewed',
     'slot_selected', 'form_started', 'booking_submitted', 'booking_confirmed', 'booking_failed', 'technical_error',
-    'calendar_opened', 'week_browsed', 'all_times_opened')),
+    'calendar_opened', 'week_browsed', 'all_times_opened', 'party_too_large')),
   CONSTRAINT booking_attempt_event_device_check CHECK (device IN ('mobile', 'tablet', 'desktop', 'unknown')),
   CONSTRAINT booking_attempt_event_surface_check CHECK (surface IS NULL OR surface IN ('embed', 'page')),
   CONSTRAINT booking_attempt_event_preference_check CHECK (preference IS NULL OR preference IN ('explicit', 'period', 'unknown')),
@@ -46,6 +47,7 @@ CREATE TABLE booking_attempt_event (
   CONSTRAINT booking_attempt_event_offered_check CHECK (offered_times IS NULL OR cardinality(offered_times) <= 200),
   CONSTRAINT booking_attempt_event_error_check CHECK (error_code IS NULL OR error_code ~ '^[a-z0-9_.-]{1,40}$'),
   CONSTRAINT booking_attempt_event_day_status_check CHECK (day_status IS NULL OR day_status ~ '^[a-z_]{1,20}$'),
+  CONSTRAINT booking_attempt_event_withheld_check CHECK (withheld IS NULL OR jsonb_typeof(withheld) = 'object'),
   CONSTRAINT booking_attempt_event_version_check CHECK (measure_version ~ '^[A-Za-z0-9_.-]{1,40}$'),
   CONSTRAINT booking_attempt_event_booking_check CHECK (
     (kind = 'booking_confirmed') = (reservation_id IS NOT NULL)
@@ -53,6 +55,7 @@ CREATE TABLE booking_attempt_event (
 );
 COMMENT ON TABLE booking_attempt_event IS 'The steps of a widget attempt (FEAT-039; DR-199): a random attempt id, no personal data, no IP, no fingerprint. Insert-only. Scope: organisation_id + location_id.';
 COMMENT ON COLUMN booking_attempt_event.occurred_at IS 'When the server received the step (UTC); local analysis uses the location''s time zone.';
+COMMENT ON COLUMN booking_attempt_event.withheld IS 'availability_returned only: per reason the arrival times the online channel left out (FEAT-039). Never shown to a guest.';
 COMMENT ON COLUMN booking_attempt_event.reservation_id IS 'booking_confirmed only: the reservation this attempt made. A reservation is linked to one attempt.';
 -- One attempt per reservation: a repeated confirmation is ignored.
 CREATE UNIQUE INDEX booking_attempt_event_reservation_key ON booking_attempt_event (location_id, reservation_id)
