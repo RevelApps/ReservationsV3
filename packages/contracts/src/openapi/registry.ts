@@ -245,6 +245,7 @@ import {
 } from '../notifications/notifications.ts';
 import { ErrorEnvelope } from '../common/error.ts';
 import { IDEMPOTENCY_KEY_HEADER, IdempotencyKey } from '../common/idempotency.ts';
+import { AttemptEventRequest, BookingAnalysis, BookingAnalysisQuery } from '../reporting/booking-analysis.ts';
 import { REQUEST_ID_HEADER, RequestId } from '../common/request-id.ts';
 import { ClientConfig, HealthResponse, MonitoringRelayResponse, ReadinessResponse } from '../health/health.ts';
 import { CreateLocationRequest, Location, LocationList, UpdateLocationRequest } from '../tenancy/location.ts';
@@ -4112,6 +4113,24 @@ function registerExperiences(registry: OpenAPIRegistry): void {
   });
   registry.registerPath({
     method: 'post',
+    path: '/public/book/{slug}/attempt-events',
+    operationId: 'createPublicAttemptEvent',
+    tags: ['public'],
+    summary:
+      'A step of a widget attempt (FEAT-039, DR-199): no personal data; a repeated event id changes nothing; ' +
+      'a location that does not measure accepts and drops it.',
+    parameters: params('PublicSlug', 'IdempotencyKey'),
+    request: { body: { required: true, content: json('AttemptEventRequest') } as never },
+    responses: {
+      202: noContent('Recorded, or dropped when the location does not measure'),
+      ...limited,
+      ...unknown,
+      400: err('Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED)'),
+      422: err('VALIDATION_FAILED'),
+    },
+  });
+  registry.registerPath({
+    method: 'post',
     path: '/public/book/{slug}/experience-events',
     operationId: 'createPublicExperienceEvent',
     tags: ['public'],
@@ -4231,6 +4250,8 @@ function registerReporting(registry: OpenAPIRegistry): void {
     TodayOverview,
     DayStrip,
     GiftCardReport,
+    BookingAnalysis,
+    AttemptEventRequest,
   })) {
     registry.registerComponent('schemas', name, component(schema));
   }
@@ -4279,6 +4300,19 @@ function registerReporting(registry: OpenAPIRegistry): void {
       403: err('In scope, but without reservation.read (FORBIDDEN)'),
       422: err('VALIDATION_FAILED: from'),
     } as never,
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/orgs/{orgId}/locations/{locationId}/reports/booking-analysis',
+    operationId: 'getBookingAnalysis',
+    tags: ['reporting'],
+    summary:
+      'Booking analysis (report.read; FEAT-039, DR-199): widget attempts that started on a local date in the ' +
+      'period, from opening to a confirmed booking, every share with its numerator and denominator. Read only.',
+    security,
+    parameters: params('OrgId', 'LocationId'),
+    request: { query: BookingAnalysisQuery as never },
+    responses: { 200: withRequestId('The analysis', 'BookingAnalysis'), ...read } as never,
   });
   registry.registerPath({
     method: 'get',

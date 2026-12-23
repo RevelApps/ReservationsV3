@@ -5761,6 +5761,13 @@
       "minimumTables": "{count, plural, one {Tisch {tables} ist dann frei und groß genug, hat aber ein höheres Minimum.} other {Die Tische {tables} sind dann frei und groß genug, haben aber ein höheres Minimum.}}",
       "demand": "Letzte 4 Wochen: {count} Suchen für {party}, davon {rejected} ohne jede Zeit an dem Tag.",
       "minimumDo": "{count, plural, one {Empfehlung: dort das Minimum auf 1 setzen oder einen kleinen Tisch hinzufügen.} other {Empfehlung: dort das Minimum auf # setzen oder mehr Tische für # schaffen, die man zusammenschieben kann.}}",
+      "minimumOpen": "Das liegt noch in der Zukunft: Werden diese Tische doch noch voll, ist das Minimum eine gute Wahl. Nach dem Service schaut der Beobachter zurück.",
+      "hindsightMissedTitle": "{count, plural, one {Verpasst: {guests} Einzelgäste, während die Tische leer blieben} other {Verpasst: {guests} Gäste in Gruppen von #, während die Tische leer blieben}}",
+      "hindsightMissedBody": "{count, plural, one {Am {dates} bekam ein Einzelgast online wegen eines Minimums keine Zeit, und die ablehnenden Tische blieben danach leer.} other {Am {dates} bekamen Gruppen von # online wegen eines Minimums keine Zeit, und die ablehnenden Tische blieben danach leer.}}",
+      "hindsightTables": "{count, plural, one {Es ging um Tisch {tables}.} other {Es ging um die Tische {tables}.}}",
+      "hindsightDeliberateTitle": "{count, plural, one {Einzelgäste abgelehnt, aber die Tische wurden voll} other {Gruppen von # abgelehnt, aber die Tische wurden voll}}",
+      "hindsightDeliberateBody": "{count, plural, one {Am {dates} wurden die Tische, die einen Einzelgast ablehnten, doch noch besetzt: eine bewusste Wahl, die aufging.} other {Am {dates} wurden die Tische, die Gruppen von # ablehnten, doch noch besetzt: eine bewusste Wahl, die aufging.}}",
+      "hindsightDeliberateDo": "Empfehlung: Lassen Sie das Minimum so.",
       "combinationTitle": "Kombination {name} verspricht mehr Plätze als Stühle",
       "combinationBody": "{name} nimmt höchstens {max} Gäste, die Tische haben zusammen aber {seats} Stühle.",
       "combinationDo": "Empfehlung: Maximum auf {seats} setzen.",
@@ -5787,6 +5794,161 @@
       "noShowBody": "Von den {of} abgeschlossenen Buchungen am {day} in den letzten 90 Tagen erschienen {count} nicht.",
       "noShowDo": "Empfehlung: Senden Sie an diesem Tag eine zusätzliche Erinnerung oder verlangen Sie eine Anzahlung.",
       "summaryBy": "Von Claude zusammengefasst auf Basis der berechneten Zahlen unten. Prüfen Sie die Empfehlung selbst."
+    },
+    "analysis": {
+      "sub": "Vom Widget bis zur bestätigten Buchung · {location}",
+      "filters": "Filter",
+      "ratio": "{share} · {numerator} von {denominator}",
+      "ratioNone": "— · {numerator} von {denominator}",
+      "notMeasured": "Nicht gemessen",
+      "excluded": "{count, plural, one {# Versuch fiel aus den Filtern, weil der gefilterte Wert unbekannt ist.} other {# Versuche fielen aus den Filtern, weil der gefilterte Wert unbekannt ist.}}",
+      "version": "Messplan {version}",
+      "small": "kleine Gruppe",
+      "points": "{value} Prozentpunkte",
+      "f": {
+        "pax": "Personenzahl",
+        "paxAll": "Alle Gruppengrößen",
+        "paxN": "{count, plural, one {# Person} other {# Personen}}",
+        "weekday": "Wochentag",
+        "weekdayAll": "Alle Wochentage",
+        "period": "Zeitfenster",
+        "periodAll": "Alle Zeitfenster",
+        "device": "Gerät",
+        "deviceAll": "Alle Geräte"
+      },
+      "period": {
+        "lunch": "Mittag (bis 15:00)",
+        "afternoon": "Nachmittag (15:00–17:00)",
+        "dinner": "Abend (17:00–22:00)",
+        "late": "Spät (ab 22:00)"
+      },
+      "device": {
+        "mobile": "Telefon",
+        "tablet": "Tablet",
+        "desktop": "Computer"
+      },
+      "empty": {
+        "off": {
+          "title": "Messung ist aus",
+          "body": "Für diesen Standort wird der Buchungsverlauf noch nicht gemessen. Guestit schaltet die Messung pro Standort ein."
+        },
+        "ready": {
+          "title": "Bereit für die Nullmessung",
+          "body": "Die Messung ist an, aber in diesem Zeitraum wurde noch kein Versuch gemessen. Sobald Gäste das Widget nutzen, erscheinen hier die echten Zahlen."
+        }
+      },
+      "headline": {
+        "title": "In einem Satz",
+        "measured": "Von den {refused} Versuchen für {partySize} Personen, die ihre Wunschzeit nicht bekamen, endeten {noConfirmation} ohne bestätigte Buchung ({share}). Wenn die Wunschzeit angeboten wurde: {comparison}.",
+        "unmeasured": "Von den {searched} Versuchen, die gesucht haben, endeten {confirmed} mit einer bestätigten Buchung ({share}). Ob die Wunschzeit fehlte, lässt sich noch nicht messen: Das Widget fragt keine Wunschzeit ab."
+      },
+      "funnel": {
+        "title": "Buchungsverlauf",
+        "sub": "Jeder Versuch zählt einmal pro Schritt, vom Öffnen bis zur bestätigten Buchung.",
+        "step": "Schritt",
+        "attempts": "Versuche",
+        "ofOpened": "Von geöffnet",
+        "opened": "Widget geöffnet",
+        "searched": "Verfügbarkeit gesucht",
+        "answered": "Gültige Antwort erhalten",
+        "offerViewed": "Zeiten gesehen",
+        "slotSelected": "Zeit gewählt",
+        "formStarted": "Formular begonnen",
+        "submitted": "Buchung gesendet",
+        "confirmed": "Buchung bestätigt",
+        "guests": "{count, plural, one {# Gast} other {# Gäste}} in den bestätigten Buchungen",
+        "fromSearched": "Konversion ab Suche: {value}",
+        "technical": "{count, plural, one {# Versuch} other {# Versuche}} mit einem technischen Fehler",
+        "open": "{count, plural, one {# Versuch läuft} other {# Versuche laufen}} noch (weniger als 30 Minuten still)",
+        "pending": "{count, plural, one {# Anfrage wartet} other {# Anfragen warten}} auf das Restaurant",
+        "cancelled": "{count, plural, one {# Buchung} other {# Buchungen}} später storniert",
+        "calendar": "{count, plural, one {# Versuch öffnete} other {# Versuche öffneten}} den Monatskalender",
+        "weeks": "{count, plural, one {# Versuch blätterte} other {# Versuche blätterten}} zu einer anderen Woche",
+        "allTimes": "{count, plural, one {# Versuch klappte} other {# Versuche klappten}} alle Zeiten auf"
+      },
+      "availability": {
+        "title": "Verfügbarkeit",
+        "sub": "Die erste gültige Antwort auf die erste Suche jedes Versuchs.",
+        "outcome": "Ergebnis",
+        "booked": "Danach gebucht",
+        "bookedAsTitle": "Was gebucht wurde",
+        "comparisonTitle": "Abgelehnt im Vergleich zu angeboten",
+        "comparisonNone": "Noch kein Vergleich: Es wurde keine Wunschzeit gemessen.",
+        "horizon": "Vorlauf",
+        "refused": "Wunsch nicht angeboten: keine Buchung",
+        "offered": "Wunsch angeboten: keine Buchung",
+        "difference": "Unterschied",
+        "patternTitle": "Muster nach Wochentag und halber Stunde",
+        "patternNone": "Noch kein Muster.",
+        "desiredTime": "Wunschzeit",
+        "noTime": "Keine Zeit gefragt",
+        "cell": "{attempts} · {refused} abgelehnt · {booked} gebucht"
+      },
+      "outcome": {
+        "preference_available": "Wunschzeit verfügbar",
+        "alternative_only": "Nur eine andere Zeit",
+        "no_offer": "Kein Angebot",
+        "unknown_with_offer": "Angebot, Wunsch unbekannt"
+      },
+      "bookedAs": {
+        "preference": "{count} wie gewünscht",
+        "other_party": "{count} mit anderer Personenzahl",
+        "other_date": "{count} an einem anderen Datum",
+        "other_time": "{count} zu einer anderen Zeit",
+        "unknown": "{count} ohne bekannten Wunsch"
+      },
+      "horizon": {
+        "same_day": "Gleicher Tag",
+        "week": "Innerhalb einer Woche",
+        "month": "Innerhalb eines Monats",
+        "later": "Später"
+      },
+      "quality": {
+        "title": "Messqualität",
+        "attempts": "{count, plural, one {# Versuch} other {# Versuche}} gemessen",
+        "linked": "Widget-Buchungen mit genau einem Versuch verknüpft: {value}",
+        "withPreference": "Versuche mit Wunschzeit: {value}",
+        "withoutReservation": "{count, plural, one {# Versuch meldet} other {# Versuche melden}} eine Buchung, die nicht gefunden wurde",
+        "missingPax": "{count, plural, one {# Versuch} other {# Versuche}} ohne Personenzahl",
+        "missingDevice": "{count, plural, one {# Versuch} other {# Versuche}} ohne Gerät",
+        "span": "Erste Messung {first}, letzte {last}",
+        "reviewTitle": "Genug Daten für ein Urteil?"
+      },
+      "review": {
+        "days": "Gemessene Tage",
+        "weekendDays": "Gemessene Wochenendtage",
+        "searchedAttempts": "Versuche mit Suche",
+        "linkedShare": "Anteil verknüpfter Buchungen",
+        "refusedOfTwo": "Abgelehnte Wünsche für 2 Personen",
+        "met": "Ausreichend",
+        "notMet": "Noch nicht"
+      },
+      "missed": {
+        "title": "Was wir liegen lassen",
+        "sub": "Versuche, die ohne Buchung endeten. Bei einem Versuch ohne jede Zeit steht der Grund: eine eigene Einstellung geht vor „voll“.",
+        "none": "Noch kein Versuch verpasst.",
+        "reason": "Grund",
+        "attempts": "Versuche",
+        "guests": "Gäste",
+        "noTime": "{count, plural, one {# Versuch} other {# Versuche}} ohne jede Zeit, zusammen {guests, plural, one {# Gast} other {# Gäste}}",
+        "leftWithOffer": "{count, plural, one {# Versuch sah} other {# Versuche sahen}} Zeiten und buchten nicht, zusammen {guests, plural, one {# Gast} other {# Gäste}}",
+        "withheldTitle": "Online nicht angebotene Zeiten",
+        "withheldSub": "Je Grund: in wie vielen Suchen und wie viele Zeiten. Eine Obergrenze dessen, was weitere Einstellungen hätten zeigen können, keine abgelehnten Buchungen.",
+        "withheldNone": "Keine Zeiten zurückgehalten.",
+        "searches": "Suchen",
+        "times": "Zeiten",
+        "reasons": {
+          "online_max": "Gruppe über dem Online-Maximum",
+          "booking_window": "Außerhalb der Buchungsfrist (zu kurzfristig oder zu weit voraus)",
+          "online_closed": "Zeit online geschlossen",
+          "limit": "Limit je Ankunft oder je Service",
+          "type_rule": "Regel des Reservierungstyps",
+          "table_rule": "Tisch- oder Zoneneinstellung (nicht online, Zonenlimit, Minimum, gesperrt, Anfragezone)",
+          "full": "Voll: kein passender Tisch frei",
+          "no_times": "Keine Zeiten mehr an diesem Tag",
+          "unknown": "Grund unbekannt"
+        }
+      }
     }
   },
   "predict": {
@@ -5954,7 +6116,8 @@
     "tabsLabel": "Bereich",
     "tab": {
       "overview": "Übersicht",
-      "log": "Protokoll"
+      "log": "Protokoll",
+      "analysis": "Buchungsanalyse"
     },
     "sub": "Protokoll · {location}",
     "intro": "Wer hat was wann getan. Jede Änderung an einer Reservierung wird festgehalten und kann nicht geändert werden — so können Sie nachvollziehen, was bei einem Missverständnis passiert ist.",

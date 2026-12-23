@@ -2647,6 +2647,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/public/book/{slug}/attempt-events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** A step of a widget attempt (FEAT-039, DR-199): no personal data; a repeated event id changes nothing; a location that does not measure accepts and drops it. */
+        post: operations["createPublicAttemptEvent"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/public/book/{slug}/experience-events": {
         parameters: {
             query?: never;
@@ -2742,6 +2759,23 @@ export interface paths {
         };
         /** The phone Bookings day strip (reservation.read; FEAT-017 item 3): fourteen business dates from `from` (default: the location’s today), each with live reservations and guests, and closed when no service is open. */
         get: operations["getDayStrip"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/locations/{locationId}/reports/booking-analysis": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Booking analysis (report.read; FEAT-039, DR-199): widget attempts that started on a local date in the period, from opening to a confirmed booking, every share with its numerator and denominator. Read only. */
+        get: operations["getBookingAnalysis"];
         put?: never;
         post?: never;
         delete?: never;
@@ -8818,6 +8852,8 @@ export interface components {
                 validUntil?: string | null;
             }[];
             bookingExperiences: boolean;
+            /** @default false */
+            measureAttempts: boolean;
             /** @enum {string} */
             google: "open" | "paused";
             /** @enum {string} */
@@ -11463,13 +11499,17 @@ export interface components {
             datesChecked: number;
             items: {
                 /** @enum {string} */
-                kind: "minimum-blocks" | "combination-seats" | "large-table-online" | "searches-without-time" | "idle-tables" | "no-shows";
+                kind: "minimum-blocks" | "combination-seats" | "large-table-online" | "minimum-hindsight" | "searches-without-time" | "idle-tables" | "no-shows";
                 partySize: number | null;
                 days: {
                     /** Format: date */
                     date: string;
                     times: string[];
                     tables: string[];
+                    /** @enum {string} */
+                    verdict?: "open" | "missed" | "deliberate";
+                    attempts?: number;
+                    guests?: number;
                 }[];
                 subjects: string[];
                 maxParty: number | null;
@@ -11687,6 +11727,180 @@ export interface components {
                     redeemed: number;
                 };
             }[];
+        };
+        BookingAnalysis: {
+            /** Format: uuid */
+            locationId: string;
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            timeZone: string;
+            measureVersion: string;
+            /** @enum {string} */
+            status: "off" | "ready" | "measuring";
+            excludedUnknown: number;
+            headline: {
+                partySize: number;
+                refused: number;
+                bookedAlternative: number;
+                noConfirmation: number;
+                technicalFailure: number;
+                noConfirmationShare: {
+                    numerator: number;
+                    denominator: number;
+                    share: number | null;
+                };
+                comparisonNoConfirmationShare: {
+                    numerator: number;
+                    denominator: number;
+                    share: number | null;
+                };
+                preferenceMeasurable: boolean;
+            };
+            funnel: {
+                opened: number;
+                searched: number;
+                answered: number;
+                offerViewed: number;
+                slotSelected: number;
+                formStarted: number;
+                submitted: number;
+                confirmed: number;
+                guests: number;
+                technicalErrors: number;
+                open: number;
+                pendingRequests: number;
+                cancelled: number;
+                signals: {
+                    calendar: number;
+                    weeks: number;
+                    allTimes: number;
+                };
+                fromOpened: {
+                    numerator: number;
+                    denominator: number;
+                    share: number | null;
+                };
+                fromSearched: {
+                    numerator: number;
+                    denominator: number;
+                    share: number | null;
+                };
+                notMeasured: string[];
+            };
+            missed: {
+                byReason: {
+                    /** @enum {string} */
+                    reason: "online_max" | "booking_window" | "online_closed" | "limit" | "type_rule" | "table_rule" | "full" | "no_times" | "unknown";
+                    attempts: number;
+                    guests: number;
+                }[];
+                noTime: {
+                    attempts: number;
+                    guests: number;
+                };
+                leftWithOffer: {
+                    attempts: number;
+                    guests: number;
+                };
+                withheld: {
+                    /** @enum {string} */
+                    reason: "online_max" | "booking_window" | "online_closed" | "limit" | "type_rule" | "table_rule" | "full";
+                    searches: number;
+                    times: number;
+                }[];
+            };
+            availability: {
+                outcomes: {
+                    /** @enum {string} */
+                    outcome: "preference_available" | "alternative_only" | "no_offer" | "unknown_with_offer";
+                    attempts: number;
+                    booked: number;
+                }[];
+                bookedAs: {
+                    /** @enum {string} */
+                    as: "preference" | "other_party" | "other_date" | "other_time" | "unknown";
+                    attempts: number;
+                }[];
+                comparison: {
+                    weekday: number;
+                    period: ("lunch" | "afternoon" | "dinner" | "late") | null;
+                    /** @enum {string} */
+                    horizon: "same_day" | "week" | "month" | "later";
+                    refused: {
+                        numerator: number;
+                        denominator: number;
+                        share: number | null;
+                    };
+                    offered: {
+                        numerator: number;
+                        denominator: number;
+                        share: number | null;
+                    };
+                    differencePoints: number | null;
+                    small: boolean;
+                }[];
+                pattern: {
+                    weekday: number;
+                    halfHour: string | null;
+                    attempts: number;
+                    refused: number;
+                    booked: number;
+                }[];
+            };
+            quality: {
+                attempts: number;
+                withExplicitPreference: {
+                    numerator: number;
+                    denominator: number;
+                    share: number | null;
+                };
+                linkedBookings: {
+                    numerator: number;
+                    denominator: number;
+                    share: number | null;
+                };
+                linkedWithoutReservation: number;
+                missingPartySize: number;
+                missingDevice: number;
+                lastEventAt: string | null;
+                firstEventAt: string | null;
+                review: {
+                    check: string;
+                    value: number | null;
+                    target: number;
+                    met: boolean;
+                }[];
+            };
+        };
+        AttemptEventRequest: {
+            /** Format: uuid */
+            eventId: string;
+            /** Format: uuid */
+            attemptId: string;
+            /** @default null */
+            queryId: string | null;
+            /** @enum {string} */
+            kind: "widget_opened" | "preference_selected" | "offer_viewed" | "slot_selected" | "form_started" | "booking_submitted" | "booking_failed" | "technical_error" | "calendar_opened" | "week_browsed" | "all_times_opened" | "party_too_large";
+            /** @enum {string} */
+            device: "mobile" | "tablet" | "desktop" | "unknown";
+            /** @enum {string} */
+            surface: "embed" | "page";
+            /** @default null */
+            date: string | null;
+            /** @default null */
+            partySize: number | null;
+            /** @default null */
+            preference: ("explicit" | "period" | "unknown") | null;
+            /** @default null */
+            desiredTime: string | null;
+            /** @default null */
+            offeredTimes: string[] | null;
+            /** @default null */
+            chosenTime: string | null;
+            /** @default null */
+            errorCode: string | null;
         };
         ConversationList: {
             items: {
@@ -30745,6 +30959,74 @@ export interface operations {
             };
         };
     };
+    createPublicAttemptEvent: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every mutation (400 IDEMPOTENCY_KEY_REQUIRED without it). Since block B15 the first successful answer is stored for 24 hours per caller and key and replayed (header Idempotent-Replayed: true); the same key with another request is 409 IDEMPOTENCY_MISMATCH, a repeat while the first runs 409 IDEMPOTENCY_IN_PROGRESS. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                slug: components["parameters"]["PublicSlug"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AttemptEventRequest"];
+            };
+        };
+        responses: {
+            /** @description Recorded, or dropped when the location does not measure */
+            202: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED) */
+            400: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unknown or archived public address (NOT_FOUND) */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description VALIDATION_FAILED */
+            422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description RATE_LIMITED (per IP); Retry-After says when to try again */
+            429: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
     createPublicExperienceEvent: {
         parameters: {
             query?: never;
@@ -31238,6 +31520,77 @@ export interface operations {
                 };
             };
             /** @description VALIDATION_FAILED: from */
+            422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    getBookingAnalysis: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+                partySize?: number;
+                weekday?: number;
+                period?: "lunch" | "afternoon" | "dinner" | "late";
+                device?: "mobile" | "tablet" | "desktop" | "unknown";
+            };
+            header?: never;
+            path: {
+                orgId: components["parameters"]["OrgId"];
+                locationId: components["parameters"]["LocationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The analysis */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookingAnalysis"];
+                };
+            };
+            /** @description No valid session (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description In scope, but without report.read (FORBIDDEN) */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Organisation or location outside the caller’s scope (NOT_FOUND) */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description VALIDATION_FAILED: from after to, or more than 366 days */
             422: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];

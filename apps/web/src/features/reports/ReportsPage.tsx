@@ -14,6 +14,7 @@ import { usePredictions } from '../predictions/queries';
 import { ExperienceReportCard } from '../experiences/ExperienceReportCard';
 import { GoogleChannelCard } from '../integrations/GoogleChannelCard';
 import { ActivityLog } from './ActivityLog';
+import { BookingAnalysisPage } from './BookingAnalysisPage';
 import { AdviceCard } from './AdviceCard';
 import { FigureTiles } from './FigureTiles';
 import { GiftCardReportCard } from './GiftCardReportCard';
@@ -30,17 +31,22 @@ const WEEKDAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] as const;
  * the server from the location's own reservations. Every figure shows what
  * it counts; revenue figures are never shown or estimated (no till data).
  */
-export function ReportsPage({ tab = 'overview' }: { tab?: 'overview' | 'log' }) {
+type Tab = 'overview' | 'analysis' | 'log';
+
+export function ReportsPage({ tab = 'overview' }: { tab?: Tab }) {
+  if (tab === 'analysis') return <AnalysisPage />;
   return tab === 'log' ? <LogPage /> : <OverviewPage />;
 }
 
 /** Overview and Log (FEAT-016), each shown to whoever may read it; links, so the address names the tab. */
-function ReportTabs({ current }: { current: 'overview' | 'log' }) {
+function ReportTabs({ current }: { current: Tab }) {
   const { t } = useTranslation();
   const { location } = useCurrent();
   const can = useCan();
   const tabs = [
     ...(can('report.read') ? [['overview', 'reports'] as const] : []),
+    // FEAT-039: the booking analysis (read-only).
+    ...(can('report.read') ? [['analysis', 'reports/analysis'] as const] : []),
     ...(can('audit.activity_read') ? [['log', 'reports/log'] as const] : []),
   ];
   if (tabs.length < 2) return null;
@@ -52,6 +58,24 @@ function ReportTabs({ current }: { current: 'overview' | 'log' }) {
         </Link>
       ))}
     </nav>
+  );
+}
+
+/** Reports → Booking analysis (FEAT-039; register DR-199). */
+function AnalysisPage() {
+  const { t } = useTranslation();
+  const { location } = useCurrent();
+  return (
+    <div className="resscreen bascreen">
+      <div className="screenhead">
+        <div>
+          <h1>{t('reports.title')}</h1>
+          <p className="sub">{t('reports.analysis.sub', { location: location.name })}</p>
+        </div>
+        <ReportTabs current="analysis" />
+      </div>
+      <BookingAnalysisPage />
+    </div>
   );
 }
 
