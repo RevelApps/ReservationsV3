@@ -3691,12 +3691,14 @@ select.selin {
 }
 .dockfold {
   position: absolute;
-  top: 10px;
-  /* Just before the editor's last button (Close), as the prototype inserts it. */
-  right: calc(16px + var(--btn-h) + 9px);
+  /* B18: level with the editor bar's buttons (card border 1px + bar padding 12px), the same size and
+     colour, 9px before the editor's last button (Close), as the prototype inserts it. */
+  top: 13px;
+  right: calc(1px + 16px + var(--btn-h) + 9px);
   z-index: 3;
-  width: 36px;
-  height: 36px;
+  width: var(--btn-h);
+  height: var(--btn-h);
+  color: var(--ink-2);
 }
 .foldrail {
   height: 100%;
@@ -3806,10 +3808,13 @@ select.selin {
 /* The slot for the fold button: the docked editor's last button (Close) keeps
    room before it, so the fold never covers another action (FEAT-024 P6). */
 .edwrap.dock:has(> .dockfold) .edbar > button:last-child {
-  margin-left: 45px;
+  margin-left: calc(var(--btn-h) + 9px);
 }
 
 /* FEAT-024 P6: the guest table and profile (prototype gasttbl, guestEditor). */
+.gasttbl tbody tr {
+  cursor: pointer;
+}
 .gasttbl .rowlink {
   padding: 0;
   border: none;
