@@ -35,6 +35,12 @@ describe('embed headers', () => {
     expect(nginx).toContain('proxy_pass $api_upstream/public/frame-policy/$embed_slug;');
   });
 
+  it('/embed/ is never stored, so a changed allowed-host list applies at once', () => {
+    const nginx = readFileSync(resolve(import.meta.dirname, '../../nginx.conf'), 'utf8');
+    const embed = /location \/embed\/ \{([^}]*)\}/.exec(nginx)?.[1] ?? '';
+    expect(embed).toContain('add_header Cache-Control "no-store" always;');
+  });
+
   // DR-172: the last parameter of try_files is an internal redirect; the
   // locations are matched again and only the headers of the location that
   // finally serves the file are sent. /book.html must therefore be served by
