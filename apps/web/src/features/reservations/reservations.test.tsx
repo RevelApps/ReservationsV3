@@ -450,6 +450,33 @@ describe('Floor Staff (acceptance 5)', () => {
 });
 
 describe('status actions in the editor', () => {
+  it('cancelling says so once: the seats asked for the cancelled booking are not a conflict', async () => {
+    const r = reservation(1);
+    let cancelled = false;
+    const api = setup({
+      handlers: {
+        [`GET ${BASE}/reservations`]: () =>
+          ok({ items: [cancelled ? { ...r, bookingStatus: 'cancelled', version: 2 } : r] }),
+        [`POST ${BASE}/assignments/feasible`]: () =>
+          cancelled ? error(409, 'INVALID_TRANSITION') : ok({ reservationId: r.id, items: [], reasons: [] }),
+        [`POST ${BASE}/reservations/${r.id}/cancel`]: () => {
+          cancelled = true;
+          return ok({ ...r, bookingStatus: 'cancelled', version: 2 });
+        },
+      },
+    });
+    renderApp(page(`&r=${r.id}`));
+    fireEvent.click(await screen.findByRole('button', { name: 'Meer acties' }));
+    await waitFor(() => expect(api.count(`POST ${BASE}/assignments/feasible`)).toBeGreaterThan(0));
+    const before = api.count(`POST ${BASE}/assignments/feasible`);
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Annuleren' }));
+    await screen.findByText('Reservering geannuleerd.');
+    await act(() => new Promise((resolve) => setTimeout(resolve, 500)));
+    expect(api.count(`POST ${BASE}/assignments/feasible`)).toBeGreaterThan(before);
+    expect(screen.queryByText(/Iemand anders heeft dit intussen gewijzigd/)).not.toBeInTheDocument();
+    expect(api.count(`POST ${BASE}/assignments/feasible`)).toBeLessThan(before + 3);
+  });
+
   it('cancel and restore through the menu; a request is confirmed', async () => {
     const cancelled = reservation(1, { bookingStatus: 'cancelled', version: 2 });
     const request = reservation(2, { bookingStatus: 'request' });
