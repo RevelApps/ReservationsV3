@@ -121,3 +121,11 @@ export async function openMenuGroup(page: Page, name: string): Promise<Locator> 
   await expect(group).toBeVisible();
   return group;
 }
+
+/** Opens an existing reservation in the full editor: the simple panel comes first (DR-202), "Advanced" opens the rest. */
+export async function openAdvanced(page: Page): Promise<void> {
+  const panel = page.locator('.simpleres');
+  await panel.getByRole('button', { name: /^(Geavanceerd|Advanced)$/ }).click();
+  await panel.getByRole('button', { name: /^(Alle gegevens|All details)$/ }).click();
+  await expect(page.locator('.edcard .pivot')).toBeVisible();
+}

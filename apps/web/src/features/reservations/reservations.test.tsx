@@ -1,7 +1,19 @@
 import type { Reservation } from '@guestit/contracts';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { error, fakeApi, type Handler, LOC_A, location, me, ok, ORG, renderApp } from '../../test/harness';
+import {
+  error,
+  fakeApi,
+  type Handler,
+  LOC_A,
+  location,
+  me,
+  ok,
+  ORG,
+  openAdvanced,
+  renderAdvanced,
+  renderApp,
+} from '../../test/harness';
 import {
   ALL_PERMISSIONS,
   DATE,
@@ -100,7 +112,7 @@ describe('the day and the service (acceptances 4 and 6)', () => {
       reservation(6, { time: '20:00', source: 'google', sourceDetail: 'google', channel: 'online' }),
     ];
     setup({ rows: google });
-    renderApp(page(`&r=${google[0]!.id}`));
+    await renderAdvanced(page(`&r=${google[0]!.id}`));
     const table = await screen.findByRole('table', { name: 'Reserveringen' });
     const lines = within(table).getAllByRole('row').slice(1);
     expect(within(lines[0]!).getByText('Google · reserveringslink')).toBeInTheDocument();
@@ -113,7 +125,7 @@ describe('the day and the service (acceptances 4 and 6)', () => {
   it('DR-191 (NM): a transferred booking says no confirmation was sent; the resend stays offered', async () => {
     const rows = [reservation(4, { time: '18:00', transferred: true }), reservation(5, { time: '18:30' })];
     setup({ rows });
-    renderApp(page(`&r=${rows[0]!.id}`));
+    await renderAdvanced(page(`&r=${rows[0]!.id}`));
     expect(await screen.findByTestId('transferred')).toHaveTextContent('Overgezet: geen bevestiging verstuurd.');
   });
 
@@ -134,7 +146,7 @@ describe('the day and the service (acceptances 4 and 6)', () => {
   it('DR-191 (BG): no warning for a guest who is not blocked', async () => {
     const rows = [reservation(4, { time: '18:00' })];
     setup({ rows });
-    renderApp(page(`&r=${rows[0]!.id}`));
+    await renderAdvanced(page(`&r=${rows[0]!.id}`));
     await screen.findByRole('table', { name: 'Reserveringen' });
     // The reservation is open (its tabs are shown) before the warning is looked for.
     await screen.findAllByRole('tab');
@@ -162,7 +174,7 @@ describe('the day and the service (acceptances 4 and 6)', () => {
         [`PATCH ${BASE}/reservations/${rows[0]!.id}`]: () => result({ ...rows[0]!, occasion: 'Jubileum', version: 2 }),
       },
     });
-    renderApp(page(`&r=${rows[0]!.id}`));
+    await renderAdvanced(page(`&r=${rows[0]!.id}`));
     const occasion = await screen.findByLabelText('Gelegenheid');
     expect(occasion).toHaveValue('Verjaardag');
     fireEvent.change(occasion, { target: { value: 'Jubileum' } });
@@ -265,6 +277,7 @@ describe('a new reservation', () => {
 
     // The saved booking opens; the checkbox is for a new booking only.
     await waitFor(() => expect(router.state.location.search).toContain(`r=${first.id}`));
+    await openAdvanced();
     await screen.findByTestId('transferred');
     expect(screen.queryByRole('checkbox', { name: 'Geen mail sturen (overgezet)' })).toBeNull();
 
@@ -294,7 +307,7 @@ describe('a new reservation', () => {
   it('DR-191 (NM-2): an existing reservation has no "no e-mail (transferred)" checkbox', async () => {
     const rows = [reservation(4, { time: '18:00', occasion: 'Verjaardag' })];
     setup({ rows });
-    renderApp(page(`&r=${rows[0]!.id}`));
+    await renderAdvanced(page(`&r=${rows[0]!.id}`));
     expect(await screen.findByLabelText('Gelegenheid')).toHaveValue('Verjaardag');
     expect(screen.queryByRole('checkbox', { name: 'Geen mail sturen (overgezet)' })).toBeNull();
   });
@@ -387,7 +400,7 @@ describe('a refused change (acceptance 2)', () => {
           error(422, 'VALIDATION_FAILED', [{ field: 'seatId', code: 'too-small' }]),
       },
     });
-    renderApp(page(`&r=${r.id}`));
+    await renderAdvanced(page(`&r=${r.id}`));
     const party = await screen.findByLabelText(/^Personen/);
     fireEvent.change(party, { target: { value: '6' } });
     // FEAT-024 P5: the change saves itself when the field is left; the refusal says why.
@@ -435,7 +448,9 @@ describe('Floor Staff (acceptance 5)', () => {
     expect(api.calls.find((c) => c.key.endsWith('/visit'))!.body).toEqual({ visitStatus: 'arrived', version: 1 });
     // The editor is read-only, with the visit action.
     fireEvent.click(screen.getByRole('button', { name: 'Gast 1' }));
-    expect(await screen.findByText('Alleen bekijken')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 2, name: 'Gast 1' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Wijzigen' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Geavanceerd' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Wijzigingen opslaan' })).not.toBeInTheDocument();
     expect(screen.queryByLabelText(/^Personen/)).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Meer acties' })).not.toBeInTheDocument();
@@ -465,7 +480,7 @@ describe('status actions in the editor', () => {
         },
       },
     });
-    renderApp(page(`&r=${r.id}`));
+    await renderAdvanced(page(`&r=${r.id}`));
     fireEvent.click(await screen.findByRole('button', { name: 'Meer acties' }));
     await waitFor(() => expect(api.count(`POST ${BASE}/assignments/feasible`)).toBeGreaterThan(0));
     const before = api.count(`POST ${BASE}/assignments/feasible`);
@@ -488,12 +503,14 @@ describe('status actions in the editor', () => {
         [`POST ${BASE}/reservations/${request.id}/confirm`]: () => result({ ...request, bookingStatus: 'confirmed' }),
       },
     });
-    const { router } = renderApp(page(`&r=${cancelled.id}`));
+    const { router } = await renderAdvanced(page(`&r=${cancelled.id}`));
     fireEvent.click(await screen.findByRole('button', { name: 'Meer acties' }));
     fireEvent.click(screen.getByRole('menuitem', { name: 'Terugzetten naar bevestigd' }));
     await screen.findByText('Reservering teruggezet.');
     expect(api.calls.find((c) => c.key.endsWith('/restore'))!.body).toEqual({ version: 2 });
     await router.navigate(page(`&r=${request.id}`));
+    // Another reservation starts with the simple panel again.
+    await openAdvanced();
     fireEvent.click(await screen.findByRole('button', { name: 'Meer acties' }));
     fireEvent.click(screen.getByRole('menuitem', { name: 'Aanvraag bevestigen' }));
     await screen.findByText('Aanvraag bevestigd.');
@@ -547,7 +564,7 @@ describe('status actions in the editor', () => {
           }),
       },
     });
-    renderApp(page(`&r=${r.id}`));
+    await renderAdvanced(page(`&r=${r.id}`));
     fireEvent.click(await screen.findByRole('tab', { name: 'Historie' }));
     expect(await screen.findByText('Groepsgrootte gewijzigd')).toBeInTheDocument();
     expect(screen.getByText('personen 2 → 4 · notitie gewijzigd · jij')).toBeInTheDocument();
@@ -589,7 +606,7 @@ describe('status actions in the editor', () => {
           }),
       },
     });
-    renderApp(page(`&r=${r.id}`));
+    await renderAdvanced(page(`&r=${r.id}`));
     fireEvent.click(await screen.findByRole('tab', { name: 'Historie' }));
     expect(await screen.findByText('Tafel vastgezet')).toBeInTheDocument();
     expect(screen.getByText('jij · via het hoofdkantoor')).toBeInTheDocument();
@@ -750,6 +767,7 @@ describe('English (acceptance 9)', () => {
     expect(await screen.findByRole('columnheader', { name: 'Guest' })).toBeInTheDocument();
     expect(screen.getByText('Confirmed')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Gast 1' }));
+    await openAdvanced();
     expect(await screen.findByLabelText('Occasion')).toHaveValue('Birthday');
     // FEAT-024 P5: no Save button — a saved reservation saves each change itself.
     expect(screen.getByText('All changes saved')).toBeInTheDocument();
@@ -817,7 +835,7 @@ describe('reservation types (block B29; FEAT-003 C5, C9–C12)', () => {
 
   it('without any type the screen is as before: no counts, no type field choice', async () => {
     setup({ rows: [reservation(1)] });
-    renderApp(page(`&r=${reservation(1).id}`));
+    await renderAdvanced(page(`&r=${reservation(1).id}`));
     await screen.findByRole('table', { name: 'Reserveringen' });
     fireEvent.click(screen.getByRole('button', { name: /^Meer opties/ }));
     expect(within(screen.getByRole('group', { name: 'Meer opties' })).queryByText('Type')).toBeNull();
@@ -830,7 +848,7 @@ describe('reservation types (block B29; FEAT-003 C5, C9–C12)', () => {
         result({ ...rows[3]!, reservationTypeId: BORREL, version: 2 }),
       [`PATCH ${BASE}/reservations/${rows[0]!.id}`]: () => result({ ...rows[0]!, reservationTypeId: null, version: 2 }),
     });
-    renderApp(page(`&r=${rows[3]!.id}`));
+    await renderAdvanced(page(`&r=${rows[3]!.id}`));
     const group = await screen.findByRole('group', { name: 'Type' });
     expect(within(group).getByRole('button', { name: 'Geen type' })).toHaveAttribute('aria-pressed', 'true');
     // A switched-off type is not offered for a reservation that does not carry it.
@@ -869,7 +887,7 @@ describe('reservation types (block B29; FEAT-003 C5, C9–C12)', () => {
         },
       },
     });
-    renderApp(page(`&r=${target.id}`));
+    await renderAdvanced(page(`&r=${target.id}`));
     const group = await screen.findByRole('group', { name: 'Type' });
     // DATE is a Tuesday: the weekend brunch is not offered (AC-1).
     expect(within(group).queryByRole('button', { name: /Brunch/ })).toBeNull();
@@ -888,7 +906,7 @@ describe('reservation types (block B29; FEAT-003 C5, C9–C12)', () => {
   it('a reservation keeps a switched-off type, marked as off', async () => {
     const kept = reservation(6, { reservationTypeId: OLD });
     setup({ rows: [kept], handlers: { [`GET ${BASE}/reservation-types`]: () => ok({ items: types }) } });
-    renderApp(page(`&r=${kept.id}`));
+    await renderAdvanced(page(`&r=${kept.id}`));
     const group = await screen.findByRole('group', { name: 'Type' });
     expect(within(group).getByRole('button', { name: /Proeverij \(uit\)/ })).toHaveAttribute('aria-pressed', 'true');
   });

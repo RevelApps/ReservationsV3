@@ -1,7 +1,7 @@
 import type { Reservation } from '@guestit/contracts';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { error, fakeApi, type Handler, LOC_A, location, me, ok, ORG, renderApp } from '../../test/harness';
+import { error, fakeApi, type Handler, LOC_A, location, me, ok, ORG, renderAdvanced } from '../../test/harness';
 import { ALL_PERMISSIONS, DATE, floor, operationalDay, reservation } from '../../test/reservation-fixtures';
 
 // FEAT-024 P5 (register DR-161): the reservation editor as the prototype's resEditor — tabs
@@ -45,7 +45,7 @@ describe('the reservation editor as in the prototype', () => {
   it('has the tabs General, Guest and History; no Save button; the footer adds a reservation', async () => {
     const r = reservation(1);
     setup([r]);
-    const { router } = renderApp(page(`&r=${r.id}`));
+    const { router } = await renderAdvanced(page(`&r=${r.id}`));
     const tabs = await screen.findByRole('tablist', { name: 'Onderdelen' });
     expect(
       within(tabs)
@@ -69,7 +69,7 @@ describe('the reservation editor as in the prototype', () => {
         return result({ ...r, ...patch, version });
       },
     });
-    renderApp(page(`&r=${r.id}`));
+    await renderAdvanced(page(`&r=${r.id}`));
     fireEvent.click(await screen.findByRole('button', { name: 'Eén persoon meer' }));
     fireEvent.click(screen.getByRole('button', { name: 'Verblijfsduur verlengen' }));
     await waitFor(() => expect(api.count(`PATCH ${BASE}/reservations/${r.id}`)).toBe(2));
@@ -94,7 +94,7 @@ describe('the reservation editor as in the prototype', () => {
         return error(409, 'STALE_VERSION');
       },
     });
-    renderApp(page(`&r=${r.id}`));
+    await renderAdvanced(page(`&r=${r.id}`));
     const note = await screen.findByLabelText('Notitie voor het team');
     fireEvent.change(note, { target: { value: 'Mijn tekst' } });
     fireEvent.blur(note);
@@ -113,7 +113,7 @@ describe('the reservation editor as in the prototype', () => {
       [`GET ${BASE}/tags`]: () => ok({ items: [tag('Raam', '#3E8E5A'), tag('Allergie', '#C2453A')] }),
       [`POST ${BASE}/reservations/${r.id}/cancel`]: () => ok({ ...r, bookingStatus: 'cancelled', version: 2 }),
     });
-    const { router } = renderApp(page(`&r=${r.id}`));
+    const { router } = await renderAdvanced(page(`&r=${r.id}`));
     const region = await screen.findByRole('region', { name: 'Gast 1' });
     const chips = region.querySelector('.op-chips')!;
     expect(chips.querySelectorAll('.tagpill')).toHaveLength(2);
@@ -139,7 +139,7 @@ describe('the reservation editor as in the prototype', () => {
       [`GET ${BASE}/tags`]: () => ok({ items: [tag('Raam', '#3E8E5A')] }),
       [`PATCH ${BASE}/reservations/${r.id}`]: () => result({ ...r, tags: ['Raam'], version: 2 }),
     });
-    renderApp(page(`&r=${r.id}`));
+    await renderAdvanced(page(`&r=${r.id}`));
     const traits = await screen.findByRole('group', { name: 'Kenmerken' });
     const raam = await within(traits).findByRole('button', { name: 'Raam' });
     expect(raam).toHaveAttribute('title', 'Raam uitleg');
@@ -175,7 +175,7 @@ describe('the reservation editor as in the prototype', () => {
           updatedAt: '2026-09-01T10:00:00.000Z',
         }),
     });
-    const { router } = renderApp(page(`&r=${r.id}`));
+    const { router } = await renderAdvanced(page(`&r=${r.id}`));
     fireEvent.click(await screen.findByRole('tab', { name: 'Gast' }));
     expect(screen.getByRole('heading', { name: '1. Contactgegevens' })).toBeInTheDocument();
     expect(screen.getByLabelText(/^Naam/)).toHaveValue('Gast 1');
@@ -194,7 +194,7 @@ describe('the reservation editor as in the prototype', () => {
       [`POST ${BASE}/reservations/${r.id}/resend-confirmation`]: () => ok(r),
       [`POST ${BASE}/reservations/${r.id}/delete`]: () => ok({ ...r, bookingStatus: 'cancelled', version: 2 }),
     });
-    const { router } = renderApp(page(`&r=${r.id}`));
+    const { router } = await renderAdvanced(page(`&r=${r.id}`));
     fireEvent.click(await screen.findByRole('button', { name: 'Meer acties' }));
     fireEvent.click(screen.getByRole('menuitem', { name: 'Bevestiging opnieuw' }));
     await waitFor(() => expect(api.count(`POST ${BASE}/reservations/${r.id}/resend-confirmation`)).toBe(1));
@@ -209,7 +209,7 @@ describe('the reservation editor as in the prototype', () => {
   it('More: To waiting list opens a new waiting-list entry with the guest, without personal data in the address', async () => {
     const r = reservation(1, { partySize: 4, note: 'Bij het raam' });
     setup([r], { [`GET ${BASE}/waitlist`]: () => ok({ items: [] }) });
-    const { router } = renderApp(page(`&r=${r.id}`));
+    const { router } = await renderAdvanced(page(`&r=${r.id}`));
     fireEvent.click(await screen.findByRole('button', { name: 'Meer acties' }));
     fireEvent.click(screen.getByRole('menuitem', { name: 'Naar wachtlijst' }));
     await waitFor(() => expect(router.state.location.pathname).toBe(`/l/${LOC_A}/waitlist`));
@@ -233,12 +233,12 @@ describe('the reservation editor as in the prototype', () => {
           dueAt: planned ? new Date(Date.parse(r.startAt) - 48 * 3_600_000).toISOString() : null,
         }),
     });
-    const first = renderApp(page(`&r=${r.id}`));
+    const first = await renderAdvanced(page(`&r=${r.id}`));
     fireEvent.click(await screen.findByRole('tab', { name: 'Gast' }));
     expect(await screen.findByText('Herinnering: 48 uur vooraf per e-mail.')).toBeInTheDocument();
     first.unmount();
     planned = false;
-    renderApp(page(`&r=${r.id}`));
+    await renderAdvanced(page(`&r=${r.id}`));
     fireEvent.click(await screen.findByRole('tab', { name: 'Gast' }));
     expect(await screen.findByText('Geen herinnering: 1 dag vooruit geboekt, de drempel is 2.')).toBeInTheDocument();
   });
@@ -250,7 +250,7 @@ describe('the reservation editor as in the prototype', () => {
       [`GET ${BASE}/reservations/${r.id}/reminder`]: () => ok({ ...state, enabled: true, dueAt: null }),
     });
     const open = async () => {
-      const view = renderApp(page(`&r=${r.id}`));
+      const view = await renderAdvanced(page(`&r=${r.id}`));
       fireEvent.click(await screen.findByRole('tab', { name: 'Gast' }));
       return view;
     };
@@ -278,7 +278,7 @@ describe('the reservation editor as in the prototype', () => {
       [`GET ${BASE}/reservations/${r.id}/reminder`]: () =>
         ok({ planned: false, sms: false, daysAhead: -1, minDays: 2, enabled: true, dueAt: null }),
     });
-    renderApp(page(`&r=${r.id}`));
+    await renderAdvanced(page(`&r=${r.id}`));
     fireEvent.click(await screen.findByRole('tab', { name: 'Gast' }));
     expect(await screen.findByText('Geen herinnering gepland voor deze reservering.')).toBeInTheDocument();
     expect(screen.queryByText(/drempel/)).toBeNull();
@@ -319,7 +319,7 @@ describe('the reservation editor as in the prototype', () => {
         return ok(agreement(1));
       },
     });
-    renderApp(page(`&r=${r.id}`));
+    await renderAdvanced(page(`&r=${r.id}`));
     expect(await screen.findByText('Geen afgesproken korting, gratis product of andere afspraak.')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Afspraak toevoegen' }));
     expect(screen.getByText('gratis desserts')).toBeInTheDocument();
@@ -351,7 +351,7 @@ describe('a reservation under option (ZC item 2, Codex finding 2)', () => {
     const seated = reservation(1, { visitStatus: 'seated', optionUntil: '2026-09-21T10:00:00.000Z' });
     const done = reservation(2, { time: '20:00', visitStatus: 'done', optionUntil: '2026-09-21T10:00:00.000Z' });
     setup([seated, done]);
-    renderApp(page(`&r=${seated.id}`));
+    await renderAdvanced(page(`&r=${seated.id}`));
     await screen.findByRole('button', { name: 'Meer acties' });
     expect(screen.queryAllByTestId('option-pill')).toEqual([]);
   });
@@ -362,7 +362,7 @@ describe('a reservation under option (ZC item 2, Codex finding 2)', () => {
     const api = setup([r], {
       [`POST ${BASE}/reservations/${r.id}/option`]: () => ok({ ...r, optionUntil: null, version: 2 }),
     });
-    renderApp(page(`&r=${r.id}`));
+    await renderAdvanced(page(`&r=${r.id}`));
     expect((await screen.findAllByTestId('option-pill')).map((p) => p.textContent)).toContain('Optie verlopen');
     fireEvent.click(screen.getByRole('button', { name: 'Meer acties' }));
     expect(screen.queryByRole('menuitem', { name: 'Onder optie (1 week)' })).toBeNull();

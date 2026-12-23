@@ -1,7 +1,7 @@
 import { mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { expect, type Page, test } from '@playwright/test';
-import { signIn, chooseLanguage, inLanguage } from './support/actions';
+import { signIn, chooseLanguage, inLanguage, openAdvanced } from './support/actions';
 import { readEnvironment, ROOT } from './support/environment';
 
 // Screenshots of every block B17 screen in Dutch and English for the product
@@ -97,6 +97,7 @@ for (const { lang, english } of LANGS) {
     await page.getByRole('button', { name: 'Familie Jansen', exact: true }).click();
     await expect(page.locator('.edcard h2')).toHaveText('Familie Jansen');
     await shot('02-editor');
+    await openAdvanced(page);
     await page.getByRole('tab', { name: t('Historie', 'History') }).click();
     await shot('03-history');
     await page.goto(`${day}&r=new`);

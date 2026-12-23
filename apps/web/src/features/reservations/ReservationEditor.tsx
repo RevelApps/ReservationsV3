@@ -46,6 +46,7 @@ import { useNow } from './useNow';
 import { infoFacts } from './Paperclip';
 import { useFeasible } from '../assignments/queries';
 import { NotificationList } from '../notifications/NotificationList';
+import { SimpleReservation } from './SimpleReservation';
 import { PredictedStay } from '../predictions/PredictionHints';
 import { actorText, changeText, entryTitle } from '../reports/activity';
 import { useOffers, usePhases, useReservationTypes, useTags } from '../settings/queries';
@@ -227,6 +228,10 @@ export function ReservationEditor({ reservation, defaults, floor, onClose, onCre
   const editable = isNew ? can('reservation.create') : can('reservation.modify') && live;
   const autosave = !isNew && editable;
   const [tab, setTab] = useState<Tab>('general');
+  // The simple panel comes first for a saved reservation; the full editor only for who manages the location.
+  const manages = can('settings.modify');
+  const [advanced, setAdvanced] = useState(false);
+  const simple = !isNew && !(manages && advanced);
   const [form, setForm] = useState<Form>(() => formOf(reservation, defaults, floor, locale));
   const [baseline, setBaseline] = useState<Form>(form);
   const [problem, setProblem] = useState<Problem | null>(null);
@@ -256,6 +261,7 @@ export function ReservationEditor({ reservation, defaults, floor, onClose, onCre
       setTransferred(false);
       setProblem(null);
       setTab('general');
+      setAdvanced(false);
       setInvoiceOpen(false);
     }
   }
@@ -717,8 +723,12 @@ export function ReservationEditor({ reservation, defaults, floor, onClose, onCre
           : null
     : null;
   const [tick, setTick] = useState(0);
+  /** The section chosen under "Advanced" of the simple panel. */
+  const [part, setPart] = useState<'attachments' | 'invoice' | null>(null);
   const showInfo = () => {
     if (!jumpTarget) return;
+    setPart(null);
+    if (jumpTarget !== 'remark') setAdvanced(true);
     setTab('general');
     if (jumpTarget === 'invoice') setInvoiceOpen(true);
     setTick((n) => n + 1);
@@ -729,10 +739,11 @@ export function ReservationEditor({ reservation, defaults, floor, onClose, onCre
     showInfo();
   }
   useEffect(() => {
-    if (tick === 0 || !jumpTarget) return;
+    const goal = part ?? jumpTarget;
+    if (tick === 0 || !goal) return;
     const frame = requestAnimationFrame(() => {
       const scroller = body.current;
-      const target = scroller?.querySelector<HTMLElement>(`[data-info="${jumpTarget}"]`);
+      const target = scroller?.querySelector<HTMLElement>(`[data-info="${goal}"]`);
       const heading = target?.querySelector<HTMLElement>('h3 button') ?? target?.querySelector<HTMLElement>('h3');
       if (!scroller || !target || !heading) return;
       // Only the panel's own body scrolls; the page and the panel around it stay where they are.
@@ -1649,9 +1660,131 @@ export function ReservationEditor({ reservation, defaults, floor, onClose, onCre
     </>
   );
 
+  if (simple && r) {
+    const request = r.bookingStatus === 'request' && r.visitStatus === 'expected';
+    const seatNow = seats.get(r.seatId ?? '');
+    const tables = [
+      ...(form.seat.startsWith('zone:') ? [{ value: form.seat, label: t('res.noTable') }] : []),
+      ...(!form.seat.startsWith('zone:') && !choices.some((c) => `${c.kind}:${c.id}` === form.seat)
+        ? [{ value: form.seat, label: seats.get(form.seat.split(':')[1] ?? '')?.label ?? '—' }]
+        : []),
+      ...choices.map((c) => ({
+        value: `${c.kind}:${c.id}`,
+        label: `${c.label} · ${t('res.field.seatSize', { count: c.seats })}`,
+      })),
+    ];
+    const offerName = r.offerId ? offerQuery.data?.items.find((o) => o.id === r.offerId)?.name : undefined;
+    const waits = live && r.visitStatus === 'expected';
+    return (
+      <SimpleReservation
+        key={r.id}
+        reservation={r}
+        title={title}
+        status={
+          request
+            ? { kind: 'waiting', label: t('res.waiting.title') }
+            : live
+              ? {
+                  kind: r.visitStatus === 'expected' ? 'expected' : r.visitStatus === 'done' ? 'ended' : 'here',
+                  label: t(`res.visit.${r.visitStatus}`),
+                }
+              : { kind: 'ended', label: bookingLabel(t, r) }
+        }
+        day={formatBusinessDate(r.businessDate, locale)}
+        hours={`${r.time}${isNextDay(r) ? ' (+1)' : ''} – ${end}`}
+        table={seatNow ? t('res.simple.table', { table: seatNow.label }) : t('res.noTable')}
+        marks={[
+          ...(currentType ? [{ key: 'type', label: currentType.name }] : []),
+          ...(offerName ? [{ key: 'offer', label: offerName }] : []),
+          ...r.tags.map((name) => ({ key: `tag-${name}`, label: name })),
+          ...(r.occasion ? [{ key: 'occasion', label: r.occasion }] : []),
+        ]}
+        saved={
+          busy
+            ? t('res.editor.saving')
+            : !editable
+              ? t('res.editor.readOnly')
+              : problem && dirty
+                ? t('res.editor.notSaved')
+                : t('res.editor.allSaved')
+        }
+        problem={problemBox}
+        extras={
+          <>
+            {r.experience ? (
+              <RewardPanel
+                r={r}
+                moving={editable && movesExperience(form, baseline)}
+                decision={form.experienceDecision}
+                onDecision={(decision) => change('experienceDecision', decision)}
+              />
+            ) : null}
+            <ReservationGiftCardLine reservationId={r.id} />
+          </>
+        }
+        editable={editable}
+        party={form.partySize}
+        onParty={(n) => change('partySize', n)}
+        date={form.businessDate}
+        onDate={changeDate}
+        times={options.map((o) => ({ value: optionKey(o), label: `${o.time}${o.nextDay ? ' +1' : ''}` }))}
+        time={form.slot}
+        onTime={changeSlot}
+        tables={tables}
+        tableValue={form.seat}
+        onTable={can('table.assign') && !locked ? (value) => change('seat', value) : null}
+        note={form.note}
+        onNote={(value) => type('note', value)}
+        onLeave={() => flush(formRef.current)}
+        step={
+          request
+            ? can('reservation.modify')
+              ? {
+                  label: t('res.waiting.accept'),
+                  icon: 'check',
+                  busy: confirm.isPending,
+                  run: () => command(confirm, 'res.done.confirmed'),
+                }
+              : null
+            : step && live && can('reservation.service')
+              ? {
+                  label: t(`res.visitAction.${step === 'expected' ? 'back' : step}`),
+                  icon: step === 'seated' ? 'seat' : step === 'expected' ? 'undo' : 'check',
+                  busy: visit.isPending,
+                  run: () => runVisit(step),
+                }
+              : null
+        }
+        onNoShow={
+          waits && r.bookingStatus === 'confirmed' && can('reservation.cancel') && Date.parse(r.startAt) <= now
+            ? () => command(noShow, 'res.done.noShow')
+            : null
+        }
+        onCancel={waits && can('reservation.cancel') ? () => command(cancel, 'res.done.cancelled') : null}
+        onAdvanced={
+          manages
+            ? (part) => {
+                setAdvanced(true);
+                setTab('general');
+                if (part === 'invoice') setInvoiceOpen(true);
+                setPart(part);
+                if (part) setTick((n) => n + 1);
+              }
+            : null
+        }
+        onClose={onClose}
+      />
+    );
+  }
+
   return (
     <div className="edcard" aria-labelledby={`${id}-title`} role="region">
       <div className="edbar">
+        {isNew ? null : (
+          <button type="button" className="btn-secondary" onClick={() => setAdvanced(false)}>
+            <Icon name="left" /> {t('res.simple.back')}
+          </button>
+        )}
         <span className="saved">
           {busy
             ? t('res.editor.saving')

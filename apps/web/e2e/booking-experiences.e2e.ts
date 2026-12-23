@@ -1,7 +1,7 @@
 import { mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { type Browser, expect, type Page, test } from '@playwright/test';
-import { signIn } from './support/actions';
+import { signIn, openAdvanced } from './support/actions';
 import { readEnvironment, ROOT, sql, startWorker, stopWorker } from './support/environment';
 import { confirmationTo } from './support/mail';
 
@@ -191,6 +191,7 @@ test('Floor Staff see the gift and record the reward; a move asks to keep or dro
     .filter({ hasText: 'Vera Vroeg' })
     .getByRole('button', { name: 'Vera Vroeg', exact: true })
     .click();
+  await openAdvanced(manager);
   await manager.getByLabel(/^Tijd\*?$/).selectOption({ label: '18:00' });
   await expect(manager.getByText(/de beloning is afgesproken voor 17:30/)).toBeVisible();
   // Part of the reward was given: it cannot be dropped, only kept.

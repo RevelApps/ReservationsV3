@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
-import { signIn } from './support/actions';
+import { signIn, openAdvanced } from './support/actions';
 import { type Person, readEnvironment, sql } from './support/environment';
 
 // Block B31 end to end (FEAT-006 § 10, FEAT-004 § 10; register DR-92, DR-93),
@@ -89,6 +89,7 @@ test.describe('invoice details and the paperclip', () => {
     await page.getByLabel('Omschrijving').fill('Kerstborrel Haton');
     await page.getByRole('button', { name: 'Opslaan als reservering' }).click();
     await expect(page.getByText('Reservering opgeslagen.')).toBeVisible();
+    await openAdvanced(page);
     await expect(page.getByTestId('invoice-summary')).toHaveText('Panningenevents · Kerstborrel Haton');
     const id = new URL(page.url()).searchParams.get('r')!;
 
@@ -131,12 +132,14 @@ test.describe('invoice details and the paperclip', () => {
       invoiceDetails: { name: 'Pieter Advies B.V.', vatNumber: 'NL123456789B01', description: 'Lunch' },
     });
     await page.goto(`${list()}&r=${first}`);
+    await openAdvanced(page);
     await page.getByRole('button', { name: 'Factuurgegevens', exact: true }).click();
     await page.getByRole('button', { name: 'Opslaan bij het gastprofiel' }).click();
     await expect(page.getByText('Factuurgegevens opgeslagen bij de gast')).toBeVisible();
 
     const second = await book(page, { name: 'Profiel Pieter', email: 'pieter@example.test' }, '20:00');
     await page.goto(`${list()}&r=${second}`);
+    await openAdvanced(page);
     await page.getByRole('button', { name: 'Factuurgegevens', exact: true }).click();
     await expect(page.getByLabel('Naam (bedrijf)')).toHaveValue('');
     await page.getByRole('button', { name: 'Opgeslagen gegevens van Profiel Pieter gebruiken' }).click();
@@ -147,7 +150,7 @@ test.describe('invoice details and the paperclip', () => {
     await expect(page.getByTestId('info-line')).toContainText('Pieter Advies B.V.');
   });
 
-  test('Floor Staff read the invoice details and change nothing', async ({ page }) => {
+  test('Floor Staff get the simple panel, without the invoice details', async ({ page }) => {
     await signedIn(page, env.people.manager);
     const id = await book(page, { name: 'Lezer Lotte' }, '19:30', {
       invoiceDetails: { name: 'Lotte BV', kvkNumber: '12345678' },
@@ -155,10 +158,10 @@ test.describe('invoice details and the paperclip', () => {
     await page.context().clearCookies();
     await signedIn(page, env.people.floorStaff);
     await page.goto(`${list()}&r=${id}`);
-    await page.getByRole('button', { name: 'Factuurgegevens', exact: true }).click();
-    await expect(page.getByText('12345678')).toBeVisible();
-    await expect(page.getByLabel('Naam (bedrijf)')).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'Wissen' })).toHaveCount(0);
+    await expect(page.getByRole('region', { name: 'Lezer Lotte' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Geavanceerd' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Factuurgegevens', exact: true })).toHaveCount(0);
+    await expect(page.getByText('12345678')).toHaveCount(0);
   });
 
   test.describe('at 390 × 844', () => {
@@ -179,6 +182,7 @@ test.describe('invoice details and the paperclip', () => {
       await expect(row.getByRole('button', { name: /Extra informatie/ })).toHaveCount(0);
 
       await page.goto(`${list()}&r=${id}`);
+      await openAdvanced(page);
       const card = page.locator('.edcard');
       // The details replace the whole list screen: the day header makes way, so the body below the
       // guest's header and the tabs gets about 250 px instead of about 60 (DR-92).

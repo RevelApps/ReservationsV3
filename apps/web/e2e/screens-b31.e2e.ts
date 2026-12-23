@@ -1,7 +1,7 @@
 import { mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { expect, type Page, test } from '@playwright/test';
-import { signIn, chooseLanguage, inLanguage } from './support/actions';
+import { signIn, chooseLanguage, inLanguage, openAdvanced } from './support/actions';
 import { readEnvironment, ROOT } from './support/environment';
 
 // Screenshots of the block B31 screens in Dutch and English for the product
@@ -121,6 +121,7 @@ for (const { lang, english } of LANGS) {
     await shot('01-list-paperclip');
 
     await page.goto(`${day}&r=${id}`);
+    await openAdvanced(page);
     await expect(page.getByTestId('info-line')).toBeVisible();
     await shot('02-details-header-line');
 
@@ -151,6 +152,7 @@ for (const { lang, english } of LANGS) {
     await expect(page.getByTestId('paperclip').first()).toBeVisible();
     await shot('06-list-phone');
     await page.goto(`${day}&r=${id}`);
+    await openAdvanced(page);
     await expect(page.getByTestId('info-line')).toBeVisible();
     await shot('07-details-phone');
 

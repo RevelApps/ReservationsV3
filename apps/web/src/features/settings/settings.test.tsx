@@ -1,7 +1,18 @@
 import { defaultWidgetDesign, type LocationSettings, type Offer, type Phase } from '@guestit/contracts';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { error, fakeApi, type Handler, LOC_A, location, me, ok, ORG, renderApp } from '../../test/harness';
+import {
+  error,
+  fakeApi,
+  type Handler,
+  LOC_A,
+  location,
+  me,
+  ok,
+  ORG,
+  renderAdvanced,
+  renderApp,
+} from '../../test/harness';
 import { openMenuGroup } from '../../test/menu';
 import { ALL_PERMISSIONS, DATE, floor, FLOOR_STAFF, reservation, ZONE_SERRE } from '../../test/reservation-fixtures';
 
@@ -1676,7 +1687,7 @@ describe('the reservation editor (block B22a)', () => {
       [`GET ${BASE}/phases`]: () => ok({ items: [p] }),
       [`POST ${BASE}/reservations/${r.id}/phase`]: () => ok({ ...r, phaseId: p.id, version: r.version + 1 }),
     });
-    renderApp(`/l/${LOC_A}/reservations?date=${DATE}&r=${r.id}`);
+    await renderAdvanced(`/l/${LOC_A}/reservations?date=${DATE}&r=${r.id}`);
     // FEAT-024 P5: the phases are chips in the editor (prototype), no longer a header select.
     const picker = await screen.findByRole('group', { name: 'Fase' });
     fireEvent.click(within(picker).getByRole('button', { name: 'Bevestiging gebeld' }));

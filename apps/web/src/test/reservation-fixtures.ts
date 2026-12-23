@@ -241,5 +241,6 @@ export const ALL_PERMISSIONS = [
   'table.assign',
   'table.lock',
   'audit.read',
+  'settings.modify',
 ];
 export const FLOOR_STAFF = ['location.read', 'reservation.read', 'reservation.service', 'guest.read'];

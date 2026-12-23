@@ -1,7 +1,7 @@
 import { mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { expect, type Page, test } from '@playwright/test';
-import { signIn, chooseLanguage, inLanguage } from './support/actions';
+import { signIn, chooseLanguage, inLanguage, openAdvanced } from './support/actions';
 import { readEnvironment, ROOT, startWorker, stopWorker } from './support/environment';
 
 // Screenshots of the block B30 screens in Dutch and English for the product
@@ -128,6 +128,7 @@ for (const { lang, english } of LANGS) {
     const id = await prepare(page, english ? 'Jansen family' : 'Familie Jansen');
     if (english) await toLanguage('English');
     await page.goto(`/l/${UTRECHT}/reservations?date=${DATE}&r=${id}`);
+    await openAdvanced(page);
     const section = page.getByTestId('attachments');
     const view = section.getByRole('button', { name: t('Bekijken', 'View') });
     await expect(view.first()).toBeVisible({ timeout: 30_000 });

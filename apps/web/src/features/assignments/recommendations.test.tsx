@@ -1,7 +1,18 @@
 import { type Recommendation, type RecommendationList, type Reservation, ScoreComponentKey } from '@guestit/contracts';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { error, fakeApi, type Handler, LOC_A, location, me, ok, ORG, renderApp } from '../../test/harness';
+import {
+  error,
+  fakeApi,
+  type Handler,
+  LOC_A,
+  location,
+  me,
+  ok,
+  ORG,
+  renderAdvanced,
+  renderApp,
+} from '../../test/harness';
 import {
   ALL_PERMISSIONS,
   DATE,
@@ -242,7 +253,7 @@ describe('why this table (OPT-008)', () => {
           }),
       },
     });
-    renderApp(`/l/${LOC_A}/reservations?date=${DATE}&r=${guest.id}`);
+    await renderAdvanced(`/l/${LOC_A}/reservations?date=${DATE}&r=${guest.id}`);
     fireEvent.click(await screen.findByRole('tab', { name: 'Waarom deze tafel' }));
     const why = await screen.findByRole('list', { name: 'Waarom deze tafel' });
     expect(screen.getByText(/Guestit koos K1 voor de online boeking\./)).toBeInTheDocument();
