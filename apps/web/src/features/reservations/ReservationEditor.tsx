@@ -16,6 +16,7 @@ import { type FocusEvent, useEffect, useId, useLayoutEffect, useMemo, useRef, us
 import { Link, useNavigate } from 'react-router';
 import { WhyThisTable } from '../assignments/WhyThisTable';
 import { AttachmentSection } from '../attachments/AttachmentSection';
+import { acceptRequest } from './accept-request';
 import { ProposeTime } from './ProposeTime';
 import { AgreementsSection } from './AgreementsSection';
 import { RewardPanel } from '../experiences/RewardPanel';
@@ -641,7 +642,7 @@ export function ReservationEditor({ reservation, defaults, floor, onClose, onCre
   );
   const noShow = useReservationCommand((s, r) => api.noShow(s, r.id, { version: r.version }));
   const restore = useReservationCommand((s, r) => api.restoreReservation(s, r.id, { version: r.version }));
-  const confirm = useReservationCommand((s, r) => api.confirmRequest(s, r.id, { version: r.version }));
+  const confirm = useReservationCommand((s, r) => acceptRequest(s, r, { mayAssign: can('table.assign') }));
   const lock = useReservationCommand((s, r) => api.lockAssignment(s, r.assignment!.id, r.version));
   const unlock = useReservationCommand((s, r) => api.unlockAssignment(s, r.assignment!.id, r.version));
   // FEAT-024 P5: the prototype's "Bevestiging opnieuw" and "Verwijderen" (cancel and hide, DR-161 e).

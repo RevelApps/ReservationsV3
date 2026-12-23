@@ -166,6 +166,69 @@ describe('the guests who wait for an answer', () => {
     }
   });
 
+  describe('a large party that does not fit in the first zone (RES-014)', () => {
+    const request = reservation(2, { bookingStatus: 'request', partySize: 16, seatId: null });
+    const seat = {
+      type: 'combination',
+      id: '0192f0a0-0000-7000-8000-00000000f002',
+      label: '311-316',
+      zoneId: request.zoneId,
+      seats: 16,
+      spare: 0,
+      excluded: false,
+      belowMinimum: false,
+      best: true,
+    };
+    const CONFIRM = `POST ${BASE}/reservations/${request.id}/confirm`;
+    const refusal = () => error(422, 'CAPACITY_CONFLICT', [{ field: 'zoneId', code: 'no-fitting-seat' }]);
+    const start = (items: (typeof seat)[], permissions = HOST) =>
+      setup([request], permissions, {
+        [`GET ${BASE}/waitlist`]: () => ok({ items: [] }),
+        [`POST ${BASE}/assignments/feasible`]: () => ok({ reservationId: request.id, items, reasons: [] }),
+        [CONFIRM]: (body) =>
+          (body as { seat?: unknown }).seat ? result({ ...request, bookingStatus: 'confirmed' }) : refusal(),
+      });
+    const accept = async () => {
+      renderApp(page());
+      fireEvent.click(await screen.findByRole('button', { name: '1 gast wacht op antwoord' }));
+      fireEvent.click(await screen.findByRole('button', { name: 'Accepteren' }));
+    };
+    const bodies = (api: ReturnType<typeof start>) => api.calls.filter((c) => c.key === CONFIRM).map((c) => c.body);
+
+    it('accepting takes the best free table of the location', async () => {
+      const api = start([{ ...seat, id: '0192f0a0-0000-7000-8000-00000000f003', best: false }, seat]);
+      await accept();
+      await screen.findByText('Gast 2 is geaccepteerd.');
+      expect(bodies(api)).toEqual([{ version: 1 }, { version: 1, seat: { type: 'combination', id: seat.id } }]);
+    });
+
+    it('accepting in the panel does the same', async () => {
+      const api = start([seat]);
+      renderApp(page(`&r=${request.id}`));
+      const panel = await screen.findByRole('region', { name: 'Gast 2' });
+      fireEvent.click(within(panel).getByRole('button', { name: 'Accepteren' }));
+      await waitFor(() => expect(bodies(api)).toHaveLength(2));
+      expect(bodies(api)[1]).toEqual({ version: 1, seat: { type: 'combination', id: seat.id } });
+    });
+
+    it('with nothing free the guest stays, with the reason', async () => {
+      const api = start([]);
+      await accept();
+      expect(await screen.findByText('Er is geen tafel die bij dit gezelschap past.')).toBeInTheDocument();
+      expect(bodies(api)).toEqual([{ version: 1 }]);
+    });
+
+    it('who may not assign tables gets the refusal, not a table', async () => {
+      const api = start(
+        [seat],
+        HOST.filter((p) => p !== 'table.assign'),
+      );
+      await accept();
+      expect(await screen.findByText('Er is geen tafel die bij dit gezelschap past.')).toBeInTheDocument();
+      expect(api.count(`POST ${BASE}/assignments/feasible`)).toBe(0);
+    });
+  });
+
   it('never says nobody waits when the waiting list could not be read', async () => {
     setup([reservation(1)], HOST, { [`GET ${BASE}/waitlist`]: () => error(500, 'INTERNAL') });
     renderApp(page());

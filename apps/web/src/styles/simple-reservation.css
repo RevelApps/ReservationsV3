@@ -347,8 +347,44 @@
   cursor: pointer;
 }
 /* An open panel needs no second call for attention. */
-body:has(.slideover:not(.docked)) .daywaiting {
+body:has(.slideover:not(.docked, .closing)) .daywaiting,
+.daywaiting.none {
   visibility: hidden;
+}
+/* The waiting guests unfold from the button (ui/unfold.ts): the panel stands where the button was. */
+.scrim.unfolds,
+.slideover.unfolds {
+  animation: none;
+}
+.slideover.unfolds:has(.waitcards) {
+  top: auto;
+  right: 16px;
+  bottom: 16px;
+  width: min(440px, calc(100vw - 32px));
+  height: auto;
+  max-height: calc(100dvh - 32px);
+  padding: 0;
+  border-radius: 20px;
+}
+.slideover.unfolds .edcard.waitcard {
+  border-radius: 20px;
+  clip-path: inset(0 round 20px);
+}
+.scrim.closing,
+.slideover.closing {
+  pointer-events: none;
+}
+@media (max-width: 560px) {
+  /* As the widget on a phone: a sheet from the bottom edge. */
+  .slideover.unfolds:has(.waitcards) {
+    right: 0;
+    bottom: 0;
+    width: 100%;
+    max-height: 92dvh;
+    padding-bottom: env(safe-area-inset-bottom);
+    border-radius: 20px 20px 0 0;
+    background: var(--surface-1);
+  }
 }
 /* The last bookings can always scroll clear of the floating button (useEndRoom: only when it would cover them). */
 .resscreen .planbody[data-endroom] > :is(.mx-wrap, .listscroll)::after,

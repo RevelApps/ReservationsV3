@@ -1,6 +1,7 @@
-import { type ReactNode, useEffect, useLayoutEffect, useRef } from 'react';
+import { type ReactNode, type RefObject, useEffect, useLayoutEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useDock } from './Docked';
+import { unfold } from './unfold';
 
 interface SlideOverProps {
   /** Accessible name of the dialog. */
@@ -8,6 +9,11 @@ interface SlideOverProps {
   onClose: () => void;
   /** A lighter backdrop, for looking at an existing item (the approved UI's `scrim licht`). */
   light?: boolean;
+  /**
+   * The panel grows out of this button and shrinks back into it, as the website widget does. The owner sets
+   * `closing` and removes the panel on `onClosed`.
+   */
+  growFrom?: { button: RefObject<HTMLElement | null>; closing: boolean; onClosed: () => void };
   children: ReactNode;
 }
 
@@ -21,9 +27,11 @@ interface SlideOverProps {
  * into the docked right column instead — a non-modal dialog without a
  * backdrop, as in the prototype; Escape still closes it.
  */
-export function SlideOver({ label, onClose, light = false, children }: SlideOverProps) {
+export function SlideOver({ label, onClose, light = false, growFrom, children }: SlideOverProps) {
   const panel = useRef<HTMLDivElement>(null);
+  const scrim = useRef<HTMLDivElement>(null);
   const close = useRef(onClose);
+  const closed = useRef(growFrom?.onClosed);
   const dock = useDock();
   const register = dock?.register;
   useLayoutEffect(() => {
@@ -33,6 +41,7 @@ export function SlideOver({ label, onClose, light = false, children }: SlideOver
   }, [register]);
   useEffect(() => {
     close.current = onClose;
+    closed.current = growFrom?.onClosed;
   });
 
   useEffect(() => {
@@ -50,6 +59,19 @@ export function SlideOver({ label, onClose, light = false, children }: SlideOver
     };
   }, []);
 
+  const button = growFrom?.button;
+  const closing = growFrom?.closing ?? false;
+  useLayoutEffect(() => {
+    if (!button || !panel.current) return;
+    return unfold(
+      panel.current,
+      scrim.current,
+      button.current,
+      closing ? 'close' : 'open',
+      closing ? () => closed.current?.() : undefined,
+    );
+  }, [button, closing]);
+
   if (dock)
     return createPortal(
       <div ref={panel} className="slideover docked" role="dialog" aria-label={label} tabIndex={-1}>
@@ -58,10 +80,19 @@ export function SlideOver({ label, onClose, light = false, children }: SlideOver
       dock.slot!,
     );
 
+  const motion = growFrom ? ` unfolds${closing ? ' closing' : ''}` : '';
   return (
     <>
-      <div className={`scrim${light ? ' licht' : ''}`} onClick={onClose} aria-hidden="true" />
-      <div ref={panel} className="slideover" role="dialog" aria-modal="true" aria-label={label} tabIndex={-1}>
+      <div ref={scrim} className={`scrim${light ? ' licht' : ''}${motion}`} onClick={onClose} aria-hidden="true" />
+      <div
+        ref={panel}
+        className={`slideover${motion}`}
+        role="dialog"
+        aria-modal="true"
+        aria-label={label}
+        tabIndex={-1}
+        inert={closing}
+      >
         {children}
       </div>
     </>

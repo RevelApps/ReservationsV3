@@ -1,6 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
 import { signIn } from './support/actions';
-import { type Person, readEnvironment } from './support/environment';
+import { type Person, readEnvironment, sql } from './support/environment';
 
 // The simple reservation panel and the guests who wait for an answer (DR-202), against the real api:
 // a host sees only what they need and accepts a waiting guest from the day itself, also at 390 px.
@@ -80,6 +80,58 @@ test('a host accepts waiting guests from the day and sees the simple panel only'
   await expect(panel.getByRole('button', { name: 'Aangekomen' })).toBeVisible();
   await expect(panel.getByRole('tab')).toHaveCount(0);
   await expect(panel.getByRole('button', { name: 'Geavanceerd' })).toHaveCount(0);
+});
+
+test('accepting a party too large for its zone takes a free table elsewhere (RES-014)', async ({ page }) => {
+  await signedIn(page, env.people.host);
+  await page.goto(day);
+  await expect(page.getByRole('heading', { level: 1 })).toBeAttached();
+  await request(page, 'E2E Groep Gerda', '20:30');
+  // As an online large party: a request without a table, in a zone (Serre, two seats a table) it does not fit in.
+  await sql(
+    env.ownerUrl,
+    `UPDATE reservation SET party_size = 4, zone_id = (SELECT id FROM zone WHERE location_id = $1 AND name = 'Serre')
+     WHERE location_id = $1 AND guest_name = 'E2E Groep Gerda'`,
+    [UTRECHT],
+  );
+  await page.reload();
+  await page.getByTestId('day-waiting').click();
+  const card = page.locator('.waitcard').filter({ hasText: 'E2E Groep Gerda' });
+  await expect(card.getByText('4 gasten')).toBeVisible();
+  await card.getByRole('button', { name: 'Accepteren' }).click();
+  await expect(page.getByText('E2E Groep Gerda is geaccepteerd.')).toBeVisible();
+  await page.goto(`${day}&view=list`);
+  await expect(page.getByRole('row').filter({ hasText: 'E2E Groep Gerda' })).toContainText(/K[12]/);
+});
+
+test('the waiting guests unfold from the button and shrink back into it, as the website widget', async ({ page }) => {
+  await signedIn(page, env.people.host);
+  await page.goto(day);
+  await expect(page.getByRole('heading', { level: 1 })).toBeAttached();
+  await request(page, 'E2E Vouw Vera', '17:30');
+  await page.reload();
+  const button = page.getByTestId('day-waiting');
+  const panel = page.getByRole('dialog', { name: 'Wacht op antwoord' });
+  const from = (await button.boundingBox())!;
+  await button.click();
+  await expect(panel).toBeVisible();
+  // The motion ends in the whole panel, standing where the button was.
+  await expect.poll(() => panel.evaluate((el) => el.getAnimations().length)).toBe(0);
+  const to = (await panel.boundingBox())!;
+  expect(to.x).toBeLessThanOrEqual(from.x);
+  expect(to.y).toBeLessThan(from.y);
+  expect(to.x + to.width).toBeGreaterThanOrEqual(from.x + from.width);
+  expect(to.y + to.height).toBeGreaterThanOrEqual(from.y + from.height);
+  await expect(button).toBeHidden();
+  await page.keyboard.press('Escape');
+  await expect(panel).toHaveCount(0);
+  await expect(button).toBeFocused();
+  await button.click();
+  await panel.getByRole('button', { name: 'Accepteren' }).click();
+  await expect(page.getByText('E2E Vouw Vera is geaccepteerd.')).toBeVisible();
+  await panel.getByRole('button', { name: 'Sluiten' }).click();
+  await expect(panel).toHaveCount(0);
+  await expect(button).toHaveCount(0);
 });
 
 test('the planner and the list are no higher than their bookings, unless they fill the screen', async ({ page }) => {
