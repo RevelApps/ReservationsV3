@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Icon } from '../../ui/Icon';
 import { AdvancedRow, AdvancedRows } from './AdvancedRows';
 import { BookingFacts, BookingNote, type CardStatus, StatusChip } from './BookingFacts';
+import { originLabel } from './labels';
 
 export interface SimpleOption {
   value: string;
@@ -60,6 +61,8 @@ export function SimpleReservation(p: Props) {
   const [changing, setChanging] = useState(false);
   const r = p.reservation;
   const phone = r.guest?.phone;
+  // FEAT-009 § 5 item 4: a booking through Google says so here too; other sources stay in the full editor.
+  const google = r.source === 'google';
   return (
     <div className="edcard simpleres" aria-labelledby={`${id}-title`} role="region">
       <div className="bc-top">
@@ -89,13 +92,19 @@ export function SimpleReservation(p: Props) {
         ) : null}
         {p.problem}
         {p.extras}
-        {!changing && (r.note || p.marks.length) ? (
+        {!changing && (r.note || p.marks.length || google) ? (
           <div className="bc-lines">
             {r.note ? <BookingNote note={r.note} /> : null}
             {p.marks.length ? (
               <p className="bc-line">
                 <Icon name="tag" />
                 <span>{p.marks.map((m) => m.label).join(' · ')}</span>
+              </p>
+            ) : null}
+            {google ? (
+              <p className="bc-line">
+                <Icon name="globe" />
+                <span data-testid="origin-google">{originLabel(t, r)}</span>
               </p>
             ) : null}
           </div>

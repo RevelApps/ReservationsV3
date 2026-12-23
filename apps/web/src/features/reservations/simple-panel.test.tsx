@@ -70,6 +70,18 @@ describe('the simple reservation panel', () => {
     expect(within(panel).queryByText('Factuurgegevens')).toBeNull();
   });
 
+  it('a booking through Google says so; another source stays quiet (FEAT-009 § 5 item 4)', async () => {
+    const r = reservation(1, { note: null, source: 'google', sourceDetail: 'link', channel: 'online' });
+    const other = reservation(2, { note: null });
+    setup([r, other], HOST);
+    const view = renderApp(page(`&r=${r.id}`));
+    expect(await screen.findByTestId('origin-google')).toHaveTextContent('Google · reserveringslink');
+    view.unmount();
+    renderApp(page(`&r=${other.id}`));
+    expect(await screen.findByRole('region', { name: 'Gast 2' })).toBeInTheDocument();
+    expect(screen.queryByTestId('origin-google')).toBeNull();
+  });
+
   it('who manages the location opens the full editor and goes back', async () => {
     const r = reservation(1);
     setup([r], ALL_PERMISSIONS);
