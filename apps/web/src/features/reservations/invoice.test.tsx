@@ -1,7 +1,7 @@
 import type { Guest, InvoiceDetails, Reservation } from '@guestit/contracts';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fakeApi, type Handler, LOC_A, location, me, ok, ORG, renderApp } from '../../test/harness';
+import { fakeApi, type Handler, LOC_A, location, me, ok, ORG, renderAdvanced, renderApp } from '../../test/harness';
 import {
   ALL_PERMISSIONS,
   DATE,
@@ -128,7 +128,7 @@ describe('the paperclip (FEAT-004)', () => {
 
   it('the header names the information in one line that jumps to it (P5)', async () => {
     setup({ rows: [withInvoice(1, PANNINGEN, { note: 'Allergie noten', attachmentCount: 1 })] });
-    renderApp(page(`&r=${reservation(1).id}`));
+    await renderAdvanced(page(`&r=${reservation(1).id}`));
     const line = await screen.findByTestId('info-line');
     expect(line).toHaveTextContent('opmerking · 1 bijlage · Panningenevents');
     fireEvent.click(line);
@@ -147,7 +147,7 @@ describe('invoice details in the editor (FEAT-006)', () => {
           result({ ...r, invoiceDetails: { ...PANNINGEN, description: 'Nieuwjaarsborrel' }, version: 2 }),
       },
     });
-    renderApp(page(`&r=${r.id}`));
+    await renderAdvanced(page(`&r=${r.id}`));
     expect(await screen.findByTestId('invoice-summary')).toHaveTextContent('Panningenevents · Kerstborrel Haton');
     expect(screen.queryByLabelText('Omschrijving')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Factuurgegevens' }));
@@ -171,7 +171,7 @@ describe('invoice details in the editor (FEAT-006)', () => {
           result({ ...r, invoiceDetails: null, hasInvoiceDetails: false, version: 2 }),
       },
     });
-    renderApp(page(`&r=${r.id}`));
+    await renderAdvanced(page(`&r=${r.id}`));
     fireEvent.click(await screen.findByRole('button', { name: 'Factuurgegevens' }));
     fireEvent.click(screen.getByRole('button', { name: 'Wissen' }));
     // FEAT-024 P5: saved when the focus leaves the invoice section.
@@ -232,7 +232,7 @@ describe('invoice details in the editor (FEAT-006)', () => {
         [`PUT /orgs/${ORG}/guests/${GUEST_ID}/invoice-details`]: () => ok(guest({ ...PANNINGEN, attn: 'Inkoop' }, 4)),
       },
     });
-    renderApp(page(`&r=${r.id}`));
+    await renderAdvanced(page(`&r=${r.id}`));
     fireEvent.click(await screen.findByRole('button', { name: 'Factuurgegevens' }));
     expect(screen.getByLabelText('Naam (bedrijf)')).toHaveValue('');
     fireEvent.click(await screen.findByRole('button', { name: 'Opgeslagen gegevens van Gast 1 gebruiken' }));
@@ -253,16 +253,16 @@ describe('invoice details in the editor (FEAT-006)', () => {
       permissions: [...ALL_PERMISSIONS, 'guest.read'],
       handlers: { [`GET /orgs/${ORG}/guests/${GUEST_ID}`]: () => ok(guest(PANNINGEN)) },
     });
-    renderApp(page(`&r=${r.id}`));
+    await renderAdvanced(page(`&r=${r.id}`));
     fireEvent.click(await screen.findByRole('button', { name: 'Factuurgegevens' }));
     await screen.findByRole('button', { name: 'Opgeslagen gegevens van Gast 1 gebruiken' });
     expect(screen.queryByRole('button', { name: 'Opslaan bij het gastprofiel' })).not.toBeInTheDocument();
   });
 
-  it('Floor Staff read the invoice details and change nothing (P6)', async () => {
+  it('who manages the location but may not change bookings reads the invoice details and changes nothing (P6)', async () => {
     const r = withInvoice(1, PANNINGEN);
-    setup({ rows: [r], permissions: FLOOR_STAFF });
-    renderApp(page(`&r=${r.id}`));
+    setup({ rows: [r], permissions: [...FLOOR_STAFF, 'settings.modify'] });
+    await renderAdvanced(page(`&r=${r.id}`));
     fireEvent.click(await screen.findByRole('button', { name: 'Factuurgegevens' }));
     expect(screen.getByText('NL123456789B01')).toBeInTheDocument();
     expect(screen.queryByLabelText('Naam (bedrijf)')).not.toBeInTheDocument();

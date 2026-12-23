@@ -153,7 +153,10 @@ describe('data import (block B23; AIMIG-001..004)', () => {
   });
 
   it('the menu shows Import only with import.execute', async () => {
-    setup({}, ALL_PERMISSIONS);
+    setup(
+      {},
+      ALL_PERMISSIONS.filter((p) => p !== 'settings.modify'),
+    );
     renderApp(`/l/${LOC_A}/settings/general`);
     await screen.findByRole('heading', { level: 1 });
     expect(screen.queryByRole('link', { name: 'Importeren' })).toBeNull();

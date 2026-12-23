@@ -496,7 +496,6 @@
       "zoneInfo": "{tables} tables · {seats} places",
       "lane": "Table {table}, {seats} places",
       "unassigned": "Sans table",
-      "hint": "Balayez ou faites glisser l'espace vide pour parcourir la journée · faites défiler au-dessus de la barre des heures pour voir plus loin · faites glisser un bloc pour le déplacer (sur tablette : maintenez-le d'abord) · faites glisser son bord pour changer la durée.",
       "turn": "Remise en place {minutes} min — table libre à {time}",
       "inUse": "{count} occupées",
       "time": "Heure",
@@ -774,13 +773,6 @@
       "family": "Fam.",
       "company": "Entreprise"
     },
-    "legend": {
-      "type": "Couleur = type",
-      "seated": "À table",
-      "request": "Demande",
-      "turn": "Remise en place",
-      "note": "Remarque"
-    },
     "focus": {
       "enter": "Planification plein écran",
       "leave": "Quitter le plein écran (Échap)"
@@ -891,6 +883,46 @@
     "option": {
       "until": "Option jusqu’au {when}",
       "expired": "Option expirée"
+    },
+    "simple": {
+      "table": "Table {table}",
+      "note": "Remarque",
+      "notePlaceholder": "Par exemple : chaise haute, allergie",
+      "advanced": "Avancé",
+      "back": "Simple",
+      "noShow": "Non venu",
+      "cancel": "Annuler",
+      "ask": "Annuler cette réservation ?",
+      "askYes": "Oui, annuler",
+      "askNo": "Non",
+      "change": "Modifier",
+      "done": "Terminé",
+      "attachments": "Pièces jointes",
+      "invoice": "Données de facturation",
+      "everything": "Toutes les données"
+    },
+    "waiting": {
+      "button": "{count, plural, =0 {Personne n’attend de réponse} one {1 client attend une réponse} other {# clients attendent une réponse}}",
+      "title": "En attente de réponse",
+      "none": "Personne n’attend de réponse ce jour-là.",
+      "noTime": "Pas d’heure",
+      "accept": "Accepter",
+      "call": "Appeler",
+      "open": "Voir",
+      "accepted": "{name} est accepté.",
+      "noteLost": "Accepté, mais la remarque n’a pas été enregistrée : {note}",
+      "chooseTable": "Choisir table",
+      "chooseTableFor": "Choisir une table pour {name}",
+      "otherTime": "Proposer une autre heure",
+      "addNote": "Ajouter une note interne",
+      "note": "Note interne",
+      "saveNote": "Enregistrer",
+      "noteSaved": "Note enregistrée.",
+      "decline": "Refuser la demande",
+      "declineEntry": "Retirer de la liste d'attente",
+      "declineAsk": "Êtes-vous sûr ?",
+      "declineYes": "Oui, refuser",
+      "declined": "Refusé."
     }
   },
   "wait": {

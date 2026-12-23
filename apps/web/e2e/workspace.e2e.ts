@@ -1,7 +1,7 @@
 import { mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { type Browser, expect, type Page, test } from '@playwright/test';
-import { signIn } from './support/actions';
+import { signIn, openAdvanced } from './support/actions';
 import { type Person, readEnvironment, sql } from './support/environment';
 
 // FEAT-014 end to end, against the real api and database (Chromium, built app):
@@ -193,6 +193,7 @@ test('the panel tabs stay in view while the panel body scrolls (AC-3)', async ({
   const id = await book(page, '18:00', `Tabs ${run}`, 'Een lange notitie zodat het paneel moet scrollen.');
   ids.push(id);
   await page.goto(`/l/${UTRECHT}/reservations?date=${DATE}&r=${id}`);
+  await openAdvanced(page);
   const tabs = page.getByRole('tablist', { name: /Onderdelen|tabs/i }).or(page.locator('.edcard .pivot'));
   await expect(tabs.first()).toBeInViewport();
   const scrolled = await page.locator('.edcard .pbody').evaluate((el) => {

@@ -1,5 +1,5 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
-import { signIn } from './support/actions';
+import { signIn, openAdvanced } from './support/actions';
 import { type Person, readEnvironment } from './support/environment';
 
 // Block B22b end to end, against the real api and database: the e-mail
@@ -85,6 +85,7 @@ test('a booking with an e-mail address queues its confirmation and plans its rem
   await editor(page).getByRole('button', { name: 'Opslaan als reservering' }).click();
   await expect(page.getByText('Reservering opgeslagen.')).toBeVisible();
 
+  await openAdvanced(page);
   await editor(page).getByRole('tab', { name: 'Berichten' }).click();
   const messages = editor(page).locator('.msglog');
   await expect(messages.getByRole('row').filter({ hasText: 'Bevestiging' })).toContainText('In de wachtrij');

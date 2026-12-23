@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
-import { openMenuGroup, signIn } from './support/actions';
+import { openMenuGroup, signIn, openAdvanced } from './support/actions';
 import { type Person, readEnvironment } from './support/environment';
 
 // Block B22c end to end, against the real api and database (register DR-75):
@@ -54,6 +54,7 @@ test('HQ sees every location on one day and books at the other location, marked 
   await page.goto(`/l/${UTRECHT}/hq?date=${DATE}`);
   await amersfoort.getByRole('link', { name: 'E2E Hoofdkantoor' }).click();
   await expect(page).toHaveURL(new RegExp(`/l/${AMERSFOORT}/reservations\\?date=${DATE}&r=`));
+  await openAdvanced(page);
   await page.getByRole('tab', { name: 'Historie' }).click();
   await expect(page.getByText(/via het hoofdkantoor/).first()).toBeVisible();
 });

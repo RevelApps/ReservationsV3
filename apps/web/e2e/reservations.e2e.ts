@@ -1,5 +1,5 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
-import { chooseLanguage, inLanguage, signIn } from './support/actions';
+import { chooseLanguage, inLanguage, signIn, openAdvanced } from './support/actions';
 import { type Person, readEnvironment } from './support/environment';
 
 /** OS-002 § 8.2: Whole day / Per service sit in Meer opties (FEAT-024 P2: once the Filters popover). */
@@ -129,6 +129,7 @@ test.describe('the reservation workflow (Dutch)', () => {
 
     await closePanel(page);
     await row(page, 'E2E Bakker').getByRole('button', { name: 'E2E Bakker', exact: true }).click();
+    await openAdvanced(page);
     await expect(editor(page).getByLabel('Gelegenheid')).toHaveValue('Verjaardag');
     await editor(page)
       .getByLabel(/^Personen/)
@@ -151,6 +152,7 @@ test.describe('the reservation workflow (Dutch)', () => {
     await signedIn(page, env.people.manager);
     await page.goto(day(UTRECHT, DATE));
     await create(page, { name: 'E2E Klein', time: '18:00', seat: 'S1 ' });
+    await openAdvanced(page);
     await editor(page)
       .getByLabel(/^Personen/)
       .fill('6');
@@ -176,6 +178,7 @@ test.describe('the reservation workflow (Dutch)', () => {
     await expect(page.getByText('Reservering geannuleerd.')).toBeVisible();
     await expect(row(page, 'E2E Status')).toContainText('Geannuleerd');
     await row(page, 'E2E Status').getByRole('button', { name: 'E2E Status', exact: true }).click();
+    await openAdvanced(page);
     await editor(page).getByRole('button', { name: 'Meer acties' }).click();
     await page.getByRole('menuitem', { name: 'Terugzetten naar bevestigd' }).click();
     await expect(page.getByText('Reservering teruggezet.')).toBeVisible();
@@ -196,6 +199,7 @@ test.describe('the reservation workflow (Dutch)', () => {
 
     await create(page, { name: 'E2E Aanvraag', time: '18:30', request: true });
     await expect(row(page, 'E2E Aanvraag')).toContainText('Aangevraagd');
+    await openAdvanced(page);
     await editor(page).getByRole('button', { name: 'Meer acties' }).click();
     await page.getByRole('menuitem', { name: 'Aanvraag bevestigen' }).click();
     await expect(page.getByText('Aanvraag bevestigd.')).toBeVisible();
@@ -341,8 +345,9 @@ test('Floor Staff see the day and service views with visit actions only; the API
   await expect(row(page, 'E2E Vloer')).toContainText('Aangekomen');
 
   await row(page, 'E2E Vloer').getByRole('button', { name: 'E2E Vloer', exact: true }).click();
-  await expect(editor(page).getByText('Alleen bekijken')).toBeVisible();
-  await expect(editor(page).getByRole('button', { name: 'Wijzigingen opslaan' })).toHaveCount(0);
+  // The simple panel: the next step only, nothing to change and no full editor (DR-202).
+  await expect(editor(page).getByRole('button', { name: 'Wijzigen' })).toHaveCount(0);
+  await expect(editor(page).getByRole('button', { name: 'Geavanceerd' })).toHaveCount(0);
   await expect(editor(page).getByRole('button', { name: 'Meer acties' })).toHaveCount(0);
   await expect(editor(page).getByRole('button', { name: 'Gezeten' })).toBeVisible();
 
@@ -529,6 +534,7 @@ for (const viewport of WIDTHS) {
     await page.setViewportSize(viewport);
     // At phone width wait for the phone screen itself, so the editor found below is the remounted one.
     if (viewport.width < 600) await expect(page.locator('.phonebookings')).toBeVisible();
+    await openAdvanced(page);
     const note = editor(page).getByLabel('Notitie voor het team');
     // At phone width the screen becomes Bookings (FEAT-017) and the editor mounts again: wait for it.
     await expect(note).toBeVisible();

@@ -1,7 +1,7 @@
 import { mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { type Browser, expect, type Page, test } from '@playwright/test';
-import { signIn, chooseLanguage } from './support/actions';
+import { signIn, chooseLanguage, openAdvanced } from './support/actions';
 import { readEnvironment, ROOT, sql, startWorker, stopWorker } from './support/environment';
 import { confirmationTo } from './support/mail';
 
@@ -172,6 +172,7 @@ test('a guest chooses a type; the team sees, counts, filters and changes it', as
     .filter({ hasText: 'Wendy Wijn' })
     .getByRole('button', { name: 'Wendy Wijn', exact: true })
     .click();
+  await openAdvanced(page);
   const types = page.getByRole('group', { name: 'Type', exact: true });
   await expect(types.getByRole('button', { name: 'High Wine' })).toHaveAttribute('aria-pressed', 'true');
   await shot(page, '05-editor-type.desktop.nl');

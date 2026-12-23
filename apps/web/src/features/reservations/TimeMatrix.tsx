@@ -533,41 +533,6 @@ export function TimeMatrix(props: Props) {
   const nowLeft = TAB + leftOf(window, now);
   const showNow = now >= window.start && now <= window.end;
 
-  const legend = (
-    <div className="mx-legend">
-      <span>
-        <i className="lg fel" /> {t('res.legend.type')}
-      </span>
-      <span>
-        <b>✓</b> {t('res.legend.seated')}
-      </span>
-      <span>
-        <i className="lg streep" /> {t('res.legend.request')}
-      </span>
-      <span>
-        <i className="lg fel" style={{ background: TYPE_WALKIN }} /> {t('res.source.walkin')}
-      </span>
-      <span>
-        <i className="lg no" /> {t('res.booking.no_show')}
-      </span>
-      <span>
-        <i className="lg gean" /> {t('res.booking.cancelled')}
-      </span>
-      {turnMinutes > 0 ? (
-        <span>
-          <i className="lg buf" /> {t('res.legend.turn')}
-        </span>
-      ) : null}
-      <span>
-        <span className="mx-opm" aria-hidden="true">
-          <Icon name="bubble" />
-        </span>{' '}
-        {t('res.legend.note')}
-      </span>
-      {canMove ? <span className="ink3">{t('res.matrix.hint')}</span> : null}
-    </div>
-  );
-
   if (vertical) {
     // FEAT-024 P2 (prototype matrixV): one column per table, zone names over the first table of a zone.
     const columns = zones.flatMap((zone) =>
@@ -641,7 +606,6 @@ export function TimeMatrix(props: Props) {
             </div>
           </div>
         </div>
-        {legend}
       </>
     );
   }
@@ -779,7 +743,6 @@ export function TimeMatrix(props: Props) {
           </div>
         </div>
       </div>
-      {legend}
     </>
   );
 }

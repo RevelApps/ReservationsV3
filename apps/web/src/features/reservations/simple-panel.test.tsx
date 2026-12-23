@@ -1,0 +1,234 @@
+import type { Reservation, WaitlistEntry } from '@guestit/contracts';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { error, fakeApi, type Handler, LOC_A, location, me, ok, ORG, renderApp } from '../../test/harness';
+import {
+  ALL_PERMISSIONS,
+  DATE,
+  FLOOR_STAFF,
+  floor,
+  operationalDay,
+  reservation,
+} from '../../test/reservation-fixtures';
+
+// The simple panel and the guests who wait for an answer (owner of De Koncurrent, 2026-12-23): staff see
+// only what they need; the rest is behind "Advanced", for who manages the location.
+
+const BASE = `/orgs/${ORG}/locations/${LOC_A}`;
+const page = (query = '') => `/l/${LOC_A}/reservations?date=${DATE}&view=list${query}`;
+const result = (r: Reservation) => ok({ reservation: r, overridden: [] });
+const HOST = ALL_PERMISSIONS.filter((p) => p !== 'settings.modify');
+const entry = (over: Partial<WaitlistEntry> = {}): WaitlistEntry => ({
+  id: '0192f0a0-0000-7000-8000-00000000e001',
+  locationId: LOC_A,
+  businessDate: DATE,
+  name: 'Van Dam',
+  phone: '+31612345676',
+  email: null,
+  language: 'nl',
+  partySize: 4,
+  wantedTime: '18:30',
+  quotedMinutes: null,
+  priority: 'normal',
+  note: 'Notenallergie',
+  status: 'waiting',
+  offer: null,
+  reservationId: null,
+  version: 3,
+  createdAt: '2026-09-21T09:00:00.000Z',
+  closedAt: null,
+  ...over,
+});
+
+beforeEach(() => {
+  localStorage.clear();
+  document.cookie = '__Host-guestit_csrf=csrf-token-1; Secure; Path=/';
+});
+afterEach(() => vi.unstubAllGlobals());
+
+function setup(rows: Reservation[], permissions: string[], handlers: Record<string, Handler> = {}) {
+  return fakeApi({
+    'GET /me': () => ok(me({ locationId: LOC_A, permissions })),
+    [`GET /orgs/${ORG}/locations`]: () => ok({ items: [location(LOC_A, 'Noord Utrecht')] }),
+    [`GET ${BASE}/reservations`]: () => ok({ items: rows }),
+    [`GET ${BASE}/operational-day`]: () => ok(operationalDay()),
+    [`GET ${BASE}/floor`]: () => ok(floor()),
+    ...handlers,
+  });
+}
+
+describe('the simple reservation panel', () => {
+  it('staff see the facts, the remark and the next step; no tabs and no way to the full editor', async () => {
+    const r = reservation(1, { note: 'Kinderstoel nodig' });
+    setup([r], HOST);
+    renderApp(page(`&r=${r.id}`));
+    const panel = await screen.findByRole('region', { name: 'Gast 1' });
+    expect(within(panel).getByText('Kinderstoel nodig')).toBeInTheDocument();
+    expect(within(panel).getByRole('button', { name: 'Aangekomen' })).toBeInTheDocument();
+    expect(within(panel).queryByRole('tab')).toBeNull();
+    expect(within(panel).queryByRole('button', { name: 'Geavanceerd' })).toBeNull();
+    expect(within(panel).queryByText('Factuurgegevens')).toBeNull();
+  });
+
+  it('who manages the location opens the full editor and goes back', async () => {
+    const r = reservation(1);
+    setup([r], ALL_PERMISSIONS);
+    renderApp(page(`&r=${r.id}`));
+    fireEvent.click(await screen.findByRole('button', { name: 'Geavanceerd' }));
+    expect(screen.getByRole('button', { name: 'Bijlagen' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Factuurgegevens' }));
+    expect(await screen.findByLabelText('Naam (bedrijf)')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Eenvoudig' }));
+    expect(await screen.findByRole('button', { name: 'Geavanceerd' })).toBeInTheDocument();
+    expect(screen.queryByRole('tab')).toBeNull();
+  });
+
+  it('Change shows the fields; one more guest is saved at once and cancelling asks first', async () => {
+    const r = reservation(1, { partySize: 2 });
+    const api = setup([r], HOST, {
+      [`PATCH ${BASE}/reservations/${r.id}`]: () => result({ ...r, partySize: 3, version: 2 }),
+      [`POST ${BASE}/reservations/${r.id}/cancel`]: () => result({ ...r, bookingStatus: 'cancelled', version: 3 }),
+    });
+    renderApp(page(`&r=${r.id}`));
+    expect(await screen.findByRole('button', { name: 'Wijzigen' })).toBeInTheDocument();
+    expect(screen.queryByLabelText('Tijd')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Wijzigen' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Eén persoon meer' }));
+    await waitFor(() => expect(api.count(`PATCH ${BASE}/reservations/${r.id}`)).toBe(1));
+    expect(api.calls.find((c) => c.key.startsWith('PATCH'))!.body).toEqual({ version: 1, patch: { partySize: 3 } });
+    fireEvent.click(screen.getByRole('button', { name: 'Annuleren' }));
+    expect(api.count(`POST ${BASE}/reservations/${r.id}/cancel`)).toBe(0);
+    fireEvent.click(screen.getByRole('button', { name: 'Ja, annuleren' }));
+    await waitFor(() => expect(api.count(`POST ${BASE}/reservations/${r.id}/cancel`)).toBe(1));
+  });
+
+  it('Floor Staff read it and mark the arrival; they change and cancel nothing', async () => {
+    const r = reservation(1);
+    setup([r], FLOOR_STAFF);
+    renderApp(page(`&r=${r.id}`));
+    expect(await screen.findByRole('button', { name: 'Aangekomen' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Wijzigen' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Annuleren' })).toBeNull();
+  });
+});
+
+describe('the guests who wait for an answer', () => {
+  it('lights up with the requests and the waiting list of the day; accepting keeps the remark', async () => {
+    const request = reservation(2, { bookingStatus: 'request', partySize: 14 });
+    const booked = reservation(3, { note: null });
+    const api = setup([reservation(1), request], HOST, {
+      [`GET ${BASE}/waitlist`]: () => ok({ items: [entry(), entry({ id: booked.id, status: 'booked' })] }),
+      [`POST ${BASE}/reservations/${request.id}/confirm`]: () => result({ ...request, bookingStatus: 'confirmed' }),
+      [`POST ${BASE}/waitlist/${entry().id}/convert`]: () =>
+        ok({ entry: entry({ status: 'booked' }), outcome: 'booked', reservation: booked }),
+      [`PATCH ${BASE}/reservations/${booked.id}`]: () => result({ ...booked, note: 'Notenallergie', version: 2 }),
+    });
+    renderApp(page());
+    fireEvent.click(await screen.findByRole('button', { name: '2 gasten wachten op antwoord' }));
+    const card = (name: string) => within(screen.getByRole('heading', { level: 2, name }).closest('article')!);
+    fireEvent.click(card('Gast 2').getByRole('button', { name: 'Accepteren' }));
+    await screen.findByText('Gast 2 is geaccepteerd.');
+    expect(api.count(`POST ${BASE}/reservations/${request.id}/confirm`)).toBe(1);
+    fireEvent.click(card('Van Dam').getByRole('button', { name: 'Accepteren' }));
+    await screen.findByText('Van Dam is geaccepteerd.');
+    expect(api.calls.find((c) => c.key.endsWith('/convert'))!.body).toEqual({ version: 3 });
+    expect(api.calls.find((c) => c.key.startsWith('PATCH'))!.body).toMatchObject({ patch: { note: 'Notenallergie' } });
+  });
+
+  it('lights up by itself when a request comes in while the screen stays open', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      let rows = [reservation(1)];
+      setup([], HOST, {
+        [`GET ${BASE}/reservations`]: () => ok({ items: rows }),
+        [`GET ${BASE}/waitlist`]: () => ok({ items: [] }),
+      });
+      renderApp(page());
+      await screen.findByRole('button', { name: 'Gast 1' });
+      expect(screen.queryByTestId('day-waiting')).toBeNull();
+      rows = [reservation(2, { bookingStatus: 'request' })];
+      await vi.advanceTimersByTimeAsync(61_000);
+      expect(await screen.findByRole('button', { name: '1 gast wacht op antwoord' })).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('never says nobody waits when the waiting list could not be read', async () => {
+    setup([reservation(1)], HOST, { [`GET ${BASE}/waitlist`]: () => error(500, 'INTERNAL') });
+    renderApp(page());
+    await screen.findByRole('button', { name: 'Gast 1' });
+    expect(screen.queryByTestId('day-waiting')).toBeNull();
+  });
+
+  it('staff choose a free table for a request before accepting it; no advanced actions for them', async () => {
+    const request = reservation(2, { bookingStatus: 'request', seatId: null });
+    const seat = { type: 'table', id: '0192f0a0-0000-7000-8000-00000000f001', label: '12', zoneId: request.zoneId };
+    const api = setup([request], HOST, {
+      [`GET ${BASE}/waitlist`]: () => ok({ items: [] }),
+      [`POST ${BASE}/assignments/feasible`]: () =>
+        ok({
+          reservationId: request.id,
+          items: [{ ...seat, seats: 4, spare: 2, excluded: false, belowMinimum: false, best: true }],
+          reasons: [],
+        }),
+      [`POST ${BASE}/reservations/${request.id}/confirm`]: () => result({ ...request, bookingStatus: 'confirmed' }),
+    });
+    renderApp(page());
+    fireEvent.click(await screen.findByRole('button', { name: '1 gast wacht op antwoord' }));
+    const choice = screen.getByRole('combobox', { name: 'Tafel kiezen voor Gast 2' });
+    await within(choice).findByRole('option', { name: 'Tafel 12' });
+    fireEvent.change(choice, { target: { value: seat.id } });
+    expect(screen.queryByRole('button', { name: 'Geavanceerd' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Accepteren' }));
+    await screen.findByText('Gast 2 is geaccepteerd.');
+    expect(api.calls.find((c) => c.key.endsWith('/confirm'))!.body).toEqual({
+      version: 1,
+      seat: { type: 'table', id: seat.id },
+    });
+  });
+
+  it('who manages the location adds a note and declines, after a question', async () => {
+    const request = reservation(2, { bookingStatus: 'request' });
+    const api = setup([request], ALL_PERMISSIONS, {
+      [`GET ${BASE}/waitlist`]: () => ok({ items: [] }),
+      [`PATCH ${BASE}/reservations/${request.id}`]: () => result({ ...request, note: 'Belt terug', version: 2 }),
+      [`POST ${BASE}/reservations/${request.id}/cancel`]: () => ok({ ...request, bookingStatus: 'cancelled' }),
+    });
+    renderApp(page());
+    fireEvent.click(await screen.findByRole('button', { name: '1 gast wacht op antwoord' }));
+    expect(screen.queryByRole('button', { name: 'Aanvraag afwijzen' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Geavanceerd' }));
+    expect(screen.getByRole('button', { name: 'Ander tijdstip voorstellen' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Interne notitie toevoegen' }));
+    fireEvent.change(screen.getByLabelText('Interne notitie'), { target: { value: 'Belt terug' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Opslaan' }));
+    await screen.findByText('Notitie opgeslagen.');
+    expect(api.calls.find((c) => c.key.startsWith('PATCH'))!.body).toMatchObject({ patch: { note: 'Belt terug' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Aanvraag afwijzen' }));
+    expect(api.count(`POST ${BASE}/reservations/${request.id}/cancel`)).toBe(0);
+    fireEvent.click(screen.getByRole('button', { name: 'Ja, afwijzen' }));
+    await waitFor(() => expect(api.count(`POST ${BASE}/reservations/${request.id}/cancel`)).toBe(1));
+  });
+
+  it('nothing free: the reason shows and the guest stays; nobody waiting shows no button at all', async () => {
+    const request = reservation(2, { bookingStatus: 'request' });
+    let rows = [request];
+    setup([], HOST, {
+      [`GET ${BASE}/reservations`]: () => ok({ items: rows }),
+      [`GET ${BASE}/waitlist`]: () => ok({ items: [] }),
+      [`POST ${BASE}/reservations/${request.id}/confirm`]: () => error(409, 'STALE_VERSION'),
+    });
+    const first = renderApp(page());
+    fireEvent.click(await screen.findByRole('button', { name: '1 gast wacht op antwoord' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Accepteren' }));
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: 'Gast 2' })).toBeInTheDocument();
+    first.unmount();
+    rows = [];
+    setup([reservation(1)], HOST, { [`GET ${BASE}/waitlist`]: () => ok({ items: [] }) });
+    renderApp(page());
+    await screen.findByRole('button', { name: 'Gast 1' });
+    expect(screen.queryByTestId('day-waiting')).toBeNull();
+  });
+});

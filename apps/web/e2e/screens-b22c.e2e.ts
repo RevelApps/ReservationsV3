@@ -1,7 +1,7 @@
 import { mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { expect, test } from '@playwright/test';
-import { signIn, chooseLanguage, inLanguage } from './support/actions';
+import { signIn, chooseLanguage, inLanguage, openAdvanced } from './support/actions';
 import { readEnvironment, ROOT } from './support/environment';
 
 // Screenshots of the block B22c screens in Dutch and English for the product
@@ -68,6 +68,7 @@ for (const { lang, english } of LANGS) {
     await page.goto(`/l/${UTRECHT}/hq?date=${DATE}`);
     await page.getByRole('link', { name: 'E2E Hoofdkantoor' }).first().click();
     await expect(page).toHaveURL(new RegExp(`/l/${AMERSFOORT}/reservations`));
+    await openAdvanced(page);
     await page.getByRole('tab', { name: t('Historie', 'History') }).click();
     await expect(page.getByText(t('via het hoofdkantoor', 'via head office'), { exact: false }).first()).toBeVisible();
     await shot('05-history-via-hq');

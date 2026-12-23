@@ -1,7 +1,7 @@
 import { mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { expect, type Page, test } from '@playwright/test';
-import { signIn, chooseLanguage, inLanguage } from './support/actions';
+import { signIn, chooseLanguage, inLanguage, openAdvanced } from './support/actions';
 import { readEnvironment, ROOT } from './support/environment';
 
 // Screenshots of the block B20 screens in Dutch and English for the product
@@ -102,6 +102,7 @@ for (const { lang, english } of LANGS) {
     await page.setViewportSize({ width: 1440, height: 900 });
 
     await page.goto(`/l/${UTRECHT}/reservations?date=${DATE}&r=${seated}`);
+    await openAdvanced(page);
     await page.getByRole('tab', { name: t('Waarom deze tafel', 'Why this table') }).click();
     await expect(page.getByRole('list', { name: t('Waarom deze tafel', 'Why this table') })).toBeVisible();
     await shot('03-why-this-table');

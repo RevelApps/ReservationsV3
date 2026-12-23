@@ -14,6 +14,7 @@ import { BOOKING_PILL, guestLabel } from './labels';
 import { isLive, seatIndex, totals } from './model';
 import { infoFacts, Paperclip } from './Paperclip';
 import { ProposalBadge } from './ProposeTime';
+import { DayWaiting } from './DayWaiting';
 import { type EditorDefaults, ReservationEditor } from './ReservationEditor';
 import { useFloor, useReservations, useScope } from './queries';
 
@@ -152,6 +153,13 @@ export function PhoneBookings() {
           ))}
         </div>
         <p className="pb-totals">{t('phone.totals', { reservations: sum.reservations, guests: sum.guests })}</p>
+        <DayWaiting
+          key={date}
+          date={date}
+          dayLabel={formatBusinessDate(date, locale)}
+          reservations={rows}
+          onOpenRequest={open}
+        />
       </div>
 
       {reservations.isPending || floor.isPending ? (

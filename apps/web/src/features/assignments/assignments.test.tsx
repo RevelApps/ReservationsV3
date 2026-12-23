@@ -1,7 +1,18 @@
 import type { FeasibleSeat, Reservation } from '@guestit/contracts';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { error, fakeApi, type Handler, LOC_A, location, me, ok, ORG, renderApp } from '../../test/harness';
+import {
+  error,
+  fakeApi,
+  type Handler,
+  LOC_A,
+  location,
+  me,
+  ok,
+  ORG,
+  renderAdvanced,
+  renderApp,
+} from '../../test/harness';
 import {
   ALL_PERMISSIONS,
   DATE,
@@ -359,7 +370,7 @@ describe('provisional and locked tables in the reservation screens (DR-71)', () 
         },
       },
     });
-    renderApp(page(`&r=${r.id}`));
+    await renderAdvanced(page(`&r=${r.id}`));
     // FEAT-024 P5: the tables are chips (prototype), the server's best one marked "Beste match".
     const seats = await screen.findByRole('group', { name: 'Tafel' });
     const chip = (label: string) => within(seats).getByText(label).closest('button')!;

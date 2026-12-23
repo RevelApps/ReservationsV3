@@ -496,7 +496,6 @@
       "zoneInfo": "{tables} tafels · {seats} plaatsen",
       "lane": "Tafel {table}, {seats} plaatsen",
       "unassigned": "Zonder tafel",
-      "hint": "Veeg of sleep de lege ruimte om door de dag te gaan · scroll boven de tijdbalk om vooruit te kijken · sleep een blok om te verzetten (op een tablet: even vasthouden) · sleep de rand om de duur te wijzigen.",
       "turn": "Omdekken {minutes} min — tafel weer vrij om {time}",
       "inUse": "{count} in gebruik",
       "time": "Tijd",
@@ -774,13 +773,6 @@
       "family": "Fam.",
       "company": "Bedrijf"
     },
-    "legend": {
-      "type": "Kleur = type",
-      "seated": "Aan tafel",
-      "request": "Aanvraag",
-      "turn": "Omdekken",
-      "note": "Opmerking"
-    },
     "focus": {
       "enter": "Volledig scherm plannen",
       "leave": "Volledig scherm verlaten (Esc)"
@@ -891,6 +883,46 @@
     "option": {
       "until": "Optie tot {when}",
       "expired": "Optie verlopen"
+    },
+    "simple": {
+      "table": "Tafel {table}",
+      "note": "Opmerking",
+      "notePlaceholder": "Bijvoorbeeld: kinderstoel, allergie",
+      "advanced": "Geavanceerd",
+      "back": "Eenvoudig",
+      "noShow": "Niet gekomen",
+      "cancel": "Annuleren",
+      "ask": "Deze reservering annuleren?",
+      "askYes": "Ja, annuleren",
+      "askNo": "Nee",
+      "change": "Wijzigen",
+      "done": "Klaar",
+      "attachments": "Bijlagen",
+      "invoice": "Factuurgegevens",
+      "everything": "Alle gegevens"
+    },
+    "waiting": {
+      "button": "{count, plural, =0 {Niemand wacht op antwoord} one {1 gast wacht op antwoord} other {# gasten wachten op antwoord}}",
+      "title": "Wacht op antwoord",
+      "none": "Niemand wacht op antwoord voor deze dag.",
+      "noTime": "Geen tijd",
+      "accept": "Accepteren",
+      "call": "Bellen",
+      "open": "Bekijken",
+      "accepted": "{name} is geaccepteerd.",
+      "noteLost": "Geaccepteerd, maar de opmerking is niet opgeslagen: {note}",
+      "chooseTable": "Tafel kiezen",
+      "chooseTableFor": "Tafel kiezen voor {name}",
+      "otherTime": "Ander tijdstip voorstellen",
+      "addNote": "Interne notitie toevoegen",
+      "note": "Interne notitie",
+      "saveNote": "Opslaan",
+      "noteSaved": "Notitie opgeslagen.",
+      "decline": "Aanvraag afwijzen",
+      "declineEntry": "Van de wachtlijst halen",
+      "declineAsk": "Weet je het zeker?",
+      "declineYes": "Ja, afwijzen",
+      "declined": "Afgewezen."
     }
   },
   "wait": {

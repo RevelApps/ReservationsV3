@@ -2,7 +2,7 @@ import type { BookingStatus, Locale, Reservation, SeatChoice, VisitStatus } from
 import { useMutation } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useSearchParams } from 'react-router';
+import { Link, useSearchParams, useNavigate } from 'react-router';
 import { useCurrent } from '../../app/LocationContext';
 import { api } from '../../lib/api/endpoints';
 import { addDays, businessDate, formatBusinessDate, isBusinessDate } from '../../lib/i18n';
@@ -35,6 +35,7 @@ import { useReservationTypes } from '../settings/queries';
 import { ReservationList, type RowActions, type TypeInfo } from './ReservationList';
 import { FilterRow, FiltersMenu } from './FiltersMenu';
 import { TypeBar } from './TypeBar';
+import { DayWaiting } from './DayWaiting';
 import { ServicePrint } from './ServicePrint';
 import { useFloor, useOperationalDay, useRefreshReservations, useReservations, useScope } from './queries';
 import { type MatrixActions, TimeMatrix } from './TimeMatrix';
@@ -160,6 +161,7 @@ export function ReservationsPage() {
   const [known, setKnown] = useState({ of: zonesOf, zones });
   if (floor.data && (known.zones !== zones || known.of !== zonesOf)) setKnown({ of: zonesOf, zones });
   const barZones = floor.data ? zones : known.of === zonesOf ? known.zones : [];
+  const navigate = useNavigate();
   const rows = useMemo(() => reservations.data?.items ?? [], [reservations.data]);
   // Block B29: the location's reservation types (colours for the team; FEAT-003 C5, C10).
   const reservationTypes = useReservationTypes();
@@ -968,6 +970,16 @@ export function ReservationsPage() {
           />
         )}
       </div>
+      {inDay ? (
+        <DayWaiting
+          key={date}
+          date={date}
+          dayLabel={formatBusinessDate(date, locale)}
+          reservations={rows}
+          onOpenRequest={(r) => update({ r })}
+          onOpenEntry={(w) => navigate(`/l/${location.id}/waitlist?date=${date}&w=${w}`)}
+        />
+      ) : null}
       {selected === 'new' && can('reservation.create') && !fullEditor ? (
         <QuickReservationPanel
           date={date}

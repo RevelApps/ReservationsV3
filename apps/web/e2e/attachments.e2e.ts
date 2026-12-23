@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
-import { signIn } from './support/actions';
+import { signIn, openAdvanced } from './support/actions';
 import { type Person, readEnvironment, sql, startWorker, stopWorker } from './support/environment';
 
 // Block B30 end to end (FEAT-005 § 9; register DR-91), against the real api,
@@ -8,7 +8,7 @@ import { type Person, readEnvironment, sql, startWorker, stopWorker } from './su
 // the worker and then viewable inside the panel; a picked PDF carrying the
 // EICAR test string is blocked; a renamed HTML file is refused by its
 // content; delete asks first and is audited. At 390 px a picked file works
-// too, and staff with reservation.read only can look, not change.
+// too; staff without the location's settings have the simple panel (DR-202).
 
 const env = readEnvironment();
 const UTRECHT = env.locations.utrecht;
@@ -64,7 +64,10 @@ async function book(page: Page, name: string, time: string): Promise<string> {
   );
 }
 
-const openEditor = (page: Page, id: string) => page.goto(`/l/${UTRECHT}/reservations?date=${DATE}&r=${id}`);
+const openEditor = async (page: Page, id: string) => {
+  await page.goto(`/l/${UTRECHT}/reservations?date=${DATE}&r=${id}`);
+  await openAdvanced(page);
+};
 
 /**
  * Ctrl/Cmd+V of a screenshot, as the browser delivers it. Firefox replaces the
@@ -165,7 +168,7 @@ test.describe('reservation attachments', () => {
       expect(overflow).toBeLessThanOrEqual(0);
     });
 
-    test('Floor Staff (reservation.read only) can look, not add or delete', async ({ page }) => {
+    test('Floor Staff get the simple panel, without the attachments (DR-202)', async ({ page }) => {
       await signedIn(page, env.people.manager);
       const id = await book(page, 'Bijlage Alleen Lezen', '19:30');
       await openEditor(page, id);
@@ -179,12 +182,10 @@ test.describe('reservation attachments', () => {
       await page.context().clearCookies();
 
       await signedIn(page, env.people.floorStaff);
-      await openEditor(page, id);
-      const section = page.getByTestId('attachments');
-      await expect(section.getByRole('button', { name: 'Bekijken' })).toBeVisible();
-      await expect(section.getByRole('button', { name: 'Plakken uit klembord' })).toHaveCount(0);
-      await expect(section.locator('input[type="file"]')).toHaveCount(0);
-      await expect(section.getByRole('button', { name: /verwijderen$/ })).toHaveCount(0);
+      await page.goto(`/l/${UTRECHT}/reservations?date=${DATE}&r=${id}`);
+      await expect(page.getByRole('region', { name: 'Bijlage Alleen Lezen' })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Geavanceerd' })).toHaveCount(0);
+      await expect(page.getByTestId('attachments')).toHaveCount(0);
     });
   });
 });

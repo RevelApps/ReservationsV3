@@ -1,0 +1,428 @@
+/* The simple reservation panel and the guests who wait for an answer (owner of De Koncurrent, 2026-12-23). */
+.slideover:not(.docked):has(.simpleres, .waitcards) {
+  width: min(460px, 100vw);
+  overflow-y: auto;
+}
+.slideover .edcard:is(.simpleres, .waitcard) {
+  height: auto;
+  max-height: 100%;
+  overflow-y: auto;
+  border-radius: 20px;
+  clip-path: inset(0 round 20px);
+  background: var(--surface-1);
+}
+.slideover:has(.simpleres, .waitcards):focus {
+  outline: none;
+}
+.waitcards {
+  display: grid;
+  gap: 12px;
+}
+.slideover .waitcard {
+  max-height: none;
+  padding: 0 24px 24px;
+}
+.simpleres .pbody {
+  flex: none;
+  overflow: visible;
+  background: var(--surface-1);
+  padding: 0 24px 24px;
+}
+.simpleres .pfoot {
+  border-top: 0;
+  background: var(--surface-1);
+  padding: 0 24px 24px;
+}
+.bc-top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 72px;
+}
+.simpleres .bc-top {
+  padding: 0 16px 0 24px;
+}
+.waitcard .bc-top {
+  margin-right: -8px;
+}
+.bc-top .icbtn {
+  border: 0;
+  background: none;
+  margin-left: auto;
+  width: 44px;
+  height: 44px;
+}
+.bc-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  padding: 0 14px;
+  border-radius: 999px;
+  font-size: 15px;
+  font-weight: 700;
+}
+.bc-status::before {
+  content: '';
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.bc-status.expected {
+  background: #e1ebfe;
+  color: #1c48b0;
+}
+.bc-status.waiting {
+  background: #fff1dc;
+  color: #8a4b00;
+}
+.bc-status.here {
+  background: #def3e3;
+  color: #17612f;
+}
+.bc-status.ended {
+  background: #ececef;
+  color: #4a4d57;
+}
+.simpleres h2,
+.waitcard h2 {
+  margin: 6px 0 0;
+  font-size: 30px;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+}
+.bc-day {
+  margin: 4px 0 0;
+  font-size: 17px;
+  color: var(--ink-2);
+}
+.bc-day::first-letter {
+  text-transform: uppercase;
+}
+.bc-facts {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 12px 10px;
+  margin: 22px 0 0;
+  font-size: 16px;
+}
+.bc-facts > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+:is(.bc-facts, .bc-line) svg {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.bc-table {
+  max-width: 130px;
+  min-height: 44px;
+  margin: -12px 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--action-bg);
+  font: inherit;
+  font-weight: 700;
+  field-sizing: content;
+  appearance: none;
+  cursor: pointer;
+}
+.bc-lines {
+  display: grid;
+  gap: 12px;
+  margin-top: 22px;
+  padding-top: 20px;
+  border-top: 1px solid var(--divider);
+}
+.bc-line {
+  display: flex;
+  gap: 12px;
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.bc-line > span {
+  min-width: 0;
+}
+.bc-line.chair svg {
+  color: #a35a00;
+}
+.bc-adv {
+  margin-top: 20px;
+  border-top: 1px solid var(--divider);
+  padding-top: 6px;
+}
+.simpleres .pfoot .bc-adv {
+  flex: 1;
+  margin-top: 0;
+}
+.bc-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 48px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: 16px;
+  text-align: left;
+  cursor: pointer;
+}
+.bc-row.head {
+  font-weight: 700;
+}
+.bc-row > span {
+  flex: 1;
+}
+.bc-row svg {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.bc-row.danger,
+.bc-form .danger {
+  color: var(--critical, #b3261e);
+}
+.bc-last {
+  margin-top: 6px;
+  border-top: 1px solid var(--divider);
+  padding-top: 6px;
+}
+.bc-form {
+  display: grid;
+  gap: 8px;
+  padding-top: 8px;
+}
+.bc-form textarea {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--hairline);
+  border-radius: 8px;
+  background: var(--surface-1);
+  color: var(--ink);
+  font: inherit;
+  font-size: 16px;
+}
+@media (max-width: 820px) {
+  .slideover .edcard:is(.simpleres, .waitcard) {
+    border-radius: 0;
+    clip-path: none;
+  }
+  .slideover:not(.docked):has(.simpleres, .waitcards) {
+    height: auto;
+    max-height: 100dvh;
+    border-radius: 0 0 20px 20px;
+    background: var(--surface-0);
+  }
+}
+.simpleres .vmsg,
+.waitcard .vmsg {
+  margin-top: 14px;
+}
+.sr-step {
+  width: 100%;
+  justify-content: center;
+  min-height: 56px;
+  font-size: 18px;
+  margin-top: 18px;
+}
+.sr-two {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 10px;
+}
+.sr-two > * {
+  flex: 1 1 160px;
+  min-height: 48px;
+  justify-content: center;
+  font-size: 16px;
+}
+.simpleres a.btn-secondary,
+.waitcard a.btn-secondary {
+  color: var(--ink);
+  text-decoration: none;
+}
+.sr-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px 14px;
+  margin-top: 24px;
+}
+.sr-form .field {
+  margin: 0;
+  min-width: 0;
+}
+.sr-form .sr-wide {
+  grid-column: 1 / -1;
+}
+.sr-form select,
+.sr-form input,
+.sr-form textarea {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--hairline);
+  border-radius: 8px;
+  background: var(--surface-1);
+  color: var(--ink);
+  font: inherit;
+  font-size: 16px;
+}
+.sr-form select,
+.sr-form input,
+.sr-form .stepper {
+  min-height: 48px;
+}
+.sr-form .stepper .val {
+  flex: 1;
+  text-align: center;
+  font-size: 18px;
+}
+.sr-ends {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 20px;
+}
+.sr-ends button,
+.sr-ask button {
+  min-height: 48px;
+}
+.simpleres .danger {
+  color: var(--critical, #b3261e);
+}
+.sr-ask {
+  margin-top: 20px;
+}
+.sr-ask > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 10px;
+}
+.simpleres .sr-adv {
+  width: 100%;
+  min-height: 48px;
+  justify-content: center;
+}
+.daywaiting {
+  position: fixed;
+  right: 32px;
+  bottom: 32px;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 52px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--action-bg);
+  color: var(--action-text);
+  font-size: 16px;
+  font-weight: 700;
+  box-shadow: 0 8px 24px rgb(14 17 24 / 28%);
+  cursor: pointer;
+}
+/* An open panel needs no second call for attention. */
+body:has(.slideover:not(.docked)) .daywaiting {
+  visibility: hidden;
+}
+/* The last bookings can always scroll clear of the floating button (useEndRoom: only when it would cover them). */
+.resscreen .planbody[data-endroom] > :is(.mx-wrap, .listscroll)::after,
+.phonebookings:has(.daywaiting)::after {
+  content: '';
+  display: block;
+  height: 84px;
+}
+@media (max-width: 560px) {
+  .daywaiting {
+    right: 16px;
+    bottom: calc(16px + env(safe-area-inset-bottom));
+  }
+}
+/* The shell's own tab bar floats at the bottom of a phone: the button stays above it. */
+.g1s:has(.g1s-tabbar) .daywaiting {
+  right: 12px;
+  bottom: calc(88px + var(--g1s-safe-bottom, env(safe-area-inset-bottom, 0px)));
+}
+/* The bookings run on to just above the edge of the screen. */
+@media (min-width: 561px) {
+  .g1s .work-main.work-main:has(.resscreen .planbody) {
+    padding-bottom: 10px;
+  }
+  .resscreen .planbody {
+    padding-bottom: 2px;
+  }
+  /* As high as the bookings need, and never further than the screen: no empty white field below them. */
+  .resscreen .planbody > :is(.mx-wrap, .listscroll) {
+    flex: 0 1 auto;
+  }
+}
+
+:is(.simpleres, .waitcard) .sr-step {
+  margin-top: 26px;
+  border-radius: 12px;
+}
+:is(.simpleres, .waitcard) .sr-two .btn-secondary {
+  border-radius: 12px;
+}
+:is(.simpleres, .waitcard) .sr-step svg {
+  width: 20px;
+  height: 20px;
+}
+
+.sr-form .stepper {
+  display: flex;
+  width: 100%;
+}
+.sr-form .stepper button {
+  flex: 0 0 44px;
+  width: 44px;
+  min-width: 0;
+  padding: 0;
+}
+.sr-form .stepper .val {
+  flex: 1;
+  width: auto;
+  min-width: 0;
+}
+.bc-top .saved {
+  font-size: 13px;
+  color: var(--ink-3);
+}
+@media (max-width: 460px) {
+  .bc-facts {
+    gap: 10px 6px;
+    font-size: 14.5px;
+  }
+  .bc-facts > span {
+    gap: 6px;
+  }
+  .bc-facts svg {
+    width: 19px;
+    height: 19px;
+  }
+}

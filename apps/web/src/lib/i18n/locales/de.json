@@ -496,7 +496,6 @@
       "zoneInfo": "{tables} Tische · {seats} Plätze",
       "lane": "Tisch {table}, {seats} Plätze",
       "unassigned": "Ohne Tisch",
-      "hint": "Wischen oder leere Fläche ziehen, um durch den Tag zu gehen · über der Zeitleiste scrollen, um vorauszuschauen · einen Block ziehen, um ihn zu verschieben (auf dem Tablet: kurz halten) · den Rand ziehen, um die Dauer zu ändern.",
       "turn": "Umdecken {minutes} Min. — Tisch wieder frei um {time}",
       "inUse": "{count} belegt",
       "time": "Zeit",
@@ -774,13 +773,6 @@
       "family": "Fam.",
       "company": "Firma"
     },
-    "legend": {
-      "type": "Farbe = Typ",
-      "seated": "Am Tisch",
-      "request": "Anfrage",
-      "turn": "Neu eindecken",
-      "note": "Anmerkung"
-    },
     "focus": {
       "enter": "Vollbild-Planung",
       "leave": "Vollbild verlassen (Esc)"
@@ -891,6 +883,46 @@
     "option": {
       "until": "Option bis {when}",
       "expired": "Option abgelaufen"
+    },
+    "simple": {
+      "table": "Tisch {table}",
+      "note": "Bemerkung",
+      "notePlaceholder": "Zum Beispiel: Kinderstuhl, Allergie",
+      "advanced": "Erweitert",
+      "back": "Einfach",
+      "noShow": "Nicht erschienen",
+      "cancel": "Stornieren",
+      "ask": "Diese Reservierung stornieren?",
+      "askYes": "Ja, stornieren",
+      "askNo": "Nein",
+      "change": "Ändern",
+      "done": "Fertig",
+      "attachments": "Anhänge",
+      "invoice": "Rechnungsdaten",
+      "everything": "Alle Angaben"
+    },
+    "waiting": {
+      "button": "{count, plural, =0 {Niemand wartet auf Antwort} one {1 Gast wartet auf Antwort} other {# Gäste warten auf Antwort}}",
+      "title": "Wartet auf Antwort",
+      "none": "An diesem Tag wartet niemand auf Antwort.",
+      "noTime": "Keine Uhrzeit",
+      "accept": "Annehmen",
+      "call": "Anrufen",
+      "open": "Ansehen",
+      "accepted": "{name} ist angenommen.",
+      "noteLost": "Angenommen, aber die Bemerkung wurde nicht gespeichert: {note}",
+      "chooseTable": "Tisch wählen",
+      "chooseTableFor": "Tisch wählen für {name}",
+      "otherTime": "Andere Uhrzeit vorschlagen",
+      "addNote": "Interne Notiz hinzufügen",
+      "note": "Interne Notiz",
+      "saveNote": "Speichern",
+      "noteSaved": "Notiz gespeichert.",
+      "decline": "Anfrage ablehnen",
+      "declineEntry": "Von der Warteliste nehmen",
+      "declineAsk": "Sind Sie sicher?",
+      "declineYes": "Ja, ablehnen",
+      "declined": "Abgelehnt."
     }
   },
   "wait": {

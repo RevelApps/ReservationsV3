@@ -1,7 +1,7 @@
 import type { LocationSettings, NotificationLogEntry, NotificationTemplate } from '@guestit/contracts';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fakeApi, type Handler, LOC_A, location, me, ok, ORG, renderApp } from '../../test/harness';
+import { fakeApi, type Handler, LOC_A, location, me, ok, ORG, renderAdvanced, renderApp } from '../../test/harness';
 import { ALL_PERMISSIONS, DATE, floor, FLOOR_STAFF, reservation } from '../../test/reservation-fixtures';
 
 // Block B22b component tests: the e-mail screen (message settings and texts),
@@ -454,7 +454,7 @@ describe('the reservation’s messages', () => {
       [`GET ${BASE}/reservations/${r.id}`]: () => ok(r),
       [`GET ${BASE}/notifications`]: () => ok({ items: [entry(1)], next: null }),
     });
-    renderApp(`/l/${LOC_A}/reservations?date=${DATE}&r=${r.id}`);
+    await renderAdvanced(`/l/${LOC_A}/reservations?date=${DATE}&r=${r.id}`);
     fireEvent.click(await screen.findByRole('tab', { name: 'Berichten' }));
     expect(await screen.findByText('Berichten aan de gast')).toBeInTheDocument();
     expect(await screen.findByText('j***@e***.nl')).toBeInTheDocument();

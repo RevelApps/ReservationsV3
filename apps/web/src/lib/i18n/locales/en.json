@@ -496,7 +496,6 @@
       "zoneInfo": "{tables} tables · {seats} seats",
       "lane": "Table {table}, {seats} seats",
       "unassigned": "Without a table",
-      "hint": "Swipe or drag empty space to move through the day · scroll over the time bar to look ahead · drag a block to move it (on a tablet: hold it first) · drag its edge to change the length.",
       "turn": "Turnaround {minutes} min — table free again at {time}",
       "inUse": "{count} in use",
       "time": "Time",
@@ -774,13 +773,6 @@
       "family": "Fam.",
       "company": "Company"
     },
-    "legend": {
-      "type": "Colour = type",
-      "seated": "At the table",
-      "request": "Request",
-      "turn": "Turnaround",
-      "note": "Note"
-    },
     "focus": {
       "enter": "Full-screen planning",
       "leave": "Leave full screen (Esc)"
@@ -891,6 +883,46 @@
     "option": {
       "until": "Option until {when}",
       "expired": "Option expired"
+    },
+    "simple": {
+      "table": "Table {table}",
+      "note": "Remark",
+      "notePlaceholder": "For example: high chair, allergy",
+      "advanced": "Advanced",
+      "back": "Simple",
+      "noShow": "Did not come",
+      "cancel": "Cancel",
+      "ask": "Cancel this reservation?",
+      "askYes": "Yes, cancel",
+      "askNo": "No",
+      "change": "Change",
+      "done": "Done",
+      "attachments": "Attachments",
+      "invoice": "Invoice details",
+      "everything": "All details"
+    },
+    "waiting": {
+      "button": "{count, plural, =0 {Nobody is waiting for an answer} one {1 guest is waiting for an answer} other {# guests are waiting for an answer}}",
+      "title": "Waiting for an answer",
+      "none": "Nobody is waiting for an answer on this day.",
+      "noTime": "No time",
+      "accept": "Accept",
+      "call": "Call",
+      "open": "View",
+      "accepted": "{name} is accepted.",
+      "noteLost": "Accepted, but the remark was not saved: {note}",
+      "chooseTable": "Choose table",
+      "chooseTableFor": "Choose a table for {name}",
+      "otherTime": "Suggest another time",
+      "addNote": "Add an internal note",
+      "note": "Internal note",
+      "saveNote": "Save",
+      "noteSaved": "Note saved.",
+      "decline": "Decline request",
+      "declineEntry": "Take off the waiting list",
+      "declineAsk": "Are you sure?",
+      "declineYes": "Yes, decline",
+      "declined": "Declined."
     }
   },
   "wait": {
