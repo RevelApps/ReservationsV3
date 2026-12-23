@@ -151,26 +151,32 @@ function GuestRow({ guest, on, onOpen }: { guest: GuestListItem; on: boolean; on
   const catalogue = useTags('guest').data?.items ?? [];
   const colourOf = (name: string) => catalogue.find((x) => x.name === name)?.colour ?? null;
   return (
-    <tr className={on ? 'on' : undefined} data-guest={guest.id}>
+    <tr
+      className={on ? 'on' : undefined}
+      data-guest={guest.id}
+      // B18: the whole row opens the profile, also the contact line and the empty space in the first
+      // column; another row switches the open profile. The name button handles its own click.
+      onClick={(event) => {
+        if (!(event.target as HTMLElement).closest('button')) onOpen();
+      }}
+    >
       <td>
-        {/* The row opens the profile; the name is the button for keyboard and screen readers. */}
+        {/* The name is the button for keyboard and screen readers. */}
         <button type="button" className="rowlink" aria-pressed={on} onClick={onOpen}>
           <b>{guest.name ?? t('res.noName')}</b>
         </button>
         <div className="t-sm ink3">{guest.phone ?? guest.email ?? t('guests.noContact')}</div>
       </td>
-      <td className="mono" onClick={onOpen}>
-        {guest.here?.visits ?? 0}
-      </td>
-      <td className="mono ink3" title={t('guests.spentUnknown')} onClick={onOpen}>
+      <td className="mono">{guest.here?.visits ?? 0}</td>
+      <td className="mono ink3" title={t('guests.spentUnknown')}>
         —
       </td>
-      <td className="ink2" onClick={onOpen}>
+      <td className="ink2">
         {guest.here?.lastVisit
           ? formatBusinessDateShort(guest.here.lastVisit, locale, businessDate(new Date(), 'UTC'))
           : '—'}
       </td>
-      <td onClick={onOpen}>
+      <td>
         {guest.blocked ? <span className="pill neg">{t('guests.blocked')}</span> : null}
         {guest.tags.map((tag) => {
           const colour = colourOf(tag);
