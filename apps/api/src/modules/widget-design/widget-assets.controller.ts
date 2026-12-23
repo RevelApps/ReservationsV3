@@ -21,12 +21,20 @@ export const assetIdOf = (value: string) => {
   return value.toLowerCase();
 };
 
-/** The headers of a delivered widget image: an image never runs anything, nor is it sniffed as something else. */
-export function imageHeaders(response: Response, cache: string): void {
+/**
+ * The headers of a delivered widget image: an image never runs anything, nor is
+ * it sniffed as something else. Only the public address of a published image is
+ * `cross-origin`: guests see it in their web mail, which is another site.
+ */
+export function imageHeaders(
+  response: Response,
+  cache: string,
+  resourcePolicy: 'same-site' | 'cross-origin' = 'same-site',
+): void {
   response.setHeader('Cache-Control', cache);
   response.setHeader('X-Content-Type-Options', 'nosniff');
   response.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
-  response.setHeader('Cross-Origin-Resource-Policy', 'same-site');
+  response.setHeader('Cross-Origin-Resource-Policy', resourcePolicy);
 }
 
 /** Widget images and the allowed-domain list (FEAT-021 part (b); DR-146, DR-158): settings.modify. */

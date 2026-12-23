@@ -211,6 +211,8 @@ describe('widget images (FEAT-021 part (b), AC-4)', () => {
     expect(shown.headers['content-type']).toBe('image/png');
     expect(shown.headers['cache-control']).toBe('public, max-age=86400');
     expect(shown.headers['content-security-policy']).toContain('sandbox');
+    // Web mail is another site: with `same-site` it would show a broken logo.
+    expect(shown.headers['cross-origin-resource-policy']).toBe('cross-origin');
     // Still being checked: not delivered, and the booking page leaves it out until it is clean.
     expect((await image(banner.id)).status).toBe(404);
     const before = PublicLocation.parse((await anonymous(`/public/book/${SLUG}`)).body).design;

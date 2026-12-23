@@ -185,6 +185,12 @@ const STANDARD = {
 };
 const safeUrl = (url: string) => /^https?:\/\//.test(url);
 
+/** White or dark text, whichever reads better on this background. */
+function inkOn(background: string): string {
+  const [r, g, b] = [1, 3, 5].map((at) => parseInt(background.slice(at, at + 2), 16)) as [number, number, number];
+  return 0.299 * r + 0.587 * g + 0.114 * b > 150 ? '#1D1D1B' : '#FFFFFF';
+}
+
 function button(href: string, label: string, background: string, ink: string, corners: number): string {
   return (
     `<a href="${escapeHtml(href)}" style="display:inline-block;margin:0 8px 8px 0;padding:12px 20px;` +
@@ -221,13 +227,24 @@ export function renderMessage(
   const corners = Math.min(look.corners, 24);
   const logo = extra?.logo && safeUrl(extra.logo.url) ? extra.logo : null;
   const align = logo?.centred ? 'center' : 'left';
-  const header = logo
-    ? `<div style="text-align:${align};margin:${logo.bar ? '-28px -28px 20px' : '0 0 20px'};` +
-      `${logo.bar ? `padding:16px 28px;border-radius:${corners}px ${corners}px 0 0;` : ''}` +
-      `${logo.background ? `background:${logo.background};` : ''}">` +
-      `<img src="${escapeHtml(logo.url)}" alt="${escapeHtml(values.restaurant)}" height="${logo.height}" ` +
-      `style="height:${logo.height}px;width:auto;max-width:100%;border:0;display:inline-block"></div>`
-    : `<div style="font-size:18px;font-weight:bold;margin:0 0 20px;color:${look.heading}">${escapeHtml(values.restaurant)}</div>`;
+  // The alt text shows until the guest loads images, so it must be readable on the logo's background.
+  const altInk = logo?.background ? inkOn(logo.background) : look.heading;
+  const image = logo
+    ? `<img src="${escapeHtml(logo.url)}" alt="${escapeHtml(values.restaurant)}" height="${logo.height}" ` +
+      `style="height:${logo.height}px;width:auto;max-width:100%;border:0;display:inline-block;` +
+      `font-size:18px;font-weight:bold;color:${altInk}">`
+    : '';
+  // The bar is a row of its own above the padded text: web mail drops negative margins, which broke the bar.
+  const bar =
+    logo?.bar === true
+      ? `<div style="text-align:${align};padding:20px 28px;border-radius:${corners}px ${corners}px 0 0;` +
+        `${logo.background ? `background:${logo.background};` : ''}">${image}</div>`
+      : '';
+  const header = bar
+    ? ''
+    : logo
+      ? `<div style="text-align:${align};margin:0 0 20px;${logo.background ? `background:${logo.background};` : ''}">${image}</div>`
+      : `<div style="font-size:18px;font-weight:bold;margin:0 0 20px;color:${look.heading}">${escapeHtml(values.restaurant)}</div>`;
   const heading = extra?.heading
     ? `<h1 style="font-size:22px;line-height:1.3;margin:0 0 16px;color:${look.heading}">${escapeHtml(extra.heading)}</h1>`
     : '';
@@ -304,7 +321,9 @@ export function renderMessage(
     `<!doctype html><html lang="${locale}"><head><meta charset="utf-8"><title>${escapeHtml(subject)}</title></head>` +
     `<body style="margin:0;padding:24px;background:${look.page};font-family:${look.font};color:${look.text}">` +
     preheader +
-    `<div style="max-width:560px;margin:0 auto;background:${look.card};border-radius:${corners}px;padding:28px 28px 12px">` +
+    `<div style="max-width:560px;margin:0 auto;background:${look.card};border-radius:${corners}px">` +
+    bar +
+    `<div style="padding:28px 28px 12px">` +
     banner +
     header +
     heading +
@@ -316,7 +335,7 @@ export function renderMessage(
     rate +
     campaignButton +
     promotion +
-    '</div>' +
+    '</div></div>' +
     `<p style="max-width:560px;margin:16px auto 0;font-size:12px;color:#6b6b66">${footerHtml}</p>` +
     '</body></html>';
   const textActions = extra?.actions
