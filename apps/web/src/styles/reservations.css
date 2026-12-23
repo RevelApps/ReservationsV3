@@ -3980,3 +3980,23 @@ select.selin {
   flex: none;
   padding: 1px 7px;
 }
+
+/* B18: no table free; staff confirm before a booking is taken without one. */
+.qp-notable {
+  margin: 8px 0;
+  padding: 12px;
+  border: 1px solid var(--warning, #b5790f);
+  border-radius: 10px;
+}
+.qp-notable p {
+  margin: 0 0 10px;
+  font-weight: 700;
+}
+.qp-notable-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.qp-notable-acts button {
+  min-height: 44px;
+}
