@@ -903,7 +903,7 @@
       "tooMany": "Seuls les {max} premiers fichiers ont été lus. Ajoutez les autres ensuite.",
       "days": "Jours trouvés",
       "readingStatus": "{done} sur {total} lus",
-      "importingStatus": "Chargement en cours. Gardez cet écran ouvert.",
+      "importingStatus": "{done} sur {total} terminés. Gardez cet écran ouvert.",
       "checkedStatus": "Nombres vérifiés avec les totaux de la liste",
       "doneStatus": "{count, plural, one {# jour chargé} other {# jours chargés}}",
       "col": {

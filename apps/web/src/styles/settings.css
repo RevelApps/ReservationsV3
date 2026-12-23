@@ -3343,7 +3343,8 @@ button.svc:hover {
 }
 
 /* FEAT-039: Reservations → Reserveringen inladen (many days at once). */
-.inlaad {
+.inlaad,
+.inlaad .setcard {
   max-width: 1180px;
 }
 .inlaadback {

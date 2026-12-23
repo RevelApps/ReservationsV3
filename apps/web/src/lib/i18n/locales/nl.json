@@ -903,7 +903,7 @@
       "tooMany": "Alleen de eerste {max} bestanden zijn gelezen. Voeg de rest daarna toe.",
       "days": "Gevonden dagen",
       "readingStatus": "{done} van {total} gelezen",
-      "importingStatus": "Bezig met inladen. Laat dit scherm open.",
+      "importingStatus": "{done} van {total} klaar. Laat dit scherm open.",
       "checkedStatus": "Aantallen gecontroleerd met de totalen op de lijst",
       "doneStatus": "{count, plural, one {# dag ingeladen} other {# dagen ingeladen}}",
       "col": {

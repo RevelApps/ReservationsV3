@@ -903,7 +903,7 @@
       "tooMany": "Nur die ersten {max} Dateien wurden gelesen. Füge die übrigen danach hinzu.",
       "days": "Gefundene Tage",
       "readingStatus": "{done} von {total} gelesen",
-      "importingStatus": "Wird eingelesen. Lass diesen Bildschirm offen.",
+      "importingStatus": "{done} von {total} fertig. Lass diesen Bildschirm offen.",
       "checkedStatus": "Anzahlen mit den Summen auf der Liste geprüft",
       "doneStatus": "{count, plural, one {# Tag eingelesen} other {# Tage eingelesen}}",
       "col": {

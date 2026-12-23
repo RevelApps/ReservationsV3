@@ -903,7 +903,7 @@
       "tooMany": "Only the first {max} files were read. Add the others afterwards.",
       "days": "Days found",
       "readingStatus": "{done} of {total} read",
-      "importingStatus": "Loading. Keep this screen open.",
+      "importingStatus": "{done} of {total} done. Keep this screen open.",
       "checkedStatus": "Numbers checked against the totals on the list",
       "doneStatus": "{count, plural, one {# day loaded} other {# days loaded}}",
       "col": {

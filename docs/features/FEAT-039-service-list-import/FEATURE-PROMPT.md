@@ -19,7 +19,7 @@ Zenchef has no export of reservations. It can print the service list of one day 
 Reservations, the upload button in the toolbar, `reservations/import`. Only with `import.execute`.
 
 1. Choose the provider. Zenchef is the only one; "Another provider" points to the import in Settings.
-2. Choose or drop up to 60 PDFs. Each file is its own import job, read one after the other. A refused file does not stop the others.
+2. Choose or drop up to 60 PDFs. Each file is its own import job; six are read side by side, because each waits for the worker (30 lists took about a minute). A refused file does not stop the others.
 3. One row per day: reservations, guests, what needs attention, and a reservation type for the day, or one before and one from a time.
 4. One button imports the ready days in order of date. Each day gets a new dry run just before its commit, so guests and tables of an earlier day are known.
 5. A day with guests to decide on waits and shows the existing review. An imported day can be undone.
@@ -44,6 +44,7 @@ Migration `20270111090000_import_type_choice.sql`: one nullable column, `import_
 ## Verified
 
 - `packages/backend/src/imports/zenchef-service-list.test.ts` and `apps/api/test/imports/zenchef-service-list.integration.test.ts` with a synthetic list (`fixtures/make-fixtures.mjs`); `apps/web/src/features/import/service-list-import.test.tsx` for the screen.
+- In the browser on a local copy: 30 lists (28 synthetic, 2 real), 213 reservations, read in 61 s and imported in 112 s, no errors.
 - Compared, counts only, with the separately checked converter on two real lists: 67 and 6 reservations, no differences. Real lists are never in the repository.
 
 ## Not in this version

@@ -33,7 +33,7 @@ interface Day {
   filename: string;
   state: DayState;
   job: ImportJob | null;
-  /** A key below `res.import.error`. */
+  /** The last part of the message key. */
   problem: string | null;
 }
 
@@ -47,6 +47,8 @@ interface TypeForm {
 
 const NO_TYPE: TypeForm = { mode: '', splitAt: '15:00', before: '', from: '' };
 const MAX_FILES = 60;
+/** Lists read side by side: each waits a few seconds for the worker, so one by one a month takes minutes. */
+const READERS = 6;
 const BUSY = new Set(['analyzing', 'validating', 'committing', 'rolling_back']);
 const REFUSED = ['IMPORT_NOT_SERVICE_LIST', 'IMPORT_SERVICE_LIST_TOTALS', 'IMPORT_EMPTY', 'IMPORT_TOO_LARGE'] as const;
 
@@ -84,6 +86,7 @@ export function ServiceListImportPage() {
   const [busy, setBusy] = useState<'reading' | 'importing' | null>(null);
   const [dragging, setDragging] = useState(false);
   const [tooMany, setTooMany] = useState(false);
+  const [progress, setProgress] = useState({ done: 0, total: 0 });
   const alive = useRef(true);
   const allowed = can('import.execute');
   const types = useReservationTypes(allowed);
@@ -184,10 +187,14 @@ export function ServiceListImportPage() {
     const dates = new Set(days.filter((day) => day.state !== 'undone').flatMap((day) => listOf(day)?.date ?? []));
     setDays((now) => [...now, ...batch.map(({ day }) => day)]);
     setBusy('reading');
-    for (const { file, day } of batch) {
-      if (!alive.current) return;
-      await read(day, file, dates);
-    }
+    const queue = [...batch];
+    const reader = async () => {
+      for (let next = queue.shift(); next && alive.current; next = queue.shift()) {
+        await read(next.day, next.file, dates);
+      }
+    };
+    await Promise.all(Array.from({ length: READERS }, reader));
+    if (!alive.current) return;
     setBusy(null);
     await queryClient.invalidateQueries({ queryKey: importsKey, exact: true });
   }
@@ -241,8 +248,9 @@ export function ServiceListImportPage() {
       .filter((day) => day.state === 'ready')
       .sort((a, b) => listOf(a)!.date.localeCompare(listOf(b)!.date));
     setBusy('importing');
-    for (const day of ready) {
+    for (const [done, day] of ready.entries()) {
       if (!alive.current) return;
+      setProgress({ done, total: ready.length });
       await importDay(day);
     }
     await finish();
@@ -250,6 +258,7 @@ export function ServiceListImportPage() {
 
   /** After the choices: the same dry run, so they are kept. */
   async function importChosen(day: Day) {
+    setProgress({ done: 0, total: 1 });
     setBusy('importing');
     change(day.key, { state: 'importing' });
     try {
@@ -261,6 +270,7 @@ export function ServiceListImportPage() {
   }
 
   async function undo(day: Day) {
+    setProgress({ done: 0, total: 1 });
     setBusy('importing');
     change(day.key, { state: 'importing' });
     try {
@@ -312,6 +322,7 @@ export function ServiceListImportPage() {
             <label htmlFor={providerId}>{t('res.import.provider')}</label>
             <select
               id={providerId}
+              className="selin"
               value={provider}
               disabled={busy !== null || days.length > 0}
               onChange={(event) => setProvider(event.target.value as 'zenchef' | 'other')}
@@ -383,7 +394,7 @@ export function ServiceListImportPage() {
                     total: days.length,
                   })
                 : busy === 'importing'
-                  ? t('res.import.importingStatus')
+                  ? t('res.import.importingStatus', progress)
                   : finished > 0
                     ? t('res.import.doneStatus', { count: finished })
                     : t('res.import.checkedStatus')}
@@ -485,6 +496,7 @@ function TypeSelect({
   return (
     <div className="inlaadtype">
       <select
+        className="selin"
         aria-label={t('res.import.type.label', { date })}
         value={form.mode}
         disabled={disabled}
@@ -500,6 +512,7 @@ function TypeSelect({
             {t('res.import.type.until')}
             <input
               type="time"
+              className="selin"
               value={form.splitAt}
               disabled={disabled}
               onChange={(event) => {
@@ -508,6 +521,7 @@ function TypeSelect({
             />
           </label>
           <select
+            className="selin"
             aria-label={t('res.import.type.before', { time: form.splitAt })}
             value={form.before}
             disabled={disabled}
@@ -518,6 +532,7 @@ function TypeSelect({
           </select>
           <span>{t('res.import.type.after')}</span>
           <select
+            className="selin"
             aria-label={t('res.import.type.from', { time: form.splitAt })}
             value={form.from}
             disabled={disabled}
