@@ -19,7 +19,7 @@ import { ImportPanel } from './ImportPanel';
 import { PosPanel } from './PosPanel';
 import { ReservationTypesPanel } from './ReservationTypesPanel';
 import { useCanChangeHq, useFirstSection } from './queries';
-import { ALL_SECTIONS, type Section, type SectionKey } from './sections';
+import { ALL_SECTIONS, canManage, type Section, type SectionKey } from './sections';
 import { StaffPanel } from './StaffPanel';
 import { TagsPanel } from './TagsPanel';
 import { MarketingSenderPanel } from './MarketingSenderPanel';
@@ -76,7 +76,7 @@ export function SettingsPage() {
   const hq = useCanChangeHq();
   const first = useFirstSection();
   const found = ALL_SECTIONS.find((s) => s.key === section);
-  const allowed = found ? (found.key === 'hq' ? hq : can(found.read)) : false;
+  const allowed = found ? (found.key === 'hq' ? hq : canManage(can) && can(found.read)) : false;
 
   useEffect(() => {
     if (found) document.title = `${t(`settings.nav.${found.key}`)} · ${t('app.documentTitle')}`;

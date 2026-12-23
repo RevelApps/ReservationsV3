@@ -66,6 +66,29 @@ describe('the quick panel (FEAT-023)', () => {
     expect(within(dlg).getByText(/^17:00–19:00/)).toBeInTheDocument();
   });
 
+  it('DR-202: who does not manage the location sees no extra options, but does write a remark', async () => {
+    const api = setup(
+      { [`POST ${BASE}/reservations`]: () => ok({ reservation: reservation(9, {}), overridden: [] }) },
+      ALL_PERMISSIONS.filter((x) => x !== 'settings.modify'),
+    );
+    renderApp(page('&r=new'));
+    const dlg = await panel();
+    expect(dlg.querySelector('details')).toBeNull();
+    expect(dlg.querySelector('input[type="file"]')).toBeNull();
+    expect(within(dlg).queryByRole('button', { name: 'Alle opties openen' })).toBeNull();
+    fireEvent.change(within(dlg).getByLabelText('Achternaam, verplicht'), { target: { value: 'Bakker' } });
+    fireEvent.change(within(dlg).getByLabelText('Telefoon, verplicht'), { target: { value: '0612345678' } });
+    fireEvent.change(within(dlg).getByLabelText('Notitie'), { target: { value: 'Allergie: noten' } });
+    await within(dlg).findByText(/tafel K1/);
+    fireEvent.click(within(dlg).getByRole('button', { name: 'Opslaan' }));
+    await screen.findByText('Reservering opgeslagen.');
+    const sent = api.calls.find((c) => c.key === `POST ${BASE}/reservations`)!.body as Record<string, unknown>;
+    expect(sent).toMatchObject({ note: 'Allergie: noten', seat: { type: 'auto' } });
+    // Nothing the server refuses from staff.
+    for (const field of ['durationMinutes', 'tags', 'occasion', 'offerId', 'invoiceDetails', 'deposit', 'sourceDetail'])
+      expect(sent).not.toHaveProperty(field);
+  });
+
   it('asks the last name and a phone number before anything is sent', async () => {
     const api = setup();
     renderApp(page('&r=new'));

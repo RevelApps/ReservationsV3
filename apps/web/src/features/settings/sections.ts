@@ -130,3 +130,13 @@ export const SETTINGS_GROUPS: { group: string; sections: Section[] }[] = [
 export const HQ_SECTION: Section = { key: 'hq', icon: 'users', read: 'settings.modify', write: 'settings.modify' };
 
 export const ALL_SECTIONS: Section[] = [...SETTINGS_GROUPS.flatMap((g) => g.sections), HQ_SECTION];
+
+/** What everyone on the floor holds: enough for the day, no reason to see Management. */
+const EVERYDAY: readonly PermissionKey[] = ['reservation.read', 'guest.modify'];
+
+/**
+ * Management is for who may change something of the location (DR-202). Others do
+ * not see it at all, also not through a direct address.
+ */
+export const canManage = (can: (permission: PermissionKey) => boolean): boolean =>
+  ALL_SECTIONS.some((s) => !EVERYDAY.includes(s.write) && can(s.write));

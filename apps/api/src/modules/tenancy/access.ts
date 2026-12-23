@@ -52,6 +52,12 @@ export interface PermissionRuleOptions {
    * but the audit log.
    */
   allowReadOnly?: boolean;
+  /**
+   * An advanced reservation action (DR-202): besides its own permission the
+   * user must manage the location (`settings.modify`), as on the screen, where
+   * "Advanced" is only shown to who does.
+   */
+  advanced?: boolean;
 }
 
 /** Records whose scope the guard can look up by id (authorization before lookup). */

@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import { useCanChangeHq, useSetupSteps } from '../features/settings/queries';
-import { HQ_SECTION, SETTINGS_GROUPS } from '../features/settings/sections';
+import { canManage, HQ_SECTION, SETTINGS_GROUPS } from '../features/settings/sections';
 import { useCan, useHqCan } from '../lib/session/permissions';
 import type { IconName } from '../ui/Icon';
 import { useCurrent } from './LocationContext';
@@ -35,6 +35,7 @@ export function useWorkspaceNavigation(toAssign: number, unreadMessages = 0, wai
   const can = useCan();
   const hqCan = useHqCan();
   const hq = useCanChangeHq();
+  const manages = canManage(can);
   const setup = useSetupSteps(can('settings.modify'));
   const base = `/l/${location.id}`;
   const item = (route: string, key: string): NavigationItem => ({ to: `${base}/${route}`, label: t(key) });
@@ -129,7 +130,7 @@ export function useWorkspaceNavigation(toAssign: number, unreadMessages = 0, wai
   const settings = SETTINGS_GROUPS.map(({ group, sections }) => ({
     label: t(`settings.groups.${group}`),
     items: sections
-      .filter((s) => can(s.read))
+      .filter((s) => manages && can(s.read))
       .map((s) => ({
         ...item(`settings/${s.key}`, `settings.nav.${s.key}`),
         ...(s.key === 'setup' && open ? { count: open, countLabel: openLabel } : {}),

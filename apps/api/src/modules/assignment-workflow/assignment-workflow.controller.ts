@@ -75,7 +75,7 @@ export class AssignmentWorkflowController {
 
   @Post('assignments/:assignmentId/lock')
   @HttpCode(HttpStatus.OK)
-  @RequirePermission('table.lock')
+  @RequirePermission('table.lock', { advanced: true })
   async lock(
     @Ctx() ctx: RequestContext,
     @Param('assignmentId') id: string,
@@ -86,7 +86,7 @@ export class AssignmentWorkflowController {
 
   @Post('assignments/:assignmentId/unlock')
   @HttpCode(HttpStatus.OK)
-  @RequirePermission('table.lock')
+  @RequirePermission('table.lock', { advanced: true })
   async unlock(
     @Ctx() ctx: RequestContext,
     @Param('assignmentId') id: string,

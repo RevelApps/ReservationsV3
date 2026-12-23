@@ -7,7 +7,7 @@ import { errorKey, isCode } from '../../lib/api/messages';
 import { useToast } from '../../ui/Toast';
 import { useCan } from '../../lib/session/permissions';
 import { useScope } from '../reservations/queries';
-import { ALL_SECTIONS, type SectionKey } from './sections';
+import { ALL_SECTIONS, canManage, type SectionKey } from './sections';
 
 /**
  * Data of the settings screens (block B22a). Every key starts with
@@ -138,5 +138,5 @@ export function useSettingsMutation<T, R>(fn: (value: T) => Promise<R>, options:
 export function useFirstSection(): SectionKey | null {
   const can = useCan();
   const hq = useCanChangeHq();
-  return ALL_SECTIONS.find((s) => (s.key === 'hq' ? hq : can(s.read)))?.key ?? null;
+  return ALL_SECTIONS.find((s) => (s.key === 'hq' ? hq : canManage(can) && can(s.read)))?.key ?? null;
 }

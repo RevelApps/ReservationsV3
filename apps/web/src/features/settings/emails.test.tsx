@@ -366,7 +366,7 @@ const entry = (n: number, overrides: Partial<NotificationLogEntry> = {}): Notifi
 });
 
 describe('the message log', () => {
-  it('shows each message with its status, the masked recipient and why it failed or was not sent; Floor Staff read it', async () => {
+  it('shows each message with its status, the masked recipient and why it failed or was not sent; a shift lead reads it', async () => {
     setup(
       {
         [`GET ${BASE}/notifications`]: () =>
@@ -386,7 +386,7 @@ describe('the message log', () => {
             next: null,
           }),
       },
-      { permissions: FLOOR_STAFF },
+      { permissions: [...FLOOR_STAFF, 'capacity.modify'] },
     );
     renderApp(`/l/${LOC_A}/settings/messages`);
     expect(await screen.findByRole('heading', { level: 1, name: 'Berichtenlog' })).toBeInTheDocument();
@@ -400,7 +400,7 @@ describe('the message log', () => {
     expect(rows[3]).toHaveTextContent('Geen adres bekend');
     expect(rows[4]).toHaveTextContent('In de wachtrij');
     expect(rows[4]).toHaveTextContent('Gepland voor');
-    // Floor Staff do not open the e-mail settings.
+    // A shift lead does not open the e-mail settings.
     expect(screen.queryByRole('link', { name: 'E-mails' })).not.toBeInTheDocument();
   });
 
