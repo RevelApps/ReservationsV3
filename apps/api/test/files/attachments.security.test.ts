@@ -96,8 +96,10 @@ describe('attachment permissions', () => {
     },
   );
 
-  it('a Host uploads (reservation.modify)', async () => {
-    expect((await sendFile(people.host, listPath(), png(3))).status).toBe(201);
+  it('a Host reads but does not upload: attachments are an advanced option (DR-202)', async () => {
+    expect((await people.host.send('get', listPath())).status).toBe(200);
+    expect((await sendFile(people.host, listPath(), png(3))).status).toBe(403);
+    expect((await sendFile(r.admin, listPath(), png(3))).status).toBe(201);
   });
 
   it('a link works only for the user it was issued to', async () => {

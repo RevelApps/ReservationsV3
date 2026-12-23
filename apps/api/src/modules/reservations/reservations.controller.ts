@@ -383,7 +383,7 @@ export class ReservationsController {
 
   @Post(':reservationId/agreements/:agreementId/use')
   @HttpCode(HttpStatus.OK)
-  @RequirePermission('reservation.service', { advanced: true })
+  @RequirePermission('reservation.service')
   useAgreement(
     @Ctx() ctx: RequestContext,
     @Param('reservationId') id: string,

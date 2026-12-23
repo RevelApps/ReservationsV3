@@ -66,7 +66,7 @@ test('HQ sets a default; a location follows it, takes its own value and goes bac
   await page.close();
 });
 
-test('a manager creates a phase and switches it off; Floor Staff only read the phases', async ({ browser }) => {
+test('a manager creates a phase and switches it off; Floor Staff have no Management (DR-202)', async ({ browser }) => {
   const name = `E2E-fase ${Date.now() % 100000}`;
   const page = await browser.newPage();
   await signedIn(page, env.people.manager);
@@ -90,12 +90,7 @@ test('a manager creates a phase and switches it off; Floor Staff only read the p
   const floor = await browser.newPage();
   await signedIn(floor, env.people.floorStaff);
   await floor.goto(`/l/${UTRECHT}/settings/phases`);
-  await expect(floor.getByText(name)).toBeVisible();
-  await expect(floor.getByRole('button', { name: 'Fase', exact: true })).toHaveCount(0);
-  await expect(
-    floor.getByRole('table', { name: 'Reserveringsfases' }).getByRole('switch', { name: `Fase ${name} actief` }),
-  ).toBeDisabled();
-  // The manager's screens are not there for Floor Staff: the server and the screen agree (404).
+  await expect(floor.getByRole('heading', { name: /niet gevonden/i })).toBeVisible();
   await floor.goto(`/l/${UTRECHT}/settings/avail`);
   await expect(floor.getByRole('heading', { name: /niet gevonden/i })).toBeVisible();
   await floor.close();

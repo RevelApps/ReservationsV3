@@ -109,7 +109,6 @@ describe('advanced reservation options (DR-202)', () => {
       ['post', `/reservations/${ANY}/resend-confirmation`],
       ['post', `/reservations/${ANY}/proposal`],
       ['post', `/reservations/${ANY}/agreements`],
-      ['post', `/reservations/${ANY}/agreements/${ANY}/use`],
       ['post', `/reservations/${ANY}/agreements/${ANY}/remove`],
       ['post', `/reservations/${ANY}/attachments`],
       ['delete', `/attachments/${ANY}`],

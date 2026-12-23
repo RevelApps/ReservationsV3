@@ -66,7 +66,7 @@ test('a manager sets the reminder and a text of the location’s own, then goes 
   await expect(page.locator('.tpledit .spread .pill')).toHaveText('Standaardtekst');
 });
 
-test('a booking with an e-mail address queues its confirmation and plans its reminder; Floor Staff see the log', async ({
+test('a booking with an e-mail address queues its confirmation and plans its reminder; the log is in Management (DR-202)', async ({
   browser,
 }) => {
   const page = await browser.newPage();
@@ -92,15 +92,16 @@ test('a booking with an e-mail address queues its confirmation and plans its rem
   await expect(messages.getByRole('row').filter({ hasText: 'Bevestiging' })).toContainText('b***@e***.nl');
   // Booked seven days ahead, with the three-day threshold set above: the reminder waits until 24 hours before.
   await expect(messages.getByRole('row').filter({ hasText: 'Herinnering' })).toContainText('Gepland voor');
+  await page.goto(`/l/${UTRECHT}/settings/messages`);
+  await expect(page.getByRole('heading', { name: 'Berichtenlog', level: 1 })).toBeVisible();
+  await expect(page.locator('.msglog').getByRole('row').filter({ hasText: 'E2E Bericht' }).first()).toBeVisible();
+  await expect(page.locator('.msglog')).not.toContainText('bericht@example.nl');
   await page.close();
 
   const floor = await browser.newPage();
   await signedIn(floor, env.people.floorStaff);
   await floor.goto(`/l/${UTRECHT}/settings/messages`);
-  await expect(floor.getByRole('heading', { name: 'Berichtenlog', level: 1 })).toBeVisible();
-  await expect(floor.locator('.msglog').getByRole('row').filter({ hasText: 'E2E Bericht' }).first()).toBeVisible();
-  await expect(floor.locator('.msglog')).not.toContainText('bericht@example.nl');
-  // The e-mail settings are the manager's.
+  await expect(floor.getByRole('heading', { name: /niet gevonden/i })).toBeVisible();
   await floor.goto(`/l/${UTRECHT}/settings/emails`);
   await expect(floor.getByRole('heading', { name: /niet gevonden/i })).toBeVisible();
   await floor.close();

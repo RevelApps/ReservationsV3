@@ -7,6 +7,8 @@ per release (`v1.0.0` is tagged in block B26).
 
 ### Added
 
+- Staff without the location's settings see no Management and no advanced
+  options, also on a new booking, and the server refuses them as well (DR-202).
 - The simple reservation panel and the waiting guests on the day (DR-202): staff
   see the facts, the remark and one next step; the full editor is behind
   "Advanced" for who may change the location's settings. A floating
