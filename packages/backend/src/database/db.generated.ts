@@ -103,6 +103,39 @@ export interface BenefitRedemption {
   status: Generated<string>;
 }
 
+export interface BookingAttemptEvent {
+  attempt_id: string;
+  booking_status: string | null;
+  chosen_time: string | null;
+  day_status: string | null;
+  desired_time: string | null;
+  device: string;
+  error_code: string | null;
+  event_id: string;
+  kind: string;
+  location_id: string;
+  measure_version: string;
+  /**
+   * When the server received the step (UTC); local analysis uses the location's time zone.
+   */
+  occurred_at: Timestamp;
+  offered_times: string[] | null;
+  organisation_id: string;
+  party_size: number | null;
+  preference: string | null;
+  query_id: string | null;
+  /**
+   * booking_confirmed only: the reservation this attempt made. A reservation is linked to one attempt.
+   */
+  reservation_id: string | null;
+  service_date: Timestamp | null;
+  surface: string | null;
+  /**
+   * availability_returned only: per reason the arrival times the online channel left out (FEAT-039). Never shown to a guest.
+   */
+  withheld: Json | null;
+}
+
 export interface BookingExperience {
   created_at: Generated<Timestamp>;
   created_by: string | null;
@@ -2480,6 +2513,7 @@ export interface DB {
   auth_attempt: AuthAttempt;
   availability_demand: AvailabilityDemand;
   benefit_redemption: BenefitRedemption;
+  booking_attempt_event: BookingAttemptEvent;
   booking_experience: BookingExperience;
   booking_experience_event: BookingExperienceEvent;
   capacity_hold: CapacityHold;

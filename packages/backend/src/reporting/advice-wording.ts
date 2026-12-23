@@ -26,7 +26,15 @@ export interface AdviceFacts {
   items: {
     kind: string;
     partySize: number | null;
-    dates: { date: string; firstTime: string | null; lastTime: string | null; times: number }[];
+    dates: {
+      date: string;
+      firstTime: string | null;
+      lastTime: string | null;
+      times: number;
+      verdict?: 'open' | 'missed' | 'deliberate';
+      attempts?: number;
+      guests?: number;
+    }[];
     tables: string[];
     maxParty: number | null;
     seats: number | null;
@@ -53,6 +61,9 @@ export function adviceFacts(advice: LocationAdvice, locale: Locale): AdviceFacts
         firstTime: day.times[0] ?? null,
         lastTime: day.times.at(-1) ?? null,
         times: day.times.length,
+        ...(day.verdict ? { verdict: day.verdict } : {}),
+        ...(day.attempts !== undefined ? { attempts: day.attempts } : {}),
+        ...(day.guests !== undefined ? { guests: day.guests } : {}),
       })),
       tables: item.subjects.slice(0, 20),
       maxParty: item.maxParty,
@@ -102,6 +113,11 @@ const SYSTEM = [
   'large-table-online = a very large table is bookable online by small parties; searches-without-time = count of',
   'of searches for partySize found no time that whole day; idle-tables = tables nobody used while there were',
   'of bookings; no-shows = on ISO weekday (1 = Monday) count of of settled bookings were no-shows.',
+  'minimum-hindsight = looking back at past dates: online parties of partySize got no time because of a table rule',
+  'and did not book; per date verdict missed = the tables that refused them by their minimum then stayed empty',
+  '(attempts and guests were lost: say so plainly), verdict deliberate = those tables filled up afterwards, so the',
+  'minimum was a sound choice (no change needed); count = guests missed, of = guests refused.',
+  'minimum-blocks dates are still to come: say the tables may still fill, so it is not yet a missed booking.',
   'If there are no items, say in one sentence that the tables and rules look fine for the period.',
 ].join(' ');
 

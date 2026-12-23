@@ -31,6 +31,8 @@ export type PublicKind =
   | 'signup_verify'
   /** Block B32 (FEAT-007 P13): the booking page's "shown" and "selected" signals. */
   | 'experience_event'
+  /** FEAT-039 (DR-199): the widget's attempt steps, a few per attempt; no personal data. */
+  | 'attempt_event'
   /** FEAT-025: the public voucher page and its QR image. */
   | 'voucher_view'
   /** FEAT-025 slice 3: the widget's code check, and a code that matched nothing (counted per IP). */
@@ -63,6 +65,7 @@ export const PUBLIC_LIMITS = {
     signup: 20,
     signup_verify: 30,
     experience_event: 120,
+    attempt_event: 600,
     voucher_view: 60,
     gift_card_check: 20,
     gift_card_miss: 5,

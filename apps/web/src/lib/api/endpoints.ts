@@ -179,6 +179,7 @@ import {
   FeasibleList,
   GiftCardReport,
   LocationReport,
+  BookingAnalysis,
   TodayOverview,
   ConversationList,
   DayStrip,
@@ -997,6 +998,11 @@ export const api = {
   /** The location's report over business dates from–to (report.read). */
   locationReport: (scope: Scope, from: string, to: string) =>
     apiRequest('GET', at(scope, `/reports/summary${query({ from, to })}`), { schema: LocationReport }),
+  /** FEAT-039 (DR-199): the booking analysis of the widget attempts (report.read). */
+  locationBookingAnalysis: (
+    scope: Scope,
+    filter: { from: string; to: string; partySize?: string; weekday?: string; period?: string; device?: string },
+  ) => apiRequest('GET', at(scope, `/reports/booking-analysis${query(filter)}`), { schema: BookingAnalysis }),
   /** Every location side by side (report.read at organisation scope). */
   organisationReport: (organisationId: string, from: string, to: string) =>
     apiRequest('GET', `${org(organisationId)}/reports/summary${query({ from, to })}`, { schema: OrganisationReport }),

@@ -39,6 +39,7 @@ import {
   PublicSlug,
   type ManageReview,
   SubmitReviewRequest,
+  AttemptEventRequest,
 } from '@guestit/contracts';
 import type { Request, Response } from 'express';
 import { ApiError } from '../../common/api-error';
@@ -54,6 +55,7 @@ import { MenusService } from '../menus/menus.service';
 import { WidgetEmbedService } from '../widget-design/widget-embed.service';
 import { ReviewsService } from '../reviews/reviews.service';
 import { type GuestCode, PUBLIC_RESERVATION_REPLAY, PublicBookingService } from './public-booking.service';
+import { attemptHeaders, BookingAttemptsService } from './booking-attempts.service';
 import {
   type ManageScope,
   ManageTokenGuard,
@@ -69,6 +71,12 @@ import {
  * No session; PublicBookingGuard resolves the slug, applies the rate limits
  * and the captcha check, and requires an Idempotency-Key on writes.
  */
+/** FEAT-039: a safe code for a failed step: the API's error code, never a message. */
+/** FEAT-039: a refusal keeps its code (not a technical failure); anything on the server's side is `server`. */
+function errorCodeOf(error: unknown): string {
+  return error instanceof ApiError && error.status < 500 ? error.code.toLowerCase() : 'server';
+}
+
 @Controller('public/book/:slug')
 @Public()
 @UseGuards(PublicBookingGuard)
@@ -79,6 +87,7 @@ export class PublicBookingController {
     @Inject(MenusService) private readonly menus: MenusService,
     @Inject(GiftCardsService) private readonly giftCards: GiftCardsService,
     @Inject(PublicAbuseGuard) private readonly abuse: PublicAbuseGuard,
+    @Inject(BookingAttemptsService) private readonly attempts: BookingAttemptsService,
   ) {}
 
   /**
@@ -103,7 +112,24 @@ export class PublicBookingController {
     @Query(new ZodBody(PublicAvailabilityQuery)) query: PublicAvailabilityQuery,
     @Req() request: Request,
   ): Promise<DayAvailability> {
-    return this.booking.day(scope, query, await this.guestCode(scope, request));
+    // FEAT-039 (DR-199): the search and its answer, for the widget attempt in the headers. Recording never
+    // changes the answer or its errors.
+    const headers = attemptHeaders((name) => request.header(name));
+    let day: DayAvailability;
+    try {
+      day = await this.booking.day(scope, query, await this.guestCode(scope, request));
+    } catch (error) {
+      await this.attempts.search(
+        scope,
+        headers,
+        { date: query.date, pax: query.pax, type: query.type },
+        null,
+        errorCodeOf(error),
+      );
+      throw error;
+    }
+    await this.attempts.search(scope, headers, { date: query.date, pax: query.pax, type: query.type }, day);
+    return day;
   }
 
   @Get('availability/month')
@@ -135,6 +161,21 @@ export class PublicBookingController {
     @Body(new ZodBody(ExperienceEventRequest)) body: ExperienceEventRequest,
   ): Promise<void> {
     await this.booking.experienceEvent(scope, body);
+  }
+
+  /**
+   * FEAT-039 (DR-199): a step of a widget attempt that only the page sees (opened, the wish, the offer seen,
+   * a time chosen, the form started, sent, an error). No personal data; a repeat of the same event id changes
+   * nothing; a location that does not measure accepts and drops it.
+   */
+  @Post('attempt-events')
+  @HttpCode(HttpStatus.ACCEPTED)
+  @PublicKindOf('attempt_event')
+  async attemptEvent(
+    @PublicScoped() scope: PublicScope,
+    @Body(new ZodBody(AttemptEventRequest)) body: AttemptEventRequest,
+  ): Promise<void> {
+    await this.attempts.clientEvent(scope, body as never);
   }
 
   /**
@@ -188,11 +229,22 @@ export class PublicBookingController {
   @HttpCode(HttpStatus.CREATED)
   @PublicKindOf('reservation')
   @IdempotentReplay(PUBLIC_RESERVATION_REPLAY)
-  reserve(
+  async reserve(
     @PublicScoped() scope: PublicScope,
     @Body(new ZodBody(PublicReservationRequest)) body: PublicReservationRequest,
+    @Req() request: Request,
   ): Promise<PublicReservationResult> {
-    return this.booking.reserve(scope, body);
+    // FEAT-039 (DR-199): the booking, linked once to the widget attempt in the headers; never in its way.
+    const headers = attemptHeaders((name) => request.header(name));
+    let result: PublicReservationResult;
+    try {
+      result = await this.booking.reserve(scope, body);
+    } catch (error) {
+      await this.attempts.bookingFailed(scope, headers, errorCodeOf(error));
+      throw error;
+    }
+    await this.attempts.booked(scope, headers, result.reservation);
+    return result;
   }
 
   /**

@@ -1,5 +1,11 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { AvailabilityMonthQuery, AvailabilityQuery, DayAvailability, MonthAvailability } from '@guestit/contracts';
+import type {
+  AvailabilityMonthQuery,
+  AvailabilityQuery,
+  DayAvailability,
+  MonthAvailability,
+  WithheldReason,
+} from '@guestit/contracts';
 import { addDays, localDateAt } from '@guestit/backend';
 import { Clock } from '../../common/clock';
 import { DATABASE } from '../../database/database.module';
@@ -9,7 +15,7 @@ import { horizonEnd } from '../services/booking-window';
 import { ScopedRepository } from '../tenancy/scoped-repository';
 import { AvailabilityCache } from './availability-cache';
 import { availabilityFingerprint, loadAvailabilityInput } from './availability-records';
-import { dayStatus, daySlots, partyRoute, worldAround } from './availability-rules';
+import { dayStatus, daySlots, partyRoute, withheldTimes, worldAround } from './availability-rules';
 
 /**
  * The availability service (block B14; CAP-006; decision T11; register DR-65).
@@ -57,6 +63,19 @@ export class AvailabilityService extends ScopedRepository {
       };
       this.cache.set(key, fingerprint, result);
       return result;
+    });
+  }
+
+  /**
+   * FEAT-039 (DR-199): why the online channel leaves times out on a date, for the booking analysis only. Never
+   * cached and never sent to a guest; only called while a location measures.
+   */
+  withheld(scope: TenantContext, query: AvailabilityQuery): Promise<Partial<Record<WithheldReason, number>>> {
+    return this.inScope(scope, async (trx) => {
+      const now = this.clock.now();
+      const query2 = { partySize: query.pax, channel: query.channel, type: query.type };
+      const input = await loadAvailabilityInput(trx, scope, query.date, query.date, query2, now);
+      return withheldTimes({ ...input, world: worldAround(input.world, query.date, input.timeZone) }, query.date);
     });
   }
 

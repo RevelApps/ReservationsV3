@@ -180,6 +180,8 @@ export const PublicLocation = z.object({
    * offers; false leaves the booking flow exactly as without the feature.
    */
   bookingExperiences: z.boolean(),
+  /** FEAT-039 (DR-199): the page reports its attempt steps only when the location measures. */
+  measureAttempts: z.boolean().default(false),
   /**
    * Block B33 (FEAT-009 P4): `paused` while the owner paused or switched off
    * Google — a visitor who came with `?ref=google` sees the phone number
