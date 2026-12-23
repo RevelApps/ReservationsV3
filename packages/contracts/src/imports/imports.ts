@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { SUPPORTED_LOCALES } from '../common/locale.ts';
+import { LocalTimeOfDay } from '../services/service.ts';
 import { Salutation } from '../common/salutation.ts';
 
 /**
@@ -335,6 +336,27 @@ export const SourceColumn = z.object({
 });
 export type SourceColumn = z.infer<typeof SourceColumn>;
 
+/**
+ * FEAT-039 (DR-199): what a printed service list of one day said, checked
+ * against the totals the other system printed on it. Counts and times only.
+ */
+export const ServiceListSummary = z.object({
+  platform: z.literal('Zenchef'),
+  date: z.iso.date(),
+  /** Without the blockers. */
+  reservations: z.int().min(0),
+  guests: z.int().min(0),
+  /** The total printed on the list (the blockers' own guest included). */
+  printedGuests: z.int().min(0),
+  /** Reservations at more than one table: imported without a table, the tables are in the note. */
+  severalTables: z.int().min(0),
+  /** Remarks that may be about health: not copied, the note says to look them up. */
+  checkRemarks: z.int().min(0),
+  /** Rows of one guest over many tables: the restaurant closed tables. Not imported. */
+  blockers: z.array(z.object({ time: LocalTimeOfDay, tables: z.int().min(1) })),
+});
+export type ServiceListSummary = z.infer<typeof ServiceListSummary>;
+
 export const SourceSchema = z.object({
   sourceType: ImportSourceType,
   encoding: z.string(),
@@ -342,6 +364,8 @@ export const SourceSchema = z.object({
   sheet: z.string().nullable(),
   recordCount: z.int().min(0),
   columns: z.array(SourceColumn),
+  /** FEAT-039: set when the file is a printed service list. */
+  serviceList: ServiceListSummary.optional(),
 });
 export type SourceSchema = z.infer<typeof SourceSchema>;
 
@@ -440,11 +464,25 @@ export const DietaryPermission = z
   });
 export type DietaryPermission = z.infer<typeof DietaryPermission>;
 
+/**
+ * FEAT-039 (DR-199): the reservation types the imported reservations get. A
+ * printed list does not say them; staff choose one for arrivals before
+ * `splitAt` and one from it on (null = no type).
+ */
+export const ImportTypeChoice = z.strictObject({
+  splitAt: LocalTimeOfDay,
+  beforeTypeId: z.uuid().nullable(),
+  fromTypeId: z.uuid().nullable(),
+});
+export type ImportTypeChoice = z.infer<typeof ImportTypeChoice>;
+
 export const DryRunImportRequest = z.strictObject({
   version: z.int().min(0),
   occupancy: OccupancyChoice.default('without_table'),
   /** Null: the dietary column is skipped. */
   dietary: DietaryPermission.nullable().default(null),
+  /** FEAT-039: null = no reservation types; left out = the choice of the dry run before. */
+  types: ImportTypeChoice.nullable().optional(),
 });
 export type DryRunImportRequest = z.infer<typeof DryRunImportRequest>;
 
@@ -1023,6 +1061,11 @@ export const ImportUploadQuery = z.strictObject({
   batchId: z.uuid().optional(),
   /** FEAT-027: start a batch even for a single part (the first of several files). */
   group: z.enum(['true', 'false']).optional(),
+  /**
+   * FEAT-039 (DR-199): the file must be this system's printed service list,
+   * and add up to its own totals; anything else is refused and not stored.
+   */
+  serviceList: z.enum(['zenchef']).optional(),
 });
 export type ImportUploadQuery = z.infer<typeof ImportUploadQuery>;
 

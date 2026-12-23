@@ -850,6 +850,10 @@ export interface ImportJob {
   template_id: string | null;
   template_match: string | null;
   template_matched_columns: number | null;
+  /**
+   * FEAT-039: the reservation types for arrivals before and from a time (splitAt, beforeTypeId, fromTypeId); null = none.
+   */
+  type_choice_json: Json | null;
   updated_at: Timestamp;
   version: Generated<number>;
 }

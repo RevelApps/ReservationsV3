@@ -234,6 +234,10 @@ export interface RowValues {
   source: string | null;
   areaOrTable: string | null;
   durationMin: number | null;
+  /** FEAT-039: the stay at most (the next booking at its table), from a printed service list. */
+  maxDurationMin?: number | null;
+  /** FEAT-039: name the table in the note when the reservation is imported without it. */
+  keepTableName?: boolean;
   note: string | null;
   reservationTags: string[];
   cancelledAt: string | null;

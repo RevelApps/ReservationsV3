@@ -1,6 +1,7 @@
 import { type AiSourceRecognition, MULTI_COLUMN_FIELDS, type TargetField, type ValueMapping } from '@guestit/contracts';
 import type { ColumnChoice } from './mapping.ts';
 import { valueKey } from './normalise.ts';
+import { SERVICE_LIST_HEADER } from './zenchef-service-list.ts';
 
 /**
  * The deterministic header pass (DR-194). Known column names of a source's
@@ -295,6 +296,28 @@ const BOOKINGS_LOCATION = /^\s*bookings\s+number\s+(.+)$/iu;
 
 /** DR-194 (l): the name of the built-in template, in the audit and the source recognition (never a value). */
 export const ZENCHEF_BUILTIN_TEMPLATE = 'zenchef-guest-export';
+
+/** FEAT-039: the columns of a printed service list; the reader made them, so there is nothing to propose. */
+const SERVICE_LIST_FIELDS: Record<(typeof SERVICE_LIST_HEADER)[number], TargetField> = {
+  Reserveringsnummer: 'reservation.externalId',
+  Datum: 'reservation.date',
+  Tijd: 'reservation.time',
+  Personen: 'reservation.partySize',
+  Naam: 'guest.name',
+  Telefoon: 'guest.phone',
+  Tafel: 'reservation.areaOrTable',
+  Status: 'reservation.status',
+  Opmerking: 'reservation.note',
+};
+
+export function serviceListChoices(): ColumnChoice[] {
+  return SERVICE_LIST_HEADER.map((sourceColumn) => ({
+    sourceColumn,
+    targetField: SERVICE_LIST_FIELDS[sourceColumn],
+    confidence: 1,
+    rationale: 'A column of the printed service list.',
+  }));
+}
 
 /** DR-194: what a Zenchef export writes in an empty cell (an apostrophe and a dash). */
 export const ZENCHEF_EMPTY_MARKER = "'-";

@@ -887,6 +887,84 @@
     "option": {
       "until": "Option bis {when}",
       "expired": "Option abgelaufen"
+    },
+    "import": {
+      "title": "Reservierungen einlesen",
+      "sub": "Übernimm die Reservierungen aus deinem bisherigen System auf einmal, für mehrere Tage gleichzeitig.",
+      "back": "Reservierungen",
+      "source": "Quelle",
+      "provider": "Anbieter",
+      "other": "Anderer Anbieter",
+      "otherNote": "Hast du eine Exportdatei, zum Beispiel Excel oder CSV? Nutze dann den allgemeinen Import.",
+      "otherLink": "Zum Import in den Einstellungen",
+      "how": "Öffne in Zenchef unter Service den Tag, wähle ⋮ und dann „Afdrukken lijst“ (Liste drucken) und speichere die Liste als PDF. Mach das für jeden Tag.",
+      "choose": "PDFs auswählen oder hierher ziehen",
+      "chooseHint": "Eine PDF pro Tag, bis zu {max} Tage gleichzeitig",
+      "tooMany": "Nur die ersten {max} Dateien wurden gelesen. Füge die übrigen danach hinzu.",
+      "days": "Gefundene Tage",
+      "readingStatus": "{done} von {total} gelesen",
+      "importingStatus": "Wird eingelesen. Lass diesen Bildschirm offen.",
+      "checkedStatus": "Anzahlen mit den Summen auf der Liste geprüft",
+      "doneStatus": "{count, plural, one {# Tag eingelesen} other {# Tage eingelesen}}",
+      "col": {
+        "day": "Tag",
+        "reservations": "Reservierungen",
+        "guests": "Gäste",
+        "type": "Arrangement",
+        "notes": "Bitte beachten",
+        "status": "Status"
+      },
+      "type": {
+        "label": "Arrangement am {date}",
+        "none": "Kein Arrangement",
+        "split": "Je nach Uhrzeit…",
+        "until": "Vor",
+        "after": "Danach",
+        "before": "Arrangement vor {time}",
+        "from": "Arrangement ab {time}"
+      },
+      "note": {
+        "none": "Nichts Besonderes",
+        "blocker": "{time}: {count} Tische in Zenchef gesperrt. Das wird nicht übernommen.",
+        "withoutTable": "{count, plural, one {# Reservierung kommt ohne Tisch; der Tisch aus Zenchef steht in der Notiz} other {# Reservierungen kommen ohne Tisch; der Tisch aus Zenchef steht in der Notiz}}",
+        "remarks": "{count, plural, one {# Bemerkung betrifft vielleicht eine Allergie oder Diät: in Zenchef nachsehen} other {# Bemerkungen betreffen vielleicht eine Allergie oder Diät: in Zenchef nachsehen}}",
+        "invalid": "{count, plural, one {# Zeile kann nicht eingelesen werden} other {# Zeilen können nicht eingelesen werden}}",
+        "again": "Diese Liste wurde schon eingelesen. Was schon da ist, wird übersprungen."
+      },
+      "state": {
+        "waiting": "Wartet",
+        "reading": "Wird gelesen…",
+        "ready": "Bereit zum Einlesen",
+        "importing": "Läuft…",
+        "choice": "Auswahl nötig",
+        "done": "Eingelesen",
+        "undone": "Rückgängig gemacht",
+        "refused": "Nicht gelesen",
+        "error": "Fehlgeschlagen"
+      },
+      "error": {
+        "IMPORT_NOT_SERVICE_LIST": "Das ist keine gedruckte Liste aus Zenchef.",
+        "IMPORT_SERVICE_LIST_TOTALS": "Die Liste stimmt nicht mit der Summe von Zenchef überein. Es wurde nichts eingelesen. Drucke sie erneut.",
+        "IMPORT_EMPTY": "Auf dieser Liste stehen keine Reservierungen.",
+        "IMPORT_TOO_LARGE": "Diese Datei ist zu groß.",
+        "sameDay": "Dieser Tag ist schon dabei.",
+        "failed": "Das Lesen hat nicht geklappt. Versuche es erneut.",
+        "interrupted": "Das Einlesen wurde gestoppt. Sieh dir diesen Tag unter Einstellungen, Import an.",
+        "undo": "Nicht alles wurde rückgängig gemacht: danach geänderte Reservierungen bleiben."
+      },
+      "start": "{count, plural, =0 {Reservierungen einlesen} one {# Reservierung einlesen} other {# Reservierungen einlesen}}",
+      "safe": "Gäste erhalten keine Nachricht. Was schon da ist, wird übersprungen. Wird eine Reservierung danach in Zenchef geändert oder storniert, passe sie hier selbst an.",
+      "result": "{count, plural, one {# Reservierung hinzugefügt.} other {# Reservierungen hinzugefügt.}}",
+      "resultSkipped": "{count, plural, one {# übersprungen.} other {# übersprungen.}}",
+      "retry": "Erneut versuchen",
+      "undo": "Rückgängig machen",
+      "undoAsk": "{count, plural, one {# Reservierung stornieren? Der Gast erhält keine Nachricht.} other {# Reservierungen stornieren? Gäste erhalten keine Nachricht.}}",
+      "undoYes": "Stornieren",
+      "undoNo": "Behalten",
+      "undoReason": "Eingelesener Tag rückgängig gemacht",
+      "choiceTitle": "Auswahl nötig für {date}",
+      "choiceNote": "Einige Gäste ähneln einem bereits bekannten Gast. Wähle unten, was stimmt, und lies den Tag danach ein.",
+      "choiceImport": "{date} einlesen"
     }
   },
   "wait": {

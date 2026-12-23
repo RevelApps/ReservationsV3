@@ -259,6 +259,8 @@ export interface ImportReservationInput {
   note: string | null;
   tags: string[];
   cancelledAt: Date | null;
+  /** FEAT-039: a type of the location, or none. */
+  reservationTypeId?: string | null;
 }
 const REQUEST_ID_KEY = 'reservation_location_request_id_key';
 
@@ -838,6 +840,10 @@ export class ReservationsService extends ScopedRepository {
   ): Promise<{ id: string; version: number } | { clash: true }> {
     const location = locationOf(scope);
     if (input.guestId) await this.checkGuest(trx, scope, input.guestId);
+    if (input.reservationTypeId) {
+      // Switched off since the dry run: still the type staff chose for the list.
+      await checkReservationType(trx, location, input.reservationTypeId, { allowInactive: true });
+    }
     const contact = input.contact ? await this.guests.normalise(trx, scope.organisationId, input.contact) : null;
     const status = input.status;
     const placeTable = input.seatId !== null && !input.history && (status === 'confirmed' || status === 'request');
@@ -905,6 +911,7 @@ export class ReservationsService extends ScopedRepository {
         language: input.language,
         note: input.note?.trim() || null,
         tags: [...new Set(input.tags)],
+        reservation_type_id: input.reservationTypeId ?? null,
       })
       .returning('id')
       .executeTakeFirstOrThrow();

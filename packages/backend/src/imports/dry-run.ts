@@ -267,6 +267,13 @@ export async function dryRunImport(
       linkedRows = linked.linked;
     }
     const rows = parseRows(table, columns, valueMappings, job.country, { dietary: options.dietary });
+    const listed = document.serviceList;
+    if (listed) {
+      for (const row of rows) {
+        row.values.maxDurationMin = listed.details[row.rowNumber - 1]?.maxDurationMin ?? null;
+        row.values.keepTableName = true;
+      }
+    }
     useAlternatives(rows, await takenAlternatives(trx, scope.organisationId, rows), deps.sharedPhoneThreshold);
     const readings = await readTimes(trx, job, rows, now);
     // DR-194 (l): a Zenchef guest with a name and no contact is a profile of its own (a group of one).
@@ -675,7 +682,9 @@ async function readTimes(trx: Transaction<DB>, job: JobRow, rows: ParsedRow[], n
     const service = serviceAt(v.date, v.time, week, dated);
     const businessDate = service?.businessDate ?? v.date;
     const history = businessDate < today;
-    const minutes = v.durationMin ?? stayFor(stay, v.partySize, v.date, v.time);
+    const usual = v.durationMin ?? stayFor(stay, v.partySize, v.date, v.time);
+    // FEAT-039: the next booking at the table starts after the stay and the turn time.
+    const minutes = v.maxDurationMin ? Math.min(usual, Math.max(15, v.maxDurationMin - settings.turnMinutes)) : usual;
     result[i]!.readings = instants.map(({ occurrence, instant }) => ({
       occurrence,
       at: instant.toISOString(),
@@ -687,7 +696,8 @@ async function readTimes(trx: Transaction<DB>, job: JobRow, rows: ParsedRow[], n
     }));
     if (v.areaOrTable) {
       const key = v.areaOrTable.trim().toLowerCase();
-      const table = tableByName.get(key);
+      // Zenchef prints "119 A" for the table "119A".
+      const table = tableByName.get(key) ?? tableByName.get(key.replace(/\s+/g, ''));
       if (table) {
         result[i]!.tableId = table.id;
         result[i]!.zoneId = table.zone_id;

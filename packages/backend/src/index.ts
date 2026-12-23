@@ -60,6 +60,7 @@ export * from './services/service-records.ts';
 export * from './imports/errors.ts';
 export * from './imports/source.ts';
 export * from './imports/formats.ts';
+export * from './imports/zenchef-service-list.ts';
 export * from './imports/extraction.ts';
 export * from './imports/document-store.ts';
 export * from './imports/batch-link.ts';

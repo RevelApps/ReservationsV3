@@ -27,6 +27,7 @@ import {
   isOtherLocationColumn,
   isZenchefGuestExport,
   recognisedSource,
+  serviceListChoices,
   ZENCHEF_BUILTIN_TEMPLATE,
 } from './dictionary.ts';
 import { ImportFileError, NeedsExtractionError } from './errors.ts';
@@ -182,7 +183,9 @@ export async function analyzeImport(
   // FEAT-027: a learned template of the organisation — the same columns need no AI call at all.
   // DR-194 (l), Alex 2026-12-21: the standard Zenchef guest export is mapped by the built-in template, without
   // any AI call and before a template the organisation learned (which may carry an earlier AI answer).
-  const builtin = !extracted && isZenchefGuestExport(document.header);
+  // FEAT-039: a printed service list has fixed columns too.
+  const serviceList = document.serviceList !== undefined;
+  const builtin = !extracted && (serviceList || isZenchefGuestExport(document.header));
   const print = fingerprintOf(document.header);
   const stored = builtin
     ? { exact: null, candidates: [] }
@@ -252,7 +255,17 @@ export async function analyzeImport(
     proposal = withDictionary(proposal, dictionaryChoices(document.header, { locationName: job.location_name }));
     source ??= recognisedSource(document.header);
   }
-  if (builtin) {
+  if (serviceList) {
+    outcome = 'template';
+    proposal = { choices: serviceListChoices(), valueMappings: [] };
+    source = {
+      platform: 'Zenchef',
+      confidence: 1,
+      evidence: ['the headings and totals of a printed Zenchef service list'],
+      ambiguities: [],
+      categories: ['guests', 'reservations'],
+    };
+  } else if (builtin) {
     // DR-194 (l): the built-in template is the whole proposal: no AI value mappings, every value is read by the
     // normaliser's own rules; the source is Zenchef by the header alone.
     outcome = 'template';

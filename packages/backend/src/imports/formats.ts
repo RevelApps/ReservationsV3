@@ -12,6 +12,7 @@ import {
   xlsxSheetNames,
 } from './source.ts';
 import { findAll, localName, parseXml, type XmlElement } from './xml.ts';
+import { type PdfItem, readServiceList } from './zenchef-service-list.ts';
 import { readZip } from './zip.ts';
 
 /**
@@ -600,33 +601,35 @@ function copyValue(raw: string): string {
 
 // ---------------------------------------------------------------- PDF
 
-interface PdfItem {
-  str: string;
-  x: number;
-  y: number;
-  width: number;
-  fontSize: number;
-}
-
 /**
  * A PDF with a text table (columns aligned on the page) is read locally;
  * a scan or prose throws NeedsExtractionError. The PDF is never rendered and
  * its scripts never run (pdf.js text layer only; this pdf.js has no eval path).
  */
 async function readPdf(bytes: Buffer): Promise<SourceDocument> {
-  const { getDocumentProxy, extractTextItems } = await import('unpdf');
-  let pages: PdfItem[][];
-  try {
-    const pdf = await getDocumentProxy(new Uint8Array(bytes), { disableFontFace: true });
-    const last = Math.min(pdf.numPages, IMPORT_LIMITS.documentPages);
-    const result = await extractTextItems(pdf, { pages: Array.from({ length: last }, (_, k) => k + 1) } as never);
-    pages = result.items as unknown as PdfItem[][];
-  } catch {
-    throw new ImportFileError('unreadable');
+  const pages = await pdfPages(bytes);
+  // FEAT-039: a printed service list has its own reader; it never needs the AI layer.
+  const list = readServiceList(pages);
+  if (list) {
+    const document = finish('pdf', 'utf-8', null, list.header, list.rows);
+    return { ...document, serviceList: { summary: list.summary, details: list.details } };
   }
   const rows = pdfTable(pages);
   if (!rows) throw new NeedsExtractionError('no_table');
   return tableOf('pdf', 'utf-8', null, rows);
+}
+
+/** The text of a PDF, page by page. */
+export async function pdfPages(bytes: Buffer): Promise<PdfItem[][]> {
+  const { getDocumentProxy, extractTextItems } = await import('unpdf');
+  try {
+    const pdf = await getDocumentProxy(new Uint8Array(bytes), { disableFontFace: true });
+    const last = Math.min(pdf.numPages, IMPORT_LIMITS.documentPages);
+    const result = await extractTextItems(pdf, { pages: Array.from({ length: last }, (_, k) => k + 1) } as never);
+    return result.items as unknown as PdfItem[][];
+  } catch {
+    throw new ImportFileError('unreadable');
+  }
 }
 
 /** Rows of the page's text lines; a table is ≥ 3 lines with the header's number of cells. */

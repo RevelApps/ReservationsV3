@@ -83,6 +83,7 @@ export class ImportController {
     return this.imports.upload(ctx.scope, importBytes(request), query.filename ?? null, ctx.userId, {
       batchId: query.batchId?.toLowerCase(),
       group: query.group === 'true',
+      serviceList: query.serviceList !== undefined,
     });
   }
 

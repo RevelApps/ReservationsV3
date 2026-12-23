@@ -793,6 +793,11 @@ export function ReservationsPage() {
           </FiltersMenu>
         </div>
         <div className="ph-right">
+          {can('import.execute') ? (
+            <Link className="icbtn" to="import" aria-label={t('res.import.title')} title={t('res.import.title')}>
+              <Icon name="upload" />
+            </Link>
+          ) : null}
           {/* OS-002 § 8.2: a day-only control stays in its place, disabled outside the day. */}
           <button
             type="button"
