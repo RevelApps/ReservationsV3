@@ -17,6 +17,8 @@ import type { Database } from '../../database/database';
  * 2. abuse signals on writes — more than `captchaAfter` holds and bookings
  *    from one IP, or a burst of bookings at one location — ask for a captcha
  *    (header X-Captcha-Token) → 403 CAPTCHA_REQUIRED until one verifies.
+ *    Without a captcha provider holds and bookings skip this step (DR-201):
+ *    only the hard limits apply. Sign-ups and shop orders are still refused.
  * An ordinary guest (a hold and a booking) never meets either.
  */
 
@@ -98,7 +100,8 @@ const WRITES: readonly PublicKind[] = ['hold', 'reservation'];
  * Verifies a captcha answer (register DR-67 a, DR-77 a). CAPTCHA_PROVIDER
  * picks the implementation: TurnstileCaptcha (Cloudflare Turnstile, the
  * provider for now), UnconfiguredCaptcha (verifies nothing, so when abuse
- * signals fire the request is refused) or the test double. Every failure
+ * signals fire a sign-up or shop order is refused; holds and bookings are not
+ * challenged, DR-201) or the test double. Every failure
  * fails closed: false, and the guard answers 403 CAPTCHA_REQUIRED.
  */
 export abstract class CaptchaVerifier {
@@ -361,6 +364,9 @@ export class PublicAbuseGuard {
       suspicious = (await this.count(['shop_order'], since, { ip })) > PUBLIC_LIMITS.shopOrderCaptchaAfter;
     } else {
       if (!WRITES.includes(kind)) return;
+      // DR-201: without a provider nobody can answer the challenge, so a third booking from one network was sent to
+      // the phone. The hard limits above still hold.
+      if (this.captcha instanceof UnconfiguredCaptcha) return;
       const fromIp = await this.count(WRITES, since, { ip });
       const atLocation = locationId ? await this.count(['reservation'], since, { locationId }) : 0;
       suspicious = fromIp > PUBLIC_LIMITS.captchaAfter || atLocation > PUBLIC_LIMITS.locationCaptchaAfter;

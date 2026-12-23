@@ -614,9 +614,16 @@ export const api = {
     apiRequest('GET', at(scope, `/reservations${query({ ...range, unassigned: 'true' })}`), {
       schema: ReservationList,
     }),
-  /** The seats the engine accepts for one reservation, best first (read only). */
+  /**
+   * The seats the engine accepts for one reservation, best first (read only). A reservation cancelled a moment ago
+   * answers INVALID_TRANSITION: nothing was changed, so no "someone changed this" and no refresh of every query.
+   */
   feasible: (scope: Scope, reservationId: string) =>
-    apiRequest('POST', at(scope, '/assignments/feasible'), { body: { reservationId }, schema: FeasibleList }),
+    apiRequest('POST', at(scope, '/assignments/feasible'), {
+      body: { reservationId },
+      schema: FeasibleList,
+      answers: ['INVALID_TRANSITION'],
+    }),
   /** FEAT-023 (DR-160 d): the seats for a booking not saved yet, best first, with its stay (read only). */
   feasibleDraft: (scope: Scope, body: FeasibleDraftRequest) =>
     apiRequest('POST', at(scope, '/assignments/feasible-draft'), { body, schema: FeasibleDraftList }),
