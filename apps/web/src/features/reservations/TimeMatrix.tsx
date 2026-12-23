@@ -19,6 +19,11 @@ const TAB = 132;
 const ROW = 44;
 const MINUTE = 60_000;
 const DRAG_THRESHOLD = 6;
+/**
+ * B18: on a touch screen a swipe scrolls the planner, also across bookings; a block is picked up only
+ * after the finger rests on it this long. A mouse picks a block up at once.
+ */
+const HOLD_MS = 350;
 
 export interface MatrixActions {
   open: (id: string) => void;
@@ -69,6 +74,19 @@ interface Drag {
   minutes: number;
   tableId: string | null;
   laneKey: string;
+  /** B18: a touch drag waits for the hold; until then the browser may scroll. */
+  touch: boolean;
+  armed: boolean;
+}
+
+/** B18: a mouse drag on empty space pans the planner. */
+interface Pan {
+  pointerId: number;
+  x: number;
+  y: number;
+  left: number;
+  top: number;
+  moved: boolean;
 }
 
 /**
@@ -112,6 +130,77 @@ export function TimeMatrix(props: Props) {
   const dragRef = useRef<Drag | null>(null);
   const wrap = useRef<HTMLDivElement>(null);
   const swallowClick = useRef(false);
+  const hold = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pan = useRef<Pan | null>(null);
+  const [panning, setPanning] = useState(false);
+
+  // B18: once a touch drag is armed, the page must not scroll under the finger. A touchmove listener
+  // that may cancel has to be registered by hand (React's are passive).
+  useEffect(() => {
+    const element = wrap.current;
+    if (!element) return;
+    const stopScroll = (event: TouchEvent) => {
+      if (dragRef.current?.touch && dragRef.current.armed && event.cancelable) event.preventDefault();
+    };
+    // B18: the mouse wheel over the time bar moves through the day instead of down the tables.
+    const wheel = (event: WheelEvent) => {
+      if (vertical || event.shiftKey || Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return;
+      if (!(event.target as HTMLElement).closest('.mx-head, .mx-svcrow')) return;
+      event.preventDefault();
+      element.scrollLeft += event.deltaY;
+    };
+    element.addEventListener('touchmove', stopScroll, { passive: false });
+    element.addEventListener('wheel', wheel, { passive: false });
+    return () => {
+      element.removeEventListener('touchmove', stopScroll);
+      element.removeEventListener('wheel', wheel);
+    };
+  }, [vertical]);
+  useEffect(
+    () => () => {
+      if (hold.current) clearTimeout(hold.current);
+    },
+    [],
+  );
+
+  const onPanDown = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (event.pointerType !== 'mouse' || event.button !== 0 || !wrap.current) return;
+    if ((event.target as HTMLElement).closest('.mx-blk, button, a, input, select, textarea')) return;
+    pan.current = {
+      pointerId: event.pointerId,
+      x: event.clientX,
+      y: event.clientY,
+      left: wrap.current.scrollLeft,
+      top: wrap.current.scrollTop,
+      moved: false,
+    };
+  };
+  const onPanMove = (event: React.PointerEvent<HTMLDivElement>) => {
+    const current = pan.current;
+    const element = wrap.current;
+    if (!current || !element || current.pointerId !== event.pointerId) return;
+    const dx = event.clientX - current.x;
+    const dy = event.clientY - current.y;
+    if (!current.moved) {
+      if (Math.hypot(dx, dy) < DRAG_THRESHOLD) return;
+      current.moved = true;
+      setPanning(true);
+      element.setPointerCapture?.(event.pointerId);
+    }
+    element.scrollLeft = current.left - dx;
+    element.scrollTop = current.top - dy;
+  };
+  const onPanEnd = () => {
+    const moved = pan.current?.moved ?? false;
+    pan.current = null;
+    if (!moved) return;
+    setPanning(false);
+    // The click that ends a pan is not a click on a free slot.
+    swallowClick.current = true;
+    setTimeout(() => {
+      swallowClick.current = false;
+    }, 0);
+  };
 
   const zones = useMemo(
     () =>
@@ -195,7 +284,7 @@ export function TimeMatrix(props: Props) {
   const onPointerDown = (event: React.PointerEvent, r: Reservation, laneKey: string, tableId: string | null) => {
     if (event.button !== 0 || !canMove || !isLive(r)) return;
     const grip = (event.target as HTMLElement).closest('[data-grip]') !== null;
-    const next: Drag = {
+    const next: Omit<Drag, 'touch' | 'armed'> = {
       id: r.id,
       mode: grip ? 'resize' : 'move',
       startX: event.clientX,
@@ -206,8 +295,24 @@ export function TimeMatrix(props: Props) {
       tableId,
       laneKey,
     };
-    dragRef.current = next;
-    (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+    const touch = event.pointerType === 'touch';
+    dragRef.current = { ...next, touch, armed: !touch };
+    const element = event.currentTarget as HTMLElement;
+    if (!touch) {
+      element.setPointerCapture?.(event.pointerId);
+      return;
+    }
+    // B18: a resting finger picks the block up; a moving one scrolls (onPointerMove lets go).
+    const pointerId = event.pointerId;
+    if (hold.current) clearTimeout(hold.current);
+    hold.current = setTimeout(() => {
+      hold.current = null;
+      const current = dragRef.current;
+      if (!current || current.id !== r.id) return;
+      dragRef.current = { ...current, armed: true };
+      element.setPointerCapture?.(pointerId);
+      navigator.vibrate?.(10);
+    }, HOLD_MS);
   };
 
   const onPointerMove = (event: React.PointerEvent, r: Reservation) => {
@@ -216,6 +321,13 @@ export function TimeMatrix(props: Props) {
     const dx = event.clientX - current.startX;
     const dy = event.clientY - current.startY;
     if (!current.active && Math.hypot(dx, dy) < DRAG_THRESHOLD) return;
+    if (!current.armed) {
+      // B18: the finger moved before the hold: this is a swipe, the browser scrolls.
+      if (hold.current) clearTimeout(hold.current);
+      hold.current = null;
+      dragRef.current = null;
+      return;
+    }
     const steps = Math.round((vertical ? dy : dx) / UNIT);
     let next: Drag;
     if (current.mode === 'resize') {
@@ -235,6 +347,8 @@ export function TimeMatrix(props: Props) {
   };
 
   const onPointerUp = (r: Reservation) => {
+    if (hold.current) clearTimeout(hold.current);
+    hold.current = null;
     const current = dragRef.current;
     dragRef.current = null;
     setDrag(null);
@@ -355,6 +469,8 @@ export function TimeMatrix(props: Props) {
           onPointerMove={(event) => onPointerMove(event, r)}
           onPointerUp={() => onPointerUp(r)}
           onPointerCancel={() => {
+            if (hold.current) clearTimeout(hold.current);
+            hold.current = null;
             dragRef.current = null;
             setDrag(null);
           }}
@@ -532,7 +648,17 @@ export function TimeMatrix(props: Props) {
 
   return (
     <>
-      <div className="mx-wrap" ref={wrap} aria-label={t('res.matrix.label')} role="region" tabIndex={0}>
+      <div
+        className={`mx-wrap${panning ? ' panning' : ''}`}
+        ref={wrap}
+        aria-label={t('res.matrix.label')}
+        role="region"
+        tabIndex={0}
+        onPointerDown={onPanDown}
+        onPointerMove={onPanMove}
+        onPointerUp={onPanEnd}
+        onPointerCancel={onPanEnd}
+      >
         <div className="mx" style={{ width: TAB + width }}>
           <div className="mx-head">
             <div className="mx-corner">

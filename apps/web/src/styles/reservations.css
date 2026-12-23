@@ -1275,7 +1275,8 @@ body:has(.toast) .planbody .mx-wrap {
   border-radius: 6px;
   border: 1px solid transparent;
   cursor: grab;
-  touch-action: none;
+  /* B18: a swipe over a block scrolls the planner; a touch drag starts after a hold (TimeMatrix). */
+  touch-action: pan-x pan-y;
   display: flex;
   align-items: center;
   gap: 5px;
@@ -3691,12 +3692,14 @@ select.selin {
 }
 .dockfold {
   position: absolute;
-  top: 10px;
-  /* Just before the editor's last button (Close), as the prototype inserts it. */
-  right: calc(16px + var(--btn-h) + 9px);
+  /* B18: level with the editor bar's buttons (card border 1px + bar padding 12px), the same size and
+     colour, 9px before the editor's last button (Close), as the prototype inserts it. */
+  top: 13px;
+  right: calc(1px + 16px + var(--btn-h) + 9px);
   z-index: 3;
-  width: 36px;
-  height: 36px;
+  width: var(--btn-h);
+  height: var(--btn-h);
+  color: var(--ink-2);
 }
 .foldrail {
   height: 100%;
@@ -3806,10 +3809,13 @@ select.selin {
 /* The slot for the fold button: the docked editor's last button (Close) keeps
    room before it, so the fold never covers another action (FEAT-024 P6). */
 .edwrap.dock:has(> .dockfold) .edbar > button:last-child {
-  margin-left: 45px;
+  margin-left: calc(var(--btn-h) + 9px);
 }
 
 /* FEAT-024 P6: the guest table and profile (prototype gasttbl, guestEditor). */
+.gasttbl tbody tr {
+  cursor: pointer;
+}
 .gasttbl .rowlink {
   padding: 0;
   border: none;
@@ -3979,4 +3985,31 @@ select.selin {
 .mx-blk .propmark {
   flex: none;
   padding: 1px 7px;
+}
+
+/* B18: no table free; staff confirm before a booking is taken without one. */
+.qp-notable {
+  margin: 8px 0;
+  padding: 12px;
+  border: 1px solid var(--warning, #b5790f);
+  border-radius: 10px;
+}
+.qp-notable p {
+  margin: 0 0 10px;
+  font-weight: 700;
+}
+.qp-notable-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.qp-notable-acts button {
+  min-height: 44px;
+}
+
+/* B18: dragging empty space with the mouse pans the planner. */
+.mx-wrap.panning,
+.mx-wrap.panning * {
+  cursor: grabbing;
+  user-select: none;
 }
