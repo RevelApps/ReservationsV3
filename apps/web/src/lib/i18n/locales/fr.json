@@ -496,7 +496,7 @@
       "zoneInfo": "{tables} tables · {seats} places",
       "lane": "Table {table}, {seats} places",
       "unassigned": "Sans table",
-      "hint": "Faites glisser un bloc pour le déplacer · tirez le bord pour modifier la durée.",
+      "hint": "Balayez ou faites glisser l'espace vide pour parcourir la journée · faites défiler au-dessus de la barre des heures pour voir plus loin · faites glisser un bloc pour le déplacer (sur tablette : maintenez-le d'abord) · faites glisser son bord pour changer la durée.",
       "turn": "Remise en place {minutes} min — table libre à {time}",
       "inUse": "{count} occupées",
       "time": "Heure",

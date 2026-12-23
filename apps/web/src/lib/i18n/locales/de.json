@@ -496,7 +496,7 @@
       "zoneInfo": "{tables} Tische · {seats} Plätze",
       "lane": "Tisch {table}, {seats} Plätze",
       "unassigned": "Ohne Tisch",
-      "hint": "Ziehen Sie einen Block, um ihn zu verschieben · ziehen Sie den Rand, um die Dauer zu ändern.",
+      "hint": "Wischen oder leere Fläche ziehen, um durch den Tag zu gehen · über der Zeitleiste scrollen, um vorauszuschauen · einen Block ziehen, um ihn zu verschieben (auf dem Tablet: kurz halten) · den Rand ziehen, um die Dauer zu ändern.",
       "turn": "Umdecken {minutes} Min. — Tisch wieder frei um {time}",
       "inUse": "{count} belegt",
       "time": "Zeit",

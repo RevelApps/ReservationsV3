@@ -1275,7 +1275,8 @@ body:has(.toast) .planbody .mx-wrap {
   border-radius: 6px;
   border: 1px solid transparent;
   cursor: grab;
-  touch-action: none;
+  /* B18: a swipe over a block scrolls the planner; a touch drag starts after a hold (TimeMatrix). */
+  touch-action: pan-x pan-y;
   display: flex;
   align-items: center;
   gap: 5px;
@@ -4004,4 +4005,11 @@ select.selin {
 }
 .qp-notable-acts button {
   min-height: 44px;
+}
+
+/* B18: dragging empty space with the mouse pans the planner. */
+.mx-wrap.panning,
+.mx-wrap.panning * {
+  cursor: grabbing;
+  user-select: none;
 }

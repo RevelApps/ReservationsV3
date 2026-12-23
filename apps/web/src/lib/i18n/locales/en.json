@@ -496,7 +496,7 @@
       "zoneInfo": "{tables} tables · {seats} seats",
       "lane": "Table {table}, {seats} seats",
       "unassigned": "Without a table",
-      "hint": "Drag a block to move it · drag its edge to change the length.",
+      "hint": "Swipe or drag empty space to move through the day · scroll over the time bar to look ahead · drag a block to move it (on a tablet: hold it first) · drag its edge to change the length.",
       "turn": "Turnaround {minutes} min — table free again at {time}",
       "inUse": "{count} in use",
       "time": "Time",
