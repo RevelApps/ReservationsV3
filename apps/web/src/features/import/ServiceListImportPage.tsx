@@ -552,11 +552,11 @@ function Notes({ day }: { day: Day }) {
   const { t } = useTranslation();
   const list = listOf(day)!;
   const preview = day.job?.preview;
+  // The dry run counts the tables that are unknown or taken; a party at several tables has none to match.
+  const withoutTable = (preview?.reservations.withoutTable ?? 0) + list.severalTables;
   const lines = [
     ...list.blockers.map((blocker) => t('res.import.note.blocker', { time: blocker.time, count: blocker.tables })),
-    ...(preview && preview.reservations.withoutTable > 0
-      ? [t('res.import.note.withoutTable', { count: preview.reservations.withoutTable })]
-      : []),
+    ...(withoutTable > 0 ? [t('res.import.note.withoutTable', { count: withoutTable })] : []),
     ...(list.checkRemarks > 0 ? [t('res.import.note.remarks', { count: list.checkRemarks })] : []),
     ...(preview && preview.invalid > 0 ? [t('res.import.note.invalid', { count: preview.invalid })] : []),
     ...(day.job?.sameFileAs && day.state === 'ready' ? [t('res.import.note.again')] : []),

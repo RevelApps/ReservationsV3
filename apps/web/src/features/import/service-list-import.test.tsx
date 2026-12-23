@@ -181,7 +181,7 @@ describe('loading the lists of many days', () => {
     const { calls } = setup([
       jobOf(1, list('2026-12-26')),
       error(422, 'IMPORT_NOT_SERVICE_LIST'),
-      jobOf(2, list('2026-12-25', { blockers: [{ time: '11:30', tables: 27 }] })),
+      jobOf(2, list('2026-12-25', { severalTables: 2, blockers: [{ time: '11:30', tables: 27 }] })),
     ]);
     renderApp(PATH);
     await choose(files('b.pdf', 'brief.pdf', 'a.pdf'));
@@ -190,6 +190,7 @@ describe('loading the lists of many days', () => {
     const rows = screen.getAllByTestId('service-list-day');
     expect(rows).toHaveLength(3);
     expect(rows[0]).toHaveTextContent('27 tafels dichtgezet');
+    expect(rows[0]).toHaveTextContent('2 reserveringen komen zonder tafel');
     expect(rows[2]).toHaveTextContent('Dit is geen afgedrukte lijst uit Zenchef.');
     expect(button()).toHaveTextContent('10 reserveringen inladen');
     const uploads = calls.filter((call) => call.key.startsWith(`POST ${BASE}/imports`));
