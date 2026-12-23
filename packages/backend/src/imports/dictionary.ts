@@ -297,7 +297,7 @@ const BOOKINGS_LOCATION = /^\s*bookings\s+number\s+(.+)$/iu;
 /** DR-194 (l): the name of the built-in template, in the audit and the source recognition (never a value). */
 export const ZENCHEF_BUILTIN_TEMPLATE = 'zenchef-guest-export';
 
-/** FEAT-039: the columns of a printed service list; the reader made them, so there is nothing to propose. */
+/** FEAT-040: the columns of a printed service list; the reader made them, so there is nothing to propose. */
 const SERVICE_LIST_FIELDS: Record<(typeof SERVICE_LIST_HEADER)[number], TargetField> = {
   Reserveringsnummer: 'reservation.externalId',
   Datum: 'reservation.date',

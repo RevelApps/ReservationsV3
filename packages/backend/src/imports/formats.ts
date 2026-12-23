@@ -608,7 +608,7 @@ function copyValue(raw: string): string {
  */
 async function readPdf(bytes: Buffer): Promise<SourceDocument> {
   const pages = await pdfPages(bytes);
-  // FEAT-039: a printed service list has its own reader; it never needs the AI layer.
+  // FEAT-040: a printed service list has its own reader; it never needs the AI layer.
   const list = readServiceList(pages);
   if (list) {
     const document = finish('pdf', 'utf-8', null, list.header, list.rows);

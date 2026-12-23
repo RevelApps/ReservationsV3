@@ -15,7 +15,7 @@ import { useReservationTypes, useSettingsKey } from '../settings/queries';
 import { DryRunSection } from './DryRun';
 
 /**
- * FEAT-039 (DR-199): Reservations → "Reserveringen inladen". The printed day
+ * FEAT-040 (DR-200): Reservations → "Reserveringen inladen". The printed day
  * lists of another reservation system, many days at once: every PDF is read
  * without the AI layer and checked against its own totals by the server, one
  * row per day shows what was found, and one button imports the days one after

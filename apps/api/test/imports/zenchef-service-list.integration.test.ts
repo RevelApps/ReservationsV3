@@ -22,7 +22,7 @@ import {
   sendRollback,
 } from './imports-setup';
 
-// FEAT-039 (DR-199): a printed Zenchef service list through the whole import,
+// FEAT-040 (DR-200): a printed Zenchef service list through the whole import,
 // against a real database. The list is synthetic: Thursday 15 October 2026,
 // five reservations and one row that closes tables. Checked: another file or a
 // list that does not add up is refused before anything is stored; no AI call

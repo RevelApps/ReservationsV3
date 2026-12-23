@@ -1331,7 +1331,7 @@ export class ImportService extends ScopedRepository {
 }
 
 /**
- * FEAT-039 (DR-199): before anything is stored. Another file never becomes a
+ * FEAT-040 (DR-200): before anything is stored. Another file never becomes a
  * job here, so it can never end up waiting to be sent to the AI layer.
  */
 async function refuseOtherThanServiceList(bytes: Buffer, kind: string): Promise<void> {

@@ -183,7 +183,7 @@ export async function analyzeImport(
   // FEAT-027: a learned template of the organisation — the same columns need no AI call at all.
   // DR-194 (l), Alex 2026-12-21: the standard Zenchef guest export is mapped by the built-in template, without
   // any AI call and before a template the organisation learned (which may carry an earlier AI answer).
-  // FEAT-039: a printed service list has fixed columns too.
+  // FEAT-040: a printed service list has fixed columns too.
   const serviceList = document.serviceList !== undefined;
   const builtin = !extracted && (serviceList || isZenchefGuestExport(document.header));
   const print = fingerprintOf(document.header);

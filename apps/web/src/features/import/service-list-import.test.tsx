@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { error, fakeApi, type Handler, LOC_A, location, me, ok, ORG, renderApp } from '../../test/harness';
 import { ALL_PERMISSIONS } from '../../test/reservation-fixtures';
 
-// FEAT-039 (DR-199): Reservations → "Reserveringen inladen". The server reads
+// FEAT-040 (DR-200): Reservations → "Reserveringen inladen". The server reads
 // and checks the lists; these tests check what the screen does with many days:
 // one upload per file, a refused file does not stop the others, the days are
 // imported in order of date with the chosen type, nothing is imported before

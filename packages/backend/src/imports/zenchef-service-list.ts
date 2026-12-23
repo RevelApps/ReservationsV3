@@ -3,7 +3,7 @@ import type { ServiceListSummary } from '@guestit/contracts';
 import { ImportFileError } from './errors.ts';
 
 /**
- * FEAT-039 (DR-199): Zenchef's printed service list (Service → ⋮ → "Afdrukken
+ * FEAT-040 (DR-200): Zenchef's printed service list (Service → ⋮ → "Afdrukken
  * lijst"), one day per PDF, read without the AI layer: Zenchef has no export of
  * reservations. The columns are found from the list's own heading row, and the
  * result counts only when it adds up to the totals Zenchef prints on the same

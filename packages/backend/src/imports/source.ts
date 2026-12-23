@@ -18,7 +18,7 @@ export interface SourceDocument {
   rows: string[][];
   /** FEAT-027: what the reader skipped (codes and counts). */
   notes?: ImportNote[];
-  /** FEAT-039: the file is a printed service list; `details` has one entry per row. */
+  /** FEAT-040: the file is a printed service list; `details` has one entry per row. */
   serviceList?: Pick<ServiceList, 'summary' | 'details'>;
 }
 

@@ -1,14 +1,14 @@
-# FEAT-039: load printed service lists of many days
+# FEAT-040: load printed service lists of many days
 
 Asked by the product owner on 2026-12-23, after the reservations of two days were brought over from Zenchef by hand:
 
 > At bookings I want an option: load reservations. Then a field for the provider, Zenchef in our case. I must be able to upload several days at once, for example 30 PDFs for the next 30 days. (translated)
 
-Register entry: DR-199.
+Register entry: DR-200.
 
 ## v2.0 decision update (2026-12-23)
 
-Specified after the v2.0 decision update; no v2.0 decision changes this feature. Its decisions are in the register under DR-199.
+Specified after the v2.0 decision update; no v2.0 decision changes this feature. Its decisions are in the register under DR-200.
 
 ## Why a printed list
 
@@ -39,7 +39,7 @@ Reservations, the upload button in the toolbar, `reservations/import`. Only with
 
 ## Data
 
-Migration `20270111090000_import_type_choice.sql`: one nullable column, `import_job.type_choice_json`. No backfill.
+Migration `20270112090000_import_type_choice.sql`: one nullable column, `import_job.type_choice_json`. No backfill.
 
 ## Verified
 

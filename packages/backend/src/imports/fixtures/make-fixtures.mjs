@@ -211,7 +211,7 @@ out(
   ]),
 );
 
-// ---- FEAT-039: a printed service list as Zenchef lays it out, two pages, with invented guests
+// ---- FEAT-040: a printed service list as Zenchef lays it out, two pages, with invented guests
 const WIDE = { U: 722, D: 722, C: 722, G: 778, O: 778, P: 667, S: 667, K: 667, B: 667, V: 667, T: 611, m: 833 };
 const NARROW = {
   i: 222,

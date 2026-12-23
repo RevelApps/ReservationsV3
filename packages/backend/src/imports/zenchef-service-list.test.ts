@@ -4,7 +4,7 @@ import { ImportFileError } from './errors.ts';
 import { pdfPages, readDocument } from './formats.ts';
 import { type PdfItem, readServiceList, SERVICE_LIST_HEADER, ServiceListError } from './zenchef-service-list.ts';
 
-// FEAT-039 (DR-199): the reader of a printed Zenchef service list. The fixture is
+// FEAT-040 (DR-200): the reader of a printed Zenchef service list. The fixture is
 // synthetic (fixtures/make-fixtures.mjs); a real list never goes into the repository.
 
 const bytes = readFileSync(new URL('./fixtures/zenchef-service-list.pdf', import.meta.url));

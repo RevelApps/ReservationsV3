@@ -683,7 +683,7 @@ async function readTimes(trx: Transaction<DB>, job: JobRow, rows: ParsedRow[], n
     const businessDate = service?.businessDate ?? v.date;
     const history = businessDate < today;
     const usual = v.durationMin ?? stayFor(stay, v.partySize, v.date, v.time);
-    // FEAT-039: the next booking at the table starts after the stay and the turn time.
+    // FEAT-040: the next booking at the table starts after the stay and the turn time.
     const minutes = v.maxDurationMin ? Math.min(usual, Math.max(15, v.maxDurationMin - settings.turnMinutes)) : usual;
     result[i]!.readings = instants.map(({ occurrence, instant }) => ({
       occurrence,

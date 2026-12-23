@@ -337,7 +337,7 @@ export const SourceColumn = z.object({
 export type SourceColumn = z.infer<typeof SourceColumn>;
 
 /**
- * FEAT-039 (DR-199): what a printed service list of one day said, checked
+ * FEAT-040 (DR-200): what a printed service list of one day said, checked
  * against the totals the other system printed on it. Counts and times only.
  */
 export const ServiceListSummary = z.object({
@@ -364,7 +364,7 @@ export const SourceSchema = z.object({
   sheet: z.string().nullable(),
   recordCount: z.int().min(0),
   columns: z.array(SourceColumn),
-  /** FEAT-039: set when the file is a printed service list. */
+  /** FEAT-040: set when the file is a printed service list. */
   serviceList: ServiceListSummary.optional(),
 });
 export type SourceSchema = z.infer<typeof SourceSchema>;
@@ -465,7 +465,7 @@ export const DietaryPermission = z
 export type DietaryPermission = z.infer<typeof DietaryPermission>;
 
 /**
- * FEAT-039 (DR-199): the reservation types the imported reservations get. A
+ * FEAT-040 (DR-200): the reservation types the imported reservations get. A
  * printed list does not say them; staff choose one for arrivals before
  * `splitAt` and one from it on (null = no type).
  */
@@ -481,7 +481,7 @@ export const DryRunImportRequest = z.strictObject({
   occupancy: OccupancyChoice.default('without_table'),
   /** Null: the dietary column is skipped. */
   dietary: DietaryPermission.nullable().default(null),
-  /** FEAT-039: null = no reservation types; left out = the choice of the dry run before. */
+  /** FEAT-040: null = no reservation types; left out = the choice of the dry run before. */
   types: ImportTypeChoice.nullable().optional(),
 });
 export type DryRunImportRequest = z.infer<typeof DryRunImportRequest>;
@@ -1062,7 +1062,7 @@ export const ImportUploadQuery = z.strictObject({
   /** FEAT-027: start a batch even for a single part (the first of several files). */
   group: z.enum(['true', 'false']).optional(),
   /**
-   * FEAT-039 (DR-199): the file must be this system's printed service list,
+   * FEAT-040 (DR-200): the file must be this system's printed service list,
    * and add up to its own totals; anything else is refused and not stored.
    */
   serviceList: z.enum(['zenchef']).optional(),

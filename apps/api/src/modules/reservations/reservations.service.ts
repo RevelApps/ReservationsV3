@@ -259,7 +259,7 @@ export interface ImportReservationInput {
   note: string | null;
   tags: string[];
   cancelledAt: Date | null;
-  /** FEAT-039: a type of the location, or none. */
+  /** FEAT-040: a type of the location, or none. */
   reservationTypeId?: string | null;
 }
 const REQUEST_ID_KEY = 'reservation_location_request_id_key';

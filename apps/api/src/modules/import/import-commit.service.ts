@@ -753,7 +753,7 @@ export class ImportCommitService extends ScopedRepository {
         status === 'cancelled' ? cancelledAt(values.cancelledAt, startsAt, r.history, this.clock.now()) : null,
       reservationTypeId: chosenType(context.job.type_choice_json, values.time),
     };
-    // FEAT-039: a booking that loses its table says in its note which one it had.
+    // FEAT-040: a booking that loses its table says in its note which one it had.
     const noted =
       values.keepTableName && values.areaOrTable && !r.history
         ? { note: [`Tafel in Zenchef: ${values.areaOrTable}`, values.note].filter(Boolean).join(' | ').slice(0, 1000) }
@@ -1599,7 +1599,7 @@ const JOB_COMMIT_COLUMNS = [
 ] as const;
 
 type JobRow = CommitColumns & {
-  /** FEAT-039: the reservation types chosen for the list. */
+  /** FEAT-040: the reservation types chosen for the list. */
   type_choice_json?: unknown;
   version: number;
   dry_run: number;
@@ -1610,7 +1610,7 @@ type JobRow = CommitColumns & {
   part: string | null;
 };
 
-/** FEAT-039: the type chosen for the list, by the arrival's local time. */
+/** FEAT-040: the type chosen for the list, by the arrival's local time. */
 function chosenType(json: unknown, time: string): string | null {
   if (!json) return null;
   const choice = ImportTypeChoice.parse(json);

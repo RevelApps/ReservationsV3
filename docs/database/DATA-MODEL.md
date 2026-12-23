@@ -1040,7 +1040,7 @@ follow with blocks B24 and B25.
 *Built in block B24 (migration `20261210090000_import_resolution`; register
 DR-102):* `import_job` gains the statuses `validating` and `validated` and
 `dry_run` (the number of the latest dry run, 0 before the first),
-`dry_run_at`, `occupancy_choice` (`without_table|skip`), `type_choice_json` (FEAT-039: `{splitAt, beforeTypeId, fromTypeId}`, null = none), `counts_json` (the
+`dry_run_at`, `occupancy_choice` (`without_table|skip`), `type_choice_json` (FEAT-040: `{splitAt, beforeTypeId, fromTypeId}`, null = none), `counts_json` (the
 preview), and the dietary permission: `dietary_lawful_basis`
 (`consent|other`), `dietary_note`, `dietary_granted_by`, `dietary_granted_at`
 (all set together or not at all). `import_record` — one per source row per dry

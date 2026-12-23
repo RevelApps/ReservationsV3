@@ -80,7 +80,7 @@ export const routes: RouteObject[] = [
           // FEAT-026 P1: campaigns, audiences (and automations with P3).
           { path: 'marketing', element: <MarketingPage /> },
           { path: 'reservations', element: <BookingsRoute /> },
-          // FEAT-039: the printed day lists of another system (import.execute).
+          // FEAT-040: the printed day lists of another system (import.execute).
           { path: 'reservations/import', element: <ServiceListImportPage /> },
           { path: 'assign', element: <AssignPage /> },
           { path: 'floor', element: <FloorPage /> },
