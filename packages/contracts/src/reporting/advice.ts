@@ -15,6 +15,10 @@ import { LocalDateString } from '../services/service.ts';
  *                       big enough and free has a higher minimum: the times appear once the minimum allows it
  *   combination-seats   a combination takes more guests than its tables have seats together
  *   large-table-online  a very large table (20 seats or more) is bookable online by a small party
+ *   minimum-hindsight   looking back (FEAT-039): online attempts of this size got no time because of a table rule
+ *                       and booked nothing; each past date is computed again with the bookings as they ended up.
+ *                       Missed = a minimum still kept times from the party, so those tables stayed empty;
+ *                       deliberate = they filled up, so the minimum was a sound choice
  *
  * Signals from what happened (FEAT-037 part 3), each only above a minimum amount of data:
  *   searches-without-time  online, a party of this size often searched a whole day without any time (28 days)
@@ -25,6 +29,7 @@ export const AdviceKind = z.enum([
   'minimum-blocks',
   'combination-seats',
   'large-table-online',
+  'minimum-hindsight',
   'searches-without-time',
   'idle-tables',
   'no-shows',
@@ -37,6 +42,15 @@ export const AdviceDay = z.object({
   times: z.array(z.string()),
   /** Labels of the free tables, big enough, that refuse the party only by their minimum (at the first time). */
   tables: z.array(z.string()),
+  /**
+   * FEAT-039, looking back: absent or open = a date still to come, the tables may still fill; missed = the
+   * tables that refused the party by their minimum stayed empty; deliberate = they filled up after all.
+   */
+  verdict: z.enum(['open', 'missed', 'deliberate']).optional(),
+  /** minimum-hindsight: widget attempts of this size that got no time by a table rule and booked nothing. */
+  attempts: z.int().optional(),
+  /** minimum-hindsight: the guests of those attempts. */
+  guests: z.int().optional(),
 });
 export type AdviceDay = z.infer<typeof AdviceDay>;
 

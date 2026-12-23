@@ -1,6 +1,6 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import type { AdviceSummary, AdviceSummaryQuery, LocationAdvice, ReportQuery } from '@guestit/contracts';
-import { addDays, adviceFacts, type AdviceWriter, adviceWriterFromEnv } from '@guestit/backend';
+import type { AdviceItem, AdviceSummary, AdviceSummaryQuery, LocationAdvice, ReportQuery } from '@guestit/contracts';
+import { addDays, adviceFacts, boundaryInstant, type AdviceWriter, adviceWriterFromEnv } from '@guestit/backend';
 import { sql, type Transaction } from 'kysely';
 import { ApiError } from '../../common/api-error';
 import { Clock } from '../../common/clock';
@@ -10,7 +10,14 @@ import type { DB } from '../../database/db.generated';
 import type { TenantContext } from '../../database/tenant-context';
 import { loadAvailabilityInput } from '../availability/availability-records';
 import { ScopedRepository } from '../tenancy/scoped-repository';
-import { type Demand, minimumAdvice, settingsAdvice, signalAdvice } from './advice-rules';
+import {
+  type Demand,
+  hindsightAdvice,
+  minimumAdvice,
+  type Refused,
+  settingsAdvice,
+  signalAdvice,
+} from './advice-rules';
 
 /** The searches of the four weeks before today stand next to the advice. */
 const DEMAND_DAYS = 28;
@@ -92,10 +99,65 @@ export class AdviceService extends ScopedRepository {
       const sizes = Array.from({ length: Math.max(0, largest - 1) }, (_, i) => i + 2);
       const minimum = minimumAdvice(input, dates, sizes, demand);
       const history = await this.history(trx, locationId, today, demand);
+      const hindsight = await this.hindsight(trx, scope, locationId, today, now);
       const advised = new Set(minimum.map((item) => item.partySize ?? 0));
-      const items = [...minimum, ...settingsAdvice(input.world), ...signalAdvice(input.world, history, advised)];
+      const items = [
+        ...hindsight,
+        ...minimum,
+        ...settingsAdvice(input.world),
+        ...signalAdvice(input.world, history, advised),
+      ];
       return { locationId, from: query.from, to: query.to, datesChecked: dates.length, items };
     });
+  }
+
+  /**
+   * FEAT-039, looking back over the demand period: per past date and party size, the widget attempts whose
+   * last answer left times out by a table rule and that booked nothing, judged against the bookings as they
+   * ended up (`hindsightAdvice`). Nothing is read when the booking analysis recorded no such attempt.
+   */
+  private async hindsight(
+    trx: Transaction<DB>,
+    scope: TenantContext,
+    locationId: string,
+    today: string,
+    now: Date,
+  ): Promise<AdviceItem[]> {
+    const first = addDays(today, -DEMAND_DAYS);
+    const rows = await sql<Refused>`
+      WITH last_answer AS (
+        SELECT DISTINCT ON (attempt_id) attempt_id, service_date, party_size, withheld
+          FROM booking_attempt_event
+         WHERE location_id = ${locationId}
+           AND kind = 'availability_returned'
+           AND service_date >= ${first}::date AND service_date < ${today}::date
+           AND party_size IS NOT NULL
+         ORDER BY attempt_id, occurred_at DESC
+      )
+      SELECT to_char(a.service_date, 'YYYY-MM-DD') AS date,
+             a.party_size::int AS "partySize",
+             count(*)::int AS attempts,
+             sum(a.party_size)::int AS guests
+        FROM last_answer a
+       WHERE COALESCE((a.withheld ->> 'table_rule')::int, 0) > 0
+         AND NOT EXISTS (
+           SELECT 1 FROM booking_attempt_event b
+            WHERE b.location_id = ${locationId}
+              AND b.attempt_id = a.attempt_id
+              AND b.kind = 'booking_confirmed')
+       GROUP BY 1, 2
+       ORDER BY 1, 2`.execute(trx);
+    if (rows.rows.length === 0) return [];
+    const input = await loadAvailabilityInput(
+      trx,
+      scope,
+      first,
+      addDays(today, -1),
+      { partySize: 2, channel: 'online' },
+      now,
+    );
+    // As if the guest asked at noon the day before: every time of the date is still ahead.
+    return hindsightAdvice(input, rows.rows, (date) => boundaryInstant(addDays(date, -1), '12:00', input.timeZone));
   }
 
   /**

@@ -12,10 +12,13 @@ import {
   ReportQuery,
   type TodayOverview,
   TodayQuery,
+  type BookingAnalysis,
+  BookingAnalysisQuery,
 } from '@guestit/contracts';
 import { ZodBody } from '../../common/zod-body';
 import { RequirePermission } from '../tenancy/access';
 import { Ctx, type RequestContext } from '../tenancy/request-context';
+import { BookingAnalysisService } from './booking-analysis.service';
 import { AdviceService } from './advice.service';
 import { GiftCardReportService } from './gift-card-report.service';
 import { OptimizerKpiService } from './optimizer-kpis.service';
@@ -36,6 +39,7 @@ export class ReportingController {
     @Inject(OptimizerKpiService) private readonly kpis: OptimizerKpiService,
     @Inject(TodayService) private readonly today: TodayService,
     @Inject(GiftCardReportService) private readonly giftCards: GiftCardReportService,
+    @Inject(BookingAnalysisService) private readonly bookingAnalysis: BookingAnalysisService,
     @Inject(AdviceService) private readonly advice: AdviceService,
   ) {}
 
@@ -64,6 +68,16 @@ export class ReportingController {
   @RequirePermission('report.read')
   optimizer(@Ctx() ctx: RequestContext, @Query(new ZodBody(ReportQuery)) query: ReportQuery): Promise<OptimizerKpis> {
     return this.kpis.location(ctx.scope, query);
+  }
+
+  /** FEAT-039 (DR-199): the booking analysis, read only; the period by the attempts' local opening date. */
+  @Get('locations/:locationId/reports/booking-analysis')
+  @RequirePermission('report.read')
+  bookingAnalysisFor(
+    @Ctx() ctx: RequestContext,
+    @Query(new ZodBody(BookingAnalysisQuery)) query: BookingAnalysisQuery,
+  ): Promise<BookingAnalysis> {
+    return this.bookingAnalysis.location(ctx.scope, query);
   }
 
   /** The watcher (FEAT-037; register DR-197): read-only advice on tables and their rules for the period. */

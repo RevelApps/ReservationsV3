@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { EngineCombination, EngineTable, World } from '../constraints/constraint-engine';
 import type { StaySettings, WeekService } from '../services/service-rules';
 import type { AvailabilityInput } from '../availability/availability-rules';
-import { type History, minimumAdvice, settingsAdvice, signalAdvice } from './advice-rules';
+import { type History, hindsightAdvice, minimumAdvice, settingsAdvice, signalAdvice } from './advice-rules';
 
 // FEAT-037 (register DR-197): the watcher's advice from the booking engine itself.
 
@@ -202,5 +202,45 @@ describe('signalAdvice (FEAT-037 part 3)', () => {
     expect(signalAdvice(world(), h, new Set())).toEqual([
       expect.objectContaining({ kind: 'no-shows', weekday: 6, count: 3, of: 25 }),
     ]);
+  });
+});
+
+describe('hindsightAdvice (FEAT-039: looking back)', () => {
+  // The service is over: the real clock is after the date, so the guest's question is replayed the day before.
+  const after = (w: World): AvailabilityInput => ({ ...input(w), now: new Date(`${D}T23:00:00.000Z`) });
+  const refused = [{ date: D, partySize: 2, attempts: 3, guests: 6 }];
+
+  it('calls it missed when the table that refused the pair by its minimum stayed empty', () => {
+    const items = hindsightAdvice(after(world({ occupancies: t2Taken })), refused, () => NOW);
+    expect(items).toHaveLength(1);
+    expect(items[0]).toMatchObject({
+      kind: 'minimum-hindsight',
+      partySize: 2,
+      subjects: ['T4'],
+      count: 6,
+      of: 6,
+      days: [{ date: D, verdict: 'missed', attempts: 3, guests: 6, tables: ['T4'] }],
+      changes: [{ target: 'table', id: 't4', field: 'minParty', from: 3, to: 2 }],
+    });
+  });
+
+  it('calls it a deliberate choice when that table filled up afterwards, and advises no change', () => {
+    const t4Taken = { ...t2Taken[0]!, reservationId: 'r2', seatId: 't4' };
+    const items = hindsightAdvice(after(world({ occupancies: [...t2Taken, t4Taken] })), refused, () => NOW);
+    expect(items).toHaveLength(1);
+    expect(items[0]).toMatchObject({
+      kind: 'minimum-hindsight',
+      subjects: [],
+      count: 0,
+      of: 6,
+      days: [{ date: D, verdict: 'deliberate', attempts: 3, guests: 6, times: [], tables: [] }],
+      changes: [],
+    });
+  });
+
+  it('says nothing about a party that cannot book online at all', () => {
+    expect(hindsightAdvice(after(world()), [{ date: D, partySize: 12, attempts: 1, guests: 12 }], () => NOW)).toEqual(
+      [],
+    );
   });
 });

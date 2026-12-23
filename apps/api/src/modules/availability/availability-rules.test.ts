@@ -10,6 +10,7 @@ import {
   dayStatus,
   isOutside,
   partyRoute,
+  withheldTimes,
   worldAround,
 } from './availability-rules';
 
@@ -387,5 +388,51 @@ describe('a reservation type with a fixed stay (ZC item 8)', () => {
     expect(typed.every((slot) => slot.durationMinutes === 150 && !slot.shortened)).toBe(true);
     const usual = daySlots(input({ world: open, slotMinutes: 15 }), D);
     expect(usual.every((slot) => slot.durationMinutes <= 90)).toBe(true);
+  });
+});
+
+describe('why the online channel leaves times out (FEAT-039, for the booking analysis only)', () => {
+  it('nothing is withheld when every time is offered, nor on a date already past', () => {
+    expect(withheldTimes(input(), D)).toEqual({});
+    expect(withheldTimes(input(), '2026-09-15')).toEqual({});
+    expect(withheldTimes(input({ channel: 'counter' }), D)).toEqual({});
+  });
+
+  it('own settings: online closed times, the lead time, the online maximum, a limit, a table setting', () => {
+    const dinner = service(2, '17:00', '19:00', { onlineClosedTimes: ['17:30', '18:30'] });
+    expect(withheldTimes(input({ world: world([], { services: [dinner] }) }), D)).toEqual({ online_closed: 2 });
+    expect(withheldTimes(input({ now: at(D, '16:30') }), D)).toEqual({ booking_window: 1 });
+    const noRequests = { onlineMaxParty: 10, groupRequestsEnabled: false, leadMinutes: 60, horizonDays: 90 };
+    const big = world([], { tables: [table('t1', 'za', 14)] });
+    expect(withheldTimes(input({ world: big, partySize: 12, settings: noRequests }), D)).toEqual({ online_max: 5 });
+    // No table fits twelve at all: that is not the online maximum keeping them out.
+    expect(withheldTimes(input({ partySize: 12, settings: noRequests }), D)).toEqual({ full: 5 });
+    const capped = world([booking('r1', '17:00', 60, { seatId: null, partySize: 3 })]);
+    capped.capacity!.settings = capacity({ serviceCap: 4 });
+    expect(withheldTimes(input({ world: capped }), D)).toEqual({ limit: 5 });
+    const offline = world([], { tables: [table('t1', 'za', 4, { onlineBookable: false })] });
+    expect(withheldTimes(input({ world: offline }), D)).toEqual({ table_rule: 5 });
+    const excluded = world([], { tables: [table('t1', 'za', 4, { excluded: true })] });
+    expect(withheldTimes(input({ world: excluded }), D)).toEqual({ table_rule: 5 });
+  });
+
+  it('really full: the only table is taken at every time; a time already past is not counted', () => {
+    const taken = input({ world: world([booking('r1', '16:00', 210)]) });
+    expect(withheldTimes(taken, D)).toEqual({ full: 5 });
+    // At 18:10 only 18:30 and 19:00 are ahead; both within the lead time, but taken anyway: full, not the window.
+    expect(withheldTimes({ ...taken, now: at(D, '18:10') }, D)).toEqual({ full: 2 });
+  });
+
+  it('a reservation type that is not offered at a time is its own rule', () => {
+    const open = world([], { services: [service(2, '17:00', '22:00')] });
+    const typeRule = { zoneIds: [], days: [{ weekday: 2, from: null, until: '19:30' }] };
+    expect(withheldTimes(input({ world: open, slotMinutes: 15, typeRule }), D).type_rule).toBeGreaterThan(0);
+  });
+
+  it('the offered times never change: the answer to the guest is the same with or without the analysis', () => {
+    const taken = input({ world: world([booking('r1', '17:00', 60)]) });
+    const before = daySlots(taken, D);
+    withheldTimes(taken, D);
+    expect(daySlots(taken, D)).toEqual(before);
   });
 });

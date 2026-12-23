@@ -9,6 +9,7 @@ import { ReviewsModule } from '../reviews/reviews.module';
 import { GiftCardsModule } from '../gift-cards/gift-cards.module';
 import { CAPTCHA_PROVIDERS, CAPTCHA_SETTINGS, CaptchaVerifier, PublicAbuseGuard } from './public-abuse';
 import { FramePolicyController, ManageController, PublicBookingController } from './public-booking.controller';
+import { BookingAttemptsService } from './booking-attempts.service';
 import { PublicBookingService } from './public-booking.service';
 import { PublicVoucherController } from './public-voucher.controller';
 import { ManageTokenGuard, PublicBookingGuard, PublicScopeResolver, VoucherTokenGuard } from './public-scope';
@@ -41,6 +42,7 @@ import { ManageTokenGuard, PublicBookingGuard, PublicScopeResolver, VoucherToken
     ManageTokenGuard,
     VoucherTokenGuard,
     PublicBookingService,
+    BookingAttemptsService,
   ],
   /** Self-registration (block B28a) shares the limits and the captcha. */
   exports: [PublicAbuseGuard, CaptchaVerifier, CAPTCHA_SETTINGS],

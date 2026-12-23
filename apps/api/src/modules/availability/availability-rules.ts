@@ -1,4 +1,4 @@
-import type { AvailabilitySlot, DayStatus, PartyRoute } from '@guestit/contracts';
+import type { AvailabilitySlot, DayStatus, PartyRoute, WithheldReason } from '@guestit/contracts';
 import { addDays, boundaryInstant, localDateAt, resolveLocal, timeOf, weekdayOf } from '@guestit/backend';
 import {
   type Candidate,
@@ -193,6 +193,69 @@ export function dayStatus(input: AvailabilityInput, date: string): DayStatus {
     return 'closed';
   }
   return daySlots(input, date, { first: true }).length > 0 ? 'bookable' : 'full';
+}
+
+/**
+ * FEAT-039 (DR-199): why the online channel leaves arrival times out on a date, for the booking analysis only.
+ * Never part of an answer to a guest (DR-191: a guest never learns whether a request-zone table is free). Per
+ * time of the online grid, and per time a service closes online every week: when no table would be free anyway,
+ * the engine's own reason (a limit, a type rule, a table or zone setting, or full); when one would be, the online
+ * setting that keeps it from the guest (closed online, the online maximum, the booking window). A time already
+ * past is not withheld. It runs the same checks as `daySlots`, so no rule is repeated.
+ */
+export function withheldTimes(input: AvailabilityInput, date: string): Partial<Record<WithheldReason, number>> {
+  const counts: Partial<Record<WithheldReason, number>> = {};
+  const add = (reason: WithheldReason) => {
+    counts[reason] = (counts[reason] ?? 0) + 1;
+  };
+  if (input.channel !== 'online' || date < localDateAt(input.now, input.timeZone)) return counts;
+  const { world } = input;
+  const open = arrivalTimes(date, world.services, world.exceptions, 'online', input.slotMinutes);
+  const everyWeek = world.services.map((service) => ({ ...service, onlineClosedTimes: [] }));
+  // A time closed online is judged as if it were open, so its own reason shows.
+  const asOpen: AvailabilityInput = { ...input, world: { ...world, services: everyWeek } };
+  const route = partyRoute(input);
+  for (const time of arrivalTimes(date, everyWeek, world.exceptions, 'online', input.slotMinutes)) {
+    const reading = readings(date, time, input.timeZone).find((r) => r.at.getTime() > input.now.getTime());
+    if (!reading) continue;
+    const window = bookingWindowReasons(input.settings, input.now, { date, startsAt: reading.at }, input.timeZone);
+    const inWindow = !isOutside(input, date) && window.length === 0;
+    // Without the online settings: would this time have a place for the party?
+    const place =
+      route === 'request' ? requestSlot(asOpen, date, time, reading) : tableSlot(asOpen, date, time, reading);
+    if (open.includes(time) && inWindow && route !== 'too-large' && place) continue;
+    if (!place) add(route === 'request' ? 'full' : seatReason(asOpen, date, time, reading));
+    else if (!open.includes(time)) add('online_closed');
+    else if (route === 'too-large') add('online_max');
+    else add('booking_window');
+  }
+  return counts;
+}
+
+/** Seat reasons that are the restaurant's own setting, not a table in use. */
+const SETTING_SEATS: ReadonlySet<string> = new Set([
+  'not-online',
+  'zone-cap',
+  'type-zone',
+  'service-zone',
+  'below-minimum',
+  'blocked',
+]);
+
+/** Why no table is offered at one time: a limit, a type rule, a table or zone setting, or no fitting table free. */
+function seatReason(input: AvailabilityInput, date: string, time: string, reading: Reading): WithheldReason {
+  const fixed = input.typeDurationMinutes;
+  const rule = fixed ? { minMinutes: fixed, maxMinutes: fixed } : stayRule(input.stay, input.partySize, date, time);
+  const set = feasibleSet(input.world, candidateAt(input, date, time, reading.at, rule.minMinutes));
+  if (set.candidateReasons.some((reason) => reason === 'arrival-cap' || reason === 'service-cap')) return 'limit';
+  if (set.candidateReasons.some((reason) => reason.startsWith('type-'))) return 'type_rule';
+  if (set.candidateReasons.length > 0) return 'full';
+  // A valid seat, but excluded from suggestions or in a request zone: a setting keeps it from the guest.
+  if (set.feasible.length > 0) return 'table_rule';
+  const settingOnly = set.discarded.some(
+    (seat) => seat.reasons.length > 0 && seat.reasons.every((reason) => SETTING_SEATS.has(reason)),
+  );
+  return settingOnly ? 'table_rule' : 'full';
 }
 
 // ---- internals ----

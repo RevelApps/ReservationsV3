@@ -152,11 +152,18 @@
 .reporthead {
   flex-wrap: wrap;
   justify-content: flex-end;
+  min-width: 0;
+  max-width: 100%;
 }
 .rep-tab {
   flex: none;
+  /* Three tabs (overview, booking analysis, log) are wider than a 320 px phone: scroll, never stick out. */
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
 }
 .rep-tab a {
+  flex: none;
   display: inline-flex;
   align-items: center;
   padding: 0 14px;
@@ -372,6 +379,48 @@
   .repgrid .edbar .btn-primary {
     display: none;
   }
+}
+
+/* FEAT-039: Reports → Booking analysis. */
+.ba-filters {
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-start;
+}
+.ba-filters select {
+  height: var(--btn-h);
+  min-width: 0;
+  max-width: 100%;
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-btn);
+  background: var(--surface-1);
+  padding: 0 12px;
+  font: inherit;
+  font-size: 13.5px;
+}
+.ba-stack {
+  display: grid;
+  gap: 16px;
+}
+.ba-sentence {
+  font-size: 1.125rem;
+  line-height: 1.5;
+  max-width: 72ch;
+}
+.ba-table td,
+.ba-table th {
+  font-variant-numeric: tabular-nums;
+  text-align: left;
+}
+.ba-scroll {
+  overflow-x: auto;
+}
+.ba-pattern td {
+  white-space: nowrap;
+}
+.ba-notes {
+  margin: 8px 0 0;
+  padding-left: 18px;
 }
 
 /* FEAT-037: the watcher's advice; one item per finding, the advice itself as the last line. */

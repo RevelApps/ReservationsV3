@@ -1,5 +1,6 @@
 import {
   type AcceptProposalRequest,
+  type AttemptEventRequest,
   CAPTCHA_HEADER,
   GIFT_CARD_CODE_HEADER,
   type CreateGiftCardOrderRequest,
@@ -41,6 +42,8 @@ const giftCardCode = (code: string | null | undefined) => (code ? { [GIFT_CARD_C
 export interface Write {
   idempotencyKey: string;
   captchaToken?: string;
+  /** FEAT-039: the widget attempt's headers, so the booking is linked to it. */
+  attempt?: Record<string, string>;
 }
 
 /** A hold: also the package's gift card code, when the booking is for one (DR-191 (K)). */
@@ -57,11 +60,19 @@ export const publicApi = {
       anonymous: true,
       headers: giftCardCode(code),
     }),
-  day: (slug: string, date: string, pax: number, type?: string | null, code?: string | null) =>
+  // FEAT-039: `attempt` links the search to the widget attempt (headers only, never the URL).
+  day: (
+    slug: string,
+    date: string,
+    pax: number,
+    type?: string | null,
+    code?: string | null,
+    attempt?: Record<string, string>,
+  ) =>
     apiRequest('GET', book(slug, `/availability?date=${date}&pax=${pax}${type ? `&type=${type}` : ''}`), {
       schema: DayAvailability,
       anonymous: true,
-      headers: giftCardCode(code),
+      headers: { ...giftCardCode(code), ...attempt },
     }),
   hold: (slug: string, body: PublicHoldRequest, write: HoldWrite) =>
     apiRequest('POST', book(slug, '/holds'), {
@@ -77,7 +88,7 @@ export const publicApi = {
       schema: PublicReservationResult,
       anonymous: true,
       idempotencyKey: write.idempotencyKey,
-      headers: captcha(write.captchaToken),
+      headers: { ...captcha(write.captchaToken), ...write.attempt },
     }),
   /** FEAT-025 § 3.4: what a code is worth here; one 404 for every reason it cannot be used. A POST: never in a URL. */
   giftCardCheck: (slug: string, code: string) =>
@@ -135,6 +146,9 @@ export const publicApi = {
   /** Block B32 (P13; DR-19): "shown" or "selected", once per widget session and offer; no answer body. */
   experienceEvent: (slug: string, body: ExperienceEventRequest, idempotencyKey: string) =>
     apiRequest('POST', book(slug, '/experience-events'), { body, anonymous: true, idempotencyKey }),
+  /** FEAT-039 (DR-199): a step of the widget attempt; no answer body, and a failure never reaches the guest. */
+  attemptEvent: (slug: string, body: AttemptEventRequest, idempotencyKey: string) =>
+    apiRequest('POST', book(slug, '/attempt-events'), { body, anonymous: true, idempotencyKey }),
   manageView: (token: string) => apiRequest('GET', manage(token), { schema: ManageView, anonymous: true }),
   /** ZC item 1: `acceptLate` only when the page showed the late-cancellation warning. */
   manageCancel: (token: string, idempotencyKey: string, acceptLate = false) =>

@@ -1,5 +1,6 @@
 import { HttpStatus, Inject, Injectable, Logger, type OnModuleInit } from '@nestjs/common';
 import { MenusService } from '../menus/menus.service';
+import { measuredLocations } from './booking-attempts.service';
 import type {
   CaptchaSettings,
   DayAvailability,
@@ -171,6 +172,8 @@ export class PublicBookingService extends ScopedRepository implements OnModuleIn
         ...(types ? { reservationTypes: types } : {}),
         // Block B32 (FEAT-007 P18): only then does the page ask for offers.
         bookingExperiences: await this.experiences.showsOffers(trx, scope.locationId),
+        // FEAT-039 (DR-199): off unless BOOKING_ANALYSIS_LOCATIONS names this location.
+        measureAttempts: measuredLocations(process.env)(scope.locationId),
         // Block B33 (FEAT-009 P4): Google visitors see the phone number while Google is paused or off.
         google: (await googleState(trx, scope.locationId)) === 'active' ? 'open' : 'paused',
         siblings: (
