@@ -694,8 +694,8 @@ body:has(.movebar) .toast-region {
   width: 48px;
   height: 48px;
   border-radius: 12px;
-  background: var(--color-brand-tint);
-  color: var(--color-brand-primary);
+  background: color-mix(in srgb, var(--action-bg) 12%, #fff);
+  color: var(--action-bg);
 }
 .jt-row .jt-add {
   width: 56px;

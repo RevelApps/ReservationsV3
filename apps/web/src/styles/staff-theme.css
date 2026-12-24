@@ -630,8 +630,10 @@
 /* OS-002 (21-12-2026): the staff screens now sit in the guestit. one shell, whose root is .g1s; .cms-shell no longer
    exists in the app, so without this block they fell back on the olive of theme-tokens.css. The same brand roles as
    above, without the --navigation-* of the old rail (the g1s navigation styles itself). The other .cms-shell rules
-   wait for the UIX round after the go-live. The booking pages have no .g1s and keep the restaurant's style. */
-.g1s {
+   wait for the UIX round after the go-live. The booking pages have no .g1s and keep the restaurant's style.
+   .jt-wrap (JoinTables) is drawn on the body, outside the shell. */
+.g1s,
+.jt-wrap {
   --brand-coral: var(--guestit-coral);
   --workspace-bg: var(--guestit-linen);
   --panel-bg: var(--guestit-white);

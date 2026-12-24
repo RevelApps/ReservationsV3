@@ -11,9 +11,9 @@ const dateAt = (n: number) =>
   new Date(Date.parse(`${env.dates.flow}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 
 /** Reads the floor and, with a name, books a party of 7 at `table` (on purpose) or without a table. */
-async function api(page: Page, date: string, name?: string, table?: string) {
+async function api(page: Page, date: string, name?: string, table?: string, bookingStatus = 'confirmed') {
   return page.evaluate(
-    async ({ location, date, name, table }) => {
+    async ({ location, date, name, table, bookingStatus }) => {
       const csrf = decodeURIComponent(document.cookie.match(/__Host-guestit_csrf=([^;]+)/)?.[1] ?? '');
       const me = (await (await fetch('/api/me')).json()) as { memberships: { organisationId: string | null }[] };
       const org = me.memberships.find((m) => m.organisationId)!.organisationId!;
@@ -34,6 +34,7 @@ async function api(page: Page, date: string, name?: string, table?: string) {
           date,
           time: '18:00',
           partySize: 7,
+          bookingStatus,
           channel: 'counter',
           source: 'phone',
           guest: { name },
@@ -45,7 +46,7 @@ async function api(page: Page, date: string, name?: string, table?: string) {
       });
       return { pairs, status: res.status };
     },
-    { location: UTRECHT, date, name, table },
+    { location: UTRECHT, date, name, table, bookingStatus },
   );
 }
 const signedIn = async (page: Page, person: { email: string; password: string }) => {
@@ -93,6 +94,9 @@ test('the planner: a table that is too small asks for a table with "+", and the 
   await add(question(page).getByLabel('Tafel toevoegen'), 'K2');
   await expect(question(page)).toContainText('K1 + K2');
   await expect(question(page)).toContainText('8 van 7 plaatsen');
+  // The question is drawn outside the shell and still wears its blue.
+  const colour = (l: Locator) => l.evaluate((el) => getComputedStyle(el).backgroundColor);
+  expect(await colour(question(page).getByRole('button', { name: 'Toewijzen' }))).toBe('rgb(41, 95, 227)');
   await shot(page, 'desktop-tafel-erbij');
   await question(page).getByRole('button', { name: 'Toewijzen' }).click();
   await expect(page.locator('.toast', { hasText: 'E2E Groep staat nu op tafel K1 + K2.' })).toBeVisible();
@@ -136,6 +140,7 @@ test('a phone: "Verplaats", the table, "+", and the same pair is used again', as
   await page.goto(`/l/${UTRECHT}/reservations?date=${other}`);
   await page.locator('.pb-res', { hasText: 'E2E Alleen' }).tap();
   await page.getByRole('button', { name: 'Wijzigen' }).tap();
+  await page.waitForTimeout(500);
   await shot(page, 'telefoon-wijzigen');
   await add(page.getByLabel('Tafel toevoegen'), 'K2');
   await expect(page.getByLabel('Tafel', { exact: true })).toContainText('K1 + K2');
@@ -159,6 +164,25 @@ test('a new reservation: saving a party that does not fit the chosen table asks 
   await expect(page.getByText('Reservering opgeslagen.')).toBeVisible();
   await expect(page.locator('tr, .rrow, li', { hasText: 'E2E Nieuw' }).first()).toContainText('K1 + K2');
   expect((await api(page, date)).pairs).toBe(1);
+});
+
+test('a request of a large group is accepted at two tables from the waiting button', async ({ page }) => {
+  const date = dateAt(38);
+  await signedIn(page, env.people.manager);
+  expect((await api(page, date, 'E2E Aanvraag', undefined, 'request')).status).toBe(201);
+  await page.goto(`/l/${UTRECHT}/reservations?date=${date}&view=matrix`);
+  await page.getByTestId('day-waiting').click();
+  const panel = page.getByRole('dialog', { name: 'Wacht op antwoord' });
+  await add(panel.getByLabel('Tafel kiezen voor E2E Aanvraag'), 'K1 ·');
+  await expect(question(page)).toBeVisible();
+  await add(question(page).getByLabel('Tafel toevoegen'), 'K2');
+  await question(page).getByRole('button', { name: 'Toewijzen' }).click();
+  await expect(question(page)).toHaveCount(0);
+  await panel.getByRole('button', { name: 'Accepteren' }).click();
+  await expect(page.getByText('E2E Aanvraag is geaccepteerd.')).toBeVisible();
+  const lane = (label: string) => page.getByLabel(new RegExp(`^Tafel ${label},`));
+  await expect(lane('K1')).toContainText('E2E Aanvraag');
+  await expect(lane('K2')).toContainText('E2E Aanvraag');
 });
 
 test('who may not overbook gets no question', async ({ page }) => {
