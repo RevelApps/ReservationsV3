@@ -16,7 +16,8 @@ import { infoFacts, Paperclip } from './Paperclip';
 import { ProposalBadge } from './ProposeTime';
 import { DayWaiting } from './DayWaiting';
 import { type EditorDefaults, ReservationEditor } from './ReservationEditor';
-import { useFloor, useReservations, useScope } from './queries';
+import { useFloor, useOperationalDay, useReservations, useScope } from './queries';
+import { type TableMove, useCardDrag, useTableMove } from './useTableMove';
 
 /**
  * Bookings on a phone (FEAT-017 item 3; register DR-142): the date row with
@@ -67,6 +68,8 @@ export function PhoneBookings() {
     () => [...(reservations.data?.items ?? [])].sort((a, b) => a.startAt.localeCompare(b.startAt)),
     [reservations.data],
   );
+  const operational = useOperationalDay(date);
+  const move = useTableMove({ rows, floor: floor.data, seats, turnMinutes: operational.data?.turnMinutes });
   const sum = totals(rows);
   const open = (id: string) => update({ r: id }, false);
   const close = () => update({ r: null });
@@ -171,7 +174,7 @@ export function PhoneBookings() {
       ) : view === 'calendar' ? (
         <Calendar rows={rows} seats={seats} onOpen={open} />
       ) : (
-        <Tables rows={rows} floor={floor.data} live={date === today} onOpen={open} />
+        <Tables rows={rows} floor={floor.data} live={date === today} onOpen={open} move={move} />
       )}
 
       {selected === 'new' && can('reservation.create') ? (
@@ -193,9 +196,18 @@ export function PhoneBookings() {
             onClose={close}
             onCreated={() => undefined}
             onAdd={() => update({ r: 'new' })}
+            onMove={
+              move.allowed(selectedReservation)
+                ? () => {
+                    update({ r: null, view: 'tables' });
+                    move.begin(selectedReservation);
+                  }
+                : undefined
+            }
           />
         </SlideOver>
       ) : null}
+      {move.bar}
     </div>
   );
 }
@@ -255,20 +267,25 @@ function Tables({
   floor,
   live,
   onOpen,
+  move,
 }: {
   rows: Reservation[];
   floor: ReturnType<typeof useFloor>['data'];
   live: boolean;
   onOpen: (id: string) => void;
+  move: TableMove;
 }) {
   const { t } = useTranslation();
   const seats = seatIndex(floor);
+  const cards = useCardDrag(move);
+  const marked = cards.carried ?? move.moving;
   const onTable = (tableId: string) =>
     rows.filter((r) => r.seatId && (seats.get(r.seatId)?.tableIds ?? []).includes(tableId));
   const unplaced = rows.filter((r) => isLive(r) && !r.seatId);
   const zones = (floor?.zones ?? []).filter((z) => !z.archived).sort((a, b) => a.sortOrder - b.sortOrder);
   return (
-    <div className="pb-list" aria-label={t('phone.view.tables')} role="region">
+    <div className={`pb-list${marked ? ' mv-on' : ''}`} aria-label={t('phone.view.tables')} role="region">
+      {cards.ghost}
       {zones.map((zone) => {
         const tables = (floor?.tables ?? [])
           .filter((x) => x.zoneId === zone.id && !x.archived)
@@ -281,11 +298,26 @@ function Tables({
               const here = onTable(table.id);
               const seated = here.some((r) => isLive(r) && (r.visitStatus === 'seated' || r.visitStatus === 'arrived'));
               return (
-                <div key={table.id} className="pb-table">
+                <div
+                  key={table.id}
+                  className={`pb-table${move.mark(marked, table.id)}${cards.over === table.id ? ' mv-hot' : ''}`}
+                  data-table={table.id}
+                  data-label={table.label}
+                  onClickCapture={
+                    move.moving
+                      ? (event) => {
+                          event.stopPropagation();
+                          move.pick(table.id);
+                        }
+                      : undefined
+                  }
+                >
                   <div className="pb-table-head">
                     <b className="mono">{table.label}</b>
                     <span className="ink3">{t('phone.seats', { count: table.seats })}</span>
-                    {live ? (
+                    {marked ? (
+                      <span className="mv-why">{move.says(marked, table.id)}</span>
+                    ) : live ? (
                       <span className={`pill ${seated ? 'pos' : 'neu'}`}>
                         {seated ? t('phone.state.seated') : t('phone.state.free')}
                       </span>
@@ -295,7 +327,7 @@ function Tables({
                     <p className="pb-none">{t('phone.noReservations')}</p>
                   ) : (
                     here.map((r) => (
-                      <div key={r.id} className="pb-at">
+                      <div key={r.id} className="pb-at" onPointerDown={(event) => cards.down(event, r)}>
                         <span className="pb-time mono">{r.time}</span>
                         <Line r={r} table={table.label} onOpen={onOpen} />
                       </div>
@@ -311,7 +343,7 @@ function Tables({
         <section className="pb-zone" aria-label={t('phone.unplaced')}>
           <h3>{t('phone.unplaced')}</h3>
           {unplaced.map((r) => (
-            <div key={r.id} className="pb-at">
+            <div key={r.id} className="pb-at" onPointerDown={(event) => cards.down(event, r)}>
               <span className="pb-time mono">{r.time}</span>
               <Line r={r} table={null} onOpen={onOpen} />
             </div>

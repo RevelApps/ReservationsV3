@@ -778,7 +778,6 @@
       "enter": "Planification plein écran",
       "leave": "Quitter le plein écran (Échap)"
     },
-    "moved": "Déplacée à {time}.",
     "undo": "Annuler",
     "undone": "Rétablie.",
     "period": {
@@ -811,13 +810,6 @@
       }
     },
     "swap": {
-      "busy": "{table} est occupée à {time}",
-      "by": "par {name} ({party} p., {time}).",
-      "byMany": "par {names}.",
-      "explain": "L’échange place {a} à {to} et {b} à {from}.",
-      "onlyOne": "L’échange n’est possible que si une seule réservation occupe cette table.",
-      "do": "Échanger les tables",
-      "keep": "Ne pas déplacer",
       "done": "{a} est maintenant à {to}, {b} à {from}."
     },
     "guestTab": {
@@ -924,6 +916,27 @@
       "declineAsk": "Êtes-vous sûr ?",
       "declineYes": "Oui, refuser",
       "declined": "Refusé."
+    },
+    "move": {
+      "button": "Déplacer",
+      "pick": "Touchez la nouvelle table",
+      "ask": "Déplacer vers la table {table} ?",
+      "askSwap": "Échanger avec la table {table} ?",
+      "swapDetail": "{a} vers {to}, {b} vers {from}",
+      "yes": "D’accord",
+      "no": "Non",
+      "stop": "Arrêter",
+      "done": "{name} est maintenant à la table {table}.",
+      "at": "Table {table} : {state}",
+      "fit": {
+        "own": "est ici",
+        "free": "libre",
+        "swap": "échanger",
+        "max": "max. {count} personnes",
+        "min": "à partir de {count} personnes",
+        "taken": "occupée",
+        "blocked": "bloquée"
+      }
     }
   },
   "wait": {
@@ -1070,7 +1083,7 @@
     "zoneLabel": "Zone",
     "free": "Libre",
     "atTable": "Clients à table",
-    "hint": "Cliquez sur une table libre pour une réservation, sur une table occupée pour l'ouvrir.",
+    "hint": "Cliquez sur une table libre pour une réservation, sur une table occupée pour l'ouvrir. Maintenez une table pour la déplacer.",
     "emptyTitle": "Aucune table dans cette zone",
     "emptyBody": "Ajoutez des tables dans les paramètres.",
     "tablesLabel": "Tables de {zone}",

@@ -778,7 +778,6 @@
       "enter": "Volledig scherm plannen",
       "leave": "Volledig scherm verlaten (Esc)"
     },
-    "moved": "Verzet naar {time}.",
     "undo": "Ongedaan maken",
     "undone": "Teruggezet.",
     "period": {
@@ -811,13 +810,6 @@
       }
     },
     "swap": {
-      "busy": "{table} is om {time} bezet",
-      "by": "door {name} ({party} p, {time}).",
-      "byMany": "door {names}.",
-      "explain": "Wisselen zet {a} op {to} en {b} op {from}.",
-      "onlyOne": "Wisselen kan alleen als er één reservering op die tafel staat.",
-      "do": "Wissel van tafel",
-      "keep": "Niet verplaatsen",
       "done": "{a} zit nu op {to}, {b} op {from}."
     },
     "guestTab": {
@@ -924,6 +916,27 @@
       "declineAsk": "Weet je het zeker?",
       "declineYes": "Ja, afwijzen",
       "declined": "Afgewezen."
+    },
+    "move": {
+      "button": "Verplaats",
+      "pick": "Tik op de nieuwe tafel",
+      "ask": "Verplaatsen naar tafel {table}?",
+      "askSwap": "Wisselen met tafel {table}?",
+      "swapDetail": "{a} naar {to}, {b} naar {from}",
+      "yes": "Akkoord",
+      "no": "Nee",
+      "stop": "Stop",
+      "done": "{name} staat nu op tafel {table}.",
+      "at": "Tafel {table}: {state}",
+      "fit": {
+        "own": "zit hier nu",
+        "free": "vrij",
+        "swap": "wisselen",
+        "max": "max. {count} personen",
+        "min": "vanaf {count} personen",
+        "taken": "bezet",
+        "blocked": "geblokkeerd"
+      }
     }
   },
   "wait": {
@@ -1070,7 +1083,7 @@
     "zoneLabel": "Zone",
     "free": "Vrij",
     "atTable": "Gasten aan tafel",
-    "hint": "Klik op een lege tafel voor een reservering, op een bezette om hem te openen.",
+    "hint": "Klik op een lege tafel voor een reservering, op een bezette om hem te openen. Houd een tafel vast om te verplaatsen.",
     "emptyTitle": "Geen tafels in deze zone",
     "emptyBody": "Voeg tafels toe in de instellingen.",
     "tablesLabel": "Tafels van {zone}",

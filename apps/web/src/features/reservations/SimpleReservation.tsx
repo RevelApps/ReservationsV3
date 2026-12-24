@@ -46,6 +46,8 @@ interface Props {
   onCancel: (() => void) | null;
   /** Only for who manages the location; everyone else sees this panel only. */
   onAdvanced: ((part: 'attachments' | 'invoice' | null) => void) | null;
+  /** "Move": the panel closes and the next tapped table is the new one. */
+  onMove?: () => void;
   onClose: () => void;
 }
 
@@ -114,7 +116,7 @@ export function SimpleReservation(p: Props) {
             <Icon name={p.step.icon} /> {p.step.label}
           </button>
         ) : null}
-        {!changing && (phone || p.editable) ? (
+        {!changing && (phone || p.editable || p.onMove) ? (
           <div className="sr-two">
             {phone ? (
               <a className="btn-secondary" href={`tel:${phone}`}>
@@ -124,6 +126,11 @@ export function SimpleReservation(p: Props) {
             {p.editable ? (
               <button type="button" className="btn-secondary" onClick={() => setChanging(true)}>
                 <Icon name="pencil" /> {t('res.simple.change')}
+              </button>
+            ) : null}
+            {p.onMove ? (
+              <button type="button" className="btn-secondary sr-move" onClick={p.onMove}>
+                <Icon name="table" /> {t('res.move.button')}
               </button>
             ) : null}
           </div>

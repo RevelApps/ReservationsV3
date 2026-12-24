@@ -3375,29 +3375,6 @@ select.selin {
   }
 }
 
-/* FEAT-024 P2: the swap bar after a drop on an occupied table (prototype .wisselbalk). */
-.wisselbalk {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  flex-wrap: wrap;
-  flex: none;
-  background: #fff4d6;
-  border: 1px solid #e0a100;
-  border-radius: 12px;
-  padding: 10px 14px;
-  margin: 0 0 10px;
-  color: #3d3000;
-}
-.wisselbalk .tx {
-  flex: 1;
-  min-width: 220px;
-  line-height: 1.4;
-}
-.wisselbalk button {
-  min-height: 44px;
-}
-
 /* FEAT-024 P2: the vertical time matrix (prototype GB-VERT: time down, tables as columns). */
 .mx.v {
   min-width: max-content;

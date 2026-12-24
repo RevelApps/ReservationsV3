@@ -1,4 +1,4 @@
-import type { Locale } from '@guestit/contracts';
+import type { Locale, Reservation } from '@guestit/contracts';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router';
@@ -23,6 +23,7 @@ import { guestLabel } from '../reservations/labels';
 import { QuickReservationPanel } from '../reservations/QuickReservationPanel';
 import { type EditorDefaults, ReservationEditor } from '../reservations/ReservationEditor';
 import { useNow } from '../reservations/useNow';
+import { useCardDrag, useTableMove } from '../reservations/useTableMove';
 import { SOON_MINUTES, tableStates } from './model';
 import { WalkInPanel } from './WalkInPanel';
 
@@ -95,13 +96,20 @@ export function FloorPage() {
     setFull(null);
     go({ r: null, table: null });
   };
+  const move = useTableMove({ rows, floor: floor.data, seats, turnMinutes: day.data?.turnMinutes });
+  const cards = useCardDrag(move, (id) => go({ zone: id }));
+  const marked = cards.carried ?? move.moving;
+  const beginMove = (r: Reservation) => {
+    closePanel();
+    move.begin(r);
+  };
   const canWalkIn = isToday && can('reservation.create') && can('table.assign');
 
   const loading = reservations.isPending || floor.isPending;
   const failed = reservations.error ?? floor.error;
 
   return (
-    <div className="resscreen">
+    <div className={`resscreen${marked ? ' mv-on' : ''}`}>
       {/* FEAT-014 item 1: the same toolbar as Bookings — same row, height and place, counters out. */}
       <div className="planhead dayhead-bar floorhead">
         <div className="ph-left">
@@ -146,6 +154,7 @@ export function FloorPage() {
                     type="button"
                     className={zone?.id === z.id ? 'on' : undefined}
                     aria-pressed={zone?.id === z.id}
+                    data-zone={z.id}
                     onClick={() => go({ zone: z.id })}
                   >
                     {z.name}
@@ -232,13 +241,23 @@ export function FloorPage() {
                         })
                       : t('floor.tileFree', { table: table.label });
                   return (
-                    <li key={table.id}>
+                    <li
+                      key={table.id}
+                      className={`ftcell${move.mark(marked, table.id)}${cards.over === table.id ? ' mv-hot' : ''}`}
+                      data-table={table.id}
+                      data-label={table.label}
+                      onPointerDown={(event) => cards.down(event, current ?? next)}
+                    >
                       <button
                         type="button"
                         className={`ftile ${current ? 'bezet' : 'vrij'}`}
                         aria-label={label}
-                        disabled={!current && !can('reservation.create')}
-                        onClick={() => go(current ? { r: current.id, table: null } : { r: 'new', table: table.id })}
+                        disabled={!marked && !current && !can('reservation.create')}
+                        onClick={() =>
+                          move.moving
+                            ? move.pick(table.id)
+                            : go(current ? { r: current.id, table: null } : { r: 'new', table: table.id })
+                        }
                       >
                         <span className="ft-head">
                           <b>{table.label}</b>
@@ -294,6 +313,12 @@ export function FloorPage() {
                           </span>
                         ) : null}
                       </button>
+                      {marked ? <span className="mv-why">{move.says(marked, table.id)}</span> : null}
+                      {current && !marked && selected === current.id && move.allowed(current) ? (
+                        <button type="button" className="mv-btn" data-move="" onClick={() => beginMove(current)}>
+                          {t('res.move.button')}
+                        </button>
+                      ) : null}
                     </li>
                   );
                 })}
@@ -343,10 +368,13 @@ export function FloorPage() {
               onClose={closePanel}
               onCreated={() => undefined}
               onAdd={() => go({ r: 'new', table: null })}
+              onMove={move.allowed(selectedReservation) ? () => beginMove(selectedReservation) : undefined}
             />
           </SlideOver>
         ) : null}
       </DockedLayout>
+      {cards.ghost}
+      {move.bar}
       {walkIn ? <WalkInPanel onClose={() => setWalkIn(false)} /> : null}
     </div>
   );
