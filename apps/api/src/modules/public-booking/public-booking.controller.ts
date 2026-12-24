@@ -259,7 +259,7 @@ export class PublicBookingController {
     @Res({ passthrough: true }) response: Response,
   ): Promise<StreamableFile> {
     const file = await this.assets.publicContent(scope, assetIdOf(assetId));
-    imageHeaders(response, 'public, max-age=86400');
+    imageHeaders(response, 'public, max-age=86400', 'cross-origin');
     return new StreamableFile(file.bytes, { type: file.contentType, length: file.bytes.length });
   }
 

@@ -66,6 +66,27 @@ describe('the e-mail layout (FEAT-022)', () => {
     ).toBeUndefined();
   });
 
+  it('the logo bar reaches the edges without negative margins, which web mail drops; its alt text is readable', () => {
+    const htmlOf = (background: string, bar = true) => {
+      const design = designed({ logo: { height: 56, background, bar, centred: true, image: 'a1' } });
+      const layout = emailLayout({ design, locale: 'nl', template: 'confirmation', imageUrl: image, manageLink: link });
+      return renderMessage('nl', defaultTemplate('nl', 'confirmation'), values, layout).html;
+    };
+    const dark = htmlOf('#425363');
+    expect(dark).not.toMatch(/margin:[^;"]*-\d/);
+    // The bar comes before the padded text, straight in the card.
+    expect(dark).toMatch(
+      /border-radius:12px"><div style="text-align:center;padding:20px 28px;[^"]*background:#425363;">/,
+    );
+    expect(dark.indexOf('<img')).toBeLessThan(dark.indexOf('padding:28px 28px 12px'));
+    expect(dark).toMatch(/<img[^>]*color:#FFFFFF/);
+    expect(htmlOf('#FFFFFF')).toMatch(/<img[^>]*color:#1D1D1B/);
+    // Without the bar the logo stays inside the padded text.
+    const loose = htmlOf('#425363', false);
+    expect(loose.indexOf('<img')).toBeGreaterThan(loose.indexOf('padding:28px 28px 12px'));
+    expect(dark.split('<div').length).toBe(dark.split('</div>').length);
+  });
+
   it('FEAT-024 (DR-161 ao): a logo bar without its own colour takes the Kopbalk colour', () => {
     const design = designed({ logo: { height: 40, background: null, bar: true, centred: false, image: 'a1' } });
     design.palette.bar = '#2B2B2B';
