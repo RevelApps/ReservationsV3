@@ -70,6 +70,27 @@ export function representativeTimes<T>(list: readonly T[], keep: T | null, max =
   return [...picked].sort((a, b) => a - b).map((i) => list[i]!);
 }
 
+/**
+ * The times of a chosen type (owner of De Koncurrent, 24-12-2026): one per half hour, on the clock
+ * (12:00, 12:30), so the guest sees every moment at once and never a random quarter. Is the half hour
+ * itself full, then the next free time in it takes its place; the guest's own choice stays in view.
+ */
+export function halfHourTimes<T extends { time: string; occurrence?: unknown; route?: string }>(
+  list: readonly T[],
+  keep: T | null,
+): T[] {
+  const byHalf = new Map<string, T>();
+  for (const slot of list) {
+    const half = `${slot.time.slice(0, 2)}${Number(slot.time.slice(3, 5)) < 30 ? 'a' : 'b'}${String(slot.occurrence ?? '')}`;
+    const seen = byHalf.get(half);
+    // A time to book goes before one that is only a request.
+    if (!seen || slot === keep || (seen !== keep && seen.route === 'request' && slot.route === 'book')) {
+      byHalf.set(half, slot);
+    }
+  }
+  return [...byHalf.values()];
+}
+
 /** YYYY-MM moved by whole months. */
 function shiftMonth(month: string, step: number): string {
   const [y, m] = month.split('-').map(Number) as [number, number];
@@ -267,6 +288,7 @@ export function BookingFlow({
     attempt.onStart(() => {
       if (step !== 'choose' || !date || route === 'too-large' || !dayQuery.data) return;
       publicApi.day(slug, date, pax, bookedType, packageCode, attempt.search(date, pax)).catch(() => {});
+      if (typeMissing) return; // no times on screen yet
       attempt.track('offer_viewed', { offeredTimes: dayQuery.data.slots.map((option) => option.time).slice(0, 200) });
     });
   });
@@ -276,10 +298,10 @@ export function BookingFlow({
   }, [route, pax, attempt]);
   // FEAT-039: the times the guest was offered for this search; a failure that never reached the server.
   useEffect(() => {
-    if (step === 'choose' && dayQuery.data) {
+    if (step === 'choose' && dayQuery.data && !typeMissing) {
       attempt.track('offer_viewed', { offeredTimes: dayQuery.data.slots.map((option) => option.time).slice(0, 200) });
     }
-  }, [dayQuery.data, step, attempt]);
+  }, [dayQuery.data, step, typeMissing, attempt]);
   useEffect(() => {
     if (dayQuery.error && !(dayQuery.error instanceof ApiError))
       attempt.track('technical_error', { errorCode: 'network' });
@@ -583,7 +605,7 @@ export function BookingFlow({
   const slots = dayQuery.data?.slots ?? [];
   // B37 redesign: the guest's time stays chosen while the new date or party still offers it, never another one.
   const current =
-    selected && date && status === 'bookable'
+    selected && date && status === 'bookable' && !typeMissing
       ? (slots.find((option) => slotKey(option) === slotKey(selected)) ?? null)
       : null;
   const maxPax = location.groupRequestsEnabled
@@ -678,7 +700,13 @@ export function BookingFlow({
     const weekFrom = Math.min(weekStart ?? at - (at % 7), Math.max(0, dates.length - 1));
     const week = dates.slice(weekFrom, weekFrom + 7);
     const monthText = week.length ? weekLabel(week[0]!, week[week.length - 1]!, locale) : '';
-    const shownTimes = allTimes ? slots : representativeTimes(slots, current);
+    // A type has its own hours: its times show at once, without "All times".
+    const ownTimes = Boolean(chosenType || packageType);
+    const shownTimes = ownTimes
+      ? halfHourTimes(slots, current)
+      : allTimes
+        ? slots
+        : representativeTimes(slots, current);
     const ownButton = Boolean(location.design.texts[locale]?.button?.trim());
     const label = own('button', t('pub.continue'));
     body = (
@@ -908,7 +936,12 @@ export function BookingFlow({
               <h2 className="pub-h" id="pub-times-h">
                 {own('timesHeading', t('pub.time.label'))}
               </h2>
-              {date && status === 'bookable' && slots.length > FIRST_TIMES && !challenge ? (
+              {date &&
+              status === 'bookable' &&
+              !typeMissing &&
+              !ownTimes &&
+              slots.length > FIRST_TIMES &&
+              !challenge ? (
                 <button
                   type="button"
                   className="pub-more"
@@ -942,6 +975,9 @@ export function BookingFlow({
                 onBack={() => setChallenge(null)}
                 waits={challengeWaitsForGuest}
               />
+            ) : typeMissing && status === 'bookable' ? (
+              // Every type has its own times (owner of De Koncurrent, 24-12-2026): first the type, then its times.
+              <p className="pub-hint">{t('pub.type.first')}</p>
             ) : !statuses || (date && dayQuery.isPending) ? (
               <LoadingState />
             ) : (
@@ -977,7 +1013,6 @@ export function BookingFlow({
               </div>
             )}
             {busy ? <p role="status">{t('pub.time.holding')}</p> : null}
-            {typeMissing && current ? <p className="pub-hint">{t('pub.type.choose')}</p> : null}
             {offers && !challenge ? (
               <ExperienceCard
                 offers={offers.list}
@@ -1029,7 +1064,9 @@ export function BookingFlow({
                     ? t('pub.continueAt', { label, time: current.time })
                     : ownButton
                       ? label
-                      : t('pub.date.choose')}
+                      : typeMissing && status === 'bookable'
+                        ? t('pub.type.pick')
+                        : t('pub.date.choose')}
                 </button>
               </div>
             )}

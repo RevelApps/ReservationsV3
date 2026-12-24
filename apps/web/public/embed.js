@@ -90,8 +90,8 @@
     '.gi-launch:focus-visible,.gi-close:focus-visible{outline:3px solid ' + G1.outline + ';outline-offset:3px}' +
     '.gi-launch.gi-hide{opacity:0;pointer-events:none;transition-duration:120ms}' +
     '.gi-ico{flex:none;display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:' + G1.action + ';color:#fff}' +
-    '.gi-root{position:fixed;inset:0;z-index:' + Z + '}' +
-    '.gi-scrim{position:absolute;inset:0;background:rgba(14,17,24,.45);opacity:0;transition:opacity ' + OPEN_MS + 'ms ease}' +
+    '.gi-root{position:fixed;top:0;right:0;bottom:0;left:0;z-index:' + Z + '}' +
+    '.gi-scrim{position:absolute;top:0;right:0;bottom:0;left:0;background:rgba(14,17,24,.45);opacity:0;transition:opacity ' + OPEN_MS + 'ms ease}' +
     '.gi-root.gi-open .gi-scrim{opacity:1}' +
     '.gi-sheet{position:absolute;top:16px;right:16px;bottom:16px;width:min(440px,calc(100vw - 32px));overflow:hidden;' +
     'background:' + G1.linen + ';border-radius:20px;box-shadow:0 24px 60px rgba(14,17,24,.40),0 0 0 1px rgba(14,17,24,.10)}' +
@@ -100,9 +100,15 @@
     '.gi-root.gi-open .gi-sheet iframe{opacity:1}' +
     '.gi-close{position:absolute;top:10px;right:10px;z-index:1;display:grid;place-items:center;width:44px;height:44px;margin:0;padding:0;' +
     'border:0;border-radius:50%;background:' + G1.graphite + ';color:#fff;cursor:pointer;box-shadow:0 2px 8px rgba(14,17,24,.3)}' +
+    '.gi-close span{display:none}' +
+    // A phone: part of the site stays visible above the panel (owner, 2026-12-24). The height is a share of
+    // .gi-root, the visible area; never vh: Safari counts its own bars in it, and on a small iPhone the top of
+    // the panel, with the languages and the close button, then falls off the screen.
     '@media (max-width:560px){' +
     '.gi-launch{bottom:16px;height:56px;padding:0 18px 0 12px}' +
-    '.gi-sheet,.gi-root[data-side=left] .gi-sheet{top:auto;left:0;right:0;bottom:0;width:100%;height:min(92vh,820px);border-radius:20px 20px 0 0}}' +
+    '.gi-sheet,.gi-root[data-side=left] .gi-sheet{top:auto;left:0;right:0;bottom:0;width:100%;height:84%;max-height:720px;border-radius:20px 20px 0 0}' +
+    '.gi-close{display:flex;align-items:center;gap:8px;width:auto;padding:0 16px 0 14px;border-radius:22px;font:700 15px/1 Inter,system-ui,-apple-system,sans-serif}' +
+    '.gi-close span{display:inline}}' +
     '@media (prefers-reduced-motion:reduce){.gi-launch,.gi-scrim,.gi-sheet,.gi-sheet iframe{transition:none!important}}';
   var CAL =
     '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" ' +
@@ -197,6 +203,9 @@
     shut.className = 'gi-close';
     shut.innerHTML = CROSS;
     shut.setAttribute('aria-label', closeLabel);
+    var word = document.createElement('span');
+    word.textContent = closeLabel;
+    shut.appendChild(word);
     shut.addEventListener('click', close);
     sheet.appendChild(shut);
     sheet.appendChild(frame('100%'));

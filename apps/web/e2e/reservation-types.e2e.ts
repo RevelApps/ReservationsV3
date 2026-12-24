@@ -64,11 +64,10 @@ async function bookWithType(page: Page, type: string, days: number) {
   const question = page.getByRole('radiogroup', { name: /Waar kom je voor/ });
   await expect(question).toBeVisible();
   const next = page.getByRole('button', { name: /^(Verder|Kies een tijd)/ });
-  // The choice is required: a time alone does not continue without a type.
-  await expect(next).toBeDisabled();
-  await page.getByRole('group', { name: 'Beschikbare tijden' }).getByRole('button').first().click();
-  await expect(page.getByText('Kies waarvoor je komt om verder te gaan.')).toBeVisible();
-  await expect(next).toBeDisabled();
+  // The choice comes first: every type has its own times, so none shows before it.
+  await expect(page.getByText('Kies eerst waarvoor je komt. Dan zie je de tijden.')).toBeVisible();
+  await expect(page.getByRole('group', { name: 'Beschikbare tijden' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Kies waarvoor je komt' })).toBeDisabled();
   await question.getByRole('radio', { name: type }).click();
   await expect(question.getByRole('radio', { name: type })).toHaveAttribute('aria-checked', 'true');
   return { question, next };
