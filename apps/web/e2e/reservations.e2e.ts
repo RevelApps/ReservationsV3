@@ -248,7 +248,7 @@ test.describe('the reservation workflow (Dutch)', () => {
     const sleep = () => page.getByRole('button', { name: /^E2E Sleep, 17:00/ });
     await expect(k1).toContainText('E2E Sleep');
 
-    // Move onto K2, where E2E Bezet sits at the same time: FEAT-024 P2 (prototype wisselBalk) asks to swap.
+    // Move onto K2, where E2E Bezet sits at the same time: FEAT-024 P2 asks to swap.
     const drop = async () => {
       const from = (await sleep().boundingBox())!;
       const lane = (await k2.boundingBox())!;
@@ -259,18 +259,18 @@ test.describe('the reservation workflow (Dutch)', () => {
       await page.mouse.up();
     };
     await drop();
-    const bar = page.locator('.wisselbalk');
-    await expect(bar).toContainText('K2 is om 17:00 bezet');
+    const bar = page.locator('.movebar');
+    await expect(bar).toContainText('Wisselen met tafel K2?');
     await expect(bar).toContainText('E2E Bezet');
     // "Do not move" changes nothing; nothing is reported saved.
-    await bar.getByRole('button', { name: 'Niet verplaatsen' }).click();
+    await bar.getByRole('button', { name: 'Nee' }).click();
     await expect(bar).toHaveCount(0);
     await expect(page.getByText('Wijzigingen opgeslagen.')).toHaveCount(0);
     await expect(k1).toContainText('E2E Sleep');
     await expect(k2).not.toContainText('E2E Sleep');
     // "Swap tables" moves both in one change on the server.
     await drop();
-    await bar.getByRole('button', { name: 'Wissel van tafel' }).click();
+    await bar.getByRole('button', { name: 'Akkoord' }).click();
     await expect(page.locator('.toast', { hasText: 'E2E Sleep zit nu op K2' })).toBeVisible();
     await page.reload();
     await expect(k2).toContainText('E2E Sleep');

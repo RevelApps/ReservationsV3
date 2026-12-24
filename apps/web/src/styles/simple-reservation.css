@@ -462,3 +462,171 @@ body:has(.slideover:not(.docked, .closing)) .daywaiting,
     height: 19px;
   }
 }
+
+/* Moving a booking to another table (owner of De Koncurrent, 2026-12-24): hold and drag, or "Move" and tap. */
+.movebar {
+  position: fixed;
+  left: 50%;
+  bottom: calc(16px + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  z-index: 190;
+  width: min(620px, calc(100vw - 24px));
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 12px 12px 18px;
+  border-radius: 16px;
+  background: #0e1118;
+  color: #fff;
+  box-shadow: 0 14px 40px rgba(14, 17, 24, 0.32);
+}
+.movebar p {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+}
+.movebar b,
+.movebar span {
+  display: block;
+  line-height: 1.35;
+}
+.movebar b {
+  font-size: 16px;
+}
+.movebar span {
+  font-size: 14px;
+  color: #c3c8d3;
+}
+.movebar button {
+  flex: none;
+  min-height: 48px;
+  padding: 0 16px;
+  border: 1px solid #4a5265;
+  border-radius: 12px;
+  background: none;
+  color: #fff;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.movebar .yes {
+  background: #295fe3;
+  border-color: #295fe3;
+}
+.movebar button:focus-visible {
+  outline: 3px solid #739eff;
+  outline-offset: 2px;
+}
+body:has(.movebar) .toast-region {
+  bottom: calc(112px + env(safe-area-inset-bottom));
+}
+/* Room below the last table, so the bar never covers it. */
+.mv-on .fgrid,
+.pb-list.mv-on {
+  padding-bottom: 110px;
+}
+.mv-ghost {
+  position: fixed;
+  z-index: 195;
+  pointer-events: none;
+  transform: translate(-50%, -120%);
+  padding: 9px 14px;
+  border: 2px solid #295fe3;
+  border-radius: 13px;
+  background: #fff;
+  box-shadow: 0 16px 36px rgba(14, 17, 24, 0.25);
+  white-space: nowrap;
+}
+.mv-ghost b,
+.mv-ghost span {
+  display: block;
+}
+.mv-ghost span {
+  font-size: 13px;
+  color: #4a5060;
+}
+.mv-btn {
+  position: absolute;
+  z-index: 6;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 11px;
+  background: #295fe3;
+  color: #fff;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.mv-btn:focus-visible {
+  outline: 3px solid #739eff;
+  outline-offset: 2px;
+}
+.ftcell {
+  position: relative;
+}
+.ftcell .mv-btn {
+  right: 8px;
+  bottom: 8px;
+}
+/* On the floor overview of a wide screen the panel stands beside the tables: the button on the table is enough. */
+.dockslot .sr-move {
+  display: none;
+}
+.ftile,
+.pb-at,
+.mx-blk {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.mv-why {
+  font-size: 13px;
+  font-weight: 600;
+}
+.ftcell .mv-why {
+  position: absolute;
+  right: 10px;
+  bottom: 9px;
+  padding: 2px 8px;
+  border-radius: 8px;
+  background: #fff;
+  pointer-events: none;
+}
+.pb-table .mv-why {
+  margin-left: auto;
+}
+.mv-free .mv-why {
+  color: #1d4cc0;
+}
+.mv-swap .mv-why {
+  color: #7d5200;
+}
+:is(.ftcell, .pb-table, .mx-lane):is(.mv-no, .mv-own) {
+  opacity: 0.45;
+}
+.ftcell:is(.mv-free, .mv-swap) .ftile,
+.pb-table:is(.mv-free, .mv-swap) {
+  border: 2px dashed #295fe3;
+}
+.ftcell.mv-swap .ftile,
+.pb-table.mv-swap {
+  border-color: #b5790f;
+}
+.ftcell.mv-hot:is(.mv-free, .mv-swap) .ftile,
+.pb-table.mv-hot:is(.mv-free, .mv-swap) {
+  border-style: solid;
+  background: #dbe6ff;
+}
+.mx-lane:is(.mv-free, .mv-swap) {
+  background-color: #eef3ff;
+  box-shadow: inset 0 0 0 1.5px #9db8f7;
+}
+.mx-lane.mv-swap {
+  background-color: #fdf5e4;
+  box-shadow: inset 0 0 0 1.5px #dcb66d;
+}
+.mx-lane.mv-hot:is(.mv-free, .mv-swap) {
+  background-color: #dbe6ff;
+  box-shadow: inset 0 0 0 2px #295fe3;
+}

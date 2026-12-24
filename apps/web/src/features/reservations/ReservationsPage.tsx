@@ -39,6 +39,7 @@ import { DayWaiting } from './DayWaiting';
 import { ServicePrint } from './ServicePrint';
 import { useFloor, useOperationalDay, useRefreshReservations, useReservations, useScope } from './queries';
 import { type MatrixActions, TimeMatrix } from './TimeMatrix';
+import { useTableMove } from './useTableMove';
 import { useNow } from './useNow';
 import { type Period, PeriodOverview, periodLabel, shiftMonth } from './PeriodOverview';
 import { countBy, relativeDay, useMatrixOrientation, usePlanFocus } from './toolbar';
@@ -106,16 +107,6 @@ export function ReservationsPage() {
   // DR-191 (P): the print view of this service's list, while the browser prints it.
   const [printing, setPrinting] = useState(false);
   const donePrinting = useCallback(() => setPrinting(false), []);
-  // FEAT-024 P2 (prototype wisselBalk): a drop on a table that another booking holds asks to swap.
-  const [swapAsk, setSwapAsk] = useState<{
-    a: Reservation;
-    b: Reservation | null;
-    others: string[];
-    tableId: string;
-    date: string;
-    time: string;
-    occurrence?: 'first' | 'second';
-  } | null>(null);
   const folds = useFoldedGroups();
   // A new reservation at a table (block B18: a free table on the floor overview links here with ?table=).
   const [defaults, setDefaults] = useState<EditorDefaults>(() => {
@@ -269,6 +260,12 @@ export function ReservationsPage() {
   // A drag the capacity refuses says why (describeProblem) and the list refreshes
   // (onSettled); it is not "someone else changed this" (block B26, DR-111 e).
   const dragAnswers = { answers: ['CAPACITY_CHANGED'] } as const;
+  const move = useTableMove({ rows, floor: floor.data, seats, turnMinutes: day.data?.turnMinutes });
+  // The planner shows every table, so moving from the list goes there.
+  const beginMove = (r: Reservation) => {
+    update({ r: null, view: 'matrix' });
+    move.begin(r);
+  };
   const matrixActions: MatrixActions = {
     open,
     create: (at, tableId, zoneId) => {
@@ -280,115 +277,12 @@ export function ReservationsPage() {
           : undefined;
       startNew({ slot: { date: clock.date, time: clock.time, nextDay: clock.date > date }, ...(seat ? { seat } : {}) });
     },
-    move: (r: Reservation, at, tableId) => {
-      const clock = wallClock(at, location.timezone);
-      if (tableId) {
-        // A hint only: the server checks the swap again and refuses what does not fit.
-        const end = at + r.durationMinutes * 60_000;
-        const target = seats.get(tableId)?.tableIds ?? [tableId];
-        const clashes = rows.filter((x) => {
-          if (x.id === r.id || !isLive(x) || !x.seatId) return false;
-          const held = seats.get(x.seatId)?.tableIds ?? [x.seatId];
-          if (!held.some((id) => target.includes(id))) return false;
-          const start = new Date(x.startAt).getTime();
-          return start < end && start + x.durationMinutes * 60_000 > at;
-        });
-        if (clashes.length) {
-          setSwapAsk({
-            a: r,
-            b: clashes.length === 1 && r.seatId ? clashes[0]! : null,
-            others: clashes.map((x) => guestLabel(t, x.guest) ?? '—'),
-            tableId,
-            date: clock.date,
-            time: clock.time,
-            ...(clock.occurrence ? { occurrence: clock.occurrence } : {}),
-          });
-          return;
-        }
-      }
-      // FEAT-024 P2: the move toast offers Undo (prototype toast(message, undo)): it puts the
-      // date, time and seat back with the version the move returned — a normal, audited change.
-      const before = r.seatId ? seats.get(r.seatId) : undefined;
-      const back: SeatChoice | undefined = r.seatId
-        ? { type: before?.kind === 'combination' ? 'combination' : 'table', id: r.seatId }
-        : r.zoneId
-          ? { type: 'zone', id: r.zoneId }
-          : undefined;
-      void api
-        .updateReservation(
-          scope,
-          r.id,
-          {
-            version: r.version,
-            patch: {
-              date: clock.date,
-              time: clock.time,
-              ...(clock.occurrence ? { occurrence: clock.occurrence } : {}),
-              ...(tableId ? { seat: { type: 'table', id: tableId } } : {}),
-            },
-          },
-          dragAnswers,
-        )
-        .then((result) => {
-          toast.show(t('res.moved', { time: clock.time }), {
-            label: t('res.undo'),
-            run: () =>
-              void api
-                .updateReservation(
-                  scope,
-                  r.id,
-                  {
-                    version: result.reservation.version,
-                    patch: { date: r.date, time: r.time, ...(tableId && back ? { seat: back } : {}) },
-                  },
-                  dragAnswers,
-                )
-                .then(() => toast.show(t('res.undone')))
-                .catch(onError)
-                .finally(() => void refresh()),
-          });
-        })
-        .catch(onError)
-        .finally(() => void refresh());
-    },
     resize: (r, minutes) =>
       command.mutate({
         run: () =>
           api.updateReservation(scope, r.id, { version: r.version, patch: { durationMinutes: minutes } }, dragAnswers),
         done: 'res.editor.saved',
       }),
-  };
-
-  const doSwap = () => {
-    const ask = swapAsk;
-    setSwapAsk(null);
-    if (!ask?.b) return;
-    const { a, b } = ask;
-    void api
-      .swapTables(
-        scope,
-        a.id,
-        {
-          version: a.version,
-          otherId: b.id,
-          otherVersion: b.version,
-          date: ask.date,
-          time: ask.time,
-        },
-        dragAnswers,
-      )
-      .then(() =>
-        toast.show(
-          t('res.swap.done', {
-            a: guestLabel(t, a.guest) ?? '—',
-            b: guestLabel(t, b.guest) ?? '—',
-            to: seats.get(ask.tableId)?.label ?? '',
-            from: (a.seatId && seats.get(a.seatId)?.label) || '',
-          }),
-        ),
-      )
-      .catch(onError)
-      .finally(() => void refresh());
   };
 
   const closePanel = () => update({ r: null });
@@ -463,12 +357,12 @@ export function ReservationsPage() {
         seats={seats}
         types={types}
         turnMinutes={day.data?.turnMinutes ?? 0}
+        move={move}
         vertical={vertical}
         selectedId={selected}
         now={now}
         canCreate={can('reservation.create')}
         canMove={can('reservation.modify')}
-        canAssign={can('table.assign')}
         actions={matrixActions}
       />
     );
@@ -929,36 +823,7 @@ export function ReservationsPage() {
         </div>
       ) : null}
 
-      {swapAsk ? (
-        <div className="wisselbalk" role="alert">
-          <span className="tx">
-            <b>{t('res.swap.busy', { table: seats.get(swapAsk.tableId)?.label ?? '', time: swapAsk.time })}</b>{' '}
-            {swapAsk.b
-              ? t('res.swap.by', {
-                  name: guestLabel(t, swapAsk.b.guest) ?? '—',
-                  party: swapAsk.b.partySize,
-                  time: swapAsk.b.time,
-                })
-              : t('res.swap.byMany', { names: swapAsk.others.join(', ') })}{' '}
-            {swapAsk.b
-              ? t('res.swap.explain', {
-                  a: guestLabel(t, swapAsk.a.guest) ?? '—',
-                  b: guestLabel(t, swapAsk.b.guest) ?? '—',
-                  to: seats.get(swapAsk.tableId)?.label ?? '',
-                  from: (swapAsk.a.seatId && seats.get(swapAsk.a.seatId)?.label) || '',
-                })
-              : t('res.swap.onlyOne')}
-          </span>
-          {swapAsk.b ? (
-            <button type="button" className="btn-primary" onClick={doSwap}>
-              {t('res.swap.do')}
-            </button>
-          ) : null}
-          <button type="button" className="btn-secondary" onClick={() => setSwapAsk(null)}>
-            {swapAsk.b ? t('res.swap.keep') : t('common.close')}
-          </button>
-        </div>
-      ) : null}
+      {move.bar}
       <div className="modegrid">
         {inDay ? (
           <div className="planbody desk">{body}</div>
@@ -1026,6 +891,7 @@ export function ReservationsPage() {
             onClose={closePanel}
             onCreated={() => undefined}
             onAdd={() => update({ r: 'new' })}
+            onMove={move.allowed(selectedReservation) ? () => beginMove(selectedReservation) : undefined}
           />
         </SlideOver>
       ) : selected && selected !== 'new' && !loading ? (

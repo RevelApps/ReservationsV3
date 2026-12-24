@@ -778,7 +778,6 @@
       "enter": "Vollbild-Planung",
       "leave": "Vollbild verlassen (Esc)"
     },
-    "moved": "Verschoben auf {time}.",
     "undo": "Rückgängig",
     "undone": "Zurückgesetzt.",
     "period": {
@@ -811,13 +810,6 @@
       }
     },
     "swap": {
-      "busy": "{table} ist um {time} belegt",
-      "by": "von {name} ({party} P., {time}).",
-      "byMany": "von {names}.",
-      "explain": "Tauschen setzt {a} an {to} und {b} an {from}.",
-      "onlyOne": "Tauschen geht nur, wenn genau eine Reservierung an diesem Tisch steht.",
-      "do": "Tische tauschen",
-      "keep": "Nicht verschieben",
       "done": "{a} sitzt jetzt an {to}, {b} an {from}."
     },
     "guestTab": {
@@ -924,6 +916,27 @@
       "declineAsk": "Sind Sie sicher?",
       "declineYes": "Ja, ablehnen",
       "declined": "Abgelehnt."
+    },
+    "move": {
+      "button": "Umsetzen",
+      "pick": "Tippe auf den neuen Tisch",
+      "ask": "Auf Tisch {table} umsetzen?",
+      "askSwap": "Mit Tisch {table} tauschen?",
+      "swapDetail": "{a} an {to}, {b} an {from}",
+      "yes": "Einverstanden",
+      "no": "Nein",
+      "stop": "Abbrechen",
+      "done": "{name} sitzt jetzt an Tisch {table}.",
+      "at": "Tisch {table}: {state}",
+      "fit": {
+        "own": "sitzt hier",
+        "free": "frei",
+        "swap": "tauschen",
+        "max": "max. {count} Personen",
+        "min": "ab {count} Personen",
+        "taken": "besetzt",
+        "blocked": "gesperrt"
+      }
     }
   },
   "wait": {
@@ -1070,7 +1083,7 @@
     "zoneLabel": "Bereich",
     "free": "Frei",
     "atTable": "Gäste am Tisch",
-    "hint": "Klicken Sie auf einen freien Tisch für eine Reservierung, auf einen besetzten, um ihn zu öffnen.",
+    "hint": "Klicken Sie auf einen freien Tisch für eine Reservierung, auf einen besetzten, um ihn zu öffnen. Halte einen Tisch gedrückt, um ihn umzusetzen.",
     "emptyTitle": "Keine Tische in diesem Bereich",
     "emptyBody": "Fügen Sie Tische in den Einstellungen hinzu.",
     "tablesLabel": "Tische von {zone}",

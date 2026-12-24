@@ -778,7 +778,6 @@
       "enter": "Full-screen planning",
       "leave": "Leave full screen (Esc)"
     },
-    "moved": "Moved to {time}.",
     "undo": "Undo",
     "undone": "Put back.",
     "period": {
@@ -811,13 +810,6 @@
       }
     },
     "swap": {
-      "busy": "{table} is taken at {time}",
-      "by": "by {name} ({party} p, {time}).",
-      "byMany": "by {names}.",
-      "explain": "Swapping puts {a} on {to} and {b} on {from}.",
-      "onlyOne": "You can only swap when one booking holds that table.",
-      "do": "Swap tables",
-      "keep": "Do not move",
       "done": "{a} is now on {to}, {b} on {from}."
     },
     "guestTab": {
@@ -924,6 +916,27 @@
       "declineAsk": "Are you sure?",
       "declineYes": "Yes, decline",
       "declined": "Declined."
+    },
+    "move": {
+      "button": "Move",
+      "pick": "Tap the new table",
+      "ask": "Move to table {table}?",
+      "askSwap": "Swap with table {table}?",
+      "swapDetail": "{a} to {to}, {b} to {from}",
+      "yes": "Agree",
+      "no": "No",
+      "stop": "Stop",
+      "done": "{name} is now at table {table}.",
+      "at": "Table {table}: {state}",
+      "fit": {
+        "own": "sits here now",
+        "free": "free",
+        "swap": "swap",
+        "max": "max. {count} guests",
+        "min": "from {count} guests",
+        "taken": "taken",
+        "blocked": "blocked"
+      }
     }
   },
   "wait": {
@@ -1070,7 +1083,7 @@
     "zoneLabel": "Zone",
     "free": "Free",
     "atTable": "Guests at the table",
-    "hint": "Click a free table for a booking, an occupied one to open it.",
+    "hint": "Click a free table for a booking, an occupied one to open it. Hold a table to move it.",
     "emptyTitle": "No tables in this zone",
     "emptyBody": "Add tables in the settings.",
     "tablesLabel": "Tables of {zone}",

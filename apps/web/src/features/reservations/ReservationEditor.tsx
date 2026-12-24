@@ -109,6 +109,8 @@ interface Props {
   onAdd?: () => void;
   /** Block B31: changes each time the paperclip asks to show the additional information (FEAT-004 P3). */
   jump?: number;
+  /** Starts moving this booking to another table on the screen behind the panel. */
+  onMove?: () => void;
 }
 
 interface Form {
@@ -209,7 +211,7 @@ function formOf(r: Reservation | null, defaults: EditorDefaults, floor: Floor | 
  * Staff, without reservation.modify, see the details read-only with the visit
  * actions only.
  */
-export function ReservationEditor({ reservation, defaults, floor, onClose, onCreated, onAdd, jump }: Props) {
+export function ReservationEditor({ reservation, defaults, floor, onClose, onCreated, onAdd, jump, onMove }: Props) {
   const { t, i18n } = useTranslation();
   const locale = (i18n.resolvedLanguage ?? 'nl') as Locale;
   const { me, location } = useCurrent();
@@ -1679,6 +1681,7 @@ export function ReservationEditor({ reservation, defaults, floor, onClose, onCre
     return (
       <SimpleReservation
         key={r.id}
+        onMove={onMove}
         reservation={r}
         title={title}
         status={
