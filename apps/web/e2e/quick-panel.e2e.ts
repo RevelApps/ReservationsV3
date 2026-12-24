@@ -4,7 +4,7 @@ import { readEnvironment } from './support/environment';
 
 // FEAT-023 (register DR-160): the quick "New reservation" panel against the
 // real API — AC-1 (opens beside the planner), AC-3 (a phone booking in a few
-// fields, with the composed name), AC-5 (required fields), AC-8 (dialog name,
+// fields), AC-5 (required fields; since DR-205 the name only), AC-8 (dialog name,
 // labelled fields), and Escape.
 
 const env = readEnvironment();
@@ -26,7 +26,7 @@ async function choose(select: Locator, text: string) {
   await select.selectOption(value!);
 }
 
-test('a phone booking in the quick panel: required fields first, then saved with the composed name', async ({
+test('a phone booking in the quick panel: only a name is asked (DR-205); a half phone number is not taken', async ({
   page,
 }) => {
   await signIn(page, env.people.manager);
@@ -37,31 +37,41 @@ test('a phone booking in the quick panel: required fields first, then saved with
   await expect(qp).toBeVisible();
   // No dark layer: the list behind stays usable.
   await expect(page.getByRole('heading', { level: 1, name: 'Reserveringen' })).toBeVisible();
-  await expect(qp.getByRole('status')).toContainText('·');
+  await expect(qp.getByRole('status')).toHaveText(/^\d\d:\d\d–\d\d:\d\d$/);
 
   await qp.getByRole('button', { name: 'Opslaan', exact: true }).click();
-  await expect(qp.getByRole('status')).toHaveText('Vul de achternaam in.');
-  await expect(qp.getByLabel('Achternaam, verplicht')).toBeFocused();
+  await expect(qp.getByRole('status')).toHaveText('Vul een naam in.');
+  await expect(qp.getByLabel('Naam', { exact: true })).toBeFocused();
+
+  // DR-205: beside the planner on a tablet and a desktop the button stays in view too.
+  for (const size of [
+    { width: 820, height: 1180 },
+    { width: 1180, height: 820 },
+    { width: 1440, height: 900 },
+  ]) {
+    await page.setViewportSize(size);
+    await expect(qp.getByRole('button', { name: 'Opslaan', exact: true })).toBeInViewport({ ratio: 1 });
+    await page.screenshot({ path: `test-results/dr205-new-${size.width}.png` });
+  }
 
   await choose(qp.getByLabel('Tijd'), '21:');
-  await qp.getByRole('button', { name: 'Dhr.' }).click();
-  await qp.getByLabel('Voornaam').fill('Kees');
-  await qp.getByLabel('Achternaam, verplicht').fill('Snelpaneel');
+  await qp.getByLabel('Naam', { exact: true }).fill('Kees Snelpaneel');
+  await qp.getByLabel('Telefoon (optioneel)').fill('06 12');
   await qp.getByRole('button', { name: 'Opslaan', exact: true }).click();
-  await expect(qp.getByRole('status')).toHaveText('Vul een telefoonnummer in.');
-  await qp.getByLabel('Telefoon, verplicht').fill('06 1234 5670');
+  await expect(qp.getByRole('status')).toHaveText('Controleer het telefoonnummer.');
+  await qp.getByLabel('Telefoon (optioneel)').fill('');
   await qp.getByRole('button', { name: 'Opslaan', exact: true }).click();
 
   await expect(page.getByText('Reservering opgeslagen.')).toBeVisible();
   await expect(qp).toBeHidden();
-  await expect(page.getByText('Dhr. Snelpaneel').first()).toBeVisible();
+  await expect(page.getByText('Kees Snelpaneel').first()).toBeVisible();
 });
 
 test('Escape closes the quick panel without saving', async ({ page }) => {
   await signIn(page, env.people.manager);
   await page.goto(`/l/${UTRECHT}/reservations?date=${DATE}&view=list&r=new`);
   await expect(panel(page)).toBeVisible();
-  await panel(page).getByLabel('Achternaam, verplicht').fill('Niet bewaard');
+  await panel(page).getByLabel('Naam', { exact: true }).fill('Niet bewaard');
   await page.keyboard.press('Escape');
   await expect(panel(page)).toBeHidden();
   await expect(page.getByText('Niet bewaard')).toHaveCount(0);

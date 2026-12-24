@@ -2,6 +2,7 @@ import type { Reservation } from '@guestit/contracts';
 import { type ReactNode, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Icon } from '../../ui/Icon';
+import { ReservationFiles } from '../attachments/ReservationFiles';
 import { AdvancedRow, AdvancedRows } from './AdvancedRows';
 import { BookingFacts, BookingNote, type CardStatus, StatusChip } from './BookingFacts';
 import { originLabel } from './labels';
@@ -135,6 +136,8 @@ export function SimpleReservation(p: Props) {
             ) : null}
           </div>
         ) : null}
+
+        {!changing ? <ReservationFiles reservation={r} /> : null}
 
         {changing && p.editable ? (
           <div className="sr-form">

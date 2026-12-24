@@ -161,6 +161,48 @@ test('Bookings: Calendar and Tables, scrolling, the full-screen reservation (AC-
   expect(await noSidewaysScroll(page)).toBe(true);
 });
 
+test('a new reservation: one short screen, a photo goes along and is on the card (DR-205)', async ({ browser }) => {
+  for (const [width, height] of [
+    [320, 568],
+    [390, 844],
+  ] as const) {
+    const page = await open(browser, { width, height }, true);
+    await page.goto(`/l/${UTRECHT}/reservations?date=${DATE}`);
+    await page.getByRole('button', { name: 'Nieuwe reservering' }).click();
+    const form = page.getByRole('dialog', { name: 'Nieuwe reservering' });
+    await expect(form.getByRole('status')).toHaveText(/^\d\d:\d\d–/);
+    const box = (await form.boundingBox())!;
+    expect([box.x, box.y, box.width, box.height]).toEqual([0, 0, width, height]);
+    const save = form.getByRole('button', { name: 'Opslaan', exact: true });
+    const before = (await save.boundingBox())!;
+    expect(before.y + before.height).toBeLessThanOrEqual(height);
+    expect(await form.locator('.qp-body').evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+    // Nothing moves the button: not an error, not an unfolded row.
+    await save.click();
+    await expect(form.getByRole('status')).toHaveText('Vul een naam in.');
+    await form.getByRole('button', { name: /^E-mail en arrangement/ }).click();
+    expect(await save.boundingBox()).toEqual(before);
+    await form.getByRole('button', { name: /^E-mail en arrangement/ }).click();
+    const name = `Foto ${width} ${run}`;
+    await form.getByLabel('Naam', { exact: true }).fill(name);
+    await form.locator('input[type="file"]').setInputFiles({
+      name: 'zaal.png',
+      mimeType: 'image/png',
+      buffer: Buffer.from(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+        'base64',
+      ),
+    });
+    await page.screenshot({ path: `test-results/dr205-new-${width}.png` });
+    await save.click();
+    const card = page.getByRole('region', { name });
+    await expect(card.getByTestId('reservation-files')).toContainText('zaal.png');
+    await page.screenshot({ path: `test-results/dr205-card-${width}.png` });
+    ids.push(new URL(page.url()).searchParams.get('r')!);
+    await page.context().close();
+  }
+});
+
 test('held sideways, a phone asks to be held upright, and keeps the screen (AC-6)', async ({ browser }) => {
   const page = await open(browser, { width: 390, height: 844 }, true);
   await page.goto(`/l/${UTRECHT}/reservations?date=${DATE}&view=tables`);

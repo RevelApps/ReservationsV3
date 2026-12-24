@@ -150,3 +150,16 @@ describe('a request with a proposed time on a phone', () => {
     expect(within(other).queryByText('Voorgesteld')).toBeNull();
   });
 });
+
+describe('a new reservation on a phone (DR-205)', () => {
+  it('opens the same short form, not the full editor', async () => {
+    media(true);
+    setup();
+    renderApp(`/l/${LOC_A}/reservations?date=${DATE}`);
+    fireEvent.click(await screen.findByRole('button', { name: 'Nieuwe reservering' }));
+    const dlg = await screen.findByRole('dialog', { name: 'Nieuwe reservering' });
+    expect(dlg).toHaveClass('qp');
+    expect(within(dlg).getByLabelText('Naam')).toBeInTheDocument();
+    expect(within(dlg).queryByRole('tab')).toBeNull();
+  });
+});

@@ -249,7 +249,7 @@ describe('the floor overview', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'K2, vrij' }));
     await waitFor(() => expect(router.state.location.search).toContain(`r=new&table=${K2}`));
     expect(await screen.findByRole('heading', { name: 'Nieuwe reservering' })).toBeInTheDocument();
-    expect(screen.getByLabelText('Tafel')).toHaveValue(`table:${K2}`);
+    expect(screen.getByRole('button', { name: /^Tafel K2 Wijzig/ })).toBeInTheDocument();
   });
 
   it('another zone through its chip', async () => {

@@ -24,7 +24,10 @@ import {
 } from '../../test/reservation-fixtures';
 
 // FEAT-023: "+ Reservering" opens the quick panel; the full editor is behind "Alle opties openen".
-const openAllOptions = async () => fireEvent.click(await screen.findByRole('button', { name: 'Alle opties openen' }));
+const openAllOptions = async () => {
+  fireEvent.click(await screen.findByRole('button', { name: /^E-mail en arrangement/ }));
+  fireEvent.click(screen.getByRole('button', { name: 'Alle opties openen' }));
+};
 
 // Block B32 — the staff side of Booking Experiences (FEAT-007 P2, P7, O2,
 // § 2 item 12; DR-95 b): the gift marker, the reward block with

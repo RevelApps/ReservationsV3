@@ -114,6 +114,7 @@
   }
   .cms-shell > :not(.upright),
   .slideover,
+  .qp,
   .scrim {
     visibility: hidden;
   }

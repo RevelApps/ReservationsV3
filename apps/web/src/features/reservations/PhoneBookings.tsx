@@ -16,6 +16,7 @@ import { infoFacts, Paperclip } from './Paperclip';
 import { ProposalBadge } from './ProposeTime';
 import { DayWaiting } from './DayWaiting';
 import { type EditorDefaults, ReservationEditor } from './ReservationEditor';
+import { QuickReservationPanel } from './QuickReservationPanel';
 import { useFloor, useOperationalDay, useReservations, useScope } from './queries';
 import { type TableMove, useCardDrag, useTableMove } from './useTableMove';
 
@@ -38,7 +39,8 @@ export function PhoneBookings() {
   const date = isBusinessDate(requested) ? requested : today;
   const view = params.get('view') === 'tables' ? 'tables' : 'calendar';
   const selected = params.get('r');
-  const [defaults] = useState<EditorDefaults>({ date });
+  /** "Open all options" in the quick panel: the full editor with what was typed. */
+  const [full, setFull] = useState<EditorDefaults | null>(null);
 
   const update = useCallback(
     (patch: Record<string, string | null>, replace = true) =>
@@ -72,7 +74,14 @@ export function PhoneBookings() {
   const move = useTableMove({ rows, floor: floor.data, seats, turnMinutes: operational.data?.turnMinutes });
   const sum = totals(rows);
   const open = (id: string) => update({ r: id }, false);
-  const close = () => update({ r: null });
+  const close = () => {
+    setFull(null);
+    update({ r: null });
+  };
+  const created = (r: Reservation) => {
+    setFull(null);
+    update({ r: r.id, date: r.businessDate === today ? null : r.businessDate });
+  };
   const selectedReservation = selected && selected !== 'new' ? rows.find((r) => r.id === selected) : undefined;
 
   return (
@@ -177,14 +186,23 @@ export function PhoneBookings() {
         <Tables rows={rows} floor={floor.data} live={date === today} onOpen={open} move={move} />
       )}
 
-      {selected === 'new' && can('reservation.create') ? (
+      {selected === 'new' && can('reservation.create') && !full ? (
+        <QuickReservationPanel
+          date={date}
+          tap={0}
+          floor={floor.data}
+          onClose={close}
+          onCreated={created}
+          onFull={(draft) => setFull({ date: draft.date, slot: draft.slot, seat: draft.seat, draft })}
+        />
+      ) : selected === 'new' && full && can('reservation.create') ? (
         <SlideOver label={t('res.editor.new')} onClose={close}>
           <ReservationEditor
             reservation={null}
-            defaults={{ ...defaults, date }}
+            defaults={full}
             floor={floor.data}
             onClose={close}
-            onCreated={(r) => update({ r: r.id, date: r.businessDate === today ? null : r.businessDate })}
+            onCreated={created}
           />
         </SlideOver>
       ) : selectedReservation ? (

@@ -1,4 +1,4 @@
-import type { Reservation, WaitlistEntry } from '@guestit/contracts';
+import { ATTACHMENT_LIMITS, type Reservation, type WaitlistEntry } from '@guestit/contracts';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { error, fakeApi, type Handler, LOC_A, location, me, ok, ORG, renderApp } from '../../test/harness';
@@ -68,6 +68,56 @@ describe('the simple reservation panel', () => {
     expect(within(panel).queryByRole('tab')).toBeNull();
     expect(within(panel).queryByRole('button', { name: 'Geavanceerd' })).toBeNull();
     expect(within(panel).queryByText('Factuurgegevens')).toBeNull();
+  });
+
+  const pdf = {
+    id: '0192f0a0-0000-7000-8000-00000000f001',
+    reservationId: reservation(1, {}).id,
+    sha256: 'a'.repeat(64),
+    filename: 'offerte.pdf',
+    contentType: 'application/pdf',
+    sizeBytes: 1000,
+    scanStatus: 'clean',
+    uploadedBy: null,
+    createdAt: '2026-09-21T09:00:00.000Z',
+  };
+  it('DR-205: staff see the files of a reservation and open one, but add none', async () => {
+    const r = reservation(1, { attachmentCount: 1 });
+    setup([r], HOST, {
+      [`GET ${BASE}/reservations/${r.id}/attachments`]: () =>
+        ok({ items: [pdf], limits: ATTACHMENT_LIMITS, locationBytes: 1000 }),
+      [`GET ${BASE}/attachments/${pdf.id}/link`]: () =>
+        ok({ url: `${BASE}/attachments/${pdf.id}/content?token=123.abc`, expiresAt: '2026-09-21T09:05:00.000Z' }),
+    });
+    renderApp(page(`&r=${r.id}`));
+    const files = await screen.findByTestId('reservation-files');
+    fireEvent.click(await within(files).findByRole('button', { name: /^offerte\.pdf Bekijken/ }));
+    expect(await within(files).findByTitle('offerte.pdf')).toBeInTheDocument();
+    expect(files.querySelector('input[type="file"]')).toBeNull();
+  });
+
+  it('DR-205: without files staff see nothing; who manages the location adds one on the card', async () => {
+    const r = reservation(1, {});
+    setup([r], HOST);
+    const first = renderApp(page(`&r=${r.id}`));
+    await screen.findByRole('region', { name: 'Gast 1' });
+    expect(screen.queryByTestId('reservation-files')).toBeNull();
+    first.unmount();
+    let sent = false;
+    setup([r], ALL_PERMISSIONS, {
+      [`POST ${BASE}/reservations/${r.id}/attachments`]: () => {
+        sent = true;
+        return ok({ attachment: pdf, duplicate: false });
+      },
+      [`GET ${BASE}/reservations/${r.id}/attachments`]: () =>
+        ok({ items: sent ? [pdf] : [], limits: ATTACHMENT_LIMITS, locationBytes: 1000 }),
+    });
+    renderApp(page(`&r=${r.id}`));
+    const files = await screen.findByTestId('reservation-files');
+    fireEvent.change(files.querySelector('input[type="file"]')!, {
+      target: { files: [new File(['x'], 'offerte.pdf', { type: 'application/pdf' })] },
+    });
+    expect(await within(files).findByText('offerte.pdf')).toBeInTheDocument();
   });
 
   it('a booking through Google says so; another source stays quiet (FEAT-009 § 5 item 4)', async () => {

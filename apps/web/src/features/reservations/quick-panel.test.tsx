@@ -55,6 +55,12 @@ function setup(handlers: Record<string, Handler> = {}, permissions: string[] = A
 }
 
 const panel = async () => screen.findByRole('dialog', { name: 'Nieuwe reservering' });
+const type = (dlg: HTMLElement, field: string, value: string) =>
+  fireEvent.change(within(dlg).getByLabelText(field), { target: { value } });
+const unfold = (dlg: HTMLElement) =>
+  fireEvent.click(within(dlg).getByRole('button', { name: /^E-mail en arrangement/ }));
+const save = (dlg: HTMLElement) => fireEvent.click(within(dlg).getByRole('button', { name: 'Opslaan' }));
+const file = (name: string, mime: string, bytes = 10) => new File([new Uint8Array(bytes)], name, { type: mime });
 
 describe('the quick panel (FEAT-023)', () => {
   it('opens beside the planner with 2 persons and the automatic table the server proposes', async () => {
@@ -62,8 +68,8 @@ describe('the quick panel (FEAT-023)', () => {
     renderApp(page('&r=new'));
     const dlg = await panel();
     expect(within(dlg).getByText('2')).toBeInTheDocument();
-    await within(dlg).findByText(/· tafel K1 \(automatisch\)/);
-    expect(within(dlg).getByText(/^17:00–19:00/)).toBeInTheDocument();
+    await within(dlg).findByText('Tafel K1 (automatisch)');
+    expect(within(dlg).getByRole('status')).toHaveTextContent(/^17:00–19:00$/);
   });
 
   it('DR-202: who does not manage the location sees no extra options, but does write a remark', async () => {
@@ -73,13 +79,13 @@ describe('the quick panel (FEAT-023)', () => {
     );
     renderApp(page('&r=new'));
     const dlg = await panel();
-    expect(dlg.querySelector('details')).toBeNull();
     expect(dlg.querySelector('input[type="file"]')).toBeNull();
+    unfold(dlg);
     expect(within(dlg).queryByRole('button', { name: 'Alle opties openen' })).toBeNull();
-    fireEvent.change(within(dlg).getByLabelText('Achternaam, verplicht'), { target: { value: 'Bakker' } });
-    fireEvent.change(within(dlg).getByLabelText('Telefoon, verplicht'), { target: { value: '0612345678' } });
-    fireEvent.change(within(dlg).getByLabelText('Notitie'), { target: { value: 'Allergie: noten' } });
-    await within(dlg).findByText(/tafel K1/);
+    type(dlg, 'Naam', 'Bakker');
+    type(dlg, 'Telefoon (optioneel)', '0612345678');
+    type(dlg, 'Opmerking (optioneel)', 'Allergie: noten');
+    await within(dlg).findByText(/Tafel K1/);
     fireEvent.click(within(dlg).getByRole('button', { name: 'Opslaan' }));
     await screen.findByText('Reservering opgeslagen.');
     const sent = api.calls.find((c) => c.key === `POST ${BASE}/reservations`)!.body as Record<string, unknown>;
@@ -89,41 +95,32 @@ describe('the quick panel (FEAT-023)', () => {
       expect(sent).not.toHaveProperty(field);
   });
 
-  it('asks the last name and a phone number before anything is sent', async () => {
+  it('asks only the name; a phone number that is typed must be complete (DR-205)', async () => {
     const api = setup();
     renderApp(page('&r=new'));
     const dlg = await panel();
     fireEvent.click(within(dlg).getByRole('button', { name: 'Opslaan' }));
-    expect(await within(dlg).findByText('Vul de achternaam in.')).toBeInTheDocument();
-    fireEvent.change(within(dlg).getByLabelText('Achternaam, verplicht'), { target: { value: 'Bakker' } });
-    fireEvent.change(within(dlg).getByLabelText('Telefoon, verplicht'), { target: { value: '0612' } });
+    expect(await within(dlg).findByText('Vul een naam in.')).toBeInTheDocument();
+    type(dlg, 'Naam', 'Bakker');
+    type(dlg, 'Telefoon (optioneel)', '0612');
     fireEvent.click(within(dlg).getByRole('button', { name: 'Opslaan' }));
     expect(await within(dlg).findByText('Controleer het telefoonnummer.')).toBeInTheDocument();
     expect(api.count(`POST ${BASE}/reservations`)).toBe(0);
   });
 
-  it('a company needs its name; Save sends the parts, the automatic table and one Idempotency-Key', async () => {
-    const created = reservation(9, {});
-    const api = setup({ [`POST ${BASE}/reservations`]: () => ok({ reservation: created, overridden: [] }) });
+  it('DR-205: a name alone is enough; nothing empty is sent, once, with the automatic table', async () => {
+    const api = setup({ [`POST ${BASE}/reservations`]: () => ok({ reservation: reservation(9, {}), overridden: [] }) });
     renderApp(page('&r=new'));
     const dlg = await panel();
-    fireEvent.click(within(dlg).getByRole('button', { name: 'Bedrijf' }));
-    fireEvent.change(within(dlg).getByLabelText('Achternaam contactpersoon, verplicht'), {
-      target: { value: 'Jansen' },
-    });
-    fireEvent.change(within(dlg).getByLabelText('Telefoon, verplicht'), { target: { value: '06 1234 5678' } });
-    fireEvent.click(within(dlg).getByRole('button', { name: 'Opslaan' }));
-    expect(await within(dlg).findByText('Vul de bedrijfsnaam in.')).toBeInTheDocument();
-    fireEvent.change(within(dlg).getByLabelText('Bedrijfsnaam, verplicht'), { target: { value: 'Aegon' } });
-    fireEvent.change(within(dlg).getByLabelText('Voornaam contactpersoon'), { target: { value: 'Jan' } });
-    await within(dlg).findByText(/tafel K1/);
-    const save = within(dlg).getByRole('button', { name: 'Opslaan' });
-    fireEvent.click(save);
-    fireEvent.click(save);
+    type(dlg, 'Naam', 'Jan Jansen');
+    await within(dlg).findByText(/Tafel K1/);
+    save(dlg);
+    fireEvent.click(within(dlg).getByRole('button', { name: /Opslaan|Bezig/ }));
     await screen.findByText('Reservering opgeslagen.');
     const posts = api.calls.filter((c) => c.key === `POST ${BASE}/reservations`);
     expect(posts).toHaveLength(1);
-    expect(posts[0]!.body).toMatchObject({
+    const body = posts[0]!.body as Record<string, unknown>;
+    expect(body).toMatchObject({
       requestId: posts[0]!.headers['Idempotency-Key'],
       date: DATE,
       time: '17:00',
@@ -131,16 +128,99 @@ describe('the quick panel (FEAT-023)', () => {
       seat: { type: 'auto' },
       channel: 'counter',
       source: 'phone',
-      guest: {
-        name: 'Jan Jansen',
-        salutation: 'company',
-        firstName: 'Jan',
-        lastName: 'Jansen',
-        companyName: 'Aegon',
-        phone: '+31612345678', // sent international (E.164); typed as 06 1234 5678 in the Netherlands
-      },
+      note: null,
     });
+    expect(body.guest).toEqual({ name: 'Jan Jansen' });
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Nieuwe reservering' })).toBeNull());
+  });
+
+  it('DR-205: phone, e-mail and remark go along; the phone number international', async () => {
+    const api = setup({ [`POST ${BASE}/reservations`]: () => ok({ reservation: reservation(9, {}), overridden: [] }) });
+    renderApp(page('&r=new'));
+    const dlg = await panel();
+    type(dlg, 'Naam', 'Jan Jansen');
+    type(dlg, 'Telefoon (optioneel)', '06 1234 5678');
+    unfold(dlg);
+    type(dlg, 'E-mail', 'jan@example.invalid');
+    unfold(dlg);
+    // Folded again, the row says what is in it.
+    expect(within(dlg).getByText('jan@example.invalid')).toBeInTheDocument();
+    await within(dlg).findByText(/Tafel K1/);
+    save(dlg);
+    await screen.findByText('Reservering opgeslagen.');
+    const sent = api.calls.find((c) => c.key === `POST ${BASE}/reservations`)!.body as Record<string, unknown>;
+    expect(sent.guest).toEqual({ name: 'Jan Jansen', phone: '+31612345678', email: 'jan@example.invalid' });
+  });
+
+  it('DR-205: another table, or none yet, in one tap', async () => {
+    const api = setup({ [`POST ${BASE}/reservations`]: () => ok({ reservation: reservation(9, {}), overridden: [] }) });
+    renderApp(page('&r=new'));
+    const dlg = await panel();
+    fireEvent.click(await within(dlg).findByRole('button', { name: /^Tafel K1 \(automatisch\)/ }));
+    fireEvent.click(within(dlg).getByRole('button', { name: 'Nog niet kiezen' }));
+    fireEvent.click(within(dlg).getByRole('button', { name: /^Nog geen tafel/ }));
+    fireEvent.click(within(dlg).getByRole('button', { name: /^K1/ }));
+    expect(within(dlg).getByRole('button', { name: /^Tafel K1 Wijzig/ })).toHaveFocus();
+    type(dlg, 'Naam', 'Bakker');
+    save(dlg);
+    await screen.findByText('Reservering opgeslagen.');
+    expect(api.calls.find((c) => c.key === `POST ${BASE}/reservations`)!.body).toMatchObject({
+      seat: { type: 'table', id: K1 },
+    });
+  });
+
+  it('DR-205: a quote or photo is chosen here and sent once the reservation exists', async () => {
+    const created = reservation(9, {});
+    const upload = `POST ${BASE}/reservations/${created.id}/attachments`;
+    const api = setup({
+      [`POST ${BASE}/reservations`]: () => ok({ reservation: created, overridden: [] }),
+      [upload]: () =>
+        ok({
+          attachment: {
+            id: '0192f0a0-0000-7000-8000-00000000f001',
+            reservationId: created.id,
+            filename: 'offerte.pdf',
+            contentType: 'application/pdf',
+            sizeBytes: 10,
+            sha256: 'a'.repeat(64),
+            scanStatus: 'quarantined',
+            uploadedBy: null,
+            createdAt: '2026-09-21T09:00:00.000Z',
+          },
+          duplicate: false,
+        }),
+    });
+    renderApp(page('&r=new'));
+    const dlg = await panel();
+    const input = () => dlg.querySelector<HTMLInputElement>('input[type="file"]')!;
+    fireEvent.change(input(), { target: { files: [file('lijst.docx', 'application/msword')] } });
+    expect(within(dlg).getByRole('status')).toHaveTextContent(/^Alleen JPEG-/);
+    fireEvent.change(input(), { target: { files: [file('groot.pdf', 'application/pdf', 10 * 1024 * 1024 + 1)] } });
+    expect(within(dlg).getByRole('status')).toHaveTextContent('Een bestand mag maximaal 10 MB zijn.');
+    fireEvent.change(input(), {
+      target: { files: [file('offerte.pdf', 'application/pdf'), file('zaal.jpg', 'image/jpeg')] },
+    });
+    fireEvent.click(within(dlg).getByRole('button', { name: 'zaal.jpg verwijderen' }));
+    expect(within(dlg).getByText('offerte.pdf')).toBeInTheDocument();
+    type(dlg, 'Naam', 'Bakker');
+    await within(dlg).findByText(/Tafel K1/);
+    expect(api.calls.some((c) => c.key.startsWith(upload))).toBe(false);
+    save(dlg);
+    await screen.findByText('Reservering opgeslagen.');
+    expect(api.calls.filter((c) => c.key.startsWith(upload))).toHaveLength(1);
+  });
+
+  it('DR-205: a file that does not arrive is named; the reservation itself is saved', async () => {
+    setup({ [`POST ${BASE}/reservations`]: () => ok({ reservation: reservation(9, {}), overridden: [] }) });
+    renderApp(page('&r=new'));
+    const dlg = await panel();
+    fireEvent.change(dlg.querySelector('input[type="file"]')!, {
+      target: { files: [file('offerte.pdf', 'application/pdf')] },
+    });
+    type(dlg, 'Naam', 'Bakker');
+    await within(dlg).findByText(/Tafel K1/);
+    save(dlg);
+    expect(await screen.findByText(/^Reservering opgeslagen, maar .*offerte\.pdf/)).toBeInTheDocument();
   });
 
   it('DR-191 (NM): "no e-mail (transferred)" is off by default, sends notifyGuest false when ticked, and is not remembered', async () => {
@@ -148,12 +228,13 @@ describe('the quick panel (FEAT-023)', () => {
     const api = setup({ [`POST ${BASE}/reservations`]: () => ok({ reservation: created, overridden: [] }) });
     renderApp(page('&r=new'));
     let dlg = await panel();
+    unfold(dlg);
     const box = () => within(dlg).getByRole('checkbox', { name: 'Geen mail sturen (overgezet)' });
     expect(box()).not.toBeChecked();
     fireEvent.click(box());
-    fireEvent.change(within(dlg).getByLabelText('Achternaam, verplicht'), { target: { value: 'Bakker' } });
-    fireEvent.change(within(dlg).getByLabelText('Telefoon, verplicht'), { target: { value: '06 1234 5678' } });
-    await within(dlg).findAllByText(/tafel K1/);
+    type(dlg, 'Naam', 'Bakker');
+    type(dlg, 'Telefoon (optioneel)', '06 1234 5678');
+    await within(dlg).findAllByText(/Tafel K1/);
     fireEvent.click(within(dlg).getByRole('button', { name: 'Opslaan' }));
     await screen.findByText('Reservering opgeslagen.');
     const posts = () => api.calls.filter((c) => c.key === `POST ${BASE}/reservations`);
@@ -164,10 +245,11 @@ describe('the quick panel (FEAT-023)', () => {
     cleanup();
     renderApp(page('&r=new'));
     dlg = await panel();
+    unfold(dlg);
     expect(box()).not.toBeChecked();
-    fireEvent.change(within(dlg).getByLabelText('Achternaam, verplicht'), { target: { value: 'Visser' } });
-    fireEvent.change(within(dlg).getByLabelText('Telefoon, verplicht'), { target: { value: '06 1234 5679' } });
-    await within(dlg).findAllByText(/tafel K1/);
+    type(dlg, 'Naam', 'Visser');
+    type(dlg, 'Telefoon (optioneel)', '06 1234 5679');
+    await within(dlg).findAllByText(/Tafel K1/);
     fireEvent.click(within(dlg).getByRole('button', { name: 'Opslaan' }));
     await waitFor(() => expect(posts()).toHaveLength(2));
     expect(Object.keys(posts()[1]!.body as object)).not.toContain('notifyGuest');
@@ -220,7 +302,7 @@ describe('the quick panel (FEAT-023)', () => {
     );
     renderApp(page('&r=new'));
     const dlg = await panel();
-    fireEvent.change(within(dlg).getByLabelText('Achternaam, verplicht'), { target: { value: 'Ba' } });
+    type(dlg, 'Naam', 'Ba');
     // guest suggestions are debounced (200 ms) and fetched, then the chosen guest is fetched; under CI load this
     // takes more than the 1 s default
     const option = await within(dlg).findByRole('option', { name: /Bakker/ }, { timeout: 5000 });
@@ -228,12 +310,12 @@ describe('the quick panel (FEAT-023)', () => {
     expect(await within(dlg).findByText('Bestaande gast', {}, { timeout: 5000 })).toBeInTheDocument();
     expect(within(dlg).getByText(/3 bezoeken/)).toBeInTheDocument();
     // Shown in the country's own format behind the country picker (NL, +31).
-    expect(within(dlg).getByLabelText('Telefoon, verplicht')).toHaveValue('06 12345678');
+    expect(within(dlg).getByLabelText('Telefoon (optioneel)')).toHaveValue('06 12345678');
     expect(within(dlg).getByLabelText('Landcode')).toHaveValue('NL');
     expect(api.count(`GET /orgs/${ORG}/guests/${GUEST_ID}`)).toBe(1);
   });
 
-  it('typing the first name suggests guests; a choice fills first and last name, phone and e-mail (owner 2026-12-10)', async () => {
+  it('typing a first name suggests guests; a choice fills name, phone and e-mail (owner 2026-12-10)', async () => {
     const lucas = {
       id: GUEST_ID,
       name: 'Lucas Jansen',
@@ -267,14 +349,14 @@ describe('the quick panel (FEAT-023)', () => {
     );
     renderApp(page('&r=new'));
     const dlg = await panel();
-    fireEvent.change(within(dlg).getByLabelText('Voornaam'), { target: { value: 'Luc' } });
+    type(dlg, 'Naam', 'Luc');
     // guest suggestions are debounced (200 ms) and fetched, then the chosen guest is fetched; under CI load this
     // takes more than the 1 s default
     fireEvent.click(await within(dlg).findByRole('option', { name: /Lucas Jansen/ }, { timeout: 5000 }));
     expect(await within(dlg).findByText('Bestaande gast', {}, { timeout: 5000 })).toBeInTheDocument();
-    expect(within(dlg).getByLabelText('Voornaam')).toHaveValue('Lucas');
-    expect(within(dlg).getByLabelText('Achternaam, verplicht')).toHaveValue('Jansen');
-    expect(within(dlg).getByLabelText('Telefoon, verplicht')).toHaveValue('06 12341023');
+    expect(within(dlg).getByLabelText('Naam')).toHaveValue('Lucas Jansen');
+    unfold(dlg);
+    expect(within(dlg).getByLabelText('Telefoon (optioneel)')).toHaveValue('06 12341023');
     expect(within(dlg).getByLabelText(/^E-mail/)).toHaveValue('lucas@example.invalid');
     expect(api.count(`GET /orgs/${ORG}/guests`)).toBeGreaterThan(0);
   });
@@ -283,7 +365,7 @@ describe('the quick panel (FEAT-023)', () => {
     const api = setup();
     renderApp(page('&r=new'));
     const dlg = await panel();
-    fireEvent.change(within(dlg).getByLabelText('Achternaam, verplicht'), { target: { value: 'Bakker' } });
+    type(dlg, 'Naam', 'Bakker');
     await new Promise((resolve) => setTimeout(resolve, 400));
     expect(api.calls.some((c) => c.key === `GET /orgs/${ORG}/guests`)).toBe(false);
   });
@@ -292,8 +374,8 @@ describe('the quick panel (FEAT-023)', () => {
     setup();
     renderApp(page('&r=new'));
     const dlg = await panel();
-    fireEvent.change(within(dlg).getByLabelText('Voornaam'), { target: { value: 'Piet' } });
-    fireEvent.change(within(dlg).getByLabelText('Achternaam, verplicht'), { target: { value: 'Smit' } });
+    type(dlg, 'Naam', 'Piet Smit');
+    unfold(dlg);
     fireEvent.click(within(dlg).getByRole('button', { name: 'Eén persoon meer' }));
     fireEvent.click(within(dlg).getByRole('button', { name: 'Alle opties openen' }));
     expect(await screen.findByLabelText(/^Naam/)).toHaveValue('Piet Smit');
@@ -304,8 +386,9 @@ describe('the quick panel (FEAT-023)', () => {
     const api = setup({ [`POST ${BASE}/reservations`]: () => ok({ reservation: reservation(9, {}), overridden: [] }) });
     renderApp(page('&r=new'));
     const dlg = await panel();
+    unfold(dlg);
     fireEvent.click(within(dlg).getByRole('checkbox', { name: 'Geen mail sturen (overgezet)' }));
-    fireEvent.change(within(dlg).getByLabelText('Achternaam, verplicht'), { target: { value: 'Bakker' } });
+    type(dlg, 'Naam', 'Bakker');
     fireEvent.click(within(dlg).getByRole('button', { name: 'Alle opties openen' }));
     expect(await screen.findByLabelText(/^Naam/)).toHaveValue('Bakker');
     expect(screen.getByRole('checkbox', { name: 'Geen mail sturen (overgezet)' })).toBeChecked();
@@ -325,9 +408,9 @@ describe('the quick panel (FEAT-023)', () => {
     });
     renderApp(page('&r=new'));
     const dlg = await panel();
-    await within(dlg).findByText(/geen tafel vrij, toewijzen kan later/);
-    fireEvent.change(within(dlg).getByLabelText('Achternaam, verplicht'), { target: { value: 'Bakker' } });
-    fireEvent.change(within(dlg).getByLabelText('Telefoon, verplicht'), { target: { value: '06 1234 5678' } });
+    await within(dlg).findByText('Geen tafel vrij');
+    type(dlg, 'Naam', 'Bakker');
+    type(dlg, 'Telefoon (optioneel)', '06 1234 5678');
     fireEvent.click(within(dlg).getByRole('button', { name: 'Opslaan' }));
     const ask = await within(dlg).findByRole('alert');
     expect(ask).toHaveTextContent('Geen tafel vrij om 17:00 voor 2 personen. Toch aannemen zonder tafel?');
@@ -347,9 +430,9 @@ describe('the quick panel (FEAT-023)', () => {
     const api = setup({ [`POST ${BASE}/reservations`]: () => ok({ reservation: reservation(9, {}), overridden: [] }) });
     renderApp(page('&r=new'));
     const dlg = await panel();
-    await within(dlg).findByText(/· tafel K1 \(automatisch\)/);
-    fireEvent.change(within(dlg).getByLabelText('Achternaam, verplicht'), { target: { value: 'Bakker' } });
-    fireEvent.change(within(dlg).getByLabelText('Telefoon, verplicht'), { target: { value: '06 1234 5678' } });
+    await within(dlg).findByText('Tafel K1 (automatisch)');
+    type(dlg, 'Naam', 'Bakker');
+    type(dlg, 'Telefoon (optioneel)', '06 1234 5678');
     fireEvent.click(within(dlg).getByRole('button', { name: 'Opslaan' }));
     await screen.findByText('Reservering opgeslagen.');
     expect(within(dlg).queryByText(/Toch aannemen zonder tafel/)).toBeNull();
