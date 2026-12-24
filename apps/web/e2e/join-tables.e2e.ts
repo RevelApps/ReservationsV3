@@ -166,6 +166,24 @@ test('a new reservation: saving a party that does not fit the chosen table asks 
   expect((await api(page, date)).pairs).toBe(1);
 });
 
+test('a new reservation for 14: more guests than the zone has chairs, and staff still decide', async ({ page }) => {
+  const date = dateAt(40);
+  await signedIn(page, env.people.manager);
+  await page.goto(`/l/${UTRECHT}/reservations?date=${date}&view=list&r=new`);
+  const form = page.getByRole('dialog', { name: 'Nieuwe reservering' });
+  await form.getByLabel('Naam', { exact: true }).fill('E2E Veertien');
+  for (let i = 0; i < 12; i++) await form.getByRole('button', { name: 'Eén persoon meer' }).click();
+  await form.locator('.qp-line', { hasText: 'Tafel' }).first().click();
+  await add(form.getByLabel('Kleinere tafel'), 'K1');
+  const ask = page.getByRole('dialog', { name: 'Tafel K1 is voor 4, de groep is 14.' });
+  await add(ask.getByLabel('Tafel toevoegen'), 'K2');
+  await expect(ask).toContainText('8 van 14 plaatsen');
+  await ask.getByRole('button', { name: 'Toewijzen' }).click();
+  await form.getByRole('button', { name: 'Opslaan', exact: true }).click();
+  await expect(page.getByText('Reservering opgeslagen.')).toBeVisible();
+  await expect(page.locator('tr, .rrow, li', { hasText: 'E2E Veertien' }).first()).toContainText('K1 + K2');
+});
+
 test('a request of a large group is accepted at two tables from the waiting button', async ({ page }) => {
   const date = dateAt(38);
   await signedIn(page, env.people.manager);
