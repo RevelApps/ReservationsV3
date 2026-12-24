@@ -27,19 +27,44 @@ function decodeWords(value: string): string {
   });
 }
 
+/** The text part of a multipart e-mail (staff e-mails also have an HTML part), or the e-mail itself. */
+function textPart(raw: string): string {
+  const boundary = /^Content-Type:\s*multipart\/[^;]+;\s*boundary="?([^"\r\n;]+)"?/im.exec(
+    raw.replace(/\r?\n[ \t]+/g, ' '),
+  )?.[1];
+  if (!boundary) return raw;
+  return (
+    raw
+      .split(`--${boundary}`)
+      .slice(1)
+      .map((part) => part.replace(/^\r?\n/, ''))
+      .find((part) => /^Content-Type:\s*text\/plain/im.test(part)) ?? raw
+  );
+}
+
 function parse(raw: string): { subject: string; body: string } {
-  const split = raw.indexOf('\r\n\r\n') >= 0 ? raw.indexOf('\r\n\r\n') : raw.indexOf('\n\n');
-  const head = raw.slice(0, split).replace(/\r?\n[ \t]+/g, ' ');
-  let body = raw.slice(split).trim();
-  const header = (name: string) => new RegExp(`^${name}:\\s*(.*)$`, 'im').exec(head)?.[1]?.trim() ?? '';
-  const encoding = header('Content-Transfer-Encoding').toLowerCase();
+  const head = split(raw).head;
+  const part = split(textPart(raw));
+  return { subject: decodeWords(field(head, 'Subject')), body: decodeBody(part.head, part.body) };
+}
+
+const field = (head: string, name: string) => new RegExp(`^${name}:\\s*(.*)$`, 'im').exec(head)?.[1]?.trim() ?? '';
+
+function split(raw: string): { head: string; body: string } {
+  const at = raw.indexOf('\r\n\r\n') >= 0 ? raw.indexOf('\r\n\r\n') : raw.indexOf('\n\n');
+  return { head: raw.slice(0, at).replace(/\r?\n[ \t]+/g, ' '), body: raw.slice(at).trim() };
+}
+
+function decodeBody(head: string, given: string): string {
+  let body = given;
+  const encoding = field(head, 'Content-Transfer-Encoding').toLowerCase();
   if (encoding === 'quoted-printable')
     body = body
       .replace(/=\r?\n/g, '')
       .replace(/=([0-9A-Fa-f]{2})/g, (_x, hex: string) => String.fromCharCode(parseInt(hex, 16)));
   else if (encoding === 'base64')
     body = new TextDecoder().decode(Uint8Array.from(atob(body.replace(/\s/g, '')), (c) => c.charCodeAt(0)));
-  return { subject: decodeWords(header('Subject')), body };
+  return body;
 }
 
 /**

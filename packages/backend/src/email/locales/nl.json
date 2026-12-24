@@ -1,47 +1,79 @@
 {
   "login_code": {
-    "subject": "Je inlogcode voor Guestit Book",
-    "body": "Hallo {name},\n\nJe code voor Guestit Book is:\n\n{code}\n\nVul deze in in de browser waarin je de code hebt aangevraagd. De code werkt één keer, tot 10 minuten na je aanvraag. Guestit vraagt je nooit om deze code te delen. Heb je deze niet aangevraagd? Negeer dan deze e-mail.\n\nGuestit Book"
+    "subject": "Je code voor guestit. one Book",
+    "heading": "Je inlogcode",
+    "body": "Hallo {name},\n\nVul deze code in op het scherm waar je wilt inloggen:\n\n{code}\n\nOf log direct in met deze link:\n\n{link}\n\nDe link werkt alleen in de browser waarin je de code hebt aangevraagd. De code en de link werken samen één keer, tot 10 minuten na je aanvraag.\n\nDeel ze met niemand; Guestit vraagt er nooit om. Heb je geen code aangevraagd? Dan kun je deze e-mail negeren.\n\nguestit. one Book",
+    "action": "Direct inloggen",
+    "body_step_up": "Hallo {name},\n\nVul deze code in op het scherm waar je bezig bent, om de handeling te bevestigen:\n\n{code}\n\nDe code werkt één keer, tot 10 minuten na je aanvraag. Deel de code met niemand; Guestit vraagt er nooit om. Heb je geen code aangevraagd? Dan kun je deze e-mail negeren.\n\nguestit. one Book",
+    "heading_step_up": "Je bevestigingscode"
   },
   "password_reset": {
     "subject": "Je wachtwoord opnieuw instellen",
-    "body": "Hallo {name},\n\nJe hebt gevraagd om je wachtwoord voor Guestit Book opnieuw in te stellen. Kies een nieuw wachtwoord via deze link:\n\n{link}\n\nDe link werkt één keer en is 30 minuten geldig. Heb je dit niet aangevraagd? Dan kun je deze e-mail negeren; je wachtwoord blijft ongewijzigd.\n\nGuestit Book"
+    "heading": "Kies een nieuw wachtwoord",
+    "body": "Hallo {name},\n\nJe hebt gevraagd om je wachtwoord voor guestit. one Book opnieuw in te stellen. Kies een nieuw wachtwoord via deze link:\n\n{link}\n\nDe link werkt één keer en is 30 minuten geldig. Heb je dit niet aangevraagd? Dan kun je deze e-mail negeren; je wachtwoord blijft ongewijzigd.\n\nguestit. one Book",
+    "action": "Nieuw wachtwoord kiezen"
   },
   "account_locked": {
     "subject": "Je account is tijdelijk geblokkeerd",
-    "body": "Hallo {name},\n\nEr is te vaak een verkeerd wachtwoord ingevoerd voor je account bij Guestit Book. Daarom is je account tijdelijk geblokkeerd. Probeer het later opnieuw.\n\nWas jij dit niet? Stel dan je wachtwoord opnieuw in:\n\n{link}\n\nGuestit Book"
+    "heading": "Je account is tijdelijk geblokkeerd",
+    "body": "Hallo {name},\n\nEr is te vaak een verkeerd wachtwoord ingevoerd voor je account bij guestit. one Book. Daarom is je account tijdelijk geblokkeerd. Probeer het later opnieuw.\n\nWas jij dit niet? Stel dan je wachtwoord opnieuw in:\n\n{link}\n\nguestit. one Book",
+    "action": "Wachtwoord opnieuw instellen"
   },
   "invitation": {
     "subject": "Uitnodiging voor {organisation}",
-    "body": "Hallo {name},\n\nJe bent uitgenodigd voor {organisation} in Guestit Book, met de rol {role}{location}. Accepteer de uitnodiging via deze link:\n\n{link}\n\nDe link werkt één keer en is 7 dagen geldig.\n\nGuestit Book",
-    "location": " bij {location}"
+    "heading": "Welkom bij {restaurant}",
+    "body": "Hallo {name},\n\nJe bent uitgenodigd om met guestit. one Book te werken, het reserveringssysteem van {restaurant}.\n\n{facts}\n\n{link}\n\nJe kiest daarna zelf een wachtwoord. De link werkt één keer en is 7 dagen geldig.\n\nguestit. one Book",
+    "action": "Uitnodiging accepteren",
+    "fact_restaurant": "Restaurant",
+    "fact_role": "Jouw rol",
+    "role_floor_staff": "Bediening",
+    "role_host": "Gastvrouw/-heer",
+    "role_reservation_manager": "Shiftleider",
+    "role_location_manager": "Manager",
+    "role_organisation_admin": "Eigenaar",
+    "role_read_only": "Alleen lezen"
   },
   "registration_verify": {
     "subject": "Bevestig je e-mailadres voor {restaurant}",
-    "body": "Hallo {name},\n\nBedankt voor het aanmelden van {restaurant} bij Guestit Book. Bevestig je e-mailadres met deze link om je gratis proefperiode van 30 dagen te starten:\n\n{link}\n\nDe link is 24 uur geldig. Er wordt niets aangemaakt voordat je bevestigt. Heb je je niet aangemeld? Negeer dan deze e-mail.\n\nGuestit Book"
+    "heading": "Bevestig je e-mailadres",
+    "body": "Hallo {name},\n\nBedankt voor het aanmelden van {restaurant} bij guestit. one Book. Bevestig je e-mailadres met deze link om je gratis proefperiode van 30 dagen te starten:\n\n{link}\n\nDe link is 24 uur geldig. Er wordt niets aangemaakt voordat je bevestigt. Heb je je niet aangemeld? Negeer dan deze e-mail.\n\nguestit. one Book",
+    "action": "E-mailadres bevestigen"
   },
   "registration_exists": {
-    "subject": "Je hebt al een account bij Guestit Book",
-    "body": "Hallo {name},\n\nIemand, waarschijnlijk jij, probeerde een restaurant aan te melden met dit e-mailadres. Dit adres heeft al een account of een uitnodiging, dus er is geen nieuw account aangemaakt.\n\nLog hier in:\n\n{signin}\n\nWachtwoord vergeten? Kies hier een nieuw wachtwoord:\n\n{forgot}\n\nBen je uitgenodigd door een collega? Gebruik de link in je uitnodiging. Was jij dit niet? Negeer dan deze e-mail.\n\nGuestit Book"
+    "subject": "Je hebt al een account bij guestit. one Book",
+    "heading": "Je hebt al een account",
+    "body": "Hallo {name},\n\nIemand, waarschijnlijk jij, probeerde een restaurant aan te melden met dit e-mailadres. Dit adres heeft al een account of een uitnodiging, dus er is geen nieuw account aangemaakt.\n\nLog hier in:\n\n{signin}\n\nWachtwoord vergeten? Kies hier een nieuw wachtwoord:\n\n{forgot}\n\nBen je uitgenodigd door een collega? Gebruik de link in je uitnodiging. Was jij dit niet? Negeer dan deze e-mail.\n\nguestit. one Book",
+    "action": "Inloggen",
+    "action_forgot": "Nieuw wachtwoord kiezen"
   },
   "registration_access_request": {
     "subject": "{requester} vraagt toegang tot {organisation}",
-    "body": "Hallo {name},\n\n{requester} ({email}) heeft \"{restaurant}\" in {town} aangemeld bij Guestit Book en geeft aan dat het om {organisation} gaat. Er is geen nieuw restaurant aangemaakt.\n\nKen je deze persoon? Nodig hem of haar dan uit als collega bij {organisation}. Ken je deze persoon niet? Dan kun je deze e-mail negeren.\n\n{link}\n\nGuestit Book"
+    "heading": "Verzoek om toegang",
+    "body": "Hallo {name},\n\n{requester} ({email}) heeft \"{restaurant}\" in {town} aangemeld bij guestit. one Book en geeft aan dat het om {organisation} gaat. Er is geen nieuw restaurant aangemaakt.\n\nKen je deze persoon? Nodig hem of haar dan uit als collega bij {organisation}. Ken je deze persoon niet? Dan kun je deze e-mail negeren.\n\n{link}\n\nguestit. one Book",
+    "action": "Open guestit. one Book"
   },
   "trial_ending": {
-    "subject": "Je proefperiode van Guestit Book voor {organisation} eindigt op {ends}",
-    "body": "Hallo {name},\n\nDe gratis proefperiode van Guestit Book voor {organisation} eindigt op {ends}. Daarna houd je nog 7 dagen volledige toegang, tot {graceends}.\n\nWil je blijven werken? Neem contact op met Guestit om klant te worden; voor jou en je gasten verandert er niets.\n\nInloggen:\n\n{link}\n\nGuestit Book"
+    "subject": "Je proefperiode van guestit. one Book voor {organisation} eindigt op {ends}",
+    "heading": "Je proefperiode eindigt bijna",
+    "body": "Hallo {name},\n\nDe gratis proefperiode van guestit. one Book voor {organisation} eindigt op {ends}. Daarna houd je nog 7 dagen volledige toegang, tot {graceends}.\n\nWil je blijven werken? Neem contact op met Guestit om klant te worden; voor jou en je gasten verandert er niets.\n\nInloggen:\n\n{link}\n\nguestit. one Book",
+    "action": "Open guestit. one Book"
   },
   "trial_grace": {
     "subject": "Je proefperiode voor {organisation} is voorbij: nog 7 dagen",
-    "body": "Hallo {name},\n\nDe gratis proefperiode van Guestit Book voor {organisation} is voorbij. Tot {graceends} houd je volledige toegang.\n\nDaarna is je restaurant alleen nog leesbaar: je ziet alles en kunt je gegevens downloaden, maar je kunt niets meer wijzigen en gasten kunnen niet meer online reserveren. Bestaande reserveringen blijven staan.\n\nNeem contact op met Guestit om klant te worden.\n\n{link}\n\nGuestit Book"
+    "heading": "Je proefperiode is voorbij",
+    "body": "Hallo {name},\n\nDe gratis proefperiode van guestit. one Book voor {organisation} is voorbij. Tot {graceends} houd je volledige toegang.\n\nDaarna is je restaurant alleen nog leesbaar: je ziet alles en kunt je gegevens downloaden, maar je kunt niets meer wijzigen en gasten kunnen niet meer online reserveren. Bestaande reserveringen blijven staan.\n\nNeem contact op met Guestit om klant te worden.\n\n{link}\n\nguestit. one Book",
+    "action": "Open guestit. one Book"
   },
   "trial_read_only": {
-    "subject": "{organisation} is nu alleen leesbaar in Guestit Book",
-    "body": "Hallo {name},\n\nDe extra week voor {organisation} is voorbij. Je restaurant is nu alleen nog leesbaar: je ziet alles en kunt je gegevens downloaden (de knop ‘Gegevens downloaden’ bovenaan het scherm), maar je kunt niets wijzigen en online reserveren is gesloten. Bestaande reserveringen blijven staan en gasten kunnen ze nog annuleren.\n\nNeem contact op met Guestit om klant te worden; je volledige toegang komt dan direct terug. Word je geen klant, dan worden je gegevens later verwijderd; we sturen je vooraf een e-mail.\n\n{link}\n\nGuestit Book"
+    "subject": "{organisation} is nu alleen leesbaar in guestit. one Book",
+    "heading": "Je restaurant is nu alleen leesbaar",
+    "body": "Hallo {name},\n\nDe extra week voor {organisation} is voorbij. Je restaurant is nu alleen nog leesbaar: je ziet alles en kunt je gegevens downloaden (de knop ‘Gegevens downloaden’ bovenaan het scherm), maar je kunt niets wijzigen en online reserveren is gesloten. Bestaande reserveringen blijven staan en gasten kunnen ze nog annuleren.\n\nNeem contact op met Guestit om klant te worden; je volledige toegang komt dan direct terug. Word je geen klant, dan worden je gegevens later verwijderd; we sturen je vooraf een e-mail.\n\n{link}\n\nguestit. one Book",
+    "action": "Open guestit. one Book"
   },
   "trial_deletion_notice": {
     "subject": "De gegevens van {organisation} worden op {deletion} verwijderd",
-    "body": "Hallo {name},\n\nDe proefperiode van {organisation} is afgelopen zonder dat je klant bent geworden. Over {days} dagen, op {deletion}, worden alle gegevens van {organisation} uit Guestit Book verwijderd: gasten, reserveringen, tafels en instellingen.\n\nDownload je gegevens vóór die datum (de knop ‘Gegevens downloaden’ bovenaan het scherm), of neem contact op met Guestit om klant te worden.\n\n{link}\n\nGuestit Book"
+    "heading": "Je gegevens worden verwijderd",
+    "body": "Hallo {name},\n\nDe proefperiode van {organisation} is afgelopen zonder dat je klant bent geworden. Over {days} dagen, op {deletion}, worden alle gegevens van {organisation} uit guestit. one Book verwijderd: gasten, reserveringen, tafels en instellingen.\n\nDownload je gegevens vóór die datum (de knop ‘Gegevens downloaden’ bovenaan het scherm), of neem contact op met Guestit om klant te worden.\n\n{link}\n\nguestit. one Book",
+    "action": "Open guestit. one Book"
   }
 }

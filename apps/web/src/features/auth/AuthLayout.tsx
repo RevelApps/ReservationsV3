@@ -64,3 +64,13 @@ export function takeHashToken(): string | null {
   }
   return match ? match[1]! : null;
 }
+
+/** Reads the sign-in link of the code e-mail (`/login#id=…&code=…`) and removes it from the address bar. */
+export function takeSignInLink(): { challengeId: string; code: string } | null {
+  const hash = window.location.hash;
+  const challengeId = /(?:^#|&)id=([0-9a-f-]{36})(?:&|$)/.exec(hash)?.[1];
+  const code = /(?:^#|&)code=([0-9]{6})(?:&|$)/.exec(hash)?.[1];
+  if (!challengeId || !code) return null;
+  window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search);
+  return { challengeId, code };
+}

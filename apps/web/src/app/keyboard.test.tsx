@@ -245,6 +245,37 @@ describe('PIN switch (acceptance 7)', () => {
 });
 
 describe('links from emails', () => {
+  const CHALLENGE = '01990000-0000-7000-8000-000000000001';
+  it('the link of the code e-mail signs in at once and leaves no code in the address bar', async () => {
+    window.history.replaceState(null, '', `/login#id=${CHALLENGE}&code=482915`);
+    let signedIn = false;
+    const api = fakeApi({
+      'POST /auth/email-code/verify': () => {
+        signedIn = true;
+        return ok({ csrfToken: 'x', session: session() });
+      },
+      'GET /me': () => (signedIn ? ok(me({ locationId: LOC_A })) : error(401, 'UNAUTHENTICATED')),
+      [`GET /orgs/${ORG}/locations`]: () => ok({ items: [location(LOC_A, 'Noord Utrecht')] }),
+    });
+    const { router } = renderApp('/login');
+    expect(window.location.hash).toBe('');
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/l/${LOC_A}/reservations`));
+    expect(api.calls.filter((c) => c.key === 'POST /auth/email-code/verify').map((c) => c.body)).toEqual([
+      { challengeId: CHALLENGE, loginCode: '482915' },
+    ]);
+  });
+
+  it('the link in another browser explains itself and offers a new code', async () => {
+    window.history.replaceState(null, '', `/login#id=${CHALLENGE}&code=482915`);
+    fakeApi({
+      'GET /me': () => error(401, 'UNAUTHENTICATED'),
+      'POST /auth/email-code/verify': () => error(401, 'CODE_INVALID'),
+    });
+    renderApp('/login');
+    expect(await screen.findByText(/werkt alleen in de browser waarin/)).toBeInTheDocument();
+    expect(screen.getByLabelText('E-mailadres')).toBeInTheDocument();
+  });
+
   it('reset password reads the token from the fragment, removes it from the address bar and signs in afresh', async () => {
     const token = 'a'.repeat(43);
     window.history.replaceState(null, '', `/reset-password#token=${token}`);

@@ -83,6 +83,7 @@
       "deliveryHint": "The code is valid for 10 minutes. No email? Check your spam folder too.",
       "invalid": "This code is incorrect, expired or already used. Try again or request a new code.",
       "expired": "The code has expired. Request a new code.",
+      "linkFailed": "This link only works in the browser where you requested the code, and only once. Enter the code there or request a new one here.",
       "changeEmail": "Change email",
       "back": "Back",
       "resend": "New code",

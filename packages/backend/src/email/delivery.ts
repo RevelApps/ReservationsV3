@@ -6,7 +6,8 @@ import type { Database } from '../database/database.ts';
 import type { DB } from '../database/db.generated.ts';
 import { applyTenantContext } from '../database/tenant-context.ts';
 import { mintLinkToken, newToken, sha256 } from '../links/links.ts';
-import { emailText, type EmailLocale, type EmailTemplate } from './texts.ts';
+import { EMAIL_LOCALES, emailText, type EmailLocale, type EmailTemplate } from './texts.ts';
+import { renderStaffEmail, type StaffEmailOptions } from './layout.ts';
 import { EmailDeliveryOffError, type MailTransport } from './transport.ts';
 
 export interface EmailDeliveryOptions {
@@ -79,6 +80,7 @@ export class EmailDelivery {
       const base = this.options.appBaseUrl.replace(/\/+$/, '');
       let to: string;
       const values: Record<string, string> = {};
+      const layout: StaffEmailOptions = { baseUrl: base };
 
       if (template === 'registration_verify') {
         // A sign-up has no user yet (block B28a): the email goes to the registration's address.
@@ -132,6 +134,10 @@ export class EmailDelivery {
             .where('id', '=', challenge.id)
             .execute();
           values.code = code;
+          // Signing in only: the link carries the code to the sign-in page. It works in the browser that asked for the
+          // code (its cookie), so a forwarded or intercepted e-mail opens nothing. A confirmation stays on its screen.
+          if (challenge.purpose === 'login') values.link = `${base}/login#id=${challenge.id}&code=${code}`;
+          else layout.body = 'body_step_up';
         } else if (template === 'password_reset') {
           const token = await mintLinkToken(trx, { userId: row.user_id, purpose: 'password_reset' }, now);
           values.link = `${base}/reset-password#token=${token}`;
@@ -158,19 +164,16 @@ export class EmailDelivery {
             now,
           );
           values.organisation = invitation.organisation;
-          values.role = invitation.role;
-          values.location = invitation.location
-            ? emailText(locale, 'invitation', 'location', { location: invitation.location })
-            : '';
+          values.restaurant = invitation.location ?? invitation.organisation;
+          layout.facts = [
+            [emailText(locale, 'invitation', 'fact_restaurant', {}), values.restaurant],
+            [emailText(locale, 'invitation', 'fact_role', {}), roleName(locale, invitation.roleKey, invitation.role)],
+          ];
           values.link = `${base}/accept-invitation#token=${token}`;
         }
       }
 
-      await transport.send({
-        to,
-        subject: emailText(locale, template, 'subject', values),
-        text: emailText(locale, template, 'body', values),
-      });
+      await transport.send({ to, ...renderStaffEmail(locale, template, values, layout) });
       await trx.updateTable('email_outbox').set({ sent_at: now }).where('id', '=', row.id).execute();
       return 'sent';
     });
@@ -261,7 +264,7 @@ export class EmailDelivery {
   private async invitation(
     trx: Transaction<DB>,
     membershipId: string | null,
-  ): Promise<{ organisation: string; role: string; location: string | null } | null> {
+  ): Promise<{ organisation: string; role: string; roleKey: string; location: string | null } | null> {
     if (!membershipId) return null;
     const { rows } = await sql<{ organisation_id: string }>`
       SELECT organisation_id FROM app_membership_scope(${membershipId})`.execute(trx);
@@ -274,10 +277,16 @@ export class EmailDelivery {
       .innerJoin('organisation as o', 'o.id', 'm.organisation_id')
       .innerJoin('role as r', 'r.id', 'm.role_id')
       .leftJoin('location as l', 'l.id', 'm.location_id')
-      .select(['m.status', 'o.name as organisation', 'r.name as role', 'l.name as location'])
+      .select(['m.status', 'o.name as organisation', 'r.name as role', 'r.key as role_key', 'l.name as location'])
       .where('m.id', '=', membershipId)
       .executeTakeFirst();
     if (!found || found.status !== 'invited') return null;
-    return { organisation: found.organisation, role: found.role, location: found.location };
+    return { organisation: found.organisation, role: found.role, roleKey: found.role_key, location: found.location };
   }
+}
+
+/** A standard role in the reader's language, as the staff screen calls it; a role of an organisation keeps its name. */
+function roleName(locale: EmailLocale, key: string, name: string): string {
+  const texts: Record<string, string> = EMAIL_LOCALES[locale].invitation;
+  return texts[`role_${key}`] ?? name;
 }

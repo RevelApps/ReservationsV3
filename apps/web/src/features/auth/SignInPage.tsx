@@ -13,7 +13,7 @@ import { safeNext, trustedDevice } from '../../lib/session/browser-memory';
 import { Alert } from '../../ui/Alert';
 import { LanguageSwitch } from '../../ui/LanguageSwitch';
 import { PasswordField, TextField } from '../../ui/Field';
-import { AuthLayout } from './AuthLayout';
+import { AuthLayout, takeSignInLink } from './AuthLayout';
 import { DEMO_INBOX, DemoCode } from './DemoCode';
 
 const NOTICES: Record<string, string> = {
@@ -85,12 +85,44 @@ export function SignInPage() {
   // Demo switch (DR-195): while the server has no real email, the address alone signs in.
   const demoEmailOnly = useQuery({ queryKey: ['client-config'], queryFn: api.clientConfig, staleTime: Infinity }).data
     ?.demoEmailOnlySignIn;
-  const notice = NOTICES[params.get('reason') ?? ''];
+  // The link of the code e-mail: this browser asked for the code, so the code it carries signs in at once.
+  const [link] = useState(takeSignInLink);
+  const [linkFailure, setLinkFailure] = useState<unknown>(null);
+  const linkUsed = useRef(false);
+  const notice = linkFailure
+    ? isCode(linkFailure, 'CODE_INVALID')
+      ? 'auth.code.linkFailed'
+      : errorKey(linkFailure)
+    : NOTICES[params.get('reason') ?? ''];
   const next = () => safeNext(params.get('next')) ?? '/';
+
+  useEffect(() => {
+    if (!link || linkUsed.current) return;
+    linkUsed.current = true;
+    api.verifyEmailCode(link.challengeId, link.code).then(
+      () => {
+        queryClient.clear();
+        void navigate(next(), { replace: true });
+      },
+      (failure: unknown) => setLinkFailure(failure),
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per link
+  }, [link]);
 
   useEffect(() => {
     if (mode !== 'password') document.title = `${t('auth.signIn.title')} · ${t('app.documentTitle')}`;
   }, [mode, t]);
+
+  if (link && !linkFailure)
+    return (
+      <AuthLayout title={t('auth.signIn.title')} stableLogin>
+        <section className="login-flow" aria-busy="true">
+          <header className="login-heading">
+            <h1 role="status">{t('auth.code.working')}</h1>
+          </header>
+        </section>
+      </AuthLayout>
+    );
 
   if (mode === 'password')
     return (
@@ -123,7 +155,7 @@ export function SignInPage() {
       photo={authPhoto}
       notice={notice ? t(notice) : undefined}
       languages={<LanguageSwitch codes />}
-      initialStep={mode === 'back' ? 'email' : 'welcome'}
+      initialStep={mode === 'back' || linkFailure ? 'email' : 'welcome'}
       initialEmail={email}
       requestCode={async (address, remember) => {
         if (demoEmailOnly) {
