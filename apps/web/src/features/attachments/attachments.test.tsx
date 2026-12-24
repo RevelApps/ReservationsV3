@@ -1,7 +1,7 @@
 import { ATTACHMENT_LIMITS, type Attachment } from '@guestit/contracts';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { error, fakeApi, type Handler, LOC_A, location, me, ok, ORG, renderApp } from '../../test/harness';
+import { error, fakeApi, type Handler, LOC_A, location, me, ok, ORG, renderAdvanced } from '../../test/harness';
 import { ALL_PERMISSIONS, DATE, floor, operationalDay, reservation } from '../../test/reservation-fixtures';
 
 // Block B30 component tests: the Attachments section of the reservation
@@ -74,7 +74,7 @@ function pasteImage(target: EventTarget = document) {
 describe('the Attachments section (FEAT-005 P9)', () => {
   it('lists each file with its size, uploader and time, and the count against the limit', async () => {
     setup({ items: [file(1), file(2, { contentType: 'application/pdf', filename: 'bon.pdf', sizeBytes: 2_400_000 })] });
-    renderApp(page);
+    await renderAdvanced(page);
     const box = await section();
     await waitFor(() => expect(within(box).getByRole('heading', { name: /Bijlagen/ })).toHaveTextContent('2 van 10'));
     const rows = await within(box).findAllByTestId('attachment-row');
@@ -92,7 +92,7 @@ describe('the Attachments section (FEAT-005 P9)', () => {
         file(3, { scanStatus: 'failed' }),
       ],
     });
-    renderApp(page);
+    await renderAdvanced(page);
     const rows = await within(await section()).findAllByTestId('attachment-row');
     expect(rows[0]).toHaveTextContent('Wordt gecontroleerd');
     expect(rows[1]).toHaveTextContent('Geblokkeerd: virus gevonden');
@@ -102,7 +102,7 @@ describe('the Attachments section (FEAT-005 P9)', () => {
 
   it('View expands a clean image inside the panel with a new-tab link; Hide closes it', async () => {
     const api = setup({ items: [file(1)] });
-    renderApp(page);
+    await renderAdvanced(page);
     fireEvent.click(await within(await section()).findByRole('button', { name: 'Bekijken' }));
     const image = await screen.findByRole('img', { name: 'bestand-1.png' });
     expect(image).toHaveAttribute('src', `/api${BASE}/attachments/${file(1).id}/content?token=123.abc`);
@@ -114,7 +114,7 @@ describe('the Attachments section (FEAT-005 P9)', () => {
 
   it('delete asks for confirmation inline; the row disappears after it', async () => {
     const api = setup({ items: [file(1)] });
-    renderApp(page);
+    await renderAdvanced(page);
     fireEvent.click(await within(await section()).findByRole('button', { name: 'bestand-1.png verwijderen' }));
     expect(api.count(`DELETE ${BASE}/attachments/${file(1).id}`)).toBe(0);
     const confirm = screen.getByRole('group', { name: 'Verwijderen bevestigen' });
@@ -128,7 +128,7 @@ describe('the Attachments section (FEAT-005 P9)', () => {
 describe('adding files (FEAT-005 P4)', () => {
   it('Ctrl/Cmd+V with an image attaches it as raw bytes, without a name (the server names a screenshot)', async () => {
     const api = setup();
-    renderApp(page);
+    await renderAdvanced(page);
     await section();
     const { event, image } = pasteImage();
     expect(event.defaultPrevented).toBe(true);
@@ -142,7 +142,7 @@ describe('adding files (FEAT-005 P4)', () => {
 
   it('a text paste into a field is left alone; a paste without an image elsewhere says so', async () => {
     const api = setup();
-    renderApp(page);
+    await renderAdvanced(page);
     await section();
     const note = screen.getByLabelText('Notitie voor het team');
     const text = new Event('paste', { bubbles: true, cancelable: true }) as Event & { clipboardData: unknown };
@@ -169,7 +169,7 @@ describe('adding files (FEAT-005 P4)', () => {
       .mockResolvedValueOnce([{ types: ['text/plain', 'image/png'], getType: () => Promise.resolve(png) }])
       .mockRejectedValueOnce(new DOMException('denied', 'NotAllowedError'));
     vi.stubGlobal('navigator', { ...navigator, clipboard: { read } });
-    renderApp(page);
+    await renderAdvanced(page);
     const button = await within(await section()).findByRole('button', { name: 'Plakken uit klembord' });
     fireEvent.click(button);
     await waitFor(() => expect(api.count(`POST ${FILES}`)).toBe(1));
@@ -181,7 +181,7 @@ describe('adding files (FEAT-005 P4)', () => {
 
   it('a picked file is sent with its name; one over 10 MB is refused before sending, with the limit', async () => {
     const api = setup();
-    renderApp(page);
+    await renderAdvanced(page);
     const box = await section();
     const input = box.querySelector('input[type="file"]') as HTMLInputElement;
     expect(input.accept).toContain('application/pdf');
@@ -203,7 +203,7 @@ describe('adding files (FEAT-005 P4)', () => {
     [503, 'ATTACHMENTS_UNAVAILABLE', 'Bijlagen zijn op dit moment niet beschikbaar.'],
   ])('the server’s %i %s is explained', async (status, code, message) => {
     setup({ handlers: { [`POST ${FILES}`]: () => error(status, code) } });
-    renderApp(page);
+    await renderAdvanced(page);
     await section();
     pasteImage();
     expect(await screen.findByRole('alert')).toHaveTextContent(message);
@@ -214,7 +214,7 @@ describe('adding files (FEAT-005 P4)', () => {
       items: [file(1)],
       handlers: { [`POST ${FILES}`]: () => ok({ attachment: file(1), duplicate: true }) },
     });
-    renderApp(page);
+    await renderAdvanced(page);
     await section();
     pasteImage();
     expect(await screen.findByText('Dit bestand hangt al aan deze reservering.')).toBeInTheDocument();
@@ -223,8 +223,8 @@ describe('adding files (FEAT-005 P4)', () => {
 
 describe('permissions (FEAT-005 P8)', () => {
   it('reservation.read without reservation.modify: view only — no paste, picker or delete', async () => {
-    const api = setup({ items: [file(1)], permissions: ['location.read', 'reservation.read'] });
-    renderApp(page);
+    const api = setup({ items: [file(1)], permissions: ['location.read', 'reservation.read', 'settings.modify'] });
+    await renderAdvanced(page);
     const box = await section();
     expect(await within(box).findByRole('button', { name: 'Bekijken' })).toBeInTheDocument();
     expect(within(box).queryByRole('button', { name: 'Plakken uit klembord' })).not.toBeInTheDocument();
@@ -244,7 +244,7 @@ describe('permissions (FEAT-005 P8)', () => {
       [`GET ${FILES}`]: () =>
         ok({ items: [file(1, { scanStatus: 'quarantined' })], limits: ATTACHMENT_LIMITS, locationBytes: 0 }),
     });
-    renderApp(page);
+    await renderAdvanced(page);
     const box = await section();
     await waitFor(() => expect(within(box).getByRole('heading', { name: /Attachments/ })).toHaveTextContent('1 of 10'));
     expect(await within(box).findByText('Being checked')).toBeInTheDocument();

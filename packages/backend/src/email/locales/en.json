@@ -1,47 +1,79 @@
 {
   "login_code": {
-    "subject": "Your Guestit Book sign-in code",
-    "body": "Hello {name},\n\nYour Guestit Book code is:\n\n{code}\n\nEnter it in the browser where you requested it. The code works once, for up to 10 minutes from the request. Guestit will never ask you to share this code. If you did not request it, ignore this email.\n\nGuestit Book"
+    "subject": "Your code for guestit. one Book",
+    "heading": "Your sign-in code",
+    "body": "Hello {name},\n\nEnter this code on the screen where you want to sign in:\n\n{code}\n\nOr sign in directly with this link:\n\n{link}\n\nThe link only works in the browser where you requested the code. The code and the link work once between them, for up to 10 minutes from your request.\n\nNever share them; Guestit will never ask for them. If you did not request a code, you can ignore this email.\n\nguestit. one Book",
+    "action": "Sign in directly",
+    "body_step_up": "Hello {name},\n\nEnter this code on the screen you are working in, to confirm the action:\n\n{code}\n\nThe code works once, for up to 10 minutes from your request. Never share it; Guestit will never ask for it. If you did not request a code, you can ignore this email.\n\nguestit. one Book",
+    "heading_step_up": "Your confirmation code"
   },
   "password_reset": {
     "subject": "Reset your password",
-    "body": "Hello {name},\n\nYou asked to reset your Guestit Book password. Choose a new password with this link:\n\n{link}\n\nThe link works once and is valid for 30 minutes. If you did not ask for this, ignore this email; your password stays the same.\n\nGuestit Book"
+    "heading": "Choose a new password",
+    "body": "Hello {name},\n\nYou asked to reset your guestit. one Book password. Choose a new password with this link:\n\n{link}\n\nThe link works once and is valid for 30 minutes. If you did not ask for this, ignore this email; your password stays the same.\n\nguestit. one Book",
+    "action": "Choose new password"
   },
   "account_locked": {
     "subject": "Your account is temporarily locked",
-    "body": "Hello {name},\n\nA wrong password was entered too often for your Guestit Book account, so it is temporarily locked. Please try again later.\n\nWas this not you? Reset your password:\n\n{link}\n\nGuestit Book"
+    "heading": "Your account is temporarily locked",
+    "body": "Hello {name},\n\nA wrong password was entered too often for your guestit. one Book account, so it is temporarily locked. Please try again later.\n\nWas this not you? Reset your password:\n\n{link}\n\nguestit. one Book",
+    "action": "Reset password"
   },
   "invitation": {
     "subject": "Invitation to {organisation}",
-    "body": "Hello {name},\n\nYou have been invited to {organisation} in Guestit Book, with the role {role}{location}. Accept the invitation with this link:\n\n{link}\n\nThe link works once and is valid for 7 days.\n\nGuestit Book",
-    "location": " at {location}"
+    "heading": "Welcome to {restaurant}",
+    "body": "Hello {name},\n\nYou have been invited to work with guestit. one Book, the reservation system of {restaurant}.\n\n{facts}\n\n{link}\n\nYou then choose your own password. The link works once and is valid for 7 days.\n\nguestit. one Book",
+    "action": "Accept invitation",
+    "fact_restaurant": "Restaurant",
+    "fact_role": "Your role",
+    "role_floor_staff": "Floor staff",
+    "role_host": "Host",
+    "role_reservation_manager": "Shift lead",
+    "role_location_manager": "Manager",
+    "role_organisation_admin": "Owner",
+    "role_read_only": "Read only"
   },
   "registration_verify": {
     "subject": "Confirm your email address for {restaurant}",
-    "body": "Hello {name},\n\nThank you for signing up {restaurant} for Guestit Book. Confirm your email address with this link to start your free 30-day trial:\n\n{link}\n\nThe link is valid for 24 hours. Nothing is created until you confirm. If you did not sign up, ignore this email.\n\nGuestit Book"
+    "heading": "Confirm your email address",
+    "body": "Hello {name},\n\nThank you for signing up {restaurant} for guestit. one Book. Confirm your email address with this link to start your free 30-day trial:\n\n{link}\n\nThe link is valid for 24 hours. Nothing is created until you confirm. If you did not sign up, ignore this email.\n\nguestit. one Book",
+    "action": "Confirm email address"
   },
   "registration_exists": {
-    "subject": "You already have a Guestit Book account",
-    "body": "Hello {name},\n\nSomeone, probably you, tried to sign up a restaurant with this email address. This address already has an account or an invitation, so no new account was created.\n\nSign in here:\n\n{signin}\n\nForgot your password? Choose a new one here:\n\n{forgot}\n\nWere you invited by a colleague? Use the link in your invitation email. If this was not you, ignore this email.\n\nGuestit Book"
+    "subject": "You already have a guestit. one Book account",
+    "heading": "You already have an account",
+    "body": "Hello {name},\n\nSomeone, probably you, tried to sign up a restaurant with this email address. This address already has an account or an invitation, so no new account was created.\n\nSign in here:\n\n{signin}\n\nForgot your password? Choose a new one here:\n\n{forgot}\n\nWere you invited by a colleague? Use the link in your invitation email. If this was not you, ignore this email.\n\nguestit. one Book",
+    "action": "Sign in",
+    "action_forgot": "Choose new password"
   },
   "registration_access_request": {
     "subject": "{requester} asks for access to {organisation}",
-    "body": "Hello {name},\n\n{requester} ({email}) signed up \"{restaurant}\" in {town} for Guestit Book and says it is {organisation}. No new restaurant was created.\n\nIf you know this person, invite them to {organisation} as a colleague. If you do not know them, you can ignore this email.\n\n{link}\n\nGuestit Book"
+    "heading": "Request for access",
+    "body": "Hello {name},\n\n{requester} ({email}) signed up \"{restaurant}\" in {town} for guestit. one Book and says it is {organisation}. No new restaurant was created.\n\nIf you know this person, invite them to {organisation} as a colleague. If you do not know them, you can ignore this email.\n\n{link}\n\nguestit. one Book",
+    "action": "Open guestit. one Book"
   },
   "trial_ending": {
-    "subject": "Your Guestit Book trial for {organisation} ends on {ends}",
-    "body": "Hello {name},\n\nThe free trial of Guestit Book for {organisation} ends on {ends}. After that you keep full access for a 7-day grace period, until {graceends}.\n\nWant to keep working? Contact Guestit to become a customer; nothing changes for you or your guests.\n\nSign in:\n\n{link}\n\nGuestit Book"
+    "subject": "Your guestit. one Book trial for {organisation} ends on {ends}",
+    "heading": "Your trial is ending soon",
+    "body": "Hello {name},\n\nThe free trial of guestit. one Book for {organisation} ends on {ends}. After that you keep full access for a 7-day grace period, until {graceends}.\n\nWant to keep working? Contact Guestit to become a customer; nothing changes for you or your guests.\n\nSign in:\n\n{link}\n\nguestit. one Book",
+    "action": "Open guestit. one Book"
   },
   "trial_grace": {
     "subject": "Your trial for {organisation} has ended: 7 days of grace",
-    "body": "Hello {name},\n\nThe free trial of Guestit Book for {organisation} has ended. Until {graceends} you keep full access.\n\nAfter that your restaurant becomes read-only: you can still see everything and download your data, but you cannot make changes, and guests can no longer book online. Existing bookings are kept.\n\nContact Guestit to become a customer.\n\n{link}\n\nGuestit Book"
+    "heading": "Your trial has ended",
+    "body": "Hello {name},\n\nThe free trial of guestit. one Book for {organisation} has ended. Until {graceends} you keep full access.\n\nAfter that your restaurant becomes read-only: you can still see everything and download your data, but you cannot make changes, and guests can no longer book online. Existing bookings are kept.\n\nContact Guestit to become a customer.\n\n{link}\n\nguestit. one Book",
+    "action": "Open guestit. one Book"
   },
   "trial_read_only": {
-    "subject": "{organisation} is now read-only in Guestit Book",
-    "body": "Hello {name},\n\nThe grace period for {organisation} has ended. Your restaurant is now read-only: you can see everything and download your data (the “Download data” button at the top of the screen), but you cannot make changes, and online booking is closed. Existing bookings are kept and guests can still cancel them.\n\nContact Guestit to become a customer; full access returns at once. If you do not, your data will be deleted later; we will email you before that happens.\n\n{link}\n\nGuestit Book"
+    "subject": "{organisation} is now read-only in guestit. one Book",
+    "heading": "Your restaurant is now read-only",
+    "body": "Hello {name},\n\nThe grace period for {organisation} has ended. Your restaurant is now read-only: you can see everything and download your data (the “Download data” button at the top of the screen), but you cannot make changes, and online booking is closed. Existing bookings are kept and guests can still cancel them.\n\nContact Guestit to become a customer; full access returns at once. If you do not, your data will be deleted later; we will email you before that happens.\n\n{link}\n\nguestit. one Book",
+    "action": "Open guestit. one Book"
   },
   "trial_deletion_notice": {
     "subject": "The data of {organisation} will be deleted on {deletion}",
-    "body": "Hello {name},\n\nThe trial of {organisation} ended without becoming a customer. In {days} days, on {deletion}, all data of {organisation} is deleted from Guestit Book: guests, reservations, tables and settings.\n\nDownload your data before then (the “Download data” button at the top of the screen), or contact Guestit to become a customer.\n\n{link}\n\nGuestit Book"
+    "heading": "Your data will be deleted",
+    "body": "Hello {name},\n\nThe trial of {organisation} ended without becoming a customer. In {days} days, on {deletion}, all data of {organisation} is deleted from guestit. one Book: guests, reservations, tables and settings.\n\nDownload your data before then (the “Download data” button at the top of the screen), or contact Guestit to become a customer.\n\n{link}\n\nguestit. one Book",
+    "action": "Open guestit. one Book"
   }
 }

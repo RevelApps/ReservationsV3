@@ -2448,6 +2448,11 @@ export class ReservationsService extends ScopedRepository {
       .execute();
   }
 
+  /** The advanced options of a reservation are for who manages the location (DR-202). */
+  authoriseAdvanced(scope: TenantContext, actor: AuditActor): Promise<void> {
+    return this.authorise(scope, actor, 'settings.modify');
+  }
+
   // ---- helpers ----
 
   /**

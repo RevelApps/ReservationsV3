@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
-import { signIn, chooseLanguage } from './support/actions';
+import { signIn, chooseLanguage, openAdvanced } from './support/actions';
 import { type Person, readEnvironment } from './support/environment';
 
 // Block B20 end to end, against the real api and database: a booking without
@@ -64,6 +64,7 @@ test.describe('suggestions and why this table', () => {
     await expect(page.getByText('Voorstel toegepast.')).toBeVisible();
 
     await page.goto(`/l/${UTRECHT}/reservations?date=${DATE}&r=${id}`);
+    await openAdvanced(page);
     await page.getByRole('tab', { name: 'Waarom deze tafel' }).click();
     await expect(page.getByText(/komt uit een toegepast voorstel\./)).toBeVisible();
     const why = page.getByRole('list', { name: 'Waarom deze tafel' });
@@ -73,6 +74,7 @@ test.describe('suggestions and why this table', () => {
     await page.keyboard.press('Escape');
     await chooseLanguage(page, 'English');
     await page.goto(`/l/${UTRECHT}/reservations?date=${DATE}&r=${id}`);
+    await openAdvanced(page);
     await expect(page.getByRole('tab', { name: 'Why this table' })).toBeVisible();
     await page.keyboard.press('Escape');
     await chooseLanguage(page, 'Nederlands');

@@ -161,7 +161,9 @@ describe('email delivery (registers DR-40, DR-48)', () => {
     });
     expect(message.subject).toBe('Uitnodiging voor Restaurant jobs-a');
     expect(message.text).toContain('Hallo Nieuwe Collega,');
-    expect(message.text).toContain('met de rol Host bij ');
+    expect(message.text).toContain('Jouw rol: Gastvrouw/-heer');
+    expect(message.html).toContain('Welkom bij ');
+    expect(message.fromName).toBe('guestit. one');
     const accepted = await new Browser(app).send('post', '/auth/invitations/accept', {
       token: linkToken(message),
       password: PASSWORD,

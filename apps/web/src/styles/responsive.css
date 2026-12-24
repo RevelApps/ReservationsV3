@@ -537,7 +537,8 @@
 .slideover {
   container-type: inline-size;
 }
-@container (max-width: 560px) {
+/* 640: in a panel of about 560 px three columns left the time field too narrow to read. */
+@container (max-width: 640px) {
   .fgrid3 {
     grid-template-columns: 1fr 1fr;
   }

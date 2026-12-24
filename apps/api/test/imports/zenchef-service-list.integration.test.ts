@@ -191,4 +191,67 @@ describe('a printed Zenchef service list', () => {
     ]);
     expect(left).toEqual([{ booking_status: 'cancelled' }]);
   });
+
+  it('leaves live bookings alone, writes no message to a guest, and an undo cancels its own reservations only', async () => {
+    r = await restaurant(app, 'service-list-live');
+    // K2 at 20:30 is on the list too; this guest booked here, with an e-mail address and a confirmation.
+    const book = async (time: string, seat: object, name: string) => {
+      const res = await r.admin.send(
+        'post',
+        r.path('/reservations'),
+        {
+          date: '2026-10-15',
+          time,
+          partySize: 2,
+          channel: 'counter',
+          source: 'phone',
+          guest: { name, email: `${name.toLowerCase()}@example.test`, phone: '+31612340003' },
+          seat,
+        },
+        { headers: idempotency() },
+      );
+      expect(res.status, JSON.stringify(res.body)).toBe(201);
+      return res.body.reservation.id as string;
+    };
+    const live = [
+      await book('20:30', { type: 'table', id: r.k2.id }, 'Live'),
+      await book('18:00', { type: 'zone', id: r.kamer.id }, 'Zonder'),
+    ];
+    const at = [r.scope.locationId];
+    const state = async () => ({
+      reservations: (await owner.query('SELECT * FROM reservation WHERE id = ANY($1) ORDER BY id', [live])).rows,
+      tables: (
+        await owner.query(
+          'SELECT * FROM table_assignment WHERE location_id = $1 AND reservation_id = ANY($2) ORDER BY id',
+          [...at, live],
+        )
+      ).rows,
+      messages: (await owner.query('SELECT * FROM notification WHERE location_id = $1 ORDER BY id', at)).rows,
+      outbox: (await owner.query('SELECT count(*)::int AS n FROM email_outbox')).rows,
+    });
+    const before = await state();
+    expect(before.reservations).toHaveLength(2);
+    expect(before.tables).toHaveLength(1);
+    expect(before.messages.length).toBeGreaterThan(0);
+
+    const job = await mapped();
+    await requestDryRun(r, job);
+    expect(await runDryRun(deps(), r, job.id)).toBe('validated');
+    const committing = await requestCommit(r, await getJob(r, job.id), {});
+    expect(await commits.runCommit(r.scope, committing.id)).toBe('committed');
+    const own = async (where: string) =>
+      (
+        await owner.query<{ n: number }>(
+          `SELECT count(*)::int AS n FROM reservation WHERE location_id = $1 AND source = 'import' AND ${where}`,
+          at,
+        )
+      ).rows[0]!.n;
+    expect(await own("booking_status = 'confirmed'")).toBe(5);
+    expect(await state()).toEqual(before);
+
+    expect((await sendRollback(r, await getJob(r, job.id))).status).toBe(202);
+    expect(await commits.runRollback(r.scope, job.id)).toBe('rolled_back');
+    expect(await own("booking_status = 'cancelled'")).toBe(5);
+    expect(await state()).toEqual(before);
+  });
 });

@@ -1,47 +1,79 @@
 {
   "login_code": {
-    "subject": "Votre code de connexion à Guestit Book",
-    "body": "Bonjour {name},\n\nVotre code pour Guestit Book est :\n\n{code}\n\nSaisissez-le dans le navigateur où vous l'avez demandé. Le code fonctionne une seule fois, jusqu'à 10 minutes après votre demande. Guestit ne vous demandera jamais de partager ce code. Vous ne l'avez pas demandé ? Ignorez simplement cet e-mail.\n\nGuestit Book"
+    "subject": "Votre code pour guestit. one Book",
+    "heading": "Votre code de connexion",
+    "body": "Bonjour {name},\n\nSaisissez ce code sur l'écran où vous souhaitez vous connecter :\n\n{code}\n\nOu connectez-vous directement avec ce lien :\n\n{link}\n\nLe lien fonctionne uniquement dans le navigateur où vous avez demandé le code. Le code et le lien fonctionnent ensemble une seule fois, jusqu'à 10 minutes après votre demande.\n\nNe les partagez avec personne ; Guestit ne vous les demandera jamais. Vous n'avez pas demandé de code ? Vous pouvez ignorer cet e-mail.\n\nguestit. one Book",
+    "action": "Se connecter directement",
+    "body_step_up": "Bonjour {name},\n\nSaisissez ce code sur l'écran où vous travaillez pour confirmer l'action :\n\n{code}\n\nLe code fonctionne une seule fois, jusqu'à 10 minutes après votre demande. Ne le partagez avec personne ; Guestit ne vous le demandera jamais. Vous n'avez pas demandé de code ? Vous pouvez ignorer cet e-mail.\n\nguestit. one Book",
+    "heading_step_up": "Votre code de confirmation"
   },
   "password_reset": {
     "subject": "Réinitialiser votre mot de passe",
-    "body": "Bonjour {name},\n\nVous avez demandé à réinitialiser votre mot de passe Guestit Book. Choisissez un nouveau mot de passe via ce lien :\n\n{link}\n\nLe lien fonctionne une seule fois et est valable 30 minutes. Vous n'avez pas fait cette demande ? Vous pouvez ignorer cet e-mail ; votre mot de passe reste inchangé.\n\nGuestit Book"
+    "heading": "Choisissez un nouveau mot de passe",
+    "body": "Bonjour {name},\n\nVous avez demandé à réinitialiser votre mot de passe guestit. one Book. Choisissez un nouveau mot de passe via ce lien :\n\n{link}\n\nLe lien fonctionne une seule fois et est valable 30 minutes. Vous n'avez pas fait cette demande ? Vous pouvez ignorer cet e-mail ; votre mot de passe reste inchangé.\n\nguestit. one Book",
+    "action": "Choisir un nouveau mot de passe"
   },
   "account_locked": {
     "subject": "Votre compte est temporairement bloqué",
-    "body": "Bonjour {name},\n\nUn mot de passe erroné a été saisi trop souvent pour votre compte Guestit Book. Votre compte est donc temporairement bloqué. Veuillez réessayer plus tard.\n\nCe n'était pas vous ? Réinitialisez votre mot de passe :\n\n{link}\n\nGuestit Book"
+    "heading": "Votre compte est temporairement bloqué",
+    "body": "Bonjour {name},\n\nUn mot de passe erroné a été saisi trop souvent pour votre compte guestit. one Book. Votre compte est donc temporairement bloqué. Veuillez réessayer plus tard.\n\nCe n'était pas vous ? Réinitialisez votre mot de passe :\n\n{link}\n\nguestit. one Book",
+    "action": "Réinitialiser le mot de passe"
   },
   "invitation": {
     "subject": "Invitation à rejoindre {organisation}",
-    "body": "Bonjour {name},\n\nVous avez été invité(e) à rejoindre {organisation} dans Guestit Book, avec le rôle {role}{location}. Acceptez l'invitation via ce lien :\n\n{link}\n\nLe lien fonctionne une seule fois et est valable 7 jours.\n\nGuestit Book",
-    "location": " pour {location}"
+    "heading": "Bienvenue chez {restaurant}",
+    "body": "Bonjour {name},\n\nVous avez été invité(e) à travailler avec guestit. one Book, le système de réservation de {restaurant}.\n\n{facts}\n\n{link}\n\nVous choisirez ensuite vous-même un mot de passe. Le lien fonctionne une seule fois et est valable 7 jours.\n\nguestit. one Book",
+    "action": "Accepter l'invitation",
+    "fact_restaurant": "Restaurant",
+    "fact_role": "Votre rôle",
+    "role_floor_staff": "Personnel de salle",
+    "role_host": "Hôte/hôtesse",
+    "role_reservation_manager": "Chef de service",
+    "role_location_manager": "Manager",
+    "role_organisation_admin": "Propriétaire",
+    "role_read_only": "Lecture seule"
   },
   "registration_verify": {
     "subject": "Confirmez votre adresse e-mail pour {restaurant}",
-    "body": "Bonjour {name},\n\nMerci d'avoir inscrit {restaurant} sur Guestit Book. Confirmez votre adresse e-mail via ce lien pour démarrer votre essai gratuit de 30 jours :\n\n{link}\n\nLe lien est valable 24 heures. Rien n'est créé avant votre confirmation. Vous ne vous êtes pas inscrit(e) ? Ignorez simplement cet e-mail.\n\nGuestit Book"
+    "heading": "Confirmez votre adresse e-mail",
+    "body": "Bonjour {name},\n\nMerci d'avoir inscrit {restaurant} sur guestit. one Book. Confirmez votre adresse e-mail via ce lien pour démarrer votre essai gratuit de 30 jours :\n\n{link}\n\nLe lien est valable 24 heures. Rien n'est créé avant votre confirmation. Vous ne vous êtes pas inscrit(e) ? Ignorez simplement cet e-mail.\n\nguestit. one Book",
+    "action": "Confirmer l'adresse e-mail"
   },
   "registration_exists": {
-    "subject": "Vous avez déjà un compte Guestit Book",
-    "body": "Bonjour {name},\n\nQuelqu'un, probablement vous, a essayé d'inscrire un restaurant avec cette adresse e-mail. Cette adresse dispose déjà d'un compte ou d'une invitation ; aucun nouveau compte n'a donc été créé.\n\nConnectez-vous ici :\n\n{signin}\n\nMot de passe oublié ? Choisissez-en un nouveau ici :\n\n{forgot}\n\nVous avez été invité(e) par un collègue ? Utilisez le lien de votre invitation. Ce n'était pas vous ? Ignorez simplement cet e-mail.\n\nGuestit Book"
+    "subject": "Vous avez déjà un compte guestit. one Book",
+    "heading": "Vous avez déjà un compte",
+    "body": "Bonjour {name},\n\nQuelqu'un, probablement vous, a essayé d'inscrire un restaurant avec cette adresse e-mail. Cette adresse dispose déjà d'un compte ou d'une invitation ; aucun nouveau compte n'a donc été créé.\n\nConnectez-vous ici :\n\n{signin}\n\nMot de passe oublié ? Choisissez-en un nouveau ici :\n\n{forgot}\n\nVous avez été invité(e) par un collègue ? Utilisez le lien de votre invitation. Ce n'était pas vous ? Ignorez simplement cet e-mail.\n\nguestit. one Book",
+    "action": "Se connecter",
+    "action_forgot": "Choisir un nouveau mot de passe"
   },
   "registration_access_request": {
     "subject": "{requester} demande l'accès à {organisation}",
-    "body": "Bonjour {name},\n\n{requester} ({email}) a inscrit « {restaurant} » à {town} sur Guestit Book et indique qu'il s'agit de {organisation}. Aucun nouveau restaurant n'a été créé.\n\nVous connaissez cette personne ? Invitez-la alors comme collègue dans {organisation}. Vous ne la connaissez pas ? Vous pouvez ignorer cet e-mail.\n\n{link}\n\nGuestit Book"
+    "heading": "Demande d'accès",
+    "body": "Bonjour {name},\n\n{requester} ({email}) a inscrit « {restaurant} » à {town} sur guestit. one Book et indique qu'il s'agit de {organisation}. Aucun nouveau restaurant n'a été créé.\n\nVous connaissez cette personne ? Invitez-la alors comme collègue dans {organisation}. Vous ne la connaissez pas ? Vous pouvez ignorer cet e-mail.\n\n{link}\n\nguestit. one Book",
+    "action": "Ouvrir guestit. one Book"
   },
   "trial_ending": {
-    "subject": "Votre essai de Guestit Book pour {organisation} se termine le {ends}",
-    "body": "Bonjour {name},\n\nL'essai gratuit de Guestit Book pour {organisation} se termine le {ends}. Vous conservez ensuite un accès complet pendant un délai de grâce de 7 jours, jusqu'au {graceends}.\n\nVous souhaitez continuer ? Contactez Guestit pour devenir client ; rien ne change pour vous ni pour vos clients.\n\nSe connecter :\n\n{link}\n\nGuestit Book"
+    "subject": "Votre essai de guestit. one Book pour {organisation} se termine le {ends}",
+    "heading": "Votre essai se termine bientôt",
+    "body": "Bonjour {name},\n\nL'essai gratuit de guestit. one Book pour {organisation} se termine le {ends}. Vous conservez ensuite un accès complet pendant un délai de grâce de 7 jours, jusqu'au {graceends}.\n\nVous souhaitez continuer ? Contactez Guestit pour devenir client ; rien ne change pour vous ni pour vos clients.\n\nSe connecter :\n\n{link}\n\nguestit. one Book",
+    "action": "Ouvrir guestit. one Book"
   },
   "trial_grace": {
     "subject": "Votre essai pour {organisation} est terminé : encore 7 jours",
-    "body": "Bonjour {name},\n\nL'essai gratuit de Guestit Book pour {organisation} est terminé. Vous conservez un accès complet jusqu'au {graceends}.\n\nEnsuite, votre restaurant passera en lecture seule : vous verrez tout et pourrez télécharger vos données, mais vous ne pourrez plus rien modifier et les clients ne pourront plus réserver en ligne. Les réservations existantes sont conservées.\n\nContactez Guestit pour devenir client.\n\n{link}\n\nGuestit Book"
+    "heading": "Votre essai est terminé",
+    "body": "Bonjour {name},\n\nL'essai gratuit de guestit. one Book pour {organisation} est terminé. Vous conservez un accès complet jusqu'au {graceends}.\n\nEnsuite, votre restaurant passera en lecture seule : vous verrez tout et pourrez télécharger vos données, mais vous ne pourrez plus rien modifier et les clients ne pourront plus réserver en ligne. Les réservations existantes sont conservées.\n\nContactez Guestit pour devenir client.\n\n{link}\n\nguestit. one Book",
+    "action": "Ouvrir guestit. one Book"
   },
   "trial_read_only": {
-    "subject": "{organisation} est désormais en lecture seule dans Guestit Book",
-    "body": "Bonjour {name},\n\nLa semaine supplémentaire pour {organisation} est terminée. Votre restaurant est désormais en lecture seule : vous voyez tout et pouvez télécharger vos données (le bouton « Télécharger les données » en haut de l'écran), mais vous ne pouvez rien modifier et la réservation en ligne est fermée. Les réservations existantes sont conservées et les clients peuvent toujours les annuler.\n\nContactez Guestit pour devenir client ; votre accès complet est alors rétabli immédiatement. Si vous ne devenez pas client, vos données seront supprimées ultérieurement ; nous vous enverrons un e-mail auparavant.\n\n{link}\n\nGuestit Book"
+    "subject": "{organisation} est désormais en lecture seule dans guestit. one Book",
+    "heading": "Votre restaurant est désormais en lecture seule",
+    "body": "Bonjour {name},\n\nLa semaine supplémentaire pour {organisation} est terminée. Votre restaurant est désormais en lecture seule : vous voyez tout et pouvez télécharger vos données (le bouton « Télécharger les données » en haut de l'écran), mais vous ne pouvez rien modifier et la réservation en ligne est fermée. Les réservations existantes sont conservées et les clients peuvent toujours les annuler.\n\nContactez Guestit pour devenir client ; votre accès complet est alors rétabli immédiatement. Si vous ne devenez pas client, vos données seront supprimées ultérieurement ; nous vous enverrons un e-mail auparavant.\n\n{link}\n\nguestit. one Book",
+    "action": "Ouvrir guestit. one Book"
   },
   "trial_deletion_notice": {
     "subject": "Les données de {organisation} seront supprimées le {deletion}",
-    "body": "Bonjour {name},\n\nL'essai de {organisation} s'est terminé sans que vous soyez devenu(e) client. Dans {days} jours, le {deletion}, toutes les données de {organisation} seront supprimées de Guestit Book : clients, réservations, tables et paramètres.\n\nTéléchargez vos données avant cette date (le bouton « Télécharger les données » en haut de l'écran), ou contactez Guestit pour devenir client.\n\n{link}\n\nGuestit Book"
+    "heading": "Vos données seront supprimées",
+    "body": "Bonjour {name},\n\nL'essai de {organisation} s'est terminé sans que vous soyez devenu(e) client. Dans {days} jours, le {deletion}, toutes les données de {organisation} seront supprimées de guestit. one Book : clients, réservations, tables et paramètres.\n\nTéléchargez vos données avant cette date (le bouton « Télécharger les données » en haut de l'écran), ou contactez Guestit pour devenir client.\n\n{link}\n\nguestit. one Book",
+    "action": "Ouvrir guestit. one Book"
   }
 }

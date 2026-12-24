@@ -85,6 +85,11 @@ mandatory)
 | `marketing.send` | ○ | ○ | ○ | ● | ● | ○ | ○ | ○ |
 | `marketing.settings` | ○ | ○ | ○ | ○ | ● | ○ | ○ | ○ |
 
+*Since DR-202:* the advanced options of a reservation need `settings.modify` at
+the location besides their own permission, for example `table.lock` or
+`reservation.modify` for an attachment. The register lists the fields and the
+actions; a route declares it with `advanced: true`.
+
 `reservation.service` covers the floor work of decision B3: visit status
 (arrived, seated, finished) and recording a reward as a redemption. Changing
 date, time, party, table or status, and cancelling, need `reservation.modify` or

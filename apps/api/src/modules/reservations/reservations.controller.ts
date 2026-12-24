@@ -61,6 +61,37 @@ function staffDetail(value: string | null | undefined, field: string): void {
   }
 }
 
+/**
+ * The fields only the full editor sends (DR-202): who does not manage the
+ * location never sees them, so the server refuses them too (403).
+ */
+const ADVANCED_CREATE = [
+  'durationMinutes',
+  'requiredAttributes',
+  'preferredAttributes',
+  'sourceDetail',
+  'occasion',
+  'tags',
+  'offerId',
+  'deposit',
+  'invoiceDetails',
+] as const satisfies readonly (keyof CreateReservationRequest)[];
+/** The planner lets staff stretch a booking, so its duration is not among them. */
+const ADVANCED_CHANGE = [
+  'requiredAttributes',
+  'preferredAttributes',
+  'guestId',
+  'guest',
+  'language',
+  'occasion',
+  'tags',
+  'sourceDetail',
+  'reservationTypeId',
+  'offerId',
+  'deposit',
+  'invoiceDetails',
+] as const satisfies readonly (keyof UpdateReservationRequest['patch'])[];
+
 const staff = (ctx: RequestContext): AuditActor => ({ actorType: 'staff', actorId: ctx.userId });
 
 /**
@@ -100,6 +131,9 @@ export class ReservationsController {
     @Body(new ZodBody(CreateReservationRequest)) body: CreateReservationRequest,
   ): Promise<ReservationResult> {
     staffDetail(body.sourceDetail, 'sourceDetail');
+    if (ADVANCED_CREATE.some((field) => body[field] !== undefined)) {
+      await this.reservations.authoriseAdvanced(ctx.scope, staff(ctx));
+    }
     const input: CreateReservationInput = {
       date: body.date,
       time: body.time,
@@ -160,6 +194,9 @@ export class ReservationsController {
     @Body(new ZodBody(UpdateReservationRequest)) body: UpdateReservationRequest,
   ): Promise<ReservationResult> {
     staffDetail(body.patch.sourceDetail, 'patch.sourceDetail');
+    if (ADVANCED_CHANGE.some((field) => body.patch[field] !== undefined)) {
+      await this.reservations.authoriseAdvanced(ctx.scope, staff(ctx));
+    }
     const { seat, guest, ...rest } = body.patch;
     const patch: UpdateReservationInput = {
       version: body.version,
@@ -202,7 +239,7 @@ export class ReservationsController {
   /** FEAT-024 P5 (DR-161 e): "Delete" — cancel and hide; the reservation and its history stay. */
   @Post(':reservationId/delete')
   @HttpCode(HttpStatus.OK)
-  @RequirePermission('reservation.cancel')
+  @RequirePermission('reservation.cancel', { advanced: true })
   async remove(
     @Ctx() ctx: RequestContext,
     @Param('reservationId') id: string,
@@ -214,7 +251,7 @@ export class ReservationsController {
   /** FEAT-024 P5: the confirmation queued once more. */
   @Post(':reservationId/resend-confirmation')
   @HttpCode(HttpStatus.OK)
-  @RequirePermission('reservation.modify')
+  @RequirePermission('reservation.modify', { advanced: true })
   async resendConfirmation(
     @Ctx() ctx: RequestContext,
     @Param('reservationId') id: string,
@@ -226,7 +263,7 @@ export class ReservationsController {
   /** ZC item 2: under option until a moment, or lift it (until: null). */
   @Post(':reservationId/option')
   @HttpCode(HttpStatus.OK)
-  @RequirePermission('reservation.modify')
+  @RequirePermission('reservation.modify', { advanced: true })
   async setOption(
     @Ctx() ctx: RequestContext,
     @Param('reservationId') id: string,
@@ -254,7 +291,7 @@ export class ReservationsController {
 
   @Post(':reservationId/restore')
   @HttpCode(HttpStatus.OK)
-  @RequirePermission('reservation.cancel')
+  @RequirePermission('reservation.cancel', { advanced: true })
   async restore(
     @Ctx() ctx: RequestContext,
     @Param('reservationId') id: string,
@@ -266,7 +303,7 @@ export class ReservationsController {
   /** ZC item 6: propose another time for a request; the guest accepts it from the manage link. */
   @Post(':reservationId/proposal')
   @HttpCode(HttpStatus.OK)
-  @RequirePermission('reservation.modify')
+  @RequirePermission('reservation.modify', { advanced: true })
   async propose(
     @Ctx() ctx: RequestContext,
     @Param('reservationId') id: string,
@@ -335,7 +372,7 @@ export class ReservationsController {
 
   @Post(':reservationId/agreements')
   @HttpCode(HttpStatus.CREATED)
-  @RequirePermission('reservation.modify')
+  @RequirePermission('reservation.modify', { advanced: true })
   addAgreement(
     @Ctx() ctx: RequestContext,
     @Param('reservationId') id: string,
@@ -358,7 +395,7 @@ export class ReservationsController {
 
   @Post(':reservationId/agreements/:agreementId/remove')
   @HttpCode(HttpStatus.NO_CONTENT)
-  @RequirePermission('reservation.modify')
+  @RequirePermission('reservation.modify', { advanced: true })
   async removeAgreement(
     @Ctx() ctx: RequestContext,
     @Param('reservationId') id: string,

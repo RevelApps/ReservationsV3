@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
-import { signIn, chooseLanguage } from './support/actions';
+import { signIn, chooseLanguage, openAdvanced } from './support/actions';
 import { type Person, readEnvironment, sql } from './support/environment';
 
 // Block B21b end to end, against the real api and database: a booking records
@@ -71,6 +71,7 @@ test.describe('predictions and the table planner’s figures', () => {
     expect(decision).toEqual([{ predicted_duration_min: booked.durationMinutes, n: 1 }]);
 
     await page.goto(`/l/${UTRECHT}/reservations?date=${DATE}&r=${booked.id}`);
+    await openAdvanced(page);
     await expect(page.getByTestId('predicted-stay')).toContainText(
       `Verwachte verblijfsduur ${booked.durationMinutes} min`,
     );

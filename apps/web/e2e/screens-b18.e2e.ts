@@ -1,7 +1,7 @@
 import { mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { expect, type Page, test } from '@playwright/test';
-import { signIn, chooseLanguage, inLanguage } from './support/actions';
+import { signIn, chooseLanguage, inLanguage, openAdvanced } from './support/actions';
 import { readEnvironment, ROOT } from './support/environment';
 
 // Screenshots of the block B18 screens in Dutch and English for the product
@@ -116,6 +116,7 @@ for (const { lang, english } of LANGS) {
 
     // A locked table in the editor and the day list.
     await page.goto(`/l/${UTRECHT}/reservations?date=${DATE}&r=${sanne}`);
+    await openAdvanced(page);
     const editor = page.locator('.edcard');
     if ((await editor.getByText(t('Vastgezet', 'Locked'), { exact: true }).count()) === 0) {
       await editor.getByRole('button', { name: t('Meer acties', 'More actions') }).click();

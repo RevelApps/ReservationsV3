@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, type Page, test } from '@playwright/test';
-import { signIn } from './support/actions';
+import { signIn, openAdvanced } from './support/actions';
 import { type Person, readEnvironment } from './support/environment';
 
 // FEAT-016 end to end, against the real api and database: a manager changes a
@@ -102,6 +102,7 @@ test.describe('the activity log', () => {
     await expect(rows).toHaveCount(2);
     await rows.first().click();
     await expect(page).toHaveURL(new RegExp(`/reservations\\?date=${DATE}&r=${moved.id}`));
+    await openAdvanced(page);
     await page.getByRole('tab', { name: 'Historie' }).click();
     await expect(page.getByText('Tafel gewijzigd')).toBeVisible();
     await expect(page.getByText(`tafel ${moved.from} → ${moved.to} · tijd 18:00 → 18:30 · jij`)).toBeVisible();

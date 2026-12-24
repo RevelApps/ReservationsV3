@@ -34,7 +34,7 @@ export async function deliverSignInCode(challenge: EmailCodeChallenge) {
         .select('user_.email')
         .where('email_code_challenge.id', '=', challenge.challengeId)
         .executeTakeFirstOrThrow();
-      loginCode = /\b\d{6}\b/.exec(decoded(mailsTo(address.email).at(-1)!))![0];
+      loginCode = /^(\d{6})\s*$/m.exec(decoded(mailsTo(address.email).at(-1)!))![1]!;
     } else expect(outcome).toBe('sent');
     return loginCode;
   } finally {
@@ -120,4 +120,12 @@ export async function openMenuGroup(page: Page, name: string): Promise<Locator> 
   const group = page.getByRole('group', { name, exact: true });
   await expect(group).toBeVisible();
   return group;
+}
+
+/** Opens an existing reservation in the full editor: the simple panel comes first (DR-202), "Advanced" opens the rest. */
+export async function openAdvanced(page: Page): Promise<void> {
+  const panel = page.locator('.simpleres');
+  await panel.getByRole('button', { name: /^(Geavanceerd|Advanced)$/ }).click();
+  await panel.getByRole('button', { name: /^(Alle gegevens|All details)$/ }).click();
+  await expect(page.locator('.edcard .pivot')).toBeVisible();
 }

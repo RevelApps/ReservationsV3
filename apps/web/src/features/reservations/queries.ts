@@ -19,9 +19,13 @@ export const reservationKeys = {
   history: (scope: Scope, id: string) => ['reservation-history', scope.locationId, id] as const,
 };
 
-export function useReservations(date: string) {
+export function useReservations(date: string, refetchInterval: number | false = false) {
   const scope = useScope();
-  return useQuery({ queryKey: reservationKeys.day(scope, date), queryFn: () => api.reservations(scope, date) });
+  return useQuery({
+    queryKey: reservationKeys.day(scope, date),
+    queryFn: () => api.reservations(scope, date),
+    refetchInterval,
+  });
 }
 
 /** FEAT-024 P3: the Week and Month views (one request per visible period). */

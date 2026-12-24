@@ -71,6 +71,21 @@ describe('the widget design', () => {
     expect(kept.welcome).toEqual({ en: 'Welcome' });
   });
 
+  it('opening by itself is optional and stored only when it says something (DR-204)', () => {
+    const design = defaultWidgetDesign({ accent: '#7D7B57', headings: 'sans', corners: 12 });
+    expect('autoOpen' in design).toBe(false);
+    const off = { desktop: false, mobile: false, exceptPaths: [] };
+    expect('autoOpen' in storableWidgetDesign(WidgetDesign.parse({ ...design, autoOpen: off }))).toBe(false);
+    for (const autoOpen of [
+      { ...off, desktop: true },
+      { ...off, mobile: true },
+      { ...off, exceptPaths: ['/menukaart'] },
+    ])
+      expect(storableWidgetDesign(WidgetDesign.parse({ ...design, autoOpen })).autoOpen).toEqual(autoOpen);
+    for (const bad of ['menukaart', '/a b', '/a?b=1', `/${'x'.repeat(120)}`])
+      expect(WidgetDesign.safeParse({ ...design, autoOpen: { ...off, exceptPaths: [bad] } }).success).toBe(false);
+  });
+
   it('reads a stored design with a welcome text and an unknown field instead of dropping it (ZC item 10, Codex 1)', () => {
     const design = defaultWidgetDesign({ accent: '#7D7B57', headings: 'sans', corners: 12 });
     // Older designs (no welcome) and designs from a later release (an extra field) both still read.

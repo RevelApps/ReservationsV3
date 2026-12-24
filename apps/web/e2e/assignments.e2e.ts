@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
-import { chooseLanguage, inLanguage, openMenuGroup, signIn } from './support/actions';
+import { chooseLanguage, inLanguage, openMenuGroup, signIn, openAdvanced } from './support/actions';
 import { type Person, readEnvironment } from './support/environment';
 
 // Block B18 end to end, against the real api and database: the table
@@ -125,6 +125,7 @@ test.describe('the "to be assigned" work list (Dutch)', () => {
       { time: '17:15', name: 'Slot Daan', partySize: 2, zone: 'Kamer' },
     ]);
     await page.goto(`/l/${UTRECHT}/reservations?date=${DATE}&r=${id}`);
+    await openAdvanced(page);
     const editor = page.locator('.edcard');
     // FEAT-024 P5: the editor offers the engine's valid seats as chips, the best one marked; a click saves.
     const seat = editor.getByRole('group', { name: 'Tafel', exact: true }).getByRole('button', { name: /Beste match/ });
@@ -167,6 +168,7 @@ test.describe('the "to be assigned" work list (Dutch)', () => {
     expect(status).toEqual([409, 'ASSIGNMENT_LOCKED']);
 
     await page.reload();
+    await openAdvanced(page);
     await editor.getByRole('button', { name: 'Meer acties' }).click();
     await page.getByRole('menuitem', { name: 'Tafel ontgrendelen' }).click();
     await expect(page.getByText('Tafel ontgrendeld.')).toBeVisible();
@@ -206,7 +208,8 @@ test.describe('the floor overview and walk-ins', () => {
     await tile.click();
     // FEAT-024 P4 (prototype SCR.floor): the reservation opens in the right pane of Tables itself.
     await expect(page).toHaveURL(/\/floor\?.*r=/);
-    await expect(page.locator('.edcard')).toContainText(/Aan tafel|Gezeten/);
+    // The guest is seated: the simple panel's next step is to free the table (DR-202).
+    await expect(page.locator('.edcard').getByRole('button', { name: 'Tafel vrij' })).toBeVisible();
   });
 
   test('a free table starts a reservation at that table; Escape closes the walk-in panel', async ({ page }) => {
@@ -216,8 +219,8 @@ test.describe('the floor overview and walk-ins', () => {
     await expect(page.getByRole('button', { name: /^Walk-in/ })).toHaveCount(0);
     await page.getByRole('button', { name: 'A3, vrij' }).click();
     await expect(page.getByRole('heading', { name: 'Nieuwe reservering' })).toBeVisible();
-    // FEAT-023: the tile opens the quick panel with that table chosen; its status line names it.
-    await expect(page.locator('.qp').getByRole('status')).toContainText('tafel A3');
+    // FEAT-023: the tile opens the quick panel with that table chosen; its table row names it.
+    await expect(page.locator('.qp').getByRole('button', { name: /^Tafel A3 / })).toBeVisible();
 
     await page.goto(`/l/${AMERSFOORT}/floor`);
     await page.getByRole('button', { name: /^Walk-in/ }).click();

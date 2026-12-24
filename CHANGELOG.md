@@ -6,6 +6,17 @@ per release (`v1.0.0` is tagged in block B26).
 ## [Unreleased]
 
 ### Added
+
+- Staff without the location's settings see no Management and no advanced
+  options, also on a new booking, and the server refuses them as well (DR-202).
+- The simple reservation panel and the waiting guests on the day (DR-202): staff
+  see the facts, the remark and one next step; the full editor is behind
+  "Advanced" for who may change the location's settings. A floating
+  button on the day appears when a request or a waiting-list guest waits for
+  an answer, and accepts them at once. The legend below the planner is gone.
+  Accepting an online large party that does not fit in its zone takes the best
+  free table of the whole location, and the waiting guests unfold from the
+  button as the website widget does.
 - Block B15 — reservation API and public booking API: staff routes to list,
   create, read, change (version-checked), cancel and set the visit of a
   reservation; public routes per location slug for the booking facts,

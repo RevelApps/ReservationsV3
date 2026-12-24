@@ -11,6 +11,7 @@ import { blockClass, guestLabel } from './labels';
 import { textOn, topTag, TYPE_NONE, TYPE_WALKIN, vividColour } from './block-colour';
 import { openProposal, ProposalBadge } from './ProposeTime';
 import { isLive, type MatrixWindow, packLanes, snap, type SeatInfo } from './model';
+import { edgeScroll, HOLD_MS, type TableMove, ZONE_MS } from './useTableMove';
 
 /** Pixels per 15 minutes and the width of the table column, as in the prototype (MXW, .mx-tab). */
 const COL = 64;
@@ -19,11 +20,8 @@ const TAB = 132;
 const ROW = 44;
 const MINUTE = 60_000;
 const DRAG_THRESHOLD = 6;
-/**
- * B18: on a touch screen a swipe scrolls the planner, also across bookings; a block is picked up only
- * after the finger rests on it this long. A mouse picks a block up at once.
- */
-const HOLD_MS = 350;
+// B18: on a touch screen a swipe scrolls the planner, also across bookings; a block is picked up only
+// after the finger rests on it for HOLD_MS. A mouse picks a block up at once.
 
 export interface MatrixActions {
   open: (id: string) => void;
@@ -32,8 +30,6 @@ export interface MatrixActions {
    * FEAT-023: a time in the header starts one at that time without a table (zoneId null).
    */
   create: (at: number, tableId: string | null, zoneId: string | null) => void;
-  /** A block was dropped on another time and/or table. */
-  move: (r: Reservation, at: number, tableId: string | null) => void;
   /** A block's right edge was dragged to a new length. */
   resize: (r: Reservation, minutes: number) => void;
 }
@@ -59,8 +55,9 @@ interface Props {
   now: number;
   canCreate: boolean;
   canMove: boolean;
-  canAssign: boolean;
   actions: MatrixActions;
+  /** Moving a block to another table; its time never changes by dragging (owner of De Koncurrent, 2026-12-24). */
+  move: TableMove;
 }
 
 interface Drag {
@@ -69,8 +66,6 @@ interface Drag {
   startX: number;
   startY: number;
   active: boolean;
-  /** Preview: where the block would go. */
-  at: number;
   minutes: number;
   tableId: string | null;
   laneKey: string;
@@ -114,8 +109,8 @@ export function TimeMatrix(props: Props) {
     now,
     canCreate,
     canMove,
-    canAssign,
     actions,
+    move,
   } = props;
   const { t, i18n } = useTranslation();
   const locale = (i18n.resolvedLanguage ?? 'nl') as Locale;
@@ -131,6 +126,9 @@ export function TimeMatrix(props: Props) {
   const wrap = useRef<HTMLDivElement>(null);
   const swallowClick = useRef(false);
   const hold = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const spot = useRef({ x: 0, y: 0 });
+  const frame = useRef(0);
+  const overZone = useRef<{ id: string; timer: ReturnType<typeof setTimeout> } | null>(null);
   const pan = useRef<Pan | null>(null);
   const [panning, setPanning] = useState(false);
 
@@ -241,7 +239,8 @@ export function TimeMatrix(props: Props) {
   useEffect(() => {
     for (const id of unfold.split(' ')) if (id) openZone(id);
   }, [selectedId, unfold, openZone]);
-  const foldable = zones.length > 1 && !showAll;
+  // While a booking waits for its new table, every table is on the screen.
+  const foldable = zones.length > 1 && !showAll && !move.moving;
 
   const services = day?.services ?? [];
   const inService = (at: number) =>
@@ -282,15 +281,15 @@ export function TimeMatrix(props: Props) {
   };
 
   const onPointerDown = (event: React.PointerEvent, r: Reservation, laneKey: string, tableId: string | null) => {
-    if (event.button !== 0 || !canMove || !isLive(r)) return;
+    if (event.button !== 0 || !canMove || !isLive(r) || move.moving) return;
     const grip = (event.target as HTMLElement).closest('[data-grip]') !== null;
+    if (!grip && !move.allowed(r)) return;
     const next: Omit<Drag, 'touch' | 'armed'> = {
       id: r.id,
       mode: grip ? 'resize' : 'move',
       startX: event.clientX,
       startY: event.clientY,
       active: false,
-      at: Date.parse(r.startAt),
       minutes: r.durationMinutes,
       tableId,
       laneKey,
@@ -315,6 +314,40 @@ export function TimeMatrix(props: Props) {
     }, HOLD_MS);
   };
 
+  /** The table under the finger; near an edge the planner scrolls along, and a folded zone opens. */
+  const follow = () => {
+    const current = dragRef.current;
+    if (!current?.active || current.mode !== 'move') return;
+    const { x, y } = spot.current;
+    const lane = laneAt(x, y);
+    const next = { ...current, laneKey: lane?.key ?? '', tableId: lane?.tableId ?? null };
+    if (next.laneKey !== current.laneKey) {
+      dragRef.current = next;
+      setDrag(next);
+    }
+    const zone = document.elementFromPoint(x, y)?.closest<HTMLElement>('[data-fold]')?.dataset.fold ?? null;
+    if (zone !== (overZone.current?.id ?? null)) {
+      if (overZone.current) clearTimeout(overZone.current.timer);
+      overZone.current = zone ? { id: zone, timer: setTimeout(() => openZone(zone), ZONE_MS) } : null;
+    }
+  };
+  const stopDrag = () => {
+    if (hold.current) clearTimeout(hold.current);
+    hold.current = null;
+    if (overZone.current) clearTimeout(overZone.current.timer);
+    overZone.current = null;
+    cancelAnimationFrame(frame.current);
+    dragRef.current = null;
+    setDrag(null);
+  };
+  useEffect(
+    () => () => {
+      cancelAnimationFrame(frame.current);
+      if (overZone.current) clearTimeout(overZone.current.timer);
+    },
+    [],
+  );
+
   const onPointerMove = (event: React.PointerEvent, r: Reservation) => {
     const current = dragRef.current;
     if (!current || current.id !== r.id) return;
@@ -323,51 +356,56 @@ export function TimeMatrix(props: Props) {
     if (!current.active && Math.hypot(dx, dy) < DRAG_THRESHOLD) return;
     if (!current.armed) {
       // B18: the finger moved before the hold: this is a swipe, the browser scrolls.
-      if (hold.current) clearTimeout(hold.current);
-      hold.current = null;
-      dragRef.current = null;
+      stopDrag();
       return;
     }
-    const steps = Math.round((vertical ? dy : dx) / UNIT);
-    let next: Drag;
     if (current.mode === 'resize') {
-      next = { ...current, active: true, minutes: Math.max(window.step, r.durationMinutes + steps * window.step) };
-    } else {
-      const lane = canAssign ? laneAt(event.clientX, event.clientY) : null;
-      next = {
+      const steps = Math.round((vertical ? dy : dx) / UNIT);
+      const next = {
         ...current,
         active: true,
-        at: snap(window, Date.parse(r.startAt) + steps * window.step * MINUTE),
-        laneKey: lane?.key ?? current.laneKey,
-        tableId: lane ? lane.tableId : current.tableId,
+        minutes: Math.max(window.step, r.durationMinutes + steps * window.step),
       };
+      dragRef.current = next;
+      setDrag(next);
+      return;
     }
-    dragRef.current = next;
-    setDrag(next);
+    spot.current = { x: event.clientX, y: event.clientY };
+    if (!current.active) {
+      dragRef.current = { ...current, active: true };
+      setDrag(dragRef.current);
+      const along = () => {
+        if (edgeScroll(wrap.current, spot.current.x, spot.current.y, vertical)) follow();
+        frame.current = requestAnimationFrame(along);
+      };
+      frame.current = requestAnimationFrame(along);
+    }
+    follow();
   };
 
   const onPointerUp = (r: Reservation) => {
-    if (hold.current) clearTimeout(hold.current);
-    hold.current = null;
     const current = dragRef.current;
-    dragRef.current = null;
-    setDrag(null);
+    stopDrag();
     if (!current || !current.active) return;
     swallowClick.current = true;
+    // A drop on another lane gives no click on the block, so the next real tap must not be lost.
+    setTimeout(() => {
+      swallowClick.current = false;
+    }, 60);
     if (current.mode === 'resize') {
       if (current.minutes !== r.durationMinutes) actions.resize(r, current.minutes);
       return;
     }
-    const seat = r.seatId ? seats.get(r.seatId) : undefined;
-    const sameTable =
-      current.tableId === null ? r.seatId === null : (seat?.tableIds.includes(current.tableId) ?? false);
-    if (current.at !== Date.parse(r.startAt) || !sameTable)
-      actions.move(r, current.at, sameTable ? null : current.tableId);
+    if (current.tableId) move.drop(r, current.tableId);
   };
 
   const onLaneClick = (event: React.MouseEvent<HTMLDivElement>, tableId: string | null, zoneId: string) => {
     if (swallowClick.current) {
       swallowClick.current = false;
+      return;
+    }
+    if (move.moving) {
+      if (tableId) move.pick(tableId);
       return;
     }
     if (!canCreate || (event.target as HTMLElement).closest('.mx-blk')) return;
@@ -402,7 +440,7 @@ export function TimeMatrix(props: Props) {
       .filter(Boolean)
       .join('\n');
     // A locked table is not moved until staff unlock it (block B18; DR-71 b).
-    const movable = canMove && isLive(r) && !r.assignment?.locked;
+    const movable = canMove && move.allowed(r);
     // FEAT-024 P2: live blocks in the type's colour (slate without one, amber for a walk-in).
     const kind = blockClass(r);
     const vivid = ['bev', 'arr', 'aanv', 'walk'].includes(kind);
@@ -463,17 +501,13 @@ export function TimeMatrix(props: Props) {
               swallowClick.current = false;
               return;
             }
-            actions.open(r.id);
+            // While a booking waits for a table, a tap on a block means its table (the lane hears it).
+            if (!move.moving) actions.open(r.id);
           }}
           onPointerDown={(event) => onPointerDown(event, r, laneKey, tableId)}
           onPointerMove={(event) => onPointerMove(event, r)}
           onPointerUp={() => onPointerUp(r)}
-          onPointerCancel={() => {
-            if (hold.current) clearTimeout(hold.current);
-            hold.current = null;
-            dragRef.current = null;
-            setDrag(null);
-          }}
+          onPointerCancel={stopDrag}
         >
           {type && !vivid ? <span className="mx-type" style={{ background: type.colour }} aria-hidden="true" /> : null}
           <span className="pax">{r.partySize}</span>
@@ -488,6 +522,10 @@ export function TimeMatrix(props: Props) {
     );
   };
 
+  const carried = drag?.active && drag.mode === 'move' ? rows.find((x) => x.id === drag.id) : move.moving;
+  const marks = (tableId: string) =>
+    `${move.mark(carried, tableId)}${drag?.active && drag.tableId === tableId ? ' mv-hot' : ''}`;
+
   const ghost = (laneKey: string) => {
     if (!drag?.active || drag.mode !== 'move' || drag.laneKey !== laneKey) return null;
     const r = rows.find((x) => x.id === drag.id);
@@ -495,10 +533,12 @@ export function TimeMatrix(props: Props) {
     return (
       <span
         className="mx-ghost"
-        style={span(leftOf(window, drag.at), (r.durationMinutes / window.step) * UNIT - 2)}
+        style={span(leftOf(window, Date.parse(r.startAt)), (r.durationMinutes / window.step) * UNIT - 2)}
         aria-hidden="true"
       >
-        {formatTime(new Date(drag.at), locale, timeZone)}
+        {drag.tableId
+          ? t('res.move.at', { table: seats.get(drag.tableId)?.label ?? '', state: move.says(r, drag.tableId) })
+          : null}
       </span>
     );
   };
@@ -532,41 +572,6 @@ export function TimeMatrix(props: Props) {
 
   const nowLeft = TAB + leftOf(window, now);
   const showNow = now >= window.start && now <= window.end;
-
-  const legend = (
-    <div className="mx-legend">
-      <span>
-        <i className="lg fel" /> {t('res.legend.type')}
-      </span>
-      <span>
-        <b>✓</b> {t('res.legend.seated')}
-      </span>
-      <span>
-        <i className="lg streep" /> {t('res.legend.request')}
-      </span>
-      <span>
-        <i className="lg fel" style={{ background: TYPE_WALKIN }} /> {t('res.source.walkin')}
-      </span>
-      <span>
-        <i className="lg no" /> {t('res.booking.no_show')}
-      </span>
-      <span>
-        <i className="lg gean" /> {t('res.booking.cancelled')}
-      </span>
-      {turnMinutes > 0 ? (
-        <span>
-          <i className="lg buf" /> {t('res.legend.turn')}
-        </span>
-      ) : null}
-      <span>
-        <span className="mx-opm" aria-hidden="true">
-          <Icon name="bubble" />
-        </span>{' '}
-        {t('res.legend.note')}
-      </span>
-      {canMove ? <span className="ink3">{t('res.matrix.hint')}</span> : null}
-    </div>
-  );
 
   if (vertical) {
     // FEAT-024 P2 (prototype matrixV): one column per table, zone names over the first table of a zone.
@@ -617,7 +622,7 @@ export function TimeMatrix(props: Props) {
                 return (
                   <div
                     key={table.id}
-                    className={`mx-lane${canCreate ? ' free' : ''}${zstart ? ' zstart' : ''}${selectedTables?.includes(table.id) ? ' markrow' : ''}`}
+                    className={`mx-lane${canCreate ? ' free' : ''}${zstart ? ' zstart' : ''}${selectedTables?.includes(table.id) ? ' markrow' : ''}${marks(table.id)}`}
                     style={{ height: width }}
                     data-lane={laneKey}
                     data-table={table.id}
@@ -641,7 +646,6 @@ export function TimeMatrix(props: Props) {
             </div>
           </div>
         </div>
-        {legend}
       </>
     );
   }
@@ -702,6 +706,7 @@ export function TimeMatrix(props: Props) {
                   {/* The whole bar folds; the button in it is there for the keyboard and its click reaches the bar. */}
                   <div
                     className={`mx-zone${foldable ? ' foldable' : ''}`}
+                    data-fold={foldable && !open ? zone.id : undefined}
                     style={{ width: TAB + width }}
                     onClick={foldable ? () => folds.toggle(zone.id) : undefined}
                   >
@@ -735,7 +740,7 @@ export function TimeMatrix(props: Props) {
                           <span className="cap">{table.seats}</span>
                         </div>
                         <div
-                          className={`mx-lane${canCreate ? ' free' : ''}`}
+                          className={`mx-lane${canCreate ? ' free' : ''}${marks(table.id)}`}
                           style={{ width }}
                           data-lane={laneKey}
                           data-table={table.id}
@@ -779,7 +784,6 @@ export function TimeMatrix(props: Props) {
           </div>
         </div>
       </div>
-      {legend}
     </>
   );
 }

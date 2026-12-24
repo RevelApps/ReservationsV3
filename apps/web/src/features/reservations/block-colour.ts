@@ -1,3 +1,5 @@
+import type { Reservation, ReservationType } from '@guestit/contracts';
+
 /**
  * The time matrix's block colours as in the prototype v48 (FEAT-024 P2;
  * `typeFel`, `tekstOp`, `TAGICON`): the reservation type's colour made
@@ -6,6 +8,15 @@
  */
 export const TYPE_NONE = '#4A5568';
 export const TYPE_WALKIN = '#B7791F';
+
+/** The colour of a booking, as its block in the planner. */
+export function bookingColour(
+  r: Pick<Reservation, 'reservationTypeId' | 'source'>,
+  types: readonly Pick<ReservationType, 'id' | 'colour'>[],
+): string {
+  const type = types.find((x) => x.id === r.reservationTypeId);
+  return type ? vividColour(type.colour) : r.source === 'walkin' ? TYPE_WALKIN : TYPE_NONE;
+}
 
 export function vividColour(hex: string | null | undefined): string {
   const m = /^#?([0-9a-f]{6})$/i.exec(String(hex ?? '').trim());

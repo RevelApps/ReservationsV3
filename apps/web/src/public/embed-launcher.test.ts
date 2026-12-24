@@ -29,10 +29,19 @@ describe('embed.js launcher', () => {
     });
   });
 
-  it('respects reduced motion and never opens the panel by itself', () => {
+  it('on a phone keeps the top of the panel in view and says "Sluiten" (owner, 2026-12-24)', () => {
+    // vh counts the bars of Safari: on a small iPhone the languages and the close button fell off the screen.
+    expect(embed).not.toMatch(/\d(vh|dvh|svh)\b/);
+    expect(embed).toContain('height:84%;max-height:720px');
+    expect(embed).toContain('word.textContent = closeLabel');
+  });
+
+  it('respects reduced motion and opens by itself only through the published setting (DR-204)', () => {
     expect(embed).toContain('prefers-reduced-motion');
-    // open() is only called from a click: on the floating button or on the site's own button.
+    // open() is called from a click on the floating or the site's own button, and once from openByItself.
     const calls = embed.match(/\bopen\((?!from\))[^)]*\)/g) ?? [];
-    expect(calls.sort()).toEqual(['open(button)', 'open(target)']);
+    expect(calls.sort()).toEqual(['open(button)', 'open(button)', 'open(target)']);
+    expect(embed).toContain('if (!auto || !ready || seen || wasOpen()) return;');
+    expect(embed).toContain('auto = wantsAuto(design.autoOpen);');
   });
 });

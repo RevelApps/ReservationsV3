@@ -1,7 +1,7 @@
 import type { LocationSettings, NotificationLogEntry, NotificationTemplate } from '@guestit/contracts';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fakeApi, type Handler, LOC_A, location, me, ok, ORG, renderApp } from '../../test/harness';
+import { fakeApi, type Handler, LOC_A, location, me, ok, ORG, renderAdvanced, renderApp } from '../../test/harness';
 import { ALL_PERMISSIONS, DATE, floor, FLOOR_STAFF, reservation } from '../../test/reservation-fixtures';
 
 // Block B22b component tests: the e-mail screen (message settings and texts),
@@ -366,7 +366,7 @@ const entry = (n: number, overrides: Partial<NotificationLogEntry> = {}): Notifi
 });
 
 describe('the message log', () => {
-  it('shows each message with its status, the masked recipient and why it failed or was not sent; Floor Staff read it', async () => {
+  it('shows each message with its status, the masked recipient and why it failed or was not sent; a shift lead reads it', async () => {
     setup(
       {
         [`GET ${BASE}/notifications`]: () =>
@@ -386,7 +386,7 @@ describe('the message log', () => {
             next: null,
           }),
       },
-      { permissions: FLOOR_STAFF },
+      { permissions: [...FLOOR_STAFF, 'capacity.modify'] },
     );
     renderApp(`/l/${LOC_A}/settings/messages`);
     expect(await screen.findByRole('heading', { level: 1, name: 'Berichtenlog' })).toBeInTheDocument();
@@ -400,7 +400,7 @@ describe('the message log', () => {
     expect(rows[3]).toHaveTextContent('Geen adres bekend');
     expect(rows[4]).toHaveTextContent('In de wachtrij');
     expect(rows[4]).toHaveTextContent('Gepland voor');
-    // Floor Staff do not open the e-mail settings.
+    // A shift lead does not open the e-mail settings.
     expect(screen.queryByRole('link', { name: 'E-mails' })).not.toBeInTheDocument();
   });
 
@@ -454,7 +454,7 @@ describe('the reservation’s messages', () => {
       [`GET ${BASE}/reservations/${r.id}`]: () => ok(r),
       [`GET ${BASE}/notifications`]: () => ok({ items: [entry(1)], next: null }),
     });
-    renderApp(`/l/${LOC_A}/reservations?date=${DATE}&r=${r.id}`);
+    await renderAdvanced(`/l/${LOC_A}/reservations?date=${DATE}&r=${r.id}`);
     fireEvent.click(await screen.findByRole('tab', { name: 'Berichten' }));
     expect(await screen.findByText('Berichten aan de gast')).toBeInTheDocument();
     expect(await screen.findByText('j***@e***.nl')).toBeInTheDocument();

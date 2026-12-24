@@ -52,7 +52,7 @@ export class AttachmentsController {
   }
 
   @Post('reservations/:reservationId/attachments')
-  @RequirePermission('reservation.modify')
+  @RequirePermission('reservation.modify', { advanced: true })
   @UseGuards(RawUploadGuard)
   async upload(
     @Ctx() ctx: RequestContext,
@@ -107,7 +107,7 @@ export class AttachmentsController {
 
   @Delete('attachments/:attachmentId')
   @HttpCode(HttpStatus.NO_CONTENT)
-  @RequirePermission('reservation.modify')
+  @RequirePermission('reservation.modify', { advanced: true })
   remove(@Ctx() ctx: RequestContext, @Param('attachmentId') attachmentId: string): Promise<void> {
     return this.attachments.remove(ctx.scope, idOf(attachmentId), ctx.userId);
   }

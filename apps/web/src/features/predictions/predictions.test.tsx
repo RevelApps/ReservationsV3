@@ -1,7 +1,7 @@
 import type { OptimizerKpis, Predictions } from '@guestit/contracts';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fakeApi, type Handler, LOC_A, location, me, ok, ORG, renderApp } from '../../test/harness';
+import { fakeApi, type Handler, LOC_A, location, me, ok, ORG, renderAdvanced, renderApp } from '../../test/harness';
 import { ALL_PERMISSIONS, DATE, floor, operationalDay, reservation } from '../../test/reservation-fixtures';
 
 // Block B21b component tests: the table planner's figures on the reports page
@@ -217,7 +217,7 @@ describe('prediction indicators in the day view and the editor (advisory; DR-89)
 
   it('the editor shows the predicted stay and that the booking keeps its own length', async () => {
     setup({ permissions: [...ALL_PERMISSIONS, 'prediction.read'] });
-    renderApp(page(`&r=${reservationId}`));
+    await renderAdvanced(page(`&r=${reservationId}`));
     expect(await screen.findByTestId('predicted-stay')).toHaveTextContent(
       'Verwachte verblijfsduur 105 min (uit 24 gemeten verblijven; de reservering houdt 120 min)',
     );

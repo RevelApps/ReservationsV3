@@ -1,7 +1,18 @@
 import type { Reservation, ReservationExperience } from '@guestit/contracts';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { error, fakeApi, type Handler, LOC_A, location, me, ok, ORG, renderApp } from '../../test/harness';
+import {
+  error,
+  fakeApi,
+  type Handler,
+  LOC_A,
+  location,
+  me,
+  ok,
+  ORG,
+  renderAdvanced,
+  renderApp,
+} from '../../test/harness';
 import {
   ALL_PERMISSIONS,
   DATE,
@@ -13,7 +24,10 @@ import {
 } from '../../test/reservation-fixtures';
 
 // FEAT-023: "+ Reservering" opens the quick panel; the full editor is behind "Alle opties openen".
-const openAllOptions = async () => fireEvent.click(await screen.findByRole('button', { name: 'Alle opties openen' }));
+const openAllOptions = async () => {
+  fireEvent.click(await screen.findByRole('button', { name: /^E-mail en arrangement/ }));
+  fireEvent.click(screen.getByRole('button', { name: 'Alle opties openen' }));
+};
 
 // Block B32 — the staff side of Booking Experiences (FEAT-007 P2, P7, O2,
 // § 2 item 12; DR-95 b): the gift marker, the reward block with
@@ -229,7 +243,7 @@ describe('moving a reservation with a reward (FEAT-007 O2; acceptance 5)', () =>
           ok({ reservation: withReward({}, { time: '19:00', version: 2 }), overridden: [] }),
       },
     });
-    renderApp(page(`&r=${r.id}`));
+    await renderAdvanced(page(`&r=${r.id}`));
     const time = await screen.findByLabelText(/^Tijd\*?$/);
     fireEvent.change(time, { target: { value: `${DATE} 19:00` } });
     expect(await screen.findByText(/de beloning is afgesproken voor 17:30/)).toBeVisible();
@@ -256,7 +270,7 @@ describe('moving a reservation with a reward (FEAT-007 O2; acceptance 5)', () =>
           ok({ reservation: withReward({ used: 1, open: 1 }, { partySize: 3, version: 2 }), overridden: [] }),
       },
     });
-    renderApp(page(`&r=${r.id}`));
+    await renderAdvanced(page(`&r=${r.id}`));
     fireEvent.change(await screen.findByLabelText(/^Tijd\*?$/), { target: { value: `${DATE} 19:00` } });
     expect(await screen.findByRole('radio', { name: 'Beloning laten vervallen' })).toBeDisabled();
     expect(screen.getByRole('radio', { name: 'Beloning behouden' })).toBeEnabled();

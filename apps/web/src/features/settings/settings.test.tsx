@@ -1,8 +1,20 @@
 import { defaultWidgetDesign, type LocationSettings, type Offer, type Phase } from '@guestit/contracts';
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { error, fakeApi, type Handler, LOC_A, location, me, ok, ORG, renderApp } from '../../test/harness';
+import {
+  error,
+  fakeApi,
+  type Handler,
+  LOC_A,
+  location,
+  me,
+  ok,
+  ORG,
+  renderAdvanced,
+  renderApp,
+} from '../../test/harness';
 import { openMenuGroup } from '../../test/menu';
+import { ALL_SECTIONS } from './sections';
 import { ALL_PERMISSIONS, DATE, floor, FLOOR_STAFF, reservation, ZONE_SERRE } from '../../test/reservation-fixtures';
 
 // Block B22a component tests: the settings screens (SET-001 … SET-004,
@@ -11,6 +23,21 @@ import { ALL_PERMISSIONS, DATE, floor, FLOOR_STAFF, reservation, ZONE_SERRE } fr
 
 const BASE = `/orgs/${ORG}/locations/${LOC_A}`;
 const MANAGER = [...ALL_PERMISSIONS, 'settings.modify', 'capacity.modify', 'location.manage'];
+
+/** The host role (docs/security/AUTHORIZATION-MATRIX.md), and the shift lead who also changes the capacity. */
+const HOST = [
+  ...FLOOR_STAFF,
+  'reservation.create',
+  'reservation.modify',
+  'reservation.cancel',
+  'table.assign',
+  'table.lock',
+  'guest.read',
+  'guest.modify',
+  'report.read',
+  'giftcard.sell',
+];
+const SHIFT_LEAD = [...HOST, 'capacity.modify'];
 
 beforeEach(() => {
   localStorage.clear();
@@ -169,8 +196,20 @@ describe('the settings menu', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe(`/l/${LOC_A}/reservations`));
   });
 
-  it('shows Floor Staff only the screens they may read, read only, without HQ', async () => {
-    setup({ [`GET ${BASE}/phases`]: () => ok({ items: [phase(1)] }) }, { permissions: FLOOR_STAFF });
+  // DR-202: Management is for who may change something of the location.
+  it('hides Management from staff who change nothing there, also by a direct address', async () => {
+    setup({}, { permissions: HOST });
+    const { router } = renderApp(`/l/${LOC_A}/settings`);
+    expect(await screen.findByRole('heading', { name: /niet gevonden/i })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Beheer/ })).not.toBeInTheDocument();
+    for (const section of ALL_SECTIONS) {
+      await act(() => router.navigate(`/l/${LOC_A}/settings/${section.key}`));
+      expect(await screen.findByRole('heading', { name: /niet gevonden/i })).toBeInTheDocument();
+    }
+  });
+
+  it('shows a shift lead the screens they may read, read only, without HQ', async () => {
+    setup({ [`GET ${BASE}/phases`]: () => ok({ items: [phase(1)] }) }, { permissions: SHIFT_LEAD });
     renderApp(`/l/${LOC_A}/settings/phases`);
     expect(await screen.findByRole('heading', { level: 1, name: 'Reserveringsfases' })).toBeInTheDocument();
     await screen.findByText('Fase 1');
@@ -1676,7 +1715,7 @@ describe('the reservation editor (block B22a)', () => {
       [`GET ${BASE}/phases`]: () => ok({ items: [p] }),
       [`POST ${BASE}/reservations/${r.id}/phase`]: () => ok({ ...r, phaseId: p.id, version: r.version + 1 }),
     });
-    renderApp(`/l/${LOC_A}/reservations?date=${DATE}&r=${r.id}`);
+    await renderAdvanced(`/l/${LOC_A}/reservations?date=${DATE}&r=${r.id}`);
     // FEAT-024 P5: the phases are chips in the editor (prototype), no longer a header select.
     const picker = await screen.findByRole('group', { name: 'Fase' });
     fireEvent.click(within(picker).getByRole('button', { name: 'Bevestiging gebeld' }));
@@ -2225,8 +2264,8 @@ describe('reservation types (block B29; FEAT-003 C4, C8, C13; register DR-78 c)'
     expect(await screen.findByText('Geen type staat meer aan; de widget stelt de vraag niet meer.')).toBeVisible();
   });
 
-  it('floor staff see the list read only', async () => {
-    typesApi({}, FLOOR_STAFF);
+  it('a shift lead sees the list read only', async () => {
+    typesApi({}, SHIFT_LEAD);
     renderApp(`/l/${LOC_A}/settings/rtypes`);
     await screen.findByRole('heading', { level: 1, name: 'Reserveringstypes' });
     expect(screen.queryByRole('button', { name: /^Type/ })).toBeNull();

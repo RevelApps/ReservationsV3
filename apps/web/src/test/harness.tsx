@@ -1,6 +1,6 @@
 import { ATTACHMENT_LIMITS } from '@guestit/contracts';
 import type { Locale } from '@guestit/contracts';
-import { render } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { vi } from 'vitest';
 import { AppProviders, createQueryClient } from '../app/providers';
@@ -99,6 +99,17 @@ export function renderApp(path: string) {
     </AppProviders>,
   );
   return { ...utils, router, queryClient, i18n };
+}
+
+/** Opens a saved reservation in the full editor: the simple panel comes first, "Advanced" opens the rest. */
+export async function openAdvanced(name: RegExp = /^(Geavanceerd|Advanced)$/) {
+  fireEvent.click(await screen.findByRole('button', { name }));
+  fireEvent.click(screen.getByRole('button', { name: /^(Alle gegevens|All details)$/ }));
+}
+export async function renderAdvanced(path: string) {
+  const app = renderApp(path);
+  await openAdvanced();
+  return app;
 }
 
 const ORG = '0192f0a0-0000-7000-8000-0000000000a1';

@@ -8741,6 +8741,11 @@ export interface components {
                  * @enum {string}
                  */
                 floatingCorner: "right" | "left";
+                autoOpen?: {
+                    desktop: boolean;
+                    mobile: boolean;
+                    exceptPaths: string[];
+                };
                 /**
                  * @default {
                  *       "name": null,
@@ -12048,6 +12053,11 @@ export interface components {
              * @enum {string}
              */
             floatingCorner: "right" | "left";
+            autoOpen?: {
+                desktop: boolean;
+                mobile: boolean;
+                exceptPaths: string[];
+            };
             /**
              * @default {
              *       "name": null,
@@ -12191,6 +12201,11 @@ export interface components {
                  * @enum {string}
                  */
                 floatingCorner: "right" | "left";
+                autoOpen?: {
+                    desktop: boolean;
+                    mobile: boolean;
+                    exceptPaths: string[];
+                };
                 /**
                  * @default {
                  *       "name": null,
@@ -12333,6 +12348,11 @@ export interface components {
                  * @enum {string}
                  */
                 floatingCorner: "right" | "left";
+                autoOpen?: {
+                    desktop: boolean;
+                    mobile: boolean;
+                    exceptPaths: string[];
+                };
                 /**
                  * @default {
                  *       "name": null,
@@ -12484,6 +12504,11 @@ export interface components {
                  * @enum {string}
                  */
                 floatingCorner: "right" | "left";
+                autoOpen?: {
+                    desktop: boolean;
+                    mobile: boolean;
+                    exceptPaths: string[];
+                };
                 /**
                  * @default {
                  *       "name": null,
@@ -12925,6 +12950,21 @@ export interface components {
                     uniqueRatio: number;
                     otherLocation?: boolean;
                 }[];
+                serviceList?: {
+                    /** @constant */
+                    platform: "Zenchef";
+                    /** Format: date */
+                    date: string;
+                    reservations: number;
+                    guests: number;
+                    printedGuests: number;
+                    severalTables: number;
+                    checkRemarks: number;
+                    blockers: {
+                        time: string;
+                        tables: number;
+                    }[];
+                };
             } | null;
             mapping: {
                 version: number;
@@ -13246,6 +13286,11 @@ export interface components {
                 lawfulBasis: "consent" | "other";
                 /** @default null */
                 note: string | null;
+            } | null;
+            types?: {
+                splitAt: string;
+                beforeTypeId: string | null;
+                fromTypeId: string | null;
             } | null;
         };
         ImportExceptions: {
@@ -35265,6 +35310,7 @@ export interface operations {
                 filename?: string;
                 batchId?: string;
                 group?: "true" | "false";
+                serviceList?: "zenchef";
             };
             header: {
                 /** @description Required on every mutation (400 IDEMPOTENCY_KEY_REQUIRED without it). Since block B15 the first successful answer is stored for 24 hours per caller and key and replayed (header Idempotent-Replayed: true); the same key with another request is 409 IDEMPOTENCY_MISMATCH, a repeat while the first runs 409 IDEMPOTENCY_IN_PROGRESS. */

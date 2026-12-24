@@ -102,10 +102,10 @@ describe('the time matrix as in the prototype', () => {
       'title',
       expect.stringMatching(/^Omdekken 15 min — tafel weer vrij om \d\d:\d\d$/),
     );
-    // The zone header counts the tables in use; the legend is the prototype's.
+    // The zone header counts the tables in use; no legend or hint takes room below the planner (DR-202).
     expect(screen.getAllByText(/1 in gebruik/).length).toBeGreaterThan(0);
-    expect(screen.getByText('Kleur = type')).toBeInTheDocument();
-    expect(screen.getByText('Omdekken')).toBeInTheDocument();
+    expect(screen.queryByText('Kleur = type')).toBeNull();
+    expect(screen.queryByText(/Veeg of sleep/)).toBeNull();
   });
 
   it('a cancelled booking keeps the outline look and no turnaround', async () => {

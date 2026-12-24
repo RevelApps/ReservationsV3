@@ -635,13 +635,15 @@ function Profile({ guest, onClose }: { guest: Guest; onClose: () => void }) {
                 );
               })}
             </div>
-            <span className="hint">
-              {t('guests.editor.tagsHint')}{' '}
-              <Link className="btn-text inline" to={`/l/${location.id}/settings/gtags`}>
-                {t('guests.editor.tagsLink')}
-              </Link>
-              .
-            </span>
+            {can('settings.modify') ? (
+              <span className="hint">
+                {t('guests.editor.tagsHint')}{' '}
+                <Link className="btn-text inline" to={`/l/${location.id}/settings/gtags`}>
+                  {t('guests.editor.tagsLink')}
+                </Link>
+                .
+              </span>
+            ) : null}
           </div>
         </div>
         <div className="edsec">

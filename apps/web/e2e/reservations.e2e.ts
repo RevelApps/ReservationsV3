@@ -1,5 +1,5 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
-import { chooseLanguage, inLanguage, signIn } from './support/actions';
+import { chooseLanguage, inLanguage, signIn, openAdvanced } from './support/actions';
 import { type Person, readEnvironment } from './support/environment';
 
 /** OS-002 § 8.2: Whole day / Per service sit in Meer opties (FEAT-024 P2: once the Filters popover). */
@@ -84,8 +84,11 @@ async function create(
 ) {
   await closePanel(page);
   await page.getByRole('button', { name: 'Reservering', exact: true }).first().click();
-  // FEAT-023: the full editor is behind Advanced → "Open all options" in the quick panel.
-  await page.locator('.qp-adv summary').click();
+  // FEAT-023: the full editor is behind "E-mail en arrangement" → "Open all options" in the quick panel.
+  await page
+    .locator('.qp')
+    .getByRole('button', { name: /^(E-mail en arrangement|Email and type)/ })
+    .click();
   await page.getByRole('button', { name: /^(Alle opties openen|Open all options)$/ }).click();
   await expect(editor(page).getByRole('heading', { name: 'Nieuwe reservering' })).toBeVisible();
   await choose(editor(page).getByLabel(/^Tijd/), values.time);
@@ -107,8 +110,11 @@ test.describe('the reservation workflow (Dutch)', () => {
     await signedIn(page, env.people.manager);
     await page.goto(day(UTRECHT, DATE));
     await page.getByRole('button', { name: 'Reservering', exact: true }).first().click();
-    // FEAT-023: the full editor is behind Advanced → "Open all options" in the quick panel.
-    await page.locator('.qp-adv summary').click();
+    // FEAT-023: the full editor is behind "E-mail en arrangement" → "Open all options" in the quick panel.
+    await page
+      .locator('.qp')
+      .getByRole('button', { name: /^(E-mail en arrangement|Email and type)/ })
+      .click();
     await page.getByRole('button', { name: /^(Alle opties openen|Open all options)$/ }).click();
     await choose(editor(page).getByLabel(/^Tijd/), '19:00');
     await pickSeat(page, 'K1 ');
@@ -129,6 +135,7 @@ test.describe('the reservation workflow (Dutch)', () => {
 
     await closePanel(page);
     await row(page, 'E2E Bakker').getByRole('button', { name: 'E2E Bakker', exact: true }).click();
+    await openAdvanced(page);
     await expect(editor(page).getByLabel('Gelegenheid')).toHaveValue('Verjaardag');
     await editor(page)
       .getByLabel(/^Personen/)
@@ -151,6 +158,7 @@ test.describe('the reservation workflow (Dutch)', () => {
     await signedIn(page, env.people.manager);
     await page.goto(day(UTRECHT, DATE));
     await create(page, { name: 'E2E Klein', time: '18:00', seat: 'S1 ' });
+    await openAdvanced(page);
     await editor(page)
       .getByLabel(/^Personen/)
       .fill('6');
@@ -176,6 +184,7 @@ test.describe('the reservation workflow (Dutch)', () => {
     await expect(page.getByText('Reservering geannuleerd.')).toBeVisible();
     await expect(row(page, 'E2E Status')).toContainText('Geannuleerd');
     await row(page, 'E2E Status').getByRole('button', { name: 'E2E Status', exact: true }).click();
+    await openAdvanced(page);
     await editor(page).getByRole('button', { name: 'Meer acties' }).click();
     await page.getByRole('menuitem', { name: 'Terugzetten naar bevestigd' }).click();
     await expect(page.getByText('Reservering teruggezet.')).toBeVisible();
@@ -196,6 +205,7 @@ test.describe('the reservation workflow (Dutch)', () => {
 
     await create(page, { name: 'E2E Aanvraag', time: '18:30', request: true });
     await expect(row(page, 'E2E Aanvraag')).toContainText('Aangevraagd');
+    await openAdvanced(page);
     await editor(page).getByRole('button', { name: 'Meer acties' }).click();
     await page.getByRole('menuitem', { name: 'Aanvraag bevestigen' }).click();
     await expect(page.getByText('Aanvraag bevestigd.')).toBeVisible();
@@ -244,7 +254,7 @@ test.describe('the reservation workflow (Dutch)', () => {
     const sleep = () => page.getByRole('button', { name: /^E2E Sleep, 17:00/ });
     await expect(k1).toContainText('E2E Sleep');
 
-    // Move onto K2, where E2E Bezet sits at the same time: FEAT-024 P2 (prototype wisselBalk) asks to swap.
+    // Move onto K2, where E2E Bezet sits at the same time: FEAT-024 P2 asks to swap.
     const drop = async () => {
       const from = (await sleep().boundingBox())!;
       const lane = (await k2.boundingBox())!;
@@ -255,18 +265,18 @@ test.describe('the reservation workflow (Dutch)', () => {
       await page.mouse.up();
     };
     await drop();
-    const bar = page.locator('.wisselbalk');
-    await expect(bar).toContainText('K2 is om 17:00 bezet');
+    const bar = page.locator('.movebar');
+    await expect(bar).toContainText('Wisselen met tafel K2?');
     await expect(bar).toContainText('E2E Bezet');
     // "Do not move" changes nothing; nothing is reported saved.
-    await bar.getByRole('button', { name: 'Niet verplaatsen' }).click();
+    await bar.getByRole('button', { name: 'Nee' }).click();
     await expect(bar).toHaveCount(0);
     await expect(page.getByText('Wijzigingen opgeslagen.')).toHaveCount(0);
     await expect(k1).toContainText('E2E Sleep');
     await expect(k2).not.toContainText('E2E Sleep');
     // "Swap tables" moves both in one change on the server.
     await drop();
-    await bar.getByRole('button', { name: 'Wissel van tafel' }).click();
+    await bar.getByRole('button', { name: 'Akkoord' }).click();
     await expect(page.locator('.toast', { hasText: 'E2E Sleep zit nu op K2' })).toBeVisible();
     await page.reload();
     await expect(k2).toContainText('E2E Sleep');
@@ -299,8 +309,11 @@ test('an ambiguous autumn time shows both occurrences inline; the chosen one is 
     return d.toISOString().slice(0, 10);
   })();
   await page.goto(day(AMERSFOORT, lastSunday, '&r=new'));
-  // FEAT-023: the full editor is behind Advanced → "Open all options" in the quick panel.
-  await page.locator('.qp-adv summary').click();
+  // FEAT-023: the full editor is behind "E-mail en arrangement" → "Open all options" in the quick panel.
+  await page
+    .locator('.qp')
+    .getByRole('button', { name: /^(E-mail en arrangement|Email and type)/ })
+    .click();
   await page.getByRole('button', { name: /^(Alle opties openen|Open all options)$/ }).click();
   await choose(editor(page).getByLabel(/^Tijd/), '02:30');
   await editor(page).getByLabel(/^Naam/).fill('E2E Klokwissel');
@@ -321,13 +334,13 @@ test('an ambiguous autumn time shows both occurrences inline; the chosen one is 
 test('Floor Staff see the day and service views with visit actions only; the API refuses the rest (acceptance 5)', async ({
   browser,
 }) => {
-  // A host books the guest the Floor Staff member will welcome.
-  const hostContext = await browser.newContext();
-  const host = await hostContext.newPage();
-  await signedIn(host, env.people.host);
-  await host.goto(day(UTRECHT, DATE));
-  await create(host, { name: 'E2E Vloer', time: '19:30', seat: 'S2 ' });
-  await hostContext.close();
+  // A manager books, in the full form, the guest the Floor Staff member will welcome.
+  const managerContext = await browser.newContext();
+  const manager = await managerContext.newPage();
+  await signedIn(manager, env.people.manager);
+  await manager.goto(day(UTRECHT, DATE));
+  await create(manager, { name: 'E2E Vloer', time: '19:30', seat: 'S2 ' });
+  await managerContext.close();
 
   const context = await browser.newContext();
   const page = await context.newPage();
@@ -341,8 +354,9 @@ test('Floor Staff see the day and service views with visit actions only; the API
   await expect(row(page, 'E2E Vloer')).toContainText('Aangekomen');
 
   await row(page, 'E2E Vloer').getByRole('button', { name: 'E2E Vloer', exact: true }).click();
-  await expect(editor(page).getByText('Alleen bekijken')).toBeVisible();
-  await expect(editor(page).getByRole('button', { name: 'Wijzigingen opslaan' })).toHaveCount(0);
+  // The simple panel: the next step only, nothing to change and no full editor (DR-202).
+  await expect(editor(page).getByRole('button', { name: 'Wijzigen' })).toHaveCount(0);
+  await expect(editor(page).getByRole('button', { name: 'Geavanceerd' })).toHaveCount(0);
   await expect(editor(page).getByRole('button', { name: 'Meer acties' })).toHaveCount(0);
   await expect(editor(page).getByRole('button', { name: 'Gezeten' })).toBeVisible();
 
@@ -431,8 +445,11 @@ test('every screen of the block in English (acceptance 9)', async ({ page }) => 
   await expect(page.getByRole('heading', { level: 1, name: 'Reservations' })).toBeVisible();
   await expect(list(page).getByRole('columnheader', { name: 'Guest', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Reservation', exact: true }).first().click();
-  // FEAT-023: the full editor is behind Advanced → "Open all options" in the quick panel.
-  await page.locator('.qp-adv summary').click();
+  // FEAT-023: the full editor is behind "E-mail en arrangement" → "Open all options" in the quick panel.
+  await page
+    .locator('.qp')
+    .getByRole('button', { name: /^(E-mail en arrangement|Email and type)/ })
+    .click();
   await page.getByRole('button', { name: /^(Alle opties openen|Open all options)$/ }).click();
   await expect(editor(page).getByRole('heading', { name: 'New reservation' })).toBeVisible();
   await choose(editor(page).getByLabel(/^Time/), '21:00');
@@ -529,6 +546,7 @@ for (const viewport of WIDTHS) {
     await page.setViewportSize(viewport);
     // At phone width wait for the phone screen itself, so the editor found below is the remounted one.
     if (viewport.width < 600) await expect(page.locator('.phonebookings')).toBeVisible();
+    await openAdvanced(page);
     const note = editor(page).getByLabel('Notitie voor het team');
     // At phone width the screen becomes Bookings (FEAT-017) and the editor mounts again: wait for it.
     await expect(note).toBeVisible();
