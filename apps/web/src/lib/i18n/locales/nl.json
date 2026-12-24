@@ -4854,7 +4854,8 @@
     "type": {
       "label": "Waar kom je voor?",
       "required": "(verplicht)",
-      "choose": "Kies waarvoor je komt om verder te gaan.",
+      "first": "Kies eerst waarvoor je komt. Dan zie je de tijden.",
+      "pick": "Kies waarvoor je komt",
       "summary": "Waarvoor",
       "noneThisDay": "Op deze dag is online niets te reserveren. Kies een andere dag.",
       "pricePerPerson": "{price} p.p.",

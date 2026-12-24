@@ -4854,7 +4854,8 @@
     "type": {
       "label": "Wofür kommen Sie?",
       "required": "(erforderlich)",
-      "choose": "Wählen Sie, weswegen Sie kommen, um fortzufahren.",
+      "first": "Wählen Sie zuerst, wofür Sie kommen. Dann sehen Sie die Zeiten.",
+      "pick": "Wählen Sie, wofür Sie kommen",
       "summary": "Gebucht für",
       "noneThisDay": "An diesem Tag ist online nichts buchbar. Wählen Sie einen anderen Tag.",
       "pricePerPerson": "{price} pro Person",

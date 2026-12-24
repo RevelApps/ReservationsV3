@@ -4854,7 +4854,8 @@
     "type": {
       "label": "What are you coming for?",
       "required": "(required)",
-      "choose": "Choose what you come for to continue.",
+      "first": "First choose what you are coming for. Then you see the times.",
+      "pick": "Choose what you come for",
       "summary": "Booked for",
       "noneThisDay": "Nothing can be booked online on this day. Choose another day.",
       "pricePerPerson": "{price} per person",

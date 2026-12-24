@@ -1317,11 +1317,12 @@ describe('the reservation type question (block B29; FEAT-003 C1, C2, C6, C7)', (
     const calls = withTypes();
     renderPublic(`/book/${SLUG}`);
     const group = await screen.findByRole('radiogroup', { name: /Waar kom je voor/ });
-    const next = screen.getByRole('button', { name: /^(Verder|Kies een tijd)/ });
-    // A time without a type: Continue stays disabled and says why.
-    fireEvent.click(await screen.findByRole('button', { name: '19:00' }));
-    await screen.findByText('Kies waarvoor je komt om verder te gaan.');
-    expect(next).toBeDisabled();
+    // Every type has its own times: none shows before the choice, and the button says what comes first.
+    await screen.findByText('Kies eerst waarvoor je komt. Dan zie je de tijden.');
+    await waitFor(() => expect(calls.calls.some((c) => c.key === DAY)).toBe(true));
+    expect(screen.queryByRole('button', { name: '19:00' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Alle tijden/ })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Kies waarvoor je komt' })).toBeDisabled();
     // Names only: the guest never sees a colour (decision B13).
     expect(
       within(group)
@@ -1637,10 +1638,10 @@ describe('the reservation type question (block B29; FEAT-003 C1, C2, C6, C7)', (
       [HOLDS]: () => ({ status: 201, body: { ...hold('19:00', 2), date: LATER } }),
     });
     renderPublic(`/book/${SLUG}`);
-    // Today the type is still asked for: Continue waits for it.
+    // Today the type is still asked for: the times and Continue wait for it.
     await screen.findByRole('radiogroup', { name: /Waar kom je voor/ });
-    fireEvent.click(await screen.findByRole('button', { name: '19:00' }));
-    expect(screen.getByRole('button', { name: /^(Verder|Kies een tijd)/ })).toBeDisabled();
+    expect(await screen.findByRole('button', { name: 'Kies waarvoor je komt' })).toBeDisabled();
+    expect(screen.queryByRole('button', { name: '19:00' })).toBeNull();
     // A week later the type has ended: no question, no "nothing to book", and Continue takes the time.
     await dateSelect(TODAY);
     pickDate(LATER);
