@@ -117,7 +117,7 @@ describe('guestit. one navigation in the reservation workspace', () => {
   });
 
   it('searches only permitted pages from Help and lets the keyboard open the result', async () => {
-    setup(['location.read', 'reservation.read']);
+    setup(['location.read', 'reservation.read', 'capacity.modify']);
     const { router } = renderApp(`/l/${LOC_A}/reservations`);
     await mainMenu();
     openHelp();

@@ -325,13 +325,13 @@ test('an ambiguous autumn time shows both occurrences inline; the chosen one is 
 test('Floor Staff see the day and service views with visit actions only; the API refuses the rest (acceptance 5)', async ({
   browser,
 }) => {
-  // A host books the guest the Floor Staff member will welcome.
-  const hostContext = await browser.newContext();
-  const host = await hostContext.newPage();
-  await signedIn(host, env.people.host);
-  await host.goto(day(UTRECHT, DATE));
-  await create(host, { name: 'E2E Vloer', time: '19:30', seat: 'S2 ' });
-  await hostContext.close();
+  // A manager books, in the full form, the guest the Floor Staff member will welcome.
+  const managerContext = await browser.newContext();
+  const manager = await managerContext.newPage();
+  await signedIn(manager, env.people.manager);
+  await manager.goto(day(UTRECHT, DATE));
+  await create(manager, { name: 'E2E Vloer', time: '19:30', seat: 'S2 ' });
+  await managerContext.close();
 
   const context = await browser.newContext();
   const page = await context.newPage();

@@ -123,6 +123,9 @@ export class AccessGuard implements CanActivate {
       const decision = await this.permissions.decide(identity.userId, rule.permission, scope);
       if (decision === 'out_of_scope') throw ApiError.notFound();
       if (decision !== 'granted') throw ApiError.forbidden();
+      if (rule.advanced && (await this.permissions.decide(identity.userId, 'settings.modify', scope)) !== 'granted') {
+        throw ApiError.forbidden();
+      }
     }
     if (rule.stepUp && !(identity.session && this.steppedUp(identity.session))) throw stepUpRequired();
     if (MUTATIONS.has(request.method) && !rule.allowReadOnly && (await this.trials.readOnly(scope.organisationId))) {

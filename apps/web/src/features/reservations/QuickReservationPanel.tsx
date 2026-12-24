@@ -123,6 +123,8 @@ export function QuickReservationPanel({ date, slot, seat, tap, floor, onClose, o
   const submitKey = useSubmitKey();
   const id = useId();
   const mayAssign = can('table.assign');
+  // DR-202: the extra options and the full editor are for who manages the location; the server refuses them too.
+  const manages = can('settings.modify');
   const today = businessDate(new Date(), location.timezone);
 
   const [businessDay, setBusinessDay] = useState(slot?.date && !slot.nextDay ? slot.date : date);
@@ -414,6 +416,21 @@ export function QuickReservationPanel({ date, slot, seat, tap, floor, onClose, o
     .filter(Boolean)
     .join(' · ');
 
+  const remark = (
+    <>
+      <label className="t" htmlFor={`${id}-note`}>
+        {t('res.quick.note')}
+      </label>
+      <textarea
+        id={`${id}-note`}
+        value={note}
+        maxLength={2000}
+        placeholder={t('res.quick.notePlaceholder')}
+        onChange={(e) => setNote(e.target.value)}
+      />
+    </>
+  );
+
   return (
     <div className="qp" role="dialog" aria-modal="false" aria-labelledby={`${id}-title`}>
       <h2 id={`${id}-title`} className="sr-only">
@@ -678,126 +695,125 @@ export function QuickReservationPanel({ date, slot, seat, tap, floor, onClose, o
         onChange={(e) => setEmail(e.target.value)}
       />
 
-      <details className="qp-adv" open={advanced} onToggle={(e) => setAdvanced((e.target as HTMLDetailsElement).open)}>
-        <summary>
-          {t('res.quick.advanced')} <span className="pill neu">{chip}</span>
-        </summary>
-        <div className="in">
-          {mayAssign ? (
-            <>
-              <label className="t" htmlFor={`${id}-table`}>
-                {t('res.quick.tableLabel')}
-              </label>
-              <span className="qp-sel">
-                <select id={`${id}-table`} value={table} onChange={(e) => setTable(e.target.value)}>
-                  <option value="auto">
-                    {best ? t('res.quick.optionAuto', { table: best.label }) : t('res.quick.optionAutoNone')}
-                  </option>
-                  {seats.slice(0, 8).map((s) => (
-                    <option key={s.id} value={`${s.type}:${s.id}`}>
-                      {s.label} · {t('res.quick.seats', { count: s.seats })}
-                      {zoneName(floor, s.zoneId) ? ` · ${zoneName(floor, s.zoneId)}` : ''}
+      {manages ? (
+        <details
+          className="qp-adv"
+          open={advanced}
+          onToggle={(e) => setAdvanced((e.target as HTMLDetailsElement).open)}
+        >
+          <summary>
+            {t('res.quick.advanced')} <span className="pill neu">{chip}</span>
+          </summary>
+          <div className="in">
+            {mayAssign ? (
+              <>
+                <label className="t" htmlFor={`${id}-table`}>
+                  {t('res.quick.tableLabel')}
+                </label>
+                <span className="qp-sel">
+                  <select id={`${id}-table`} value={table} onChange={(e) => setTable(e.target.value)}>
+                    <option value="auto">
+                      {best ? t('res.quick.optionAuto', { table: best.label }) : t('res.quick.optionAutoNone')}
                     </option>
-                  ))}
-                  {table !== 'auto' && table !== 'none' && !seats.some((s) => `${s.type}:${s.id}` === table) ? (
-                    <option value={table}>{label(table)}</option>
-                  ) : null}
-                  <option value="none">{t('res.quick.optionNone')}</option>
-                </select>
-                <Icon name="down" />
-              </span>
-              <p className="t-sm ink3">{t('res.quick.tableHint')}</p>
-            </>
-          ) : null}
-          <label className="t" htmlFor={`${id}-note`}>
-            {t('res.quick.note')}
-          </label>
-          <textarea
-            id={`${id}-note`}
-            value={note}
-            maxLength={2000}
-            placeholder={t('res.quick.notePlaceholder')}
-            onChange={(e) => setNote(e.target.value)}
-          />
-          <label className="qp-file">
-            <Icon name="clip" />
-            <span>{t('res.quick.addFile')}</span>
-            <input
-              type="file"
-              multiple
-              className="sr-only"
-              onChange={(e) => {
-                const picked = Array.from(e.target.files ?? []);
-                setFiles((list) => [...list, ...picked]);
-                e.target.value = '';
-              }}
-            />
-          </label>
-          {files.length ? <div className="qp-att">{files.map((f) => f.name).join(' · ')}</div> : null}
-          {salutation === 'company' ? (
-            <>
-              <div className="qp-sw">
-                <span className="tx">{t('res.quick.businessInvoice')}</span>
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={business}
-                  aria-label={t('res.quick.businessInvoice')}
-                  className={`msw${business ? ' on' : ''}`}
-                  onClick={() => {
-                    const on = !business;
-                    setBusiness(on);
-                    if (on && !invoiceDetailsOf(invoice)) {
-                      setInvoice({
-                        ...invoiceFormOf(null),
-                        name: company.trim(),
-                        email: email.trim(),
-                        attn: fullName,
-                      } as InvoiceForm);
-                    }
-                  }}
-                />
-              </div>
-              {business ? (
-                <InvoiceSection
-                  value={invoice}
-                  onChange={setInvoice}
-                  open
-                  onToggle={() => undefined}
-                  editable
-                  guestName={fullName}
-                  guestEmail={email.trim()}
-                  guestId={guest?.id ?? null}
-                />
-              ) : null}
-            </>
-          ) : null}
-          <button
-            type="button"
-            className="btn-text"
-            onClick={() =>
-              onFull({
-                date: businessDay,
-                ...(arrival ? { slot: arrival } : {}),
-                ...(table !== 'auto' && table !== 'none'
-                  ? { seat: { type: table.split(':')[0] as 'table' | 'combination', id: table.split(':')[1]! } }
-                  : seat?.type === 'zone'
-                    ? { seat }
-                    : {}),
-                partySize,
-                name: fullName,
-                phone,
-                email,
-                note,
-                reservationTypeId: typeId,
-                transferred,
-              })
-            }
-          >
-            {t('res.quick.allOptions')}
-          </button>
-        </div>
-      </details>
+                    {seats.slice(0, 8).map((s) => (
+                      <option key={s.id} value={`${s.type}:${s.id}`}>
+                        {s.label} · {t('res.quick.seats', { count: s.seats })}
+                        {zoneName(floor, s.zoneId) ? ` · ${zoneName(floor, s.zoneId)}` : ''}
+                      </option>
+                    ))}
+                    {table !== 'auto' && table !== 'none' && !seats.some((s) => `${s.type}:${s.id}` === table) ? (
+                      <option value={table}>{label(table)}</option>
+                    ) : null}
+                    <option value="none">{t('res.quick.optionNone')}</option>
+                  </select>
+                  <Icon name="down" />
+                </span>
+                <p className="t-sm ink3">{t('res.quick.tableHint')}</p>
+              </>
+            ) : null}
+            {remark}
+            <label className="qp-file">
+              <Icon name="clip" />
+              <span>{t('res.quick.addFile')}</span>
+              <input
+                type="file"
+                multiple
+                className="sr-only"
+                onChange={(e) => {
+                  const picked = Array.from(e.target.files ?? []);
+                  setFiles((list) => [...list, ...picked]);
+                  e.target.value = '';
+                }}
+              />
+            </label>
+            {files.length ? <div className="qp-att">{files.map((f) => f.name).join(' · ')}</div> : null}
+            {salutation === 'company' ? (
+              <>
+                <div className="qp-sw">
+                  <span className="tx">{t('res.quick.businessInvoice')}</span>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={business}
+                    aria-label={t('res.quick.businessInvoice')}
+                    className={`msw${business ? ' on' : ''}`}
+                    onClick={() => {
+                      const on = !business;
+                      setBusiness(on);
+                      if (on && !invoiceDetailsOf(invoice)) {
+                        setInvoice({
+                          ...invoiceFormOf(null),
+                          name: company.trim(),
+                          email: email.trim(),
+                          attn: fullName,
+                        } as InvoiceForm);
+                      }
+                    }}
+                  />
+                </div>
+                {business ? (
+                  <InvoiceSection
+                    value={invoice}
+                    onChange={setInvoice}
+                    open
+                    onToggle={() => undefined}
+                    editable
+                    guestName={fullName}
+                    guestEmail={email.trim()}
+                    guestId={guest?.id ?? null}
+                  />
+                ) : null}
+              </>
+            ) : null}
+            <button
+              type="button"
+              className="btn-text"
+              onClick={() =>
+                onFull({
+                  date: businessDay,
+                  ...(arrival ? { slot: arrival } : {}),
+                  ...(table !== 'auto' && table !== 'none'
+                    ? { seat: { type: table.split(':')[0] as 'table' | 'combination', id: table.split(':')[1]! } }
+                    : seat?.type === 'zone'
+                      ? { seat }
+                      : {}),
+                  partySize,
+                  name: fullName,
+                  phone,
+                  email,
+                  note,
+                  reservationTypeId: typeId,
+                  transferred,
+                })
+              }
+            >
+              {t('res.quick.allOptions')}
+            </button>
+          </div>
+        </details>
+      ) : (
+        remark
+      )}
       {/* DR-191 (NM): visible without opening the extra options; off for every new booking. */}
       <label className="qp-check">
         <input type="checkbox" checked={transferred} onChange={(e) => setTransferred(e.target.checked)} />

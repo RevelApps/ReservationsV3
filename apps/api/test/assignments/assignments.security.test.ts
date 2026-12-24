@@ -16,7 +16,7 @@ import { restaurant, type Restaurant } from '../capacity/capacity-setup';
 let tdb: TestDatabase;
 let app: INestApplication;
 let r: Restaurant;
-type Who = 'floor' | 'readOnly' | 'host';
+type Who = 'floor' | 'readOnly' | 'host' | 'manager';
 const people = {} as Record<Who, Awaited<ReturnType<typeof signIn>>>;
 const clock = new FakeClock(new Date('2026-09-24T17:32:00.000Z'));
 let booked: Reservation;
@@ -29,6 +29,7 @@ beforeAll(async () => {
     ['floor', 'floor_staff'],
     ['readOnly', 'read_only'],
     ['host', 'host'],
+    ['manager', 'location_manager'],
   ] as const) {
     const user = await createStaff(app);
     await grant(app, user.id, r.scope, role);
@@ -69,16 +70,16 @@ describe('permissions (acceptance 5)', () => {
     expect(await r.reservations.get(r.scope, booked.id)).toMatchObject({ version: booked.version, seatId: r.k1.id });
   });
 
-  it('a Host lists valid seats, locks, unlocks and seats a walk-in', async () => {
+  it('a Host lists valid seats and seats a walk-in; locking is an advanced option (DR-202)', async () => {
     expect((await call('host', 'post', '/assignments/feasible', { reservationId: booked.id })).status).toBe(200);
-    const locked = await call('host', 'post', `/assignments/${booked.assignment!.id}/lock`, {
-      version: booked.version,
-    });
+    const lock = `/assignments/${booked.assignment!.id}/lock`;
+    expect((await call('host', 'post', lock, { version: booked.version })).status).toBe(403);
+    const locked = await call('manager', 'post', lock, { version: booked.version });
     expect(locked.status, JSON.stringify(locked.body)).toBe(200);
-    const unlocked = await call('host', 'post', `/assignments/${booked.assignment!.id}/unlock`, {
-      version: Reservation.parse(locked.body).version,
-    });
-    expect(unlocked.status).toBe(200);
+    const unlock = `/assignments/${booked.assignment!.id}/unlock`;
+    const { version } = Reservation.parse(locked.body);
+    expect((await call('host', 'post', unlock, { version })).status).toBe(403);
+    expect((await call('manager', 'post', unlock, { version })).status).toBe(200);
     expect((await call('host', 'post', '/walk-ins', { partySize: 2 })).status).toBe(201);
   });
 });
