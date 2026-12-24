@@ -32,6 +32,7 @@ import { PhoneField } from '../../ui/PhoneField';
 import { Icon } from '../../ui/Icon';
 import { Menu } from '../../ui/Menu';
 import { useToast } from '../../ui/Toast';
+import { AddTable, type JoinChoice, JoinTables, type OnPurpose, useFreeTables, type Wanted } from './JoinTables';
 import { InvoiceSection, invoiceDetailsOf, type InvoiceForm, invoiceFormOf } from './InvoiceSection';
 import {
   BOOKING_PILL,
@@ -67,6 +68,7 @@ import {
 import {
   useHistory,
   useOperationalDay,
+  useRefreshFloor,
   useRefreshReservations,
   useReservationCommand,
   useScope,
@@ -140,12 +142,14 @@ interface Form {
   experienceDecision: 'keep' | 'drop' | null;
 }
 
-const seatKey = (choice: SeatChoice) => `${choice.type}:${choice.id}`;
+const seatKey = (choice: SeatChoice) =>
+  choice.type === 'tables' ? `tables:${choice.ids.join(',')}` : `${choice.type}:${choice.id}`;
 /** The first zone of the floor in its order: a new reservation's table field starts there. */
 const defaultZone = (floor: Floor | undefined): string | undefined =>
   [...(floor?.zones ?? [])].filter((z) => !z.archived).sort((a, b) => a.sortOrder - b.sortOrder)[0]?.id;
 function seatFromKey(key: string): SeatChoice {
   const [type, id] = key.split(':') as [SeatChoice['type'], string];
+  if (type === 'tables') return { type, ids: id.split(',') };
   return { type, id } as SeatChoice;
 }
 
@@ -158,7 +162,8 @@ function formOf(r: Reservation | null, defaults: EditorDefaults, floor: Floor | 
       partySize: r.partySize,
       durationMinutes: r.durationMinutes,
       seat: r.seatId
-        ? `${floor?.combinations.some((c) => c.id === r.seatId) ? 'combination' : 'table'}:${r.seatId}`
+        ? // What the floor does not know as a table is a combination, also one made a moment ago (DR-207).
+          `${floor && !floor.tables.some((x) => x.id === r.seatId) ? 'combination' : 'table'}:${r.seatId}`
         : `zone:${r.zoneId}`,
       bookingStatus: r.bookingStatus === 'request' ? 'request' : 'confirmed',
       source: 'phone',
@@ -219,6 +224,7 @@ export function ReservationEditor({ reservation, defaults, floor, onClose, onCre
   const toast = useToast();
   const scope = useScope();
   const refresh = useRefreshReservations();
+  const refreshFloor = useRefreshFloor();
   // ZC item 6: the small form to propose another time for a request.
   const [proposing, setProposing] = useState(false);
   const submitKey = useSubmitKey();
@@ -366,6 +372,27 @@ export function ReservationEditor({ reservation, defaults, floor, onClose, onCre
   }, [isNew, draft.data, asSaved, feasible.data, local, seats]);
   const free = choices.filter((c) => !c.excluded);
   const locked = reservation?.assignment?.locked === true;
+  // DR-207: who may overbook also chooses a table that is too small, and is asked which table goes with it.
+  const flexible =
+    editable && !locked && can('table.assign') && can('reservation.overbook') && reservation?.visitStatus !== 'done';
+  const wanted: Wanted | null =
+    flexible && arrivalTime
+      ? {
+          date: arrivalDate,
+          time: arrivalTime,
+          party: form.partySize,
+          durationMinutes: form.durationMinutes,
+          ...(reservation ? { reservationId: reservation.id } : {}),
+        }
+      : null;
+  const smallTables = useFreeTables(wanted).tables.filter(
+    (x) => x.seats < form.partySize && form.seat !== `table:${x.id}`,
+  );
+  const [joinTo, setJoinTo] = useState<SeatInfo | null>(null);
+  /** The table a new reservation gets on purpose; sent while that table stays chosen. */
+  const [purpose, setPurpose] = useState<{ key: string; label: string; override: OnPurpose } | null>(null);
+  const labelOfKey = (key: string) =>
+    purpose?.key === key ? purpose.label : (seats.get(key.split(':')[1] ?? '')?.label ?? '—');
   const zones = useMemo(
     () => [...(floor?.zones ?? [])].filter((z) => !z.archived).sort((a, b) => a.sortOrder - b.sortOrder),
     [floor],
@@ -407,6 +434,7 @@ export function ReservationEditor({ reservation, defaults, floor, onClose, onCre
       ...(form.reservationTypeId ? { reservationTypeId: form.reservationTypeId } : {}),
       ...(invoiceDetailsOf(form.invoice) ? { invoiceDetails: invoiceDetailsOf(form.invoice) } : {}),
       ...(transferred ? { notifyGuest: false } : {}),
+      ...(purpose?.key === form.seat ? { override: purpose.override } : {}),
       ...extra,
     };
   };
@@ -479,6 +507,7 @@ export function ReservationEditor({ reservation, defaults, floor, onClose, onCre
         });
         setProblem(null);
         setOverrideReason('');
+        if (patch.seat?.type === 'tables') await refreshFloor();
         await refresh();
       } catch (error) {
         if (error instanceof ApiError && error.code === 'STALE_VERSION') {
@@ -536,6 +565,12 @@ export function ReservationEditor({ reservation, defaults, floor, onClose, onCre
     flush(formRef.current);
   };
 
+  /** A table that is too small is not saved yet: first the question which table goes with it (DR-207). */
+  const pickSeat = (value: string) => {
+    if (value.startsWith('small:')) setJoinTo(seats.get(value.slice(6)) ?? null);
+    else if (value) change('seat', value);
+  };
+
   const changeDate = (businessDate: string) => {
     if (!businessDate) return;
     const f = formRef.current;
@@ -574,6 +609,27 @@ export function ReservationEditor({ reservation, defaults, floor, onClose, onCre
     if (target) change('durationMinutes', target);
   };
 
+  /** DR-207: the tables staff put together, or the small one alone. */
+  const chooseJoined = (choice: JoinChoice) => {
+    const key = seatKey(choice.seat);
+    const next = { ...formRef.current, seat: key };
+    setJoinTo(null);
+    setPurpose({ key, label: choice.label, override: choice.override });
+    setProblem(null);
+    formRef.current = next;
+    setForm(next);
+    flush(next, { override: choice.override });
+  };
+  const seatNowInfo = seats.get(form.seat.split(':')[1] ?? '');
+  const plus =
+    wanted && seatNowInfo && !form.seat.startsWith('zone:') ? (
+      <AddTable base={seatNowInfo} wanted={wanted} onAdd={chooseJoined} />
+    ) : null;
+  const joinQuestion =
+    joinTo && wanted ? (
+      <JoinTables base={joinTo} wanted={wanted} onChoose={chooseJoined} onClose={() => setJoinTo(null)} />
+    ) : null;
+
   const create = useMutation({
     mutationFn: async (extra: { occurrence?: 'first' | 'second'; override?: { codes: string[]; reason: string } }) => {
       const key = submitKey.current();
@@ -592,6 +648,7 @@ export function ReservationEditor({ reservation, defaults, floor, onClose, onCre
       setTransferred(false);
       setProblem(null);
       setOverrideReason('');
+      if (form.seat.startsWith('tables:')) await refreshFloor();
       await refresh();
       toast.show(t('res.editor.created'));
       onCreated(result.reservation);
@@ -962,7 +1019,16 @@ export function ReservationEditor({ reservation, defaults, floor, onClose, onCre
           ))}
         </fieldset>
       ) : null}
-      {problem.overridable.length && can('reservation.overbook') ? (
+      {problem.overridable.includes('too-small') && flexible ? (
+        <button
+          type="button"
+          className="btn-secondary"
+          disabled={busy}
+          onClick={() => setJoinTo(seats.get(form.seat.split(':')[1] ?? '') ?? null)}
+        >
+          <Icon name="table" /> {t('res.join.add')}
+        </button>
+      ) : problem.overridable.length && can('reservation.overbook') ? (
         <div className="override">
           <label htmlFor={`${id}-reason`}>{t('res.override.reason')}</label>
           <input
@@ -1153,7 +1219,7 @@ export function ReservationEditor({ reservation, defaults, floor, onClose, onCre
             </button>
             {form.seat && !form.seat.startsWith('zone:') && !choices.some((c) => `${c.kind}:${c.id}` === form.seat) ? (
               <button type="button" className="chip on" aria-pressed="true">
-                {seats.get(form.seat.split(':')[1]!)?.label ?? '—'}
+                {labelOfKey(form.seat)}
               </button>
             ) : null}
             {can('table.assign')
@@ -1176,7 +1242,24 @@ export function ReservationEditor({ reservation, defaults, floor, onClose, onCre
                   );
                 })
               : null}
+            {plus}
           </div>
+          {smallTables.length ? (
+            <select
+              className="selin"
+              style={{ marginTop: 10 }}
+              aria-label={t('res.join.small')}
+              value=""
+              onChange={(e) => pickSeat(e.target.value)}
+            >
+              <option value="">{t('res.join.small')}</option>
+              {smallTables.map((x) => (
+                <option key={x.id} value={`small:${x.id}`}>
+                  {x.label} · {t('res.field.seatSize', { count: x.seats })}
+                </option>
+              ))}
+            </select>
+          ) : null}
           {form.seat.startsWith('zone:') ? (
             <div className="field" style={{ margin: '10px 0 0' }}>
               <label htmlFor={`${id}-zone`}>{t('res.field.zoneWithoutTable')}</label>
@@ -1669,120 +1752,129 @@ export function ReservationEditor({ reservation, defaults, floor, onClose, onCre
     const tables = [
       ...(form.seat.startsWith('zone:') ? [{ value: form.seat, label: t('res.noTable') }] : []),
       ...(!form.seat.startsWith('zone:') && !choices.some((c) => `${c.kind}:${c.id}` === form.seat)
-        ? [{ value: form.seat, label: seats.get(form.seat.split(':')[1] ?? '')?.label ?? '—' }]
+        ? [{ value: form.seat, label: labelOfKey(form.seat) }]
         : []),
       ...choices.map((c) => ({
         value: `${c.kind}:${c.id}`,
         label: `${c.label} · ${t('res.field.seatSize', { count: c.seats })}`,
       })),
+      ...smallTables.map((x) => ({
+        value: `small:${x.id}`,
+        label: `${x.label} · ${t('res.field.seatSize', { count: x.seats })}`,
+      })),
     ];
     const offerName = r.offerId ? offerQuery.data?.items.find((o) => o.id === r.offerId)?.name : undefined;
     const waits = live && r.visitStatus === 'expected';
     return (
-      <SimpleReservation
-        key={r.id}
-        onMove={onMove}
-        reservation={r}
-        title={title}
-        status={
-          request
-            ? { kind: 'waiting', label: t('res.waiting.title') }
-            : live
-              ? {
-                  kind: r.visitStatus === 'expected' ? 'expected' : r.visitStatus === 'done' ? 'ended' : 'here',
-                  label: t(`res.visit.${r.visitStatus}`),
-                }
-              : { kind: 'ended', label: bookingLabel(t, r) }
-        }
-        day={formatBusinessDate(r.businessDate, locale)}
-        hours={`${r.time}${isNextDay(r) ? ' (+1)' : ''} – ${end}`}
-        table={seatNow ? t('res.simple.table', { table: seatNow.label }) : t('res.noTable')}
-        marks={[
-          ...(currentType ? [{ key: 'type', label: currentType.name }] : []),
-          ...(offerName ? [{ key: 'offer', label: offerName }] : []),
-          ...r.tags.map((name) => ({ key: `tag-${name}`, label: name })),
-          ...(r.occasion ? [{ key: 'occasion', label: r.occasion }] : []),
-        ]}
-        saved={
-          busy
-            ? t('res.editor.saving')
-            : !editable
-              ? t('res.editor.readOnly')
-              : problem && dirty
-                ? t('res.editor.notSaved')
-                : t('res.editor.allSaved')
-        }
-        problem={problemBox}
-        extras={
-          <>
-            {r.experience ? (
-              <RewardPanel
-                r={r}
-                moving={editable && movesExperience(form, baseline)}
-                decision={form.experienceDecision}
-                onDecision={(decision) => change('experienceDecision', decision)}
-              />
-            ) : null}
-            <ReservationGiftCardLine reservationId={r.id} />
-          </>
-        }
-        editable={editable}
-        party={form.partySize}
-        onParty={(n) => change('partySize', n)}
-        date={form.businessDate}
-        onDate={changeDate}
-        times={options.map((o) => ({ value: optionKey(o), label: `${o.time}${o.nextDay ? ' +1' : ''}` }))}
-        time={form.slot}
-        onTime={changeSlot}
-        tables={tables}
-        tableValue={form.seat}
-        onTable={can('table.assign') && !locked ? (value) => change('seat', value) : null}
-        note={form.note}
-        onNote={(value) => type('note', value)}
-        onLeave={() => flush(formRef.current)}
-        step={
-          request
-            ? can('reservation.modify')
-              ? {
-                  label: t('res.waiting.accept'),
-                  icon: 'check',
-                  busy: confirm.isPending,
-                  run: () => command(confirm, 'res.done.confirmed'),
+      <>
+        {joinQuestion}
+        <SimpleReservation
+          key={r.id}
+          onMove={onMove}
+          reservation={r}
+          title={title}
+          status={
+            request
+              ? { kind: 'waiting', label: t('res.waiting.title') }
+              : live
+                ? {
+                    kind: r.visitStatus === 'expected' ? 'expected' : r.visitStatus === 'done' ? 'ended' : 'here',
+                    label: t(`res.visit.${r.visitStatus}`),
+                  }
+                : { kind: 'ended', label: bookingLabel(t, r) }
+          }
+          day={formatBusinessDate(r.businessDate, locale)}
+          hours={`${r.time}${isNextDay(r) ? ' (+1)' : ''} – ${end}`}
+          table={seatNow ? t('res.simple.table', { table: seatNow.label }) : t('res.noTable')}
+          marks={[
+            ...(currentType ? [{ key: 'type', label: currentType.name }] : []),
+            ...(offerName ? [{ key: 'offer', label: offerName }] : []),
+            ...r.tags.map((name) => ({ key: `tag-${name}`, label: name })),
+            ...(r.occasion ? [{ key: 'occasion', label: r.occasion }] : []),
+          ]}
+          saved={
+            busy
+              ? t('res.editor.saving')
+              : !editable
+                ? t('res.editor.readOnly')
+                : problem && dirty
+                  ? t('res.editor.notSaved')
+                  : t('res.editor.allSaved')
+          }
+          problem={problemBox}
+          extras={
+            <>
+              {r.experience ? (
+                <RewardPanel
+                  r={r}
+                  moving={editable && movesExperience(form, baseline)}
+                  decision={form.experienceDecision}
+                  onDecision={(decision) => change('experienceDecision', decision)}
+                />
+              ) : null}
+              <ReservationGiftCardLine reservationId={r.id} />
+            </>
+          }
+          editable={editable}
+          party={form.partySize}
+          onParty={(n) => change('partySize', n)}
+          date={form.businessDate}
+          onDate={changeDate}
+          times={options.map((o) => ({ value: optionKey(o), label: `${o.time}${o.nextDay ? ' +1' : ''}` }))}
+          time={form.slot}
+          onTime={changeSlot}
+          tables={tables}
+          addTable={plus}
+          tableValue={form.seat}
+          onTable={can('table.assign') && !locked ? (value) => pickSeat(value) : null}
+          note={form.note}
+          onNote={(value) => type('note', value)}
+          onLeave={() => flush(formRef.current)}
+          step={
+            request
+              ? can('reservation.modify')
+                ? {
+                    label: t('res.waiting.accept'),
+                    icon: 'check',
+                    busy: confirm.isPending,
+                    run: () => command(confirm, 'res.done.confirmed'),
+                  }
+                : null
+              : step && live && can('reservation.service')
+                ? {
+                    label: t(`res.visitAction.${step === 'expected' ? 'back' : step}`),
+                    icon: step === 'seated' ? 'seat' : step === 'expected' ? 'undo' : 'check',
+                    busy: visit.isPending,
+                    run: () => runVisit(step),
+                  }
+                : null
+          }
+          onNoShow={
+            waits && r.bookingStatus === 'confirmed' && can('reservation.cancel') && Date.parse(r.startAt) <= now
+              ? () => command(noShow, 'res.done.noShow')
+              : null
+          }
+          onCancel={waits && can('reservation.cancel') ? () => command(cancel, 'res.done.cancelled') : null}
+          onAdvanced={
+            manages
+              ? (part) => {
+                  setAdvanced(true);
+                  setTab('general');
+                  if (part === 'invoice') setInvoiceOpen(true);
+                  setPart(part);
+                  if (part) setTick((n) => n + 1);
                 }
               : null
-            : step && live && can('reservation.service')
-              ? {
-                  label: t(`res.visitAction.${step === 'expected' ? 'back' : step}`),
-                  icon: step === 'seated' ? 'seat' : step === 'expected' ? 'undo' : 'check',
-                  busy: visit.isPending,
-                  run: () => runVisit(step),
-                }
-              : null
-        }
-        onNoShow={
-          waits && r.bookingStatus === 'confirmed' && can('reservation.cancel') && Date.parse(r.startAt) <= now
-            ? () => command(noShow, 'res.done.noShow')
-            : null
-        }
-        onCancel={waits && can('reservation.cancel') ? () => command(cancel, 'res.done.cancelled') : null}
-        onAdvanced={
-          manages
-            ? (part) => {
-                setAdvanced(true);
-                setTab('general');
-                if (part === 'invoice') setInvoiceOpen(true);
-                setPart(part);
-                if (part) setTick((n) => n + 1);
-              }
-            : null
-        }
-        onClose={onClose}
-      />
+          }
+          onClose={onClose}
+        />
+      </>
     );
   }
 
   return (
     <div className="edcard" aria-labelledby={`${id}-title`} role="region">
+      {joinQuestion}
       <div className="edbar">
         {isNew ? null : (
           <button type="button" className="btn-secondary" onClick={() => setAdvanced(false)}>

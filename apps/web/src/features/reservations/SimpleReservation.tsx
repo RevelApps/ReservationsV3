@@ -35,6 +35,8 @@ interface Props {
   time: string;
   onTime: (value: string) => void;
   tables: SimpleOption[];
+  /** "+" beside the table: adds one to it (DR-207). */
+  addTable?: ReactNode;
   tableValue: string;
   /** null: this person may not choose a table, or the table is locked. */
   onTable: ((value: string) => void) | null;
@@ -165,18 +167,21 @@ export function SimpleReservation(p: Props) {
             </div>
             <div className="field">
               <label htmlFor={`${id}-table`}>{t('res.field.seat')}</label>
-              <select
-                id={`${id}-table`}
-                value={p.tableValue}
-                disabled={!p.onTable}
-                onChange={(e) => p.onTable?.(e.target.value)}
-              >
-                {p.tables.map((o) => (
-                  <option key={o.value} value={o.value}>
-                    {o.label}
-                  </option>
-                ))}
-              </select>
+              <div className="sr-table">
+                <select
+                  id={`${id}-table`}
+                  value={p.tableValue}
+                  disabled={!p.onTable}
+                  onChange={(e) => p.onTable?.(e.target.value)}
+                >
+                  {p.tables.map((o) => (
+                    <option key={o.value} value={o.value}>
+                      {o.label}
+                    </option>
+                  ))}
+                </select>
+                {p.addTable}
+              </div>
             </div>
             <div className="field">
               <label htmlFor={`${id}-date`}>{t('res.field.date')}</label>

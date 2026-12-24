@@ -1006,6 +1006,15 @@
       "choiceTitle": "Choice needed for {date}",
       "choiceNote": "Some guests look like a guest you already know. Choose what is right below, then load the day.",
       "choiceImport": "Load {date}"
+    },
+    "join": {
+      "title": "Table {table} seats {seats}, the party is {party}.",
+      "add": "Add a table",
+      "none": "No other table is free in this zone.",
+      "sum": "{seats} of {party} seats",
+      "save": "Assign",
+      "small": "Smaller table",
+      "reason": "Chosen on purpose: {party} guests at {table}"
     }
   },
   "wait": {

@@ -1006,6 +1006,15 @@
       "choiceTitle": "Keuze nodig voor {date}",
       "choiceNote": "Sommige gasten lijken op een gast die al bekend is. Kies hieronder wat klopt en laad de dag daarna in.",
       "choiceImport": "{date} inladen"
+    },
+    "join": {
+      "title": "Tafel {table} is voor {seats}, de groep is {party}.",
+      "add": "Tafel toevoegen",
+      "none": "In deze zone is geen andere tafel vrij.",
+      "sum": "{seats} van {party} plaatsen",
+      "save": "Toewijzen",
+      "small": "Kleinere tafel",
+      "reason": "Bewust gekozen: {party} gasten op {table}"
     }
   },
   "wait": {

@@ -1022,6 +1022,8 @@ function candidateOf(reservation: Reservation, typeZones: TypeZones): PlanItem['
     requiredAttributes: reservation.requiredAttributes,
     // DR-191 (A): the service's zones never push a booking out of the zone it already sits in.
     keepZoneId: reservation.zoneId,
+    // DR-207: nor away from a table staff gave the party on purpose.
+    ...(reservation.seatId ? { keepSeat: { seatId: reservation.seatId, partySize: reservation.partySize } } : {}),
   };
 }
 

@@ -83,6 +83,16 @@ export function useRefreshReservations() {
   }, [queryClient, scope]);
 }
 
+/** The floor again, when a combination was added while the screen was open (DR-207). */
+export function useRefreshFloor() {
+  const queryClient = useQueryClient();
+  const scope = useScope();
+  return useCallback(
+    () => queryClient.invalidateQueries({ queryKey: ['floor', scope.locationId] }),
+    [queryClient, scope],
+  );
+}
+
 /** A status command on one reservation: refresh afterwards, whatever the answer. */
 export function useReservationCommand<T>(run: (scope: Scope, reservation: Reservation) => Promise<T>) {
   const scope = useScope();

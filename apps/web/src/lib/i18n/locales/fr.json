@@ -1006,6 +1006,15 @@
       "choiceTitle": "Choix nécessaire pour {date}",
       "choiceNote": "Certains clients ressemblent à un client déjà connu. Choisissez ci-dessous ce qui est juste, puis chargez la journée.",
       "choiceImport": "Charger {date}"
+    },
+    "join": {
+      "title": "La table {table} est pour {seats}, le groupe est de {party}.",
+      "add": "Ajouter une table",
+      "none": "Aucune autre table n’est libre dans cette zone.",
+      "sum": "{seats} places sur {party}",
+      "save": "Attribuer",
+      "small": "Table plus petite",
+      "reason": "Choisi exprès : {party} personnes à {table}"
     }
   },
   "wait": {
