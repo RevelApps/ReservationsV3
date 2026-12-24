@@ -67,6 +67,31 @@ test('a phone booking in the quick panel: only a name is asked (DR-205); a half 
   await expect(page.getByText('Kees Snelpaneel').first()).toBeVisible();
 });
 
+test('Save while the times of a new date are still loading says so and books at the second press', async ({ page }) => {
+  await signIn(page, env.people.manager);
+  await page.goto(`/l/${UTRECHT}/reservations?date=${DATE}&view=list&r=new`);
+  const qp = panel(page);
+  await expect(qp.getByRole('status')).toHaveText(/^\d\d:\d\d–\d\d:\d\d$/);
+  await qp.getByLabel('Naam', { exact: true }).fill('Kees Snelle Opslag');
+  const next = new Date(Date.parse(`${DATE}T12:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+  let arrive!: () => void;
+  const waiting = new Promise<void>((resolve) => (arrive = resolve));
+  await page.route(/operational-day/, async (route) => {
+    await waiting;
+    await route.continue();
+  });
+  await qp.getByLabel('Datum').fill(next);
+  await expect(qp.getByRole('status')).toHaveText('Tijden laden…');
+  const button = qp.getByRole('button', { name: 'Opslaan', exact: true });
+  await button.click();
+  await expect(qp.getByRole('status')).toContainText('nog niet geladen');
+  arrive();
+  await expect(qp.getByLabel('Tijd')).toHaveValue(new RegExp(`^${next} `));
+  await button.click();
+  await expect(page.getByText('Reservering opgeslagen.')).toBeVisible();
+  await expect(qp).toBeHidden();
+});
+
 test('Escape closes the quick panel without saving', async ({ page }) => {
   await signIn(page, env.people.manager);
   await page.goto(`/l/${UTRECHT}/reservations?date=${DATE}&view=list&r=new`);
