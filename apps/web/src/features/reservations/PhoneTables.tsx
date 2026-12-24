@@ -20,7 +20,7 @@ interface Props {
   /** The chosen zone, or null for the first one. */
   zoneId: string | null;
   onZone: (zoneId: string) => void;
-  /** The chosen time ("HH:MM"), or null for now (today) or the evening (another day). */
+  /** The chosen time ("HH:MM"), or null for now (today) or the first hour (another day). */
   at: string | null;
   onAt: (time: string | null) => void;
   onOpen: (id: string) => void;
@@ -49,10 +49,8 @@ export function PhoneTables({ rows, floor, day, now, zoneId, onZone, at, onAt, o
     .filter((z) => !z.archived && floor?.tables.some((x) => x.zoneId === z.id && !x.archived))
     .sort((a, b) => a.sortOrder - b.sortOrder);
   const zone = zones.find((z) => z.id === zoneId) ?? zones[0];
-  const moments = tileMoments(day).filter((m) => now === null || m.instant > now);
-  const chosen =
-    moments.find((m) => m.time === at) ??
-    (now === null ? (moments.find((m) => m.time === '18:00') ?? moments[0] ?? null) : null);
+  const moments = tileMoments(day, rows).filter((m) => now === null || m.instant > now);
+  const chosen = moments.find((m) => m.time === at) ?? (now === null ? (moments[0] ?? null) : null);
   const instant = chosen?.instant ?? now;
   const clock = (value: number) => formatTime(new Date(value), locale, location.timezone);
   const tiles =

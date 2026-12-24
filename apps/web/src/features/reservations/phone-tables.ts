@@ -11,7 +11,11 @@ export interface Moment extends TimeOption {
   instant: number;
 }
 
-export function tileMoments(day: OperationalDay | undefined): Moment[] {
+/**
+ * The whole hours inside the services. A day without services can still have
+ * bookings (staff may take them): then the times those start at.
+ */
+export function tileMoments(day: OperationalDay | undefined, rows: readonly Reservation[] = []): Moment[] {
   const found = new Map<number, Moment>();
   for (const service of day?.services ?? []) {
     const [h, m] = service.startTime.split(':').map(Number) as [number, number];
@@ -27,6 +31,13 @@ export function tileMoments(day: OperationalDay | undefined): Moment[] {
         time: `${String((hour / 60) % 24).padStart(2, '0')}:00`,
         nextDay,
       });
+    }
+  }
+  if (found.size === 0) {
+    for (const r of rows) {
+      if (!isLive(r)) continue;
+      const instant = Date.parse(r.startAt);
+      found.set(instant, { instant, date: r.date, time: r.time, nextDay: r.date !== r.businessDate });
     }
   }
   return [...found.values()].sort((a, b) => a.instant - b.instant);

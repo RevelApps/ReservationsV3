@@ -113,7 +113,7 @@ describe('Bookings on a phone (item 3)', () => {
     media(true);
     setup([...rows, reservation(5, { time: '20:00', seatId: null })]);
     renderApp(`/l/${LOC_A}/reservations?date=${DATE}&view=tables`);
-    // Another day opens at 18:00: nobody there yet, and the tile says how long it stays free.
+    // Another day opens at its first hour: nobody there yet, and the tile says how long it stays free.
     expect(await tile(/^K1, vrij/)).toHaveTextContent('Vrij tot 19:00');
     fireEvent.click(screen.getByRole('button', { name: '19:00' }));
     expect(await tile(/^K1, bezet: Gast 1, .*Verwacht$/)).toHaveTextContent('om 19:00');

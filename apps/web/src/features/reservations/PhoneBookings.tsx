@@ -81,7 +81,7 @@ export function PhoneBookings() {
   const move = useTableMove({ rows, floor: floor.data, seats, turnMinutes: operational.data?.turnMinutes });
   const sum = totals(rows);
   const at = params.get('at');
-  const slot = view === 'tables' && at ? tileMoments(operational.data).find((m) => m.time === at) : undefined;
+  const slot = view === 'tables' && at ? tileMoments(operational.data, rows).find((m) => m.time === at) : undefined;
   const open = (id: string) => update({ r: id }, false);
   const close = () => {
     setFull(null);

@@ -54,4 +54,15 @@ describe('tileMoments', () => {
     expect(new Date(moments[2]!.instant).toISOString()).toBe('2026-11-13T23:00:00.000Z');
     expect(moments[2]!.nextDay).toBe(true);
   });
+
+  it('without services, the times of the live bookings', () => {
+    const day = { ...operationalDay(), services: [] };
+    const rows = [
+      reservation(1, { time: '19:15' }),
+      reservation(2, { time: '18:30' }),
+      reservation(3, { time: '17:00', bookingStatus: 'cancelled' }),
+    ];
+    expect(tileMoments(day, rows).map((m) => m.time)).toEqual(['18:30', '19:15']);
+    expect(tileMoments(day)).toEqual([]);
+  });
 });

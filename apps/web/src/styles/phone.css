@@ -343,7 +343,7 @@
   font-variant-numeric: tabular-nums;
 }
 .pt-times button[aria-pressed='true'] {
-  background: #0e1118;
+  background: var(--guestit-graphite);
   color: #fff;
 }
 .mv-on .pt-row [data-zone] {
@@ -445,7 +445,7 @@
   opacity: 0.45;
 }
 .pt-tile:is(.mv-free, .mv-swap) {
-  border: 2px dashed #295fe3;
+  border: 2px dashed var(--guestit-action);
 }
 .pt-tile.mv-free .pt-end {
   color: #1d4cc0;
@@ -517,7 +517,7 @@
   }
   .seg.reportperiods button[aria-pressed='true'] {
     border-color: transparent;
-    background: #0e1118;
+    background: var(--guestit-graphite);
   }
   .ba-filters {
     display: grid;
