@@ -48,18 +48,22 @@ export interface TableState {
   table: Floor['tables'][number];
   /** The party at the table now: arrived or seated, not yet left. */
   current: Reservation | null;
+  /** Booked for this moment but not marked as arrived yet: the table is taken, not free (DR-206). */
+  expected: Reservation | null;
   /** DR-191 (T): the table block in force now, if any (a block on a combination is not a table block). */
   block: Floor['blocks'][number] | null;
-  /** The next booking still to arrive, starting after now (or overdue but not yet arrived). */
+  /** The next booking still to arrive, starting after now. */
   next: Reservation | null;
-  /** Whole minutes until `next` starts; negative when it is late. */
+  /** Whole minutes until `next` starts. */
   minutesToNext: number | null;
 }
 
 /**
  * The state of every active table of a zone at the moment `now`: which
  * party sits there (a combination occupies each of its tables) and which
- * booking comes next. Only live bookings count.
+ * booking comes next. Only live bookings count; a
+ * request holds its table too, as in the planner. `live` is the present: a
+ * party at the table keeps it past its planned end; at another hour it does not.
  */
 export function tableStates(
   floor: Floor | undefined,
@@ -67,6 +71,7 @@ export function tableStates(
   rows: readonly Reservation[],
   seats: Map<string, SeatInfo>,
   now: number,
+  live = true,
 ): TableState[] {
   if (!floor) return [];
   const tables = floor.tables
@@ -74,23 +79,30 @@ export function tableStates(
     .sort((a, b) => a.sortOrder - b.sortOrder || a.label.localeCompare(b.label, 'nl', { numeric: true }));
   const byTable = new Map<string, Reservation[]>();
   for (const r of rows) {
-    if (!isLive(r) || r.bookingStatus !== 'confirmed' || !r.seatId) continue;
+    if (!isLive(r) || !r.seatId) continue;
     for (const tableId of seats.get(r.seatId)?.tableIds ?? []) {
       byTable.set(tableId, [...(byTable.get(tableId) ?? []), r]);
     }
   }
   return tables.map((table) => {
     const own = (byTable.get(table.id) ?? []).sort((a, b) => Date.parse(a.startAt) - Date.parse(b.startAt));
-    const current = own.find((r) => r.visitStatus === 'arrived' || r.visitStatus === 'seated') ?? null;
+    const during = (r: Reservation) =>
+      Date.parse(r.startAt) <= now && now < Date.parse(r.startAt) + r.durationMinutes * 60_000;
+    const current =
+      own.find((r) => (r.visitStatus === 'arrived' || r.visitStatus === 'seated') && (live || during(r))) ?? null;
+    const expected = current ? null : (own.find((r) => r.visitStatus === 'expected' && during(r)) ?? null);
     const next =
       own.find(
         (r) =>
-          r !== current && r.visitStatus === 'expected' && Date.parse(r.startAt) + r.durationMinutes * 60_000 > now,
+          r !== current &&
+          r !== expected &&
+          r.visitStatus === 'expected' &&
+          Date.parse(r.startAt) + r.durationMinutes * 60_000 > now,
       ) ?? null;
     const minutesToNext = next ? Math.round((Date.parse(next.startAt) - now) / 60_000) : null;
     const block =
       floor.blocks.find((b) => b.tableId === table.id && Date.parse(b.startsAt) <= now && now < Date.parse(b.endsAt)) ??
       null;
-    return { table, current, next, minutesToNext, block };
+    return { table, current, expected, next, minutesToNext, block };
   });
 }

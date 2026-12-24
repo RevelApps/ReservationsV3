@@ -136,7 +136,7 @@ test('a phone: "Verplaats" in the panel, and hold and drag; a swipe still scroll
   await page.locator('.pb-res', { hasText: 'E2E Anna' }).tap();
   await shot(page, 'telefoon-paneel');
   await page.getByRole('button', { name: 'Verplaats' }).tap();
-  const table = (label: string) => page.locator(`.pb-table[data-label="${label}"]`);
+  const table = (label: string) => page.locator(`.pt-tile[data-label="${label}"]`);
   await expect(page.locator('.movebar')).toContainText('Tik op de nieuwe tafel');
   await table('K2').tap();
   await expect(page.locator('.movebar')).toContainText('Verplaatsen naar tafel K2?');
@@ -145,9 +145,9 @@ test('a phone: "Verplaats" in the panel, and hold and drag; a swipe still scroll
   await page.getByRole('button', { name: 'Akkoord' }).tap();
   await expect(table('K2')).toContainText('E2E Anna');
 
-  await touchDrag(page, table('K2').locator('.pb-res'), table('K1'), undefined, 0);
+  await touchDrag(page, table('K2'), table('K1'), undefined, 0);
   await expect(table('K2')).toContainText('E2E Anna');
-  await touchDrag(page, table('K2').locator('.pb-res'), table('K1'), 'telefoon-slepen');
+  await touchDrag(page, table('K2'), table('K1'), 'telefoon-slepen');
   await expect(table('K1')).toContainText('E2E Anna');
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await context.close();
@@ -164,10 +164,24 @@ test('the floor overview on a tablet: hold and drag, also to another zone', asyn
   await start(page, date);
   await page.goto(`/l/${UTRECHT}/floor?date=${date}`);
   const card = (label: string) => page.locator(`.ftcell[data-label="${label}"]`);
-  await expect(card('K1')).toContainText('18:00');
+  // DR-206: at its hour a booked table shows the guest, also when nobody marked them as arrived.
+  await page.getByRole('button', { name: '18:00', exact: true }).click();
+  await expect(card('K1')).toContainText('E2E Anna');
+  await expect(card('K1')).toContainText('Verwacht');
   await touchDrag(page, card('K1'), card('K2'), 'tafels-slepen');
   await expect(page.locator('.toast', { hasText: 'E2E Anna staat nu op tafel K2.' })).toBeVisible();
-  await expect(card('K2')).toContainText('18:00');
+  await expect(card('K2')).toContainText('E2E Anna');
+  // The same with a mouse: press, move, let go.
+  const from = await middle(card('K2'));
+  const to = await middle(card('K1'));
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(from.x - 20, from.y + 4, { steps: 3 });
+  await page.mouse.move(to.x, to.y, { steps: 6 });
+  await page.mouse.up();
+  await expect(card('K1')).toContainText('E2E Anna');
+  await touchDrag(page, card('K1'), card('K2'));
+  await expect(card('K2')).toContainText('E2E Anna');
 
   // To the other zone: rest on its name until it opens.
   const a = await middle(card('K2'));

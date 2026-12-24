@@ -7,6 +7,7 @@ import { errorKey } from '../../lib/api/messages';
 import { formatDateTime } from '../../lib/i18n';
 import { useCan } from '../../lib/session/permissions';
 import { Icon } from '../../ui/Icon';
+import { ATTACHMENT_ACCEPT } from './files';
 import { useAttachmentLink, useAttachments, useDeleteAttachment, useUploadAttachment } from './queries';
 
 /**
@@ -19,7 +20,6 @@ import { useAttachmentLink, useAttachments, useDeleteAttachment, useUploadAttach
  * The server decides everything again: type, size, limits, scan, access.
  */
 
-const ACCEPT = 'image/jpeg,image/png,image/webp,application/pdf,.jpg,.jpeg,.png,.webp,.pdf';
 const MB = 1024 * 1024;
 /** Codes the section explains itself; anything else uses the common error messages. */
 const OWN_CODES = new Set([
@@ -178,7 +178,7 @@ export function AttachmentSection({ reservationId }: { reservationId: string }) 
             id={inputId}
             type="file"
             className="sr-only"
-            accept={ACCEPT}
+            accept={ATTACHMENT_ACCEPT}
             multiple
             onChange={(event) => {
               const files = [...(event.target.files ?? [])];

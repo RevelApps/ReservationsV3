@@ -219,8 +219,8 @@ test.describe('the floor overview and walk-ins', () => {
     await expect(page.getByRole('button', { name: /^Walk-in/ })).toHaveCount(0);
     await page.getByRole('button', { name: 'A3, vrij' }).click();
     await expect(page.getByRole('heading', { name: 'Nieuwe reservering' })).toBeVisible();
-    // FEAT-023: the tile opens the quick panel with that table chosen; its status line names it.
-    await expect(page.locator('.qp').getByRole('status')).toContainText('tafel A3');
+    // FEAT-023: the tile opens the quick panel with that table chosen; its table row names it.
+    await expect(page.locator('.qp').getByRole('button', { name: /^Tafel A3 / })).toBeVisible();
 
     await page.goto(`/l/${AMERSFOORT}/floor`);
     await page.getByRole('button', { name: /^Walk-in/ }).click();

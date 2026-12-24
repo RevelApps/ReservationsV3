@@ -27,7 +27,10 @@ import {
 } from '../../test/reservation-fixtures';
 
 // FEAT-023: "+ Reservering" opens the quick panel; the full editor is behind "Alle opties openen".
-const openAllOptions = async () => fireEvent.click(await screen.findByRole('button', { name: 'Alle opties openen' }));
+const openAllOptions = async () => {
+  fireEvent.click(await screen.findByRole('button', { name: /^E-mail en arrangement/ }));
+  fireEvent.click(screen.getByRole('button', { name: 'Alle opties openen' }));
+};
 
 // Block B17 component tests: the reservations screen against a fake API.
 // The end-to-end flows against the real API are in e2e/reservations.e2e.ts.
@@ -635,7 +638,7 @@ describe('the time matrix', () => {
     fireEvent.click(lane, { clientX: 64 * 8 + 10 });
     await waitFor(() => expect(router.state.location.search).toContain('r=new'));
     expect(await screen.findByLabelText(/^Tijd\*?$/)).toHaveValue(`${DATE} 19:00`);
-    expect(screen.getByLabelText('Tafel')).toHaveValue(`table:${floor().tables[1]!.id}`);
+    expect(screen.getByRole('button', { name: /^Tafel K2 Wijzig/ })).toBeInTheDocument();
   });
 
   it('a zone folds and unfolds on a click on its bar; the other zone stays (register DR-127)', async () => {
