@@ -928,6 +928,15 @@
         "taken": "besetzt",
         "blocked": "gesperrt"
       }
+    },
+    "join": {
+      "title": "Tisch {table} ist für {seats}, die Gruppe ist {party}.",
+      "add": "Tisch hinzufügen",
+      "none": "In diesem Bereich ist kein anderer Tisch frei.",
+      "sum": "{seats} von {party} Plätzen",
+      "save": "Zuweisen",
+      "small": "Kleinerer Tisch",
+      "reason": "Bewusst gewählt: {party} Gäste an {table}"
     }
   },
   "wait": {

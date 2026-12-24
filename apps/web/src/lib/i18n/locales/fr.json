@@ -928,6 +928,15 @@
         "taken": "occupée",
         "blocked": "bloquée"
       }
+    },
+    "join": {
+      "title": "La table {table} est pour {seats}, le groupe est de {party}.",
+      "add": "Ajouter une table",
+      "none": "Aucune autre table n’est libre dans cette zone.",
+      "sum": "{seats} places sur {party}",
+      "save": "Attribuer",
+      "small": "Table plus petite",
+      "reason": "Choisi exprès : {party} personnes à {table}"
     }
   },
   "wait": {

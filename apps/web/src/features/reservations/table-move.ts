@@ -5,6 +5,8 @@ import { isLive, type SeatInfo } from './model';
 export type Fit =
   | { kind: 'own' }
   | { kind: 'free' }
+  /** DR-207: too small for the party; who may overbook is asked which table goes with it. */
+  | { kind: 'small'; count: number }
   | { kind: 'swap'; other: Reservation }
   | { kind: 'no'; why: 'max' | 'min'; count: number }
   | { kind: 'no'; why: 'taken' | 'blocked' };
@@ -15,6 +17,8 @@ export interface FitInput {
   seats: Map<string, SeatInfo>;
   /** The turn time the server keeps after a stay. */
   turnMinutes: number;
+  /** DR-207: this person may seat a party on purpose at a table that does not fit. */
+  flexible?: boolean;
 }
 
 const MINUTE = 60_000;
@@ -24,7 +28,7 @@ export const canBeMoved = (r: Reservation) => isLive(r) && r.visitStatus !== 'do
 const holds = (r: Reservation, tables: readonly string[], seats: Map<string, SeatInfo>) =>
   r.seatId !== null && (seats.get(r.seatId)?.tableIds ?? [r.seatId]).some((id) => tables.includes(id));
 
-export function fitOn(r: Reservation, tableId: string, { rows, floor, seats, turnMinutes }: FitInput): Fit {
+export function fitOn(r: Reservation, tableId: string, { rows, floor, seats, turnMinutes, flexible }: FitInput): Fit {
   const own = r.seatId ? seats.get(r.seatId) : undefined;
   if (own?.tableIds.includes(tableId)) return { kind: 'own' };
   const table = floor.tables.find((x) => x.id === tableId);
@@ -61,6 +65,11 @@ export function fitOn(r: Reservation, tableId: string, { rows, floor, seats, tur
   };
 
   const found = clashes(r, [tableId], []);
+  if (found.length === 0 && flexible) {
+    const size = sizeProblem(r, tableId);
+    if (blocked(r, [tableId])) return { kind: 'no', why: 'blocked' };
+    return size?.kind === 'no' && size.why === 'max' ? { kind: 'small', count: size.count } : { kind: 'free' };
+  }
   if (found.length === 0) {
     return sizeProblem(r, tableId) ?? (blocked(r, [tableId]) ? { kind: 'no', why: 'blocked' } : { kind: 'free' });
   }
@@ -82,5 +91,5 @@ export function fitOn(r: Reservation, tableId: string, { rows, floor, seats, tur
   ) {
     return { kind: 'swap', other };
   }
-  return sizeProblem(r, tableId) ?? { kind: 'no', why: 'taken' };
+  return (flexible ? null : sizeProblem(r, tableId)) ?? { kind: 'no', why: 'taken' };
 }
