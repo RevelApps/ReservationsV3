@@ -4481,6 +4481,13 @@
           "embedded": "Le widget est visible dans la page, par exemple sur votre page d'accueil."
         },
         "corner": "Coin",
+        "auto": {
+          "title": "Ouvrir automatiquement",
+          "hint": "Une fois par visite. S’applique après Publier.",
+          "desktop": "Sur ordinateur",
+          "mobile": "Sur mobile",
+          "except": "Ne pas ouvrir sur ces pages"
+        },
         "right": "En bas à droite",
         "left": "En bas à gauche"
       }

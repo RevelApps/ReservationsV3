@@ -616,4 +616,32 @@ describe('the widget editor (FEAT-021)', () => {
       { timeout: 2000 },
     );
   });
+
+  it('DR-204: opening by itself has a switch for a computer and one for a phone', async () => {
+    const api = setup();
+    renderApp(`/l/${LOC_A}/settings/wed`);
+    await screen.findByText('Standaardontwerp · nog nooit gepubliceerd');
+    fireEvent.click(screen.getByRole('button', { name: 'Meer instellingen' }));
+    const desktop = await screen.findByRole('switch', { name: 'Automatisch openen: Op computer' });
+    const mobile = screen.getByRole('switch', { name: 'Automatisch openen: Op mobiel' });
+    expect(desktop).toHaveAttribute('aria-checked', 'false');
+    expect(mobile).toHaveAttribute('aria-checked', 'false');
+    expect(screen.queryByLabelText('Niet openen op deze pagina’s')).toBeNull();
+    fireEvent.click(mobile);
+    expect(desktop).toHaveAttribute('aria-checked', 'false');
+    const pages = screen.getByLabelText('Niet openen op deze pagina’s');
+    fireEvent.change(pages, { target: { value: 'menukaart, https://restaurant.nl/kaart?x=1' } });
+    fireEvent.blur(pages);
+    expect(pages).toHaveValue('/menukaart, /kaart');
+    await waitFor(
+      () =>
+        expect(api.calls.filter((c) => c.key === `PUT ${BASE}/widget-design/draft`).at(-1)?.body).toMatchObject({
+          design: { autoOpen: { desktop: false, mobile: true, exceptPaths: ['/menukaart', '/kaart'] } },
+        }),
+      { timeout: 2000 },
+    );
+    // Only the floating button's panel opens by itself.
+    fireEvent.click(screen.getByRole('button', { name: /Achter je eigen knop/ }));
+    expect(screen.queryByRole('switch', { name: 'Automatisch openen: Op mobiel' })).toBeNull();
+  });
 });

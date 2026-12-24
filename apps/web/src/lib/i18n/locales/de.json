@@ -4481,6 +4481,13 @@
           "embedded": "Das Widget ist in der Seite sichtbar, zum Beispiel auf Ihrer Startseite."
         },
         "corner": "Ecke",
+        "auto": {
+          "title": "Automatisch öffnen",
+          "hint": "Einmal pro Besuch. Gilt nach dem Veröffentlichen.",
+          "desktop": "Auf dem Computer",
+          "mobile": "Auf dem Handy",
+          "except": "Auf diesen Seiten nicht öffnen"
+        },
         "right": "Unten rechts",
         "left": "Unten links"
       }

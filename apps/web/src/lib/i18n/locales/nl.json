@@ -4481,6 +4481,13 @@
           "embedded": "De widget staat zichtbaar in de pagina, bijvoorbeeld op je homepage."
         },
         "corner": "Hoek",
+        "auto": {
+          "title": "Automatisch openen",
+          "hint": "Eén keer per bezoek. Zichtbaar na Publiceren.",
+          "desktop": "Op computer",
+          "mobile": "Op mobiel",
+          "except": "Niet openen op deze pagina’s"
+        },
         "right": "Rechtsonder",
         "left": "Linksonder"
       }

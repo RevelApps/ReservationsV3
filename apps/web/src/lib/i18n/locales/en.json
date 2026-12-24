@@ -4481,6 +4481,13 @@
           "embedded": "The widget is visible in the page, for example on your homepage."
         },
         "corner": "Corner",
+        "auto": {
+          "title": "Open automatically",
+          "hint": "Once per visit. Applies after Publish.",
+          "desktop": "On a computer",
+          "mobile": "On a phone",
+          "except": "Do not open on these pages"
+        },
         "right": "Bottom right",
         "left": "Bottom left"
       }

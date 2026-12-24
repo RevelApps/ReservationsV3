@@ -11,7 +11,8 @@
  * The page is the published widget at /embed/<slug>, which only the
  * location's allowed hosts may frame. The button label and corner follow the
  * published design (data-label and data-position are the fallback). No
- * cookies, nothing is stored on the restaurant's site.
+ * cookies. Only when the restaurant lets the panel open by itself (DR-204) a
+ * mark in the tab's sessionStorage says that it was open during this visit.
  *
  * B37 (21-12-2026, product owner): the floating button and the panel around
  * the widget wear guestit. one (linen, graphite, action blue); the panel grows
@@ -130,6 +131,40 @@
 
   var panel = null;
   var opener = null;
+  // Opening by itself (DR-204): once per visit, floating button only.
+  var SEEN = 'guestit-opened';
+  var seen = false;
+  var auto = false;
+  var ready = false;
+  function remember() {
+    try {
+      window.sessionStorage.setItem(SEEN, '1');
+    } catch (e) {}
+  }
+  function wasOpen() {
+    try {
+      return window.sessionStorage.getItem(SEEN) !== null;
+    } catch (e) {
+      return true; // Without the mark it would open on every page: then never.
+    }
+  }
+  // The published setting for this screen (the width of the phone layout below) and this page.
+  function wantsAuto(setting) {
+    if (!setting) return false;
+    var phone = !!(window.matchMedia && window.matchMedia('(max-width:560px)').matches);
+    if (!(phone ? setting.mobile : setting.desktop)) return false;
+    var here = window.location.pathname.toLowerCase();
+    return !(setting.exceptPaths || []).some(function (path) {
+      return path === '/' ? here === '/' : here.indexOf(path.toLowerCase()) === 0;
+    });
+  }
+  // Both the setting and the button are there; a guest who is typing on the site is left alone.
+  function openByItself() {
+    if (!auto || !ready || seen || wasOpen()) return;
+    var at = document.activeElement;
+    if (at && /^(INPUT|TEXTAREA|SELECT)$/.test(at.tagName)) return;
+    open(button);
+  }
   var side = script.getAttribute('data-position') === 'left' ? 'left' : 'right';
 
   // The panel's clip as the rectangle of the element it grows from (its own coordinates).
@@ -184,6 +219,8 @@
   }
   function open(from) {
     if (panel) return;
+    seen = true;
+    if (auto) remember();
     addStyle();
     opener = from || null;
     panel = document.createElement('div');
@@ -259,15 +296,19 @@
   function place() {
     addStyle();
     document.body.appendChild(button);
-    // The button slides in once the page has settled; it never opens the panel by itself.
+    // The button slides in once the page has settled; the panel can only open by itself after that.
     setTimeout(function () {
       button.classList.add('gi-in');
+      setTimeout(function () {
+        ready = true;
+        openByItself();
+      }, still() ? 0 : 600);
     }, still() ? 0 : 600);
   }
   if (document.body) place();
   else document.addEventListener('DOMContentLoaded', place);
 
-  // The published label and corner (FEAT-021: they follow Publish); the attributes stay if this fails.
+  // The published label, corner and opening by itself (they follow Publish); the attributes stay if this fails.
   if (window.fetch) {
     window
       .fetch(origin + '/api/public/book/' + slug, { credentials: 'omit' })
@@ -282,6 +323,9 @@
         if (own && own.trim()) label.textContent = own.trim();
         if (design.floatingCorner === 'left' || design.floatingCorner === 'right') side = design.floatingCorner;
         paint();
+        auto = wantsAuto(design.autoOpen);
+        if (auto && seen) remember();
+        openByItself();
       })
       .catch(function () {});
   }
