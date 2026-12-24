@@ -462,6 +462,10 @@ export function QuickReservationPanel({ date, slot, seat, tap, floor, onClose, o
               maxLength={200}
               onChange={(e) => {
                 setName(e.target.value);
+                if (missing === 'name') {
+                  setMissing(null);
+                  setRefusal([]);
+                }
                 // Changing the name after choosing a guest makes it a new guest again.
                 if (guest) setGuest(null);
               }}

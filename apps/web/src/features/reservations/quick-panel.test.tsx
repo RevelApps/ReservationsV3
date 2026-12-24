@@ -102,6 +102,7 @@ describe('the quick panel (FEAT-023)', () => {
     fireEvent.click(within(dlg).getByRole('button', { name: 'Opslaan' }));
     expect(await within(dlg).findByText('Vul een naam in.')).toBeInTheDocument();
     type(dlg, 'Naam', 'Bakker');
+    expect(within(dlg).queryByText('Vul een naam in.')).toBeNull();
     type(dlg, 'Telefoon (optioneel)', '0612');
     fireEvent.click(within(dlg).getByRole('button', { name: 'Opslaan' }));
     expect(await within(dlg).findByText('Controleer het telefoonnummer.')).toBeInTheDocument();

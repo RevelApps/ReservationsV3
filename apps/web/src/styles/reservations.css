@@ -2888,6 +2888,8 @@ select.selin {
 }
 .qp-box > * + * {
   border-top: 1px solid var(--divider);
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
 }
 .qp-line b {
   min-width: 0;
@@ -2914,6 +2916,8 @@ select.selin {
   height: 44px;
   flex: none;
   margin: 0 -8px 0 auto;
+  border: 0;
+  background: none;
 }
 .qp-line:disabled .r {
   color: var(--ink-3);

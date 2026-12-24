@@ -92,7 +92,7 @@ test('manager: has Management and the advanced options', async ({ page }) => {
   const menu = page.getByRole('navigation', { name: 'Hoofdmenu' });
   await expect(menu.getByRole('button', { name: /^Beheer/ })).toBeVisible();
   const panel = await book(page, 'Beheerderstest');
-  await expect(panel.locator('details')).toHaveCount(1);
+  await expect(panel.locator('input[type="file"]')).toHaveCount(1);
   await page.screenshot({ path: 'test-results/access-manager-new.png' });
   await panel.getByRole('button', { name: 'Opslaan', exact: true }).click();
   await expect(page.getByText('Reservering opgeslagen.')).toBeVisible();
