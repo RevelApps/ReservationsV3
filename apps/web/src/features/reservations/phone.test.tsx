@@ -93,7 +93,7 @@ describe('the phone version (AC-1)', () => {
 });
 
 describe('Bookings on a phone (item 3)', () => {
-  it('shows fourteen days, and the same reservations as Calendar and as Tables (AC-5)', async () => {
+  it('shows fourteen days, and the day as a list', async () => {
     media(true);
     setup();
     renderApp(`/l/${LOC_A}/reservations?date=${DATE}`);
@@ -103,30 +103,51 @@ describe('Bookings on a phone (item 3)', () => {
     expect(within(strip).getAllByRole('button')[6]).toHaveTextContent('dicht');
     expect(screen.getByText('3 reserveringen · 8 gasten')).toBeInTheDocument();
 
-    const calendar = await screen.findByRole('region', { name: 'Kalender' });
+    const calendar = await screen.findByRole('region', { name: 'Lijst' });
     expect(within(calendar).getByRole('region', { name: '19:00' })).toHaveTextContent('Gast 1');
     expect(within(calendar).getByRole('region', { name: '19:00' })).toHaveTextContent('Gast 2');
-    const shown = (root: HTMLElement) =>
-      [...root.querySelectorAll('[data-reservation]')].map((el) => el.getAttribute('data-reservation')).sort();
-    const inCalendar = shown(calendar);
+  });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Tafels' }));
-    const tables = await screen.findByRole('region', { name: 'Tafels' });
-    expect(within(tables).getByRole('region', { name: 'Kamer' })).toHaveTextContent('K1');
-    expect(within(tables).getByRole('region', { name: 'Serre' })).toHaveTextContent('Gast 3');
-    expect(shown(tables).filter((id) => rows.find((r) => r.id === id)!.bookingStatus !== 'cancelled')).toEqual(
-      inCalendar.filter((id) => rows.find((r) => r.id === id)!.bookingStatus !== 'cancelled'),
-    );
+  const tile = (name: RegExp) => screen.findByRole('button', { name });
+  it('Tables: the zone as tiles, at a chosen hour (DR-206)', async () => {
+    media(true);
+    setup([...rows, reservation(5, { time: '20:00', seatId: null })]);
+    renderApp(`/l/${LOC_A}/reservations?date=${DATE}&view=tables`);
+    // Another day opens at its first hour: nobody there yet, and the tile says how long it stays free.
+    expect(await tile(/^K1, vrij/)).toHaveTextContent('Vrij tot 19:00');
+    fireEvent.click(screen.getByRole('button', { name: '19:00' }));
+    expect(await tile(/^K1, bezet: Gast 1, .*Verwacht$/)).toHaveTextContent('om 19:00');
+    expect(await tile(/^K2, bezet: Gast 2/)).toBeInTheDocument();
+    expect(screen.queryByText('Gast 3')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Serre' }));
+    expect(await tile(/^S1, vrij/)).toHaveTextContent('Vrij tot 20:30');
+    // Without a table: always there, whatever the zone or hour. A cancelled booking takes no table.
+    expect(within(screen.getByRole('region', { name: 'Nog zonder tafel' })).getAllByRole('button')).toHaveLength(1);
+  });
+
+  it('Tables: a booked tile opens the booking, a free one a new booking there at that hour', async () => {
+    media(true);
+    setup();
+    const { router } = renderApp(`/l/${LOC_A}/reservations?date=${DATE}&view=tables&at=19:00`);
+    fireEvent.click(await tile(/^K1, bezet: Gast 1/));
+    expect(await screen.findByRole('dialog', { name: 'Gast 1' })).toBeInTheDocument();
+    fireEvent.keyDown(document, { key: 'Escape' });
+    await waitFor(() => expect(router.state.location.search).not.toMatch(/[?&]r=/));
+    fireEvent.click(screen.getByRole('button', { name: 'Serre' }));
+    fireEvent.click(await tile(/^S1, vrij/));
+    const form = await screen.findByRole('dialog', { name: 'Nieuwe reservering' });
+    expect(within(form).getByLabelText('Tijd')).toHaveDisplayValue('19:00');
+    expect(await within(form).findByRole('button', { name: /^Tafel S1 Wijzig/ })).toBeInTheDocument();
   });
 
   it('opens a reservation full screen over the list, which stays in place', async () => {
     media(true);
     setup();
     renderApp(`/l/${LOC_A}/reservations?date=${DATE}`);
-    const calendar = await screen.findByRole('region', { name: 'Kalender' });
+    const calendar = await screen.findByRole('region', { name: 'Lijst' });
     fireEvent.click(within(calendar).getByRole('button', { name: /Gast 3/ }));
     expect(await screen.findByRole('dialog', { name: 'Gast 3' })).toBeInTheDocument();
-    expect(screen.getByRole('region', { name: 'Kalender' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Lijst' })).toBeInTheDocument();
   });
 });
 
@@ -143,10 +164,23 @@ describe('a request with a proposed time on a phone', () => {
       reservation(2, { time: '21:00', seatId: K2, bookingStatus: 'request' }),
     ]);
     renderApp(`/l/${LOC_A}/reservations?date=${DATE}`);
-    const calendar = await screen.findByRole('region', { name: 'Kalender' });
+    const calendar = await screen.findByRole('region', { name: 'Lijst' });
     const line = within(calendar).getByRole('button', { name: /Gast 1/ });
     expect(within(line).getByText('Voorgesteld')).toHaveAttribute('title', `Voorgesteld: ${DATE} 20:30`);
     const other = within(calendar).getByRole('button', { name: /Gast 2/ });
     expect(within(other).queryByText('Voorgesteld')).toBeNull();
+  });
+});
+
+describe('a new reservation on a phone (DR-205)', () => {
+  it('opens the same short form, not the full editor', async () => {
+    media(true);
+    setup();
+    renderApp(`/l/${LOC_A}/reservations?date=${DATE}`);
+    fireEvent.click(await screen.findByRole('button', { name: 'Nieuwe reservering' }));
+    const dlg = await screen.findByRole('dialog', { name: 'Nieuwe reservering' });
+    expect(dlg).toHaveClass('qp');
+    expect(within(dlg).getByLabelText('Naam')).toBeInTheDocument();
+    expect(within(dlg).queryByRole('tab')).toBeNull();
   });
 });

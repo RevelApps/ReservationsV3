@@ -36,10 +36,12 @@ describe('embed.js launcher', () => {
     expect(embed).toContain('word.textContent = closeLabel');
   });
 
-  it('respects reduced motion and never opens the panel by itself', () => {
+  it('respects reduced motion and opens by itself only through the published setting (DR-204)', () => {
     expect(embed).toContain('prefers-reduced-motion');
-    // open() is only called from a click: on the floating button or on the site's own button.
+    // open() is called from a click on the floating or the site's own button, and once from openByItself.
     const calls = embed.match(/\bopen\((?!from\))[^)]*\)/g) ?? [];
-    expect(calls.sort()).toEqual(['open(button)', 'open(target)']);
+    expect(calls.sort()).toEqual(['open(button)', 'open(button)', 'open(target)']);
+    expect(embed).toContain('if (!auto || !ready || seen || wasOpen()) return;');
+    expect(embed).toContain('auto = wantsAuto(design.autoOpen);');
   });
 });

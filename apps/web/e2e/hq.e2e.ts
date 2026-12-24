@@ -41,8 +41,11 @@ test('HQ sees every location on one day and books at the other location, marked 
   await amersfoort.getByRole('link', { name: 'Open locatie' }).click();
   await expect(page).toHaveURL(new RegExp(`/l/${AMERSFOORT}/reservations\\?date=${DATE}`));
   await page.getByRole('button', { name: 'Reservering', exact: true }).first().click();
-  // FEAT-023: the full editor is behind Advanced → "Open all options" in the quick panel.
-  await page.locator('.qp-adv summary').click();
+  // FEAT-023: the full editor is behind "E-mail en arrangement" → "Open all options" in the quick panel.
+  await page
+    .locator('.qp')
+    .getByRole('button', { name: /^(E-mail en arrangement|Email and type)/ })
+    .click();
   await page.getByRole('button', { name: /^(Alle opties openen|Open all options)$/ }).click();
   const editor = page.locator('.edcard');
   await expect(editor.getByRole('heading', { name: 'Nieuwe reservering' })).toBeVisible();

@@ -16,13 +16,17 @@ import { infoFacts, Paperclip } from './Paperclip';
 import { ProposalBadge } from './ProposeTime';
 import { DayWaiting } from './DayWaiting';
 import { type EditorDefaults, ReservationEditor } from './ReservationEditor';
+import { QuickReservationPanel } from './QuickReservationPanel';
 import { useFloor, useOperationalDay, useReservations, useScope } from './queries';
-import { type TableMove, useCardDrag, useTableMove } from './useTableMove';
+import { PhoneTables } from './PhoneTables';
+import { hourOf, tileMoments } from './phone-tables';
+import { useNow } from './useNow';
+import { useTableMove } from './useTableMove';
 
 /**
  * Bookings on a phone (FEAT-017 item 3; register DR-142): the date row with
  * the + button, fourteen days to tap, and the day as a Calendar (by time) or
- * as Tables (per zone). The whole page scrolls, so everything above the list
+ * as Tables (tiles per zone, DR-206). The whole page scrolls, so everything above the list
  * goes out of view under the navigation. A reservation opens full screen
  * over the list, so closing it returns to the same scroll position (item 4).
  */
@@ -33,12 +37,14 @@ export function PhoneBookings() {
   const can = useCan();
   const scope = useScope();
   const [params, setParams] = useSearchParams();
-  const today = businessDate(new Date(), location.timezone);
+  const now = useNow();
+  const today = businessDate(new Date(now), location.timezone);
   const requested = params.get('date');
   const date = isBusinessDate(requested) ? requested : today;
   const view = params.get('view') === 'tables' ? 'tables' : 'calendar';
   const selected = params.get('r');
-  const [defaults] = useState<EditorDefaults>({ date });
+  /** "Open all options" in the quick panel: the full editor with what was typed. */
+  const [full, setFull] = useState<EditorDefaults | null>(null);
 
   const update = useCallback(
     (patch: Record<string, string | null>, replace = true) =>
@@ -55,7 +61,10 @@ export function PhoneBookings() {
       ),
     [setParams],
   );
-  const go = (next: string) => update({ date: next === today ? null : next, r: null });
+  const go = (next: string) => update({ date: next === today ? null : next, r: null, at: null });
+  /** A new reservation from a tile: at that table, at the hour the tiles show. */
+  const table = params.get('table');
+  const seat = useMemo(() => (table ? ({ type: 'table', id: table } as const) : undefined), [table]);
 
   const reservations = useReservations(date);
   const floor = useFloor(date);
@@ -71,8 +80,17 @@ export function PhoneBookings() {
   const operational = useOperationalDay(date);
   const move = useTableMove({ rows, floor: floor.data, seats, turnMinutes: operational.data?.turnMinutes });
   const sum = totals(rows);
+  const at = params.get('at');
+  const slot = view === 'tables' && at ? tileMoments(operational.data, rows).find((m) => m.time === at) : undefined;
   const open = (id: string) => update({ r: id }, false);
-  const close = () => update({ r: null });
+  const close = () => {
+    setFull(null);
+    update({ r: null, table: null });
+  };
+  const created = (r: Reservation) => {
+    setFull(null);
+    update({ r: r.id, table: null, date: r.businessDate === today ? null : r.businessDate });
+  };
   const selectedReservation = selected && selected !== 'new' ? rows.find((r) => r.id === selected) : undefined;
 
   return (
@@ -111,13 +129,25 @@ export function PhoneBookings() {
               type="button"
               className="btn-primary pb-new"
               aria-label={t('today.newReservation')}
-              onClick={() => update({ r: 'new' }, false)}
+              onClick={() => update({ r: 'new', table: null }, false)}
             >
               <Icon name="plus" />
             </button>
           ) : null}
         </div>
-        {strip.data ? (
+        <div className="seg pb-switch" role="group" aria-label={t('phone.viewLabel')}>
+          {(['calendar', 'tables'] as const).map((v) => (
+            <button
+              key={v}
+              type="button"
+              aria-pressed={view === v}
+              onClick={() => update({ view: v === 'calendar' ? null : v })}
+            >
+              {t(`phone.view.${v}`)}
+            </button>
+          ))}
+        </div>
+        {view === 'calendar' && strip.data ? (
           <ul className="pb-strip" aria-label={t('phone.strip')}>
             {strip.data.days.map((d) => {
               const weekday = new Intl.DateTimeFormat(locale, { weekday: 'short' }).format(
@@ -142,20 +172,13 @@ export function PhoneBookings() {
               );
             })}
           </ul>
+        ) : view === 'calendar' ? (
+          // The strip keeps its place while it loads, so the list under it never jumps.
+          <div className="pb-strip" aria-hidden="true" />
         ) : null}
-        <div className="seg pb-switch" role="group" aria-label={t('phone.viewLabel')}>
-          {(['calendar', 'tables'] as const).map((v) => (
-            <button
-              key={v}
-              type="button"
-              aria-pressed={view === v}
-              onClick={() => update({ view: v === 'calendar' ? null : v })}
-            >
-              {t(`phone.view.${v}`)}
-            </button>
-          ))}
-        </div>
-        <p className="pb-totals">{t('phone.totals', { reservations: sum.reservations, guests: sum.guests })}</p>
+        {view === 'calendar' ? (
+          <p className="pb-totals">{t('phone.totals', { reservations: sum.reservations, guests: sum.guests })}</p>
+        ) : null}
         <DayWaiting
           key={date}
           date={date}
@@ -165,7 +188,7 @@ export function PhoneBookings() {
         />
       </div>
 
-      {reservations.isPending || floor.isPending ? (
+      {reservations.isPending || floor.isPending || (view === 'tables' && operational.isPending) ? (
         <LoadingState />
       ) : reservations.isError ? (
         <ErrorState error={reservations.error} onRetry={() => void reservations.refetch()} />
@@ -174,17 +197,40 @@ export function PhoneBookings() {
       ) : view === 'calendar' ? (
         <Calendar rows={rows} seats={seats} onOpen={open} />
       ) : (
-        <Tables rows={rows} floor={floor.data} live={date === today} onOpen={open} move={move} />
+        <PhoneTables
+          rows={rows}
+          floor={floor.data}
+          day={operational.data}
+          now={date === today ? now : null}
+          zoneId={params.get('zone')}
+          onZone={(zone) => update({ zone })}
+          at={at}
+          onAt={(time) => update({ at: time })}
+          onOpen={open}
+          onFree={(tableId, moment) => update({ r: 'new', table: tableId, at: moment?.time ?? null }, false)}
+          move={move}
+        />
       )}
 
-      {selected === 'new' && can('reservation.create') ? (
+      {selected === 'new' && can('reservation.create') && !full ? (
+        <QuickReservationPanel
+          date={date}
+          slot={slot}
+          seat={seat}
+          tap={0}
+          floor={floor.data}
+          onClose={close}
+          onCreated={created}
+          onFull={(draft) => setFull({ date: draft.date, slot: draft.slot, seat: draft.seat, draft })}
+        />
+      ) : selected === 'new' && full && can('reservation.create') ? (
         <SlideOver label={t('res.editor.new')} onClose={close}>
           <ReservationEditor
             reservation={null}
-            defaults={{ ...defaults, date }}
+            defaults={full}
             floor={floor.data}
             onClose={close}
-            onCreated={(r) => update({ r: r.id, date: r.businessDate === today ? null : r.businessDate })}
+            onCreated={created}
           />
         </SlideOver>
       ) : selectedReservation ? (
@@ -199,7 +245,12 @@ export function PhoneBookings() {
             onMove={
               move.allowed(selectedReservation)
                 ? () => {
-                    update({ r: null, view: 'tables' });
+                    update({
+                      r: null,
+                      view: 'tables',
+                      at: hourOf(tileMoments(operational.data, rows), selectedReservation, date === today ? now : null),
+                      ...(selectedReservation.seatId ? { zone: selectedReservation.zoneId } : {}),
+                    });
                     move.begin(selectedReservation);
                   }
                 : undefined
@@ -258,98 +309,6 @@ function Calendar({
           ))}
         </section>
       ))}
-    </div>
-  );
-}
-
-function Tables({
-  rows,
-  floor,
-  live,
-  onOpen,
-  move,
-}: {
-  rows: Reservation[];
-  floor: ReturnType<typeof useFloor>['data'];
-  live: boolean;
-  onOpen: (id: string) => void;
-  move: TableMove;
-}) {
-  const { t } = useTranslation();
-  const seats = seatIndex(floor);
-  const cards = useCardDrag(move);
-  const marked = cards.carried ?? move.moving;
-  const onTable = (tableId: string) =>
-    rows.filter((r) => r.seatId && (seats.get(r.seatId)?.tableIds ?? []).includes(tableId));
-  const unplaced = rows.filter((r) => isLive(r) && !r.seatId);
-  const zones = (floor?.zones ?? []).filter((z) => !z.archived).sort((a, b) => a.sortOrder - b.sortOrder);
-  return (
-    <div className={`pb-list${marked ? ' mv-on' : ''}`} aria-label={t('phone.view.tables')} role="region">
-      {cards.ghost}
-      {zones.map((zone) => {
-        const tables = (floor?.tables ?? [])
-          .filter((x) => x.zoneId === zone.id && !x.archived)
-          .sort((a, b) => a.sortOrder - b.sortOrder);
-        if (tables.length === 0) return null;
-        return (
-          <section key={zone.id} className="pb-zone" aria-label={zone.name}>
-            <h3>{zone.name}</h3>
-            {tables.map((table) => {
-              const here = onTable(table.id);
-              const seated = here.some((r) => isLive(r) && (r.visitStatus === 'seated' || r.visitStatus === 'arrived'));
-              return (
-                <div
-                  key={table.id}
-                  className={`pb-table${move.mark(marked, table.id)}${cards.over === table.id ? ' mv-hot' : ''}`}
-                  data-table={table.id}
-                  data-label={table.label}
-                  onClickCapture={
-                    move.moving
-                      ? (event) => {
-                          event.stopPropagation();
-                          move.pick(table.id);
-                        }
-                      : undefined
-                  }
-                >
-                  <div className="pb-table-head">
-                    <b className="mono">{table.label}</b>
-                    <span className="ink3">{t('phone.seats', { count: table.seats })}</span>
-                    {marked ? (
-                      <span className="mv-why">{move.says(marked, table.id)}</span>
-                    ) : live ? (
-                      <span className={`pill ${seated ? 'pos' : 'neu'}`}>
-                        {seated ? t('phone.state.seated') : t('phone.state.free')}
-                      </span>
-                    ) : null}
-                  </div>
-                  {here.length === 0 ? (
-                    <p className="pb-none">{t('phone.noReservations')}</p>
-                  ) : (
-                    here.map((r) => (
-                      <div key={r.id} className="pb-at" onPointerDown={(event) => cards.down(event, r)}>
-                        <span className="pb-time mono">{r.time}</span>
-                        <Line r={r} table={table.label} onOpen={onOpen} />
-                      </div>
-                    ))
-                  )}
-                </div>
-              );
-            })}
-          </section>
-        );
-      })}
-      {unplaced.length ? (
-        <section className="pb-zone" aria-label={t('phone.unplaced')}>
-          <h3>{t('phone.unplaced')}</h3>
-          {unplaced.map((r) => (
-            <div key={r.id} className="pb-at" onPointerDown={(event) => cards.down(event, r)}>
-              <span className="pb-time mono">{r.time}</span>
-              <Line r={r} table={null} onOpen={onOpen} />
-            </div>
-          ))}
-        </section>
-      ) : null}
     </div>
   );
 }

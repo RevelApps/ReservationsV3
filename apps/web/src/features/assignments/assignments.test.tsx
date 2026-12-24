@@ -236,6 +236,18 @@ describe('the floor overview', () => {
     expect(screen.queryByRole('button', { name: /Walk-in/ })).toBeNull();
   });
 
+  it('a booked table shows its guest at that hour, also when nobody marked them as arrived (DR-206)', async () => {
+    const rows = [reservation(1, { time: '19:00', seatId: K1 })];
+    setup({ rows });
+    const { router } = renderApp(`/l/${LOC_A}/floor?date=${DATE}`);
+    expect(await screen.findByRole('button', { name: 'K1, vrij' })).toHaveTextContent('Volgende 19:00');
+    fireEvent.click(screen.getByRole('button', { name: '19:00' }));
+    const k1 = await screen.findByRole('button', { name: 'K1, bezet: Gast 1, 2 gasten, Verwacht' });
+    expect(k1).toHaveTextContent('Verwacht om 19:00');
+    fireEvent.click(k1);
+    await waitFor(() => expect(router.state.location.search).toContain(`r=${rows[0]!.id}`));
+  });
+
   it('an occupied table opens its reservation; a free one starts a new reservation there (on Tables itself)', async () => {
     const rows = [reservation(1, { time: '17:00', seatId: K1, visitStatus: 'seated' })];
     setup({ rows });
@@ -249,7 +261,7 @@ describe('the floor overview', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'K2, vrij' }));
     await waitFor(() => expect(router.state.location.search).toContain(`r=new&table=${K2}`));
     expect(await screen.findByRole('heading', { name: 'Nieuwe reservering' })).toBeInTheDocument();
-    expect(screen.getByLabelText('Tafel')).toHaveValue(`table:${K2}`);
+    expect(screen.getByRole('button', { name: /^Tafel K2 Wijzig/ })).toBeInTheDocument();
   });
 
   it('another zone through its chip', async () => {

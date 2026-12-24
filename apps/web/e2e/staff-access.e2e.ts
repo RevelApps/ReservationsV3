@@ -35,11 +35,14 @@ const direct = (page: Page, method: string, path: string, body?: object) =>
     [method, path, body ?? null, env.locations.utrecht] as const,
   );
 
-async function book(page: Page, name: string) {
-  await page.goto(`${base}/reservations?date=${env.dates.flow}&view=list&r=new`);
+/** Nobody else books on this day: the manager's booking always finds a table. */
+const QUIET = new Date(Date.parse(`${env.dates.flow}T12:00:00Z`) + 17 * 86_400_000).toISOString().slice(0, 10);
+
+async function book(page: Page, name: string, date = env.dates.flow) {
+  await page.goto(`${base}/reservations?date=${date}&view=list&r=new`);
   const panel = page.getByRole('dialog', { name: 'Nieuwe reservering' });
-  await panel.getByLabel('Achternaam, verplicht').fill(name);
-  await panel.getByLabel('Telefoon, verplicht').fill('0612345678');
+  await panel.getByLabel('Naam', { exact: true }).fill(name);
+  await panel.getByLabel('Telefoon (optioneel)').fill('0612345678');
   return panel;
 }
 
@@ -50,9 +53,10 @@ test('staff: books and changes, without Management and without advanced options'
   await expect(menu.getByRole('button', { name: /^Beheer/ })).toHaveCount(0);
 
   const panel = await book(page, 'Personeelstest');
-  await expect(panel.locator('details')).toHaveCount(0);
+  await expect(panel.locator('input[type="file"]')).toHaveCount(0);
+  await panel.getByRole('button', { name: /^E-mail en arrangement/ }).click();
   await expect(panel.getByRole('button', { name: 'Alle opties openen' })).toHaveCount(0);
-  await panel.getByLabel('Notitie').fill('Allergie: noten');
+  await panel.getByLabel('Opmerking (optioneel)').fill('Allergie: noten');
   await page.screenshot({ path: 'test-results/access-host-new.png' });
   await panel.getByRole('button', { name: 'Opslaan', exact: true }).click();
   await expect(page.getByText('Reservering opgeslagen.')).toBeVisible();
@@ -90,12 +94,12 @@ test('manager: has Management and the advanced options', async ({ page }) => {
   await signIn(page, env.people.manager);
   const menu = page.getByRole('navigation', { name: 'Hoofdmenu' });
   await expect(menu.getByRole('button', { name: /^Beheer/ })).toBeVisible();
-  const panel = await book(page, 'Beheerderstest');
-  await expect(panel.locator('details')).toHaveCount(1);
+  const panel = await book(page, 'Beheerderstest', QUIET);
+  await expect(panel.locator('input[type="file"]')).toHaveCount(1);
   await page.screenshot({ path: 'test-results/access-manager-new.png' });
   await panel.getByRole('button', { name: 'Opslaan', exact: true }).click();
   await expect(page.getByText('Reservering opgeslagen.')).toBeVisible();
-  await page.goto(`${base}/reservations?date=${env.dates.flow}&view=list`);
+  await page.goto(`${base}/reservations?date=${QUIET}&view=list`);
   await page.getByText('Beheerderstest').first().click();
   await page.getByRole('button', { name: 'Geavanceerd' }).click();
   await page.screenshot({ path: 'test-results/access-manager-edit.png' });

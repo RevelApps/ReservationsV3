@@ -69,8 +69,11 @@ test.describe('invoice details and the paperclip', () => {
   }) => {
     await signedIn(page, env.people.manager);
     await page.goto(`${list()}&r=new`);
-    // FEAT-023: the full editor is behind Advanced → "Open all options" in the quick panel.
-    await page.locator('.qp-adv summary').click();
+    // FEAT-023: the full editor is behind "E-mail en arrangement" → "Open all options" in the quick panel.
+    await page
+      .locator('.qp')
+      .getByRole('button', { name: /^(E-mail en arrangement|Email and type)/ })
+      .click();
     await page.getByRole('button', { name: /^(Alle opties openen|Open all options)$/ }).click();
     // Wait until the floor has loaded and the zone is chosen before typing (see register DR-94).
     await expect(page.getByLabel('Zone zonder tafel')).not.toHaveValue('');

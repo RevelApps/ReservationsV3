@@ -164,8 +164,13 @@ test('images: upload, virus check, preview, direct editing and public delivery (
 });
 
 /** A page of the restaurant's own site, served by the test under its host, with the embed code pasted in. */
-async function site(browser: Browser, origin: string, code: string): Promise<Page> {
-  const page = await (await browser.newContext({ locale: 'nl-NL', viewport: { width: 1280, height: 900 } })).newPage();
+async function site(
+  browser: Browser,
+  origin: string,
+  code: string,
+  viewport = { width: 1280, height: 900 },
+): Promise<Page> {
+  const page = await (await browser.newContext({ locale: 'nl-NL', viewport })).newPage();
   await page.route(`${origin}/**`, (route) =>
     route.fulfill({
       contentType: 'text/html',
@@ -257,4 +262,72 @@ test('the embed code of each placement loads the published widget on an allowed 
   expect(bookPage!.headers()['content-security-policy']).toContain("frame-ancestors 'none'");
   expect(bookPage!.headers()['x-frame-options']).toBe('DENY');
   await direct.close();
+});
+
+test('the panel opens by itself once per visit, switched apart for a computer and a phone (DR-204)', async ({
+  browser,
+}) => {
+  test.setTimeout(120_000);
+  const PHONE = { width: 390, height: 844 };
+  const page = await editor(browser);
+  await page.getByRole('button', { name: 'Meer instellingen' }).click();
+  await page.getByRole('button', { name: /^Zwevende knop/ }).click();
+  const code = (await page.locator('.wde-code').textContent())!;
+  const desktop = page.getByRole('switch', { name: 'Automatisch openen: Op computer' });
+  const mobile = page.getByRole('switch', { name: 'Automatisch openen: Op mobiel' });
+  const publish = async () => {
+    await expect(page.locator('.wde-status')).toHaveText('Concept opgeslagen · nog niet gepubliceerd');
+    await page.getByRole('button', { name: 'Publiceren' }).click();
+    await expect(page.locator('.wde-status')).toHaveText(/^Gepubliceerd /);
+  };
+  const stays = async (guest: Page) => {
+    await expect(guest.locator('.gi-launch.gi-in')).toBeVisible();
+    await guest.waitForTimeout(2000);
+    await expect(guest.getByRole('dialog')).toHaveCount(0);
+  };
+
+  // Not switched on: closed.
+  const before = await site(browser, ALLOWED, code);
+  await stays(before);
+  await before.context().close();
+
+  await desktop.click();
+  await page.getByLabel('Niet openen op deze pagina’s').fill('menukaart');
+  await publish();
+
+  // A computer: open without a click; closed by the guest, it stays closed on the next page.
+  const wide = await site(browser, ALLOWED, code);
+  await expect(wide.getByRole('dialog')).toBeVisible();
+  await wide.getByRole('button', { name: 'Sluiten' }).click();
+  await expect(wide.getByRole('dialog')).toHaveCount(0);
+  await wide.goto(`${ALLOWED}/contact`);
+  await stays(wide);
+  await wide.context().close();
+
+  // The menu page stays closed and does not use up the visit.
+  const context = await browser.newContext({ locale: 'nl-NL', viewport: { width: 1280, height: 900 } });
+  const card = await context.newPage();
+  await card.route(`${ALLOWED}/**`, (route) =>
+    route.fulfill({ contentType: 'text/html', body: `<!doctype html><html lang="nl"><body>${code}</body></html>` }),
+  );
+  await card.goto(`${ALLOWED}/menukaart/diner`);
+  await stays(card);
+  await card.goto(`${ALLOWED}/`);
+  await expect(card.getByRole('dialog')).toBeVisible();
+  await context.close();
+
+  // A phone has its own switch.
+  const small = await site(browser, ALLOWED, code, PHONE);
+  await stays(small);
+  await small.context().close();
+  await mobile.click();
+  await desktop.click();
+  await publish();
+  const phone = await site(browser, ALLOWED, code, PHONE);
+  await expect(phone.getByRole('dialog')).toBeVisible();
+  await phone.context().close();
+  const wideOff = await site(browser, ALLOWED, code);
+  await stays(wideOff);
+  await wideOff.context().close();
+  await page.context().close();
 });

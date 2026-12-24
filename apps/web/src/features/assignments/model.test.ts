@@ -81,16 +81,26 @@ describe('the floor overview per table', () => {
     ]);
   });
 
-  it('a booking that has not arrived yet is next until its planned end; a request does not hold a table', () => {
+  it('a booking that has not arrived yet holds its table until its planned end; a request holds its table too', () => {
     const rows = [
       reservation(1, { time: '18:30', seatId: K2 }),
-      reservation(2, { time: '19:10', seatId: K1, bookingStatus: 'request' }),
+      reservation(2, { time: '18:45', seatId: K1, bookingStatus: 'request' }),
     ];
     const [k1, k2] = tableStates(plan, ZONE_KAMER, rows, seats, at('19:00'));
-    expect(k1!.next).toBeNull();
-    expect(k2!.next?.id).toBe(rows[0]!.id);
-    expect(k2!.minutesToNext).toBe(-30);
-    expect(tableStates(plan, ZONE_KAMER, rows, seats, at('20:30'))[1]!.next).toBeNull();
+    expect(k1).toMatchObject({ current: null, expected: { id: rows[1]!.id } });
+    expect(k2).toMatchObject({ current: null, expected: { id: rows[0]!.id }, next: null });
+    expect(tableStates(plan, ZONE_KAMER, rows, seats, at('18:00'))[1]).toMatchObject({
+      expected: null,
+      next: { id: rows[0]!.id },
+      minutesToNext: 30,
+    });
+    expect(tableStates(plan, ZONE_KAMER, rows, seats, at('20:30'))[1]).toMatchObject({ expected: null, next: null });
+  });
+
+  it('at a later hour, who sits there now holds the table only until the planned end', () => {
+    const rows = [reservation(1, { time: '18:00', seatId: K1, visitStatus: 'seated' })];
+    expect(tableStates(plan, ZONE_KAMER, rows, seats, at('22:00'))[0]!.current?.id).toBe(rows[0]!.id);
+    expect(tableStates(plan, ZONE_KAMER, rows, seats, at('22:00'), false)[0]!.current).toBeNull();
   });
 
   it('a table blocked now carries its block; before or after it does not (DR-191 (T))', () => {
