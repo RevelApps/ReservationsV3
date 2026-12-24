@@ -1,6 +1,8 @@
 import { expect, test } from '@playwright/test';
 import { deliverSignInCode, signIn, chooseLanguage } from './support/actions';
-import { readEnvironment } from './support/environment';
+import { mailsTo, readEnvironment } from './support/environment';
+import { decoded } from './support/mail';
+import type { EmailCodeChallenge } from '@guestit/contracts';
 
 // Block B16 end to end, against the real api and database.
 
@@ -74,6 +76,32 @@ test('keyboard only: sign in with Tab and Enter', async ({ page }) => {
   await page.getByRole('button', { name: 'Vorige dag' }).focus();
   await page.keyboard.press('Enter');
   await expect(page).not.toHaveURL(/date=/);
+});
+
+// DR-203: the code e-mail's button signs in at once, only in the browser that asked for the code.
+test('the direct link of the code e-mail signs in here and nowhere else', async ({ page, browser }) => {
+  await page.goto('/login');
+  await page.getByRole('button', { name: /Inloggen Je hebt/ }).click();
+  await page.getByLabel('E-mailadres').fill(env.people.floorStaff.email);
+  const requested = page.waitForResponse((r) => r.url().endsWith('/auth/email-code/request'));
+  await page.getByRole('button', { name: 'Doorgaan met e-mail' }).click();
+  const challenge = (await (await requested).json()) as EmailCodeChallenge;
+  const code = await deliverSignInCode(challenge);
+  const link = `/login#id=${challenge.challengeId}&code=${code}`;
+  expect(decoded(mailsTo(env.people.floorStaff.email).at(-1)!)).toContain(link);
+  expect((await page.request.get('/mail/guestit-one-white.png')).headers()['content-type']).toBe('image/png');
+
+  const elsewhere = await browser.newContext({ locale: 'nl-NL' });
+  const other = await elsewhere.newPage();
+  await other.goto(link);
+  await expect(other.getByText(/werkt alleen in de browser waarin je de code hebt aangevraagd/)).toBeVisible();
+  await expect(other.getByLabel('E-mailadres')).toBeVisible();
+  await elsewhere.close();
+
+  const opened = await page.context().newPage();
+  await opened.goto(link);
+  await expect(opened).toHaveURL(new RegExp(`/l/${env.locations.utrecht}/`));
+  expect(opened.url()).not.toContain(code);
 });
 
 test('a wrong code shows one generic message', async ({ page }) => {

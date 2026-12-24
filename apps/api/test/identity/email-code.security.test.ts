@@ -139,6 +139,24 @@ describe('passwordless identity with real PostgreSQL and worker delivery', () =>
     clock.advance(10 * 60_000);
     expect((await browser.send('post', '/auth/email-code/verify', { challengeId, loginCode })).status).toBe(401);
   });
+  it('the e-mail links to signing in with this challenge and code; a confirmation has no link (DR-203)', async () => {
+    const user = await createStaff(app);
+    const browser = new Browser(app);
+    const login = await challenge(browser, user.email);
+    const loginCode = await deliveredCode(login.challengeId);
+    expect(mail.at(-1)!.text).toContain(`https://book.test.invalid/login#id=${login.challengeId}&code=${loginCode}`);
+    // The link's own values in another browser: refused, and they still work where the code was asked for.
+    const body = { challengeId: login.challengeId, loginCode };
+    expect((await new Browser(app).send('post', '/auth/email-code/verify', body)).status).toBe(401);
+    expect((await browser.send('post', '/auth/email-code/verify', body)).status).toBe(200);
+    clock.advance(2 * 60_000); // past the resend minute
+    const stepUp = await browser.send('post', '/auth/step-up/email-code/request');
+    expect(stepUp.status, JSON.stringify(stepUp.body)).toBe(202);
+    await deliveredCode(EmailCodeChallenge.parse(stepUp.body).challengeId);
+    expect(mail.at(-1)!.text).not.toContain('http');
+    expect(mail.at(-1)!.html).not.toContain('<a href=');
+  });
+
   it('uses browser-session cookies and a 12-hour server maximum without remember', async () => {
     const { browser, response } = await signIn();
     const sessionCookie = (response.headers['set-cookie'] as unknown as string[]).find((v) =>

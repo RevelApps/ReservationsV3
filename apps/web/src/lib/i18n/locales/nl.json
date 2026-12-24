@@ -83,6 +83,7 @@
       "deliveryHint": "De code is 10 minuten geldig. Geen e-mail? Controleer ook je spammap.",
       "invalid": "Deze code is onjuist, verlopen of al gebruikt. Probeer opnieuw of vraag een nieuwe code aan.",
       "expired": "De code is verlopen. Vraag een nieuwe code aan.",
+      "linkFailed": "Deze link werkt alleen in de browser waarin je de code hebt aangevraagd, en maar één keer. Vul de code daar in of vraag hier een nieuwe aan.",
       "changeEmail": "E-mailadres wijzigen",
       "back": "Terug",
       "resend": "Nieuwe code",

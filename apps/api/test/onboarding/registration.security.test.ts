@@ -61,10 +61,10 @@ describe('no enumeration on sign-up (FEAT-002 § 7)', () => {
     // The inbox tells the difference (in the account's own language): a sign-in email twice, a verification link.
     const sent = await deliverAll(h);
     expect(sent.filter((m) => m.to === existing.email).map((m) => m.subject)).toEqual([
-      'Je hebt al een account bij Guestit Book',
+      'Je hebt al een account bij guestit. one Book',
     ]);
     expect(sent.filter((m) => m.to === invited).map((m) => m.subject)).toEqual([
-      'Je hebt al een account bij Guestit Book',
+      'Je hebt al een account bij guestit. one Book',
     ]);
     expect(sent.filter((m) => m.to === fresh)).toHaveLength(1);
     expect(sent.find((m) => m.to === fresh)!.text).toMatch(/\/signup\/verify#id=/);

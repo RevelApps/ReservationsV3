@@ -34,7 +34,7 @@ export async function deliverSignInCode(challenge: EmailCodeChallenge) {
         .select('user_.email')
         .where('email_code_challenge.id', '=', challenge.challengeId)
         .executeTakeFirstOrThrow();
-      loginCode = /\b\d{6}\b/.exec(decoded(mailsTo(address.email).at(-1)!))![0];
+      loginCode = /^(\d{6})\s*$/m.exec(decoded(mailsTo(address.email).at(-1)!))![1]!;
     } else expect(outcome).toBe('sent');
     return loginCode;
   } finally {
