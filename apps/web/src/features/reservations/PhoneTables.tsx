@@ -5,7 +5,7 @@ import { useCurrent } from '../../app/LocationContext';
 import { formatTime } from '../../lib/i18n';
 import { useCan } from '../../lib/session/permissions';
 import { useReservationTypes } from '../settings/queries';
-import { TYPE_NONE, TYPE_WALKIN, vividColour } from './block-colour';
+import { bookingColour } from './block-colour';
 import { guestLabel } from './labels';
 import { isLive, seatIndex } from './model';
 import { type Moment, tableTiles, tileMoments } from './phone-tables';
@@ -58,11 +58,6 @@ export function PhoneTables({ rows, floor, day, now, zoneId, onZone, at, onAt, o
   const unplaced = rows
     .filter((r) => isLive(r) && !r.seatId && r.visitStatus !== 'done')
     .sort((a, b) => a.startAt.localeCompare(b.startAt));
-
-  const colourOf = (r: Reservation) => {
-    const type = types.find((x) => x.id === r.reservationTypeId);
-    return type ? vividColour(type.colour) : r.source === 'walkin' ? TYPE_WALKIN : TYPE_NONE;
-  };
 
   return (
     <div className={`pb-tables${marked ? ' mv-on' : ''}`} aria-label={t('phone.view.tables')} role="region">
@@ -126,7 +121,7 @@ export function PhoneTables({ rows, floor, day, now, zoneId, onZone, at, onAt, o
                     className={`pt-tile${party && !marked ? ' full' : ''}${move.mark(marked, table.id)}${
                       cards.over === table.id ? ' mv-hot' : ''
                     }`}
-                    style={party ? ({ '--tc': colourOf(party) } as CSSProperties) : undefined}
+                    style={party ? ({ '--tc': bookingColour(party, types) } as CSSProperties) : undefined}
                     data-table={table.id}
                     data-label={table.label}
                     data-reservation={party?.id}

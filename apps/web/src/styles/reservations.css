@@ -2038,8 +2038,23 @@ select.selin {
   cursor: default;
 }
 .ftile.bezet {
-  background: var(--color-brand-tint);
-  border-color: #dedecb;
+  position: relative;
+  overflow: hidden;
+  padding-left: 18px;
+  border-color: color-mix(in srgb, var(--tc) 45%, white);
+  background: color-mix(in srgb, var(--tc) 11%, white);
+}
+.ftile.bezet::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 6px;
+  background: var(--tc);
+}
+.pt-row.ft-hours {
+  min-height: 48px;
+  margin: 0 0 12px;
+  padding: 2px 0;
 }
 .ft-head {
   display: flex;
@@ -2066,6 +2081,11 @@ select.selin {
 }
 .ft-dot.vrij {
   background: var(--color-success);
+}
+/* Expected: a ring, so it does not lean on colour alone. */
+.ft-dot.verwacht {
+  border: 2px solid var(--color-brand-primary);
+  background: var(--surface-1);
 }
 .ft-dot.bezet {
   background: var(--color-brand-primary);
