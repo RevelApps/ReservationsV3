@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FIRST_TIMES, representativeTimes, weekLabel } from './BookingFlow';
+import { FIRST_TIMES, halfHourTimes, representativeTimes, weekLabel } from './BookingFlow';
 
 // Block B37 widget redesign: the first screen shows a spread of times and a week row.
 const quarter = (from: number, count: number) =>
@@ -39,6 +39,36 @@ describe('representativeTimes', () => {
   it('ignores a kept time that is no longer offered', () => {
     const list = quarter(17, 19);
     expect(representativeTimes(list, '23:59')).toEqual(representativeTimes(list, null));
+  });
+});
+
+describe('halfHourTimes', () => {
+  const slots = (times: string[], route = 'book') => times.map((time) => ({ time, occurrence: null, route }));
+
+  it('shows whole and half hours only', () => {
+    expect(halfHourTimes(slots(quarter(11, 9)), null).map((s) => s.time)).toEqual([
+      '11:00',
+      '11:30',
+      '12:00',
+      '12:30',
+      '13:00',
+    ]);
+  });
+
+  it('takes the next free time when the half hour itself is full', () => {
+    expect(halfHourTimes(slots(['12:15', '12:30', '13:45']), null).map((s) => s.time)).toEqual([
+      '12:15',
+      '12:30',
+      '13:45',
+    ]);
+  });
+
+  it("keeps the guest's own time, and prefers a time to book over a request", () => {
+    const list = slots(['12:00', '12:15', '12:30']);
+    expect(halfHourTimes(list, list[1]!).map((s) => s.time)).toEqual(['12:15', '12:30']);
+    expect(halfHourTimes([...slots(['12:00'], 'request'), ...slots(['12:15'])], null).map((s) => s.time)).toEqual([
+      '12:15',
+    ]);
   });
 });
 
