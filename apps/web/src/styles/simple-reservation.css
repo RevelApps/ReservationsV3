@@ -574,7 +574,7 @@ body:has(.movebar) .toast-region {
   display: none;
 }
 .ftile,
-.pb-at,
+.pt-loose,
 .mx-blk {
   -webkit-touch-callout: none;
   -webkit-user-select: none;
@@ -593,28 +593,22 @@ body:has(.movebar) .toast-region {
   background: #fff;
   pointer-events: none;
 }
-.pb-table .mv-why {
-  margin-left: auto;
-}
 .mv-free .mv-why {
   color: #1d4cc0;
 }
 .mv-swap .mv-why {
   color: #7d5200;
 }
-:is(.ftcell, .pb-table, .mx-lane):is(.mv-no, .mv-own) {
+:is(.ftcell, .mx-lane):is(.mv-no, .mv-own) {
   opacity: 0.45;
 }
-.ftcell:is(.mv-free, .mv-swap) .ftile,
-.pb-table:is(.mv-free, .mv-swap) {
+.ftcell:is(.mv-free, .mv-swap) .ftile {
   border: 2px dashed #295fe3;
 }
-.ftcell.mv-swap .ftile,
-.pb-table.mv-swap {
+.ftcell.mv-swap .ftile {
   border-color: #b5790f;
 }
-.ftcell.mv-hot:is(.mv-free, .mv-swap) .ftile,
-.pb-table.mv-hot:is(.mv-free, .mv-swap) {
+.ftcell.mv-hot:is(.mv-free, .mv-swap) .ftile {
   border-style: solid;
   background: #dbe6ff;
 }

@@ -119,7 +119,7 @@ test('Bookings: Calendar and Tables, scrolling, the full-screen reservation (AC-
   await page.goto(`/l/${UTRECHT}/today`);
   ids.push(...(await book(page, ['18:00', '18:30', '19:00', '19:30', '20:00'], { name: `Lijst ${run}` })));
   await page.goto(`/l/${UTRECHT}/reservations?date=${DATE}`);
-  const calendar = page.getByRole('region', { name: 'Kalender' });
+  const calendar = page.getByRole('region', { name: 'Lijst' });
   await expect(calendar.getByText(`Lijst ${run}`, { exact: true })).toBeVisible();
   const inCalendar = await calendar
     .locator('[data-reservation]')
@@ -149,15 +149,22 @@ test('Bookings: Calendar and Tables, scrolling, the full-screen reservation (AC-
   await expect(dialog).toHaveCount(0);
   expect(await main.evaluate((el) => el.scrollTop)).toBe(before);
 
-  // AC-5: Tables shows the same reservations.
+  // Tables (DR-206): tiles of one size, per zone and hour; who has no table is under them.
   await main.evaluate((el) => el.scrollTo(0, 0));
+  const views = page.getByRole('group', { name: 'Weergave' });
+  const place = await views.boundingBox();
   await page.getByRole('button', { name: 'Tafels', exact: true }).click();
-  const tables = page.getByRole('region', { name: 'Tafels' });
+  const tables = page.getByRole('region', { name: 'Tafels', exact: true });
   await expect(tables).toBeVisible();
-  const inTables = await tables
-    .locator('[data-reservation]')
-    .evaluateAll((els) => [...new Set(els.map((el) => el.getAttribute('data-reservation')))].sort());
-  expect(inTables).toEqual(inCalendar);
+  expect(await views.boundingBox()).toEqual(place);
+  const loose = tables.getByRole('region', { name: 'Nog zonder tafel' });
+  expect(
+    await loose
+      .locator('[data-reservation]')
+      .evaluateAll((els) => els.map((el) => el.getAttribute('data-reservation')).sort()),
+  ).toEqual(expect.arrayContaining([...ids].sort()));
+  const sizes = await tables.locator('.pt-tile').evaluateAll((els) => [...new Set(els.map((el) => el.clientHeight))]);
+  expect(sizes).toHaveLength(1);
   expect(await noSidewaysScroll(page)).toBe(true);
 });
 
@@ -199,6 +206,44 @@ test('a new reservation: one short screen, a photo goes along and is on the card
     await expect(card.getByTestId('reservation-files')).toContainText('zaal.png');
     await page.screenshot({ path: `test-results/dr205-card-${width}.png` });
     ids.push(new URL(page.url()).searchParams.get('r')!);
+    await page.context().close();
+  }
+});
+
+test('Tables: a free tile books there at the hour shown, and the tile then shows the guest (DR-206)', async ({
+  browser,
+}) => {
+  for (const [width, height] of [
+    [320, 568],
+    [390, 844],
+  ] as const) {
+    const page = await open(browser, { width, height }, true);
+    await page.goto(`/l/${UTRECHT}/reservations?date=${DATE}&view=tables`);
+    await page.getByRole('button', { name: '17:00', exact: true }).click();
+    await expect(page.getByText(/vrij om 17:00$/)).toBeVisible();
+    const tile = page.locator('.pt-tile:not(.full)').first();
+    const label = (await tile.getAttribute('data-label'))!;
+    await tile.click();
+    const form = page.getByRole('dialog', { name: 'Nieuwe reservering' });
+    await expect(form.getByRole('button', { name: new RegExp(`^Tafel ${label} `) })).toBeVisible();
+    await expect(form.getByRole('status')).toHaveText(/^17:00–/);
+    await form.getByLabel('Naam', { exact: true }).fill(`Tegel ${width}`);
+    await form.getByRole('button', { name: 'Opslaan', exact: true }).click();
+    const card = page.getByRole('region', { name: `Tegel ${width}` });
+    await expect(card).toBeVisible();
+    ids.push(new URL(page.url()).searchParams.get('r')!);
+    await page.keyboard.press('Escape');
+    const full = page.locator(`.pt-tile[data-label="${label}"]`);
+    await expect(full).toContainText(`Tegel ${width}`);
+    await expect(full).toContainText('Verwacht');
+    expect(await noSidewaysScroll(page)).toBe(true);
+    await expect(page.locator('.toast')).toHaveCount(0, { timeout: 15_000 });
+    await page.screenshot({ path: `test-results/dr206-tables-${width}.png` });
+    await page.goto(`/l/${UTRECHT}/reports`);
+    await expect(page.getByRole('list', { name: /./ }).first()).toBeVisible();
+    await expect(page.locator('.reportgrid .tile').first()).toBeVisible();
+    expect(await noSidewaysScroll(page)).toBe(true);
+    await page.screenshot({ path: `test-results/dr206-reports-${width}.png` });
     await page.context().close();
   }
 });

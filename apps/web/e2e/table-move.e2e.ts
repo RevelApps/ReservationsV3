@@ -136,7 +136,7 @@ test('a phone: "Verplaats" in the panel, and hold and drag; a swipe still scroll
   await page.locator('.pb-res', { hasText: 'E2E Anna' }).tap();
   await shot(page, 'telefoon-paneel');
   await page.getByRole('button', { name: 'Verplaats' }).tap();
-  const table = (label: string) => page.locator(`.pb-table[data-label="${label}"]`);
+  const table = (label: string) => page.locator(`.pt-tile[data-label="${label}"]`);
   await expect(page.locator('.movebar')).toContainText('Tik op de nieuwe tafel');
   await table('K2').tap();
   await expect(page.locator('.movebar')).toContainText('Verplaatsen naar tafel K2?');
@@ -145,9 +145,9 @@ test('a phone: "Verplaats" in the panel, and hold and drag; a swipe still scroll
   await page.getByRole('button', { name: 'Akkoord' }).tap();
   await expect(table('K2')).toContainText('E2E Anna');
 
-  await touchDrag(page, table('K2').locator('.pb-res'), table('K1'), undefined, 0);
+  await touchDrag(page, table('K2'), table('K1'), undefined, 0);
   await expect(table('K2')).toContainText('E2E Anna');
-  await touchDrag(page, table('K2').locator('.pb-res'), table('K1'), 'telefoon-slepen');
+  await touchDrag(page, table('K2'), table('K1'), 'telefoon-slepen');
   await expect(table('K1')).toContainText('E2E Anna');
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await context.close();

@@ -6128,7 +6128,7 @@
     "country": "Country code",
     "bookings": "Bookings",
     "view": {
-      "calendar": "Calendar",
+      "calendar": "List",
       "tables": "Tables"
     },
     "viewLabel": "View",
@@ -6139,23 +6139,29 @@
     "count": "{count, plural, one {# reservation} other {# reservations}}",
     "totals": "{reservations, plural, one {# reservation} other {# reservations}} · {guests, plural, one {# guest} other {# guests}}",
     "empty": "No reservations on this day.",
-    "seats": "{count, plural, one {# seat} other {# seats}}",
-    "state": {
-      "seated": "Occupied",
-      "free": "Free"
-    },
-    "noReservations": "No reservations",
-    "unplaced": "To be placed",
+    "unplaced": "Without a table",
     "upright": "Hold your phone upright to use Guestit.",
     "valid": "Valid number",
-    "invalid": "Not a valid number for {country}"
+    "invalid": "Not a valid number for {country}",
+    "tiles": {
+      "time": "Time",
+      "now": "Now",
+      "free": "{count, plural, one {{free} of # table free at {time}} other {{free} of # tables free at {time}}}",
+      "persons": "{count} p",
+      "until": "until {time}",
+      "at": "at {time}",
+      "freeUntil": "Free to {time}",
+      "seated": "At table",
+      "expected": "Expected",
+      "blocked": "Closed"
+    }
   },
   "activity": {
     "tabsLabel": "Section",
     "tab": {
       "overview": "Overview",
       "log": "Log",
-      "analysis": "Booking analysis"
+      "analysis": "Analysis"
     },
     "sub": "Log · {location}",
     "intro": "Who did what, and when. Every change to a reservation is recorded and cannot be altered — so you can trace what happened if there is a misunderstanding.",

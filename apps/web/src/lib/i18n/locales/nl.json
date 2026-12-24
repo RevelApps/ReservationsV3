@@ -6128,7 +6128,7 @@
     "country": "Landcode",
     "bookings": "Boekingen",
     "view": {
-      "calendar": "Kalender",
+      "calendar": "Lijst",
       "tables": "Tafels"
     },
     "viewLabel": "Weergave",
@@ -6139,23 +6139,29 @@
     "count": "{count, plural, one {# reservering} other {# reserveringen}}",
     "totals": "{reservations, plural, one {# reservering} other {# reserveringen}} · {guests, plural, one {# gast} other {# gasten}}",
     "empty": "Geen reserveringen op deze dag.",
-    "seats": "{count, plural, one {# plaats} other {# plaatsen}}",
-    "state": {
-      "seated": "Bezet",
-      "free": "Vrij"
-    },
-    "noReservations": "Geen reserveringen",
-    "unplaced": "Nog te plaatsen",
+    "unplaced": "Nog zonder tafel",
     "upright": "Houd je telefoon rechtop om Guestit te gebruiken.",
     "valid": "Geldig nummer",
-    "invalid": "Geen geldig nummer voor {country}"
+    "invalid": "Geen geldig nummer voor {country}",
+    "tiles": {
+      "time": "Tijd",
+      "now": "Nu",
+      "free": "{count, plural, one {{free} van # tafel vrij om {time}} other {{free} van # tafels vrij om {time}}}",
+      "persons": "{count} p",
+      "until": "tot {time}",
+      "at": "om {time}",
+      "freeUntil": "Vrij tot {time}",
+      "seated": "Aan tafel",
+      "expected": "Verwacht",
+      "blocked": "Dicht"
+    }
   },
   "activity": {
     "tabsLabel": "Onderdeel",
     "tab": {
       "overview": "Overzicht",
       "log": "Logboek",
-      "analysis": "Reserveringsanalyse"
+      "analysis": "Analyse"
     },
     "sub": "Logboek · {location}",
     "intro": "Wie deed wat, en wanneer. Elke wijziging aan een reservering wordt vastgelegd en kan niet worden aangepast — zo ga je na wat er gebeurd is als er een misverstand is.",

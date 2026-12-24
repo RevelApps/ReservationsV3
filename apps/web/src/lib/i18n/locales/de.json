@@ -6128,7 +6128,7 @@
     "country": "Ländervorwahl",
     "bookings": "Buchungen",
     "view": {
-      "calendar": "Kalender",
+      "calendar": "Liste",
       "tables": "Tische"
     },
     "viewLabel": "Ansicht",
@@ -6139,23 +6139,29 @@
     "count": "{count, plural, one {# Reservierung} other {# Reservierungen}}",
     "totals": "{reservations, plural, one {# Reservierung} other {# Reservierungen}} · {guests, plural, one {# Gast} other {# Gäste}}",
     "empty": "Keine Reservierungen an diesem Tag.",
-    "seats": "{count, plural, one {# Platz} other {# Plätze}}",
-    "state": {
-      "seated": "Besetzt",
-      "free": "Frei"
-    },
-    "noReservations": "Keine Reservierungen",
-    "unplaced": "Noch zu platzieren",
+    "unplaced": "Noch ohne Tisch",
     "upright": "Halten Sie Ihr Telefon aufrecht, um Guestit zu nutzen.",
     "valid": "Gültige Nummer",
-    "invalid": "Keine gültige Nummer für {country}"
+    "invalid": "Keine gültige Nummer für {country}",
+    "tiles": {
+      "time": "Uhrzeit",
+      "now": "Jetzt",
+      "free": "{count, plural, one {{free} von # Tisch frei um {time}} other {{free} von # Tischen frei um {time}}}",
+      "persons": "{count} P",
+      "until": "bis {time}",
+      "at": "um {time}",
+      "freeUntil": "Frei bis {time}",
+      "seated": "Am Tisch",
+      "expected": "Erwartet",
+      "blocked": "Gesperrt"
+    }
   },
   "activity": {
     "tabsLabel": "Bereich",
     "tab": {
       "overview": "Übersicht",
       "log": "Protokoll",
-      "analysis": "Buchungsanalyse"
+      "analysis": "Analyse"
     },
     "sub": "Protokoll · {location}",
     "intro": "Wer hat was wann getan. Jede Änderung an einer Reservierung wird festgehalten und kann nicht geändert werden — so können Sie nachvollziehen, was bei einem Missverständnis passiert ist.",

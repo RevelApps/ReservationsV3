@@ -70,7 +70,7 @@ export function FigureTiles({ figures, locale }: { figures: ReportFigures; local
   return (
     <div className="reportgrid" role="list" aria-label={t('reports.figures')}>
       {tiles.map((tile) => (
-        <div key={tile.key} className="card tile" role="listitem">
+        <div key={tile.key} className={`card tile${tile.value === none ? ' nofig' : ''}`} role="listitem">
           <span className="tl">{t(`reports.tile.${tile.key}`)}</span>
           <div className="tv">{tile.value}</div>
           <span className={`pill ${tile.tone}`}>{tile.detail}</span>

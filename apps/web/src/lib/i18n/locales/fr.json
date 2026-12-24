@@ -6128,7 +6128,7 @@
     "country": "Indicatif pays",
     "bookings": "Réservations",
     "view": {
-      "calendar": "Calendrier",
+      "calendar": "Liste",
       "tables": "Tables"
     },
     "viewLabel": "Affichage",
@@ -6139,23 +6139,29 @@
     "count": "{count, plural, one {# réservation} other {# réservations}}",
     "totals": "{reservations, plural, one {# réservation} other {# réservations}} · {guests, plural, one {# client} other {# clients}}",
     "empty": "Aucune réservation ce jour-là.",
-    "seats": "{count, plural, one {# place} other {# places}}",
-    "state": {
-      "seated": "Occupée",
-      "free": "Libre"
-    },
-    "noReservations": "Aucune réservation",
-    "unplaced": "À placer",
+    "unplaced": "Encore sans table",
     "upright": "Tenez votre téléphone à la verticale pour utiliser Guestit.",
     "valid": "Numéro valide",
-    "invalid": "Numéro non valide pour {country}"
+    "invalid": "Numéro non valide pour {country}",
+    "tiles": {
+      "time": "Heure",
+      "now": "Maintenant",
+      "free": "{count, plural, one {{free} table sur # libre à {time}} other {{free} tables sur # libres à {time}}}",
+      "persons": "{count} p",
+      "until": "jusqu’à {time}",
+      "at": "à {time}",
+      "freeUntil": "Libre → {time}",
+      "seated": "À table",
+      "expected": "Attendu",
+      "blocked": "Fermée"
+    }
   },
   "activity": {
     "tabsLabel": "Rubrique",
     "tab": {
       "overview": "Vue d'ensemble",
       "log": "Journal",
-      "analysis": "Analyse des réservations"
+      "analysis": "Analyse"
     },
     "sub": "Journal · {location}",
     "intro": "Qui a fait quoi, et quand. Chaque modification d'une réservation est enregistrée et ne peut pas être modifiée — vous retrouvez ainsi ce qui s'est passé en cas de malentendu.",

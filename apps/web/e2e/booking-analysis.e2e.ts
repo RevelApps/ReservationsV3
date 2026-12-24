@@ -86,7 +86,7 @@ test.describe('booking analysis', () => {
 
     await signIn(page, env.people.manager);
     await page.goto(`/l/${UTRECHT}/reports`);
-    await page.getByRole('link', { name: 'Reserveringsanalyse' }).click();
+    await page.getByRole('link', { name: 'Analyse', exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`/l/${UTRECHT}/reports/analysis`));
     await expect(page.locator('[data-analysis-status="measuring"]')).toBeVisible();
     // The searches and bookings are counted by the server, also for the guest whose widget steps were lost.
