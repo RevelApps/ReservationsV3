@@ -1,12 +1,13 @@
 import type { FeasibleSeat, Reservation, WaitlistEntry } from '@guestit/contracts';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { useLayoutEffect, useMemo, useState } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api } from '../../lib/api/endpoints';
 import { useCan } from '../../lib/session/permissions';
 import { Icon } from '../../ui/Icon';
 import { SlideOver } from '../../ui/SlideOver';
 import { useToast } from '../../ui/Toast';
+import { acceptRequest } from './accept-request';
 import { WaitingAdvanced } from './AdvancedRows';
 import { BookingFacts, BookingNote, StatusChip } from './BookingFacts';
 import { describeProblem, guestLabel } from './labels';
@@ -50,7 +51,9 @@ export function DayWaiting({ date, dayLabel, reservations, onOpenRequest, onOpen
   const scope = useScope();
   const toast = useToast();
   const refresh = useRefreshReservations();
-  const [open, setOpen] = useState(false);
+  const [panel, setPanel] = useState<'open' | 'closing' | null>(null);
+  const button = useRef<HTMLButtonElement>(null);
+  const shut = () => setPanel((now) => (now ? 'closing' : null));
   /** The table staff chose per guest; without one the server takes the best. */
   const [chosen, setChosen] = useState<Record<string, FeasibleSeat>>({});
   const [refused, setRefused] = useState<{ id: string; text: string } | null>(null);
@@ -98,11 +101,7 @@ export function DayWaiting({ date, dayLabel, reservations, onOpenRequest, onOpen
   const accept = useMutation({
     mutationFn: async (w: Waiting) => {
       if (w.request) {
-        const seat = chosen[w.id];
-        await api.confirmRequest(scope, w.id, {
-          version: w.request.version,
-          ...(seat ? { seat: { type: seat.type, id: seat.id } } : {}),
-        });
+        await acceptRequest(scope, w.request, { seat: chosen[w.id] ?? null, mayAssign: can('table.assign') });
         return;
       }
       const { reservation } = await api.convertWaitlist(scope, w.id, {
@@ -131,29 +130,35 @@ export function DayWaiting({ date, dayLabel, reservations, onOpenRequest, onOpen
       className="icbtn"
       aria-label={t('res.editor.close')}
       title={t('res.editor.close')}
-      onClick={() => setOpen(false)}
+      onClick={shut}
     >
       <Icon name="x" />
     </button>
   );
   // Nobody waits: nothing on the screen (DR-202, less is more).
-  if (!count && !open) return null;
+  if (!count && !panel) return null;
 
   return (
     <>
       <button
+        ref={button}
         type="button"
-        className="daywaiting"
+        className={`daywaiting${count ? '' : ' none'}`}
         data-testid="day-waiting"
         aria-haspopup="dialog"
-        onClick={() => setOpen(true)}
+        onClick={() => setPanel('open')}
       >
         <Icon name="clock" />
         <span>{t('res.waiting.button', { count })}</span>
         <Icon name="right" />
       </button>
-      {open ? (
-        <SlideOver label={t('res.waiting.title')} onClose={() => setOpen(false)} light>
+      {panel ? (
+        <SlideOver
+          label={t('res.waiting.title')}
+          onClose={shut}
+          light
+          growFrom={{ button, closing: panel === 'closing', onClosed: () => setPanel(null) }}
+        >
           <div className="waitcards" role="region" aria-label={t('res.waiting.title')}>
             {waiting.length === 0 ? (
               <article className="edcard waitcard">
@@ -219,7 +224,8 @@ export function DayWaiting({ date, dayLabel, reservations, onOpenRequest, onOpen
                       type="button"
                       className="btn-secondary"
                       onClick={() => {
-                        setOpen(false);
+                        // The booking's own panel takes this one's place.
+                        setPanel(null);
                         if (w.request) onOpenRequest(w.id);
                         else onOpenEntry?.(w.id);
                       }}
