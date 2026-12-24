@@ -19,7 +19,7 @@ import { type EditorDefaults, ReservationEditor } from './ReservationEditor';
 import { QuickReservationPanel } from './QuickReservationPanel';
 import { useFloor, useOperationalDay, useReservations, useScope } from './queries';
 import { PhoneTables } from './PhoneTables';
-import { tileMoments } from './phone-tables';
+import { hourOf, tileMoments } from './phone-tables';
 import { useNow } from './useNow';
 import { useTableMove } from './useTableMove';
 
@@ -172,6 +172,9 @@ export function PhoneBookings() {
               );
             })}
           </ul>
+        ) : view === 'calendar' ? (
+          // The strip keeps its place while it loads, so the list under it never jumps.
+          <div className="pb-strip" aria-hidden="true" />
         ) : null}
         {view === 'calendar' ? (
           <p className="pb-totals">{t('phone.totals', { reservations: sum.reservations, guests: sum.guests })}</p>
@@ -245,6 +248,7 @@ export function PhoneBookings() {
                     update({
                       r: null,
                       view: 'tables',
+                      at: hourOf(tileMoments(operational.data, rows), selectedReservation, date === today ? now : null),
                       ...(selectedReservation.seatId ? { zone: selectedReservation.zoneId } : {}),
                     });
                     move.begin(selectedReservation);

@@ -200,6 +200,7 @@
 }
 .pb-strip {
   display: flex;
+  min-height: 84px;
   gap: 6px;
   margin: 0;
   padding: 10px 0;

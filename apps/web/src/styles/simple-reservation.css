@@ -348,6 +348,7 @@
 }
 /* An open panel needs no second call for attention. */
 body:has(.slideover:not(.docked, .closing)) .daywaiting,
+body:has(.movebar) .daywaiting,
 .daywaiting.none {
   visibility: hidden;
 }

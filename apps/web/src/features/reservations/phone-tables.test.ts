@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { floor, K1, operationalDay, reservation } from '../../test/reservation-fixtures';
 import { seatIndex } from './model';
-import { tableTiles, tileMoments } from './phone-tables';
+import { hourOf, tableTiles, tileMoments } from './phone-tables';
 
 // DR-206: the table tiles on a phone.
 const at = (r: { startAt: string }, minutes = 0) => Date.parse(r.startAt) + minutes * 60_000;
@@ -64,5 +64,17 @@ describe('tileMoments', () => {
     ];
     expect(tileMoments(day, rows).map((m) => m.time)).toEqual(['18:30', '19:15']);
     expect(tileMoments(day)).toEqual([]);
+  });
+});
+
+describe('hourOf', () => {
+  const moments = tileMoments(operationalDay());
+
+  it('is the whole hour during the booking, and now while it runs', () => {
+    const r = reservation(1, { time: '19:15', durationMinutes: 90 });
+    expect(hourOf(moments, r, null)).toBe('20:00');
+    expect(hourOf(moments, reservation(2, { time: '19:00' }), null)).toBe('19:00');
+    expect(hourOf(moments, r, at(r, 10))).toBeNull();
+    expect(hourOf(moments, reservation(3, { time: '19:15', durationMinutes: 30 }), null)).toBeNull();
   });
 });

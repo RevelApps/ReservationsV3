@@ -43,6 +43,14 @@ export function tileMoments(day: OperationalDay | undefined, rows: readonly Rese
   return [...found.values()].sort((a, b) => a.instant - b.instant);
 }
 
+/** The hour the tiles must show to see this booking at its table; null = now, or no whole hour falls inside it. */
+export function hourOf(moments: readonly Moment[], r: Reservation, now: number | null): string | null {
+  const start = Date.parse(r.startAt);
+  const during = (at: number) => start <= at && at < start + r.durationMinutes * MINUTE;
+  if (now !== null && during(now)) return null;
+  return moments.find((m) => during(m.instant))?.time ?? null;
+}
+
 export interface TableTile {
   table: Floor['tables'][number];
   /** Who has the table at that moment: at the table, or booked for then. */
