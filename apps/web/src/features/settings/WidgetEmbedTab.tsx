@@ -1,8 +1,10 @@
 import {
   buttonTextColour,
   EmbedDomain,
+  WIDGET_AUTO_OPEN_MAX_PATHS,
   WIDGET_EMBED_MAX_DOMAINS,
   type Locale,
+  type WidgetAutoOpen,
   type WidgetDesign,
   type WidgetEmbed,
   type WidgetPlacement,
@@ -14,6 +16,7 @@ import { ApiError } from '../../lib/api/client';
 import { api } from '../../lib/api/endpoints';
 import { ErrorState, LoadingState } from '../../ui/States';
 import { useScope } from '../reservations/queries';
+import { SettingRow, Switch } from './controls';
 
 const PLACEMENTS: WidgetPlacement[] = ['floating', 'own_button', 'embedded'];
 const PICTURES: Record<WidgetPlacement, string> = {
@@ -48,6 +51,71 @@ export function embedSnippet(options: {
     return `<script ${common} async></script>\n<button type="button" data-guestit-open>${attr(label)}</button>`;
   }
   return `<script ${common}></script>`;
+}
+
+/** The pages as typed ("menukaart, https://restaurant.nl/kaart?x=1") as paths ("/menukaart", "/kaart"). */
+export function pathsOf(typed: string): string[] {
+  const paths = typed
+    .split(/[\s,;]+/)
+    .filter(Boolean)
+    .map((entry) => {
+      try {
+        return new URL(/^https?:\/\//i.test(entry) ? entry : `/${entry.replace(/^\/+/, '')}`, 'https://site.invalid')
+          .pathname;
+      } catch {
+        return '';
+      }
+    })
+    .filter((path) => path !== '' && path.length <= 120);
+  return [...new Set(paths)].slice(0, WIDGET_AUTO_OPEN_MAX_PATHS);
+}
+
+/** Opening by itself (DR-204): a switch for a computer, one for a phone, and the pages where it stays closed. */
+function AutoOpen({
+  value,
+  onChange,
+  disabled,
+}: {
+  value: WidgetAutoOpen | undefined;
+  onChange: (next: WidgetAutoOpen) => void;
+  disabled: boolean;
+}) {
+  const { t } = useTranslation();
+  const now = value ?? { desktop: false, mobile: false, exceptPaths: [] };
+  const [typed, setTyped] = useState<string | null>(null);
+  return (
+    <div role="group" aria-label={t('settings.wed.place.auto.title')}>
+      <SettingRow title={t('settings.wed.place.auto.title')} hint={t('settings.wed.place.auto.hint')} first>
+        {null}
+      </SettingRow>
+      {(['desktop', 'mobile'] as const).map((screen) => (
+        <SettingRow key={screen} title={t(`settings.wed.place.auto.${screen}`)}>
+          <Switch
+            label={`${t('settings.wed.place.auto.title')}: ${t(`settings.wed.place.auto.${screen}`)}`}
+            checked={now[screen]}
+            disabled={disabled}
+            onChange={(on) => onChange({ ...now, [screen]: on })}
+          />
+        </SettingRow>
+      ))}
+      {now.desktop || now.mobile ? (
+        <label className="field">
+          <span>{t('settings.wed.place.auto.except')}</span>
+          <input
+            value={typed ?? now.exceptPaths.join(', ')}
+            placeholder="/menukaart"
+            spellCheck={false}
+            autoCapitalize="none"
+            onChange={(e) => {
+              setTyped(e.target.value);
+              onChange({ ...now, exceptPaths: pathsOf(e.target.value) });
+            }}
+            onBlur={() => setTyped(null)}
+          />
+        </label>
+      ) : null}
+    </div>
+  );
 }
 
 /**
@@ -175,6 +243,7 @@ export function WidgetEmbedTab({
                   ))}
                 </span>
               </div>
+              <AutoOpen value={design.autoOpen} onChange={(autoOpen) => set({ autoOpen })} disabled={readOnly} />
             </>
           ) : null}
         </fieldset>

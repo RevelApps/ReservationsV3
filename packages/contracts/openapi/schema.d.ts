@@ -8753,6 +8753,11 @@ export interface components {
                  * @enum {string}
                  */
                 floatingCorner: "right" | "left";
+                autoOpen?: {
+                    desktop: boolean;
+                    mobile: boolean;
+                    exceptPaths: string[];
+                };
                 /**
                  * @default {
                  *       "name": null,
@@ -12071,6 +12076,11 @@ export interface components {
              * @enum {string}
              */
             floatingCorner: "right" | "left";
+            autoOpen?: {
+                desktop: boolean;
+                mobile: boolean;
+                exceptPaths: string[];
+            };
             /**
              * @default {
              *       "name": null,
@@ -12214,6 +12224,11 @@ export interface components {
                  * @enum {string}
                  */
                 floatingCorner: "right" | "left";
+                autoOpen?: {
+                    desktop: boolean;
+                    mobile: boolean;
+                    exceptPaths: string[];
+                };
                 /**
                  * @default {
                  *       "name": null,
@@ -12356,6 +12371,11 @@ export interface components {
                  * @enum {string}
                  */
                 floatingCorner: "right" | "left";
+                autoOpen?: {
+                    desktop: boolean;
+                    mobile: boolean;
+                    exceptPaths: string[];
+                };
                 /**
                  * @default {
                  *       "name": null,
@@ -12507,6 +12527,11 @@ export interface components {
                  * @enum {string}
                  */
                 floatingCorner: "right" | "left";
+                autoOpen?: {
+                    desktop: boolean;
+                    mobile: boolean;
+                    exceptPaths: string[];
+                };
                 /**
                  * @default {
                  *       "name": null,

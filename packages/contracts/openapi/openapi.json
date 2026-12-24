@@ -19542,6 +19542,32 @@
                   "left"
                 ]
               },
+              "autoOpen": {
+                "type": "object",
+                "properties": {
+                  "desktop": {
+                    "type": "boolean"
+                  },
+                  "mobile": {
+                    "type": "boolean"
+                  },
+                  "exceptPaths": {
+                    "maxItems": 10,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "maxLength": 120,
+                      "pattern": "^\\/[^\\s?#]*$"
+                    }
+                  }
+                },
+                "required": [
+                  "desktop",
+                  "mobile",
+                  "exceptPaths"
+                ],
+                "additionalProperties": false
+              },
               "identity": {
                 "default": {
                   "name": null,
@@ -38193,6 +38219,32 @@
               "left"
             ]
           },
+          "autoOpen": {
+            "type": "object",
+            "properties": {
+              "desktop": {
+                "type": "boolean"
+              },
+              "mobile": {
+                "type": "boolean"
+              },
+              "exceptPaths": {
+                "maxItems": 10,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "maxLength": 120,
+                  "pattern": "^\\/[^\\s?#]*$"
+                }
+              }
+            },
+            "required": [
+              "desktop",
+              "mobile",
+              "exceptPaths"
+            ],
+            "additionalProperties": false
+          },
           "identity": {
             "default": {
               "name": null,
@@ -38850,6 +38902,32 @@
                   "left"
                 ]
               },
+              "autoOpen": {
+                "type": "object",
+                "properties": {
+                  "desktop": {
+                    "type": "boolean"
+                  },
+                  "mobile": {
+                    "type": "boolean"
+                  },
+                  "exceptPaths": {
+                    "maxItems": 10,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "maxLength": 120,
+                      "pattern": "^\\/[^\\s?#]*$"
+                    }
+                  }
+                },
+                "required": [
+                  "desktop",
+                  "mobile",
+                  "exceptPaths"
+                ],
+                "additionalProperties": false
+              },
               "identity": {
                 "default": {
                   "name": null,
@@ -39503,6 +39581,32 @@
                   "right",
                   "left"
                 ]
+              },
+              "autoOpen": {
+                "type": "object",
+                "properties": {
+                  "desktop": {
+                    "type": "boolean"
+                  },
+                  "mobile": {
+                    "type": "boolean"
+                  },
+                  "exceptPaths": {
+                    "maxItems": 10,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "maxLength": 120,
+                      "pattern": "^\\/[^\\s?#]*$"
+                    }
+                  }
+                },
+                "required": [
+                  "desktop",
+                  "mobile",
+                  "exceptPaths"
+                ],
+                "additionalProperties": false
               },
               "identity": {
                 "default": {
@@ -40219,6 +40323,32 @@
                   "right",
                   "left"
                 ]
+              },
+              "autoOpen": {
+                "type": "object",
+                "properties": {
+                  "desktop": {
+                    "type": "boolean"
+                  },
+                  "mobile": {
+                    "type": "boolean"
+                  },
+                  "exceptPaths": {
+                    "maxItems": 10,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "maxLength": 120,
+                      "pattern": "^\\/[^\\s?#]*$"
+                    }
+                  }
+                },
+                "required": [
+                  "desktop",
+                  "mobile",
+                  "exceptPaths"
+                ],
+                "additionalProperties": false
               },
               "identity": {
                 "default": {

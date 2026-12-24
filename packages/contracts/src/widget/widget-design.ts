@@ -55,6 +55,27 @@ export type WidgetTexts = z.infer<typeof WidgetTexts>;
 /** ZC item 10: the welcome text's length per language. */
 export const WIDGET_WELCOME_MAX = 500;
 
+/** B37 (owner, 2026-12-24): at most this many pages where the panel never opens by itself. */
+export const WIDGET_AUTO_OPEN_MAX_PATHS = 10;
+/**
+ * B37 (owner, 2026-12-24; DR-204): the floating button's panel opens by itself, once per visit; a wide
+ * screen and a phone (the width where the panel becomes a sheet, 560 px) are switched apart.
+ */
+export const WidgetAutoOpen = z.strictObject({
+  desktop: z.boolean(),
+  mobile: z.boolean(),
+  /** The start of the address of pages where it stays closed, such as /menu; "/" is the home page only. */
+  exceptPaths: z
+    .array(
+      z
+        .string()
+        .max(120)
+        .regex(/^\/[^\s?#]*$/, 'a path'),
+    )
+    .max(WIDGET_AUTO_OPEN_MAX_PATHS),
+});
+export type WidgetAutoOpen = z.infer<typeof WidgetAutoOpen>;
+
 /** A package as the guest sees it: an active reservation type of the location, with its description and price. */
 export const WidgetPackage = z.strictObject({
   /** Per language; an empty one shows nothing. */
@@ -134,6 +155,8 @@ export const WidgetDesign = z.strictObject({
   placement: WidgetPlacement,
   /** FEAT-024 (DR-161 ao): the floating button's corner (prototype `zweef.kant`). */
   floatingCorner: z.enum(['right', 'left']).default('right'),
+  /** B37: optional and without a default, as `welcome`; stored only when it says something (storableWidgetDesign). */
+  autoOpen: WidgetAutoOpen.optional(),
   /**
    * FEAT-024 (DR-161 ao): the name and the line under it as the widget shows them (prototype `naam`, `sub`);
    * empty follows the location's name and town.
@@ -187,10 +210,11 @@ export type WidgetEmailDesign = WidgetDesign['email'];
  * - item 10 (Codex finding 1): welcome entries that are empty are left out,
  *   and the welcome key itself when no text is left;
  * - item 9: a package without a price basis (absent or null) is stored
- *   without the key.
+ *   without the key;
+ * - B37: autoOpen with both switches off and no pages is left out.
  */
 export function storableWidgetDesign(design: WidgetDesign): WidgetDesign {
-  const { welcome, ...rest } = design;
+  const { welcome, autoOpen, ...rest } = design;
   const kept = Object.fromEntries(
     Object.entries(welcome ?? {}).filter(([, value]) => typeof value === 'string' && value.trim() !== ''),
   ) as NonNullable<WidgetDesign['welcome']>;
@@ -200,7 +224,11 @@ export function storableWidgetDesign(design: WidgetDesign): WidgetDesign {
       priceBasis ? { ...item, priceBasis } : item,
     ]),
   );
-  const stored = { ...rest, packages: { ...rest.packages, items } };
+  const stored = {
+    ...rest,
+    packages: { ...rest.packages, items },
+    ...(autoOpen && (autoOpen.desktop || autoOpen.mobile || autoOpen.exceptPaths.length > 0) ? { autoOpen } : {}),
+  };
   return Object.keys(kept).length > 0 ? { ...stored, welcome: kept } : stored;
 }
 
