@@ -188,6 +188,8 @@ export function QuickReservationPanel({ date, slot, seat, tap, floor, onClose, o
   const current = times.find((o) => optionKey(o) === time);
   if (!current && times[0] && day.data) setTime(optionKey(times[0]));
   const arrival = current ?? times[0];
+  // While the day is on its way there are no times yet; that is not a closed day.
+  const noTimes = t(day.data ? 'res.quick.noTimes' : day.isError ? 'res.quick.timesFailed' : 'res.quick.timesLoading');
 
   // ---- the table and the stay, from the server's engine ----
   const draft = useQuery({
@@ -231,7 +233,7 @@ export function QuickReservationPanel({ date, slot, seat, tap, floor, onClose, o
     if (draft.data?.reasons.length) {
       return draft.data.reasons.map((code) => t(`res.problem.codes.${code}`, { defaultValue: code })).join(' ');
     }
-    if (!arrival) return t('res.quick.noTimes');
+    if (!arrival) return noTimes;
     return stay ? `${arrival.time}–${hhmm(minutes(arrival.time) + stay)}` : arrival.time;
   })();
   const where =
@@ -353,7 +355,12 @@ export function QuickReservationPanel({ date, slot, seat, tap, floor, onClose, o
       setRefusal([t('res.quick.needDate')]);
       return;
     }
-    if (!arrival) return;
+    if (!arrival) {
+      // Never silently nothing. A new date starts at another time, so staff check it and press again.
+      setRefusal([day.data ? noTimes : t('res.quick.timesNotYet')]);
+      if (day.isError) void day.refetch();
+      return;
+    }
     setRefusal([]);
     if (noTableFree && withoutTableFor !== moment) {
       setAskWithoutTable(true);
@@ -448,7 +455,7 @@ export function QuickReservationPanel({ date, slot, seat, tap, floor, onClose, o
             <span>{t('res.quick.time')}</span>
             <span className="qp-sel">
               <select value={arrival ? optionKey(arrival) : ''} onChange={(e) => setTime(e.target.value)}>
-                {times.length === 0 ? <option value="">{t('res.quick.noTimes')}</option> : null}
+                {times.length === 0 ? <option value="">{noTimes}</option> : null}
                 {times.map((o) => {
                   const allowed = !chosenType || typeAllows(chosenType.availability, o.date, o.time);
                   return (

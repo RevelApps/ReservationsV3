@@ -135,6 +135,55 @@ describe('the quick panel (FEAT-023)', () => {
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Nieuwe reservering' })).toBeNull());
   });
 
+  describe('Save before the times of a new date are there', () => {
+    const NEXT = '2099-09-23'; // the field takes no past date
+    const nextDay = () => ({ ...operationalDay(), businessDate: NEXT });
+    const posts = `POST ${BASE}/reservations`;
+    const early = async (answer: () => ReturnType<Handler>) => {
+      let moved = false;
+      const api = setup({
+        [`GET ${BASE}/operational-day`]: () => (moved ? answer() : ok(operationalDay())),
+        [posts]: () => ok({ reservation: reservation(9, {}), overridden: [] }),
+      });
+      renderApp(page('&r=new'));
+      const dlg = await panel();
+      type(dlg, 'Naam', 'Jan Jansen');
+      await within(dlg).findByText(/Tafel K1/);
+      moved = true;
+      type(dlg, 'Datum', NEXT);
+      return { api, dlg };
+    };
+    const notYet = /nog niet geladen. Controleer de tijd en druk nog eens op Opslaan/;
+
+    it('says so, keeps saying it when the times arrive, and books at the second press', async () => {
+      let arrive!: () => void;
+      const waiting = new Promise<void>((resolve) => (arrive = resolve));
+      const { api, dlg } = await early(async () => {
+        await waiting;
+        return ok(nextDay());
+      });
+      await waitFor(() => expect(within(dlg).getByRole('status')).toHaveTextContent('Tijden laden…'));
+      save(dlg);
+      expect(within(dlg).getByRole('status')).toHaveTextContent(notYet);
+      arrive();
+      await waitFor(() => expect(within(dlg).getByLabelText('Tijd')).toHaveValue(`${NEXT} 17:00`));
+      expect(within(dlg).getByRole('status')).toHaveTextContent(notYet);
+      expect(api.count(posts)).toBe(0);
+      save(dlg);
+      await screen.findByText('Reservering opgeslagen.');
+      expect(api.calls.find((c) => c.key === posts)!.body).toMatchObject({ date: NEXT, time: '17:00' });
+    });
+
+    it('a day without a service is named at Save', async () => {
+      const { api, dlg } = await early(() => ok({ ...nextDay(), services: [] }));
+      await waitFor(() => expect(within(dlg).getByRole('status')).toHaveTextContent('Geen tijden binnen een dienst'));
+      save(dlg);
+      expect(within(dlg).getByRole('status')).toHaveClass('bad');
+      expect(within(dlg).getByRole('status')).toHaveTextContent('Geen tijden binnen een dienst');
+      expect(api.count(posts)).toBe(0);
+    });
+  });
+
   it('DR-205: phone, e-mail and remark go along; the phone number international', async () => {
     const api = setup({ [`POST ${BASE}/reservations`]: () => ok({ reservation: reservation(9, {}), overridden: [] }) });
     renderApp(page('&r=new'));
