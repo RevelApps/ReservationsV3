@@ -9460,6 +9460,12 @@ export interface components {
             }[];
             reasons: string[];
             durationMinutes: number;
+            unavailable?: {
+                /** Format: uuid */
+                id: string;
+                /** @enum {string} */
+                reason: "occupied" | "blocked" | "other";
+            }[];
         };
         AssignmentLockRequest: {
             version: number;

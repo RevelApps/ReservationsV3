@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { rankSeats } from '../capacity/capacity.service';
 import type { WeekService } from '../services/service-rules';
-import { type Candidate, type EngineTable, feasibleSet, validateSeat, type World } from './constraint-engine';
+import {
+  type Candidate,
+  type EngineTable,
+  feasibleSet,
+  validateSeat,
+  validateZone,
+  type World,
+} from './constraint-engine';
 
 // DR-207: staff may seat a party on purpose at a table that is too small. It is never proposed and never
 // free online; a table in use stays refused; what staff chose survives a later change that does not grow it.
@@ -91,5 +98,44 @@ describe('a table staff choose on purpose (DR-207)', () => {
     expect(validateSeat(world(), candidate({ keepSeat }), '205')).toMatchObject({ ok: true, overridden: [] });
     expect(validateSeat(world(), candidate({ keepSeat, partySize: 19 }), '205').reasons).toEqual(['too-small']);
     expect(validateSeat(world(), candidate({ keepSeat }), '206').reasons).toEqual(['too-small']);
+  });
+});
+
+// DR-210: the same choice without a table yet, and another table for a booking that is already saved.
+describe('a party larger than every table, and another table for a saved booking (DR-210)', () => {
+  it('waits in a zone on purpose, stays there while it does not grow, and never in a zone it was not in', () => {
+    expect(validateZone(world(), candidate(), 'zk').reasons).toEqual(['no-fitting-seat']);
+    const chosen = validateZone(world(), candidate({ overrides: ['too-small'] }), 'zk');
+    expect(chosen).toMatchObject({ ok: true, overridden: ['too-small'] });
+    const keepZone = { zoneId: 'zk', partySize: 18 };
+    expect(validateZone(world(), candidate({ keepZone }), 'zk')).toMatchObject({ ok: true, overridden: [] });
+    expect(validateZone(world(), candidate({ keepZone, partySize: 19 }), 'zk').reasons).toEqual(['no-fitting-seat']);
+    expect(validateZone(world(), candidate({ keepZone: { zoneId: 'zx', partySize: 18 } }), 'zk').reasons).toEqual([
+      'no-fitting-seat',
+    ]);
+  });
+
+  it('a party that fits at a table records nothing', () => {
+    const fits = validateZone(world(), candidate({ partySize: 6, overrides: ['too-small'] }), 'zk');
+    expect(fits).toMatchObject({ ok: true, overridden: [] });
+  });
+
+  it('another table is not judged by the hour, unless the time is judged', () => {
+    const lunch = { time: '14:00', startsAt: at('14:00'), partySize: 10 };
+    expect(validateSeat(world(), candidate(lunch), '205').candidateReasons).toEqual(['outside-service']);
+    expect(validateSeat(world(), candidate({ ...lunch, timeLimits: false }), '205')).toMatchObject({
+      ok: true,
+      overridden: [],
+    });
+  });
+
+  it('a table in use and a blocked table stay refused', () => {
+    const busy = world({
+      occupancies: [{ reservationId: 'o1', seatId: '205', startsAt: at('18:00'), endsAt: at('20:00') }],
+      blocks: [{ tableId: '206', startsAt: at('12:00'), endsAt: at('23:00') }],
+    });
+    const x = candidate({ timeLimits: false, overrides: ['too-small'] });
+    expect(validateSeat(busy, x, '205').reasons).toEqual(['occupied']);
+    expect(validateSeat(busy, x, '206').reasons).toEqual(['blocked']);
   });
 });

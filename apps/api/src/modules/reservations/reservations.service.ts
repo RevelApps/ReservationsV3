@@ -6,6 +6,7 @@ import {
   type DecisionTrigger,
   type ExperienceChoice,
   type ExperienceDecision,
+  type FeasibleDraftList,
   type InvoiceDetailsInput,
   type CreateAgreementRequest,
   type PermissionKey,
@@ -29,7 +30,7 @@ import {
   type Override,
   type RankedSeat,
 } from '../capacity/capacity.service';
-import { type CandidateReason, isRequestZone } from '../constraints/constraint-engine';
+import { type CandidateReason, type DiscardedSeat, isRequestZone } from '../constraints/constraint-engine';
 import { OVERRIDABLE, type OverridableCode } from '../constraints/capacity-rules';
 import { FloorRepository } from '../floor/floor.repository';
 import { type BookingContact, GuestLinker, type LinkOutcome } from '../guests/guest-linker';
@@ -428,7 +429,10 @@ export class ReservationsService extends ScopedRepository {
    * is saved, best first, with the stay it gets — the quick panel's
    * "Automatic" and its table list. Read only; the save checks again under
    * the lock. The type's zones limit the list; its days and times are judged
-   * on save, as for a move.
+   * on save, as for a move. With `anySize` (DR-207, DR-210) it is the list of
+   * tables this person may put together: every free table whatever its size,
+   * and why the others are not free. The limits of the time never empty it;
+   * the save judges those.
    */
   async feasibleDraft(
     scope: TenantContext,
@@ -445,7 +449,13 @@ export class ReservationsService extends ScopedRepository {
       anySize?: boolean;
     },
     actor: AuditActor,
-  ): Promise<{ ranked: RankedSeat[]; reasons: CandidateReason[]; partySize: number; durationMinutes: number }> {
+  ): Promise<{
+    ranked: RankedSeat[];
+    reasons: CandidateReason[];
+    partySize: number;
+    durationMinutes: number;
+    unavailable?: UnavailableTable[];
+  }> {
     await this.authorise(scope, actor, 'table.assign');
     const { set, ranked, candidate } = await this.capacity.feasible(
       scope,
@@ -461,10 +471,7 @@ export class ReservationsService extends ScopedRepository {
       },
       {
         ...(draft.reservationId ? { reservationId: draft.reservationId } : {}),
-        // A saved booking keeps its time, so the limits of that time do not hide its tables.
-        ...(draft.anySize
-          ? { overrides: draft.reservationId ? OVERRIDABLE.filter((code) => code !== 'blocked') : ['too-small'] }
-          : {}),
+        ...(draft.anySize ? { overrides: await this.waivedForTables(scope, actor, draft.reservationId) } : {}),
       },
     );
     return {
@@ -472,7 +479,28 @@ export class ReservationsService extends ScopedRepository {
       reasons: set.candidateReasons,
       partySize: draft.partySize,
       durationMinutes: candidate.durationMinutes,
+      ...(draft.anySize ? { unavailable: unavailableTables(set.discarded) } : {}),
     };
+  }
+
+  /**
+   * DR-210: what the list of tables to put together leaves to the save: the
+   * table's size and the limits of the time. A saved booking may also go to a
+   * zone its type or service does not allow when the actor may waive that
+   * (`reservation.overbook`), so the list is what this person can save.
+   */
+  private async waivedForTables(
+    scope: TenantContext,
+    actor: AuditActor,
+    reservationId: string | undefined,
+  ): Promise<OverridableCode[]> {
+    const waived: OverridableCode[] = ['too-small', 'outside-service', 'arrival-cap', 'service-cap'];
+    if (!reservationId || !actor.actorId) return waived;
+    const decision = await this.permissions.decide(actor.actorId, 'reservation.overbook', {
+      organisationId: scope.organisationId,
+      locationId: locationOf(scope),
+    });
+    return decision === 'granted' ? [...waived, 'type-zone', 'service-zone'] : waived;
   }
 
   /**
@@ -1431,7 +1459,8 @@ export class ReservationsService extends ScopedRepository {
    */
   /**
    * DR-207: tables staff put together become one combination, found or made in
-   * this transaction and kept: a refused booking leaves none behind.
+   * this transaction and kept: a refused booking leaves none behind. DR-210:
+   * who may give a booking a table may also make one of several.
    */
   private async withJoinedTables<T extends { seatId?: string | null; seatTables?: string[] }>(
     trx: Transaction<DB>,
@@ -1441,7 +1470,7 @@ export class ReservationsService extends ScopedRepository {
   ): Promise<T> {
     if (!input.seatTables) return input;
     const seatId = await this.floor.joinTables(trx, scope, input.seatTables, actor, () =>
-      this.authorise(scope, actor, 'reservation.overbook'),
+      this.authorise(scope, actor, 'table.assign'),
     );
     return { ...input, seatId };
   }
@@ -1468,8 +1497,15 @@ export class ReservationsService extends ScopedRepository {
             : { zoneId: current.zoneId };
     // DR-207: a table staff gave on purpose keeps the party while it does not grow.
     const kept = 'seatId' in seat && seat.seatId === current.seatId;
+    // DR-210: so does the zone in which a party larger than every table waits for its tables.
+    const waits = 'zoneId' in seat && current.seatId === null && seat.zoneId === current.zoneId;
     const typeChanges = patch.reservationTypeId !== undefined && patch.reservationTypeId !== current.reservationTypeId;
     const moves = date !== current.date || time !== current.time || patch.occurrence !== undefined;
+    const keepsStay =
+      (patch.partySize ?? current.partySize) === current.partySize &&
+      // Without a length of its own, a change that names the party gets the usual stay for it.
+      (patch.durationMinutes ?? (patch.partySize === undefined ? current.durationMinutes : null)) ===
+        current.durationMinutes;
     return {
       date,
       time,
@@ -1480,6 +1516,8 @@ export class ReservationsService extends ScopedRepository {
       typeRules: { days: typeChanges || moves, zones: typeChanges || this.seatChange(current, patch) },
       // DR-191 (A): the service's zones apply when the change moves the seat, the zone or the arrival.
       serviceZones: guest || moves || this.seatChange(current, patch),
+      // DR-210: another table alone brings no guest more, so the limits of the time are not judged again.
+      ...(!guest && !moves && !typeChanges && keepsStay ? { timeLimits: false } : {}),
       partySize: patch.partySize ?? current.partySize,
       durationMinutes: patch.durationMinutes ?? (patch.partySize === undefined ? current.durationMinutes : undefined),
       channel: current.channel,
@@ -1488,6 +1526,7 @@ export class ReservationsService extends ScopedRepository {
       // FEAT-022: for a guest the engine chooses the table, and the type's days and zones apply as for a booking.
       ...(guest ? { typeRules: { days: true, zones: true } } : seat),
       ...(!guest && kept ? { keepSeat: { seatId: current.seatId!, partySize: current.partySize } } : {}),
+      ...(!guest && waits ? { keepZone: { zoneId: current.zoneId, partySize: current.partySize } } : {}),
     };
   }
 
@@ -2719,6 +2758,18 @@ const withLocation = (scope: TenantContext) => ({ ...scope, locationId: location
 
 /** The staff user behind a change, for `updated_by`; null for the system or a guest. */
 const staffId = (actor: AuditActor): string | null => (actor.actorType === 'staff' ? actor.actorId : null);
+
+type UnavailableTable = NonNullable<FeasibleDraftList['unavailable']>[number];
+
+/** DR-210: the tables that cannot be given at that moment and why, for staff who put tables together. */
+function unavailableTables(discarded: readonly DiscardedSeat[]): UnavailableTable[] {
+  return discarded
+    .filter((seat) => seat.kind === 'table' && !seat.reasons.some((r) => r === 'archived' || r === 'zone-archived'))
+    .map(({ seatId, reasons }) => ({
+      id: seatId,
+      reason: reasons.includes('occupied') ? 'occupied' : reasons.includes('blocked') ? 'blocked' : 'other',
+    }));
+}
 
 function capacityFieldsChange(current: Reservation, patch: UpdateReservationInput): boolean {
   return (

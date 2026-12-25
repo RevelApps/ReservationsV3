@@ -7,6 +7,7 @@ import { LocalDateString, LocalTimeOfDay } from '../services/service.ts';
  * RES-008; ADR 0004; register DR-71). Routes under /orgs/{orgId}/locations/{locationId}:
  *   POST /assignments/feasible        table.assign       the seats the constraint engine accepts (read only)
  *   POST /assignments/feasible-draft  table.assign       the same for a booking not saved yet (FEAT-023, read only)
+ *                                                        and, with anySize, the tables staff may put together (DR-210)
  *   POST /assignments/{id}/lock       table.lock         fix an assignment (final, locked)
  *   POST /assignments/{id}/unlock     table.lock         release the lock
  *   GET  /walk-ins/options?partySize  reservation.read   the free seats now for a walk-in (read only)
@@ -70,6 +71,11 @@ export const FeasibleDraftList = z.object({
   reasons: z.array(z.string()),
   /** The stay this booking gets (the location's rules unless given). */
   durationMinutes: z.int(),
+  /**
+   * DR-210, with `anySize`: the tables that cannot be given at that moment: in use by another booking, blocked, or
+   * not for this booking (its type or service does not sit there).
+   */
+  unavailable: z.array(z.object({ id: z.uuid(), reason: z.enum(['occupied', 'blocked', 'other']) })).optional(),
 });
 export type FeasibleDraftList = z.infer<typeof FeasibleDraftList>;
 

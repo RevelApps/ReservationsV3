@@ -155,6 +155,18 @@ export interface Candidate {
    * so a table staff gave on purpose survives a later change of the time.
    */
   keepSeat?: { seatId: string; partySize: number };
+  /**
+   * DR-210: the zone the reservation already waits in without a table, with the
+   * party it has there. While the party does not grow, a later change is never
+   * refused because no single table of the zone is large enough.
+   */
+  keepZone?: { zoneId: string; partySize: number };
+  /**
+   * DR-210: false when staff only give a saved booking another table: its
+   * arrival, party, stay and type stay, so the opening hours, the arrival
+   * pacing and the service limit are not judged again. Applied by default.
+   */
+  timeLimits?: boolean;
 }
 
 // ---- output ----
@@ -331,7 +343,9 @@ export interface ZoneVerdict {
  * prototype `zoneGeschikt` and `zoneRuimte`)? The zone is live, open for the
  * channel, has a live table or combination the party fits at, and its load
  * plus the party stays within its seats plus the margin (when switched on).
- * A table is assigned later; nothing here picks one.
+ * A table is assigned later; nothing here picks one. DR-210: staff may keep a
+ * party larger than every table of the zone here on purpose (`too-small`) and
+ * give it its tables later.
  */
 export interface ZoneOptions {
   /**
@@ -350,10 +364,14 @@ export function validateZone(
   options: ZoneOptions = {},
 ): ZoneVerdict {
   const context = prepare(world, candidate);
+  let chosen = false;
   const verdict = (reasons: ZoneReason[]): ZoneVerdict => ({
     ok: reasons.length === 0 && context.candidateReasons.length === 0,
     candidateReasons: context.candidateReasons,
-    overridden: context.zones.has(zoneId) ? withZoneWaiver(context, zoneId) : context.overridden,
+    overridden: [
+      ...(context.zones.has(zoneId) ? withZoneWaiver(context, zoneId) : context.overridden),
+      ...(chosen ? (['too-small'] as const) : []),
+    ],
     reasons,
   });
   const zone = context.zones.get(zoneId);
@@ -379,7 +397,11 @@ export function validateZone(
     }
     return !online || ((combination?.onlineBookable ?? true) && members.every((table) => table.onlineBookable));
   });
-  if (!fits && !candidate.groupRequest) reasons.push('no-fitting-seat');
+  const waits = candidate.keepZone?.zoneId === zoneId && candidate.partySize <= candidate.keepZone.partySize;
+  if (!fits && !candidate.groupRequest && !waits) {
+    if ((candidate.overrides ?? []).includes('too-small')) chosen = true;
+    else reasons.push('no-fitting-seat');
+  }
   if (world.capacity && !zoneFits(world, world.capacity, candidate, zoneId, false)) reasons.push('zone-cap');
   return verdict(reasons);
 }
@@ -509,8 +531,10 @@ function prepare(world: World, candidate: Candidate): Context {
   const from = candidate.startsAt;
   const to = new Date(from.getTime() + candidate.durationMinutes * MINUTE);
   const found: CandidateReason[] = [];
+  // DR-210: another table for a saved booking brings no guest more and moves no arrival.
+  const judgesTime = candidate.timeLimits !== false;
   // Opening hours, services, channel windows and date exceptions (block B09).
-  if (!serviceAt(candidate.date, candidate.time, world.services, world.exceptions, candidate.channel)) {
+  if (judgesTime && !serviceAt(candidate.date, candidate.time, world.services, world.exceptions, candidate.channel)) {
     found.push('outside-service');
   }
   // FEAT-020: the type's weekdays and arrival window, on the arrival's calendar date.
@@ -518,7 +542,7 @@ function prepare(world: World, candidate: Candidate): Context {
   if (world.capacity) {
     // Arrival pacing (CAP-005) and the service limit (CAP-001), shared by every channel.
     const arrivals = arrivalLoad(world.capacity, candidate);
-    if (!candidate.groupRequest) {
+    if (judgesTime && !candidate.groupRequest) {
       if (arrivals && arrivals.load + candidate.partySize > arrivals.max) found.push('arrival-cap');
       const service = serviceLoad(world, world.capacity, candidate);
       if (service && service.load + candidate.partySize > service.limit) found.push('service-cap');
@@ -577,7 +601,7 @@ function judge(
   const zone = context.zones.get(seat.zoneId)!;
   const members = seat.tableIds.map((id) => context.tables.get(id)!);
   const combination = seat.kind === 'combination' ? context.combinations.get(seat.seatId)! : null;
-  // DR-207: staff seat this party here on purpose (reservation.overbook, audited), or it already sits here.
+  // DR-207, DR-210: staff seat this party here on purpose (table.assign, audited), or it already sits here.
   const onPurpose = (candidate.overrides ?? []).includes('too-small');
   const kept = candidate.keepSeat?.seatId === seat.seatId && candidate.partySize <= candidate.keepSeat.partySize;
   let chosen = false;

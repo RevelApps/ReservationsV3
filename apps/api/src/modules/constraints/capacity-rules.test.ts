@@ -346,6 +346,18 @@ describe('overrides (CAP-007; acceptance 10)', () => {
     expect(late).toMatchObject({ candidateReasons: [], overridden: ['outside-service'] });
   });
 
+  it('another table for a saved booking is not judged by the hour, the pacing or the service limit (DR-210)', () => {
+    const late = { time: '23:30', partySize: 2, timeLimits: false };
+    expect(feasibleSet(full, candidate({ partySize: 2, timeLimits: false }))).toMatchObject({
+      candidateReasons: [],
+      overridden: [],
+    });
+    expect(feasibleSet(full, candidate(late))).toMatchObject({ candidateReasons: [], overridden: [] });
+    // The table itself is judged as always.
+    const busy = world([booking('t', { seatId: 'tk' })]);
+    expect(validateSeat(busy, candidate({ timeLimits: false }), 'tk').reasons).toEqual(['occupied', 'zone-cap']);
+  });
+
   it('table and zone limits are never overridable', () => {
     expect(() => feasibleSet(full, candidate({ overrides: ['zone-cap' as never] }))).toThrow(ConstraintEngineError);
     const busy = world([booking('t', { seatId: 'tk' })]);

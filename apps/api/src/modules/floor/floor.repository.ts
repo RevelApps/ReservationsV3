@@ -374,9 +374,10 @@ export class FloorRepository extends ScopedRepository {
    * DR-207: the combination of exactly these tables, for staff who put tables
    * together for one party. An existing one is used, an archived one restored;
    * otherwise it is made, with the seats of its tables together, and stays.
-   * Guests are not offered it online until the restaurant says so. In the
-   * caller's transaction; one at a time per location, so two staff members
-   * never make the same one twice. `mayCreate` refuses who may not add one.
+   * Guests are not offered it online until the restaurant says so, a restored
+   * one neither (DR-210). In the caller's transaction; one at a time per
+   * location, so two staff members never make the same one twice. `mayCreate`
+   * refuses who may not add one.
    */
   async joinTables(
     trx: Transaction<DB>,
@@ -411,7 +412,7 @@ export class FloorRepository extends ScopedRepository {
     if (archived) {
       await trx
         .updateTable('table_combination')
-        .set((eb) => ({ archived_at: null, version: eb('version', '+', 1) }))
+        .set((eb) => ({ archived_at: null, online_bookable: false, version: eb('version', '+', 1) }))
         .where('location_id', '=', location)
         .where('id', '=', archived.id)
         .execute();
