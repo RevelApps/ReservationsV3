@@ -1182,6 +1182,36 @@
     "blocked": "Geblokkeerd · {reason} · tot {until}",
     "tileBlocked": "Tafel {table}, geblokkeerd: {reason}"
   },
+  "floorPlan": {
+    "place": {
+      "entrance": "Ingang",
+      "exit": "Uitgang",
+      "kitchen": "Keuken",
+      "stairs": "Trap",
+      "reception": "Receptie",
+      "bar": "Bar",
+      "toilets": "Toiletten"
+    },
+    "view": "Weergave",
+    "drawing": "Plattegrond",
+    "tiles": "Tegels",
+    "rooms": "Ruimte",
+    "label": "Plattegrond van {plan}",
+    "earlier": "Kwartier eerder",
+    "later": "Kwartier later",
+    "chooseTime": "Tijd kiezen, nu {time}",
+    "arrivals": "Op deze tijd komen er gasten",
+    "hint": "Houd een gast vast en sleep naar een andere tafel",
+    "withoutTable": "Zonder tafel",
+    "allSeated": "Iedereen heeft een tafel.",
+    "notDrawn": "Niet op de plattegrond",
+    "table": "Tafel {table}",
+    "seats": "{count, plural, one {# plaats} other {# plaatsen}}",
+    "freeAllDay": "Geen reserveringen op deze dag.",
+    "tableTaken": "{count, plural, one {Tafel {table}: {name}, # gast, {from} tot {until}} other {Tafel {table}: {name}, # gasten, {from} tot {until}}}",
+    "showLeaving": "{name} zit hier tot {time}",
+    "showNext": "Hierna {name} om {time}"
+  },
   "walkin": {
     "button": "Walk-in",
     "name": "Walk-in",
@@ -1906,7 +1936,8 @@
         "zones": "Zones",
         "tables": "Tafels",
         "combos": "Combinaties",
-        "blocks": "Blokkades"
+        "blocks": "Blokkades",
+        "plan": "Plattegrond"
       },
       "zoneFilter": "Zone kiezen",
       "order": "Volgorde",
@@ -4616,6 +4647,36 @@
       "edit": "Blokkade van {table} wijzigen",
       "lift": "Blokkade van {table} opheffen",
       "liftConfirm": "Ja, blokkade van {table} opheffen"
+    },
+    "floorPlan": {
+      "title": "Plattegrond",
+      "intro": "Zo staan je tafels in de zaal, getekend in de kassa. Plaatsen, zones en online boeken veranderen niet.",
+      "none": "Er is nog geen plattegrond.",
+      "noneBody": "Het bestand met de tekening krijg je van Guestit.",
+      "tables": "{count, plural, one {# tafel} other {# tafels}}",
+      "importedAt": "Overgenomen op {date}",
+      "choose": "Bestand kiezen",
+      "chooseNew": "Nieuw bestand kiezen",
+      "check": "Controleer eerst",
+      "linked": "{count, plural, one {# tafel gekoppeld} other {# tafels gekoppeld}}",
+      "picture": "De achtergrondfoto komt niet mee",
+      "reason": {
+        "not_in_book": "Niet in Guestit Book, komt niet op de plattegrond",
+        "twice_in_till": "Dit nummer staat twee keer in de kassa",
+        "twice_in_book": "Dit nummer staat twee keer in Guestit Book",
+        "no_name": "Tafel zonder nummer in de kassa, in deze ruimte"
+      },
+      "bookOnly": "Niet getekend in de kassa, staat onder de plattegrond",
+      "noneLinked": "Geen enkele tafel past. De tafelnummers in de kassa en in Guestit Book moeten gelijk zijn.",
+      "replaces": "Dit vervangt de huidige plattegrond.",
+      "save": "Plattegrond opslaan",
+      "saved": "Plattegrond opgeslagen",
+      "changed": "Er is intussen iets gewijzigd. Controleer het nieuwe overzicht.",
+      "problem": {
+        "not_json": "Dit bestand is geen tekening uit de kassa.",
+        "not_a_layout": "Dit bestand is geen tekening uit de kassa.",
+        "too_large": "Deze tekening is te groot."
+      }
     }
   },
   "notify": {

@@ -44,7 +44,7 @@ build block. A gap in a column is visible work. Feature descriptions:
 | TABLE-003 | Combinations | `CRUD /table-combinations` | Tables | TableCombination | `settings.modify` | `e2e_combinaties` | B10, B22 |
 | TABLE-004 | Editor, assignment panel | `PATCH /reservations/:id` | Tables, Capacity | Reservation | `table.assign` | `e2e_toewijzen` | B18 |
 | TABLE-005 | To be assigned | `GET /reservations?unassigned` | Reservations | Reservation | `table.assign` | `e2e_toewijzen`, `e2e_dienstid` | B18 |
-| TABLE-006 | Floor overview | `GET /floor` | Tables | Zone, Table | `reservation.read` | `acc` | B10, B18 |
+| TABLE-006 | Floor overview (tiles; drawn floor plan, FEAT-041) | `GET /floor`, `GET /floor-plan` | Tables | Zone, Table | `reservation.read` | `acc` | B10, B18 |
 | GUEST-001..004 | Guests | `CRUD /guests` | Guests | Guest, GuestTag | `guest.*` | `t_ids`, `acc` | B08 |
 | SET-001..007 | Settings | `GET/PUT /orgs/:o/locations/:l/settings`, `CRUD …/offers`, `…/phases`, `…/tags` | Settings | LocationReservationSettings, LocationWidgetSettings, Offer, ReservationPhase, TagDefinition, NotificationTemplate (B22b: `…/notification-templates`) | `settings.modify` | `t_inst`, `t_aanbod`, `t_widget8` | B13, B22, B37 |
 | REP-001..003 | Reporting | `GET /reports/*` | Reporting | — (queries) | `report.read` | `t_rap` | B21 |

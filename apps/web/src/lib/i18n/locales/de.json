@@ -1182,6 +1182,36 @@
     "blocked": "Gesperrt · {reason} · bis {until}",
     "tileBlocked": "Tisch {table}, gesperrt: {reason}"
   },
+  "floorPlan": {
+    "place": {
+      "entrance": "Eingang",
+      "exit": "Ausgang",
+      "kitchen": "Küche",
+      "stairs": "Treppe",
+      "reception": "Empfang",
+      "bar": "Bar",
+      "toilets": "Toiletten"
+    },
+    "view": "Ansicht",
+    "drawing": "Raumplan",
+    "tiles": "Kacheln",
+    "rooms": "Raum",
+    "label": "Raumplan von {plan}",
+    "earlier": "Viertelstunde früher",
+    "later": "Viertelstunde später",
+    "chooseTime": "Uhrzeit wählen, jetzt {time}",
+    "arrivals": "Zu dieser Zeit kommen Gäste",
+    "hint": "Gast gedrückt halten und auf einen anderen Tisch ziehen",
+    "withoutTable": "Ohne Tisch",
+    "allSeated": "Alle haben einen Tisch.",
+    "notDrawn": "Nicht im Raumplan",
+    "table": "Tisch {table}",
+    "seats": "{count, plural, one {# Platz} other {# Plätze}}",
+    "freeAllDay": "Keine Reservierungen an diesem Tag.",
+    "tableTaken": "{count, plural, one {Tisch {table}: {name}, # Gast, {from} bis {until}} other {Tisch {table}: {name}, # Gäste, {from} bis {until}}}",
+    "showLeaving": "{name} sitzt hier bis {time}",
+    "showNext": "Danach {name} um {time}"
+  },
   "walkin": {
     "button": "Walk-in",
     "name": "Walk-in",
@@ -1906,7 +1936,8 @@
         "zones": "Zonen",
         "tables": "Tische",
         "combos": "Kombinationen",
-        "blocks": "Sperren"
+        "blocks": "Sperren",
+        "plan": "Raumplan"
       },
       "zoneFilter": "Zone wählen",
       "order": "Reihenfolge",
@@ -4616,6 +4647,36 @@
       "edit": "Sperre von {table} ändern",
       "lift": "Sperre von {table} aufheben",
       "liftConfirm": "Ja, Sperre von {table} aufheben"
+    },
+    "floorPlan": {
+      "title": "Raumplan",
+      "intro": "So stehen Ihre Tische im Raum, gezeichnet in der Kasse. Plätze, Zonen und Online-Buchung ändern sich nicht.",
+      "none": "Es gibt noch keinen Raumplan.",
+      "noneBody": "Die Datei mit der Zeichnung erhalten Sie von Guestit.",
+      "tables": "{count, plural, one {# Tisch} other {# Tische}}",
+      "importedAt": "Übernommen am {date}",
+      "choose": "Datei wählen",
+      "chooseNew": "Neue Datei wählen",
+      "check": "Zuerst prüfen",
+      "linked": "{count, plural, one {# Tisch verknüpft} other {# Tische verknüpft}}",
+      "picture": "Das Hintergrundfoto wird nicht übernommen",
+      "reason": {
+        "not_in_book": "Nicht in Guestit Book, fehlt im Raumplan",
+        "twice_in_till": "Diese Nummer gibt es in der Kasse zweimal",
+        "twice_in_book": "Diese Nummer gibt es in Guestit Book zweimal",
+        "no_name": "Tisch ohne Nummer in der Kasse, in diesem Raum"
+      },
+      "bookOnly": "Nicht in der Kasse gezeichnet, steht unter dem Raumplan",
+      "noneLinked": "Kein Tisch passt. Die Tischnummern in der Kasse und in Guestit Book müssen gleich sein.",
+      "replaces": "Dies ersetzt den aktuellen Raumplan.",
+      "save": "Raumplan speichern",
+      "saved": "Raumplan gespeichert",
+      "changed": "Inzwischen hat sich etwas geändert. Prüfen Sie die neue Übersicht.",
+      "problem": {
+        "not_json": "Diese Datei ist keine Zeichnung aus der Kasse.",
+        "not_a_layout": "Diese Datei ist keine Zeichnung aus der Kasse.",
+        "too_large": "Diese Zeichnung ist zu groß."
+      }
     }
   },
   "notify": {

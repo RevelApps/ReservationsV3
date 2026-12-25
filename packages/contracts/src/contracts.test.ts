@@ -177,6 +177,8 @@ describe('contracts smoke', () => {
       '/orgs/{orgId}/locations/{locationId}/day-strip',
       '/orgs/{orgId}/locations/{locationId}/day-summary',
       '/orgs/{orgId}/locations/{locationId}/floor',
+      '/orgs/{orgId}/locations/{locationId}/floor-plan',
+      '/orgs/{orgId}/locations/{locationId}/floor-plan/import/preview',
       '/orgs/{orgId}/locations/{locationId}/gift-card-images',
       '/orgs/{orgId}/locations/{locationId}/gift-card-images/{assetId}/content',
       '/orgs/{orgId}/locations/{locationId}/gift-card-products',

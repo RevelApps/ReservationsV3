@@ -6,29 +6,34 @@ import { isLive, type SeatInfo, type TimeOption } from './model';
 
 const MINUTE = 60_000;
 
-/** A whole hour inside the services of the day: what a new reservation there starts at, and its instant. */
+/** A time inside the services of the day: what a new reservation there starts at, and its instant. */
 export interface Moment extends TimeOption {
   instant: number;
 }
 
 /**
- * The whole hours inside the services. A day without services can still have
- * bookings (staff may take them): then the times those start at.
+ * The whole hours inside the services; the drawn floor plan asks for quarters
+ * (`step`, DR-208). A day without services can still have bookings (staff may
+ * take them): then the times those start at.
  */
-export function tileMoments(day: OperationalDay | undefined, rows: readonly Reservation[] = []): Moment[] {
+export function tileMoments(
+  day: OperationalDay | undefined,
+  rows: readonly Reservation[] = [],
+  step: 15 | 60 = 60,
+): Moment[] {
   const found = new Map<number, Moment>();
   for (const service of day?.services ?? []) {
     const [h, m] = service.startTime.split(':').map(Number) as [number, number];
     const from = h * 60 + m;
     const opens = Date.parse(service.startsAt);
     const length = (Date.parse(service.endsAt) - opens) / MINUTE;
-    for (let hour = Math.ceil(from / 60) * 60; hour < from + length; hour += 60) {
-      const nextDay = hour >= 24 * 60;
-      const instant = opens + (hour - from) * MINUTE;
+    for (let at = Math.ceil(from / step) * step; at < from + length; at += step) {
+      const nextDay = at >= 24 * 60;
+      const instant = opens + (at - from) * MINUTE;
       found.set(instant, {
         instant,
         date: nextDay ? addDays(day!.businessDate, 1) : day!.businessDate,
-        time: `${String((hour / 60) % 24).padStart(2, '0')}:00`,
+        time: `${String(Math.floor(at / 60) % 24).padStart(2, '0')}:${String(at % 60).padStart(2, '0')}`,
         nextDay,
       });
     }

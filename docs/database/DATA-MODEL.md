@@ -471,6 +471,23 @@ Fields: `id`, `organisation_id`, `location_id`, `zone_id`, `label`, `seats`,
 Identity is `id`; `label` is only a label (PRODUCT-DECISIONS §10).
 `table` is an SQL keyword, hence `floor_table` (register DR-57).
 
+### FloorPlan / FloorPlanTable / FloorPlanObject (FEAT-041, DR-208)
+The drawn floor plan of a location, taken over from the till and replaced as a
+whole; Book has no editor.
+`floor_plan`: `id`, `organisation_id`, `location_id`, `name`, `sort_order`,
+`background_colour` (`#rrggbb` or null), `created_at`. A plan is not a zone: one
+drawing may show several zones.
+`floor_plan_table`: primary key `table_id` (a table stands on at most one plan),
+`plan_id`, `organisation_id`, `location_id`, `board_left`, `board_top`,
+`board_width`, `board_height` (the till's board of 1410 x 950; the middle of the
+box is the middle of the table, and 100 is the normal size), `shape`, `turned`.
+It goes with the table when that is deleted; an archived table keeps its row and
+is not shown. Seats, minimum and zone stay on `floor_table`.
+`floor_plan_object`: `id`, `plan_id`, `organisation_id`, `location_id`,
+`sort_order`, the same four board columns, `till_shape` and `till_backdrop` (the
+till's own codes), `quarter_turns`, `label`: walls, plants, bar and texts, shown
+only.
+
 ### TableCombination / CombinationTable
 Combination: `id`, `organisation_id`, `location_id`, `zone_id`, `name`,
 `min_party`, `seats`, `priority`, `online_bookable`, `version`, `created_at`,

@@ -55,6 +55,17 @@ describe('tileMoments', () => {
     expect(moments[2]!.nextDay).toBe(true);
   });
 
+  it('gives the quarters inside the services when asked, the first and last included, midnight too', () => {
+    const quarters = tileMoments(operationalDay(), [], 15);
+    const times = quarters.map((m) => m.time);
+    // Dinner 17:00-22:00 and the late service 21:30-01:00 overlap: every quarter once.
+    expect(times).toHaveLength(32);
+    expect(times.slice(0, 5)).toEqual(['17:00', '17:15', '17:30', '17:45', '18:00']);
+    expect(times.slice(-2)).toEqual(['00:30', '00:45']);
+    expect(quarters.at(-1)).toMatchObject({ nextDay: true, date: '2026-09-23' });
+    expect(new Date(quarters[1]!.instant).toISOString()).toBe('2026-09-22T15:15:00.000Z');
+  });
+
   it('without services, the times of the live bookings', () => {
     const day = { ...operationalDay(), services: [] };
     const rows = [

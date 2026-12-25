@@ -119,6 +119,7 @@ NAVIGATION = [
         ("SECURITY.md", "Security policy"),
     ]),
     ("Integrations and AI", [
+        ("docs/integrations/POS-INTEGRATION.md", "Guestit POS: what exists and what is needed"),
         ("docs/integrations/EXTERNAL-RESTAURANT-DATA.md", "External restaurant data (.NET)"),
         ("docs/integrations/GOOGLE-PARTNER-APPLICATION.md", "Google partner application"),
         ("docs/ai/AI-GOVERNANCE.md", "AI governance"),

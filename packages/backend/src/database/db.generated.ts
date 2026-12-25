@@ -401,6 +401,48 @@ export interface ExternalSyncRun {
   updated_at: Generated<Timestamp>;
 }
 
+export interface FloorPlan {
+  background_colour: string | null;
+  created_at: Generated<Timestamp>;
+  id: Generated<string>;
+  location_id: string;
+  name: string;
+  organisation_id: string;
+  sort_order: number;
+}
+
+export interface FloorPlanObject {
+  board_height: number;
+  board_left: number;
+  board_top: number;
+  board_width: number;
+  id: Generated<string>;
+  label: string | null;
+  location_id: string;
+  organisation_id: string;
+  plan_id: string;
+  quarter_turns: Generated<number>;
+  sort_order: number;
+  till_backdrop: Generated<number>;
+  /**
+   * The till's own code for the kind of object (its ShapeType), kept as it came: the screen decides how to draw it and leaves out what it does not know.
+   */
+  till_shape: number;
+}
+
+export interface FloorPlanTable {
+  board_height: number;
+  board_left: number;
+  board_top: number;
+  board_width: number;
+  location_id: string;
+  organisation_id: string;
+  plan_id: string;
+  shape: string;
+  table_id: string;
+  turned: Generated<boolean>;
+}
+
 export interface FloorTable {
   archived_at: Timestamp | null;
   attributes: Generated<string[]>;
@@ -2528,6 +2570,9 @@ export interface DB {
   external_product: ExternalProduct;
   external_restaurant_link: ExternalRestaurantLink;
   external_sync_run: ExternalSyncRun;
+  floor_plan: FloorPlan;
+  floor_plan_object: FloorPlanObject;
+  floor_plan_table: FloorPlanTable;
   floor_table: FloorTable;
   gift_card: GiftCard;
   gift_card_entry: GiftCardEntry;
