@@ -1092,6 +1092,36 @@
     "blocked": "Bloquée · {reason} · jusqu’à {until}",
     "tileBlocked": "Table {table}, bloquée : {reason}"
   },
+  "floorPlan": {
+    "place": {
+      "entrance": "Entrée",
+      "exit": "Sortie",
+      "kitchen": "Cuisine",
+      "stairs": "Escalier",
+      "reception": "Accueil",
+      "bar": "Bar",
+      "toilets": "Toilettes"
+    },
+    "view": "Affichage",
+    "drawing": "Plan de salle",
+    "tiles": "Tuiles",
+    "rooms": "Salle",
+    "label": "Plan de {plan}",
+    "earlier": "Un quart d'heure plus tôt",
+    "later": "Un quart d'heure plus tard",
+    "chooseTime": "Choisir l'heure, maintenant {time}",
+    "arrivals": "Des clients arrivent à cette heure",
+    "hint": "Maintenez un client et glissez vers une autre table",
+    "withoutTable": "Sans table",
+    "allSeated": "Tout le monde a une table.",
+    "notDrawn": "Pas sur le plan",
+    "table": "Table {table}",
+    "seats": "{count, plural, one {# place} other {# places}}",
+    "freeAllDay": "Aucune réservation ce jour.",
+    "tableTaken": "{count, plural, one {Table {table} : {name}, # client, de {from} à {until}} other {Table {table} : {name}, # clients, de {from} à {until}}}",
+    "showLeaving": "{name} est ici jusqu'à {time}",
+    "showNext": "Ensuite {name} à {time}"
+  },
   "walkin": {
     "button": "Sans réservation",
     "name": "Sans réservation",
@@ -1816,7 +1846,8 @@
         "zones": "Zones",
         "tables": "Tables",
         "combos": "Combinaisons",
-        "blocks": "Blocages"
+        "blocks": "Blocages",
+        "plan": "Plan de salle"
       },
       "zoneFilter": "Choisir une zone",
       "order": "Ordre",
@@ -4526,6 +4557,36 @@
       "edit": "Modifier le blocage de {table}",
       "lift": "Lever le blocage de {table}",
       "liftConfirm": "Oui, lever le blocage de {table}"
+    },
+    "floorPlan": {
+      "title": "Plan de salle",
+      "intro": "La place de vos tables dans la salle, dessinée dans la caisse. Les places, les zones et la réservation en ligne ne changent pas.",
+      "none": "Il n'y a pas encore de plan de salle.",
+      "noneBody": "Guestit vous donne le fichier avec le dessin.",
+      "tables": "{count, plural, one {# table} other {# tables}}",
+      "importedAt": "Repris le {date}",
+      "choose": "Choisir un fichier",
+      "chooseNew": "Choisir un nouveau fichier",
+      "check": "Vérifiez d'abord",
+      "linked": "{count, plural, one {# table liée} other {# tables liées}}",
+      "picture": "La photo d'arrière-plan n'est pas reprise",
+      "reason": {
+        "not_in_book": "Absente de Guestit Book, ne figure pas sur le plan",
+        "twice_in_till": "Ce numéro existe deux fois dans la caisse",
+        "twice_in_book": "Ce numéro existe deux fois dans Guestit Book",
+        "no_name": "Table sans numéro dans la caisse, dans cette salle"
+      },
+      "bookOnly": "Pas dessinée dans la caisse, affichée sous le plan",
+      "noneLinked": "Aucune table ne correspond. Les numéros de table dans la caisse et dans Guestit Book doivent être identiques.",
+      "replaces": "Ceci remplace le plan de salle actuel.",
+      "save": "Enregistrer le plan",
+      "saved": "Plan de salle enregistré",
+      "changed": "Quelque chose a changé entre-temps. Vérifiez le nouvel aperçu.",
+      "problem": {
+        "not_json": "Ce fichier n'est pas un dessin de la caisse.",
+        "not_a_layout": "Ce fichier n'est pas un dessin de la caisse.",
+        "too_large": "Ce dessin est trop grand."
+      }
     }
   },
   "notify": {

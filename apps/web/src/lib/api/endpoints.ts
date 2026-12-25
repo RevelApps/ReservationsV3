@@ -194,6 +194,10 @@ import {
   IgnoreRecommendationResult,
   RecommendationList,
   Floor,
+  FloorPlanPreview,
+  FloorPlanSet,
+  type PreviewFloorPlanRequest,
+  type ReplaceFloorPlanRequest,
   OperationalDay,
   DaySummaryList,
   type SwapTablesRequest,
@@ -537,6 +541,12 @@ export const api = {
   daySummary: (scope: Scope, from: string, to: string) =>
     apiRequest('GET', at(scope, `/day-summary${query({ from, to })}`), { schema: DaySummaryList }),
   floor: (scope: Scope, date: string) => apiRequest('GET', at(scope, `/floor${query({ date })}`), { schema: Floor }),
+  /** FEAT-041 (DR-208): the drawn floor plan, taken over from a file of the till. */
+  floorPlan: (scope: Scope) => apiRequest('GET', at(scope, '/floor-plan'), { schema: FloorPlanSet }),
+  previewFloorPlan: (scope: Scope, body: PreviewFloorPlanRequest) =>
+    apiRequest('POST', at(scope, '/floor-plan/import/preview'), { body, schema: FloorPlanPreview }),
+  replaceFloorPlan: (scope: Scope, body: ReplaceFloorPlanRequest) =>
+    apiRequest('PUT', at(scope, '/floor-plan'), { body, schema: FloorPlanSet }),
   reservations: (scope: Scope, businessDate: string) =>
     apiRequest('GET', at(scope, `/reservations${query({ businessDate })}`), { schema: ReservationList }),
   createReservation: (scope: Scope, body: CreateReservationRequest, keyed: Keyed = {}) =>
