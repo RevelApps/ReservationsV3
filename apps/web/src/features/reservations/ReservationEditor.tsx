@@ -16,7 +16,7 @@ import { type FocusEvent, useEffect, useId, useLayoutEffect, useMemo, useRef, us
 import { Link, useNavigate } from 'react-router';
 import { WhyThisTable } from '../assignments/WhyThisTable';
 import { AttachmentSection } from '../attachments/AttachmentSection';
-import { acceptRequest } from './accept-request';
+import { acceptRequest, nothingFits } from './accept-request';
 import { ProposeTime } from './ProposeTime';
 import { AgreementsSection } from './AgreementsSection';
 import { RewardPanel } from '../experiences/RewardPanel';
@@ -32,7 +32,6 @@ import { PhoneField } from '../../ui/PhoneField';
 import { Icon } from '../../ui/Icon';
 import { Menu } from '../../ui/Menu';
 import { useToast } from '../../ui/Toast';
-import { AddTable, type JoinChoice, JoinTables, type OnPurpose, useFreeTables, type Wanted } from './JoinTables';
 import { InvoiceSection, invoiceDetailsOf, type InvoiceForm, invoiceFormOf } from './InvoiceSection';
 import {
   BOOKING_PILL,
@@ -74,6 +73,17 @@ import {
   useScope,
   useSubmitKey,
 } from './queries';
+import {
+  bothOverrides,
+  holdsFor,
+  onPurpose,
+  type OnPurpose,
+  PickButton,
+  type TableChoice,
+  TablePicker,
+  type Wanted,
+  withoutTable,
+} from './TablePicker';
 
 /** Stays offered in the editor, as the prototype (DUROPT). */
 const DURATIONS = [45, 60, 75, 90, 105, 120, 135, 150, 165, 180, 210, 240];
@@ -97,6 +107,8 @@ export interface EditorDefaults {
     reservationTypeId: string;
     /** DR-191 (NM-2): "Geen mail sturen (overgezet)" was ticked in the quick panel. */
     transferred?: boolean;
+    /** DR-210: the tables that were chosen there, with `seat` naming them. */
+    tables?: TableChoice;
   };
 }
 
@@ -250,6 +262,10 @@ export function ReservationEditor({ reservation, defaults, floor, onClose, onCre
   const [reload, setReload] = useState(false);
   // DR-191 (NM-2): a new booking only; off unless the quick panel had it ticked, and never remembered.
   const [transferred, setTransferred] = useState(() => reservation === null && defaults.draft?.transferred === true);
+  /** DR-210: the list of every table is open, with these on; `accept`: choosing there accepts the request. */
+  const [picking, setPicking] = useState<{ on: readonly string[]; accept?: boolean } | null>(null);
+  /** The tables chosen there; they count while the table field still names them. */
+  const [chosen, setChosen] = useState<TableChoice | null>(() => defaults.draft?.tables ?? null);
 
   // A different reservation, or fresh data while nothing was changed here: show what the server has
   // (adjusting state while rendering, as React recommends, instead of an effect).
@@ -268,6 +284,8 @@ export function ReservationEditor({ reservation, defaults, floor, onClose, onCre
     }
     if (changedIdentity) {
       setTransferred(false);
+      setPicking(null);
+      setChosen(defaults.draft?.tables ?? null);
       setProblem(null);
       setTab('general');
       setAdvanced(false);
@@ -372,27 +390,23 @@ export function ReservationEditor({ reservation, defaults, floor, onClose, onCre
   }, [isNew, draft.data, asSaved, feasible.data, local, seats]);
   const free = choices.filter((c) => !c.excluded);
   const locked = reservation?.assignment?.locked === true;
-  // DR-207: who may overbook also chooses a table that is too small, and is asked which table goes with it.
-  const flexible =
-    editable && !locked && can('table.assign') && can('reservation.overbook') && reservation?.visitStatus !== 'done';
+  // DR-210: who may choose a table may also choose one that is too small, or put tables together.
+  const mayPick = editable && !locked && can('table.assign') && reservation?.visitStatus !== 'done';
   const wanted: Wanted | null =
-    flexible && arrivalTime
+    mayPick && arrivalTime
       ? {
           date: arrivalDate,
           time: arrivalTime,
           party: form.partySize,
           durationMinutes: form.durationMinutes,
+          reservationTypeId: form.reservationTypeId || null,
           ...(reservation ? { reservationId: reservation.id } : {}),
         }
       : null;
-  const smallTables = useFreeTables(wanted).tables.filter(
-    (x) => x.seats < form.partySize && form.seat !== `table:${x.id}`,
-  );
-  const [joinTo, setJoinTo] = useState<SeatInfo | null>(null);
-  /** The table a new reservation gets on purpose; sent while that table stays chosen. */
-  const [purpose, setPurpose] = useState<{ key: string; label: string; override: OnPurpose } | null>(null);
-  const labelOfKey = (key: string) =>
-    purpose?.key === key ? purpose.label : (seats.get(key.split(':')[1] ?? '')?.label ?? '—');
+  const chosenAt = (key: string) => (chosen && seatKey(chosen.seat) === key ? chosen : null);
+  /** The table field as one seat; undefined for a zone. */
+  const seatNow = chosenAt(form.seat)?.group ?? seats.get(form.seat.split(':')[1] ?? '');
+  const labelOfKey = (key: string) => chosenAt(key)?.label ?? seats.get(key.split(':')[1] ?? '')?.label ?? '—';
   const zones = useMemo(
     () => [...(floor?.zones ?? [])].filter((z) => !z.archived).sort((a, b) => a.sortOrder - b.sortOrder),
     [floor],
@@ -411,8 +425,19 @@ export function ReservationEditor({ reservation, defaults, floor, onClose, onCre
     };
   };
 
+  /** DR-210: what the choice of table waives by itself: tables that are too small, or no table for a large party. */
+  const byChoice = (f: Form): OnPurpose | undefined => {
+    if (!mayPick) return undefined;
+    if (f.seat.startsWith('zone:')) return withoutTable(t, f.partySize, f.seat.slice(5), floor);
+    const at = chosenAt(f.seat);
+    return at && holdsFor(at, f.partySize)
+      ? onPurpose(t, f.partySize, at.label, !isNew && can('reservation.overbook'))
+      : undefined;
+  };
+
   const buildCreate = (extra: Partial<CreateReservationRequest>): CreateReservationRequest => {
     const [date, time] = form.slot.split(' ') as [string, string];
+    const override = bothOverrides(extra.override, byChoice(form));
     const guest = contact(form);
     return {
       requestId: submitKey.current(),
@@ -434,8 +459,8 @@ export function ReservationEditor({ reservation, defaults, floor, onClose, onCre
       ...(form.reservationTypeId ? { reservationTypeId: form.reservationTypeId } : {}),
       ...(invoiceDetailsOf(form.invoice) ? { invoiceDetails: invoiceDetailsOf(form.invoice) } : {}),
       ...(transferred ? { notifyGuest: false } : {}),
-      ...(purpose?.key === form.seat ? { override: purpose.override } : {}),
       ...extra,
+      ...(override ? { override } : {}),
     };
   };
 
@@ -477,6 +502,11 @@ export function ReservationEditor({ reservation, defaults, floor, onClose, onCre
       const base = baselineRef.current;
       const patch = { ...buildPatch(next, base), ...extra };
       if (Object.keys(patch).length === 0) return;
+      // The party, its table or its time changes: the choice of table goes with it, next to what staff waive here.
+      if (['seat', 'partySize', 'time', 'durationMinutes'].some((key) => key in patch)) {
+        const override = bothOverrides(patch.override, byChoice(next));
+        if (override) patch.override = override;
+      }
       if (movesExperience(next, base) && !next.experienceDecision) {
         setProblem({ messages: [t('bx.move.required')], ambiguous: [], overridable: [] });
         return;
@@ -565,12 +595,6 @@ export function ReservationEditor({ reservation, defaults, floor, onClose, onCre
     flush(formRef.current);
   };
 
-  /** A table that is too small is not saved yet: first the question which table goes with it (DR-207). */
-  const pickSeat = (value: string) => {
-    if (value.startsWith('small:')) setJoinTo(seats.get(value.slice(6)) ?? null);
-    else if (value) change('seat', value);
-  };
-
   const changeDate = (businessDate: string) => {
     if (!businessDate) return;
     const f = formRef.current;
@@ -608,27 +632,6 @@ export function ReservationEditor({ reservation, defaults, floor, onClose, onCre
       step < 0 ? [...durationList].reverse().find((m) => m < current) : durationList.find((m) => m > current);
     if (target) change('durationMinutes', target);
   };
-
-  /** DR-207: the tables staff put together, or the small one alone. */
-  const chooseJoined = (choice: JoinChoice) => {
-    const key = seatKey(choice.seat);
-    const next = { ...formRef.current, seat: key };
-    setJoinTo(null);
-    setPurpose({ key, label: choice.label, override: choice.override });
-    setProblem(null);
-    formRef.current = next;
-    setForm(next);
-    flush(next, { override: choice.override });
-  };
-  const seatNowInfo = seats.get(form.seat.split(':')[1] ?? '');
-  const plus =
-    wanted && seatNowInfo && !form.seat.startsWith('zone:') ? (
-      <AddTable base={seatNowInfo} wanted={wanted} onAdd={chooseJoined} />
-    ) : null;
-  const joinQuestion =
-    joinTo && wanted ? (
-      <JoinTables base={joinTo} wanted={wanted} onChoose={chooseJoined} onClose={() => setJoinTo(null)} />
-    ) : null;
 
   const create = useMutation({
     mutationFn: async (extra: { occurrence?: 'first' | 'second'; override?: { codes: string[]; reason: string } }) => {
@@ -701,7 +704,71 @@ export function ReservationEditor({ reservation, defaults, floor, onClose, onCre
   );
   const noShow = useReservationCommand((s, r) => api.noShow(s, r.id, { version: r.version }));
   const restore = useReservationCommand((s, r) => api.restoreReservation(s, r.id, { version: r.version }));
-  const confirm = useReservationCommand((s, r) => acceptRequest(s, r, { mayAssign: can('table.assign') }));
+  // DR-210: when nothing fits the party, staff choose from all tables, and that accepts the request.
+  const confirm = useMutation({
+    mutationFn: (choice: TableChoice | null) =>
+      acceptRequest(scope, reservation!, {
+        seat: choice?.seat,
+        override: choice?.override,
+        mayAssign: can('table.assign'),
+      }),
+    onSuccess: async (_result, choice) => {
+      toast.show(t('res.done.confirmed'));
+      if (choice?.seat.type === 'tables') await refreshFloor();
+    },
+    onError: (error, choice) => {
+      if (!choice && wanted && nothingFits(error)) setPicking({ on: [], accept: true });
+      else onCommandError(error);
+    },
+    onSettled: refresh,
+  });
+  /** DR-207, DR-210: the tables staff tapped, one or more, whether they are large enough or not. */
+  const chooseTables = (choice: TableChoice) => {
+    setPicking(null);
+    if (picking?.accept) {
+      confirm.mutate(choice);
+      return;
+    }
+    const next = { ...formRef.current, seat: seatKey(choice.seat) };
+    setChosen(choice);
+    setProblem(null);
+    formRef.current = next;
+    setForm(next);
+    flush(next, { override: choice.override });
+  };
+  const openPicker = () => setPicking({ on: seatNow?.tableIds ?? [] });
+  // A saved booking that outgrows its table (DR-210): which tables go with it is asked at once, a moment after the
+  // last change, so three taps on "+" ask once. Until staff answered, no message pushes the fields down.
+  const [asked, setAsked] = useState<Problem | null>(null);
+  const outgrown =
+    autosave && wanted !== null && problem?.messages.length === 1 && problem.overridable.includes('too-small');
+  const askTables = useRef(openPicker);
+  useLayoutEffect(() => {
+    askTables.current = openPicker;
+  });
+  useEffect(() => {
+    if (!outgrown || asked === problem) return;
+    const timer = setTimeout(() => {
+      setAsked(problem);
+      askTables.current();
+    }, 600);
+    return () => clearTimeout(timer);
+  }, [outgrown, asked, problem]);
+  const plus = wanted ? <PickButton onClick={openPicker} /> : null;
+  const picker =
+    picking && wanted ? (
+      <TablePicker
+        name={form.name.trim()}
+        wanted={wanted}
+        floor={floor}
+        start={picking.on}
+        zoneId={form.seat.startsWith('zone:') ? form.seat.slice(5) : null}
+        rules={can('reservation.overbook')}
+        onChoose={chooseTables}
+        onClose={() => setPicking(null)}
+      />
+    ) : null;
+
   const lock = useReservationCommand((s, r) => api.lockAssignment(s, r.assignment!.id, r.version));
   const unlock = useReservationCommand((s, r) => api.unlockAssignment(s, r.assignment!.id, r.version));
   // FEAT-024 P5: the prototype's "Bevestiging opnieuw" and "Verwijderen" (cancel and hide, DR-161 e).
@@ -860,7 +927,7 @@ export function ReservationEditor({ reservation, defaults, floor, onClose, onCre
             }
           : null,
         r.bookingStatus === 'request' && can('reservation.modify')
-          ? { key: 'confirm', label: t('res.action.confirm'), run: () => command(confirm, 'res.done.confirmed') }
+          ? { key: 'confirm', label: t('res.action.confirm'), run: () => confirm.mutate(null) }
           : null,
         // Lifting stays possible after the arrival time while the guest is expected (Codex finding 2);
         // setting one needs an arrival still ahead.
@@ -935,7 +1002,7 @@ export function ReservationEditor({ reservation, defaults, floor, onClose, onCre
     if (to === 'confirmed')
       return r.bookingStatus === 'request'
         ? can('reservation.modify')
-          ? () => command(confirm, 'res.done.confirmed')
+          ? () => confirm.mutate(null)
           : null
         : can('reservation.cancel')
           ? () => command(restore, 'res.done.restored')
@@ -1019,14 +1086,9 @@ export function ReservationEditor({ reservation, defaults, floor, onClose, onCre
           ))}
         </fieldset>
       ) : null}
-      {problem.overridable.includes('too-small') && flexible ? (
-        <button
-          type="button"
-          className="btn-secondary"
-          disabled={busy}
-          onClick={() => setJoinTo(seats.get(form.seat.split(':')[1] ?? '') ?? null)}
-        >
-          <Icon name="table" /> {t('res.join.add')}
+      {problem.overridable.includes('too-small') && wanted ? (
+        <button type="button" className="btn-secondary" disabled={busy} onClick={openPicker}>
+          <Icon name="table" /> {t('res.pick.title')}
         </button>
       ) : problem.overridable.length && can('reservation.overbook') ? (
         <div className="override">
@@ -1069,10 +1131,11 @@ export function ReservationEditor({ reservation, defaults, floor, onClose, onCre
       ) : null}
     </div>
   ) : null;
+  const shownProblem = outgrown && (asked !== problem || picking) ? null : problemBox;
 
   const general = editable ? (
     <>
-      {problemBox}
+      {shownProblem}
       {/* Block B32: the Booking Experience reward — Floor Staff record it too (DR-95 b). */}
       {r?.experience ? (
         <RewardPanel
@@ -1211,7 +1274,7 @@ export function ReservationEditor({ reservation, defaults, floor, onClose, onCre
               disabled={locked}
               onClick={() => {
                 if (form.seat.startsWith('zone:')) return;
-                const zone = seats.get(form.seat.split(':')[1]!)?.zoneId ?? r?.zoneId ?? defaultZone(floor);
+                const zone = seatNow?.zoneId ?? r?.zoneId ?? defaultZone(floor);
                 if (zone) change('seat', `zone:${zone}`);
               }}
             >
@@ -1244,22 +1307,6 @@ export function ReservationEditor({ reservation, defaults, floor, onClose, onCre
               : null}
             {plus}
           </div>
-          {smallTables.length ? (
-            <select
-              className="selin"
-              style={{ marginTop: 10 }}
-              aria-label={t('res.join.small')}
-              value=""
-              onChange={(e) => pickSeat(e.target.value)}
-            >
-              <option value="">{t('res.join.small')}</option>
-              {smallTables.map((x) => (
-                <option key={x.id} value={`small:${x.id}`}>
-                  {x.label} · {t('res.field.seatSize', { count: x.seats })}
-                </option>
-              ))}
-            </select>
-          ) : null}
           {form.seat.startsWith('zone:') ? (
             <div className="field" style={{ margin: '10px 0 0' }}>
               <label htmlFor={`${id}-zone`}>{t('res.field.zoneWithoutTable')}</label>
@@ -1593,7 +1640,7 @@ export function ReservationEditor({ reservation, defaults, floor, onClose, onCre
 
   const guestTab = (
     <>
-      {editable ? problemBox : null}
+      {editable ? shownProblem : null}
       <div className="edsec">
         <h3>{t('res.guestTab.contact')}</h3>
         <p className="sub">{t('res.editor.section.guestSub')}</p>
@@ -1748,7 +1795,7 @@ export function ReservationEditor({ reservation, defaults, floor, onClose, onCre
 
   if (simple && r) {
     const request = r.bookingStatus === 'request' && r.visitStatus === 'expected';
-    const seatNow = seats.get(r.seatId ?? '');
+    const savedSeat = seats.get(r.seatId ?? '');
     const tables = [
       ...(form.seat.startsWith('zone:') ? [{ value: form.seat, label: t('res.noTable') }] : []),
       ...(!form.seat.startsWith('zone:') && !choices.some((c) => `${c.kind}:${c.id}` === form.seat)
@@ -1758,16 +1805,12 @@ export function ReservationEditor({ reservation, defaults, floor, onClose, onCre
         value: `${c.kind}:${c.id}`,
         label: `${c.label} · ${t('res.field.seatSize', { count: c.seats })}`,
       })),
-      ...smallTables.map((x) => ({
-        value: `small:${x.id}`,
-        label: `${x.label} · ${t('res.field.seatSize', { count: x.seats })}`,
-      })),
     ];
     const offerName = r.offerId ? offerQuery.data?.items.find((o) => o.id === r.offerId)?.name : undefined;
     const waits = live && r.visitStatus === 'expected';
     return (
       <>
-        {joinQuestion}
+        {picker}
         <SimpleReservation
           key={r.id}
           onMove={onMove}
@@ -1785,7 +1828,7 @@ export function ReservationEditor({ reservation, defaults, floor, onClose, onCre
           }
           day={formatBusinessDate(r.businessDate, locale)}
           hours={`${r.time}${isNextDay(r) ? ' (+1)' : ''} – ${end}`}
-          table={seatNow ? t('res.simple.table', { table: seatNow.label }) : t('res.noTable')}
+          table={savedSeat ? t('res.simple.table', { table: savedSeat.label }) : t('res.noTable')}
           marks={[
             ...(currentType ? [{ key: 'type', label: currentType.name }] : []),
             ...(offerName ? [{ key: 'offer', label: offerName }] : []),
@@ -1801,7 +1844,7 @@ export function ReservationEditor({ reservation, defaults, floor, onClose, onCre
                   ? t('res.editor.notSaved')
                   : t('res.editor.allSaved')
           }
-          problem={problemBox}
+          problem={shownProblem}
           extras={
             <>
               {r.experience ? (
@@ -1818,6 +1861,7 @@ export function ReservationEditor({ reservation, defaults, floor, onClose, onCre
           editable={editable}
           party={form.partySize}
           onParty={(n) => change('partySize', n)}
+          onTypeParty={(n) => type('partySize', n)}
           date={form.businessDate}
           onDate={changeDate}
           times={options.map((o) => ({ value: optionKey(o), label: `${o.time}${o.nextDay ? ' +1' : ''}` }))}
@@ -1826,7 +1870,7 @@ export function ReservationEditor({ reservation, defaults, floor, onClose, onCre
           tables={tables}
           addTable={plus}
           tableValue={form.seat}
-          onTable={can('table.assign') && !locked ? (value) => pickSeat(value) : null}
+          onTable={can('table.assign') && !locked ? (value) => change('seat', value) : null}
           note={form.note}
           onNote={(value) => type('note', value)}
           onLeave={() => flush(formRef.current)}
@@ -1837,7 +1881,7 @@ export function ReservationEditor({ reservation, defaults, floor, onClose, onCre
                     label: t('res.waiting.accept'),
                     icon: 'check',
                     busy: confirm.isPending,
-                    run: () => command(confirm, 'res.done.confirmed'),
+                    run: () => confirm.mutate(null),
                   }
                 : null
               : step && live && can('reservation.service')
@@ -1874,7 +1918,7 @@ export function ReservationEditor({ reservation, defaults, floor, onClose, onCre
 
   return (
     <div className="edcard" aria-labelledby={`${id}-title`} role="region">
-      {joinQuestion}
+      {picker}
       <div className="edbar">
         {isNew ? null : (
           <button type="button" className="btn-secondary" onClick={() => setAdvanced(false)}>

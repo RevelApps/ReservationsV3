@@ -1256,7 +1256,7 @@ export interface paths {
         /** The reservations of one business date (reservation.read), by arrival; filter on booking status, zone, contact (name, email or phone) and unassigned (active bookings without a table). Block B31: q also matches the invoice name and description, and invoice=true|false keeps only reservations with or without invoice details; each reservation carries its invoice details, hasInvoiceDetails and attachmentCount. */
         get: operations["listReservations"];
         put?: never;
-        /** Create a reservation (reservation.create; table.assign with a table; reservation.overbook with an override of outside-service, arrival-cap or service-cap and a reason). AUTHORITATIVE: the full capacity check runs under the capacity lock. The contact is linked to a guest profile on email or phone, never on the name; conflicting evidence leaves it unlinked for a person (guestLink). */
+        /** Create a reservation (reservation.create; table.assign with a table, also for the override too-small; reservation.overbook with an override of any other limit and a reason). AUTHORITATIVE: the full capacity check runs under the capacity lock. The contact is linked to a guest profile on email or phone, never on the name; conflicting evidence leaves it unlinked for a person (guestLink). */
         post: operations["createReservation"];
         delete?: never;
         options?: never;
@@ -1854,7 +1854,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** FEAT-023 (DR-160 d): the seats for a booking not saved yet, best first, with the stay it gets (table.assign; read only; as every POST it carries an Idempotency-Key). The type’s zones limit the list; its days and times are judged on save. Create with `seat: {type: "auto"}` to take the best one. */
+        /** FEAT-023 (DR-160 d): the seats for a booking not saved yet, best first, with the stay it gets (table.assign; read only; as every POST it carries an Idempotency-Key). The type’s zones limit the list; its days and times are judged on save. Create with `seat: {type: "auto"}` to take the best one. DR-207, DR-210: with `anySize` free tables that are too small are in the list too, and `unavailable` names the others with the reason; `reservationId` names the saved booking the list is for. */
         post: operations["listFeasibleSeatsForDraft"];
         delete?: never;
         options?: never;
@@ -9460,6 +9460,12 @@ export interface components {
             }[];
             reasons: string[];
             durationMinutes: number;
+            unavailable?: {
+                /** Format: uuid */
+                id: string;
+                /** @enum {string} */
+                reason: "occupied" | "blocked" | "other";
+            }[];
         };
         AssignmentLockRequest: {
             version: number;
@@ -13538,6 +13544,18 @@ export interface components {
                 code: string | null;
                 rollback: ("reverted" | "skipped" | "unchanged" | "error") | null;
                 rollbackCode: string | null;
+                issues: {
+                    field: ("guest.externalId" | "guest.name" | "guest.firstName" | "guest.lastName" | "guest.email" | "guest.phone" | "guest.language" | "guest.tags" | "guest.notes" | "guest.marketingConsent" | "guest.marketingConsentAt" | "guest.smsConsent" | "guest.smsConsentAt" | "guest.dietary" | "guest.blocked" | "guest.salutation" | "guest.companyName" | "guest.status" | "guest.emailAlt" | "guest.phoneAlt" | "guest.lastActivityAt" | "guest.reviewEmailConsent" | "guest.reviewEmailConsentAt" | "guest.reviewSmsConsent" | "guest.reviewSmsConsentAt" | "guest.customerSince" | "guest.importedBookings" | "guest.importedNoShow" | "guest.allergens" | "guest.allergyText" | "guest.country" | "guest.birthday" | "guest.addressLine" | "guest.postalCode" | "guest.town" | "guest.noteField" | "reservation.externalId" | "reservation.guestRef" | "reservation.date" | "reservation.time" | "reservation.partySize" | "reservation.status" | "reservation.source" | "reservation.areaOrTable" | "reservation.durationMin" | "reservation.note" | "reservation.tags" | "reservation.cancelledAt" | "reservation.noShow" | "reservation.createdAt" | "reservation.noteField") | null;
+                    /** @enum {string} */
+                    code: "required_field" | "invalid_value" | "unmapped_value" | "nonexistent_time" | "shared_value" | "ignored_value" | "too_long" | "not_filled" | "computed_value" | "tag_limit";
+                }[];
+                booking: {
+                    date: string | null;
+                    time: string | null;
+                    partySize: number | null;
+                    name: string | null;
+                } | null;
+                kept: boolean;
             }[];
             rowsTotal: number;
         };

@@ -70,6 +70,7 @@ export class AssignmentWorkflowController {
       items: found.ranked.map((seat, index) => toFeasibleSeat(seat, found.partySize, index)),
       reasons: found.reasons,
       durationMinutes: found.durationMinutes,
+      ...(found.unavailable ? { unavailable: found.unavailable } : {}),
     };
   }
 

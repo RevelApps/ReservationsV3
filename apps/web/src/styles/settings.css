@@ -3413,6 +3413,35 @@ button.svc:hover {
   margin: 0;
   padding-left: 16px;
 }
+.inlaadtbl summary {
+  min-height: 32px;
+  margin-top: 4px;
+  cursor: pointer;
+}
+/* On a phone: "Reserveringen" on one line, and a list that was refused shows no empty fields. */
+@container tablelist (max-width: 560px) {
+  .inlaadtbl.tbl.rowcards td::before,
+  .inlaadtbl.tbl.rowcards tbody th::before {
+    flex-basis: 112px;
+  }
+  .inlaadtbl.tbl.rowcards td:empty {
+    display: none;
+  }
+}
+.inlaadwoord {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin-top: 16px;
+}
+.inlaadwoord span {
+  flex: 1 1 280px;
+}
+.inlaadwoord select {
+  flex: 0 1 260px;
+  min-height: 44px;
+}
 .inlaadstatus {
   display: grid;
   gap: 6px;

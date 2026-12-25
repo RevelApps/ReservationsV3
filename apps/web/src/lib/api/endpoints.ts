@@ -244,6 +244,7 @@ import {
   RegistrationSettings,
   type DietaryPermission,
   ImportExceptions,
+  ImportReport,
   type ExceptionCause,
   ImportJob,
   ImportOverbooking,
@@ -1279,6 +1280,9 @@ export const api = {
     }),
   rollbackImport: (scope: Scope, id: string, body: RollbackImportRequest, keyed: Keyed = {}) =>
     apiRequest('POST', at(scope, `/imports/${encodeURIComponent(id)}/rollback`), { body, schema: ImportJob, ...keyed }),
+  /** The reservations that did not simply go through, with name and time. */
+  importReport: (scope: Scope, id: string) =>
+    apiRequest('GET', at(scope, `/imports/${encodeURIComponent(id)}/report`), { schema: ImportReport }),
   /** The report as CSV (every row, codes only). */
   importReportCsv: (scope: Scope, id: string) =>
     apiDownload(at(scope, `/imports/${encodeURIComponent(id)}/report${query({ format: 'csv' })}`)),

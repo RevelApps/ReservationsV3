@@ -1,5 +1,5 @@
-import type { ImportJob, ImportTypeChoice, ReservationType } from '@guestit/contracts';
-import { pickLocale } from '@guestit/contracts';
+import type { ImportJob, ImportReportRow, ImportTypeChoice, ReservationType } from '@guestit/contracts';
+import { blockingIssues, pickLocale } from '@guestit/contracts';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -24,9 +24,14 @@ import { DryRunSection } from './DryRun';
  *
  * The days are imported in turn, each with a new dry run first, so a guest or
  * a table of an earlier day is known when the next one is checked.
+ *
+ * DR-213: no reservation falls away in silence. A status word that is not
+ * known is asked once for all days before anything is imported, and the screen
+ * names every reservation that is not loaded and every one an undo leaves.
  */
 
-type DayState = 'waiting' | 'reading' | 'ready' | 'importing' | 'choice' | 'done' | 'undone' | 'refused' | 'error';
+type DayState =
+  'waiting' | 'reading' | 'ready' | 'importing' | 'choice' | 'done' | 'undone' | 'partly' | 'refused' | 'error';
 
 interface Day {
   key: string;
@@ -35,7 +40,13 @@ interface Day {
   job: ImportJob | null;
   /** The last part of the message key. */
   problem: string | null;
+  /** The reservations that are not loaded, or that an undo left; null when they could not be read. */
+  rows: ImportReportRow[] | null;
 }
+
+/** What staff answer for a status word that is not known: load as this, or leave out. */
+type StatusAnswer = 'confirmed' | 'request' | 'leave';
+type StatusAnswers = Readonly<Record<string, StatusAnswer>>;
 
 interface TypeForm {
   /** '' = none, 'split' = two types, otherwise a type's id. */
@@ -50,9 +61,25 @@ const MAX_FILES = 60;
 /** Lists read side by side: each waits a few seconds for the worker, so one by one a month takes minutes. */
 const READERS = 6;
 const BUSY = new Set(['analyzing', 'validating', 'committing', 'rolling_back']);
-const REFUSED = ['IMPORT_NOT_SERVICE_LIST', 'IMPORT_SERVICE_LIST_TOTALS', 'IMPORT_EMPTY', 'IMPORT_TOO_LARGE'] as const;
+const REFUSED = [
+  'IMPORT_NOT_SERVICE_LIST',
+  'IMPORT_SERVICE_LIST_TOTALS',
+  'IMPORT_SERVICE_LIST_LAYOUT',
+  'IMPORT_EMPTY',
+  'IMPORT_TOO_LARGE',
+] as const;
+/** More names than this under one day are folded away; their number stays in view. */
+const NAMES_SHOWN = 5;
 
 const listOf = (day: Day) => day.job?.schema?.serviceList ?? null;
+/** The status words of the day that are not known, each with its number of reservations. */
+const wordsOf = (job: ImportJob | null) =>
+  (job?.preview?.unmappedValues ?? []).filter(({ field }) => field === 'reservation.status');
+/** The reservations a day that is ready brings, with the answers given so far. */
+const bringsOf = (day: Day, answers: StatusAnswers) =>
+  wordsOf(day.job)
+    .filter(({ value }) => answers[value] && answers[value] !== 'leave')
+    .reduce((sum, { count }) => sum + count, listOf(day)!.reservations - (day.job?.preview?.invalid ?? 0));
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 function choiceOf(form: TypeForm): ImportTypeChoice | null {
@@ -83,6 +110,7 @@ export function ServiceListImportPage() {
   const [provider, setProvider] = useState<'zenchef' | 'other'>('zenchef');
   const [days, setDays] = useState<Day[]>([]);
   const [forms, setForms] = useState<Record<string, TypeForm>>({});
+  const [answers, setAnswers] = useState<StatusAnswers>({});
   const [busy, setBusy] = useState<'reading' | 'importing' | null>(null);
   const [dragging, setDragging] = useState(false);
   const [tooMany, setTooMany] = useState(false);
@@ -130,6 +158,15 @@ export function ServiceListImportPage() {
     return current;
   }
 
+  /** The reservations to name. When they cannot be read, the day itself is still loaded or undone. */
+  const rowsOf = (job: ImportJob): Promise<ImportReportRow[] | null> =>
+    api.importReport(scope, job.id).then(
+      (report) => report.rows,
+      () => null,
+    );
+  /** The reservations the dry run leaves out. */
+  const leftOutOf = async (job: ImportJob) => (job.preview?.invalid ? rowsOf(job) : []);
+
   function problemOf(error: unknown): string {
     return REFUSED.find((code) => isCode(error, code)) ?? 'failed';
   }
@@ -164,7 +201,12 @@ export function ServiceListImportPage() {
         await api.dryRunImport(scope, job.id, { version: job.version }, { idempotencyKey: `${job.id}-check` }),
       );
       const ok = job.status === 'validated';
-      change(day.key, { state: ok ? 'ready' : 'error', job, problem: ok ? null : 'failed' });
+      change(day.key, {
+        state: ok ? 'ready' : 'error',
+        job,
+        problem: ok ? null : 'failed',
+        rows: await leftOutOf(job),
+      });
     } catch (error) {
       const problem = problemOf(error);
       change(day.key, { state: problem === 'failed' ? 'error' : 'refused', problem });
@@ -182,9 +224,11 @@ export function ServiceListImportPage() {
         state: 'waiting' as const,
         job: null,
         problem: null,
+        rows: [],
       },
     }));
-    const dates = new Set(days.filter((day) => day.state !== 'undone').flatMap((day) => listOf(day)?.date ?? []));
+    const undone = (day: Day) => day.state === 'undone' || day.state === 'partly';
+    const dates = new Set(days.filter((day) => !undone(day)).flatMap((day) => listOf(day)?.date ?? []));
     setDays((now) => [...now, ...batch.map(({ day }) => day)]);
     setBusy('reading');
     const queue = [...batch];
@@ -209,17 +253,44 @@ export function ServiceListImportPage() {
         { idempotencyKey: `${job.id}-commit-${job.version}` },
       ),
     );
+    const all = (done.commit?.reservations.created ?? 0) >= listOf(day)!.reservations;
     change(day.key, {
       job: done,
       state: done.status === 'committed' ? 'done' : 'error',
       problem: done.status === 'committed' ? null : 'interrupted',
+      rows: all ? [] : await rowsOf(done),
     });
+  }
+
+  /** The answers for the status words of the day, saved with its mapping; the next dry run uses them. */
+  async function answered(job: ImportJob): Promise<ImportJob> {
+    const mapping = job.mapping!;
+    const column = mapping.entries.find((entry) => entry.targetField === 'reservation.status')?.sourceColumn;
+    const known = mapping.valueMappings;
+    const told = wordsOf(job).flatMap(({ value }) => {
+      const answer = answers[value];
+      const saved = known.some((entry) => entry.sourceColumn === column && entry.sourceValue === value);
+      return column && answer && answer !== 'leave' && !saved
+        ? [{ sourceColumn: column, sourceValue: value, targetValue: answer }]
+        : [];
+    });
+    if (told.length === 0) return job;
+    return api.mapImport(
+      scope,
+      job.id,
+      {
+        version: job.version,
+        mappings: mapping.entries.map(({ sourceColumn, targetField }) => ({ sourceColumn, targetField })),
+        valueMappings: [...known, ...told],
+      },
+      { idempotencyKey: `${job.id}-map-${job.version}` },
+    );
   }
 
   async function importDay(day: Day): Promise<void> {
     change(day.key, { state: 'importing', problem: null });
     try {
-      const fresh = await api.importJob(scope, day.job!.id);
+      const fresh = await answered(await api.importJob(scope, day.job!.id));
       const list = listOf(day)!;
       const checked = await settled(
         await api.dryRunImport(
@@ -230,7 +301,8 @@ export function ServiceListImportPage() {
         ),
       );
       if (checked.status !== 'validated') change(day.key, { job: checked, state: 'error', problem: 'failed' });
-      else if (!checked.preview?.ready) change(day.key, { job: checked, state: 'choice' });
+      else if (!checked.preview?.ready)
+        change(day.key, { job: checked, state: 'choice', rows: await leftOutOf(checked) });
       else await commit(day, checked);
     } catch {
       change(day.key, { state: 'error', problem: 'interrupted' });
@@ -283,10 +355,14 @@ export function ServiceListImportPage() {
           { idempotencyKey: `${current.id}-undo-${current.version}` },
         ),
       );
-      const clean = job.status === 'rolled_back';
-      change(day.key, { job, state: clean ? 'undone' : 'error', problem: clean ? null : 'undo' });
+      // What staff changed since the import stays as it is, so the screen must say which ones.
+      const rows = await rowsOf(job);
+      const whole = job.status === 'rolled_back';
+      const clean = whole && (rows ? !rows.some((row) => row.kept) : job.rollback?.skipped === 0);
+      const problem = clean ? null : whole ? 'undo' : 'undoStopped';
+      change(day.key, { job, state: clean ? 'undone' : 'partly', problem, rows });
     } catch {
-      change(day.key, { state: 'error', problem: 'undo' });
+      change(day.key, { state: 'error', problem: 'undoStopped' });
     }
     await finish();
   }
@@ -301,7 +377,12 @@ export function ServiceListImportPage() {
 
   const sorted = [...days].sort((a, b) => (listOf(a)?.date ?? '9').localeCompare(listOf(b)?.date ?? '9'));
   const ready = days.filter((day) => day.state === 'ready');
-  const readyCount = ready.reduce((sum, day) => sum + listOf(day)!.reservations, 0);
+  const readyCount = ready.reduce((sum, day) => sum + bringsOf(day, answers), 0);
+  const words = new Map<string, number>();
+  for (const { value, count } of ready.flatMap((day) => wordsOf(day.job))) {
+    words.set(value, (words.get(value) ?? 0) + count);
+  }
+  const unanswered = [...words.keys()].some((word) => !answers[word]);
   const finished = days.filter((day) => day.state === 'done').length;
 
   return (
@@ -435,10 +516,11 @@ export function ServiceListImportPage() {
                           />
                         ) : null}
                       </td>
-                      <td className="t-sm">{shown ? <Notes day={day} /> : null}</td>
+                      <td className="t-sm">{shown ? <Notes day={day} answers={answers} /> : null}</td>
                       <td>
                         <DayStatus
                           day={day}
+                          unanswered={wordsOf(day.job).some(({ value }) => !answers[value])}
                           busy={busy !== null}
                           onUndo={() => void undo(day)}
                           onRetry={() => change(day.key, { state: 'ready', problem: null })}
@@ -454,11 +536,29 @@ export function ServiceListImportPage() {
               .map((day) => (
                 <Choices key={day.key} day={day} busy={busy !== null} onImport={() => void importChosen(day)} />
               ))}
+            {[...words].map(([word, count]) => (
+              <label key={word} className="inlaadwoord">
+                <span>{t('res.import.status.ask', { word, count })}</span>
+                <select
+                  className="selin"
+                  value={answers[word] ?? ''}
+                  disabled={busy !== null}
+                  onChange={(event) => setAnswers((now) => ({ ...now, [word]: event.target.value as StatusAnswer }))}
+                >
+                  <option value="" disabled>
+                    {t('res.import.status.choose')}
+                  </option>
+                  <option value="confirmed">{t('res.import.status.confirmed')}</option>
+                  <option value="request">{t('res.import.status.request')}</option>
+                  <option value="leave">{t('res.import.status.leave')}</option>
+                </select>
+              </label>
+            ))}
             <div className="inlaadactie">
               <button
                 type="button"
                 className="btn-primary"
-                disabled={busy !== null || ready.length === 0}
+                disabled={busy !== null || ready.length === 0 || unanswered}
                 data-testid="service-list-import"
                 onClick={() => void importAll()}
               >
@@ -547,25 +647,83 @@ function TypeSelect({
   );
 }
 
-/** What staff must know about the day: what is not imported as it was. */
-function Notes({ day }: { day: Day }) {
+/** Why a reservation is not loaded. */
+function whyOf(row: ImportReportRow): 'status' | 'name' | 'erased' | 'skipped' | 'other' {
+  if (row.code === 'guest_anonymised') return 'erased';
+  if (row.code === 'guest_skipped' || row.code === 'no_change') return 'skipped';
+  const field = blockingIssues(row.issues)[0]?.field;
+  return field === 'reservation.status' ? 'status' : field === 'guest.name' ? 'name' : 'other';
+}
+
+/** The reservations of the day that are not loaded, or that the undo left, one line each. */
+function useNames(day: Day, answers: StatusAnswers): string[] {
   const { t } = useTranslation();
+  const before = day.state === 'ready' || day.state === 'importing' || day.state === 'choice';
+  if (!before && day.state !== 'done' && day.state !== 'partly') return [];
+  const given = wordsOf(day.job).map(({ value }) => answers[value]);
+  return (day.rows ?? []).flatMap((row) => {
+    const { time, name, partySize } = row.booking ?? {};
+    const who = row.booking
+      ? t('res.import.who', { time: time ?? '', name: name ?? t('res.import.noName'), count: partySize ?? 0 })
+      : t('res.import.whoErased');
+    if (day.state === 'partly') return row.kept ? [t('res.import.stays', { who })] : [];
+    // It is in the planner already: counted under "Status", not named.
+    if (row.code === 'already_imported') return [];
+    const why = whyOf(row);
+    const reason = t(`res.import.why.${why}`);
+    if (!before) return [t('res.import.notLoaded', { who, reason })];
+    // The question above the button is about these.
+    if (why === 'status' && given.length > 0) {
+      if (given.every((answer) => answer && answer !== 'leave')) return [];
+      if (given.some((answer) => answer !== 'leave')) return [t('res.import.otherStatus', { who, reason })];
+    }
+    return [t('res.import.willNotLoad', { who, reason })];
+  });
+}
+
+/** What staff must know about the day: what is not imported as it was, by name. */
+function Notes({ day, answers }: { day: Day; answers: StatusAnswers }) {
+  const { t } = useTranslation();
+  const names = useNames(day, answers);
   const list = listOf(day)!;
   const preview = day.job?.preview;
+  const phones = preview?.notices?.find(({ field, code }) => field === 'guest.phone' && code === 'ignored_value');
   // The dry run counts the tables that are unknown or taken; a party at several tables has none to match.
   const withoutTable = (preview?.reservations.withoutTable ?? 0) + list.severalTables;
   const lines = [
     ...list.blockers.map((blocker) => t('res.import.note.blocker', { time: blocker.time, count: blocker.tables })),
     ...(withoutTable > 0 ? [t('res.import.note.withoutTable', { count: withoutTable })] : []),
     ...(list.checkRemarks > 0 ? [t('res.import.note.remarks', { count: list.checkRemarks })] : []),
-    ...(preview && preview.invalid > 0 ? [t('res.import.note.invalid', { count: preview.invalid })] : []),
+    ...(phones ? [t('res.import.note.phone', { count: phones.count })] : []),
+    ...(preview?.invalid && day.rows === null && day.state === 'ready'
+      ? [t('res.import.note.invalid', { count: preview.invalid })]
+      : []),
     ...(day.job?.sameFileAs && day.state === 'ready' ? [t('res.import.note.again')] : []),
+    ...(names.length <= NAMES_SHOWN ? names : []),
   ];
-  if (lines.length === 0) return <span className="ink3">{t('res.import.note.none')}</span>;
+  if (lines.length === 0 && names.length === 0) return <span className="ink3">{t('res.import.note.none')}</span>;
+  return (
+    <>
+      {lines.length > 0 ? <Lines of={lines} /> : null}
+      {names.length > NAMES_SHOWN ? (
+        <details>
+          <summary>
+            {day.state === 'partly'
+              ? t('res.import.manyStay', { count: names.length })
+              : t('res.import.manyLeftOut', { count: names.length })}
+          </summary>
+          <Lines of={names} />
+        </details>
+      ) : null}
+    </>
+  );
+}
+
+function Lines({ of }: { of: string[] }) {
   return (
     <ul className="inlaadnotes">
-      {lines.map((line) => (
-        <li key={line}>{line}</li>
+      {of.map((line, i) => (
+        <li key={`${i} ${line}`}>{line}</li>
       ))}
     </ul>
   );
@@ -579,17 +737,21 @@ const TONE: Record<DayState, string> = {
   choice: 'cau',
   done: 'pos',
   undone: 'neu',
+  partly: 'cau',
   refused: 'neg',
   error: 'neg',
 };
 
 function DayStatus({
   day,
+  unanswered,
   busy,
   onUndo,
   onRetry,
 }: {
   day: Day;
+  /** A status word of the day still has its question open. */
+  unanswered: boolean;
   busy: boolean;
   onUndo: () => void;
   onRetry: () => void;
@@ -597,16 +759,24 @@ function DayStatus({
   const { t } = useTranslation();
   const [asking, setAsking] = useState(false);
   const made = day.job?.commit?.reservations.created ?? 0;
-  const skipped = Math.max(0, (listOf(day)?.reservations ?? 0) - made);
+  // Who is not loaded stands by name under "Let op"; what was there already is only counted.
+  const already = day.rows?.filter((row) => row.code === 'already_imported').length ?? 0;
+  const skipped = day.rows ? 0 : Math.max(0, (listOf(day)?.reservations ?? 0) - made);
+  const kept = day.rows?.filter((row) => row.kept).length ?? 0;
+  const shown = day.state === 'ready' && unanswered ? 'choice' : day.state;
   return (
     <div className="inlaadstatus">
-      <span className={`pill ${TONE[day.state]}`}>{t(`res.import.state.${day.state}`)}</span>
+      <span className={`pill ${TONE[shown]}`}>{t(`res.import.state.${shown}`)}</span>
       {day.problem ? <span className="t-sm">{t(`res.import.error.${day.problem}`)}</span> : null}
       {day.state === 'done' ? (
         <span className="t-sm ink2">
           {t('res.import.result', { count: made })}
+          {already > 0 ? ` ${t('res.import.resultAlready', { count: already })}` : ''}
           {skipped > 0 ? ` ${t('res.import.resultSkipped', { count: skipped })}` : ''}
         </span>
+      ) : null}
+      {day.state === 'undone' || (day.state === 'partly' && day.rows) ? (
+        <span className="t-sm ink2">{t('res.import.resultUndone', { count: made - kept })}</span>
       ) : null}
       {day.state === 'error' && day.problem === 'interrupted' && day.job?.status === 'validated' ? (
         <button type="button" className="btn-secondary" disabled={busy} onClick={onRetry}>

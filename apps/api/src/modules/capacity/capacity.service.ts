@@ -36,6 +36,15 @@ import { loadReservationSettings } from '../reservations/reservation-records';
 import { typeDurationOf, typeRuleOf } from '../reservation-types/reservation-type-records';
 import { loadCapacitySettings, loadLiveBookings, toRuleSettings } from './capacity-records';
 
+/** The foreign keys that say a table or combination no longer exists. */
+const SEAT_KEYS = new Set([
+  'table_assignment_table_fkey',
+  'table_assignment_combination_fkey',
+  'table_occupancy_table_fkey',
+  'capacity_hold_table_fkey',
+  'capacity_hold_combination_fkey',
+]);
+
 /** What to check: a table or combination, or a zone without a table (CAP-008). */
 export interface CapacityRequest {
   date: string;
@@ -65,6 +74,14 @@ export interface CapacityRequest {
   serviceZones?: boolean;
   /** DR-207: the seat the reservation already has and its party there; its size never refuses what stays. */
   keepSeat?: { seatId: string; partySize: number };
+  /** DR-210: the zone the reservation already waits in without a table, and its party there. */
+  keepZone?: { zoneId: string; partySize: number };
+  /**
+   * DR-210: false skips the opening hours, the arrival pacing and the service
+   * limit: staff give a saved booking another table and its arrival, party,
+   * stay and type stay. Applied by default.
+   */
+  timeLimits?: boolean;
 }
 
 export interface Override {
@@ -168,26 +185,28 @@ export class CapacityService extends ScopedRepository {
       const settings = await loadCapacitySettings(trx, location);
       const now = this.clock.now();
       const expiresAt = new Date(now.getTime() + settings.holdMinutes * MINUTE);
-      const row = await trx
-        .insertInto('capacity_hold')
-        .values({
-          organisation_id: scope.organisationId,
-          location_id: location,
-          business_date: checked.businessDate as never,
-          service_id: checked.serviceId,
-          start_at: checked.candidate.startsAt,
-          duration_min: checked.candidate.durationMinutes,
-          party_size: checked.candidate.partySize,
-          zone_id: checked.zoneId,
-          table_id: checked.seat?.kind === 'table' ? checked.seat.seatId : null,
-          combination_id: checked.seat?.kind === 'combination' ? checked.seat.seatId : null,
-          channel: request.channel,
-          created_by: actor.actorId,
-          expires_at: expiresAt,
-          created_at: now,
-        })
-        .returning('id')
-        .executeTakeFirstOrThrow();
+      const row = await this.occupy(() =>
+        trx
+          .insertInto('capacity_hold')
+          .values({
+            organisation_id: scope.organisationId,
+            location_id: location,
+            business_date: checked.businessDate as never,
+            service_id: checked.serviceId,
+            start_at: checked.candidate.startsAt,
+            duration_min: checked.candidate.durationMinutes,
+            party_size: checked.candidate.partySize,
+            zone_id: checked.zoneId,
+            table_id: checked.seat?.kind === 'table' ? checked.seat.seatId : null,
+            combination_id: checked.seat?.kind === 'combination' ? checked.seat.seatId : null,
+            channel: request.channel,
+            created_by: actor.actorId,
+            expires_at: expiresAt,
+            created_at: now,
+          })
+          .returning('id')
+          .executeTakeFirstOrThrow(),
+      );
       const hold: Hold = {
         id: row.id,
         locationId: location,
@@ -254,7 +273,15 @@ export class CapacityService extends ScopedRepository {
     if (extra.autoSeat ? named !== 0 : named !== 1) {
       throw ApiError.validation([{ field: 'seatId', code: 'seat_or_zone' }]);
     }
-    const { world, candidate, base, typeZoneIds } = await this.evaluate(trx, scope, request, extra, true);
+    // DR-210: `too-small` is about a table staff name; the server never chooses one that is too small.
+    const overrides = extra.autoSeat ? extra.overrides?.filter((code) => code !== 'too-small') : extra.overrides;
+    const { world, candidate, base, typeZoneIds } = await this.evaluate(
+      trx,
+      scope,
+      request,
+      { ...extra, overrides },
+      true,
+    );
     if (extra.autoSeat) {
       if (extra.groupRequest) {
         const zoneId = chooseZone(world, candidate);
@@ -273,11 +300,15 @@ export class CapacityService extends ScopedRepository {
         const set = feasibleSet(world, candidate);
         const proposable = rankSeats(set.feasible, candidate.partySize).some((seat) => seat.proposable);
         if (set.candidateReasons.length === 0 && !proposable) {
-          return { ...base, seat: null, zoneId: chooseZone(world, candidate), overridden: [] };
+          const zoneId = chooseZone(world, candidate);
+          // DR-210: what an override waived is recorded too when the server chooses the place.
+          const { overridden } = overrides?.length ? validateZone(world, candidate, zoneId) : { overridden: [] };
+          return { ...base, seat: null, zoneId, overridden };
         }
       }
       const seat = chooseSeat(world, candidate, { requestZones: !extra.notGuest });
-      return { ...base, seat, zoneId: seat.zoneId, overridden: [] };
+      const { overridden } = overrides?.length ? validateSeat(world, candidate, seat.seatId) : { overridden: [] };
+      return { ...base, seat, zoneId: seat.zoneId, overridden };
     }
     if (request.seatId !== undefined) {
       const seat = seatsOf(world).find((candidateSeat) => candidateSeat.seatId === request.seatId) ?? null;
@@ -376,6 +407,8 @@ export class CapacityService extends ScopedRepository {
       groupRequest: extra.groupRequest,
       ...(request.serviceZones === false ? { serviceZones: false } : {}),
       ...(request.keepSeat ? { keepSeat: request.keepSeat } : {}),
+      ...(request.keepZone ? { keepZone: request.keepZone } : {}),
+      ...(request.timeLimits === false ? { timeLimits: false } : {}),
       ...(typeRule
         ? {
             typeRule: {
@@ -519,7 +552,11 @@ export class CapacityService extends ScopedRepository {
     return found;
   }
 
-  /** An override needs overridable codes, a reason and `reservation.overbook` (CAP-007). */
+  /**
+   * An override needs overridable codes, a reason and `reservation.overbook`
+   * (CAP-007). `too-small` alone needs `table.assign` (DR-210): seating a party
+   * at a table that is too small is a choice of table, not of a rule.
+   */
   async authoriseOverride(scope: TenantContext, override: Override, actor: AuditActor): Promise<void> {
     const details: ErrorDetail[] = [];
     if (override.codes.length === 0) details.push({ field: 'override.codes', code: 'empty' });
@@ -531,21 +568,29 @@ export class CapacityService extends ScopedRepository {
     if (reason.length === 0 || reason.length > 500) details.push({ field: 'override.reason', code: 'required' });
     if (details.length > 0) throw ApiError.validation(details);
     if (actor.actorType !== 'staff' || !actor.actorId) throw ApiError.forbidden();
-    const decision = await this.permissions.decide(actor.actorId, 'reservation.overbook', {
+    const onlyTable = override.codes.every((code) => code === 'too-small');
+    const decision = await this.permissions.decide(actor.actorId, onlyTable ? 'table.assign' : 'reservation.overbook', {
       organisationId: scope.organisationId,
       locationId: locationOf(scope),
     });
     if (decision !== 'granted') throw ApiError.forbidden();
   }
 
-  /** Runs a seat write; the exclusion constraint's 23P01 becomes 409 CAPACITY_CHANGED. */
+  /**
+   * Runs a seat write; the exclusion constraint's 23P01 becomes 409
+   * CAPACITY_CHANGED. A table or combination deleted in Settings since it was
+   * read is refused like any table that is not there (422), never a 500.
+   */
   async occupy<T>(write: () => Promise<T>): Promise<T> {
     try {
       return await write();
     } catch (error) {
+      const { code, constraint } = error as { code?: string; constraint?: string };
       // The exclusion constraint saw a concurrent occupancy the lock did not cover.
-      if ((error as { code?: string }).code === '23P01')
-        throw ApiError.capacityChanged([{ field: 'seatId', code: 'overlap' }]);
+      if (code === '23P01') throw ApiError.capacityChanged([{ field: 'seatId', code: 'overlap' }]);
+      if (code === '23503' && constraint !== undefined && SEAT_KEYS.has(constraint)) {
+        throw ApiError.validation([{ field: 'seatId', code: 'no-table' }]);
+      }
       throw error;
     }
   }

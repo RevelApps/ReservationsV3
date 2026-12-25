@@ -408,6 +408,10 @@ describe('a refused change (acceptance 2)', () => {
     fireEvent.change(party, { target: { value: '6' } });
     // FEAT-024 P5: the change saves itself when the field is left; the refusal says why.
     fireEvent.blur(party);
+    // DR-210: which tables go with it is asked at once; closed without an answer, the refusal is still there.
+    const all = await screen.findByRole('dialog', { name: 'Tafel kiezen' });
+    expect(within(all).getByText('4 plaatsen voor 6 gasten')).toBeInTheDocument();
+    fireEvent.click(within(all).getByRole('button', { name: 'Sluiten' }));
     expect(await screen.findByText('Deze tafel is te klein voor dit gezelschap.')).toBeInTheDocument();
     expect(screen.getByText('Niet opgeslagen')).toBeInTheDocument();
     const row = within(screen.getByRole('table', { name: 'Reserveringen' })).getAllByRole('row')[1]!;

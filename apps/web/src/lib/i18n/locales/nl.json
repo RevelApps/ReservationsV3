@@ -622,6 +622,10 @@
         "overlap": "Deze tafel is op dit tijdstip al bezet.",
         "occupied": "Deze tafel is op dit tijdstip al bezet.",
         "too-small": "Deze tafel is te klein voor dit gezelschap.",
+        "other_zone": "Tafels uit verschillende zones kun je niet samenvoegen.",
+        "unknown_table": "Deze tafel bestaat niet meer. Kies een andere.",
+        "table_archived": "Deze tafel is niet meer in gebruik. Kies een andere.",
+        "not_for_offer": "Een aanbod kan voor één tafel. Kies één tafel.",
         "no-fitting-seat": "Er is geen tafel die bij dit gezelschap past.",
         "no-table": "Er is op dit tijdstip geen passende tafel vrij.",
         "no-zone": "Er is op dit tijdstip geen zone met ruimte.",
@@ -973,7 +977,8 @@
         "withoutTable": "{count, plural, one {# reservering komt zonder tafel; de tafel uit Zenchef staat in de notitie} other {# reserveringen komen zonder tafel; de tafel uit Zenchef staat in de notitie}}",
         "remarks": "{count, plural, one {# opmerking gaat mogelijk over een allergie of dieet: zoek die op in Zenchef} other {# opmerkingen gaan mogelijk over een allergie of dieet: zoek die op in Zenchef}}",
         "invalid": "{count, plural, one {# regel kan niet worden ingeladen} other {# regels kunnen niet worden ingeladen}}",
-        "again": "Deze lijst is al eerder ingeladen. Wat er al staat, wordt overgeslagen."
+        "again": "Deze lijst is al eerder ingeladen. Wat er al staat, wordt overgeslagen.",
+        "phone": "{count, plural, one {# telefoonnummer is niet leesbaar; wat er staat, komt in de notitie} other {# telefoonnummers zijn niet leesbaar; wat er staat, komt in de notitie}}"
       },
       "state": {
         "waiting": "Wacht",
@@ -984,7 +989,8 @@
         "done": "Ingeladen",
         "undone": "Ongedaan gemaakt",
         "refused": "Niet gelezen",
-        "error": "Mislukt"
+        "error": "Mislukt",
+        "partly": "Deels ongedaan gemaakt"
       },
       "error": {
         "IMPORT_NOT_SERVICE_LIST": "Dit is geen afgedrukte lijst uit Zenchef.",
@@ -994,7 +1000,9 @@
         "sameDay": "Deze dag zit er al bij.",
         "failed": "Het lezen is niet gelukt. Probeer het opnieuw.",
         "interrupted": "Het inladen is gestopt. Bekijk deze dag bij Instellingen, Importeren.",
-        "undo": "Niet alles is ongedaan gemaakt: reserveringen die daarna zijn gewijzigd, blijven staan."
+        "undo": "Reserveringen die na het inladen zijn gewijzigd, blijven staan.",
+        "IMPORT_SERVICE_LIST_LAYOUT": "Deze lijst ziet er anders uit dan we kennen. Er is niets ingeladen. Neem contact op met Guestit.",
+        "undoStopped": "Het ongedaan maken is gestopt. Bekijk deze dag bij Instellingen, Importeren."
       },
       "start": "{count, plural, =0 {Reserveringen inladen} one {# reservering inladen} other {# reserveringen inladen}}",
       "safe": "Gasten krijgen geen bericht. Wat er al staat, wordt overgeslagen. Is een reservering daarna in Zenchef gewijzigd of geannuleerd, pas dat dan zelf aan.",
@@ -1008,16 +1016,47 @@
       "undoReason": "Ingeladen dag ongedaan gemaakt",
       "choiceTitle": "Keuze nodig voor {date}",
       "choiceNote": "Sommige gasten lijken op een gast die al bekend is. Kies hieronder wat klopt en laad de dag daarna in.",
-      "choiceImport": "{date} inladen"
+      "choiceImport": "{date} inladen",
+      "status": {
+        "ask": "{count, plural, one {# reservering heeft} other {# reserveringen hebben}} in Zenchef de status “{word}”. Wat doen we daarmee?",
+        "choose": "Kies…",
+        "confirmed": "Inladen als bevestigd",
+        "request": "Inladen als aanvraag",
+        "leave": "Niet inladen"
+      },
+      "who": "{time} {name}, {count, plural, one {# persoon} other {# personen}}",
+      "noName": "zonder naam",
+      "whoErased": "Een gast die intussen is gewist",
+      "why": {
+        "status": "andere status in Zenchef",
+        "name": "geen naam op de lijst",
+        "erased": "gewist op verzoek",
+        "skipped": "door jou overgeslagen",
+        "other": "gegevens niet compleet"
+      },
+      "willNotLoad": "{who}: wordt niet ingeladen ({reason})",
+      "notLoaded": "{who}: niet ingeladen ({reason})",
+      "otherStatus": "{who}: {reason}",
+      "stays": "{who}: blijft staan",
+      "manyLeftOut": "{count, plural, one {# reservering vraagt aandacht} other {# reserveringen vragen aandacht}}",
+      "manyStay": "{count, plural, one {# reservering blijft staan} other {# reserveringen blijven staan}}",
+      "resultAlready": "{count, plural, one {# stond er al in.} other {# stonden er al in.}}",
+      "resultUndone": "{count, plural, one {# reservering geannuleerd.} other {# reserveringen geannuleerd.}}"
     },
-    "join": {
-      "title": "Tafel {table} is voor {seats}, de groep is {party}.",
-      "add": "Tafel toevoegen",
-      "none": "In deze zone is geen andere tafel vrij.",
-      "sum": "{seats} van {party} plaatsen",
+    "pick": {
+      "title": "Tafel kiezen",
+      "other": "Andere tafels…",
+      "none": "Nog geen tafel gekozen",
+      "best": "Voorstel: {tables}",
+      "sum": "{seats, plural, one {# plaats} other {# plaatsen}} voor {party, plural, one {# gast} other {# gasten}}",
       "save": "Toewijzen",
-      "small": "Kleinere tafel",
-      "reason": "Bewust gekozen: {party} gasten op {table}"
+      "reason": "Bewust gekozen: {party} gasten op {table}",
+      "reasonLater": "Bewust nog zonder tafel: {party} gasten",
+      "state": {
+        "occupied": "bezet",
+        "blocked": "dicht",
+        "other": "kan niet"
+      }
     }
   },
   "wait": {

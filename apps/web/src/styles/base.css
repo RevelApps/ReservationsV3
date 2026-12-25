@@ -325,6 +325,9 @@ button[disabled] {
   left: 50%;
   transform: translateX(-50%);
   z-index: 200;
+  /* From `left: 50%` a box takes at most half the screen: on a phone a message became a narrow column. */
+  width: max-content;
+  max-width: calc(100vw - 32px);
 }
 .toast {
   background: var(--ink);
@@ -342,6 +345,7 @@ button[disabled] {
   gap: 14px;
 }
 .toast-act {
+  flex: none;
   margin-left: auto;
   background: none;
   border: 0;
@@ -352,6 +356,7 @@ button[disabled] {
   text-underline-offset: 3px;
   cursor: pointer;
   padding: 2px 0;
+  white-space: nowrap;
 }
 
 .card {

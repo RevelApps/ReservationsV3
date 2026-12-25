@@ -13,7 +13,8 @@ import { LocalDateString, LocalTimeOfDay } from '../services/service.ts';
  *   GET   /reservations?businessDate&status&zone&q&unassigned  reservation.read
  *         /reservations?from&to&unassigned=true                (block B18: the "to be assigned" work list)
  *   POST  /reservations                                        reservation.create (+ table.assign with a table,
- *                                                              + reservation.overbook with an override)
+ *                                                              + reservation.overbook with an override other than
+ *                                                                too-small, DR-210)
  *   GET   /reservations/{reservationId}                        reservation.read
  *   PATCH /reservations/{reservationId}                        reservation.modify (+ table.assign on a seat change)
  *   POST  /reservations/{reservationId}/cancel                 reservation.cancel
@@ -87,7 +88,7 @@ export type GuestContact = z.infer<typeof GuestContact>;
 /**
  * The limits staff may override with `reservation.overbook` and a reason
  * (CAP-007); since FEAT-020 also the reservation type's day, time and zone
- * rules (register DR-139).
+ * rules (register DR-139). `too-small` alone needs `table.assign` (DR-210).
  */
 export const OverridableCode = z.enum([
   'outside-service',
@@ -101,7 +102,8 @@ export const OverridableCode = z.enum([
   'blocked',
   // DR-191 (K): an arrival date outside the type's period.
   'type-period',
-  // DR-207: a table staff choose on purpose for a party it is too small for.
+  // DR-207, DR-210: a table staff choose on purpose for a party it is too small for, or no table yet for a party no
+  // table is large enough for. It waives the zone's seat limit with it, for the chosen seat only.
   'too-small',
 ]);
 export type OverridableCode = z.infer<typeof OverridableCode>;
@@ -392,7 +394,8 @@ export type RestoreReservationRequest = z.infer<typeof RestoreReservationRequest
 /**
  * POST /reservations/{id}/confirm — staff confirm a request (RES-014): the full
  * check runs without the large-party exemption; staff may name the table or
- * zone and, with reservation.overbook, override soft limits.
+ * zone and, with reservation.overbook, override soft limits (`too-small`
+ * needs `table.assign`, DR-210).
  */
 export const ConfirmRequestRequest = z.strictObject({
   version: z.int().min(1).optional(),

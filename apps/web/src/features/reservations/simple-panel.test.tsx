@@ -164,6 +164,57 @@ describe('the simple reservation panel', () => {
     await waitFor(() => expect(api.count(`POST ${BASE}/reservations/${r.id}/cancel`)).toBe(1));
   });
 
+  it('a large party is typed at once and saved once, when the field is left', async () => {
+    const r = reservation(1, { partySize: 2, seatId: null });
+    const api = setup([r], HOST, {
+      [`PATCH ${BASE}/reservations/${r.id}`]: () => result({ ...r, partySize: 15, version: 2 }),
+    });
+    renderApp(page(`&r=${r.id}`));
+    fireEvent.click(await screen.findByRole('button', { name: 'Wijzigen' }));
+    const party = screen.getByRole('textbox', { name: 'Personen' });
+    // A phone that leaves the cursor behind the number: the first digit still starts a new one.
+    fireEvent.input(party, { target: { value: '21' }, data: '1' });
+    expect(party).toHaveValue('1');
+    fireEvent.input(party, { target: { value: '15' }, data: '5' });
+    expect(party).toHaveValue('15');
+    expect(api.count(`PATCH ${BASE}/reservations/${r.id}`)).toBe(0);
+    fireEvent.blur(party);
+    await waitFor(() => expect(api.count(`PATCH ${BASE}/reservations/${r.id}`)).toBe(1));
+    expect(api.calls.find((c) => c.key.startsWith('PATCH'))!.body).toMatchObject({
+      version: 1,
+      patch: { partySize: 15 },
+    });
+  });
+
+  it('+ after typing counts on from the typed number, also while the field keeps the focus', async () => {
+    const r = reservation(1, { partySize: 2, seatId: null });
+    let saved = r;
+    const api = setup([r], HOST, {
+      [`PATCH ${BASE}/reservations/${r.id}`]: (body) => {
+        const { patch } = body as { patch: { partySize: number } };
+        saved = { ...saved, partySize: patch.partySize, version: saved.version + 1 };
+        return result(saved);
+      },
+    });
+    renderApp(page(`&r=${r.id}`));
+    fireEvent.click(await screen.findByRole('button', { name: 'Wijzigen' }));
+    const party = screen.getByRole('textbox', { name: 'Personen' });
+    fireEvent.change(party, { target: { value: '15' } });
+    expect(party).toHaveValue('15');
+    // An iPhone leaves the field focused when a button is tapped: no blur comes first.
+    fireEvent.click(screen.getByRole('button', { name: 'Eén persoon meer' }));
+    expect(party).toHaveValue('16');
+    await waitFor(() => expect(api.count(`PATCH ${BASE}/reservations/${r.id}`)).toBe(1));
+    expect(api.calls.find((c) => c.key.startsWith('PATCH'))!.body).toMatchObject({ patch: { partySize: 16 } });
+    // The next digit starts a new number again, and an empty field keeps the last one.
+    fireEvent.input(party, { target: { value: '168' }, data: '8' });
+    expect(party).toHaveValue('8');
+    fireEvent.input(party, { target: { value: '' } });
+    expect(party).toHaveValue('');
+    fireEvent.blur(party);
+    expect(party).toHaveValue('8');
+  });
+
   it('Floor Staff read it and mark the arrival; they change and cancel nothing', async () => {
     const r = reservation(1);
     setup([r], FLOOR_STAFF);

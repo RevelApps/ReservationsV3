@@ -6,6 +6,7 @@ import { ReservationFiles } from '../attachments/ReservationFiles';
 import { AdvancedRow, AdvancedRows } from './AdvancedRows';
 import { BookingFacts, BookingNote, type CardStatus, StatusChip } from './BookingFacts';
 import { originLabel } from './labels';
+import { PartyInput } from './PartyInput';
 
 export interface SimpleOption {
   value: string;
@@ -29,13 +30,15 @@ interface Props {
   editable: boolean;
   party: number;
   onParty: (value: number) => void;
+  /** While the number is typed; saved with `onLeave`, so the first digit of 15 is never saved as 1. */
+  onTypeParty: (value: number) => void;
   date: string;
   onDate: (value: string) => void;
   times: SimpleOption[];
   time: string;
   onTime: (value: string) => void;
   tables: SimpleOption[];
-  /** "+" beside the table: adds one to it (DR-207). */
+  /** "+" beside the table: every table, with this one on (DR-207, DR-210). */
   addTable?: ReactNode;
   tableValue: string;
   /** null: this person may not choose a table, or the table is locked. */
@@ -49,7 +52,7 @@ interface Props {
   onCancel: (() => void) | null;
   /** Only for who manages the location; everyone else sees this panel only. */
   onAdvanced: ((part: 'attachments' | 'invoice' | null) => void) | null;
-  /** "Move": the panel closes and the next tapped table is the new one. */
+  /** "Move": the panel closes and the next tapped table is the new one; without a table every table is shown. */
   onMove?: () => void;
   onClose: () => void;
 }
@@ -132,8 +135,8 @@ export function SimpleReservation(p: Props) {
               </button>
             ) : null}
             {p.onMove ? (
-              <button type="button" className="btn-secondary sr-move" onClick={p.onMove}>
-                <Icon name="table" /> {t('res.move.button')}
+              <button type="button" className={`btn-secondary${r.seatId ? ' sr-move' : ''}`} onClick={p.onMove}>
+                <Icon name="table" /> {t(r.seatId ? 'res.move.button' : 'res.pick.title')}
               </button>
             ) : null}
           </div>
@@ -153,9 +156,7 @@ export function SimpleReservation(p: Props) {
                 >
                   −
                 </button>
-                <output id={`${id}-party`} className="val">
-                  {p.party}
-                </output>
+                <PartyInput id={`${id}-party`} value={p.party} onChange={p.onTypeParty} onLeave={p.onLeave} />
                 <button
                   type="button"
                   aria-label={t('res.field.partyMore')}

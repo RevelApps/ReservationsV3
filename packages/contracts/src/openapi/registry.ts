@@ -2210,8 +2210,9 @@ function registerReservations(registry: OpenAPIRegistry): void {
     operationId: 'createReservation',
     tags: ['reservations'],
     summary:
-      'Create a reservation (reservation.create; table.assign with a table; reservation.overbook with an override ' +
-      'of outside-service, arrival-cap or service-cap and a reason). AUTHORITATIVE: the full capacity check runs ' +
+      'Create a reservation (reservation.create; table.assign with a table, also for the override too-small; ' +
+      'reservation.overbook with an override of any other limit and a reason). AUTHORITATIVE: the full capacity ' +
+      'check runs ' +
       'under the capacity lock. The contact is linked to a guest profile on email or phone, never on the name; ' +
       'conflicting evidence leaves it unlinked for a person (guestLink).',
     security,
@@ -3178,7 +3179,9 @@ function registerAssignments(registry: OpenAPIRegistry): void {
     summary:
       'FEAT-023 (DR-160 d): the seats for a booking not saved yet, best first, with the stay it gets (table.assign; ' +
       'read only; as every POST it carries an Idempotency-Key). The type’s zones limit the list; its days and ' +
-      'times are judged on save. Create with `seat: {type: "auto"}` to take the best one.',
+      'times are judged on save. Create with `seat: {type: "auto"}` to take the best one. DR-207, DR-210: with ' +
+      '`anySize` free tables that are too small are in the list too, and `unavailable` names the others with the ' +
+      'reason; `reservationId` names the saved booking the list is for.',
     security,
     parameters: change(),
     request: { body: body('FeasibleDraftRequest') },

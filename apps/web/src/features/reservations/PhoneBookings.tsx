@@ -252,12 +252,18 @@ export function PhoneBookings() {
             onMove={
               move.allowed(selectedReservation)
                 ? () => {
-                    update({
-                      r: null,
-                      view: 'tables',
-                      at: hourOf(tileMoments(operational.data, rows), selectedReservation, date === today ? now : null),
-                      ...(selectedReservation.seatId ? { zone: selectedReservation.zoneId } : {}),
-                    });
+                    // Without a table the booking stays open below the list of tables (DR-210).
+                    if (selectedReservation.seatId)
+                      update({
+                        r: null,
+                        view: 'tables',
+                        at: hourOf(
+                          tileMoments(operational.data, rows),
+                          selectedReservation,
+                          date === today ? now : null,
+                        ),
+                        zone: selectedReservation.zoneId,
+                      });
                     move.begin(selectedReservation);
                   }
                 : undefined

@@ -352,6 +352,8 @@ export function parseRows(
   // Codex review of 8f0b72f4, point 1: the export's own status, labels and codes only in a Zenchef export.
   const zenchefFile = recognisedSource(document.header) !== null;
   const zenchefGuests = hasGuest && !hasReservation && zenchefFile;
+  // DR-213: a printed day list (FEAT-040) has no email; see the phone below.
+  const printedList = document.serviceList !== undefined;
   const mappedFields = new Set(columns.map((c) => c.targetField));
   const countryColumn = columns.find((c) => c.targetField === 'guest.country');
   return document.rows.map((cells, i) => {
@@ -366,8 +368,8 @@ export function parseRows(
     let ratingTag: string | null = null;
     // DR-189: the second email and phone count only for a row without its own (read after the loop).
     const given = new Set<TargetField>();
-    // DR-194: an unreadable phone; decided after the loop, when the row's email is known.
-    let phoneUnreadable = false;
+    // DR-194: an unreadable phone, as the file has it; decided after the loop, when the row's email is known.
+    let unreadablePhone: string | null = null;
     // DR-194 (l), Alex 2026-12-21: as the phone, an unreadable email; decided after the loop, when the phone is known.
     let emailUnreadable = false;
     // DR-194 (l): the source's no-show code among the guest tags.
@@ -412,7 +414,7 @@ export function parseRows(
         // DR-187: an unreadable consent date never stops the row; the import moment dates the consent.
         if (field === 'guest.marketingConsentAt') values.marketingConsentAtUnreadable = true;
         else if (field === 'guest.smsConsentAt') values.smsConsentAtUnreadable = true;
-        else if (field === 'guest.phone') phoneUnreadable = true;
+        else if (field === 'guest.phone') unreadablePhone = raw;
         else if (field === 'guest.email') emailUnreadable = true;
         else issues.push({ field, code: 'invalid_value' });
         continue;
@@ -661,8 +663,17 @@ export function parseRows(
     // DR-194 (l), Alex 2026-12-21: the same for an unreadable email next to a readable phone of the row's own. In a
     // Zenchef guest export every guest with a name becomes a profile, also without a contact: there an unreadable
     // email or phone is always left out with the notice, never the row.
-    if (phoneUnreadable) {
-      issues.push({ field: 'guest.phone', code: values.email || zenchefGuests ? 'ignored_value' : 'invalid_value' });
+    // DR-213: nor does it drop a reservation of a printed day list. The booking is real and the list has no email to
+    // fall back on, so what the list printed goes into the note, where staff can still read it.
+    if (unreadablePhone !== null) {
+      issues.push({
+        field: 'guest.phone',
+        code: values.email || zenchefGuests || printedList ? 'ignored_value' : 'invalid_value',
+      });
+      if (printedList) {
+        const printed = `Telefoon in Zenchef: ${unreadablePhone}`;
+        values.note = [printed, values.note].filter(Boolean).join(' | ').slice(0, IMPORT_NOTE_LIMITS.reservation);
+      }
     }
     if (emailUnreadable) {
       issues.push({ field: 'guest.email', code: values.phone || zenchefGuests ? 'ignored_value' : 'invalid_value' });

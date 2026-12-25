@@ -831,7 +831,10 @@ export type RollbackImportRequest = z.infer<typeof RollbackImportRequest>;
 export const ImportReportQuery = z.strictObject({ format: z.enum(['json', 'csv']).default('json') });
 export type ImportReportQuery = z.infer<typeof ImportReportQuery>;
 
-/** One row of the report that did not simply go through (skipped, failed, or not rolled back). */
+/**
+ * One row of the report that did not simply go through (skipped, failed, or not rolled back). Before the commit: a
+ * reservation the dry run leaves out.
+ */
 export const ImportReportRow = z.object({
   rowNumber: z.int().min(1),
   guestAction: GuestAction,
@@ -840,6 +843,19 @@ export const ImportReportRow = z.object({
   code: ImportCode.nullable(),
   rollback: RollbackRowResult.nullable(),
   rollbackCode: ImportCode.nullable(),
+  /** What the dry run found wrong with the row; codes only. */
+  issues: z.array(RowIssue),
+  /** The reservation as the file has it; null when the row has none, or its guest was anonymised since. */
+  booking: z
+    .object({
+      date: z.string().nullable(),
+      time: z.string().nullable(),
+      partySize: z.int().nullable(),
+      name: z.string().nullable(),
+    })
+    .nullable(),
+  /** The rollback left the row's reservation standing: staff changed it since the import, or its rollback failed. */
+  kept: z.boolean(),
 });
 export type ImportReportRow = z.infer<typeof ImportReportRow>;
 

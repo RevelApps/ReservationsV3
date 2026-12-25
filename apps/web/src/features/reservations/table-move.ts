@@ -5,7 +5,7 @@ import { isLive, type SeatInfo } from './model';
 export type Fit =
   | { kind: 'own' }
   | { kind: 'free' }
-  /** DR-207: too small for the party; who may overbook is asked which table goes with it. */
+  /** DR-207, DR-210: too small for the party; every table is shown with this one on. */
   | { kind: 'small'; count: number }
   | { kind: 'swap'; other: Reservation }
   | { kind: 'no'; why: 'max' | 'min'; count: number }
@@ -17,7 +17,7 @@ export interface FitInput {
   seats: Map<string, SeatInfo>;
   /** The turn time the server keeps after a stay. */
   turnMinutes: number;
-  /** DR-207: this person may seat a party on purpose at a table that does not fit. */
+  /** DR-210: this person may choose a table, so also one that is too small or too large for the party. */
   flexible?: boolean;
 }
 

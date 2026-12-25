@@ -23148,6 +23148,32 @@
             "type": "integer",
             "minimum": -9007199254740991,
             "maximum": 9007199254740991
+          },
+          "unavailable": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                "reason": {
+                  "type": "string",
+                  "enum": [
+                    "occupied",
+                    "blocked",
+                    "other"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "reason"
+              ],
+              "additionalProperties": false
+            }
           }
         },
         "required": [
@@ -46704,6 +46730,149 @@
                       "type": "null"
                     }
                   ]
+                },
+                "issues": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "field": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "enum": [
+                              "guest.externalId",
+                              "guest.name",
+                              "guest.firstName",
+                              "guest.lastName",
+                              "guest.email",
+                              "guest.phone",
+                              "guest.language",
+                              "guest.tags",
+                              "guest.notes",
+                              "guest.marketingConsent",
+                              "guest.marketingConsentAt",
+                              "guest.smsConsent",
+                              "guest.smsConsentAt",
+                              "guest.dietary",
+                              "guest.blocked",
+                              "guest.salutation",
+                              "guest.companyName",
+                              "guest.status",
+                              "guest.emailAlt",
+                              "guest.phoneAlt",
+                              "guest.lastActivityAt",
+                              "guest.reviewEmailConsent",
+                              "guest.reviewEmailConsentAt",
+                              "guest.reviewSmsConsent",
+                              "guest.reviewSmsConsentAt",
+                              "guest.customerSince",
+                              "guest.importedBookings",
+                              "guest.importedNoShow",
+                              "guest.allergens",
+                              "guest.allergyText",
+                              "guest.country",
+                              "guest.birthday",
+                              "guest.addressLine",
+                              "guest.postalCode",
+                              "guest.town",
+                              "guest.noteField",
+                              "reservation.externalId",
+                              "reservation.guestRef",
+                              "reservation.date",
+                              "reservation.time",
+                              "reservation.partySize",
+                              "reservation.status",
+                              "reservation.source",
+                              "reservation.areaOrTable",
+                              "reservation.durationMin",
+                              "reservation.note",
+                              "reservation.tags",
+                              "reservation.cancelledAt",
+                              "reservation.noShow",
+                              "reservation.createdAt",
+                              "reservation.noteField"
+                            ]
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "code": {
+                        "type": "string",
+                        "enum": [
+                          "required_field",
+                          "invalid_value",
+                          "unmapped_value",
+                          "nonexistent_time",
+                          "shared_value",
+                          "ignored_value",
+                          "too_long",
+                          "not_filled",
+                          "computed_value",
+                          "tag_limit"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "field",
+                      "code"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "booking": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "date": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "time": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "partySize": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "name": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "date",
+                        "time",
+                        "partySize",
+                        "name"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "kept": {
+                  "type": "boolean"
                 }
               },
               "required": [
@@ -46713,7 +46882,10 @@
                 "result",
                 "code",
                 "rollback",
-                "rollbackCode"
+                "rollbackCode",
+                "issues",
+                "booking",
+                "kept"
               ],
               "additionalProperties": false
             }
@@ -71082,7 +71254,7 @@
         "tags": [
           "reservations"
         ],
-        "summary": "Create a reservation (reservation.create; table.assign with a table; reservation.overbook with an override of outside-service, arrival-cap or service-cap and a reason). AUTHORITATIVE: the full capacity check runs under the capacity lock. The contact is linked to a guest profile on email or phone, never on the name; conflicting evidence leaves it unlinked for a person (guestLink).",
+        "summary": "Create a reservation (reservation.create; table.assign with a table, also for the override too-small; reservation.overbook with an override of any other limit and a reason). AUTHORITATIVE: the full capacity check runs under the capacity lock. The contact is linked to a guest profile on email or phone, never on the name; conflicting evidence leaves it unlinked for a person (guestLink).",
         "security": [
           {
             "session": []
@@ -76049,7 +76221,7 @@
         "tags": [
           "assignments"
         ],
-        "summary": "FEAT-023 (DR-160 d): the seats for a booking not saved yet, best first, with the stay it gets (table.assign; read only; as every POST it carries an Idempotency-Key). The type’s zones limit the list; its days and times are judged on save. Create with `seat: {type: \"auto\"}` to take the best one.",
+        "summary": "FEAT-023 (DR-160 d): the seats for a booking not saved yet, best first, with the stay it gets (table.assign; read only; as every POST it carries an Idempotency-Key). The type’s zones limit the list; its days and times are judged on save. Create with `seat: {type: \"auto\"}` to take the best one. DR-207, DR-210: with `anySize` free tables that are too small are in the list too, and `unavailable` names the others with the reason; `reservationId` names the saved booking the list is for.",
         "security": [
           {
             "session": []
