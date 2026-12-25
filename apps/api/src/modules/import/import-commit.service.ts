@@ -17,6 +17,7 @@ import {
   type ResumeImportRequest,
   type RollbackImportRequest,
   type RollbackRowResult,
+  type RowIssue,
   type Salutation,
   type TargetField,
   pickLocale,
@@ -1130,6 +1131,8 @@ export class ImportCommitService extends ScopedRepository {
           eb.or([
             eb('result', 'in', ['skipped', 'duplicate', 'error']),
             eb('rollback_result', 'in', ['skipped', 'error']),
+            // Not committed yet: the reservations its plan leaves out.
+            eb.and([eb('result', 'is', null), eb('reservation_action', 'in', ['skip', 'duplicate', 'error'])]),
           ]),
         );
       const rows = await notThrough
@@ -1141,6 +1144,21 @@ export class ImportCommitService extends ScopedRepository {
           'result_code',
           'rollback_result',
           'rollback_code',
+          'plan_json',
+          'normalised_json',
+          (eb) =>
+            eb
+              .exists(
+                eb
+                  .selectFrom('provenance as p')
+                  .innerJoin('reservation as r', 'r.id', 'p.entity_id')
+                  .select('p.id')
+                  .whereRef('p.import_record_id', '=', 'import_record.id')
+                  .where('p.entity_type', '=', 'reservation')
+                  .where('p.rollback_result', 'in', ['skipped', 'error'])
+                  .where('r.booking_status', '!=', 'cancelled'),
+              )
+              .as('kept'),
         ])
         .orderBy('row_number')
         .limit(REPORT_ROWS)
@@ -1468,16 +1486,28 @@ export class ImportCommitService extends ScopedRepository {
     }
   }
 
-  /** A reservation with this number already imported into the location and not rolled back. */
+  /**
+   * A reservation with this number already imported into the location: not rolled back, or left as it is by the
+   * rollback because staff changed it since (or its rollback failed). The guest has that booking, so the same file
+   * again must not make a second one (review 2026-12-24, 83-1).
+   */
   private async importedBefore(trx: Transaction<DB>, scope: TenantContext, externalId: string): Promise<boolean> {
     const found = await trx
-      .selectFrom('provenance')
-      .select('id')
-      .where('organisation_id', '=', scope.organisationId)
-      .where('location_id', '=', locationOf(scope))
-      .where('entity_type', '=', 'reservation')
-      .where('external_id', '=', externalId)
-      .where('rolled_back_at', 'is', null)
+      .selectFrom('provenance as p')
+      .select('p.id')
+      .where('p.organisation_id', '=', scope.organisationId)
+      .where('p.location_id', '=', locationOf(scope))
+      .where('p.entity_type', '=', 'reservation')
+      .where('p.external_id', '=', externalId)
+      .where((eb) =>
+        eb.or([
+          eb('p.rolled_back_at', 'is', null),
+          eb.and([
+            eb('p.rollback_result', 'in', ['skipped', 'error']),
+            eb.exists(eb.selectFrom('reservation as r').select('r.id').whereRef('r.id', '=', 'p.entity_id')),
+          ]),
+        ]),
+      )
       .limit(1)
       .executeTakeFirst();
     return found !== undefined;
@@ -1691,7 +1721,14 @@ function reportRow(r: {
   result_code: string | null;
   rollback_result: string | null;
   rollback_code: string | null;
+  plan_json: unknown;
+  normalised_json: unknown;
+  kept: unknown;
 }): ImportReportRow {
+  const plan = r.plan_json as { issues?: RowIssue[] } | null;
+  // An anonymised guest's row keeps no values (eraseGuestTraces).
+  const values = r.normalised_json as Partial<RowValues>;
+  const { date = null, time = null, partySize = null, name = null } = values;
   return {
     rowNumber: r.row_number,
     guestAction: r.guest_action as GuestAction,
@@ -1700,6 +1737,9 @@ function reportRow(r: {
     code: r.result_code,
     rollback: r.rollback_result as RollbackRowResult | null,
     rollbackCode: r.rollback_code,
+    issues: plan?.issues ?? [],
+    booking: date || time || partySize !== null ? { date, time, partySize, name } : null,
+    kept: r.kept === true,
   };
 }
 

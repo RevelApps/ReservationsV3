@@ -977,7 +977,8 @@
         "withoutTable": "{count, plural, one {# Reservierung kommt ohne Tisch; der Tisch aus Zenchef steht in der Notiz} other {# Reservierungen kommen ohne Tisch; der Tisch aus Zenchef steht in der Notiz}}",
         "remarks": "{count, plural, one {# Bemerkung betrifft vielleicht eine Allergie oder Diät: in Zenchef nachsehen} other {# Bemerkungen betreffen vielleicht eine Allergie oder Diät: in Zenchef nachsehen}}",
         "invalid": "{count, plural, one {# Zeile kann nicht eingelesen werden} other {# Zeilen können nicht eingelesen werden}}",
-        "again": "Diese Liste wurde schon eingelesen. Was schon da ist, wird übersprungen."
+        "again": "Diese Liste wurde schon eingelesen. Was schon da ist, wird übersprungen.",
+        "phone": "{count, plural, one {# Telefonnummer ist nicht lesbar; was dort steht, kommt in die Notiz} other {# Telefonnummern sind nicht lesbar; was dort steht, kommt in die Notiz}}"
       },
       "state": {
         "waiting": "Wartet",
@@ -988,7 +989,8 @@
         "done": "Eingelesen",
         "undone": "Rückgängig gemacht",
         "refused": "Nicht gelesen",
-        "error": "Fehlgeschlagen"
+        "error": "Fehlgeschlagen",
+        "partly": "Teilweise rückgängig"
       },
       "error": {
         "IMPORT_NOT_SERVICE_LIST": "Das ist keine gedruckte Liste aus Zenchef.",
@@ -998,7 +1000,9 @@
         "sameDay": "Dieser Tag ist schon dabei.",
         "failed": "Das Lesen hat nicht geklappt. Versuche es erneut.",
         "interrupted": "Das Einlesen wurde gestoppt. Sieh dir diesen Tag unter Einstellungen, Import an.",
-        "undo": "Nicht alles wurde rückgängig gemacht: danach geänderte Reservierungen bleiben."
+        "undo": "Reservierungen, die nach dem Einlesen geändert wurden, bleiben bestehen.",
+        "IMPORT_SERVICE_LIST_LAYOUT": "Diese Liste sieht anders aus als die, die wir kennen. Es wurde nichts eingelesen. Wende dich an Guestit.",
+        "undoStopped": "Das Rückgängigmachen wurde abgebrochen. Prüfe diesen Tag unter Einstellungen, Import."
       },
       "start": "{count, plural, =0 {Reservierungen einlesen} one {# Reservierung einlesen} other {# Reservierungen einlesen}}",
       "safe": "Gäste erhalten keine Nachricht. Was schon da ist, wird übersprungen. Wird eine Reservierung danach in Zenchef geändert oder storniert, passe sie hier selbst an.",
@@ -1012,7 +1016,32 @@
       "undoReason": "Eingelesener Tag rückgängig gemacht",
       "choiceTitle": "Auswahl nötig für {date}",
       "choiceNote": "Einige Gäste ähneln einem bereits bekannten Gast. Wähle unten, was stimmt, und lies den Tag danach ein.",
-      "choiceImport": "{date} einlesen"
+      "choiceImport": "{date} einlesen",
+      "status": {
+        "ask": "{count, plural, one {# Reservierung hat} other {# Reservierungen haben}} in Zenchef den Status „{word}“. Was machen wir damit?",
+        "choose": "Wählen…",
+        "confirmed": "Als bestätigt einlesen",
+        "request": "Als Anfrage einlesen",
+        "leave": "Nicht einlesen"
+      },
+      "who": "{time} {name}, {count, plural, one {# Person} other {# Personen}}",
+      "noName": "ohne Namen",
+      "whoErased": "Ein inzwischen gelöschter Gast",
+      "why": {
+        "status": "anderer Status in Zenchef",
+        "name": "kein Name auf der Liste",
+        "erased": "auf Wunsch gelöscht",
+        "skipped": "von dir übersprungen",
+        "other": "Angaben nicht vollständig"
+      },
+      "willNotLoad": "{who}: wird nicht eingelesen ({reason})",
+      "notLoaded": "{who}: nicht eingelesen ({reason})",
+      "otherStatus": "{who}: {reason}",
+      "stays": "{who}: bleibt bestehen",
+      "manyLeftOut": "{count, plural, one {# Reservierung braucht Aufmerksamkeit} other {# Reservierungen brauchen Aufmerksamkeit}}",
+      "manyStay": "{count, plural, one {# Reservierung bleibt bestehen} other {# Reservierungen bleiben bestehen}}",
+      "resultAlready": "{count, plural, one {# war schon da.} other {# waren schon da.}}",
+      "resultUndone": "{count, plural, one {# Reservierung storniert.} other {# Reservierungen storniert.}}"
     },
     "pick": {
       "title": "Tisch wählen",

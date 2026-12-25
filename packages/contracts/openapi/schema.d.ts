@@ -13544,6 +13544,18 @@ export interface components {
                 code: string | null;
                 rollback: ("reverted" | "skipped" | "unchanged" | "error") | null;
                 rollbackCode: string | null;
+                issues: {
+                    field: ("guest.externalId" | "guest.name" | "guest.firstName" | "guest.lastName" | "guest.email" | "guest.phone" | "guest.language" | "guest.tags" | "guest.notes" | "guest.marketingConsent" | "guest.marketingConsentAt" | "guest.smsConsent" | "guest.smsConsentAt" | "guest.dietary" | "guest.blocked" | "guest.salutation" | "guest.companyName" | "guest.status" | "guest.emailAlt" | "guest.phoneAlt" | "guest.lastActivityAt" | "guest.reviewEmailConsent" | "guest.reviewEmailConsentAt" | "guest.reviewSmsConsent" | "guest.reviewSmsConsentAt" | "guest.customerSince" | "guest.importedBookings" | "guest.importedNoShow" | "guest.allergens" | "guest.allergyText" | "guest.country" | "guest.birthday" | "guest.addressLine" | "guest.postalCode" | "guest.town" | "guest.noteField" | "reservation.externalId" | "reservation.guestRef" | "reservation.date" | "reservation.time" | "reservation.partySize" | "reservation.status" | "reservation.source" | "reservation.areaOrTable" | "reservation.durationMin" | "reservation.note" | "reservation.tags" | "reservation.cancelledAt" | "reservation.noShow" | "reservation.createdAt" | "reservation.noteField") | null;
+                    /** @enum {string} */
+                    code: "required_field" | "invalid_value" | "unmapped_value" | "nonexistent_time" | "shared_value" | "ignored_value" | "too_long" | "not_filled" | "computed_value" | "tag_limit";
+                }[];
+                booking: {
+                    date: string | null;
+                    time: string | null;
+                    partySize: number | null;
+                    name: string | null;
+                } | null;
+                kept: boolean;
             }[];
             rowsTotal: number;
         };

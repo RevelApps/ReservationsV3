@@ -46730,6 +46730,149 @@
                       "type": "null"
                     }
                   ]
+                },
+                "issues": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "field": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "enum": [
+                              "guest.externalId",
+                              "guest.name",
+                              "guest.firstName",
+                              "guest.lastName",
+                              "guest.email",
+                              "guest.phone",
+                              "guest.language",
+                              "guest.tags",
+                              "guest.notes",
+                              "guest.marketingConsent",
+                              "guest.marketingConsentAt",
+                              "guest.smsConsent",
+                              "guest.smsConsentAt",
+                              "guest.dietary",
+                              "guest.blocked",
+                              "guest.salutation",
+                              "guest.companyName",
+                              "guest.status",
+                              "guest.emailAlt",
+                              "guest.phoneAlt",
+                              "guest.lastActivityAt",
+                              "guest.reviewEmailConsent",
+                              "guest.reviewEmailConsentAt",
+                              "guest.reviewSmsConsent",
+                              "guest.reviewSmsConsentAt",
+                              "guest.customerSince",
+                              "guest.importedBookings",
+                              "guest.importedNoShow",
+                              "guest.allergens",
+                              "guest.allergyText",
+                              "guest.country",
+                              "guest.birthday",
+                              "guest.addressLine",
+                              "guest.postalCode",
+                              "guest.town",
+                              "guest.noteField",
+                              "reservation.externalId",
+                              "reservation.guestRef",
+                              "reservation.date",
+                              "reservation.time",
+                              "reservation.partySize",
+                              "reservation.status",
+                              "reservation.source",
+                              "reservation.areaOrTable",
+                              "reservation.durationMin",
+                              "reservation.note",
+                              "reservation.tags",
+                              "reservation.cancelledAt",
+                              "reservation.noShow",
+                              "reservation.createdAt",
+                              "reservation.noteField"
+                            ]
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "code": {
+                        "type": "string",
+                        "enum": [
+                          "required_field",
+                          "invalid_value",
+                          "unmapped_value",
+                          "nonexistent_time",
+                          "shared_value",
+                          "ignored_value",
+                          "too_long",
+                          "not_filled",
+                          "computed_value",
+                          "tag_limit"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "field",
+                      "code"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "booking": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "date": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "time": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "partySize": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "name": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "date",
+                        "time",
+                        "partySize",
+                        "name"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "kept": {
+                  "type": "boolean"
                 }
               },
               "required": [
@@ -46739,7 +46882,10 @@
                 "result",
                 "code",
                 "rollback",
-                "rollbackCode"
+                "rollbackCode",
+                "issues",
+                "booking",
+                "kept"
               ],
               "additionalProperties": false
             }

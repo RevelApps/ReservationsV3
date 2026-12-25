@@ -44,6 +44,37 @@ describe('an unreadable phone next to a valid email', () => {
     expect(rows[2]!.issues).toEqual([{ field: 'guest.phone', code: 'invalid_value' }]);
   });
 
+  it('on a printed day list the reservation stays, with what was printed in its note (DR-213)', () => {
+    const header = ['Datum', 'Tijd', 'Personen', 'Naam', 'Telefoon', 'Opmerking'];
+    const row = (phone: string, note: string) => ['2027-01-15', '19:00', '2', 'Testgast', phone, note];
+    const cells = [row('12', ''), row('onbekend', 'Gast: raam'), row('+31612345678', ''), row('12', 'x'.repeat(1000))];
+    const mapped = cols([
+      ['Datum', 'reservation.date'],
+      ['Tijd', 'reservation.time'],
+      ['Personen', 'reservation.partySize'],
+      ['Naam', 'guest.name'],
+      ['Telefoon', 'guest.phone'],
+      ['Opmerking', 'reservation.note'],
+    ]);
+    const listed = { ...(doc(header, cells) as object), serviceList: { summary: {}, details: [] } } as never;
+    const rows = parseRows(listed, mapped, [], 'NL');
+    const left = [{ field: 'guest.phone', code: 'ignored_value' }];
+    expect(rows.map((r) => r.issues)).toEqual([left, left, [], left]);
+    expect(rows.map((r) => r.values.phone)).toEqual([null, null, '+31612345678', null]);
+    expect(rows.slice(0, 3).map((r) => r.values.note)).toEqual([
+      'Telefoon in Zenchef: 12',
+      'Telefoon in Zenchef: onbekend | Gast: raam',
+      null,
+    ]);
+    // The number comes first, so a long remark never pushes it out.
+    expect(rows[3]!.values.note).toMatch(/^Telefoon in Zenchef: 12 \| x+$/);
+    expect(rows[3]!.values.note).toHaveLength(1000);
+    // Any other file without an email keeps refusing the row, and its note stays as it was.
+    const other = parseRows(doc(header, cells), mapped, [], 'NL');
+    expect(other[0]!.issues).toEqual([{ field: 'guest.phone', code: 'invalid_value' }]);
+    expect(other[1]!.values.note).toBe('Gast: raam');
+  });
+
   it('in a guest file the same', () => {
     const rows = parseRows(
       doc(['Naam', 'E-mail', 'Telefoon'], [['Testgast Vier', 'vier@example.test', '12']]),

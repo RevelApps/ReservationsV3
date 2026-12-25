@@ -977,7 +977,8 @@
         "withoutTable": "{count, plural, one {# réservation arrive sans table ; la table de Zenchef est dans la note} other {# réservations arrivent sans table ; la table de Zenchef est dans la note}}",
         "remarks": "{count, plural, one {# remarque concerne peut-être une allergie ou un régime : consultez-la dans Zenchef} other {# remarques concernent peut-être une allergie ou un régime : consultez-les dans Zenchef}}",
         "invalid": "{count, plural, one {# ligne ne peut pas être chargée} other {# lignes ne peuvent pas être chargées}}",
-        "again": "Cette liste a déjà été chargée. Ce qui existe déjà est ignoré."
+        "again": "Cette liste a déjà été chargée. Ce qui existe déjà est ignoré.",
+        "phone": "{count, plural, one {# numéro de téléphone est illisible ; ce qui est imprimé va dans la note} other {# numéros de téléphone sont illisibles ; ce qui est imprimé va dans la note}}"
       },
       "state": {
         "waiting": "En attente",
@@ -988,7 +989,8 @@
         "done": "Chargé",
         "undone": "Annulé",
         "refused": "Non lu",
-        "error": "Échec"
+        "error": "Échec",
+        "partly": "Partiellement annulé"
       },
       "error": {
         "IMPORT_NOT_SERVICE_LIST": "Ce n’est pas une liste imprimée de Zenchef.",
@@ -998,7 +1000,9 @@
         "sameDay": "Ce jour est déjà dans la liste.",
         "failed": "La lecture a échoué. Réessayez.",
         "interrupted": "Le chargement s’est arrêté. Consultez ce jour dans Paramètres, Import.",
-        "undo": "Tout n’a pas été annulé : les réservations modifiées depuis restent."
+        "undo": "Les réservations modifiées après le chargement restent en place.",
+        "IMPORT_SERVICE_LIST_LAYOUT": "Cette liste est différente de celles que nous connaissons. Rien n’a été chargé. Contactez Guestit.",
+        "undoStopped": "L’annulation s’est arrêtée. Vérifiez ce jour dans Paramètres, Import."
       },
       "start": "{count, plural, =0 {Charger des réservations} one {Charger # réservation} other {Charger # réservations}}",
       "safe": "Les clients ne reçoivent aucun message. Ce qui existe déjà est ignoré. Si une réservation est ensuite modifiée ou annulée dans Zenchef, adaptez-la ici vous-même.",
@@ -1012,7 +1016,32 @@
       "undoReason": "Jour chargé annulé",
       "choiceTitle": "Choix nécessaire pour {date}",
       "choiceNote": "Certains clients ressemblent à un client déjà connu. Choisissez ci-dessous ce qui est juste, puis chargez la journée.",
-      "choiceImport": "Charger {date}"
+      "choiceImport": "Charger {date}",
+      "status": {
+        "ask": "{count, plural, one {# réservation a} other {# réservations ont}} le statut « {word} » dans Zenchef. Qu’en faisons-nous ?",
+        "choose": "Choisir…",
+        "confirmed": "Charger comme confirmée",
+        "request": "Charger comme demande",
+        "leave": "Ne pas charger"
+      },
+      "who": "{time} {name}, {count, plural, one {# personne} other {# personnes}}",
+      "noName": "sans nom",
+      "whoErased": "Un client effacé entre-temps",
+      "why": {
+        "status": "autre statut dans Zenchef",
+        "name": "pas de nom sur la liste",
+        "erased": "effacé à sa demande",
+        "skipped": "ignorée par vous",
+        "other": "données incomplètes"
+      },
+      "willNotLoad": "{who} : ne sera pas chargée ({reason})",
+      "notLoaded": "{who} : non chargée ({reason})",
+      "otherStatus": "{who} : {reason}",
+      "stays": "{who} : reste en place",
+      "manyLeftOut": "{count, plural, one {# réservation à vérifier} other {# réservations à vérifier}}",
+      "manyStay": "{count, plural, one {# réservation reste en place} other {# réservations restent en place}}",
+      "resultAlready": "{count, plural, one {# était déjà là.} other {# étaient déjà là.}}",
+      "resultUndone": "{count, plural, one {# réservation annulée.} other {# réservations annulées.}}"
     },
     "pick": {
       "title": "Choisir une table",

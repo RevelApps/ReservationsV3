@@ -1342,11 +1342,17 @@ async function refuseOtherThanServiceList(bytes: Buffer, kind: string): Promise<
     if (readServiceList(await pdfPages(bytes)) === null) throw other();
   } catch (error) {
     if (error instanceof ServiceListError) {
-      throw problem(
-        HttpStatus.UNPROCESSABLE_ENTITY,
-        'IMPORT_SERVICE_LIST_TOTALS',
-        'The list was not read completely: it does not add up to the totals printed on it. Nothing was imported.',
-      );
+      throw error.reason === 'layout'
+        ? problem(
+            HttpStatus.UNPROCESSABLE_ENTITY,
+            'IMPORT_SERVICE_LIST_LAYOUT',
+            'The list is laid out in a way that is not known. Nothing was imported.',
+          )
+        : problem(
+            HttpStatus.UNPROCESSABLE_ENTITY,
+            'IMPORT_SERVICE_LIST_TOTALS',
+            'The list was not read completely: it does not add up to the totals printed on it. Nothing was imported.',
+          );
     }
     if (error instanceof ImportFileError) {
       throw error.failure === 'no_records'

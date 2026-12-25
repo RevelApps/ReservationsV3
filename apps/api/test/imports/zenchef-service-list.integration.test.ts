@@ -1,6 +1,6 @@
 import type { INestApplication } from '@nestjs/common';
 import { createDatabase, type Database, memoryObjectStore } from '@guestit/backend';
-import { ErrorEnvelope, ImportJob, ReservationType } from '@guestit/contracts';
+import { ErrorEnvelope, ImportJob, ImportReport, ReservationType } from '@guestit/contracts';
 import { Client } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ImportCommitService } from '../../src/modules/import/import-commit.service';
@@ -98,8 +98,8 @@ async function addType(at: Restaurant, name: string): Promise<string> {
 }
 
 /** Upload, analysis and the reader's own mapping, as the screen does. */
-async function mapped(): Promise<ImportJob> {
-  const res = await upload(fixture(LIST));
+async function mapped(bytes: Buffer = fixture(LIST)): Promise<ImportJob> {
+  const res = await upload(bytes);
   expect(res.status, JSON.stringify(res.body)).toBe(201);
   const job = await requestAnalysis(r, ImportJob.parse(res.body));
   await runAnalysis({ ...deps(), ai }, r, job.id);
@@ -112,6 +112,32 @@ async function mapped(): Promise<ImportJob> {
   });
 }
 
+/** The list with other words printed on it; the first of each is replaced, by as many characters. */
+const printed = (...changes: [string, string][]) =>
+  Buffer.from(
+    changes.reduce((text, [from, to]) => {
+      expect(text, from).toContain(from);
+      expect(to, from).toHaveLength(from.length);
+      return text.replace(from, to);
+    }, fixture(LIST).toString('latin1')),
+    'latin1',
+  );
+const checkedRun = async (job: ImportJob): Promise<ImportJob> => {
+  await requestDryRun(r, job);
+  expect(await runDryRun(deps(), r, job.id)).toBe('validated');
+  return getJob(r, job.id);
+};
+const load = async (job: ImportJob): Promise<ImportJob> => {
+  const committing = await requestCommit(r, job, { confirmDuplicate: true });
+  expect(await commits.runCommit(r.scope, committing.id)).toBe('committed');
+  return getJob(r, job.id);
+};
+const report = async (job: ImportJob): Promise<ImportReport> => {
+  const res = await r.admin.send('get', r.path(`/imports/${job.id}/report`));
+  expect(res.status, JSON.stringify(res.body)).toBe(200);
+  return ImportReport.parse(res.body);
+};
+
 describe('a printed Zenchef service list', () => {
   it('another file, or a list that does not add up, is refused before anything is stored', async () => {
     const before = await jobs();
@@ -121,6 +147,8 @@ describe('a printed Zenchef service list', () => {
       [fixture('letter.pdf'), 'IMPORT_NOT_SERVICE_LIST'],
       [fixture('resolution.csv'), 'IMPORT_NOT_SERVICE_LIST'],
       [wrong, 'IMPORT_SERVICE_LIST_TOTALS'],
+      // 83-5: another layout is not a wrong total.
+      [printed(['2026-10-01 10:00', '01 okt 2026 10u0']), 'IMPORT_SERVICE_LIST_LAYOUT'],
     ] as const) {
       const res = await upload(bytes);
       expect(res.status, code).toBe(422);
@@ -190,6 +218,112 @@ describe('a printed Zenchef service list', () => {
       r.scope.locationId,
     ]);
     expect(left).toEqual([{ booking_status: 'cancelled' }]);
+  });
+
+  it('83-1: an undo says which reservations stay, and the list again never doubles them', async () => {
+    r = await restaurant(app, 'service-list-undo');
+    const first = await load(await checkedRun(await mapped()));
+    expect(first.commit?.reservations.created).toBe(5);
+    const at = async (time: string) =>
+      (
+        await owner.query<{ id: string; version: number }>(
+          `SELECT id, version FROM reservation WHERE location_id = $1 AND booking_status = 'confirmed'
+              AND to_char(start_at AT TIME ZONE 'Europe/Amsterdam', 'HH24:MI') = $2`,
+          [r.scope.locationId, time],
+        )
+      ).rows;
+    // Staff change one booking and cancel another one after the import.
+    const [changed] = await at('19:00');
+    const [cancelled] = await at('21:00');
+    const patch = await r.admin.send(
+      'patch',
+      r.path(`/reservations/${changed!.id}`),
+      { version: changed!.version, patch: { note: 'Belt nog terug' } },
+      { headers: idempotency() },
+    );
+    expect(patch.status, JSON.stringify(patch.body)).toBe(200);
+    const cancel = await r.admin.send(
+      'post',
+      r.path(`/reservations/${cancelled!.id}/cancel`),
+      { version: cancelled!.version },
+      { headers: idempotency() },
+    );
+    expect(cancel.status, JSON.stringify(cancel.body)).toBe(200);
+
+    expect((await sendRollback(r, first)).status).toBe(202);
+    expect(await commits.runRollback(r.scope, first.id)).toBe('rolled_back');
+    const kept = (await report(first)).rows.filter((row) => row.kept);
+    expect(kept.map((row) => row.booking)).toEqual([
+      { date: '2026-10-15', time: '19:00', partySize: 4, name: 'Joris Smit' },
+    ]);
+    const live = async () =>
+      (
+        await owner.query<{ time: string; n: number }>(
+          `SELECT to_char(start_at AT TIME ZONE 'Europe/Amsterdam', 'HH24:MI') AS time, count(*)::int AS n
+             FROM reservation WHERE location_id = $1 AND booking_status = 'confirmed' GROUP BY 1 ORDER BY 1`,
+          [r.scope.locationId],
+        )
+      ).rows;
+    expect(await live()).toEqual([{ time: '19:00', n: 1 }]);
+
+    // Loaded again: what was undone comes back, what stayed is not doubled, what staff cancelled stays cancelled.
+    const again = await load(await checkedRun(await mapped()));
+    expect(again.commit?.reservations.created).toBe(3);
+    expect((await report(again)).rows.map((row) => [row.booking?.time, row.code])).toEqual([
+      ['19:00', 'already_imported'],
+      ['21:00', 'already_imported'],
+    ]);
+    expect(await live()).toEqual([
+      { time: '18:00', n: 1 },
+      { time: '19:00', n: 1 },
+      { time: '20:30', n: 2 },
+    ]);
+  });
+
+  it('83-2: another status is asked, and an unreadable phone never drops a guest', async () => {
+    r = await restaurant(app, 'service-list-words');
+    const words = printed(['Bevestigd', 'Geweigerd'], ['+31612340005', '+99912340005']);
+    const job = await checkedRun(await mapped(words));
+    expect(job.preview).toMatchObject({
+      invalid: 1,
+      unmappedValues: [{ field: 'reservation.status', value: 'Geweigerd', count: 1 }],
+      notices: [{ field: 'guest.phone', code: 'ignored_value', count: 1 }],
+    });
+    // Before anything is loaded, the screen can name the reservation (83-3).
+    const row = {
+      issues: [{ field: 'reservation.status', code: 'unmapped_value' }],
+      booking: { date: '2026-10-15', time: '18:00', partySize: 2, name: 'Fenna Bakker' },
+      kept: false,
+    };
+    expect((await report(job)).rows).toEqual([expect.objectContaining({ ...row, result: null })]);
+
+    // Staff leave it out: that reservation is missing, and the report still says which one.
+    const without = await load(job);
+    expect(without.commit?.reservations.created).toBe(4);
+    expect((await report(without)).rows).toEqual([
+      expect.objectContaining({ ...row, result: 'error', code: 'invalid' }),
+    ]);
+    const bram = await owner.query<{ guest_phone: string | null; note: string }>(
+      "SELECT guest_phone, note FROM reservation WHERE location_id = $1 AND guest_name = 'Bram Kok'",
+      [r.scope.locationId],
+    );
+    expect(bram.rows).toEqual([
+      { guest_phone: null, note: 'Tafel in Zenchef: Z9 | Telefoon in Zenchef: +99912340005' },
+    ]);
+
+    // Staff say what the word means: the same list again brings the missing one only.
+    const answered = await mapped(words);
+    const told = await saveMapping(r, answered, {
+      mappings: answered.mapping!.entries.map(({ sourceColumn, targetField }) => ({ sourceColumn, targetField })),
+      valueMappings: [{ sourceColumn: 'Status', sourceValue: 'Geweigerd', targetValue: 'request' }],
+    });
+    const both = await load(await checkedRun(told));
+    expect(both.commit?.reservations.created).toBe(1);
+    const fenna = await owner.query<{ booking_status: string }>(
+      "SELECT booking_status FROM reservation WHERE location_id = $1 AND guest_name = 'Fenna Bakker'",
+      [r.scope.locationId],
+    );
+    expect(fenna.rows).toEqual([{ booking_status: 'request' }]);
   });
 
   it('leaves live bookings alone, writes no message to a guest, and an undo cancels its own reservations only', async () => {

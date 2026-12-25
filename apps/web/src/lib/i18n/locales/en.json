@@ -977,7 +977,8 @@
         "withoutTable": "{count, plural, one {# reservation comes without a table; the table from Zenchef is in the note} other {# reservations come without a table; the table from Zenchef is in the note}}",
         "remarks": "{count, plural, one {# remark may be about an allergy or diet: look it up in Zenchef} other {# remarks may be about an allergy or diet: look them up in Zenchef}}",
         "invalid": "{count, plural, one {# row cannot be loaded} other {# rows cannot be loaded}}",
-        "again": "This list was loaded before. What is already there is skipped."
+        "again": "This list was loaded before. What is already there is skipped.",
+        "phone": "{count, plural, one {# phone number is not readable; what is printed goes into the note} other {# phone numbers are not readable; what is printed goes into the note}}"
       },
       "state": {
         "waiting": "Waiting",
@@ -988,7 +989,8 @@
         "done": "Loaded",
         "undone": "Undone",
         "refused": "Not read",
-        "error": "Failed"
+        "error": "Failed",
+        "partly": "Partly undone"
       },
       "error": {
         "IMPORT_NOT_SERVICE_LIST": "This is not a printed list from Zenchef.",
@@ -998,7 +1000,9 @@
         "sameDay": "This day is already in the list.",
         "failed": "Reading failed. Try again.",
         "interrupted": "Loading stopped. See this day in Settings, Import.",
-        "undo": "Not everything was undone: reservations changed afterwards stay."
+        "undo": "Reservations that were changed after loading stay.",
+        "IMPORT_SERVICE_LIST_LAYOUT": "This list looks different from the ones we know. Nothing was loaded. Contact Guestit.",
+        "undoStopped": "The undo stopped. Check this day under Settings, Import."
       },
       "start": "{count, plural, =0 {Load reservations} one {Load # reservation} other {Load # reservations}}",
       "safe": "Guests get no message. What is already there is skipped. If a reservation is changed or cancelled in Zenchef afterwards, change it here yourself.",
@@ -1012,7 +1016,32 @@
       "undoReason": "Loaded day undone",
       "choiceTitle": "Choice needed for {date}",
       "choiceNote": "Some guests look like a guest you already know. Choose what is right below, then load the day.",
-      "choiceImport": "Load {date}"
+      "choiceImport": "Load {date}",
+      "status": {
+        "ask": "{count, plural, one {# reservation has} other {# reservations have}} the status “{word}” in Zenchef. What should we do with {count, plural, one {it} other {them}}?",
+        "choose": "Choose…",
+        "confirmed": "Load as confirmed",
+        "request": "Load as a request",
+        "leave": "Do not load"
+      },
+      "who": "{time} {name}, {count, plural, one {# guest} other {# guests}}",
+      "noName": "without a name",
+      "whoErased": "A guest who has been erased since",
+      "why": {
+        "status": "another status in Zenchef",
+        "name": "no name on the list",
+        "erased": "erased on request",
+        "skipped": "you skipped it",
+        "other": "details not complete"
+      },
+      "willNotLoad": "{who}: will not be loaded ({reason})",
+      "notLoaded": "{who}: not loaded ({reason})",
+      "otherStatus": "{who}: {reason}",
+      "stays": "{who}: stays",
+      "manyLeftOut": "{count, plural, one {# reservation needs attention} other {# reservations need attention}}",
+      "manyStay": "{count, plural, one {# reservation stays} other {# reservations stay}}",
+      "resultAlready": "{count, plural, one {# was already there.} other {# were already there.}}",
+      "resultUndone": "{count, plural, one {# reservation cancelled.} other {# reservations cancelled.}}"
     },
     "pick": {
       "title": "Choose table",
