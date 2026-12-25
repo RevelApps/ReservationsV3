@@ -35,7 +35,7 @@ A location without a drawing sees no switch and keeps the tiles.
 
 ## The drawing comes from the till
 
-Book does not draw and has no editor. Whoever may change the settings chooses a file with the till's layout
+Book does not draw yet and has no editor; a simple one is still to be built (see below). Whoever may change the settings chooses a file with the till's layout
 (the answer of its `GET administration/layout/2`). Book then shows an overview: which tables link, which stay out and
 why, and which tables of Book get no place. Only after that can the drawing be saved.
 
@@ -91,8 +91,8 @@ of the product owner's example, **not yet confirmed**.
 ## DR-208, text for the register
 
 > DECIDED (product owner, 2026-12-24), point e to confirm | **Tables can show a drawn floor plan, taken over
-> from the till.** (a) This replaces the part of DR-71 c that says tables have no positions; there is still no layout
-> editor in Book. (b) The till's drawing is the source. It is taken over from a file, by whoever has
+> from the till.** (a) This replaces the part of DR-71 c that says tables have no positions; this version has no layout
+> editor in Book (see h). (b) In this version the till's drawing is the source. It is taken over from a file, by whoever has
 > `settings.modify`, after an overview of what links; by name, once on both sides, never creating a table and never
 > changing seats, minimum, zone or online booking. (c) The colour of the reservation type is a band on the table, not
 > the whole table. (d) Moving is the existing move, with its rules and Undo. (e) *Exception to DR-206, plan only:* the
@@ -100,12 +100,27 @@ of the product owner's example, **not yet confirmed**.
 > start of that party. The reason: on the plan a person chooses a time to pick a booking up, so with 15:00 and 17:00
 > on one table any quarter after 16:00 must give the guest of 17:00. The tiles answer "who is there" and stay as they
 > are. (f) The table numbers and layout are the till's, the design of the plan is Book's own: only data is shared. (g) Book never calls the till's layout route: that call releases the table locks of the caller. Guestit makes
-> the file outside opening hours. A phone keeps the tiles.
+> the file outside opening hours. A phone keeps the tiles. (h) Product owner, 2026-12-25: Book must also run without a
+> till, so Book gets a simple floor plan editor (DR-214 is kept for it; not built yet). While the
+> POS link is on, the table positions come from the till and are not changed in Book.
+
+## Still to be built before this is finished
+
+The product owner decided these on 2026-12-25, trying a clickable sketch: `docs/features/FEAT-041-floor-plan/sketch/README.md`.
+**This branch is not merged before they are ready and tested on the latest `main`.**
+
+- **A simple editor in Book**, because Book must also run without a till. The three tables of this feature already hold
+  what an editor needs; it still needs a route to save a drawing made in Book, and per location where the drawing comes
+  from. What the editor shows is what the floor plan shows after saving.
+- **Table combinations in the editor**, with the number of guests and `onlineBookable`, on by default as in Settings.
+- **An arrivals panel** beside the floor plan that is always there and folds in.
+- **Swiping between sections.**
+- **The question to confirm a move beside the table** where the guest was dropped, not at the bottom of the screen.
 
 ## Not in this version
 
-- A live link with the till, and drawing in Book. With a live link the table numbers follow the till; linking then goes
-  by the till's own table id, so a renamed table stays linked.
+- A live link with the till. While it is on, the table positions come from the till and are not changed in Book. The
+  table numbers then follow the till, and linking goes by the till's own table id, so a renamed table stays linked.
 - The photo a venue uses as the floor.
 - The plan on a phone.
 
@@ -115,5 +130,11 @@ of the product owner's example, **not yet confirmed**.
 - [x] The rule for what a table shows, the quarters, reading the file in the browser
 - [x] The screen and its texts in four languages; end to end on a laptop and a tablet (`e2e/floor-plan.e2e.ts`)
 - [x] OpenAPI document, register row and feature matrix
-- [ ] Merge with `feature/B18-add-table`, which changes the same generated files; then the full suites
+- [x] Merged with `main` 9a2d74e3, which holds `feature/B18-add-table`
+- [ ] The parts under "Still to be built before this is finished"
+- [ ] Buttons in `floor-plan.css` with `display: grid` changed to flex: on iPadOS 18 their content can disappear
+- [ ] Explained or repaired: `settings.migration.test.ts` over its limit, `staff-access.e2e.ts:93`; `no-jump.e2e.ts` run
+- [ ] Merged with the latest `main`, #99 included, then the full suites
+- [ ] Tried on a physical iPad
+- [ ] The sketch folder removed
 - [ ] Confirmed by the product owner: point e, and whether a free table shows the name of who comes next
