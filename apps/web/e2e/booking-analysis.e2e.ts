@@ -1,5 +1,5 @@
 import { type Browser, expect, type Page, test } from '@playwright/test';
-import { signIn } from './support/actions';
+import { signIn, swipeDates } from './support/actions';
 import { readEnvironment, sql } from './support/environment';
 
 // FEAT-039 (DR-199) end to end, against the real api and database: guests use the booking widget and the
@@ -24,11 +24,12 @@ test.beforeAll(async () => {
   slug = row!.public_slug;
 });
 
-async function guest(browser: Browser, ip: string, viewport: { width: number; height: number }) {
+async function guest(browser: Browser, ip: string, viewport: { width: number; height: number }, hasTouch = false) {
   const context = await browser.newContext({
     locale: 'nl-NL',
     viewport,
     screen: viewport,
+    hasTouch,
     extraHTTPHeaders: { 'X-Forwarded-For': ip },
   });
   return context.newPage();
@@ -57,11 +58,13 @@ test.describe('booking analysis', () => {
     // One books on a computer, one only looks on a phone, one books while the measurement route is down.
     const desktop = await guest(browser, '198.51.100.71', { width: 1280, height: 900 });
     await book(desktop, 'Analyse');
-    const phone = await guest(browser, '198.51.100.72', { width: 390, height: 844 });
+    const swipes = browser.browserType().name() === 'chromium';
+    const phone = await guest(browser, '198.51.100.72', { width: 390, height: 844 }, swipes);
     await phone.goto(`/book/${slug}?date=${DAY}`);
     await expect(phone.getByRole('group', { name: 'Beschikbare tijden' }).getByRole('button').first()).toBeVisible();
-    // The phone looks further: another week (a hint that the days shown did not fit).
-    await phone.getByRole('button', { name: 'Volgende week' }).click();
+    // The phone looks further: another week (a hint that the days shown did not fit). The swipe is its first action.
+    if (swipes) await swipeDates(phone);
+    else await phone.getByRole('button', { name: 'Volgende week' }).click();
     // Someone opens the widget with a date and does nothing: not an attempt, although the page searched.
     const passerBy = await guest(browser, '198.51.100.74', { width: 1280, height: 900 });
     await passerBy.goto(`/book/${slug}?date=${DAY}`);

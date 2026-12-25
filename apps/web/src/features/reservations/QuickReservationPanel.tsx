@@ -24,9 +24,10 @@ import { useToast } from '../../ui/Toast';
 import { ATTACHMENT_ACCEPT, isAttachable } from '../attachments/files';
 import { daysText, inPeriod, offeredOn, weekdayOf } from '../settings/type-availability';
 import { useReservationTypes } from '../settings/queries';
+import { AddTable, type JoinChoice, JoinTables, useFreeTables, type Wanted } from './JoinTables';
 import { describeProblem } from './labels';
-import { optionKey, timeOptions, type TimeOption } from './model';
-import { useOperationalDay, useRefreshReservations, useScope, useSubmitKey } from './queries';
+import { type SeatInfo, seatIndex, optionKey, timeOptions, type TimeOption } from './model';
+import { useOperationalDay, useRefreshFloor, useRefreshReservations, useScope, useSubmitKey } from './queries';
 
 /** What the quick panel hands to the full editor ("Open all options"). */
 export interface QuickDraft {
@@ -107,6 +108,7 @@ export function QuickReservationPanel({ date, slot, seat, tap, floor, onClose, o
   const toast = useToast();
   const scope = useScope();
   const refresh = useRefreshReservations();
+  const refreshFloor = useRefreshFloor();
   const submitKey = useSubmitKey();
   const id = useId();
   const mayAssign = can('table.assign');
@@ -128,7 +130,10 @@ export function QuickReservationPanel({ date, slot, seat, tap, floor, onClose, o
   const [more, setMore] = useState(false);
   const [choosing, setChoosing] = useState(false);
   /** 'auto' (the engine's best, the default), 'none' (assign later) or a seat key `table:<id>`. */
-  const [table, setTable] = useState<string>(seat && seat.type !== 'zone' ? `${seat.type}:${seat.id}` : 'auto');
+  const [table, setTable] = useState<string>(keyOf(seat));
+  /** DR-207: the table that is too small and gets the question, and what staff chose; `save`: the booking follows at once. */
+  const [joinTo, setJoinTo] = useState<{ base: SeatInfo; save: boolean } | null>(null);
+  const [joined, setJoined] = useState<(JoinChoice & { party: number }) | null>(null);
   const [note, setNote] = useState('');
   // DR-191 (NM): off for every new booking; never remembered.
   const [transferred, setTransferred] = useState(false);
@@ -156,7 +161,7 @@ export function QuickReservationPanel({ date, slot, seat, tap, floor, onClose, o
       setDateText(next);
       setTime(optionKey(slot));
     }
-    setTable(seat && seat.type !== 'zone' ? `${seat.type}:${seat.id}` : 'auto');
+    setTable(keyOf(seat));
     setRefusal([]);
   }
 
@@ -183,6 +188,8 @@ export function QuickReservationPanel({ date, slot, seat, tap, floor, onClose, o
   const current = times.find((o) => optionKey(o) === time);
   if (!current && times[0] && day.data) setTime(optionKey(times[0]));
   const arrival = current ?? times[0];
+  // While the day is on its way there are no times yet; that is not a closed day.
+  const noTimes = t(day.data ? 'res.quick.noTimes' : day.isError ? 'res.quick.timesFailed' : 'res.quick.timesLoading');
 
   // ---- the table and the stay, from the server's engine ----
   const draft = useQuery({
@@ -199,7 +206,22 @@ export function QuickReservationPanel({ date, slot, seat, tap, floor, onClose, o
   });
   const seats = draft.data?.items ?? [];
   const best = seats.find((s) => s.best);
-  const label = (key: string) => seats.find((s) => `${s.type}:${s.id}` === key)?.label ?? tableName(floor, key);
+  // DR-207: who may overbook also chooses a table that is too small, and is asked which table goes with it.
+  const flexible = mayAssign && can('reservation.overbook');
+  const wanted: Wanted | null =
+    flexible && arrival
+      ? { date: arrival.date, time: arrival.time, party: partySize, durationMinutes: draft.data?.durationMinutes }
+      : null;
+  const smallTables = useFreeTables(choosing ? wanted : null).tables.filter((x) => x.seats < partySize);
+  const known = useMemo(() => seatIndex(floor), [floor]);
+  // The answer was for this party: a larger one is asked again.
+  const purpose = table === 'joined' && joined && joined.party >= partySize ? joined : null;
+  /** What "+" adds to: the chosen table, or the tables put together so far. */
+  const plusTo = table === 'joined' ? joined?.group : known.get(table.split(':')[1] ?? '');
+  const label = (key: string) =>
+    key === 'joined'
+      ? (joined?.label ?? '')
+      : (seats.find((s) => `${s.type}:${s.id}` === key)?.label ?? tableName(floor, key));
   const stay = draft.data?.durationMinutes;
   const moment = `${arrival?.date}|${arrival?.time}|${partySize}|${typeId}`;
   // B18: "automatic", the engine answered, nothing blocks the booking, and yet no table is free.
@@ -211,7 +233,7 @@ export function QuickReservationPanel({ date, slot, seat, tap, floor, onClose, o
     if (draft.data?.reasons.length) {
       return draft.data.reasons.map((code) => t(`res.problem.codes.${code}`, { defaultValue: code })).join(' ');
     }
-    if (!arrival) return t('res.quick.noTimes');
+    if (!arrival) return noTimes;
     return stay ? `${arrival.time}–${hhmm(minutes(arrival.time) + stay)}` : arrival.time;
   })();
   const where =
@@ -259,7 +281,8 @@ export function QuickReservationPanel({ date, slot, seat, tap, floor, onClose, o
     if (seat?.type === 'zone') return seat.id;
     return [...(floor?.zones ?? [])].filter((z) => !z.archived).sort((a, b) => a.sortOrder - b.sortOrder)[0]?.id;
   };
-  const seatChoice = (): CreateSeatChoice => {
+  const seatChoice = (choice: JoinChoice | null): CreateSeatChoice => {
+    if (choice && mayAssign) return choice.seat;
     if (table === 'auto' && mayAssign) return { type: 'auto' };
     if (table !== 'auto' && table !== 'none' && mayAssign) {
       const [kind, seatId] = table.split(':') as ['table' | 'combination', string];
@@ -267,12 +290,13 @@ export function QuickReservationPanel({ date, slot, seat, tap, floor, onClose, o
     }
     return { type: 'zone', id: zoneOfDraft() ?? '' };
   };
-  const body = (): CreateReservationRequest => ({
+  const body = (choice: JoinChoice | null): CreateReservationRequest => ({
     requestId: submitKey.current(),
     date: arrival!.date,
     time: arrival!.time,
     partySize,
-    seat: seatChoice(),
+    seat: seatChoice(choice),
+    ...(choice ? { override: choice.override } : {}),
     channel: 'counter',
     source: 'phone',
     bookingStatus: 'confirmed',
@@ -288,8 +312,9 @@ export function QuickReservationPanel({ date, slot, seat, tap, floor, onClose, o
     ...(transferred ? { notifyGuest: false } : {}),
   });
   const create = useMutation({
-    mutationFn: (key: string) => api.createReservation(scope, body(), { idempotencyKey: key }),
-    onSuccess: async (result) => {
+    mutationFn: ({ key, choice }: { key: string; choice: JoinChoice | null }) =>
+      api.createReservation(scope, body(choice), { idempotencyKey: key }),
+    onSuccess: async (result, { choice }) => {
       submitKey.renew();
       setTransferred(false);
       // Files go up once the reservation exists (FEAT-005 rules on the server).
@@ -301,12 +326,13 @@ export function QuickReservationPanel({ date, slot, seat, tap, floor, onClose, o
           failed.push(file.name);
         }
       }
+      if (choice?.seat.type === 'tables') await refreshFloor();
       await refresh();
       // B18: the server may still have found no table (taken in the meantime): say so, never silently.
       toast.show(
         failed.length
           ? t('res.quick.filesFailed', { names: failed.join(', ') })
-          : table === 'auto' && !result.reservation.seatId
+          : !choice && table === 'auto' && !result.reservation.seatId
             ? t('res.quick.createdNoTable')
             : t('res.editor.created'),
       );
@@ -329,13 +355,33 @@ export function QuickReservationPanel({ date, slot, seat, tap, floor, onClose, o
       setRefusal([t('res.quick.needDate')]);
       return;
     }
-    if (!arrival) return;
+    if (!arrival) {
+      // Never silently nothing. A new date starts at another time, so staff check it and press again.
+      setRefusal([day.data ? noTimes : t('res.quick.timesNotYet')]);
+      if (day.isError) void day.refetch();
+      return;
+    }
     setRefusal([]);
     if (noTableFree && withoutTableFor !== moment) {
       setAskWithoutTable(true);
       return;
     }
-    submitKey.once(() => create.mutateAsync(submitKey.current()));
+    // DR-207: the chosen table is too small for this party: first the question which table goes with it.
+    const base = plusTo;
+    if (flexible && base && !purpose && base.seats < partySize) {
+      setJoinTo({ base, save: true });
+      return;
+    }
+    submitKey.once(() => create.mutateAsync({ key: submitKey.current(), choice: purpose }));
+  };
+  const chooseJoined = (choice: JoinChoice) => {
+    const save = joinTo?.save;
+    setJoinTo(null);
+    setJoined({ ...choice, party: partySize });
+    setTable('joined');
+    setChoosing(false);
+    setRefusal([]);
+    if (save) submitKey.once(() => create.mutateAsync({ key: submitKey.current(), choice }));
   };
 
   const pick = (value: string) => {
@@ -360,6 +406,9 @@ export function QuickReservationPanel({ date, slot, seat, tap, floor, onClose, o
 
   return (
     <div className="qp" role="dialog" aria-modal="false" aria-labelledby={`${id}-title`}>
+      {joinTo && wanted ? (
+        <JoinTables base={joinTo.base} wanted={wanted} onChoose={chooseJoined} onClose={() => setJoinTo(null)} />
+      ) : null}
       <div className="qp-top">
         <h2 id={`${id}-title`} className={onWalkIn ? 'sr-only' : ''}>
           {t('res.editor.new')}
@@ -406,7 +455,7 @@ export function QuickReservationPanel({ date, slot, seat, tap, floor, onClose, o
             <span>{t('res.quick.time')}</span>
             <span className="qp-sel">
               <select value={arrival ? optionKey(arrival) : ''} onChange={(e) => setTime(e.target.value)}>
-                {times.length === 0 ? <option value="">{t('res.quick.noTimes')}</option> : null}
+                {times.length === 0 ? <option value="">{noTimes}</option> : null}
                 {times.map((o) => {
                   const allowed = !chosenType || typeAllows(chosenType.availability, o.date, o.time);
                   return (
@@ -536,12 +585,41 @@ export function QuickReservationPanel({ date, slot, seat, tap, floor, onClose, o
                     {s.label} <small>{t('res.quick.seats', { count: s.seats })}</small>
                   </button>
                 ))}
+                {smallTables.length ? (
+                  <select
+                    className="qp-small"
+                    aria-label={t('res.join.small')}
+                    value=""
+                    onChange={(e) => {
+                      const base = known.get(e.target.value);
+                      if (base) setJoinTo({ base, save: false });
+                    }}
+                  >
+                    <option value="">{t('res.join.small')}</option>
+                    {smallTables.map((x) => (
+                      <option key={x.id} value={x.id}>
+                        {x.label} · {t('res.field.seatSize', { count: x.seats })}
+                      </option>
+                    ))}
+                  </select>
+                ) : null}
                 {table !== 'auto' &&
                 table !== 'none' &&
                 !seats.slice(0, 8).some((s) => `${s.type}:${s.id}` === table) ? (
                   <button type="button" aria-pressed="true" onClick={() => pick(table)}>
                     {label(table)}
                   </button>
+                ) : null}
+                {wanted && plusTo ? (
+                  <AddTable
+                    base={plusTo}
+                    wanted={wanted}
+                    onAdd={(choice) => {
+                      setJoined({ ...choice, party: partySize });
+                      setTable('joined');
+                      setRefusal([]);
+                    }}
+                  />
                 ) : null}
                 <button type="button" aria-pressed={table === 'none'} onClick={() => pick('none')}>
                   {t('res.quick.later')}
@@ -690,7 +768,7 @@ export function QuickReservationPanel({ date, slot, seat, tap, floor, onClose, o
                 onClick={() => {
                   setWithoutTableFor(moment);
                   setAskWithoutTable(false);
-                  submitKey.once(() => create.mutateAsync(submitKey.current()));
+                  submitKey.once(() => create.mutateAsync({ key: submitKey.current(), choice: null }));
                 }}
               >
                 {t('res.quick.noTableTake')}
@@ -718,6 +796,10 @@ export function QuickReservationPanel({ date, slot, seat, tap, floor, onClose, o
     </div>
   );
 }
+
+/** The table a new booking starts with: the one that was tapped, or the server's best. */
+const keyOf = (seat: SeatChoice | undefined) =>
+  seat && (seat.type === 'table' || seat.type === 'combination') ? `${seat.type}:${seat.id}` : 'auto';
 
 function tableName(floor: Floor | undefined, key: string): string {
   const [, seatId] = key.split(':');

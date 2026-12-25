@@ -1,7 +1,7 @@
 import { type Browser, expect, type Page, test } from '@playwright/test';
 import { readEnvironment, sql, startWorker, stopWorker, WEB_BASE_URL } from './support/environment';
 import { confirmationTo } from './support/mail';
-import { chooseLanguage } from './support/actions';
+import { chooseLanguage, swipeDates } from './support/actions';
 
 // Block B37 end to end, against the real api, worker and database: the public
 // booking page /book/<slug> and the guest's manage page /manage/<token>
@@ -299,6 +299,87 @@ test('at 360 px wide and by keyboard alone a guest books; nothing scrolls sidewa
   await noSideScroll();
   expect(await reservationsOf(address)).toHaveLength(1);
   await page.context().close();
+});
+
+test('on a phone the guest swipes through the dates and taps one; the page stays where it is', async ({
+  browser,
+  browserName,
+}) => {
+  test.skip(browserName !== 'chromium', 'a real touch gesture needs Chromium');
+  const viewport = { width: 390, height: 844 };
+  const headers = { 'X-Forwarded-For': '10.37.0.12' };
+  const context = await browser.newContext({ locale: 'nl-NL', viewport, hasTouch: true, extraHTTPHeaders: headers });
+  const page = await context.newPage();
+  await page.goto(`/book/${slugs.utrecht}`);
+  const row = page.getByRole('group', { name: 'Datum' });
+  const chosen = row.locator('[aria-pressed="true"]');
+  await expect(chosen).toHaveCount(1);
+  await expect(page.getByRole('group', { name: 'Beschikbare tijden' }).getByRole('button').first()).toBeVisible();
+  // No arrows on a touch screen: the edge of the eighth day shows that there is more.
+  await expect(page.getByRole('button', { name: 'Volgende week' })).toBeHidden();
+  const look = () =>
+    row.evaluate((element) => {
+      const edge = element.getBoundingClientRect();
+      const box = (day: Element) => day.getBoundingClientRect();
+      const days = Array.from(element.children) as HTMLElement[];
+      const whole = days.filter((day) => box(day).left >= edge.left - 1 && box(day).right <= edge.right + 1);
+      const after = whole.at(-1)?.nextElementSibling;
+      return {
+        whole: whole.length,
+        first: whole[0]!.dataset.date!,
+        bookable: whole.find((day) => day.dataset.status === 'bookable')?.dataset.date,
+        side: Math.round(box(whole[0]!).left - edge.left),
+        peek: after ? Math.round(edge.right - box(after).left) : 0,
+        sideways: document.documentElement.scrollWidth - window.innerWidth,
+        pageY: window.scrollY,
+      };
+    });
+  // A swipe runs on and then snaps to a day: still for a quarter of a second.
+  const atRest = () =>
+    row.evaluate(
+      (element) =>
+        new Promise<void>((done) => {
+          let last = -1;
+          let frames = 0;
+          const tick = () => {
+            frames = element.scrollLeft === last ? frames + 1 : 0;
+            last = element.scrollLeft;
+            if (frames > 15) done();
+            else requestAnimationFrame(tick);
+          };
+          tick();
+        }),
+    );
+  const before = await look();
+  expect(before).toMatchObject({ whole: 7, first: amsterdam(0), sideways: 0 });
+  expect(before.peek).toBeGreaterThan(8);
+  const date = await chosen.getAttribute('data-date');
+
+  await swipeDates(page);
+  await atRest();
+  // It comes to rest on whole days; the swipe chose nothing and moved nothing but the row.
+  const after = await look();
+  expect(after.first > amsterdam(2)).toBe(true);
+  expect(after).toMatchObject({ whole: 7, side: before.side, sideways: 0, pageY: before.pageY });
+  expect(await chosen.getAttribute('data-date')).toBe(date);
+
+  // A tap chooses, and the row does not jump.
+  expect(after.bookable).toBeDefined();
+  await row.locator(`[data-date="${after.bookable!}"]`).tap();
+  await expect(chosen).toHaveAttribute('data-date', after.bookable!);
+  await expect(page.getByRole('group', { name: 'Beschikbare tijden' }).getByRole('button').first()).toBeVisible();
+  await atRest();
+  expect(await look()).toMatchObject({ first: after.first, side: after.side });
+
+  // The calendar and back: the row still stands at the chosen date.
+  await page.getByRole('button', { name: /^Kalender openen, / }).tap();
+  const calendar = page.getByRole('heading', { name: 'Kies een datum', level: 1 });
+  await expect(calendar).toBeVisible();
+  await page.getByRole('button', { name: 'Terug' }).first().tap();
+  await expect(calendar).toBeHidden();
+  await expect(chosen).toHaveAttribute('data-date', after.bookable!);
+  await expect(chosen).toBeInViewport({ ratio: 1 });
+  await context.close();
 });
 
 test('accessibility: one main landmark and heading, the page language, and every control has a name (acceptance 8)', async ({

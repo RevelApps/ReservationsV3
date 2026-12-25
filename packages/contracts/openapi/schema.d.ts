@@ -8167,7 +8167,7 @@ export interface components {
                     startAt: string;
                 } | null;
             };
-            overridden: ("outside-service" | "arrival-cap" | "service-cap" | "type-day" | "type-time" | "type-zone" | "service-zone" | "blocked" | "type-period")[];
+            overridden: ("outside-service" | "arrival-cap" | "service-cap" | "type-day" | "type-time" | "type-zone" | "service-zone" | "blocked" | "type-period" | "too-small")[];
             /** @enum {string} */
             guestLink?: "given" | "matched" | "created" | "unlinked" | "none";
         };
@@ -8197,6 +8197,10 @@ export interface components {
             } | {
                 /** @constant */
                 type: "auto";
+            } | {
+                /** @constant */
+                type: "tables";
+                ids: string[];
             };
             requiredAttributes?: ("window" | "wheelchair" | "quiet")[];
             preferredAttributes?: ("window" | "wheelchair" | "quiet")[];
@@ -8238,7 +8242,7 @@ export interface components {
                 currency: string;
             };
             override?: {
-                codes: ("outside-service" | "arrival-cap" | "service-cap" | "type-day" | "type-time" | "type-zone" | "service-zone" | "blocked" | "type-period")[];
+                codes: ("outside-service" | "arrival-cap" | "service-cap" | "type-day" | "type-time" | "type-zone" | "service-zone" | "blocked" | "type-period" | "too-small")[];
                 reason: string;
             };
             invoiceDetails?: {
@@ -8278,6 +8282,10 @@ export interface components {
                     type: "zone";
                     /** Format: uuid */
                     id: string;
+                } | {
+                    /** @constant */
+                    type: "tables";
+                    ids: string[];
                 };
                 requiredAttributes?: ("window" | "wheelchair" | "quiet")[];
                 preferredAttributes?: ("window" | "wheelchair" | "quiet")[];
@@ -8310,7 +8318,7 @@ export interface components {
                     currency: string;
                 };
                 override?: {
-                    codes: ("outside-service" | "arrival-cap" | "service-cap" | "type-day" | "type-time" | "type-zone" | "service-zone" | "blocked" | "type-period")[];
+                    codes: ("outside-service" | "arrival-cap" | "service-cap" | "type-day" | "type-time" | "type-zone" | "service-zone" | "blocked" | "type-period" | "too-small")[];
                     reason: string;
                 };
                 invoiceDetails?: {
@@ -8741,9 +8749,13 @@ export interface components {
                 type: "zone";
                 /** Format: uuid */
                 id: string;
+            } | {
+                /** @constant */
+                type: "tables";
+                ids: string[];
             };
             override?: {
-                codes: ("outside-service" | "arrival-cap" | "service-cap" | "type-day" | "type-time" | "type-zone" | "service-zone" | "blocked" | "type-period")[];
+                codes: ("outside-service" | "arrival-cap" | "service-cap" | "type-day" | "type-time" | "type-zone" | "service-zone" | "blocked" | "type-period" | "too-small")[];
                 reason: string;
             };
         };
@@ -9470,6 +9482,10 @@ export interface components {
                 type: "zone";
                 /** Format: uuid */
                 id: string;
+            } | {
+                /** @constant */
+                type: "tables";
+                ids: string[];
             };
         };
         WaitlistAnswerRequest: {
@@ -9477,7 +9493,7 @@ export interface components {
             answer: "accepted" | "declined" | "expired";
             version?: number;
             override?: {
-                codes: ("outside-service" | "arrival-cap" | "service-cap" | "type-day" | "type-time" | "type-zone" | "service-zone" | "blocked" | "type-period")[];
+                codes: ("outside-service" | "arrival-cap" | "service-cap" | "type-day" | "type-time" | "type-zone" | "service-zone" | "blocked" | "type-period" | "too-small")[];
                 reason: string;
             };
         };
@@ -9501,9 +9517,13 @@ export interface components {
                 type: "zone";
                 /** Format: uuid */
                 id: string;
+            } | {
+                /** @constant */
+                type: "tables";
+                ids: string[];
             };
             override?: {
-                codes: ("outside-service" | "arrival-cap" | "service-cap" | "type-day" | "type-time" | "type-zone" | "service-zone" | "blocked" | "type-period")[];
+                codes: ("outside-service" | "arrival-cap" | "service-cap" | "type-day" | "type-time" | "type-zone" | "service-zone" | "blocked" | "type-period" | "too-small")[];
                 reason: string;
             };
         };
@@ -9556,6 +9576,9 @@ export interface components {
             partySize: number;
             durationMinutes?: number;
             reservationTypeId?: string | null;
+            /** Format: uuid */
+            reservationId?: string;
+            anySize?: boolean;
         };
         FeasibleDraftList: {
             items: {
@@ -9620,7 +9643,7 @@ export interface components {
             language?: "nl" | "en" | "de" | "fr";
             note?: string;
             override?: {
-                codes: ("outside-service" | "arrival-cap" | "service-cap" | "type-day" | "type-time" | "type-zone" | "service-zone" | "blocked" | "type-period")[];
+                codes: ("outside-service" | "arrival-cap" | "service-cap" | "type-day" | "type-time" | "type-zone" | "service-zone" | "blocked" | "type-period" | "too-small")[];
                 reason: string;
             };
         };
@@ -13087,6 +13110,21 @@ export interface components {
                     uniqueRatio: number;
                     otherLocation?: boolean;
                 }[];
+                serviceList?: {
+                    /** @constant */
+                    platform: "Zenchef";
+                    /** Format: date */
+                    date: string;
+                    reservations: number;
+                    guests: number;
+                    printedGuests: number;
+                    severalTables: number;
+                    checkRemarks: number;
+                    blockers: {
+                        time: string;
+                        tables: number;
+                    }[];
+                };
             } | null;
             mapping: {
                 version: number;
@@ -13408,6 +13446,11 @@ export interface components {
                 lawfulBasis: "consent" | "other";
                 /** @default null */
                 note: string | null;
+            } | null;
+            types?: {
+                splitAt: string;
+                beforeTypeId: string | null;
+                fromTypeId: string | null;
             } | null;
         };
         ImportExceptions: {
@@ -35657,6 +35700,7 @@ export interface operations {
                 filename?: string;
                 batchId?: string;
                 group?: "true" | "false";
+                serviceList?: "zenchef";
             };
             header: {
                 /** @description Required on every mutation (400 IDEMPOTENCY_KEY_REQUIRED without it). Since block B15 the first successful answer is stored for 24 hours per caller and key and replayed (header Idempotent-Replayed: true); the same key with another request is 409 IDEMPOTENCY_MISMATCH, a repeat while the first runs 409 IDEMPOTENCY_IN_PROGRESS. */

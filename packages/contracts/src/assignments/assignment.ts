@@ -57,6 +57,10 @@ export const FeasibleDraftRequest = z.strictObject({
   partySize: z.int().min(1).max(1000),
   durationMinutes: z.int().min(1).max(1440).optional(),
   reservationTypeId: z.uuid().nullable().optional(),
+  /** DR-207: the saved booking the tables are for; its own tables count as free. */
+  reservationId: z.uuid().optional(),
+  /** DR-207: every free table, also one too small for the party (staff put tables together). */
+  anySize: z.boolean().optional(),
 });
 export type FeasibleDraftRequest = z.infer<typeof FeasibleDraftRequest>;
 

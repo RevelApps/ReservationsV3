@@ -109,6 +109,7 @@ export function discoverSchema(document: SourceDocument): SourceSchema {
     sheet: document.sheet,
     recordCount: total,
     columns,
+    ...(document.serviceList ? { serviceList: document.serviceList.summary } : {}),
   };
 }
 

@@ -232,6 +232,8 @@ export class WaitlistService extends ScopedRepository {
       const settings = await loadReservationSettings(trx, location);
       if (!settings.waitlistEnabled) throw ApiError.validation([{ field: 'waitlist', code: 'off' }]);
       if (!current.phone) throw ApiError.validation([{ field: 'phone', code: 'required' }]);
+      // DR-207: tables are put together for a booking, never for an offer that may lapse.
+      if (body.seat?.type === 'tables') throw ApiError.validation([{ field: 'seat.type', code: 'not_for_offer' }]);
       const arrival = await this.now(trx, location);
       const checked = await this.capacity.lockAndCheck(
         trx,
@@ -573,8 +575,11 @@ function snapshot(entry: WaitlistEntry): Record<string, unknown> {
   };
 }
 
-function seatOf(seat: SeatChoice | undefined): { seatId: string } | { zoneId: string } | { autoSeat: true } {
+function seatOf(
+  seat: SeatChoice | undefined,
+): { seatId: string } | { seatTables: string[] } | { zoneId: string } | { autoSeat: true } {
   if (!seat) return { autoSeat: true };
+  if (seat.type === 'tables') return { seatTables: seat.ids };
   return seat.type === 'zone' ? { zoneId: seat.id } : { seatId: seat.id };
 }
 

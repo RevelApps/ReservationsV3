@@ -28,9 +28,9 @@ const rows = [
   reservation(4, { time: '21:00', seatId: null, bookingStatus: 'cancelled' }),
 ];
 
-function setup(items = rows) {
+function setup(items = rows, permissions = PERMISSIONS) {
   return fakeApi({
-    'GET /me': () => ok(me({ locationId: LOC_A, permissions: PERMISSIONS })),
+    'GET /me': () => ok(me({ locationId: LOC_A, permissions })),
     [`GET /orgs/${ORG}/locations`]: () => ok({ items: [location(LOC_A, 'Noord Utrecht')] }),
     [`GET ${BASE}/reservations`]: () => ok({ items }),
     [`GET ${BASE}/operational-day`]: () => ok(operationalDay()),
@@ -182,5 +182,21 @@ describe('a new reservation on a phone (DR-205)', () => {
     expect(dlg).toHaveClass('qp');
     expect(within(dlg).getByLabelText('Naam')).toBeInTheDocument();
     expect(within(dlg).queryByRole('tab')).toBeNull();
+  });
+});
+
+describe('Load reservations on a phone (FEAT-040)', () => {
+  it('stands under the list for who may import, and for nobody else', async () => {
+    media(true);
+    setup(rows, [...PERMISSIONS, 'import.execute']);
+    const first = renderApp(`/l/${LOC_A}/reservations`);
+    fireEvent.click(await screen.findByRole('link', { name: 'Reserveringen inladen' }));
+    expect(await screen.findByRole('heading', { name: 'Reserveringen inladen' })).toBeInTheDocument();
+    first.unmount();
+
+    setup();
+    renderApp(`/l/${LOC_A}/reservations`);
+    await screen.findByRole('region', { name: 'Lijst' });
+    expect(screen.queryByRole('link', { name: 'Reserveringen inladen' })).toBeNull();
   });
 });

@@ -1,4 +1,4 @@
-import type { FeasibleSeat, Reservation, WaitlistEntry } from '@guestit/contracts';
+import type { Reservation, WaitlistEntry } from '@guestit/contracts';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -10,9 +10,10 @@ import { useToast } from '../../ui/Toast';
 import { acceptRequest } from './accept-request';
 import { WaitingAdvanced } from './AdvancedRows';
 import { BookingFacts, BookingNote, StatusChip } from './BookingFacts';
+import { type JoinChoice, JoinTables, useFreeTables, type Wanted } from './JoinTables';
 import { describeProblem, guestLabel } from './labels';
 import { type SeatInfo, seatIndex } from './model';
-import { useFloor, useRefreshReservations, useReservations, useScope } from './queries';
+import { useFloor, useRefreshFloor, useRefreshReservations, useReservations, useScope } from './queries';
 
 const POLL_MS = 60_000;
 
@@ -30,6 +31,9 @@ interface Waiting {
   request: Reservation | null;
   entry: WaitlistEntry | null;
 }
+
+/** The table staff chose: one that fits, or one they put together on purpose (DR-207). */
+type Chosen = Pick<JoinChoice, 'seat' | 'label'> & Partial<Pick<JoinChoice, 'override'>>;
 
 interface Props {
   date: string;
@@ -51,11 +55,12 @@ export function DayWaiting({ date, dayLabel, reservations, onOpenRequest, onOpen
   const scope = useScope();
   const toast = useToast();
   const refresh = useRefreshReservations();
+  const refreshFloor = useRefreshFloor();
   const [panel, setPanel] = useState<'open' | 'closing' | null>(null);
   const button = useRef<HTMLButtonElement>(null);
   const shut = () => setPanel((now) => (now ? 'closing' : null));
   /** The table staff chose per guest; without one the server takes the best. */
-  const [chosen, setChosen] = useState<Record<string, FeasibleSeat>>({});
+  const [chosen, setChosen] = useState<Record<string, Chosen>>({});
   const [refused, setRefused] = useState<{ id: string; text: string } | null>(null);
   // A request made online has to light the button on a screen that nobody touches.
   useReservations(date, POLL_MS);
@@ -101,12 +106,17 @@ export function DayWaiting({ date, dayLabel, reservations, onOpenRequest, onOpen
   const accept = useMutation({
     mutationFn: async (w: Waiting) => {
       if (w.request) {
-        await acceptRequest(scope, w.request, { seat: chosen[w.id] ?? null, mayAssign: can('table.assign') });
+        await acceptRequest(scope, w.request, {
+          seat: chosen[w.id]?.seat ?? null,
+          override: chosen[w.id]?.override,
+          mayAssign: can('table.assign'),
+        });
         return;
       }
       const { reservation } = await api.convertWaitlist(scope, w.id, {
         version: w.entry!.version,
-        ...(chosen[w.id] ? { seat: { type: chosen[w.id]!.type, id: chosen[w.id]!.id } } : {}),
+        ...(chosen[w.id] ? { seat: chosen[w.id]!.seat } : {}),
+        ...(chosen[w.id]?.override ? { override: chosen[w.id]!.override } : {}),
       });
       // The server does not take the remark along; it may hold an allergy, so it is written to the booking.
       if (!w.note || !reservation || reservation.note) return;
@@ -114,7 +124,8 @@ export function DayWaiting({ date, dayLabel, reservations, onOpenRequest, onOpen
         .updateReservation(scope, reservation.id, { version: reservation.version, patch: { note: w.note } })
         .catch(() => toast.show(t('res.waiting.noteLost', { note: w.note })));
     },
-    onSuccess: (_done, w) => {
+    onSuccess: async (_done, w) => {
+      if (chosen[w.id]?.seat.type === 'tables') void refreshFloor();
       setRefused(null);
       toast.show(t('res.waiting.accepted', { name: w.name }));
     },
@@ -250,15 +261,17 @@ interface ChoiceProps {
   date: string;
   waiting: Waiting;
   seats: ReadonlyMap<string, SeatInfo>;
-  value: FeasibleSeat | null;
+  value: Chosen | null;
   disabled: boolean;
-  onChoose: (seat: FeasibleSeat | null) => void;
+  onChoose: (seat: Chosen | null) => void;
 }
 
 /** "Choose a table": only the tables that are free for this guest; nothing chosen means the best one. */
 function TableChoice({ date, waiting, seats, value, disabled, onChoose }: ChoiceProps) {
   const { t } = useTranslation();
   const scope = useScope();
+  const can = useCan();
+  const [base, setBase] = useState<SeatInfo | null>(null);
   const free = useQuery({
     queryKey: ['reservations', scope.locationId, 'waiting-tables', waiting.id, waiting.request?.version ?? 0],
     queryFn: async () => {
@@ -270,25 +283,65 @@ function TableChoice({ date, waiting, seats, value, disabled, onChoose }: Choice
     enabled: !disabled && waiting.time !== null,
     staleTime: 15_000,
   });
+  // DR-207: who may overbook also sees the free tables that are too small, and is asked which one goes with it.
+  const wanted: Wanted | null =
+    !disabled && waiting.time !== null && can('reservation.overbook')
+      ? {
+          date: waiting.request?.date ?? date,
+          time: waiting.time,
+          party: waiting.party,
+          ...(waiting.request
+            ? { durationMinutes: waiting.request.durationMinutes, reservationId: waiting.request.id }
+            : {}),
+        }
+      : null;
+  const small = useFreeTables(wanted).tables.filter((x) => x.seats < waiting.party);
   const own = waiting.seatId ? seats.get(waiting.seatId)?.label : undefined;
   const none = own ? t('res.simple.table', { table: own }) : t('res.waiting.chooseTable');
   if (disabled || waiting.time === null) return <b>{own ? none : t('res.noTable')}</b>;
+  const key = !value ? '' : value.seat.type === 'tables' ? 'joined' : value.override ? 'joined' : value.seat.id;
+  const pick = (id: string) => {
+    if (id === 'joined') return;
+    const tooSmall = small.find((s) => `small:${s.id}` === id);
+    if (tooSmall) return setBase(seats.get(tooSmall.id) ?? null);
+    const fits = free.data?.find((s) => s.id === id);
+    onChoose(fits ? { seat: { type: fits.type, id: fits.id }, label: fits.label } : null);
+  };
   return (
-    <select
-      className="bc-table"
-      aria-label={t('res.waiting.chooseTableFor', { name: waiting.name })}
-      value={value?.id ?? ''}
-      onChange={(e) => onChoose(free.data?.find((s) => s.id === e.target.value) ?? null)}
-    >
-      <option value="">{none}</option>
-      {free.data
-        ?.filter((s) => s.id !== waiting.seatId)
-        .map((s) => (
-          <option key={s.id} value={s.id}>
-            {t('res.simple.table', { table: s.label })}
+    <>
+      <select
+        className="bc-table"
+        aria-label={t('res.waiting.chooseTableFor', { name: waiting.name })}
+        value={key}
+        onChange={(e) => pick(e.target.value)}
+      >
+        <option value="">{none}</option>
+        {key === 'joined' ? <option value="joined">{t('res.simple.table', { table: value!.label })}</option> : null}
+        {free.data
+          ?.filter((s) => s.id !== waiting.seatId)
+          .map((s) => (
+            <option key={s.id} value={s.id}>
+              {t('res.simple.table', { table: s.label })}
+            </option>
+          ))}
+        {small.map((s) => (
+          <option key={s.id} value={`small:${s.id}`}>
+            {t('res.simple.table', { table: s.label })} · {t('res.field.seatSize', { count: s.seats })}
           </option>
         ))}
-    </select>
+      </select>
+      {base && wanted ? (
+        <JoinTables
+          base={base}
+          wanted={wanted}
+          onChoose={(choice) => {
+            setBase(null);
+            onChoose(choice);
+          }}
+          onClose={() => setBase(null)}
+        />
+      ) : null}
+    </>
   );
 }
 

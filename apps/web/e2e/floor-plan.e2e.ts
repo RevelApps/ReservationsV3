@@ -70,9 +70,9 @@ async function drawn(browser: Browser) {
   await context.close();
 }
 
-async function book(page: Page, date: string, time: string, name: string, label: string | null) {
+async function book(page: Page, date: string, time: string, name: string, label: string | null, partySize = 2) {
   const status = await page.evaluate(
-    async ({ location, date, time, name, label }) => {
+    async ({ location, date, time, name, label, partySize }) => {
       const csrf = decodeURIComponent(document.cookie.match(/__Host-guestit_csrf=([^;]+)/)?.[1] ?? '');
       const me = (await (await fetch('/api/me')).json()) as { memberships: { organisationId: string | null }[] };
       const org = me.memberships.find((m) => m.organisationId)!.organisationId!;
@@ -86,18 +86,19 @@ async function book(page: Page, date: string, time: string, name: string, label:
         body: JSON.stringify({
           date,
           time,
-          partySize: 2,
+          partySize,
           channel: 'counter',
           source: 'phone',
           guest: { name },
           seat: label
             ? { type: 'table', id: floor.tables.find((x) => x.label === label)!.id }
             : { type: 'zone', id: floor.tables.find((x) => x.label === 'K1')!.zoneId },
+          ...(partySize > 4 ? { override: { codes: ['too-small'], reason: 'E2E bewust' } } : {}),
         }),
       });
       return res.status;
     },
-    { location: UTRECHT, date, time, name, label },
+    { location: UTRECHT, date, time, name, label, partySize },
   );
   expect(status).toBe(201);
 }
@@ -226,4 +227,41 @@ test('a tablet: hold and drag with a finger, also from the time of who comes nex
   await expect(onPlan(page, 'K1')).toContainText('E2E Vroeg');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await context.close();
+});
+
+test('a party on a table that is too small: the plan asks for a table with "+" and shows it at both (DR-207)', async ({
+  page,
+  browser,
+}) => {
+  const date = dateAt(48);
+  await drawn(browser);
+  await signIn(page, env.people.manager);
+  await expect(page).toHaveURL(/\/(l\/[^/]+\/reservations|select-location)/);
+  await book(page, date, '18:00', 'E2E Groep', 'K2', 7);
+  await page.goto(`/l/${UTRECHT}/floor?date=${date}`);
+  await page.getByRole('button', { name: /^Tijd kiezen/ }).click();
+  await page.getByRole('button', { name: '18:00', exact: true }).click();
+  await expect(onPlan(page, 'K2')).toContainText('E2E Groep');
+
+  const from = await middle(onPlan(page, 'K2').locator('.fp-top'));
+  const to = await middle(onPlan(page, 'K1').locator('.fp-top'));
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move((from.x + to.x) / 2, from.y + 10, { steps: 5 });
+  await expect(onPlan(page, 'K1')).toContainText('max. 4 personen');
+  await shot(page, 'te-klein-slepen');
+  await page.mouse.move(to.x, to.y, { steps: 5 });
+  await page.mouse.up();
+
+  const question = page.getByRole('dialog', { name: 'Tafel K1 is voor 4, de groep is 7.' });
+  await expect(question).toBeVisible();
+  const option = question.getByLabel('Tafel toevoegen').locator('option', { hasText: 'K2' });
+  await question.getByLabel('Tafel toevoegen').selectOption((await option.getAttribute('value'))!);
+  await expect(question).toContainText('8 van 7 plaatsen');
+  await shot(page, 'te-klein-vraag');
+  await question.getByRole('button', { name: 'Toewijzen' }).click();
+  await expect(page.locator('.toast', { hasText: 'E2E Groep staat nu op tafel K1 + K2.' })).toBeVisible();
+  await expect(onPlan(page, 'K1')).toContainText('E2E Groep');
+  await expect(onPlan(page, 'K2')).toContainText('E2E Groep');
+  await shot(page, 'te-klein-klaar');
 });

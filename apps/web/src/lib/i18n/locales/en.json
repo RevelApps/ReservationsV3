@@ -716,6 +716,9 @@
       "date": "Date",
       "time": "Time",
       "noTimes": "No times inside a service",
+      "timesLoading": "Loading times…",
+      "timesFailed": "The times could not be loaded.",
+      "timesNotYet": "The times of this day were not loaded yet. Check the time and press Save again.",
       "persons": "Persons",
       "fewer": "One person fewer",
       "more": "One person more",
@@ -928,6 +931,93 @@
         "taken": "taken",
         "blocked": "blocked"
       }
+    },
+    "import": {
+      "title": "Load reservations",
+      "sub": "Bring over the reservations from your previous system in one go, for several days at once.",
+      "back": "Reservations",
+      "source": "Source",
+      "provider": "Provider",
+      "other": "Another provider",
+      "otherNote": "Do you have an export file, such as Excel or CSV? Use the general import.",
+      "otherLink": "Go to the import in Settings",
+      "how": "In Zenchef, open the day under Service, choose ⋮ and then “Afdrukken lijst” (print list), and save the list as a PDF. Do this for every day.",
+      "choose": "Choose the PDFs or drop them here",
+      "chooseHint": "One PDF per day, up to {max} days at once",
+      "tooMany": "Only the first {max} files were read. Add the others afterwards.",
+      "days": "Days found",
+      "readingStatus": "{done} of {total} read",
+      "importingStatus": "{done} of {total} done. Keep this screen open.",
+      "checkedStatus": "Numbers checked against the totals on the list",
+      "doneStatus": "{count, plural, one {# day loaded} other {# days loaded}}",
+      "col": {
+        "day": "Day",
+        "reservations": "Reservations",
+        "guests": "Guests",
+        "type": "Reservation type",
+        "notes": "Please note",
+        "status": "Status"
+      },
+      "type": {
+        "label": "Reservation type on {date}",
+        "none": "No reservation type",
+        "split": "Differs by time…",
+        "until": "Before",
+        "after": "After that",
+        "before": "Reservation type before {time}",
+        "from": "Reservation type from {time}"
+      },
+      "note": {
+        "none": "Nothing special",
+        "blocker": "{time}: {count} tables closed in Zenchef. This is not taken over.",
+        "withoutTable": "{count, plural, one {# reservation comes without a table; the table from Zenchef is in the note} other {# reservations come without a table; the table from Zenchef is in the note}}",
+        "remarks": "{count, plural, one {# remark may be about an allergy or diet: look it up in Zenchef} other {# remarks may be about an allergy or diet: look them up in Zenchef}}",
+        "invalid": "{count, plural, one {# row cannot be loaded} other {# rows cannot be loaded}}",
+        "again": "This list was loaded before. What is already there is skipped."
+      },
+      "state": {
+        "waiting": "Waiting",
+        "reading": "Reading…",
+        "ready": "Ready to load",
+        "importing": "Working…",
+        "choice": "Choice needed",
+        "done": "Loaded",
+        "undone": "Undone",
+        "refused": "Not read",
+        "error": "Failed"
+      },
+      "error": {
+        "IMPORT_NOT_SERVICE_LIST": "This is not a printed list from Zenchef.",
+        "IMPORT_SERVICE_LIST_TOTALS": "The list does not match Zenchef’s own total. Nothing was loaded. Print it again.",
+        "IMPORT_EMPTY": "There are no reservations on this list.",
+        "IMPORT_TOO_LARGE": "This file is too large.",
+        "sameDay": "This day is already in the list.",
+        "failed": "Reading failed. Try again.",
+        "interrupted": "Loading stopped. See this day in Settings, Import.",
+        "undo": "Not everything was undone: reservations changed afterwards stay."
+      },
+      "start": "{count, plural, =0 {Load reservations} one {Load # reservation} other {Load # reservations}}",
+      "safe": "Guests get no message. What is already there is skipped. If a reservation is changed or cancelled in Zenchef afterwards, change it here yourself.",
+      "result": "{count, plural, one {# reservation added.} other {# reservations added.}}",
+      "resultSkipped": "{count, plural, one {# skipped.} other {# skipped.}}",
+      "retry": "Try again",
+      "undo": "Undo",
+      "undoAsk": "{count, plural, one {Cancel # reservation? The guest gets no message.} other {Cancel # reservations? Guests get no message.}}",
+      "undoYes": "Cancel them",
+      "undoNo": "Keep",
+      "undoReason": "Loaded day undone",
+      "choiceTitle": "Choice needed for {date}",
+      "choiceNote": "Some guests look like a guest you already know. Choose what is right below, then load the day.",
+      "choiceImport": "Load {date}"
+    },
+    "join": {
+      "title": "Table {table} seats {seats}, the party is {party}.",
+      "add": "Add a table",
+      "none": "No other table is free in this zone.",
+      "sum": "{seats} of {party} seats",
+      "save": "Assign",
+      "small": "Smaller table",
+      "reason": "Chosen on purpose: {party} guests at {table}"
     }
   },
   "wait": {

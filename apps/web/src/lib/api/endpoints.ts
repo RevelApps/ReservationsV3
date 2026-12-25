@@ -253,6 +253,7 @@ import {
   ImportOverbooking,
   ImportJobList,
   type OccupancyChoice,
+  type ImportTypeChoice,
   type ResolveImportRequest,
   type CommitImportRequest,
   type RollbackImportRequest,
@@ -1204,9 +1205,17 @@ export const api = {
   importJob: (scope: Scope, id: string) =>
     apiRequest('GET', at(scope, `/imports/${encodeURIComponent(id)}`), { schema: ImportJob }),
   /** Every file goes as octet-stream: the server decides the format by its bytes. */
-  uploadImport: (scope: Scope, file: Blob, filename?: string, batch: { batchId?: string; group?: boolean } = {}) =>
+  uploadImport: (
+    scope: Scope,
+    file: Blob,
+    filename?: string,
+    batch: { batchId?: string; group?: boolean; serviceList?: 'zenchef' } = {},
+  ) =>
     apiUpload(
-      at(scope, `/imports${query({ filename, batchId: batch.batchId, group: batch.group ? 'true' : undefined })}`),
+      at(
+        scope,
+        `/imports${query({ filename, batchId: batch.batchId, group: batch.group ? 'true' : undefined, serviceList: batch.serviceList })}`,
+      ),
       file,
       ImportJob,
     ),
@@ -1239,7 +1248,12 @@ export const api = {
   dryRunImport: (
     scope: Scope,
     id: string,
-    body: { version: number; occupancy?: OccupancyChoice; dietary?: DietaryPermission | null },
+    body: {
+      version: number;
+      occupancy?: OccupancyChoice;
+      dietary?: DietaryPermission | null;
+      types?: ImportTypeChoice | null;
+    },
     keyed: Keyed = {},
   ) =>
     apiRequest('POST', at(scope, `/imports/${encodeURIComponent(id)}/dry-run`), { body, schema: ImportJob, ...keyed }),

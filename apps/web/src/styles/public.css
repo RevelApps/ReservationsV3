@@ -2143,12 +2143,37 @@
   opacity: 0.3;
   cursor: default;
 }
+/* Every date in one row that scrolls sideways by itself, seven in view. Its padding leaves room for the focus ring,
+   which the row would cut off; the page never scrolls along (`contain`). */
 .pub-week {
-  display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: clamp(3px, 1.2vw, 6px);
+  --pub-daygap: clamp(3px, 1.2vw, 6px);
+  --pub-rowside: 4px;
+  display: flex;
+  gap: var(--pub-daygap);
+  margin: -4px calc(-1 * var(--pub-rowside));
+  padding: 4px var(--pub-rowside);
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scroll-padding-inline: var(--pub-rowside);
+  scrollbar-width: none;
+}
+.pub-week::-webkit-scrollbar {
+  display: none;
+}
+/* On a touch screen the row is swiped: it runs to the edges of the card, where the next day shows, without arrows. */
+@media (hover: none), (pointer: coarse) {
+  .pub-week {
+    --pub-rowside: 22px;
+  }
+  .pub-weeknav {
+    display: none;
+  }
 }
 .pub-wday {
+  flex: 0 0 calc((100% - 6 * var(--pub-daygap)) / 7);
+  scroll-snap-align: start;
   display: flex;
   flex-direction: column;
   align-items: center;

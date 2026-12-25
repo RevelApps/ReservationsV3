@@ -56,6 +56,9 @@ import {
   evaluateMapping,
   expandZip,
   partsOf,
+  pdfPages,
+  readServiceList,
+  ServiceListError,
   ImportFileError,
   insertMapping,
   JobQueue,
@@ -72,6 +75,7 @@ import {
 import { sql, type Transaction } from 'kysely';
 import { z } from 'zod';
 import { jsonBuildObject } from 'kysely/helpers/postgres';
+import { checkReservationType } from '../reservation-types/reservation-type-records';
 import { ApiError } from '../../common/api-error';
 import { Clock } from '../../common/clock';
 import { DATABASE } from '../../database/database.module';
@@ -122,7 +126,7 @@ export class ImportService extends ScopedRepository {
     bytes: Buffer,
     filename: string | null,
     userId: string,
-    options: { batchId?: string; group?: boolean } = {},
+    options: { batchId?: string; group?: boolean; serviceList?: boolean } = {},
   ): Promise<ImportJob> {
     const locationId = locationOf(scope);
     const store = this.storeOrOff();
@@ -139,6 +143,8 @@ export class ImportService extends ScopedRepository {
     if (kind === 'unknown') {
       throw problem(HttpStatus.UNSUPPORTED_MEDIA_TYPE, 'IMPORT_TYPE', 'This kind of file cannot be imported.');
     }
+
+    if (options.serviceList) await refuseOtherThanServiceList(bytes, kind);
 
     // The files: the upload itself, or a ZIP file's entries (each judged by its own bytes).
     let files: { name: string | null; bytes: Buffer; type: ImportSourceType }[];
@@ -684,10 +690,15 @@ export class ImportService extends ScopedRepository {
         throw ApiError.conflict('IMPORT_MAPPING_INCOMPLETE', 'Map the mandatory fields before the dry run.');
       }
       refuseOtherLocation(location, mapping);
+      for (const typeId of [body.types?.beforeTypeId, body.types?.fromTypeId]) {
+        if (typeId) await checkReservationType(trx, locationId, typeId, { allowInactive: false });
+      }
       await trx
         .updateTable('import_job')
         .set({
           status: 'validating',
+          // Left out: the choice of the run before stays.
+          ...(body.types === undefined ? {} : { type_choice_json: body.types ? JSON.stringify(body.types) : null }),
           occupancy_choice: body.occupancy,
           dietary_lawful_basis: body.dietary?.lawfulBasis ?? null,
           dietary_note: body.dietary?.note ?? null,
@@ -712,6 +723,7 @@ export class ImportService extends ScopedRepository {
           after: {
             status: 'validating',
             occupancy: body.occupancy,
+            ...(body.types === undefined ? {} : { types: body.types }),
             // The permission for special-category data: who gives it is the actor; the basis, never a value.
             dietaryLawfulBasis: body.dietary?.lawfulBasis ?? null,
           },
@@ -1315,6 +1327,33 @@ export class ImportService extends ScopedRepository {
       );
     }
     return this.store;
+  }
+}
+
+/**
+ * FEAT-040 (DR-200): before anything is stored. Another file never becomes a
+ * job here, so it can never end up waiting to be sent to the AI layer.
+ */
+async function refuseOtherThanServiceList(bytes: Buffer, kind: string): Promise<void> {
+  const other = () =>
+    problem(HttpStatus.UNPROCESSABLE_ENTITY, 'IMPORT_NOT_SERVICE_LIST', 'This is not a printed Zenchef service list.');
+  if (kind !== 'pdf') throw other();
+  try {
+    if (readServiceList(await pdfPages(bytes)) === null) throw other();
+  } catch (error) {
+    if (error instanceof ServiceListError) {
+      throw problem(
+        HttpStatus.UNPROCESSABLE_ENTITY,
+        'IMPORT_SERVICE_LIST_TOTALS',
+        'The list was not read completely: it does not add up to the totals printed on it. Nothing was imported.',
+      );
+    }
+    if (error instanceof ImportFileError) {
+      throw error.failure === 'no_records'
+        ? problem(HttpStatus.UNPROCESSABLE_ENTITY, 'IMPORT_EMPTY', 'The list has no reservations.')
+        : other();
+    }
+    throw error;
   }
 }
 
