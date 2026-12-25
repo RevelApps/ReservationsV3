@@ -1,5 +1,5 @@
 import type { INestApplication } from '@nestjs/common';
-import { FeasibleDraftList, Reservation, ReservationResult } from '@guestit/contracts';
+import { FeasibleDraftList, Reservation, ReservationResult, ReservationType } from '@guestit/contracts';
 import { randomUUID } from 'node:crypto';
 import { Client } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -345,6 +345,77 @@ describe('a table that is too small is a choice of table, not a broken rule (DR-
     const plain = await list({ partySize: 2 });
     expect(plain.items).toEqual([]);
     expect(plain.unavailable).toBeUndefined();
+  });
+
+  it('lists for a saved booking what its type and its table requirements allow, as the save does', async () => {
+    const made = await r.admin.send(
+      'post',
+      r.path('/reservation-types'),
+      {
+        name: 'Serre',
+        colour: '#a8761f',
+        active: true,
+        availability: { zoneIds: [r.serre.id], days: [] },
+      },
+      { headers: idempotency() },
+    );
+    expect(made.status, JSON.stringify(made.body)).toBe(201);
+    const type = ReservationType.parse(made.body);
+    const at = { date: '2026-10-23', time: '19:00' };
+    const list = async (x: Reservation, extra: object = {}) => {
+      const res = await host.send(
+        'post',
+        r.path('/assignments/feasible-draft'),
+        { ...at, partySize: 9, anySize: true, reservationId: x.id, ...extra },
+        { headers: idempotency() },
+      );
+      expect(res.status, JSON.stringify(res.body)).toBe(200);
+      const found = FeasibleDraftList.parse(res.body);
+      return {
+        free: found.items
+          .filter((s) => s.type === 'table')
+          .map((s) => s.id)
+          .sort(),
+        not: found.unavailable!.map((s) => [s.id, s.reason]).sort(),
+      };
+    };
+    const group = await booked({
+      ...at,
+      partySize: 9,
+      reservationTypeId: type.id,
+      seat: { type: 'zone', id: r.serre.id },
+      override,
+    });
+    const onlySerre = {
+      free: [r.s1.id, r.s2.id].sort(),
+      not: [
+        [r.k1.id, 'other'],
+        [r.k2.id, 'other'],
+      ].sort(),
+    };
+    expect(await list(group)).toEqual(onlySerre);
+    // The editor names the type it shows; without a type every zone counts again.
+    expect((await list(group, { reservationTypeId: null })).not).toEqual([]);
+    const refused = await patch(group, { seat: both(), override }, host);
+    expect(refused.status).toBe(422);
+    expect(codes(refused)).toContain('type-zone');
+
+    const changed = await r.admin.send(
+      'put',
+      r.path(`/tables/${r.s2.id}`),
+      {
+        zoneId: r.s2.zoneId,
+        label: r.s2.label,
+        seats: r.s2.seats,
+        attributes: ['wheelchair'],
+        archived: false,
+        version: r.s2.version,
+      },
+      { headers: idempotency() },
+    );
+    expect(changed.status, JSON.stringify(changed.body)).toBe(200);
+    await owner.query("UPDATE reservation SET required_attributes = ARRAY['wheelchair'] WHERE id = $1", [group.id]);
+    expect((await list(group)).free).toEqual([r.s2.id]);
   });
 
   it('a table or combination that is gone is refused, never a server error', async () => {

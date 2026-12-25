@@ -622,6 +622,10 @@
         "overlap": "Deze tafel is op dit tijdstip al bezet.",
         "occupied": "Deze tafel is op dit tijdstip al bezet.",
         "too-small": "Deze tafel is te klein voor dit gezelschap.",
+        "other_zone": "Tafels uit verschillende zones kun je niet samenvoegen.",
+        "unknown_table": "Deze tafel bestaat niet meer. Kies een andere.",
+        "table_archived": "Deze tafel is niet meer in gebruik. Kies een andere.",
+        "not_for_offer": "Een aanbod kan voor één tafel. Kies één tafel.",
         "no-fitting-seat": "Er is geen tafel die bij dit gezelschap past.",
         "no-table": "Er is op dit tijdstip geen passende tafel vrij.",
         "no-zone": "Er is op dit tijdstip geen zone met ruimte.",
@@ -1010,14 +1014,20 @@
       "choiceNote": "Sommige gasten lijken op een gast die al bekend is. Kies hieronder wat klopt en laad de dag daarna in.",
       "choiceImport": "{date} inladen"
     },
-    "join": {
-      "title": "Tafel {table} is voor {seats}, de groep is {party}.",
-      "add": "Tafel toevoegen",
-      "none": "In deze zone is geen andere tafel vrij.",
+    "pick": {
+      "title": "Tafel kiezen",
+      "other": "Andere tafels…",
+      "none": "Nog geen tafel gekozen",
+      "best": "Voorstel: {tables}",
       "sum": "{seats} van {party} plaatsen",
       "save": "Toewijzen",
-      "small": "Kleinere tafel",
-      "reason": "Bewust gekozen: {party} gasten op {table}"
+      "reason": "Bewust gekozen: {party} gasten op {table}",
+      "reasonLater": "Bewust nog zonder tafel: {party} gasten",
+      "state": {
+        "occupied": "bezet",
+        "blocked": "dicht",
+        "other": "kan niet"
+      }
     }
   },
   "wait": {

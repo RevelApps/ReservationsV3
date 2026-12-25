@@ -622,6 +622,10 @@
         "overlap": "This table is already taken at this time.",
         "occupied": "This table is already taken at this time.",
         "too-small": "This table is too small for this party.",
+        "other_zone": "Tables from different zones cannot be put together.",
+        "unknown_table": "This table no longer exists. Choose another one.",
+        "table_archived": "This table is no longer in use. Choose another one.",
+        "not_for_offer": "An offer is for one table. Choose one table.",
         "no-fitting-seat": "No table fits this party.",
         "no-table": "No suitable table is free at this time.",
         "no-zone": "No zone has room at this time.",
@@ -1010,14 +1014,20 @@
       "choiceNote": "Some guests look like a guest you already know. Choose what is right below, then load the day.",
       "choiceImport": "Load {date}"
     },
-    "join": {
-      "title": "Table {table} seats {seats}, the party is {party}.",
-      "add": "Add a table",
-      "none": "No other table is free in this zone.",
+    "pick": {
+      "title": "Choose table",
+      "other": "Other tables…",
+      "none": "No table chosen yet",
+      "best": "Suggestion: {tables}",
       "sum": "{seats} of {party} seats",
       "save": "Assign",
-      "small": "Smaller table",
-      "reason": "Chosen on purpose: {party} guests at {table}"
+      "reason": "Chosen on purpose: {party} guests at {table}",
+      "reasonLater": "On purpose without a table for now: {party} guests",
+      "state": {
+        "occupied": "taken",
+        "blocked": "closed",
+        "other": "not here"
+      }
     }
   },
   "wait": {

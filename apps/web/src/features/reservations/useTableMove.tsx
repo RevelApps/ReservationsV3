@@ -6,10 +6,10 @@ import { api } from '../../lib/api/endpoints';
 import { useCan } from '../../lib/session/permissions';
 import { useToast } from '../../ui/Toast';
 import { describeProblem, guestLabel } from './labels';
-import { type JoinChoice, JoinTables, onPurpose } from './JoinTables';
 import { isLive, type SeatInfo } from './model';
 import { useRefreshFloor, useRefreshReservations, useScope } from './queries';
 import { canBeMoved, type Fit, fitOn } from './table-move';
+import { onPurpose, type TableChoice, TablePicker, withoutTable } from './TablePicker';
 
 /** A resting finger picks a booking up after this long; a moving one scrolls (as on the kitchen screens). */
 export const HOLD_MS = 350;
@@ -21,7 +21,7 @@ export interface TableMove {
   allowed: (r: Reservation) => boolean;
   /** The booking that waits for a tap on its new table. */
   moving: Reservation | null;
-  /** "Move" was pressed on a booking. */
+  /** "Move" was pressed on a booking; one without a table gets the list of every table at once (DR-210). */
   begin: (r: Reservation) => void;
   /** A table was tapped while a booking waits: asks before it moves. */
   pick: (tableId: string) => void;
@@ -59,8 +59,8 @@ export function useTableMove({
   const [movingId, setMovingId] = useState<string | null>(null);
   const [ask, setAsk] = useState<{ id: string; tableId: string } | null>(null);
   const [refused, setRefused] = useState<string | null>(null);
-  /** DR-207: the booking was put on a table that is too small. */
-  const [join, setJoin] = useState<{ id: string; tableId: string } | null>(null);
+  /** DR-210: the booking that gets the list of every table, and the table it was put on that is too small. */
+  const [choosing, setChoosing] = useState<{ id: string; tableId: string | null } | null>(null);
 
   // Somebody put tables together: their combination is not on the floor this screen read before.
   const asked207 = useRef(new Set<string>());
@@ -75,13 +75,13 @@ export function useTableMove({
   }, [rows, floor, seats, refreshFloor]);
 
   const may = can('reservation.modify') && can('table.assign');
-  const flexible = may && can('reservation.overbook');
+  const rules = can('reservation.overbook');
   const byId = (id: string | null | undefined) => rows.find((r) => r.id === id) ?? null;
   const moving = byId(movingId);
   const asked = byId(ask?.id);
 
   const fit = (r: Reservation, tableId: string): Fit =>
-    floor ? fitOn(r, tableId, { rows, floor, seats, turnMinutes, flexible }) : { kind: 'no', why: 'blocked' };
+    floor ? fitOn(r, tableId, { rows, floor, seats, turnMinutes, flexible: may }) : { kind: 'no', why: 'blocked' };
   const nameOf = (r: Reservation) => guestLabel(t, r.guest) ?? t('res.noName');
   const labelOf = (seatId: string | null) => (seatId && seats.get(seatId)?.label) || '';
   const says = (r: Reservation, tableId: string) => {
@@ -98,7 +98,7 @@ export function useTableMove({
     setMovingId(null);
     setAsk(null);
     setRefused(null);
-    setJoin(null);
+    setChoosing(null);
   };
   useEffect(() => {
     if (!movingId && !ask) return;
@@ -113,8 +113,9 @@ export function useTableMove({
   const answers = { answers: ['CAPACITY_CHANGED'] } as const;
   const undone = () => toast.show(t('res.undone'));
 
-  const run = (r: Reservation, tableId: string, choice?: JoinChoice) => {
-    const f = fit(r, tableId);
+  const run = (r: Reservation, target: string | TableChoice) => {
+    const chosen = typeof target === 'string' ? null : target;
+    const f: Fit = typeof target === 'string' ? fit(r, target) : { kind: 'free' };
     stop();
     if (f.kind === 'swap') {
       const { other } = f;
@@ -148,26 +149,35 @@ export function useTableMove({
         .finally(() => void refresh());
       return;
     }
-    if (!choice && f.kind !== 'free') return;
-    const to = choice?.label ?? labelOf(tableId);
-    const wide = floor?.tables.find((x) => x.id === tableId);
+    if (f.kind !== 'free') return;
+    const table = floor?.tables.find((x) => x.id === target);
+    const to = chosen?.label ?? table?.label ?? '';
     // DR-207: a small party at a large table is a choice too; the server keeps who chose it.
     const override =
-      choice?.override ??
-      (flexible && wide && r.partySize < wide.minParty ? onPurpose(t, r.partySize, to, true) : undefined);
+      chosen?.override ?? (table && r.partySize < table.minParty ? onPurpose(t, r.partySize, to, rules) : undefined);
     const before = r.seatId ? seats.get(r.seatId) : undefined;
     const back = r.seatId
       ? ({ type: before?.kind === 'combination' ? 'combination' : 'table', id: r.seatId } as const)
       : r.zoneId
         ? ({ type: 'zone', id: r.zoneId } as const)
         : null;
+    // DR-210: back to a table that was too small, or to waiting without one, is allowed as it was.
+    const again =
+      back?.type === 'zone'
+        ? withoutTable(t, r.partySize, back.id, floor)
+        : before && before.seats < r.partySize
+          ? onPurpose(t, r.partySize, before.label, rules)
+          : undefined;
     void api
       .updateReservation(
         scope,
         r.id,
         {
           version: r.version,
-          patch: { seat: choice?.seat ?? { type: 'table', id: tableId }, ...(override ? { override } : {}) },
+          patch: {
+            seat: chosen?.seat ?? { type: 'table', id: target as string },
+            ...(override ? { override } : {}),
+          },
         },
         answers,
       )
@@ -184,12 +194,7 @@ export function useTableMove({
                       r.id,
                       {
                         version: result.reservation.version,
-                        patch: {
-                          seat: back,
-                          ...(before && flexible && before.seats < r.partySize
-                            ? { override: onPurpose(t, r.partySize, before.label, true) }
-                            : {}),
-                        },
+                        patch: { seat: back, ...(again ? { override: again } : {}) },
                       },
                       answers,
                     )
@@ -247,22 +252,25 @@ export function useTableMove({
     );
   }
 
-  const joined = byId(join?.id);
-  const base = join ? seats.get(join.tableId) : undefined;
-  const question =
-    join && joined && base ? (
-      <JoinTables
-        key={`${join.id}-${join.tableId}`}
-        base={base}
+  const seated = byId(choosing?.id);
+  const picker =
+    choosing && seated ? (
+      <TablePicker
+        key={`${choosing.id}-${choosing.tableId}`}
+        name={nameOf(seated)}
         wanted={{
-          date: joined.date,
-          time: joined.time,
-          party: joined.partySize,
-          durationMinutes: joined.durationMinutes,
-          reservationId: joined.id,
+          date: seated.date,
+          time: seated.time,
+          party: seated.partySize,
+          durationMinutes: seated.durationMinutes,
+          reservationId: seated.id,
         }}
-        onChoose={(choice) => run(joined, join.tableId, choice)}
-        onClose={() => setJoin(null)}
+        floor={floor}
+        start={choosing.tableId ? [choosing.tableId] : []}
+        zoneId={seated.zoneId}
+        rules={rules}
+        onChoose={(choice) => run(seated, choice)}
+        onClose={() => setChoosing(null)}
       />
     ) : null;
 
@@ -272,7 +280,8 @@ export function useTableMove({
     begin: (r) => {
       setAsk(null);
       setRefused(null);
-      setMovingId(r.id);
+      if (r.seatId) setMovingId(r.id);
+      else setChoosing({ id: r.id, tableId: null });
     },
     pick: (tableId) => {
       if (!moving) return;
@@ -280,7 +289,7 @@ export function useTableMove({
       if (f.kind === 'small') {
         setAsk(null);
         setRefused(null);
-        setJoin({ id: moving.id, tableId });
+        setChoosing({ id: moving.id, tableId });
         return;
       }
       const good = f.kind === 'free' || f.kind === 'swap';
@@ -296,7 +305,7 @@ export function useTableMove({
       } else if (f.kind === 'small') {
         setMovingId(null);
         setAsk(null);
-        setJoin({ id: r.id, tableId });
+        setChoosing({ id: r.id, tableId });
       } else if (f.kind === 'no') {
         toast.show(t('res.move.at', { table: labelOf(tableId), state: says(r, tableId) }));
       }
@@ -306,7 +315,7 @@ export function useTableMove({
     bar: (
       <>
         {bar ? createPortal(bar, document.body) : null}
-        {question}
+        {picker}
       </>
     ),
   };

@@ -625,109 +625,219 @@ body:has(.movebar) .toast-region {
   background-color: #dbe6ff;
   box-shadow: inset 0 0 0 2px #295fe3;
 }
-/* A table that is too small asks which table goes with it (DR-207). Every row keeps its height: nothing jumps. */
-.jt-wrap {
+/* Every table as a tile (DR-210): tap one or more, "Assign", done. Every part keeps its size: nothing jumps. */
+.tp-wrap {
   position: fixed;
   inset: 0;
   z-index: 210;
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 12px;
+  padding: 16px;
 }
-.jt-back {
+.tp-back {
   position: absolute;
   inset: 0;
   background: rgba(14, 17, 24, 0.4);
 }
-.jt {
+.tp {
   position: relative;
-  width: min(460px, 100%);
-  max-height: 100%;
-  overflow-y: auto;
-  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  width: min(620px, 100%);
+  max-height: min(760px, 100%);
+  overflow: hidden;
   border-radius: 20px;
   background: var(--surface-1);
   box-shadow: 0 14px 40px rgba(14, 17, 24, 0.32);
 }
-.jt:focus {
+.tp:focus {
   outline: none;
 }
-.jt h2 {
+.tp-top {
+  flex: none;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 20px 16px 6px 24px;
+}
+.tp-top h2 {
   margin: 0;
   font-size: 22px;
   line-height: 1.3;
 }
-.jt-row,
-.sr-table,
-.jt-two {
+.tp-top p {
+  margin: 2px 0 0;
+  font-size: 16px;
+  color: var(--ink-2);
+  overflow-wrap: anywhere;
+}
+.tp-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 24px 18px;
+}
+.tp-list h3 {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  margin: 0;
+  padding: 12px 0 8px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ink-2);
+  background: var(--surface-1);
+}
+.tp-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+  gap: 8px;
+}
+.tp-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-width: 0;
+  height: 68px;
+  padding: 4px 6px;
+  border: 2px solid var(--hairline);
+  border-radius: 12px;
+  background: var(--surface-0);
+  color: var(--ink);
+  font: inherit;
+}
+.tp-tile b {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 20px;
+  line-height: 1.25;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tp-tile span {
+  font-size: 13px;
+  line-height: 1.2;
+  color: var(--ink-3);
+  white-space: nowrap;
+}
+.tp-tile.best {
+  border-style: dashed;
+  border-color: var(--action-bg);
+}
+.tp-tile[aria-pressed='true'] {
+  border-color: var(--action-bg);
+  background: var(--action-bg);
+  color: var(--action-text);
+}
+.tp-tile[aria-pressed='true'] span {
+  color: inherit;
+}
+.tp-tile:disabled {
+  border-color: transparent;
+  background: color-mix(in srgb, var(--ink) 6%, #fff);
+  color: var(--ink-3);
+}
+.tp-tile:focus-visible,
+.tp-add:focus-visible {
+  outline: 3px solid #739eff;
+  outline-offset: 2px;
+}
+.tp-foot {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 14px 24px 18px;
+  border-top: 1px solid var(--hairline);
+}
+.tp-foot p {
+  flex: 1 1 0;
+  min-width: 0;
+  margin: 0;
+}
+.tp-foot p > * {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tp-foot b {
+  font-size: 18px;
+}
+.tp-foot span {
+  font-size: 16px;
+  color: var(--ink-3);
+}
+.tp-foot .ok {
+  color: #1d4cc0;
+  font-weight: 600;
+}
+.tp-foot > div {
+  display: flex;
+  gap: 8px;
+}
+.tp-foot button {
+  justify-content: center;
+  min-width: 132px;
+  min-height: 52px;
+  border-radius: 12px;
+}
+/* On a phone it comes from below, within reach of the thumb. */
+@media (max-width: 600px) {
+  .tp-wrap {
+    align-items: flex-end;
+    padding: 24px 0 0;
+  }
+  .tp {
+    max-height: 100%;
+    border-radius: 20px 20px 0 0;
+  }
+  .tp-top {
+    padding: 18px 12px 4px 18px;
+  }
+  .tp-list {
+    padding: 0 18px 16px;
+  }
+  .tp-foot {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+    padding: 12px 18px calc(16px + env(safe-area-inset-bottom));
+  }
+  .tp-foot p {
+    flex: none;
+  }
+  .tp-foot button {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+}
+/* "+" beside the table of a booking. */
+.sr-table {
   display: flex;
   align-items: center;
   gap: 8px;
-}
-.jt-row {
-  margin-top: 18px;
-}
-.jt-now {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  padding: 0 16px;
-  border: 1px solid var(--hairline);
-  border-radius: 12px;
-  font-size: 18px;
-  line-height: 54px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 .sr-table > select {
   flex: 1;
   min-width: 0;
 }
-/* "+": the device's own list lies invisible over the button. */
-.jt-add {
-  position: relative;
+.tp-add {
   flex: none;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   width: 48px;
   height: 48px;
+  border: 0;
   border-radius: 12px;
   background: color-mix(in srgb, var(--action-bg) 12%, #fff);
   color: var(--action-bg);
-}
-.jt-row .jt-add {
-  width: 56px;
-  height: 56px;
-}
-.jt-add select {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  opacity: 0;
-  font-size: 16px;
-  cursor: pointer;
-}
-.jt-add:focus-within {
-  outline: 3px solid #739eff;
-  outline-offset: 2px;
-}
-.jt .jt-sum {
-  margin: 10px 0 20px;
-  font-size: 16px;
-  color: var(--ink-3);
-}
-.jt .jt-sum.ok {
-  color: #1d4cc0;
-  font-weight: 600;
-}
-.jt-two > button {
-  flex: 1 1 0;
-  justify-content: center;
-  min-height: 52px;
-  border-radius: 12px;
 }
 .ftcell.mv-small .ftile {
   border: 2px dashed #b5790f;
@@ -744,14 +854,4 @@ body:has(.movebar) .toast-region {
 }
 .mv-small .mv-why {
   color: #7d5200;
-}
-.qp-tables .qp-small {
-  flex: 1 1 100%;
-  min-height: 44px;
-  padding: 0 12px;
-  border: 1px solid var(--hairline);
-  border-radius: 11px;
-  background: var(--surface-0);
-  color: inherit;
-  font: inherit;
 }

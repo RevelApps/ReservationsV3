@@ -432,7 +432,8 @@ export class ReservationsService extends ScopedRepository {
    * on save, as for a move. With `anySize` (DR-207, DR-210) it is the list of
    * tables this person may put together: every free table whatever its size,
    * and why the others are not free. The limits of the time never empty it;
-   * the save judges those.
+   * the save judges those. For a saved booking its own type and table
+   * requirements count, as they do on save.
    */
   async feasibleDraft(
     scope: TenantContext,
@@ -457,6 +458,10 @@ export class ReservationsService extends ScopedRepository {
     unavailable?: UnavailableTable[];
   }> {
     await this.authorise(scope, actor, 'table.assign');
+    const own =
+      draft.anySize && draft.reservationId
+        ? await this.inScope(scope, (trx) => loadReservation(trx, locationOf(scope), draft.reservationId!))
+        : undefined;
     const { set, ranked, candidate } = await this.capacity.feasible(
       scope,
       {
@@ -466,7 +471,9 @@ export class ReservationsService extends ScopedRepository {
         partySize: draft.partySize,
         channel: 'counter',
         ...(draft.durationMinutes !== undefined ? { durationMinutes: draft.durationMinutes } : {}),
-        reservationTypeId: draft.reservationTypeId ?? null,
+        reservationTypeId:
+          (draft.reservationTypeId === undefined ? own?.reservationTypeId : draft.reservationTypeId) ?? null,
+        ...(own ? { requiredAttributes: own.requiredAttributes } : {}),
         typeRules: { days: false, zones: true },
       },
       {

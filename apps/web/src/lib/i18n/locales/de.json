@@ -622,6 +622,10 @@
         "overlap": "Dieser Tisch ist zu dieser Uhrzeit bereits belegt.",
         "occupied": "Dieser Tisch ist zu dieser Uhrzeit bereits belegt.",
         "too-small": "Dieser Tisch ist für diese Personenzahl zu klein.",
+        "other_zone": "Tische aus verschiedenen Bereichen lassen sich nicht zusammenstellen.",
+        "unknown_table": "Diesen Tisch gibt es nicht mehr. Bitte einen anderen wählen.",
+        "table_archived": "Dieser Tisch ist nicht mehr in Gebrauch. Bitte einen anderen wählen.",
+        "not_for_offer": "Ein Angebot gilt für einen Tisch. Bitte einen Tisch wählen.",
         "no-fitting-seat": "Kein Tisch passt für diese Personenzahl.",
         "no-table": "Zu dieser Uhrzeit ist kein passender Tisch frei.",
         "no-zone": "Zu dieser Uhrzeit hat kein Bereich Platz.",
@@ -1010,14 +1014,20 @@
       "choiceNote": "Einige Gäste ähneln einem bereits bekannten Gast. Wähle unten, was stimmt, und lies den Tag danach ein.",
       "choiceImport": "{date} einlesen"
     },
-    "join": {
-      "title": "Tisch {table} ist für {seats}, die Gruppe ist {party}.",
-      "add": "Tisch hinzufügen",
-      "none": "In diesem Bereich ist kein anderer Tisch frei.",
+    "pick": {
+      "title": "Tisch wählen",
+      "other": "Andere Tische…",
+      "none": "Noch kein Tisch gewählt",
+      "best": "Vorschlag: {tables}",
       "sum": "{seats} von {party} Plätzen",
       "save": "Zuweisen",
-      "small": "Kleinerer Tisch",
-      "reason": "Bewusst gewählt: {party} Gäste an {table}"
+      "reason": "Bewusst gewählt: {party} Gäste an {table}",
+      "reasonLater": "Bewusst noch ohne Tisch: {party} Gäste",
+      "state": {
+        "occupied": "besetzt",
+        "blocked": "gesperrt",
+        "other": "geht nicht"
+      }
     }
   },
   "wait": {

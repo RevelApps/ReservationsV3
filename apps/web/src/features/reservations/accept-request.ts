@@ -4,6 +4,11 @@ import { api, type Scope } from '../../lib/api/endpoints';
 
 type Seat = NonNullable<ConfirmRequestRequest['seat']>;
 
+/** DR-210: the server found no table for this party by itself; staff then get the list of every table. */
+export const nothingFits = (error: unknown) =>
+  error instanceof ApiError &&
+  error.details.some((d) => d.code === 'no-fitting-seat' || d.code === 'no-table' || d.code === 'occupied');
+
 /**
  * Accepts a request, on the table staff chose or the one the server finds in the request's zone. An online
  * large party arrives in the location's first zone, whether it fits there or not (RES-014): when that zone

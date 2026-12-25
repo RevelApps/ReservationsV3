@@ -622,6 +622,10 @@
         "overlap": "Cette table est déjà occupée à cette heure.",
         "occupied": "Cette table est déjà occupée à cette heure.",
         "too-small": "Cette table est trop petite pour ce nombre de couverts.",
+        "other_zone": "Des tables de zones différentes ne peuvent pas être réunies.",
+        "unknown_table": "Cette table n’existe plus. Choisissez-en une autre.",
+        "table_archived": "Cette table n’est plus utilisée. Choisissez-en une autre.",
+        "not_for_offer": "Une proposition porte sur une seule table. Choisissez une table.",
         "no-fitting-seat": "Aucune table ne convient à ce nombre de couverts.",
         "no-table": "Aucune table adaptée n'est libre à cette heure.",
         "no-zone": "Aucune zone n'a de place à cette heure.",
@@ -1010,14 +1014,20 @@
       "choiceNote": "Certains clients ressemblent à un client déjà connu. Choisissez ci-dessous ce qui est juste, puis chargez la journée.",
       "choiceImport": "Charger {date}"
     },
-    "join": {
-      "title": "La table {table} est pour {seats}, le groupe est de {party}.",
-      "add": "Ajouter une table",
-      "none": "Aucune autre table n’est libre dans cette zone.",
+    "pick": {
+      "title": "Choisir une table",
+      "other": "Autres tables…",
+      "none": "Aucune table choisie",
+      "best": "Proposition : {tables}",
       "sum": "{seats} places sur {party}",
       "save": "Attribuer",
-      "small": "Table plus petite",
-      "reason": "Choisi exprès : {party} personnes à {table}"
+      "reason": "Choisi exprès : {party} personnes à {table}",
+      "reasonLater": "Encore sans table, exprès : {party} personnes",
+      "state": {
+        "occupied": "occupée",
+        "blocked": "fermée",
+        "other": "impossible"
+      }
     }
   },
   "wait": {

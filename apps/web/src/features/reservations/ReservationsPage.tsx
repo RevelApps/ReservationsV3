@@ -261,9 +261,10 @@ export function ReservationsPage() {
   // (onSettled); it is not "someone else changed this" (block B26, DR-111 e).
   const dragAnswers = { answers: ['CAPACITY_CHANGED'] } as const;
   const move = useTableMove({ rows, floor: floor.data, seats, turnMinutes: day.data?.turnMinutes });
-  // The planner shows every table, so moving from the list goes there.
+  // The planner shows every table, so moving from the list goes there. A booking without a table stays open below the
+  // list of tables (DR-210).
   const beginMove = (r: Reservation) => {
-    update({ r: null, view: 'matrix' });
+    if (r.seatId) update({ r: null, view: 'matrix' });
     move.begin(r);
   };
   const matrixActions: MatrixActions = {
