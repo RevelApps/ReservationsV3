@@ -21,6 +21,7 @@ import { LoadingState } from '../../ui/States';
 import { publicApi } from './api';
 import { Calendar, selectable } from './Calendar';
 import { CaptchaChallenge } from './CaptchaChallenge';
+import { DateRow, type RowPlace } from './DateRow';
 import { DetailsForm, type GuestDetails } from './DetailsForm';
 import { type AppliedGiftCard, GiftCardCode } from './GiftCardCode';
 import { AgreedExperience, ExperienceCard, useRewardPhrase } from './ExperienceCard';
@@ -97,21 +98,6 @@ function shiftMonth(month: string, step: number): string {
   return new Date(Date.UTC(y, m - 1 + step, 1)).toISOString().slice(0, 7);
 }
 
-function formatDay(date: string, locale: string, options: Intl.DateTimeFormatOptions): string {
-  return new Intl.DateTimeFormat(locale, { ...options, timeZone: 'UTC' })
-    .format(new Date(`${date}T12:00:00Z`))
-    .replace(/\./g, '');
-}
-
-/** "december 2026", or both months (and years) when the week crosses a boundary. */
-export function weekLabel(first: string, last: string, locale: string): string {
-  if (first.slice(0, 7) === last.slice(0, 7)) return formatDay(first, locale, { month: 'long', year: 'numeric' });
-  const end = formatDay(last, locale, { month: 'short', year: 'numeric' });
-  return first.slice(0, 4) === last.slice(0, 4)
-    ? `${formatDay(first, locale, { month: 'short' })} – ${end}`
-    : `${formatDay(first, locale, { month: 'short', year: 'numeric' })} – ${end}`;
-}
-
 const isCode = (error: unknown, code: string) => error instanceof ApiError && error.code === code;
 
 /** ISO weekday of a calendar date, 1 = Monday … 7 = Sunday (FEAT-020: the weekdays a type is offered on). */
@@ -185,10 +171,10 @@ export function BookingFlow({
   const today = location.today;
 
   const [step, setStep] = useState<Step>('choose');
-  // B37 redesign: the first step's own sub-views (the month calendar, the gift card code), the week shown
-  // (an index into the dates; null follows the chosen date), the calendar's month and "all times".
+  // B37 redesign: the first step's own sub-views (the month calendar, the gift card code), where the guest left
+  // the row of dates (null follows the chosen date), the calendar's month and "all times".
   const [view, setView] = useState<'main' | 'calendar' | 'gift'>('main');
-  const [weekStart, setWeekStart] = useState<number | null>(null);
+  const rowPlace = useRef<RowPlace | null>(null);
   const [calendarMonth, setCalendarMonth] = useState<string | null>(null);
   const [allTimes, setAllTimes] = useState(false);
   const [pax, setPax] = useState(start.pax);
@@ -611,11 +597,11 @@ export function BookingFlow({
   const maxPax = location.groupRequestsEnabled
     ? Math.max(20, location.onlineMaxParty)
     : Math.max(12, location.onlineMaxParty);
-  /** A date from the week, the calendar or a suggestion; the time stays if that date offers it too. */
+  /** A date from the row, the calendar or a suggestion; the time stays if that date offers it too. */
   const pickDate = (next: string) => {
     setChosen(next);
     setOffers(null);
-    setWeekStart(null);
+    rowPlace.current = null;
     setCalendarMonth(null);
     setView('main');
   };
@@ -695,11 +681,6 @@ export function BookingFlow({
     );
   } else if (step === 'choose') {
     const tooLarge = route === 'too-large';
-    // The week shown: seven dates from today on, the one with the chosen date unless the guest paged.
-    const at = date ? Math.max(0, dates.indexOf(date)) : 0;
-    const weekFrom = Math.min(weekStart ?? at - (at % 7), Math.max(0, dates.length - 1));
-    const week = dates.slice(weekFrom, weekFrom + 7);
-    const monthText = week.length ? weekLabel(week[0]!, week[week.length - 1]!, locale) : '';
     // A type has its own hours: its times show at once, without "All times".
     const ownTimes = Boolean(chosenType || packageType);
     const shownTimes = ownTimes
@@ -749,72 +730,24 @@ export function BookingFlow({
               </button>
             </span>
           </div>
-          {/* Seven dates in a row; the month opens the whole calendar. */}
-          <div className="pub-dayhead">
-            <button
-              type="button"
-              className="pub-monthbtn"
-              aria-label={t('pub.week.open', { month: monthText })}
-              onClick={() => {
-                setCalendarMonth(null);
-                setView('calendar');
-                attempt.track('calendar_opened');
-              }}
-            >
-              <Icon name="cal" />
-              <span>{monthText}</span>
-              <Icon name="chev" />
-            </button>
-            <span className="pub-weeknav">
-              <button
-                type="button"
-                aria-label={t('pub.week.previous')}
-                disabled={weekFrom === 0}
-                onClick={() => {
-                  setWeekStart(Math.max(0, weekFrom - 7));
-                  attempt.track('week_browsed');
-                }}
-              >
-                <Icon name="left" />
-              </button>
-              <button
-                type="button"
-                aria-label={t('pub.week.next')}
-                disabled={weekFrom + 7 >= dates.length}
-                onClick={() => {
-                  setWeekStart(weekFrom + 7);
-                  attempt.track('week_browsed');
-                }}
-              >
-                <Icon name="right" />
-              </button>
-            </span>
-          </div>
-          <div className="pub-week" role="group" aria-label={t('pub.date.label')}>
-            {week.map((d) => {
-              const dayStatus = statuses?.[d];
-              return (
-                <button
-                  key={d}
-                  type="button"
-                  className="pub-wday"
-                  data-date={d}
-                  data-status={dayStatus ?? 'loading'}
-                  aria-pressed={d === date}
-                  // Tappable while the month loads; only a known closed, past or outside day is shut.
-                  disabled={dayStatus !== undefined && !open(dayStatus)}
-                  aria-label={`${formatBusinessDate(d, locale)}${
-                    dayStatus && dayStatus !== 'bookable' ? `, ${t(`pub.calendar.day.${dayStatus}`)}` : ''
-                  }`}
-                  onClick={() => pickDate(d)}
-                >
-                  <small>{formatDay(d, locale, { weekday: 'short' })}</small>
-                  <b>{Number(d.slice(8))}</b>
-                  {dayStatus === 'full' ? <i>{t('pub.week.full')}</i> : null}
-                </button>
-              );
-            })}
-          </div>
+          {/* The dates in one row to swipe; the month opens the whole calendar. */}
+          <DateRow
+            dates={dates}
+            statuses={statuses}
+            value={date}
+            placeRef={rowPlace}
+            onPick={pickDate}
+            onCalendar={(month) => {
+              setCalendarMonth(month);
+              setView('calendar');
+              attempt.track('calendar_opened');
+            }}
+            onBrowse={() => {
+              // FEAT-039: a swipe is no click, so it starts the attempt itself when it is the guest's first action.
+              attempt.start();
+              attempt.track('week_browsed');
+            }}
+          />
         </fieldset>
         {route === 'request' ? (
           <p className="pub-note">{t('pub.party.request', { max: location.onlineMaxParty })}</p>

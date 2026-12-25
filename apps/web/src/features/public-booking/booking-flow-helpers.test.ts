@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { FIRST_TIMES, halfHourTimes, representativeTimes, weekLabel } from './BookingFlow';
+import { FIRST_TIMES, halfHourTimes, representativeTimes } from './BookingFlow';
+import { weekLabel } from './DateRow';
 
 // Block B37 widget redesign: the first screen shows a spread of times and a week row.
 const quarter = (from: number, count: number) =>
