@@ -129,3 +129,22 @@ export async function openAdvanced(page: Page): Promise<void> {
   await panel.getByRole('button', { name: /^(Alle gegevens|All details)$/ }).click();
   await expect(page.locator('.edcard .pivot')).toBeVisible();
 }
+
+/**
+ * A guest's finger over the dates of the booking widget, about a week ahead (Chromium only: a real touch gesture,
+ * so the page's own `click` never fires). The page needs `hasTouch`.
+ */
+export async function swipeDates(page: Page): Promise<void> {
+  const row = page.getByRole('group', { name: 'Datum' });
+  await row.scrollIntoViewIfNeeded();
+  const box = (await row.boundingBox())!;
+  const session = await page.context().newCDPSession(page);
+  await session.send('Input.synthesizeScrollGesture', {
+    x: Math.round(box.x + box.width * 0.9),
+    y: Math.round(box.y + box.height / 2),
+    xDistance: -Math.round(box.width * 0.8),
+    speed: 900,
+    gestureSourceType: 'touch',
+  });
+  await session.detach();
+}

@@ -201,7 +201,7 @@ export class ReservationsController {
     const patch: UpdateReservationInput = {
       version: body.version,
       ...rest,
-      ...(seat ? (seat.type === 'zone' ? { seatId: null, zoneId: seat.id } : { seatId: seat.id }) : {}),
+      ...(seat ? (seat.type === 'zone' ? { seatId: null, zoneId: seat.id } : seatOf(seat)) : {}),
       ...(guest !== undefined ? { contact: guest } : {}),
     };
     return toResult(await this.reservations.update(ctx.scope, idOf(id), patch, staff(ctx)));
@@ -439,16 +439,18 @@ export class ReservationsController {
   }
 }
 
-function seatOf(seat: SeatChoice): { seatId: string } | { zoneId: string } {
+export function seatOf(seat: SeatChoice): { seatId: string } | { seatTables: string[] } | { zoneId: string } {
+  // DR-207: tables put together by staff.
+  if (seat.type === 'tables') return { seatTables: seat.ids };
   return seat.type === 'zone' ? { zoneId: seat.id } : { seatId: seat.id };
 }
 
 function createSeatOf(
   seat: CreateSeatChoice,
-): { seatId: string } | { zoneId: string } | { autoSeat: true; autoSeatOrZone: true } {
+): { seatId: string } | { seatTables: string[] } | { zoneId: string } | { autoSeat: true; autoSeatOrZone: true } {
   // FEAT-023 (DR-160 d): the best table, or no table when none is free.
   if (seat.type === 'auto') return { autoSeat: true, autoSeatOrZone: true };
-  return seat.type === 'zone' ? { zoneId: seat.id } : { seatId: seat.id };
+  return seatOf(seat);
 }
 
 export function toResult(created: CreatedReservation): ReservationResult {

@@ -31,6 +31,7 @@ import {
 } from '../capacity/capacity.service';
 import { type CandidateReason, isRequestZone } from '../constraints/constraint-engine';
 import { OVERRIDABLE, type OverridableCode } from '../constraints/capacity-rules';
+import { FloorRepository } from '../floor/floor.repository';
 import { type BookingContact, GuestLinker, type LinkOutcome } from '../guests/guest-linker';
 import { isGuestBlocked } from '../guests/guest-records';
 import { loadExceptions, loadServices, toDateException, toWeekService } from '../services/service-records';
@@ -88,6 +89,8 @@ export interface CreateReservationInput extends CapacityRequest {
   requestId?: string;
   holdId?: string;
   override?: Override;
+  /** DR-207: tables put together (instead of `seatId`). */
+  seatTables?: string[];
   guestId?: string;
   /** The booker's contact: matched to a guest profile, or a profile is created (block B15; GUEST-001). */
   contact?: BookingContact;
@@ -168,6 +171,8 @@ export interface UpdateReservationInput {
   durationMinutes?: number;
   /** A table or combination; null takes the table away (the reservation keeps a zone). */
   seatId?: string | null;
+  /** DR-207: tables put together; their combination is found or made in the same transaction. */
+  seatTables?: string[];
   /** Without a table in this zone. */
   zoneId?: string;
   requiredAttributes?: TableAttribute[];
@@ -215,6 +220,7 @@ export interface GuestCancelOptions extends StatusOptions {
 
 export interface ConfirmRequestInput extends StatusOptions {
   seatId?: string;
+  seatTables?: string[];
   zoneId?: string;
   override?: Override;
 }
@@ -233,7 +239,8 @@ const MINUTE = 60_000;
  * applied; the table's own occupancy, blocks, fit and the zone limits are.
  */
 // DR-191 (T): `blocked` is overridable for staff only; an import never lands on a blocked table.
-const IMPORT_WAIVED = OVERRIDABLE.filter((code) => code !== 'blocked');
+// DR-207: nor at a table that is too small: only staff choose that, one booking at a time.
+const IMPORT_WAIVED = OVERRIDABLE.filter((code) => code !== 'blocked' && code !== 'too-small');
 
 /** One reservation of an import commit (block B25). */
 export interface ImportReservationInput {
@@ -259,6 +266,8 @@ export interface ImportReservationInput {
   note: string | null;
   tags: string[];
   cancelledAt: Date | null;
+  /** FEAT-040: a type of the location, or none. */
+  reservationTypeId?: string | null;
 }
 const REQUEST_ID_KEY = 'reservation_location_request_id_key';
 
@@ -283,6 +292,7 @@ export class ReservationsService extends ScopedRepository {
     @Inject(GuestLinker) private readonly guests: GuestLinker,
     @Inject(NotificationPlanner) private readonly notifications: NotificationPlanner,
     @Inject(PredictionService) private readonly predictions: PredictionService,
+    @Inject(FloorRepository) private readonly floor: FloorRepository,
   ) {
     super(database);
   }
@@ -429,20 +439,34 @@ export class ReservationsService extends ScopedRepository {
       partySize: number;
       durationMinutes?: number;
       reservationTypeId?: string | null;
+      /** DR-207: the booking the tables are for (its own tables count as free). */
+      reservationId?: string;
+      /** DR-207: every free table, also one too small for the party, for staff who put tables together. */
+      anySize?: boolean;
     },
     actor: AuditActor,
   ): Promise<{ ranked: RankedSeat[]; reasons: CandidateReason[]; partySize: number; durationMinutes: number }> {
     await this.authorise(scope, actor, 'table.assign');
-    const { set, ranked, candidate } = await this.capacity.feasible(scope, {
-      date: draft.date,
-      time: draft.time,
-      ...(draft.occurrence ? { occurrence: draft.occurrence } : {}),
-      partySize: draft.partySize,
-      channel: 'counter',
-      ...(draft.durationMinutes !== undefined ? { durationMinutes: draft.durationMinutes } : {}),
-      reservationTypeId: draft.reservationTypeId ?? null,
-      typeRules: { days: false, zones: true },
-    });
+    const { set, ranked, candidate } = await this.capacity.feasible(
+      scope,
+      {
+        date: draft.date,
+        time: draft.time,
+        ...(draft.occurrence ? { occurrence: draft.occurrence } : {}),
+        partySize: draft.partySize,
+        channel: 'counter',
+        ...(draft.durationMinutes !== undefined ? { durationMinutes: draft.durationMinutes } : {}),
+        reservationTypeId: draft.reservationTypeId ?? null,
+        typeRules: { days: false, zones: true },
+      },
+      {
+        ...(draft.reservationId ? { reservationId: draft.reservationId } : {}),
+        // A saved booking keeps its time, so the limits of that time do not hide its tables.
+        ...(draft.anySize
+          ? { overrides: draft.reservationId ? OVERRIDABLE.filter((code) => code !== 'blocked') : ['too-small'] }
+          : {}),
+      },
+    );
     return {
       ranked,
       reasons: set.candidateReasons,
@@ -598,7 +622,9 @@ export class ReservationsService extends ScopedRepository {
 
   private async authoriseCreate(scope: TenantContext, input: CreateReservationInput, actor: AuditActor): Promise<void> {
     await this.authorise(scope, actor, 'reservation.create');
-    if (input.seatId !== undefined || input.autoSeat) await this.authorise(scope, actor, 'table.assign');
+    if (input.seatId !== undefined || input.seatTables || input.autoSeat) {
+      await this.authorise(scope, actor, 'table.assign');
+    }
     if (input.override) await this.capacity.authoriseOverride(scope, input.override, actor);
     checkDetails(input);
     if (input.seatedNow && (input.bookingStatus === 'request' || input.zoneId !== undefined)) {
@@ -609,14 +635,15 @@ export class ReservationsService extends ScopedRepository {
   private async createIn(
     trx: Transaction<DB>,
     scope: TenantContext,
-    input: CreateReservationInput,
+    given: CreateReservationInput,
     actor: AuditActor,
   ): Promise<CreatedReservation> {
     const location = locationOf(scope);
-    if (input.requestId) {
-      const existing = await this.byRequestId(trx, scope, input.requestId);
+    if (given.requestId) {
+      const existing = await this.byRequestId(trx, scope, given.requestId);
       if (existing) return { ...existing, overridden: [] };
     }
+    const input = await this.withJoinedTables(trx, scope, given, actor);
     if (input.guestId) await this.checkGuest(trx, scope, input.guestId);
     const contact = input.contact ? await this.guests.normalise(trx, scope.organisationId, input.contact) : null;
     const settings = await loadReservationSettings(trx, location);
@@ -838,6 +865,10 @@ export class ReservationsService extends ScopedRepository {
   ): Promise<{ id: string; version: number } | { clash: true }> {
     const location = locationOf(scope);
     if (input.guestId) await this.checkGuest(trx, scope, input.guestId);
+    if (input.reservationTypeId) {
+      // Switched off since the dry run: still the type staff chose for the list.
+      await checkReservationType(trx, location, input.reservationTypeId, { allowInactive: true });
+    }
     const contact = input.contact ? await this.guests.normalise(trx, scope.organisationId, input.contact) : null;
     const status = input.status;
     const placeTable = input.seatId !== null && !input.history && (status === 'confirmed' || status === 'request');
@@ -905,6 +936,7 @@ export class ReservationsService extends ScopedRepository {
         language: input.language,
         note: input.note?.trim() || null,
         tags: [...new Set(input.tags)],
+        reservation_type_id: input.reservationTypeId ?? null,
       })
       .returning('id')
       .executeTakeFirstOrThrow();
@@ -1044,28 +1076,30 @@ export class ReservationsService extends ScopedRepository {
   async update(
     scope: TenantContext,
     id: string,
-    patch: UpdateReservationInput,
+    given: UpdateReservationInput,
     actor: AuditActor,
     options: { guest?: boolean } = {},
   ): Promise<CreatedReservation> {
     // A guest changes only through guestChange (date, time, party size).
     const guest = options.guest === true && actor.actorType === 'guest';
     if (!guest) await this.authorise(scope, actor, 'reservation.modify');
-    checkDetails(patch);
+    checkDetails(given);
     const location = locationOf(scope);
     const current = await this.get(scope, id);
     // A stale version is refused before anything is checked (block B15, acceptance 3).
-    if (current.version !== patch.version) {
+    if (current.version !== given.version) {
       throw ApiError.conflict('STALE_VERSION', 'The reservation was changed by someone else; reload and try again.');
     }
     if (guest && !guestMayChange(current)) throw changeNotAllowed();
-    const decision = experienceDecisionFor(current, patch);
-    const seatChanges = this.seatChange(current, patch);
-    if (seatChanges) await this.authorise(scope, actor, 'table.assign');
-    if (patch.override) await this.capacity.authoriseOverride(scope, patch.override, actor);
+    const decision = experienceDecisionFor(current, given);
+    const seatNamed = given.seatTables !== undefined || this.seatChange(current, given);
+    if (seatNamed) await this.authorise(scope, actor, 'table.assign');
+    if (given.override) await this.capacity.authoriseOverride(scope, given.override, actor);
     // A locked table fixes the stay: unlock before moving it (block B18; DR-71 b, interpretation 3).
-    if ((capacityFieldsChange(current, patch) || seatChanges) && current.assignment?.locked) throw assignmentLocked();
+    if ((capacityFieldsChange(current, given) || seatNamed) && current.assignment?.locked) throw assignmentLocked();
     return this.inScope(scope, async (trx) => {
+      const patch = await this.withJoinedTables(trx, scope, given, actor);
+      const seatChanges = this.seatChange(current, patch);
       const touchesCapacity = capacityFieldsChange(current, patch) || seatChanges;
       let checked: Checked | null = null;
       let arrival = { date: '', time: '' };
@@ -1395,6 +1429,23 @@ export class ReservationsService extends ScopedRepository {
    * it needs `table.assign` and meets the zone rules of the type and the
    * service).
    */
+  /**
+   * DR-207: tables staff put together become one combination, found or made in
+   * this transaction and kept: a refused booking leaves none behind.
+   */
+  private async withJoinedTables<T extends { seatId?: string | null; seatTables?: string[] }>(
+    trx: Transaction<DB>,
+    scope: TenantContext,
+    input: T,
+    actor: AuditActor,
+  ): Promise<T> {
+    if (!input.seatTables) return input;
+    const seatId = await this.floor.joinTables(trx, scope, input.seatTables, actor, () =>
+      this.authorise(scope, actor, 'reservation.overbook'),
+    );
+    return { ...input, seatId };
+  }
+
   private seatChange(current: Reservation, patch: UpdateReservationInput): boolean {
     if (patch.seatId) return patch.seatId !== current.seatId;
     if (patch.seatId === null && current.seatId !== null) return true;
@@ -1415,6 +1466,8 @@ export class ReservationsService extends ScopedRepository {
           : current.seatId
             ? { seatId: current.seatId }
             : { zoneId: current.zoneId };
+    // DR-207: a table staff gave on purpose keeps the party while it does not grow.
+    const kept = 'seatId' in seat && seat.seatId === current.seatId;
     const typeChanges = patch.reservationTypeId !== undefined && patch.reservationTypeId !== current.reservationTypeId;
     const moves = date !== current.date || time !== current.time || patch.occurrence !== undefined;
     return {
@@ -1434,6 +1487,7 @@ export class ReservationsService extends ScopedRepository {
       requiredAttributes: patch.requiredAttributes ?? current.requiredAttributes,
       // FEAT-022: for a guest the engine chooses the table, and the type's days and zones apply as for a booking.
       ...(guest ? { typeRules: { days: true, zones: true } } : seat),
+      ...(!guest && kept ? { keepSeat: { seatId: current.seatId!, partySize: current.partySize } } : {}),
     };
   }
 
@@ -1491,7 +1545,12 @@ export class ReservationsService extends ScopedRepository {
         checked = await this.capacity.lockAndCheck(
           trx,
           scope,
-          { ...request, seatId: target.seatId },
+          {
+            ...request,
+            seatId: target.seatId,
+            // DR-207: the undo gives back the table it had, also one staff chose on purpose.
+            keepSeat: { seatId: target.seatId, partySize: before.partySize },
+          },
           { reservationId: id, overrides },
         );
       } else if (target.autoSeat) {
@@ -1764,7 +1823,7 @@ export class ReservationsService extends ScopedRepository {
     input: ConfirmRequestInput = {},
   ): Promise<CreatedReservation> {
     await this.authorise(scope, actor, 'reservation.modify');
-    if (input.seatId !== undefined) await this.authorise(scope, actor, 'table.assign');
+    if (input.seatId !== undefined || input.seatTables) await this.authorise(scope, actor, 'table.assign');
     if (input.override) await this.capacity.authoriseOverride(scope, input.override, actor);
     return this.reactivate(scope, id, actor, 'confirm', input, input);
   }
@@ -1864,8 +1923,9 @@ export class ReservationsService extends ScopedRepository {
     actor: AuditActor,
     command: Extract<BookingCommand, 'restore' | 'confirm'>,
     options: StatusOptions,
-    choice: {
+    given: {
       seatId?: string;
+      seatTables?: string[];
       zoneId?: string;
       override?: Override;
       /** ZC item 6: the proposal the guest accepts, as their page showed it. */
@@ -1881,7 +1941,7 @@ export class ReservationsService extends ScopedRepository {
       if (first.kind === 'invalid') throw ApiError.invalidTransition('bookingStatus', first.code);
       // ZC item 6: accepting a proposal confirms at the proposed arrival, in the request's zone when the party
       // fits there, otherwise in a zone where it fits (as the proposal was checked).
-      const seen = choice.acceptProposal;
+      const seen = given.acceptProposal;
       const moveTo = seen && current.proposal ? new Date(current.proposal.startAt) : null;
       if (seen && (!moveTo || moveTo.getTime() <= this.clock.now().getTime())) {
         throw ApiError.conflict('NO_PROPOSAL', 'There is no proposed time to accept; please contact the restaurant.');
@@ -1893,6 +1953,7 @@ export class ReservationsService extends ScopedRepository {
       const at = moveTo ? toLocal(moveTo, current.timeZone) : null;
       // ZC item 6: accepting moves the stay, and a locked table fixes it (block B18): staff unlock it first.
       if (moveTo && current.assignment?.locked) throw assignmentLocked();
+      const choice = await this.withJoinedTables(trx, scope, given, actor);
       // A locked table stays (block B18): confirming keeps it, naming another seat is refused.
       if (
         current.assignment?.locked &&
@@ -1920,6 +1981,10 @@ export class ReservationsService extends ScopedRepository {
           durationMinutes: current.durationMinutes,
           channel: current.channel,
           ...seat,
+          // DR-207: the table the request already has (or had) is never too small for it now.
+          ...('seatId' in seat && seat.seatId === previousSeat && !moveTo
+            ? { keepSeat: { seatId: seat.seatId, partySize: current.partySize } }
+            : {}),
           // DR-191 (A): the service's zones judge a seat or zone named now, never the booking's own place.
           serviceZones: choice.seatId !== undefined || choice.zoneId !== undefined,
           // ZC item 6: accepting moves the arrival, so the stored table requirement (block B19) and the

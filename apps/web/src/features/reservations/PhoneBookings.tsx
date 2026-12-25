@@ -2,7 +2,7 @@ import type { Locale, Reservation } from '@guestit/contracts';
 import { useQuery } from '@tanstack/react-query';
 import { useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useSearchParams } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import { useCurrent } from '../../app/LocationContext';
 import { api } from '../../lib/api/endpoints';
 import { addDays, businessDate, formatBusinessDate, formatBusinessDateShort, isBusinessDate } from '../../lib/i18n';
@@ -211,6 +211,13 @@ export function PhoneBookings() {
           move={move}
         />
       )}
+
+      {/* FEAT-040: as on the large screen, for who may import only. */}
+      {view === 'calendar' && !reservations.isPending && can('import.execute') ? (
+        <Link className="pb-import" to="import">
+          <Icon name="upload" /> {t('res.import.title')}
+        </Link>
+      ) : null}
 
       {selected === 'new' && can('reservation.create') && !full ? (
         <QuickReservationPanel

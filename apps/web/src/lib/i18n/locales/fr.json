@@ -716,6 +716,9 @@
       "date": "Date",
       "time": "Heure",
       "noTimes": "Aucun horaire dans un service",
+      "timesLoading": "Chargement des horaires…",
+      "timesFailed": "Les horaires n'ont pas pu être chargés.",
+      "timesNotYet": "Les horaires de ce jour n'étaient pas encore chargés. Vérifiez l'heure et appuyez de nouveau sur Enregistrer.",
       "persons": "Personnes",
       "fewer": "Une personne de moins",
       "more": "Une personne de plus",
@@ -928,6 +931,93 @@
         "taken": "occupée",
         "blocked": "bloquée"
       }
+    },
+    "import": {
+      "title": "Charger des réservations",
+      "sub": "Reprenez en une fois les réservations de votre ancien système, pour plusieurs jours à la fois.",
+      "back": "Réservations",
+      "source": "Source",
+      "provider": "Fournisseur",
+      "other": "Autre fournisseur",
+      "otherNote": "Vous avez un fichier d’export, par exemple Excel ou CSV ? Utilisez alors l’import général.",
+      "otherLink": "Aller à l’import dans les paramètres",
+      "how": "Dans Zenchef, ouvrez la journée sous Service, choisissez ⋮ puis « Afdrukken lijst » (imprimer la liste) et enregistrez la liste en PDF. Faites-le pour chaque jour.",
+      "choose": "Choisissez les PDF ou déposez-les ici",
+      "chooseHint": "Un PDF par jour, jusqu’à {max} jours à la fois",
+      "tooMany": "Seuls les {max} premiers fichiers ont été lus. Ajoutez les autres ensuite.",
+      "days": "Jours trouvés",
+      "readingStatus": "{done} sur {total} lus",
+      "importingStatus": "{done} sur {total} terminés. Gardez cet écran ouvert.",
+      "checkedStatus": "Nombres vérifiés avec les totaux de la liste",
+      "doneStatus": "{count, plural, one {# jour chargé} other {# jours chargés}}",
+      "col": {
+        "day": "Jour",
+        "reservations": "Réservations",
+        "guests": "Clients",
+        "type": "Formule",
+        "notes": "À noter",
+        "status": "Statut"
+      },
+      "type": {
+        "label": "Formule le {date}",
+        "none": "Aucune formule",
+        "split": "Selon l’heure…",
+        "until": "Avant",
+        "after": "Ensuite",
+        "before": "Formule avant {time}",
+        "from": "Formule à partir de {time}"
+      },
+      "note": {
+        "none": "Rien de particulier",
+        "blocker": "{time} : {count} tables fermées dans Zenchef. Ce n’est pas repris.",
+        "withoutTable": "{count, plural, one {# réservation arrive sans table ; la table de Zenchef est dans la note} other {# réservations arrivent sans table ; la table de Zenchef est dans la note}}",
+        "remarks": "{count, plural, one {# remarque concerne peut-être une allergie ou un régime : consultez-la dans Zenchef} other {# remarques concernent peut-être une allergie ou un régime : consultez-les dans Zenchef}}",
+        "invalid": "{count, plural, one {# ligne ne peut pas être chargée} other {# lignes ne peuvent pas être chargées}}",
+        "again": "Cette liste a déjà été chargée. Ce qui existe déjà est ignoré."
+      },
+      "state": {
+        "waiting": "En attente",
+        "reading": "Lecture…",
+        "ready": "Prêt à charger",
+        "importing": "En cours…",
+        "choice": "Choix nécessaire",
+        "done": "Chargé",
+        "undone": "Annulé",
+        "refused": "Non lu",
+        "error": "Échec"
+      },
+      "error": {
+        "IMPORT_NOT_SERVICE_LIST": "Ce n’est pas une liste imprimée de Zenchef.",
+        "IMPORT_SERVICE_LIST_TOTALS": "La liste ne correspond pas au total de Zenchef. Rien n’a été chargé. Imprimez-la à nouveau.",
+        "IMPORT_EMPTY": "Cette liste ne contient aucune réservation.",
+        "IMPORT_TOO_LARGE": "Ce fichier est trop volumineux.",
+        "sameDay": "Ce jour est déjà dans la liste.",
+        "failed": "La lecture a échoué. Réessayez.",
+        "interrupted": "Le chargement s’est arrêté. Consultez ce jour dans Paramètres, Import.",
+        "undo": "Tout n’a pas été annulé : les réservations modifiées depuis restent."
+      },
+      "start": "{count, plural, =0 {Charger des réservations} one {Charger # réservation} other {Charger # réservations}}",
+      "safe": "Les clients ne reçoivent aucun message. Ce qui existe déjà est ignoré. Si une réservation est ensuite modifiée ou annulée dans Zenchef, adaptez-la ici vous-même.",
+      "result": "{count, plural, one {# réservation ajoutée.} other {# réservations ajoutées.}}",
+      "resultSkipped": "{count, plural, one {# ignorée.} other {# ignorées.}}",
+      "retry": "Réessayer",
+      "undo": "Annuler le chargement",
+      "undoAsk": "{count, plural, one {Annuler # réservation ? Le client ne reçoit aucun message.} other {Annuler # réservations ? Les clients ne reçoivent aucun message.}}",
+      "undoYes": "Annuler",
+      "undoNo": "Garder",
+      "undoReason": "Jour chargé annulé",
+      "choiceTitle": "Choix nécessaire pour {date}",
+      "choiceNote": "Certains clients ressemblent à un client déjà connu. Choisissez ci-dessous ce qui est juste, puis chargez la journée.",
+      "choiceImport": "Charger {date}"
+    },
+    "join": {
+      "title": "La table {table} est pour {seats}, le groupe est de {party}.",
+      "add": "Ajouter une table",
+      "none": "Aucune autre table n’est libre dans cette zone.",
+      "sum": "{seats} places sur {party}",
+      "save": "Attribuer",
+      "small": "Table plus petite",
+      "reason": "Choisi exprès : {party} personnes à {table}"
     }
   },
   "wait": {

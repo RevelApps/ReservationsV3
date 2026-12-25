@@ -28,6 +28,7 @@ import { PinSwitchPage } from '../features/auth/PinSwitchPage';
 import { ResetPasswordPage } from '../features/auth/ResetPasswordPage';
 import { SignInPage } from '../features/auth/SignInPage';
 import { LocationSelectPage } from '../features/locations/LocationSelectPage';
+import { ServiceListImportPage } from '../features/import/ServiceListImportPage';
 import { BookingsRoute } from '../features/reservations/BookingsRoute';
 import { SettingsPage } from '../features/settings/SettingsPage';
 import { AreaPlaceholder, NotFoundPage } from '../features/system/NotFoundPage';
@@ -79,6 +80,8 @@ export const routes: RouteObject[] = [
           // FEAT-026 P1: campaigns, audiences (and automations with P3).
           { path: 'marketing', element: <MarketingPage /> },
           { path: 'reservations', element: <BookingsRoute /> },
+          // FEAT-040: the printed day lists of another system (import.execute).
+          { path: 'reservations/import', element: <ServiceListImportPage /> },
           { path: 'assign', element: <AssignPage /> },
           { path: 'floor', element: <FloorPage /> },
           { path: 'waitlist', element: <WaitlistPage /> },

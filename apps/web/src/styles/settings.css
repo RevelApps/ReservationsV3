@@ -3341,3 +3341,110 @@ button.svc:hover {
 .mkt-sms .mono {
   overflow-wrap: anywhere;
 }
+
+/* FEAT-040: Reservations → Reserveringen inladen (many days at once). */
+.inlaad,
+.inlaad .setcard {
+  max-width: 1180px;
+}
+.inlaadback {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+  color: var(--ink-2);
+  font-size: var(--fs-ui);
+  text-decoration: none;
+}
+.inlaadback:hover {
+  color: var(--ink);
+}
+.inlaadback svg {
+  width: 16px;
+  height: 16px;
+}
+.inlaadbron {
+  display: grid;
+  gap: 14px;
+}
+.inlaadbron p,
+.inlaadactie p {
+  margin: 0;
+}
+.inlaadbron .field {
+  max-width: 320px;
+  margin: 0;
+}
+.inlaadbron .impdrop[aria-disabled='true'] {
+  opacity: 0.55;
+  cursor: default;
+}
+.inlaadtbl td {
+  vertical-align: top;
+}
+.inlaadtbl .num {
+  font-variant-numeric: tabular-nums;
+}
+.inlaadfile {
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.inlaadtype {
+  display: grid;
+  gap: 6px;
+  min-width: 190px;
+  font-size: var(--fs-sm, 12px);
+}
+.inlaadtype label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.inlaadtype select {
+  width: 100%;
+  min-height: 40px;
+}
+.inlaadnotes {
+  display: grid;
+  gap: 4px;
+  max-width: 340px;
+  margin: 0;
+  padding-left: 16px;
+}
+.inlaadstatus {
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+  max-width: 260px;
+}
+.inlaadvraag {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.inlaadactie {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+  margin-top: 16px;
+}
+.inlaadkeuze {
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--hairline);
+}
+.inlaadkeuze > section,
+.inlaadkeuze > div {
+  width: 100%;
+}
+.inlaadkeuze h3 {
+  margin: 0;
+  font-size: var(--fs-ui);
+}

@@ -261,6 +261,17 @@
   color: var(--ink-2);
   font-size: 13px;
 }
+.pb-import {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 48px;
+  margin-top: 12px;
+  color: var(--action-bg);
+  font-weight: 600;
+  text-decoration: none;
+}
 .pb-empty,
 .pb-none {
   margin: 8px 0;
