@@ -14,6 +14,7 @@ export * from './common/locale.ts';
 export * from './common/translations.ts';
 export * from './common/request-id.ts';
 export * from './floor/floor.ts';
+export * from './floor/floor-plan.ts';
 export * from './capacity/capacity.ts';
 export * from './guests/guest.ts';
 export * from './guests/allergens.ts';

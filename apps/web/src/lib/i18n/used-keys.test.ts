@@ -25,6 +25,11 @@ const DYNAMIC = [
   ...['name_and_town', 'owner_email', 'external_record'].map((k) => `admin.orgs.signal.${k}`),
   ...['ORGANISATION_SLUG_TAKEN', 'PUBLIC_SLUG_TAKEN'].map((k) => `admin.orgs.errors.${k}`),
   ...['live', 'expired', 'revoked'].map((k) => `admin.support.statuses.${k}`),
+  // FEAT-041: the tab, the places in a room, the reasons a table is not linked and why a file is refused
+  'settings.zones.tab.plan',
+  ...['not_in_book', 'twice_in_till', 'twice_in_book', 'no_name'].map((k) => `settings.floorPlan.reason.${k}`),
+  ...['entrance', 'exit', 'kitchen', 'stairs', 'reception', 'bar', 'toilets'].map((k) => `floorPlan.place.${k}`),
+  ...['not_json', 'not_a_layout', 'too_large'].map((k) => `settings.floorPlan.problem.${k}`),
   'account.sessions.password',
   'account.sessions.pin',
   // block B17: statuses, sources, modes, tabs and outcomes chosen at runtime

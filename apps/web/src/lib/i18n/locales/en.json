@@ -1182,6 +1182,36 @@
     "blocked": "Blocked · {reason} · until {until}",
     "tileBlocked": "Table {table}, blocked: {reason}"
   },
+  "floorPlan": {
+    "place": {
+      "entrance": "Entrance",
+      "exit": "Exit",
+      "kitchen": "Kitchen",
+      "stairs": "Stairs",
+      "reception": "Reception",
+      "bar": "Bar",
+      "toilets": "Toilets"
+    },
+    "view": "View",
+    "drawing": "Floor plan",
+    "tiles": "Tiles",
+    "rooms": "Room",
+    "label": "Floor plan of {plan}",
+    "earlier": "Quarter earlier",
+    "later": "Quarter later",
+    "chooseTime": "Choose a time, now {time}",
+    "arrivals": "Guests arrive at this time",
+    "hint": "Hold a guest and drag to another table",
+    "withoutTable": "No table",
+    "allSeated": "Everyone has a table.",
+    "notDrawn": "Not on the floor plan",
+    "table": "Table {table}",
+    "seats": "{count, plural, one {# seat} other {# seats}}",
+    "freeAllDay": "No reservations on this day.",
+    "tableTaken": "{count, plural, one {Table {table}: {name}, # guest, {from} to {until}} other {Table {table}: {name}, # guests, {from} to {until}}}",
+    "showLeaving": "{name} is here until {time}",
+    "showNext": "Next {name} at {time}"
+  },
   "walkin": {
     "button": "Walk-in",
     "name": "Walk-in",
@@ -1906,7 +1936,8 @@
         "zones": "Zones",
         "tables": "Tables",
         "combos": "Combinations",
-        "blocks": "Blocks"
+        "blocks": "Blocks",
+        "plan": "Floor plan"
       },
       "zoneFilter": "Choose a zone",
       "order": "Order",
@@ -4616,6 +4647,36 @@
       "edit": "Edit the block of {table}",
       "lift": "Lift the block of {table}",
       "liftConfirm": "Yes, lift the block of {table}"
+    },
+    "floorPlan": {
+      "title": "Floor plan",
+      "intro": "Where your tables stand in the room, as drawn in the POS. Seats, zones and online booking do not change.",
+      "none": "There is no floor plan yet.",
+      "noneBody": "Guestit gives you the file with the drawing.",
+      "tables": "{count, plural, one {# table} other {# tables}}",
+      "importedAt": "Taken over on {date}",
+      "choose": "Choose a file",
+      "chooseNew": "Choose a new file",
+      "check": "Check first",
+      "linked": "{count, plural, one {# table linked} other {# tables linked}}",
+      "picture": "The background photo is left out",
+      "reason": {
+        "not_in_book": "Not in Guestit Book, left out of the floor plan",
+        "twice_in_till": "This number is in the POS twice",
+        "twice_in_book": "This number is in Guestit Book twice",
+        "no_name": "Table without a number in the POS, in this room"
+      },
+      "bookOnly": "Not drawn in the POS, shown below the floor plan",
+      "noneLinked": "No table matches. The table numbers in the POS and in Guestit Book must be the same.",
+      "replaces": "This replaces the current floor plan.",
+      "save": "Save floor plan",
+      "saved": "Floor plan saved",
+      "changed": "Something changed in the meantime. Check the new overview.",
+      "problem": {
+        "not_json": "This file is not a drawing from the POS.",
+        "not_a_layout": "This file is not a drawing from the POS.",
+        "too_large": "This drawing is too large."
+      }
     }
   },
   "notify": {

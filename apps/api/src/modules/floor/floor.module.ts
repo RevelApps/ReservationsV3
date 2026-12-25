@@ -1,5 +1,7 @@
 import { Module } from '@nestjs/common';
 import { FloorController } from './floor.controller';
+import { FloorPlanController } from './floor-plan.controller';
+import { FloorPlanRepository } from './floor-plan.repository';
 import { FloorRepository } from './floor.repository';
 
 /**
@@ -8,8 +10,8 @@ import { FloorRepository } from './floor.repository';
  * read the floor through this module's repository.
  */
 @Module({
-  controllers: [FloorController],
-  providers: [FloorRepository],
+  controllers: [FloorController, FloorPlanController],
+  providers: [FloorRepository, FloorPlanRepository],
   exports: [FloorRepository],
 })
 export class FloorModule {}

@@ -15,12 +15,13 @@ import { describeProblem } from '../reservations/labels';
 import { useScope } from '../reservations/queries';
 import { useAutosave } from './autosave';
 import { Problems, SavedState, Stepper, Switch } from './controls';
+import { FloorPlanPanel } from './FloorPlanPanel';
 import { useLocationSettings, useSettingsKey } from './queries';
 import { TableBlocksPanel } from './TableBlocksPanel';
 
 const ATTRIBUTES: TableAttribute[] = ['window', 'wheelchair', 'quiet'];
 const SHAPES = ['round', 'rectangle', 'square'] as const;
-type Tab = 'zones' | 'tables' | 'combos' | 'blocks';
+type Tab = 'zones' | 'tables' | 'combos' | 'blocks' | 'plan';
 type Selection = { kind: 'zone' | 'table' | 'combo'; id: string | 'new' } | null;
 const byLabel = (a: { label: string }, b: { label: string }) => a.label.localeCompare(b.label, 'nl', { numeric: true });
 
@@ -38,7 +39,7 @@ export function ZonesPanel({ readOnly }: { readOnly: boolean }) {
   const scope = useScope();
   const [params, setParams] = useSearchParams();
   const asked = params.get('tab');
-  const tab: Tab = asked === 'tables' || asked === 'combos' || asked === 'blocks' ? asked : 'zones';
+  const tab: Tab = asked === 'tables' || asked === 'combos' || asked === 'blocks' || asked === 'plan' ? asked : 'zones';
   const zones = useQuery({ queryKey: useSettingsKey('zones'), queryFn: () => api.zones(scope) });
   const tables = useQuery({ queryKey: useSettingsKey('tables'), queryFn: () => api.tables(scope) });
   const combos = useQuery({ queryKey: useSettingsKey('combinations'), queryFn: () => api.combinations(scope) });
@@ -155,7 +156,7 @@ export function ZonesPanel({ readOnly }: { readOnly: boolean }) {
           <h1>{t('settings.zones.title')}</h1>
           <p className="sub">{t('settings.zones.subParity', { seats, tables: liveTables.length, largest })}</p>
         </div>
-        {readOnly || tab === 'blocks' ? null : tab === 'zones' ? (
+        {readOnly || tab === 'blocks' || tab === 'plan' ? null : tab === 'zones' ? (
           <button type="button" className="btn-primary" onClick={() => open('zone', 'new', { focus: true })}>
             {t('settings.zones.addZoneShort')} <Icon name="plus" />
           </button>
@@ -180,7 +181,7 @@ export function ZonesPanel({ readOnly }: { readOnly: boolean }) {
         )}
       </div>
       <div className="pivot" role="tablist" aria-label={t('settings.zones.title')}>
-        {(['zones', 'tables', 'combos', 'blocks'] as const).map((key) => (
+        {(['zones', 'tables', 'combos', 'blocks', 'plan'] as const).map((key) => (
           <button
             key={key}
             type="button"
@@ -194,7 +195,8 @@ export function ZonesPanel({ readOnly }: { readOnly: boolean }) {
         ))}
       </div>
       {tab === 'blocks' ? <TableBlocksPanel tables={liveTables} readOnly={readOnly} /> : null}
-      {tab === 'blocks' ? null : (
+      {tab === 'plan' ? <FloorPlanPanel readOnly={readOnly} /> : null}
+      {tab === 'blocks' || tab === 'plan' ? null : (
         <DockedLayout id="set-zones" empty={{ title: t('dock.zones.title'), body: t('dock.zones.body') }}>
           <div className="modegrid">
             <div>

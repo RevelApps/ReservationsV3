@@ -1,0 +1,636 @@
+/* The drawn floor plan (FEAT-041; register DR-208). Book's own design: a band in the colour of the reservation type.
+   Blue, graphite and white are guestit. one's. The quiet colours of the room have no token there (its surface and line
+   are the dark set inside this shell); the three for dragging are those of the tiles (simple-reservation.css). */
+.fp-page {
+  --fp-floor: #f3f4f6;
+  --fp-wall: #9aa1ae;
+  --fp-furniture: #dfe2e8;
+  --fp-chair: #c3c9d3;
+  --fp-area: #b9bfca;
+  --fp-edge: #aeb5c1;
+  --fp-blocked: #e8eaee;
+  --fp-label: #4a5060;
+  --fp-plant: #cfe0d1;
+  --fp-water: #cfe0ea;
+  --fp-free-hot: #dbe6ff;
+  --fp-ask: var(--guestit-group-ochre);
+  --fp-ask-hot: #fdf5e4;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 10px;
+  overflow: auto;
+}
+.resscreen > .fp-page {
+  flex: 1 1 auto;
+}
+/* A standing tablet hides the choice of room in the planner; here it is the only way to the other room. */
+.resscreen:has(> .fp-page) > .planhead.floorhead .ph-mid .zonewrap {
+  display: inline-flex;
+}
+.fp-bar {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex: none;
+}
+.fp-time {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+  flex: none;
+}
+.fp-bar button {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--hairline);
+  border-radius: 12px;
+  background: var(--surface-1);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.fp-bar button:disabled {
+  color: var(--ink-3);
+  cursor: default;
+}
+.fp-bar button[aria-pressed='true'] {
+  background: var(--color-brand-primary);
+  border-color: var(--color-brand-primary);
+  color: var(--g1-on-primary);
+}
+.fp-bar .fp-step {
+  padding: 0;
+  display: grid;
+  place-items: center;
+}
+.fp-bar .fp-clock {
+  min-width: 88px;
+  font-size: 18px;
+  font-variant-numeric: tabular-nums;
+}
+.fp-hint {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--ink-2);
+  font-size: 14px;
+}
+.fp-loosebtn {
+  margin-left: auto;
+}
+@media (max-width: 900px) {
+  .fp-hint {
+    display: none;
+  }
+}
+.fp-loosebtn b {
+  margin-left: 6px;
+  font-variant-numeric: tabular-nums;
+}
+.fp-times {
+  position: absolute;
+  z-index: 40;
+  top: calc(100% + 8px);
+  left: 0;
+  width: min(560px, calc(100vw - 40px));
+  max-height: min(420px, 60vh);
+  overflow: auto;
+  padding: 14px;
+  border-radius: 16px;
+  background: var(--surface-1);
+  box-shadow: 0 14px 40px rgba(14, 17, 24, 0.24);
+}
+.fp-quarters {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
+  gap: 6px;
+}
+.fp-bar .fp-quarters button {
+  position: relative;
+  padding: 0;
+  font-variant-numeric: tabular-nums;
+}
+.fp-times i {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.fp-quarters i {
+  position: absolute;
+  left: 50%;
+  bottom: 5px;
+  margin-left: -3px;
+}
+.fp-times p {
+  margin: 12px 0 0;
+  color: var(--ink-2);
+  font-size: 13px;
+}
+.fp-times p i {
+  margin-right: 8px;
+  vertical-align: middle;
+}
+
+.fp {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.fp-work {
+  position: relative;
+  flex: 1;
+  min-height: 420px;
+  display: flex;
+  gap: 12px;
+}
+.fp-room {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--hairline);
+  border-radius: 16px;
+  background: var(--fp-floor);
+}
+
+/* Around the tables: quiet, so the bands stand out. */
+.fp-decor {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.fp-decor > span {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--fp-label);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.fp-wall {
+  border-radius: 2px;
+  background: var(--fp-wall);
+}
+.fp-area {
+  border: 1.5px dashed var(--fp-area);
+  border-radius: 12px;
+}
+.fp-area.round {
+  border-radius: 50%;
+}
+.fp-decor > .fp-plant {
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: var(--fp-plant);
+}
+.fp-seat {
+  border-radius: 14px;
+  background: var(--fp-furniture);
+}
+.fp-tank {
+  border-radius: 10px;
+  background: var(--fp-water);
+}
+.fp-place {
+  border-radius: 10px;
+  background: var(--fp-furniture);
+}
+
+.fp-table {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.fp-chair {
+  position: absolute;
+  width: 18px;
+  height: 16px;
+  margin: -8px 0 0 -9px;
+  border-radius: 7px 7px 4px 4px;
+  background: var(--fp-chair);
+  transform: rotate(var(--turn)) translateY(-3px);
+}
+.fp-top {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: center;
+  gap: 2px;
+  padding: 0;
+  overflow: hidden;
+  border: 1.5px solid var(--fp-edge);
+  border-radius: 12px;
+  background: var(--guestit-white);
+  color: var(--ink);
+  font: inherit;
+  font-size: 12px;
+  line-height: 1.2;
+  text-align: center;
+  cursor: pointer;
+  container-type: size;
+}
+.fp-table.round .fp-top {
+  border-radius: 50%;
+}
+.fp-table.round .fp-band {
+  padding: 2px 4px;
+}
+.fp-table.taken .fp-top {
+  border-color: var(--tc);
+}
+.fp-table.blocked .fp-top {
+  background: repeating-linear-gradient(135deg, var(--guestit-white) 0 7px, var(--fp-blocked) 7px 14px);
+}
+.fp-table.open .fp-top,
+.fp-top:focus-visible {
+  outline: 3px solid var(--g1-primary);
+  outline-offset: 2px;
+}
+.fp-head {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+}
+.fp-head b {
+  font-size: 15px;
+}
+.fp-head span,
+.fp-row span {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-variant-numeric: tabular-nums;
+}
+.fp-head svg {
+  width: 13px;
+  height: 13px;
+}
+.fp-band {
+  padding: 2px 6px;
+  overflow: hidden;
+  background: var(--tc);
+  color: var(--g1-on-primary);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.fp-when {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+@container (max-width: 84px) {
+  .fp-when .until {
+    display: none;
+  }
+}
+@container (max-width: 112px) {
+  .fp-table.round .fp-when .until {
+    display: none;
+  }
+}
+@container (max-width: 72px) {
+  .fp-table.round :is(.fp-head span, .fp-when) {
+    display: none;
+  }
+}
+@container (max-width: 58px) {
+  .fp-head span {
+    display: none;
+  }
+}
+/* Too small for a name: the colour stays, a tap gives the rest. */
+@container (max-width: 38px) {
+  .fp-band {
+    height: 12px;
+    padding: 0;
+    font-size: 0;
+  }
+}
+@container (max-width: 46px) {
+  .fp-table.round .fp-band {
+    height: 12px;
+    padding: 0;
+    font-size: 0;
+  }
+}
+@container (min-width: 104px) and (min-height: 78px) {
+  .fp-band {
+    padding-block: 4px;
+    font-size: 14px;
+  }
+  .fp-head b {
+    font-size: 17px;
+  }
+  .fp-head span,
+  .fp-when {
+    font-size: 13px;
+  }
+}
+@container (max-height: 54px) {
+  .fp-when {
+    display: none;
+  }
+}
+/* Who comes next, or until when the party at the table stays. */
+.fp-chip {
+  position: absolute;
+  z-index: 3;
+  left: 50%;
+  top: 100%;
+  min-width: 44px;
+  height: 30px;
+  margin-top: -5px;
+  padding: 0;
+  transform: translateX(-50%);
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.fp-chip[hidden] {
+  display: none;
+}
+.fp-chip i {
+  display: inline-block;
+  padding: 2px 8px;
+  border: 1px solid var(--fp-edge);
+  border-radius: 999px;
+  background: var(--guestit-white);
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
+}
+.fp-chip.leaving i {
+  background: var(--guestit-graphite);
+  border-color: var(--guestit-graphite);
+  color: var(--g1-on-primary);
+}
+.fp-chip:focus-visible i {
+  outline: 3px solid var(--g1-primary);
+}
+.fp-here {
+  position: absolute;
+  z-index: 3;
+  top: -7px;
+  right: -7px;
+  width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  border: 2px solid var(--guestit-white);
+  border-radius: 50%;
+  background: var(--guestit-graphite);
+  color: var(--g1-on-primary);
+  pointer-events: none;
+}
+.fp-here svg {
+  width: 12px;
+  height: 12px;
+}
+
+/* While a guest is carried or waits for a tap. */
+.fp-table:is(.mv-no, .mv-own) {
+  opacity: 0.45;
+}
+.fp-table:is(.mv-free, .mv-swap, .mv-small) .fp-top {
+  border: 2px dashed var(--g1-primary);
+}
+.fp-table:is(.mv-swap, .mv-small) .fp-top {
+  border-color: var(--fp-ask);
+}
+.fp-table.mv-hot:is(.mv-free, .mv-swap, .mv-small) .fp-top {
+  border-style: solid;
+  background: var(--fp-free-hot);
+}
+.fp-table.mv-hot:is(.mv-swap, .mv-small) .fp-top {
+  background: var(--fp-ask-hot);
+}
+
+.fp-list {
+  width: 264px;
+  flex: none;
+  overflow: auto;
+  padding: 10px;
+  border: 1px solid var(--hairline);
+  border-radius: 16px;
+  background: var(--surface-1);
+}
+.fp-list p {
+  margin: 8px;
+  color: var(--ink-2);
+}
+/* On a tablet the list lies over the room, and steps aside for a guest who is carried. */
+@media (max-width: 1699px) {
+  .fp-list {
+    position: absolute;
+    z-index: 30;
+    top: 10px;
+    right: 10px;
+    max-height: calc(100% - 20px);
+    box-shadow: 0 14px 40px rgba(14, 17, 24, 0.2);
+  }
+  .fp-list.quiet {
+    opacity: 0.12;
+    pointer-events: none;
+  }
+}
+.fp-row {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 48px;
+  margin-bottom: 6px;
+  padding: 0 12px;
+  border: 1px solid var(--hairline);
+  border-left: 6px solid var(--tc);
+  border-radius: 12px;
+  background: var(--guestit-white);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: grab;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.fp-row b {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.fp-row svg {
+  width: 14px;
+  height: 14px;
+}
+
+.fp-undrawn {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  overflow-x: auto;
+  padding: 10px 14px 30px;
+  border: 1px solid var(--hairline);
+  border-radius: 16px;
+  background: var(--surface-1);
+}
+.fp-undrawn > span {
+  flex: none;
+  color: var(--ink-2);
+  font-size: 13px;
+}
+/* Why a table fits or not: two lines, because the reason is what counts while dragging. */
+.fp-table .mv-why {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: 12px;
+  line-height: 1.15;
+  text-align: center;
+  white-space: normal;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.fp-table.loose {
+  position: relative;
+  flex: none;
+  width: 104px;
+  height: 64px;
+  transform: none;
+}
+
+.fp-card {
+  position: absolute;
+  z-index: 20;
+  max-height: calc(100% - 16px);
+  overflow: auto;
+  padding: 14px;
+  border-radius: 16px;
+  background: var(--surface-1);
+  box-shadow: 0 14px 40px rgba(14, 17, 24, 0.24);
+}
+.fp-cardhead {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.fp-cardhead b {
+  font-size: 17px;
+}
+.fp-cardhead span {
+  flex: 1;
+  color: var(--ink-2);
+}
+.fp-cardhead button {
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+.fp-cardrow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+  padding: 6px 8px 6px 12px;
+  border: 1px solid var(--hairline);
+  border-left: 6px solid var(--tc);
+  border-radius: 12px;
+}
+.fp-cardrow.on {
+  background: var(--hover);
+}
+.fp-who {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.fp-who > * {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.fp-who span {
+  color: var(--ink-2);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.fp-card .btn-secondary {
+  min-height: 44px;
+}
+.fp-new {
+  width: 100%;
+  justify-content: center;
+}
+
+/* Settings: taking the drawing over from the till. */
+.fpi {
+  max-width: 720px;
+}
+.fpi-now {
+  margin: 0 0 12px;
+}
+.fpi-now > div {
+  display: flex;
+  gap: 16px;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--divider);
+}
+.fpi-now dt {
+  flex: 1;
+  font-weight: 600;
+}
+.fpi-now dd {
+  margin: 0;
+  text-align: right;
+}
+.fpi-now dd span {
+  display: block;
+  color: var(--ink-2);
+  font-size: 13px;
+}
+.fpi-message {
+  min-height: 22px;
+  margin: 6px 0;
+  color: var(--critical-ink);
+}
+.fpi-left {
+  margin-bottom: 12px;
+}
+.fpi-left p {
+  margin: 2px 0 0;
+}

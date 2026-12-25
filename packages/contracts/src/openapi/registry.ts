@@ -291,6 +291,12 @@ import {
   ZoneList,
 } from '../floor/floor.ts';
 import {
+  FloorPlanPreview,
+  FloorPlanSet,
+  PreviewFloorPlanRequest,
+  ReplaceFloorPlanRequest,
+} from '../floor/floor-plan.ts';
+import {
   CreateServiceExceptionRequest,
   CreateServiceRequest,
   DaySummaryList,
@@ -1744,6 +1750,10 @@ function registerFloor(registry: OpenAPIRegistry): void {
     CreateTableBlockRequest,
     UpdateTableBlockRequest,
     Floor,
+    FloorPlanSet,
+    FloorPlanPreview,
+    PreviewFloorPlanRequest,
+    ReplaceFloorPlanRequest,
   };
   for (const [name, schema] of Object.entries(schemas)) registry.registerComponent('schemas', name, component(schema));
   for (const [componentName, name] of [
@@ -1991,6 +2001,48 @@ function registerFloor(registry: OpenAPIRegistry): void {
     parameters: params('OrgId', 'LocationId'),
     request: { query: FloorQuery },
     responses: { 200: withRequestId('The floor', 'Floor'), ...read, 422: err('VALIDATION_FAILED') },
+  });
+  registry.registerPath({
+    method: 'get',
+    path: `${base}/floor-plan`,
+    operationId: 'getFloorPlan',
+    tags: ['floor'],
+    summary:
+      'The drawn floor plan of a location (reservation.read): where each table stands and what is around it. No ' +
+      'plans = no drawing (DR-208).',
+    security,
+    parameters: params('OrgId', 'LocationId'),
+    responses: { 200: withRequestId('The drawing', 'FloorPlanSet'), ...read },
+  });
+  registry.registerPath({
+    method: 'post',
+    path: `${base}/floor-plan/import/preview`,
+    operationId: 'previewFloorPlan',
+    tags: ['floor'],
+    summary:
+      'What a layout file of the till would link (settings.modify): tables by name, once on both sides. Writes ' +
+      'nothing.',
+    security,
+    parameters: change(),
+    request: { body: body('PreviewFloorPlanRequest') },
+    responses: { 200: withRequestId('What would be linked, and what not', 'FloorPlanPreview'), ...write },
+  });
+  registry.registerPath({
+    method: 'put',
+    path: `${base}/floor-plan`,
+    operationId: 'replaceFloorPlan',
+    tags: ['floor'],
+    summary:
+      'Replace the drawing with the previewed file (settings.modify; the preview’s fingerprint required). Never ' +
+      'creates or changes a table.',
+    security,
+    parameters: change(),
+    request: { body: body('ReplaceFloorPlanRequest') },
+    responses: {
+      200: withRequestId('Replaced', 'FloorPlanSet'),
+      ...write,
+      409: err('FLOOR_PLAN_CHANGED: tables or the drawing changed since the preview'),
+    },
   });
 }
 
