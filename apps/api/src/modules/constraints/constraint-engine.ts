@@ -126,7 +126,7 @@ export interface Candidate {
   requiredAttributes: TableAttribute[];
   /** A hold being consumed; it is not counted against itself. */
   holdId?: string;
-  /** Staff overrides with `reservation.overbook` and a reason (CAP-007); never table or zone limits. */
+  /** Staff overrides with `reservation.overbook` and a reason (CAP-007); a table in use is never waived. */
   overrides?: OverridableCode[];
   /**
    * An online request for a party above the online maximum (RES-014; block
@@ -149,6 +149,12 @@ export interface Candidate {
    * never moves an existing booking silently.
    */
   keepZoneId?: string;
+  /**
+   * DR-207: the seat the reservation already has, with the party it has there.
+   * While the party does not grow, its size and online setting never refuse it,
+   * so a table staff gave on purpose survives a later change of the time.
+   */
+  keepSeat?: { seatId: string; partySize: number };
 }
 
 // ---- output ----
@@ -175,7 +181,8 @@ export type SeatReason =
 
 /** Valid, but worth knowing; suggestions skip `excluded` seats (DR-58). */
 /** DR-191 (T): `blocked` = a blocked table a staff override waives (never online, never proposed). */
-export type SeatWarning = 'below-minimum' | 'excluded' | 'blocked';
+/** DR-207: `too-small` = staff seat the party here on purpose, or it already sits here (never proposed). */
+export type SeatWarning = 'below-minimum' | 'excluded' | 'blocked' | 'too-small';
 
 export interface Seat {
   seatId: string;
@@ -294,13 +301,15 @@ export function validateSeat(world: World, candidate: Candidate, seatId: string)
       warnings: [],
     };
   }
-  const { reasons, warnings } = judge(context, seat);
+  const { reasons, warnings, chosen } = judge(context, seat);
   return {
     ok: reasons.length === 0 && context.candidateReasons.length === 0,
     candidateReasons: context.candidateReasons,
-    overridden: warnings.includes('blocked')
-      ? [...withZoneWaiver(context, seat.zoneId), 'blocked']
-      : withZoneWaiver(context, seat.zoneId),
+    overridden: [
+      ...withZoneWaiver(context, seat.zoneId),
+      ...(warnings.includes('blocked') ? (['blocked'] as const) : []),
+      ...(chosen ? (['too-small'] as const) : []),
+    ],
     reasons,
     warnings,
   };
@@ -553,13 +562,30 @@ function takenTables(world: World, candidate: Candidate, from: Date, to: Date): 
   return taken;
 }
 
-function judge(context: Context, seat: Seat): { reasons: SeatReason[]; warnings: SeatWarning[] } {
+function judge(
+  context: Context,
+  seat: Seat,
+): {
+  reasons: SeatReason[];
+  warnings: SeatWarning[];
+  /** DR-207: the `too-small` override was needed for this seat. */
+  chosen: boolean;
+} {
   const { candidate, world } = context;
   const reasons: SeatReason[] = [];
   const warnings: SeatWarning[] = [];
   const zone = context.zones.get(seat.zoneId)!;
   const members = seat.tableIds.map((id) => context.tables.get(id)!);
   const combination = seat.kind === 'combination' ? context.combinations.get(seat.seatId)! : null;
+  // DR-207: staff seat this party here on purpose (reservation.overbook, audited), or it already sits here.
+  const onPurpose = (candidate.overrides ?? []).includes('too-small');
+  const kept = candidate.keepSeat?.seatId === seat.seatId && candidate.partySize <= candidate.keepSeat.partySize;
+  let chosen = false;
+  const refuse = (reason: SeatReason, waivable: boolean) => {
+    if (kept && waivable) return;
+    if (onPurpose) chosen = true;
+    else reasons.push(reason);
+  };
 
   // Closed zones; blocked or archived tables (a combination with an archived member is not valid).
   if ((combination?.archived ?? false) || members.some((table) => table.archived)) reasons.push('archived');
@@ -574,14 +600,19 @@ function judge(context: Context, seat: Seat): { reasons: SeatReason[]; warnings:
       zone.onlineBookable &&
       (combination ? combination.onlineBookable : true) &&
       members.every((table) => table.onlineBookable);
-    if (!online) reasons.push('not-online');
+    if (!online) refuse('not-online', true);
   }
   // Capacity and party size: the maximum is always hard; below the minimum is hard online and a warning for staff (DR-58),
   // unless the location's soft minimum lets an online party below it (DR-198).
-  if (candidate.partySize > seat.seats) reasons.push('too-small');
+  // DR-207: unless staff choose the table on purpose.
+  if (candidate.partySize > seat.seats) {
+    refuse('too-small', true);
+    if (onPurpose || kept) warnings.push('too-small');
+  }
   if (candidate.partySize < seat.minParty) {
-    if (candidate.channel !== 'online' || softMinimumAllows(context, seat)) warnings.push('below-minimum');
-    else reasons.push('below-minimum');
+    if (candidate.channel !== 'online' || onPurpose || kept || softMinimumAllows(context, seat)) {
+      warnings.push('below-minimum');
+    } else reasons.push('below-minimum');
   }
   // Accessibility and required attributes: every table of the seat must have the hard ones.
   if (!members.every((table) => meetsRequirements(table.attributes, candidate.requiredAttributes))) {
@@ -602,11 +633,11 @@ function judge(context: Context, seat: Seat): { reasons: SeatReason[]; warnings:
       fits = zoneFits(world, world.capacity, candidate, seat.zoneId, true);
       context.zoneFit.set(seat.zoneId, fits);
     }
-    if (!fits) reasons.push('zone-cap');
+    if (!fits) refuse('zone-cap', false);
   }
   // Not proposed automatically: valid, flagged.
   if (members.some((table) => table.excluded)) warnings.push('excluded');
-  return { reasons, warnings };
+  return { reasons, warnings, chosen };
 }
 
 /**

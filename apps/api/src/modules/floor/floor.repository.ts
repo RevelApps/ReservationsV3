@@ -19,7 +19,7 @@ import type {
   Zone,
 } from '@guestit/contracts';
 import { addDays, boundaryInstant, isTimeZone, resolveLocal, toLocal } from '@guestit/backend';
-import type { Selectable, Transaction } from 'kysely';
+import { type Selectable, sql, type Transaction } from 'kysely';
 import { ApiError, type ErrorDetail } from '../../common/api-error';
 import { Clock } from '../../common/clock';
 import { DATABASE } from '../../database/database.module';
@@ -368,6 +368,93 @@ export class FloorRepository extends ScopedRepository {
       );
       return combination!;
     });
+  }
+
+  /**
+   * DR-207: the combination of exactly these tables, for staff who put tables
+   * together for one party. An existing one is used, an archived one restored;
+   * otherwise it is made, with the seats of its tables together, and stays.
+   * Guests are not offered it online until the restaurant says so. In the
+   * caller's transaction; one at a time per location, so two staff members
+   * never make the same one twice. `mayCreate` refuses who may not add one.
+   */
+  async joinTables(
+    trx: Transaction<DB>,
+    scope: TenantContext,
+    tableIds: readonly string[],
+    actor: AuditActor,
+    mayCreate: () => Promise<void>,
+  ): Promise<string> {
+    const location = locationOf(scope);
+    const wanted = [...new Set(tableIds)];
+    if (wanted.length !== tableIds.length || wanted.length < 2) {
+      throw ApiError.validation([{ field: 'seat.ids', code: 'duplicate' }]);
+    }
+    await sql`SELECT pg_advisory_xact_lock(hashtextextended(${`join-tables:${location}`}, 0))`.execute(trx);
+    const tables = (await loadTables(trx, location, { includeArchived: true })).filter((t) => wanted.includes(t.id));
+    if (tables.length !== wanted.length) throw ApiError.validation([{ field: 'seat.ids', code: 'unknown_table' }]);
+    const zoneId = tables[0]!.zoneId;
+    if (tables.some((table) => table.zoneId !== zoneId)) {
+      throw ApiError.validation([{ field: 'seat.ids', code: 'other_zone' }]);
+    }
+    if (tables.some((table) => table.archived)) {
+      throw ApiError.validation([{ field: 'seat.ids', code: 'table_archived' }]);
+    }
+    const same = (await loadCombinations(trx, location, { zoneId, includeArchived: true })).filter(
+      (c) => c.tableIds.length === wanted.length && c.tableIds.every((id) => wanted.includes(id)),
+    );
+    const live = same.find((c) => !c.archived);
+    if (live) return live.id;
+    await mayCreate();
+    await this.liveZone(trx, scope, zoneId);
+    const archived = same[0];
+    if (archived) {
+      await trx
+        .updateTable('table_combination')
+        .set((eb) => ({ archived_at: null, version: eb('version', '+', 1) }))
+        .where('location_id', '=', location)
+        .where('id', '=', archived.id)
+        .execute();
+      await this.recordCombination(trx, scope, actor, 'floor.combination_restored', archived.id, auditOf(archived));
+      return archived.id;
+    }
+    const seats = Math.min(
+      500,
+      tables.reduce((sum, table) => sum + table.seats, 0),
+    );
+    const body: CreateCombinationRequest = {
+      zoneId,
+      name: tables
+        .map((table) => table.label)
+        .join(' + ')
+        .slice(0, 100)
+        .trim(),
+      tableIds: tables.map((table) => table.id),
+      seats,
+      // A party that fits one of the tables does not need them together.
+      minParty: Math.min(seats, Math.max(...tables.map((table) => table.seats)) + 1),
+      onlineBookable: false,
+    };
+    const row = await trx
+      .insertInto('table_combination')
+      .values({ organisation_id: scope.organisationId, location_id: location, ...combinationColumns(body) })
+      .returning('id')
+      .executeTakeFirstOrThrow();
+    await writeMembers(trx, scope, row.id, body);
+    await this.recordCombination(trx, scope, actor, 'floor.combination_created', row.id, undefined);
+    return row.id;
+  }
+
+  private async recordCombination(
+    trx: Transaction<DB>,
+    scope: TenantContext,
+    actor: AuditActor,
+    action: string,
+    id: string,
+    before: Record<string, unknown> | undefined,
+  ): Promise<void> {
+    const [after] = await loadCombinations(trx, locationOf(scope), { includeArchived: true, ids: [id] });
+    await this.record(trx, scope, actor, action, 'combination', id, before, auditOf(after!));
   }
 
   updateCombination(

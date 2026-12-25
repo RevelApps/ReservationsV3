@@ -37,11 +37,15 @@ export type ReservationSource = z.infer<typeof ReservationSource>;
 export const BookableSource = ReservationSource.exclude(['import']);
 export const ReservationLanguage = Locale;
 
+/** DR-207: tables of one zone staff put together; the server finds or makes their combination and keeps it. */
+export const JoinedTables = z.strictObject({ type: z.literal('tables'), ids: z.array(z.uuid()).min(2).max(20) });
+
 /** A table or combination (with a table), or a zone without a table (CAP-008). */
 export const SeatChoice = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('table'), id: z.uuid() }),
   z.strictObject({ type: z.literal('combination'), id: z.uuid() }),
   z.strictObject({ type: z.literal('zone'), id: z.uuid() }),
+  JoinedTables,
 ]);
 export type SeatChoice = z.infer<typeof SeatChoice>;
 
@@ -55,6 +59,7 @@ export const CreateSeatChoice = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('combination'), id: z.uuid() }),
   z.strictObject({ type: z.literal('zone'), id: z.uuid() }),
   z.strictObject({ type: z.literal('auto') }),
+  JoinedTables,
 ]);
 export type CreateSeatChoice = z.infer<typeof CreateSeatChoice>;
 
@@ -96,11 +101,13 @@ export const OverridableCode = z.enum([
   'blocked',
   // DR-191 (K): an arrival date outside the type's period.
   'type-period',
+  // DR-207: a table staff choose on purpose for a party it is too small for.
+  'too-small',
 ]);
 export type OverridableCode = z.infer<typeof OverridableCode>;
 
 export const OverrideRequest = z.strictObject({
-  codes: z.array(OverridableCode).min(1).max(9),
+  codes: z.array(OverridableCode).min(1).max(10),
   reason: z.string().trim().min(3).max(500),
 });
 

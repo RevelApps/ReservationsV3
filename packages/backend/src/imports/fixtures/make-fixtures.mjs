@@ -159,15 +159,23 @@ out(
 );
 
 // ---- PDF: a text table placed in columns (read locally) and a page of prose (needs extraction)
-function pdf(lines) {
-  const content = lines
-    .map(([x, y, text]) => `BT /F1 10 Tf ${x} ${y} Td (${text.replace(/[()\\]/g, (c) => `\\${c}`)}) Tj ET`)
-    .join('\n');
+function pdf(...pages) {
+  const contents = pages.map((lines) =>
+    lines
+      .map(
+        ([x, y, text, size = 10]) =>
+          `BT /F1 ${size} Tf ${x} ${y} Td (${text.replace(/[()\\]/g, (c) => `\\${c}`)}) Tj ET`,
+      )
+      .join('\n'),
+  );
+  const font = 3 + pages.length * 2;
   const objects = [
     '<< /Type /Catalog /Pages 2 0 R >>',
-    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
-    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>',
-    `<< /Length ${Buffer.byteLength(content)} >>\nstream\n${content}\nendstream`,
+    `<< /Type /Pages /Kids [${pages.map((_, i) => `${3 + i * 2} 0 R`).join(' ')}] /Count ${pages.length} >>`,
+    ...contents.flatMap((content, i) => [
+      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 ${font} 0 R >> >> /Contents ${4 + i * 2} 0 R >>`,
+      `<< /Length ${Buffer.byteLength(content, 'latin1')} >>\nstream\n${content}\nendstream`,
+    ]),
     '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
   ];
   let body = '%PDF-1.4\n';
@@ -201,6 +209,84 @@ out(
     [50, 780, 'Fenna Bakker komt op 14 oktober om zeven uur met twee personen.'],
     [50, 760, 'Joris Smit reserveerde voor vier personen op dezelfde avond.'],
   ]),
+);
+
+// ---- FEAT-040: a printed service list as Zenchef lays it out, two pages, with invented guests
+const WIDE = { U: 722, D: 722, C: 722, G: 778, O: 778, P: 667, S: 667, K: 667, B: 667, V: 667, T: 611, m: 833 };
+const NARROW = {
+  i: 222,
+  j: 222,
+  l: 222,
+  t: 278,
+  f: 278,
+  ' ': 278,
+  ',': 278,
+  ':': 278,
+  '-': 333,
+  r: 333,
+  s: 500,
+  k: 500,
+};
+const widthOf = (text, size) => ([...text].reduce((sum, c) => sum + (WIDE[c] ?? NARROW[c] ?? 556), 0) * size) / 1000;
+const CENTRES = { time: 54, party: 101, guest: 179.5, table: 258, status: 320.5, created: 415, origin: 517.5 };
+const centred = (column, y, text, size = 10) => [
+  Number((CENTRES[column] - widthOf(text, size) / 2).toFixed(2)),
+  y,
+  text,
+  size,
+];
+/** A cell of several lines is centred on the row's time. */
+const listCell = (column, y, ...lines) =>
+  lines.map((text, i) => centred(column, y + ((lines.length - 1) / 2 - i) * 12, text));
+const listRow = (y, time, party, guest, tables, created) => [
+  ...listCell('time', y, time),
+  ...listCell('party', y, String(party)),
+  ...listCell('guest', y, ...guest),
+  ...listCell('table', y, ...tables),
+  ...listCell('status', y, 'Bevestigd'),
+  ...listCell('created', y, ...created),
+  ...listCell('origin', y, 'Website'),
+];
+out(
+  'zenchef-service-list.pdf',
+  pdf(
+    [
+      [30, 800, 'De Proefzaak', 16],
+      [250, 800, 'donderdag', 16],
+      [430, 800, '15/10/2026', 16],
+      [30, 770, 'Dag - Totaal aantal gasten : 16', 12],
+      ...[
+        ['18:00', 3],
+        ['19:00', 4],
+        ['20:30', 7],
+        ['21:00', 2],
+        ['21:15', 0],
+      ].flatMap(([time, guests], i) => [
+        [40 + i * 60, 740, time],
+        [42 + i * 60, 725, String(guests)],
+      ]),
+      centred('time', 686, 'Uur'),
+      centred('party', 692, 'Persone-'),
+      centred('party', 680, 'n'),
+      centred('guest', 686, 'Gast'),
+      centred('table', 686, 'Tafel'),
+      centred('status', 686, 'Status'),
+      centred('created', 686, 'Datum \xb7 Creatie'),
+      centred('origin', 686, 'Oorsprong'),
+      ...listRow(640, '18:00', 2, ['Fenna Bakker', 'Telefoon: +31612340001'], ['K 1'], ['2026-10-01 10:00']),
+      ...listRow(590, '18:00', 1, ['Dicht'], ['S1, S2,', 'K2, X1,', 'X2'], ['2026-10-01', '10:05']),
+      ...listRow(540, '19:00', 4, ['Joris Smit', 'Telefoon: +31612340002'], ['K2'], ['2026-10-02 11:00']),
+      [90, 515, 'Opmerkingen van gast', 8],
+      [90, 505, 'Graag een rustige tafel', 8],
+      ...listRow(470, '20:30', 3, ['Mila Wester-', 'veld', 'Telefoon: +31612340003'], ['K2'], ['2026-10-03 12:00']),
+    ],
+    [
+      [90, 800, 'Opmerkingen van gast', 8],
+      [90, 790, 'Allergie voor noten', 8],
+      ...listRow(750, '20:30', 4, ['Noor Visser', 'Telefoon: +31612340004'], ['S1, S2'], ['2026-10-04 13:00']),
+      ...listRow(700, '21:00', 2, ['Bram Kok', 'Telefoon: +31612340005'], ['Z9'], ['2026-10-05 14:00']),
+    ],
+  ),
 );
 
 // ---- a 1x1 PNG standing in for a photographed booking list

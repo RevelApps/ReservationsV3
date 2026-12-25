@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
+  ImportTypeChoice,
   type CommitImportRequest,
   type GuestAction,
   type ImportJob,
@@ -750,12 +751,23 @@ export class ImportCommitService extends ScopedRepository {
       tags: values.reservationTags,
       cancelledAt:
         status === 'cancelled' ? cancelledAt(values.cancelledAt, startsAt, r.history, this.clock.now()) : null,
+      reservationTypeId: chosenType(context.job.type_choice_json, values.time),
     };
-    let created = await this.reservations.importWithin(trx, scope, input, context.actor);
+    // FEAT-040: a booking that loses its table says in its note which one it had.
+    const noted =
+      values.keepTableName && values.areaOrTable && !r.history
+        ? { note: [`Tafel in Zenchef: ${values.areaOrTable}`, values.note].filter(Boolean).join(' | ').slice(0, 1000) }
+        : {};
+    let created = await this.reservations.importWithin(
+      trx,
+      scope,
+      input.seatId ? input : { ...input, ...noted },
+      context.actor,
+    );
     if ('clash' in created) {
       // The table was taken since the dry run: the dry run's choice decides (DR-103 c).
       if (context.occupancy === 'skip') return null;
-      created = await this.reservations.importWithin(trx, scope, { ...input, seatId: null }, context.actor);
+      created = await this.reservations.importWithin(trx, scope, { ...input, ...noted, seatId: null }, context.actor);
       if ('clash' in created) return null;
     }
     await this.provenance(trx, scope, context.job, record, {
@@ -1249,6 +1261,7 @@ export class ImportCommitService extends ScopedRepository {
         'j.dry_run',
         'j.resume_cursor',
         'j.occupancy_choice',
+        'j.type_choice_json',
         'j.mapping_version',
         's.file_hash',
         's.part',
@@ -1586,6 +1599,8 @@ const JOB_COMMIT_COLUMNS = [
 ] as const;
 
 type JobRow = CommitColumns & {
+  /** FEAT-040: the reservation types chosen for the list. */
+  type_choice_json?: unknown;
   version: number;
   dry_run: number;
   resume_cursor: number;
@@ -1594,6 +1609,13 @@ type JobRow = CommitColumns & {
   file_hash: string;
   part: string | null;
 };
+
+/** FEAT-040: the type chosen for the list, by the arrival's local time. */
+function chosenType(json: unknown, time: string): string | null {
+  if (!json) return null;
+  const choice = ImportTypeChoice.parse(json);
+  return time < choice.splitAt ? choice.beforeTypeId : choice.fromTypeId;
+}
 
 interface CommitContext {
   job: JobRow;

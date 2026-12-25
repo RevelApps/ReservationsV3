@@ -65,6 +65,8 @@ export const OVERRIDABLE = [
   'service-zone',
   'blocked',
   'type-period',
+  // DR-207: the screens ask which table goes with it (JoinTables) instead of a reason.
+  'too-small',
 ] as const;
 export type OverridableCode = (typeof OVERRIDABLE)[number];
 

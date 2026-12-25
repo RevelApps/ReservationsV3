@@ -63,6 +63,8 @@ export interface CapacityRequest {
    * zone rule. Applied by default.
    */
   serviceZones?: boolean;
+  /** DR-207: the seat the reservation already has and its party there; its size never refuses what stays. */
+  keepSeat?: { seatId: string; partySize: number };
 }
 
 export interface Override {
@@ -315,7 +317,7 @@ export class CapacityService extends ScopedRepository {
   feasible(
     scope: TenantContext,
     request: Omit<CapacityRequest, 'seatId' | 'zoneId'>,
-    extra: Pick<CheckExtras, 'reservationId'> = {},
+    extra: Pick<CheckExtras, 'reservationId' | 'overrides'> = {},
   ): Promise<{ set: FeasibleSet; candidate: Candidate; ranked: RankedSeat[] }> {
     return this.inScope(scope, async (trx) => {
       const { world, candidate } = await this.evaluate(trx, scope, request, extra, false);
@@ -373,6 +375,7 @@ export class CapacityService extends ScopedRepository {
       reservationId: extra.reservationId,
       groupRequest: extra.groupRequest,
       ...(request.serviceZones === false ? { serviceZones: false } : {}),
+      ...(request.keepSeat ? { keepSeat: request.keepSeat } : {}),
       ...(typeRule
         ? {
             typeRule: {
@@ -705,7 +708,10 @@ export type RankedSeat = FeasibleSeat & { /** Not marked "not proposed automatic
 export function rankSeats(feasible: readonly FeasibleSeat[], partySize: number): RankedSeat[] {
   return feasible
     .map((seat, order) => ({
-      seat: { ...seat, proposable: !seat.warnings.includes('excluded') && !seat.warnings.includes('blocked') },
+      seat: {
+        ...seat,
+        proposable: !seat.warnings.some((w) => w === 'excluded' || w === 'blocked' || w === 'too-small'),
+      },
       order,
     }))
     .sort(

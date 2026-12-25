@@ -61,7 +61,8 @@ export interface CapacityInput {
  * (CAP-007); since FEAT-020 also the reservation type's day, time and zone
  * rules (register DR-139) and, since DR-191 (A), the service's zones — the
  * zone rules of the type and the service are the only zone limits that can
- * be overridden; zone capacity and table limits never.
+ * be overridden. Since DR-207 staff may also seat a party on purpose at a
+ * table that is too small (`too-small`); a table in use never.
  */
 export const OVERRIDABLE = [
   'outside-service',
@@ -75,6 +76,9 @@ export const OVERRIDABLE = [
   'blocked',
   // DR-191 (K): an arrival date outside the reservation type's period.
   'type-period',
+  // DR-207: a table staff choose on purpose for a party it is too small for; it also waives the seat's
+  // online setting and the zone's seats for that party. Never online, never proposed.
+  'too-small',
 ] as const;
 export type OverridableCode = (typeof OVERRIDABLE)[number];
 

@@ -1,8 +1,8 @@
-import type { Reservation } from '@guestit/contracts';
+import type { ConfirmRequestRequest, Reservation } from '@guestit/contracts';
 import { ApiError } from '../../lib/api/client';
 import { api, type Scope } from '../../lib/api/endpoints';
 
-type Seat = { type: 'table' | 'combination'; id: string };
+type Seat = NonNullable<ConfirmRequestRequest['seat']>;
 
 /**
  * Accepts a request, on the table staff chose or the one the server finds in the request's zone. An online
@@ -12,12 +12,13 @@ type Seat = { type: 'table' | 'combination'; id: string };
 export async function acceptRequest(
   scope: Scope,
   request: Pick<Reservation, 'id' | 'version' | 'seatId'>,
-  options: { seat?: Seat | null; mayAssign: boolean },
+  options: { seat?: Seat | null; override?: ConfirmRequestRequest['override']; mayAssign: boolean },
 ) {
   const confirm = (seat?: Seat | null) =>
     api.confirmRequest(scope, request.id, {
       version: request.version,
-      ...(seat ? { seat: { type: seat.type, id: seat.id } } : {}),
+      ...(seat ? { seat } : {}),
+      ...(options.override ? { override: options.override } : {}),
     });
   try {
     return await confirm(options.seat);
@@ -30,6 +31,6 @@ export async function acceptRequest(
       () => undefined,
     );
     if (!best) throw error;
-    return confirm(best);
+    return confirm({ type: best.type, id: best.id });
   }
 }

@@ -15262,7 +15262,8 @@
                 "type-zone",
                 "service-zone",
                 "blocked",
-                "type-period"
+                "type-period",
+                "too-small"
               ]
             }
           },
@@ -15392,6 +15393,30 @@
                 },
                 "required": [
                   "type"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "const": "tables"
+                  },
+                  "ids": {
+                    "minItems": 2,
+                    "maxItems": 20,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    }
+                  }
+                },
+                "required": [
+                  "type",
+                  "ids"
                 ],
                 "additionalProperties": false
               }
@@ -15658,7 +15683,7 @@
             "properties": {
               "codes": {
                 "minItems": 1,
-                "maxItems": 9,
+                "maxItems": 10,
                 "type": "array",
                 "items": {
                   "type": "string",
@@ -15671,7 +15696,8 @@
                     "type-zone",
                     "service-zone",
                     "blocked",
-                    "type-period"
+                    "type-period",
+                    "too-small"
                   ]
                 }
               },
@@ -15897,6 +15923,30 @@
                     "required": [
                       "type",
                       "id"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "type": "string",
+                        "const": "tables"
+                      },
+                      "ids": {
+                        "minItems": 2,
+                        "maxItems": 20,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        }
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "ids"
                     ],
                     "additionalProperties": false
                   }
@@ -16144,7 +16194,7 @@
                 "properties": {
                   "codes": {
                     "minItems": 1,
-                    "maxItems": 9,
+                    "maxItems": 10,
                     "type": "array",
                     "items": {
                       "type": "string",
@@ -16157,7 +16207,8 @@
                         "type-zone",
                         "service-zone",
                         "blocked",
-                        "type-period"
+                        "type-period",
+                        "too-small"
                       ]
                     }
                   },
@@ -18793,6 +18844,30 @@
                   "id"
                 ],
                 "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "const": "tables"
+                  },
+                  "ids": {
+                    "minItems": 2,
+                    "maxItems": 20,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    }
+                  }
+                },
+                "required": [
+                  "type",
+                  "ids"
+                ],
+                "additionalProperties": false
               }
             ]
           },
@@ -18801,7 +18876,7 @@
             "properties": {
               "codes": {
                 "minItems": 1,
-                "maxItems": 9,
+                "maxItems": 10,
                 "type": "array",
                 "items": {
                   "type": "string",
@@ -18814,7 +18889,8 @@
                     "type-zone",
                     "service-zone",
                     "blocked",
-                    "type-period"
+                    "type-period",
+                    "too-small"
                   ]
                 }
               },
@@ -22552,6 +22628,30 @@
                   "id"
                 ],
                 "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "const": "tables"
+                  },
+                  "ids": {
+                    "minItems": 2,
+                    "maxItems": 20,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    }
+                  }
+                },
+                "required": [
+                  "type",
+                  "ids"
+                ],
+                "additionalProperties": false
               }
             ]
           }
@@ -22579,7 +22679,7 @@
             "properties": {
               "codes": {
                 "minItems": 1,
-                "maxItems": 9,
+                "maxItems": 10,
                 "type": "array",
                 "items": {
                   "type": "string",
@@ -22592,7 +22692,8 @@
                     "type-zone",
                     "service-zone",
                     "blocked",
-                    "type-period"
+                    "type-period",
+                    "too-small"
                   ]
                 }
               },
@@ -22691,6 +22792,30 @@
                   "id"
                 ],
                 "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "const": "tables"
+                  },
+                  "ids": {
+                    "minItems": 2,
+                    "maxItems": 20,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    }
+                  }
+                },
+                "required": [
+                  "type",
+                  "ids"
+                ],
+                "additionalProperties": false
               }
             ]
           },
@@ -22699,7 +22824,7 @@
             "properties": {
               "codes": {
                 "minItems": 1,
-                "maxItems": 9,
+                "maxItems": 10,
                 "type": "array",
                 "items": {
                   "type": "string",
@@ -22712,7 +22837,8 @@
                     "type-zone",
                     "service-zone",
                     "blocked",
-                    "type-period"
+                    "type-period",
+                    "too-small"
                   ]
                 }
               },
@@ -22933,6 +23059,14 @@
                 "type": "null"
               }
             ]
+          },
+          "reservationId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "anySize": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -23214,7 +23348,7 @@
             "properties": {
               "codes": {
                 "minItems": 1,
-                "maxItems": 9,
+                "maxItems": 10,
                 "type": "array",
                 "items": {
                   "type": "string",
@@ -23227,7 +23361,8 @@
                     "type-zone",
                     "service-zone",
                     "blocked",
-                    "type-period"
+                    "type-period",
+                    "too-small"
                   ]
                 }
               },
@@ -42590,6 +42725,78 @@
                       ],
                       "additionalProperties": false
                     }
+                  },
+                  "serviceList": {
+                    "type": "object",
+                    "properties": {
+                      "platform": {
+                        "type": "string",
+                        "const": "Zenchef"
+                      },
+                      "date": {
+                        "type": "string",
+                        "format": "date",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                      },
+                      "reservations": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      "guests": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      "printedGuests": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      "severalTables": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      "checkRemarks": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      "blockers": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "time": {
+                              "type": "string",
+                              "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                            },
+                            "tables": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 9007199254740991
+                            }
+                          },
+                          "required": [
+                            "time",
+                            "tables"
+                          ],
+                          "additionalProperties": false
+                        }
+                      }
+                    },
+                    "required": [
+                      "platform",
+                      "date",
+                      "reservations",
+                      "guests",
+                      "printedGuests",
+                      "severalTables",
+                      "checkRemarks",
+                      "blockers"
+                    ],
+                    "additionalProperties": false
                   }
                 },
                 "required": [
@@ -44891,6 +45098,52 @@
                 "required": [
                   "lawfulBasis",
                   "note"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "types": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "splitAt": {
+                    "type": "string",
+                    "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                  },
+                  "beforeTypeId": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "fromTypeId": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "splitAt",
+                  "beforeTypeId",
+                  "fromTypeId"
                 ],
                 "additionalProperties": false
               },
@@ -91037,6 +91290,17 @@
             },
             "required": false,
             "name": "group",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "zenchef"
+              ]
+            },
+            "required": false,
+            "name": "serviceList",
             "in": "query"
           }
         ],

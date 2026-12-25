@@ -1,5 +1,6 @@
 import { IMPORT_LIMITS, type ImportNote, type ImportSourceType } from '@guestit/contracts';
 import { ImportFileError } from './errors.ts';
+import type { ServiceList } from './zenchef-service-list.ts';
 import { child, findAll, localName, parseXml, type XmlElement } from './xml.ts';
 import { readZip } from './zip.ts';
 
@@ -17,6 +18,8 @@ export interface SourceDocument {
   rows: string[][];
   /** FEAT-027: what the reader skipped (codes and counts). */
   notes?: ImportNote[];
+  /** FEAT-040: the file is a printed service list; `details` has one entry per row. */
+  serviceList?: Pick<ServiceList, 'summary' | 'details'>;
 }
 
 export type DetectedFormat = ImportSourceType | 'xls' | 'unknown';

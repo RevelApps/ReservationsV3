@@ -928,6 +928,93 @@
         "taken": "bezet",
         "blocked": "geblokkeerd"
       }
+    },
+    "import": {
+      "title": "Reserveringen inladen",
+      "sub": "Zet de reserveringen uit je vorige systeem in één keer over, voor meerdere dagen tegelijk.",
+      "back": "Reserveringen",
+      "source": "Bron",
+      "provider": "Aanbieder",
+      "other": "Andere aanbieder",
+      "otherNote": "Heb je een exportbestand, zoals Excel of CSV? Gebruik dan de algemene import.",
+      "otherLink": "Naar de import bij Instellingen",
+      "how": "Open in Zenchef bij Service de dag, kies ⋮ en dan “Afdrukken lijst”, en bewaar de lijst als pdf. Doe dit voor elke dag.",
+      "choose": "Kies de pdf’s of sleep ze hierheen",
+      "chooseHint": "Eén pdf per dag, tot {max} dagen tegelijk",
+      "tooMany": "Alleen de eerste {max} bestanden zijn gelezen. Voeg de rest daarna toe.",
+      "days": "Gevonden dagen",
+      "readingStatus": "{done} van {total} gelezen",
+      "importingStatus": "{done} van {total} klaar. Laat dit scherm open.",
+      "checkedStatus": "Aantallen gecontroleerd met de totalen op de lijst",
+      "doneStatus": "{count, plural, one {# dag ingeladen} other {# dagen ingeladen}}",
+      "col": {
+        "day": "Dag",
+        "reservations": "Reserveringen",
+        "guests": "Gasten",
+        "type": "Arrangement",
+        "notes": "Let op",
+        "status": "Status"
+      },
+      "type": {
+        "label": "Arrangement op {date}",
+        "none": "Geen arrangement",
+        "split": "Verschilt per tijd…",
+        "until": "Vóór",
+        "after": "Daarna",
+        "before": "Arrangement vóór {time}",
+        "from": "Arrangement vanaf {time}"
+      },
+      "note": {
+        "none": "Niets bijzonders",
+        "blocker": "{time}: {count} tafels dichtgezet in Zenchef. Dit wordt niet overgenomen.",
+        "withoutTable": "{count, plural, one {# reservering komt zonder tafel; de tafel uit Zenchef staat in de notitie} other {# reserveringen komen zonder tafel; de tafel uit Zenchef staat in de notitie}}",
+        "remarks": "{count, plural, one {# opmerking gaat mogelijk over een allergie of dieet: zoek die op in Zenchef} other {# opmerkingen gaan mogelijk over een allergie of dieet: zoek die op in Zenchef}}",
+        "invalid": "{count, plural, one {# regel kan niet worden ingeladen} other {# regels kunnen niet worden ingeladen}}",
+        "again": "Deze lijst is al eerder ingeladen. Wat er al staat, wordt overgeslagen."
+      },
+      "state": {
+        "waiting": "Wacht",
+        "reading": "Lezen…",
+        "ready": "Klaar om in te laden",
+        "importing": "Bezig…",
+        "choice": "Keuze nodig",
+        "done": "Ingeladen",
+        "undone": "Ongedaan gemaakt",
+        "refused": "Niet gelezen",
+        "error": "Mislukt"
+      },
+      "error": {
+        "IMPORT_NOT_SERVICE_LIST": "Dit is geen afgedrukte lijst uit Zenchef.",
+        "IMPORT_SERVICE_LIST_TOTALS": "De lijst klopt niet met het totaal van Zenchef. Er is niets ingeladen. Druk hem opnieuw af.",
+        "IMPORT_EMPTY": "Op deze lijst staan geen reserveringen.",
+        "IMPORT_TOO_LARGE": "Dit bestand is te groot.",
+        "sameDay": "Deze dag zit er al bij.",
+        "failed": "Het lezen is niet gelukt. Probeer het opnieuw.",
+        "interrupted": "Het inladen is gestopt. Bekijk deze dag bij Instellingen, Importeren.",
+        "undo": "Niet alles is ongedaan gemaakt: reserveringen die daarna zijn gewijzigd, blijven staan."
+      },
+      "start": "{count, plural, =0 {Reserveringen inladen} one {# reservering inladen} other {# reserveringen inladen}}",
+      "safe": "Gasten krijgen geen bericht. Wat er al staat, wordt overgeslagen. Is een reservering daarna in Zenchef gewijzigd of geannuleerd, pas dat dan zelf aan.",
+      "result": "{count, plural, one {# reservering toegevoegd.} other {# reserveringen toegevoegd.}}",
+      "resultSkipped": "{count, plural, one {# overgeslagen.} other {# overgeslagen.}}",
+      "retry": "Opnieuw proberen",
+      "undo": "Ongedaan maken",
+      "undoAsk": "{count, plural, one {# reservering annuleren? De gast krijgt geen bericht.} other {# reserveringen annuleren? Gasten krijgen geen bericht.}}",
+      "undoYes": "Annuleren",
+      "undoNo": "Laten staan",
+      "undoReason": "Ingeladen dag ongedaan gemaakt",
+      "choiceTitle": "Keuze nodig voor {date}",
+      "choiceNote": "Sommige gasten lijken op een gast die al bekend is. Kies hieronder wat klopt en laad de dag daarna in.",
+      "choiceImport": "{date} inladen"
+    },
+    "join": {
+      "title": "Tafel {table} is voor {seats}, de groep is {party}.",
+      "add": "Tafel toevoegen",
+      "none": "In deze zone is geen andere tafel vrij.",
+      "sum": "{seats} van {party} plaatsen",
+      "save": "Toewijzen",
+      "small": "Kleinere tafel",
+      "reason": "Bewust gekozen: {party} gasten op {table}"
     }
   },
   "wait": {
