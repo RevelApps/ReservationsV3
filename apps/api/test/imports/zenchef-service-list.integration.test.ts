@@ -127,9 +127,9 @@ const checkedRun = async (job: ImportJob): Promise<ImportJob> => {
   expect(await runDryRun(deps(), r, job.id)).toBe('validated');
   return getJob(r, job.id);
 };
-const load = async (job: ImportJob): Promise<ImportJob> => {
+const load = async (job: ImportJob, batchSize?: number): Promise<ImportJob> => {
   const committing = await requestCommit(r, job, { confirmDuplicate: true });
-  expect(await commits.runCommit(r.scope, committing.id)).toBe('committed');
+  expect(await commits.runCommit(r.scope, committing.id, { batchSize })).toBe('committed');
   return getJob(r, job.id);
 };
 const report = async (job: ImportJob): Promise<ImportReport> => {
@@ -267,7 +267,8 @@ describe('a printed Zenchef service list', () => {
     expect(await live()).toEqual([{ time: '19:00', n: 1 }]);
 
     // Loaded again: what was undone comes back, what stayed is not doubled, what staff cancelled stays cancelled.
-    const again = await load(await checkedRun(await mapped()));
+    // One row per batch: what stayed is known in every batch, not only in the first.
+    const again = await load(await checkedRun(await mapped()), 1);
     expect(again.commit?.reservations.created).toBe(3);
     expect((await report(again)).rows.map((row) => [row.booking?.time, row.code])).toEqual([
       ['19:00', 'already_imported'],

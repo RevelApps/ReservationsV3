@@ -457,6 +457,7 @@ export class ImportCommitService extends ScopedRepository {
       actor,
       ctx: { userId: job.committed_by, scope, reach: 'all' },
       occupancy: (job.occupancy_choice ?? 'without_table') as OccupancyChoice,
+      imported: await this.importedNumbers(trx, scope, records),
     };
     for (const record of records) {
       await sql`SAVEPOINT import_row`.execute(trx);
@@ -578,7 +579,8 @@ export class ImportCommitService extends ScopedRepository {
       };
     }
     if (reservation.action === 'create' || reservation.action === 'create_without_table') {
-      if (values.externalId && (await this.importedBefore(trx, scope, values.externalId))) {
+      const number = values.externalId;
+      if (number && (context.imported.has(number) || (await this.importedBefore(trx, scope, number)))) {
         return { result: 'duplicate', code: 'already_imported', ...ids(guest, null) };
       }
       const created = await this.commitReservation(trx, scope, context, record, values, plan, guest.guestId);
@@ -1153,6 +1155,7 @@ export class ImportCommitService extends ScopedRepository {
                   .selectFrom('provenance as p')
                   .innerJoin('reservation as r', 'r.id', 'p.entity_id')
                   .select('p.id')
+                  .whereRef('p.import_job_id', '=', 'import_record.import_job_id')
                   .whereRef('p.import_record_id', '=', 'import_record.id')
                   .where('p.entity_type', '=', 'reservation')
                   .where('p.rollback_result', 'in', ['skipped', 'error'])
@@ -1486,19 +1489,43 @@ export class ImportCommitService extends ScopedRepository {
     }
   }
 
-  /**
-   * A reservation with this number already imported into the location: not rolled back, or left as it is by the
-   * rollback because staff changed it since (or its rollback failed). The guest has that booking, so the same file
-   * again must not make a second one (review 2026-12-24, 83-1).
-   */
+  /** A reservation with this number already imported into the location and not rolled back. */
   private async importedBefore(trx: Transaction<DB>, scope: TenantContext, externalId: string): Promise<boolean> {
     const found = await trx
+      .selectFrom('provenance')
+      .select('id')
+      .where('organisation_id', '=', scope.organisationId)
+      .where('location_id', '=', locationOf(scope))
+      .where('entity_type', '=', 'reservation')
+      .where('external_id', '=', externalId)
+      .where('rolled_back_at', 'is', null)
+      .limit(1)
+      .executeTakeFirst();
+    return found !== undefined;
+  }
+
+  /**
+   * The numbers of this batch whose reservation an earlier import made and the guest still has: not rolled back, or
+   * left as it is by the rollback because staff changed it since (or its rollback failed). The same file again must
+   * not make a second one (review 2026-12-24, 83-1). One scan per batch, because the index on the number covers only
+   * what was not rolled back; those are read here too, so a rollback that ends during the batch opens no gap.
+   */
+  private async importedNumbers(
+    trx: Transaction<DB>,
+    scope: TenantContext,
+    records: readonly CommitRecord[],
+  ): Promise<Set<string>> {
+    const numbers = records.flatMap(
+      (record) => (record.normalised_json as Partial<RowValues> | null)?.externalId ?? [],
+    );
+    if (numbers.length === 0) return new Set();
+    const found = await trx
       .selectFrom('provenance as p')
-      .select('p.id')
+      .select('p.external_id')
       .where('p.organisation_id', '=', scope.organisationId)
       .where('p.location_id', '=', locationOf(scope))
       .where('p.entity_type', '=', 'reservation')
-      .where('p.external_id', '=', externalId)
+      .where('p.external_id', 'in', numbers)
       .where((eb) =>
         eb.or([
           eb('p.rolled_back_at', 'is', null),
@@ -1508,9 +1535,8 @@ export class ImportCommitService extends ScopedRepository {
           ]),
         ]),
       )
-      .limit(1)
-      .executeTakeFirst();
-    return found !== undefined;
+      .execute();
+    return new Set(found.flatMap((row) => row.external_id ?? []));
   }
 
   /**
@@ -1654,6 +1680,8 @@ interface CommitContext {
   actor: AuditActor;
   ctx: RequestContext;
   occupancy: OccupancyChoice;
+  /** The numbers of this batch that an earlier import already made (importedNumbers). */
+  imported: ReadonlySet<string>;
   /** The location's time zone, read once per batch when a consent date needs it (DR-187). */
   zone?: string;
 }

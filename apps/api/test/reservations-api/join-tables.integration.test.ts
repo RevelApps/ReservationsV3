@@ -296,7 +296,8 @@ describe('a table that is too small is a choice of table, not a broken rule (DR-
     try {
       for (const extra of [{}, { seat: k1() }]) {
         const res = await accept(extra);
-        expect(res.status, JSON.stringify(extra)).toBe(422);
+        // 409, not 422: this limit depends on the other bookings of that moment.
+        expect(res.status, JSON.stringify(extra)).toBe(409);
         expect(codes(res)).toContain('arrival-cap');
       }
     } finally {
