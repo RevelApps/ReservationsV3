@@ -1019,7 +1019,7 @@
       "other": "Andere Tische…",
       "none": "Noch kein Tisch gewählt",
       "best": "Vorschlag: {tables}",
-      "sum": "{seats} von {party} Plätzen",
+      "sum": "{seats, plural, one {# Platz} other {# Plätze}} für {party, plural, one {# Gast} other {# Gäste}}",
       "save": "Zuweisen",
       "reason": "Bewusst gewählt: {party} Gäste an {table}",
       "reasonLater": "Bewusst noch ohne Tisch: {party} Gäste",

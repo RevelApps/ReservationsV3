@@ -1019,7 +1019,7 @@
       "other": "Other tables…",
       "none": "No table chosen yet",
       "best": "Suggestion: {tables}",
-      "sum": "{seats} of {party} seats",
+      "sum": "{seats, plural, one {# seat} other {# seats}} for {party, plural, one {# guest} other {# guests}}",
       "save": "Assign",
       "reason": "Chosen on purpose: {party} guests at {table}",
       "reasonLater": "On purpose without a table for now: {party} guests",

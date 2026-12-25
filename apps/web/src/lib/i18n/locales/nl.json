@@ -1019,7 +1019,7 @@
       "other": "Andere tafels…",
       "none": "Nog geen tafel gekozen",
       "best": "Voorstel: {tables}",
-      "sum": "{seats} van {party} plaatsen",
+      "sum": "{seats, plural, one {# plaats} other {# plaatsen}} voor {party, plural, one {# gast} other {# gasten}}",
       "save": "Toewijzen",
       "reason": "Bewust gekozen: {party} gasten op {table}",
       "reasonLater": "Bewust nog zonder tafel: {party} gasten",

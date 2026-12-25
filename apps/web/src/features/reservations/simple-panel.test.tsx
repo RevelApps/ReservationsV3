@@ -164,6 +164,28 @@ describe('the simple reservation panel', () => {
     await waitFor(() => expect(api.count(`POST ${BASE}/reservations/${r.id}/cancel`)).toBe(1));
   });
 
+  it('a large party is typed at once and saved once, when the field is left', async () => {
+    const r = reservation(1, { partySize: 2, seatId: null });
+    const api = setup([r], HOST, {
+      [`PATCH ${BASE}/reservations/${r.id}`]: () => result({ ...r, partySize: 15, version: 2 }),
+    });
+    renderApp(page(`&r=${r.id}`));
+    fireEvent.click(await screen.findByRole('button', { name: 'Wijzigen' }));
+    const party = screen.getByRole('textbox', { name: 'Personen' });
+    // A phone that leaves the cursor behind the number: the first digit still starts a new one.
+    fireEvent.input(party, { target: { value: '21' }, data: '1' });
+    expect(party).toHaveValue('1');
+    fireEvent.input(party, { target: { value: '15' }, data: '5' });
+    expect(party).toHaveValue('15');
+    expect(api.count(`PATCH ${BASE}/reservations/${r.id}`)).toBe(0);
+    fireEvent.blur(party);
+    await waitFor(() => expect(api.count(`PATCH ${BASE}/reservations/${r.id}`)).toBe(1));
+    expect(api.calls.find((c) => c.key.startsWith('PATCH'))!.body).toMatchObject({
+      version: 1,
+      patch: { partySize: 15 },
+    });
+  });
+
   it('Floor Staff read it and mark the arrival; they change and cancel nothing', async () => {
     const r = reservation(1);
     setup([r], FLOOR_STAFF);

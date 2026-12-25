@@ -6,6 +6,7 @@ import { ReservationFiles } from '../attachments/ReservationFiles';
 import { AdvancedRow, AdvancedRows } from './AdvancedRows';
 import { BookingFacts, BookingNote, type CardStatus, StatusChip } from './BookingFacts';
 import { originLabel } from './labels';
+import { PartyInput } from './PartyInput';
 
 export interface SimpleOption {
   value: string;
@@ -29,6 +30,8 @@ interface Props {
   editable: boolean;
   party: number;
   onParty: (value: number) => void;
+  /** While the number is typed; saved with `onLeave`, so the first digit of 15 is never saved as 1. */
+  onTypeParty: (value: number) => void;
   date: string;
   onDate: (value: string) => void;
   times: SimpleOption[];
@@ -153,9 +156,7 @@ export function SimpleReservation(p: Props) {
                 >
                   −
                 </button>
-                <output id={`${id}-party`} className="val">
-                  {p.party}
-                </output>
+                <PartyInput id={`${id}-party`} value={p.party} onChange={p.onTypeParty} onLeave={p.onLeave} />
                 <button
                   type="button"
                   aria-label={t('res.field.partyMore')}

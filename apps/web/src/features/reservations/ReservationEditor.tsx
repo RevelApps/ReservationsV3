@@ -737,6 +737,23 @@ export function ReservationEditor({ reservation, defaults, floor, onClose, onCre
     flush(next, { override: choice.override });
   };
   const openPicker = () => setPicking({ on: seatNow?.tableIds ?? [] });
+  // A saved booking that outgrows its table (DR-210): which tables go with it is asked at once, a moment after the
+  // last change, so three taps on "+" ask once. Until staff answered, no message pushes the fields down.
+  const [asked, setAsked] = useState<Problem | null>(null);
+  const outgrown =
+    autosave && wanted !== null && problem?.messages.length === 1 && problem.overridable.includes('too-small');
+  const askTables = useRef(openPicker);
+  useLayoutEffect(() => {
+    askTables.current = openPicker;
+  });
+  useEffect(() => {
+    if (!outgrown || asked === problem) return;
+    const timer = setTimeout(() => {
+      setAsked(problem);
+      askTables.current();
+    }, 600);
+    return () => clearTimeout(timer);
+  }, [outgrown, asked, problem]);
   const plus = wanted ? <PickButton onClick={openPicker} /> : null;
   const picker =
     picking && wanted ? (
@@ -1114,10 +1131,11 @@ export function ReservationEditor({ reservation, defaults, floor, onClose, onCre
       ) : null}
     </div>
   ) : null;
+  const shownProblem = outgrown && (asked !== problem || picking) ? null : problemBox;
 
   const general = editable ? (
     <>
-      {problemBox}
+      {shownProblem}
       {/* Block B32: the Booking Experience reward — Floor Staff record it too (DR-95 b). */}
       {r?.experience ? (
         <RewardPanel
@@ -1622,7 +1640,7 @@ export function ReservationEditor({ reservation, defaults, floor, onClose, onCre
 
   const guestTab = (
     <>
-      {editable ? problemBox : null}
+      {editable ? shownProblem : null}
       <div className="edsec">
         <h3>{t('res.guestTab.contact')}</h3>
         <p className="sub">{t('res.editor.section.guestSub')}</p>
@@ -1826,7 +1844,7 @@ export function ReservationEditor({ reservation, defaults, floor, onClose, onCre
                   ? t('res.editor.notSaved')
                   : t('res.editor.allSaved')
           }
-          problem={problemBox}
+          problem={shownProblem}
           extras={
             <>
               {r.experience ? (
@@ -1843,6 +1861,7 @@ export function ReservationEditor({ reservation, defaults, floor, onClose, onCre
           editable={editable}
           party={form.partySize}
           onParty={(n) => change('partySize', n)}
+          onTypeParty={(n) => type('partySize', n)}
           date={form.businessDate}
           onDate={changeDate}
           times={options.map((o) => ({ value: optionKey(o), label: `${o.time}${o.nextDay ? ' +1' : ''}` }))}

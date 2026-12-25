@@ -366,7 +366,7 @@ describe('a table that is too small is a choice of table, not a broken rule (DR-
       const res = await host.send(
         'post',
         r.path('/assignments/feasible-draft'),
-        { ...at, partySize: 9, anySize: true, reservationId: x.id, ...extra },
+        { ...at, partySize: 4, anySize: true, reservationId: x.id, ...extra },
         { headers: idempotency() },
       );
       expect(res.status, JSON.stringify(res.body)).toBe(200);
@@ -381,10 +381,9 @@ describe('a table that is too small is a choice of table, not a broken rule (DR-
     };
     const group = await booked({
       ...at,
-      partySize: 9,
+      partySize: 4,
       reservationTypeId: type.id,
       seat: { type: 'zone', id: r.serre.id },
-      override,
     });
     const onlySerre = {
       free: [r.s1.id, r.s2.id].sort(),

@@ -111,8 +111,8 @@ export function useTableStates(wanted: Wanted | null) {
   const free = new Set(data?.items.filter((s) => s.type === 'table').map((s) => s.id));
   const taken = new Map(data?.unavailable?.map((x) => [x.id, x.reason]));
   return {
-    /** Whether any table is free, large enough or not. */
-    anyFree: free.size > 0,
+    /** Whether any table is free, large enough or not; undefined while that is not known yet. */
+    anyFree: data ? free.size > 0 : undefined,
     best: data?.items.find((s) => s.best),
     /** Null: free, or not known yet; the server checks again on save. */
     stateOf: (tableId: string): Unavailable | null =>

@@ -67,7 +67,7 @@ describe('the quick panel (FEAT-023)', () => {
     setup();
     renderApp(page('&r=new'));
     const dlg = await panel();
-    expect(within(dlg).getByText('2')).toBeInTheDocument();
+    expect(within(dlg).getByRole('textbox', { name: 'Personen' })).toHaveValue('2');
     await within(dlg).findByText('Tafel K1 (automatisch)');
     expect(within(dlg).getByRole('status')).toHaveTextContent(/^17:00–19:00$/);
   });

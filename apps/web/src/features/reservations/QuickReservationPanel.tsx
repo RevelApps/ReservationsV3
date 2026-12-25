@@ -25,6 +25,7 @@ import { daysText, inPeriod, offeredOn, weekdayOf } from '../settings/type-avail
 import { useReservationTypes } from '../settings/queries';
 import { describeProblem } from './labels';
 import { seatChoices, seatIndex, optionKey, timeOptions, type TimeOption } from './model';
+import { PartyInput } from './PartyInput';
 import { useOperationalDay, useRefreshFloor, useRefreshReservations, useScope, useSubmitKey } from './queries';
 import {
   holdsFor,
@@ -239,6 +240,8 @@ export function QuickReservationPanel({ date, slot, seat, tap, floor, onClose, o
   if (askWithoutTable && !noTableFree) setAskWithoutTable(false);
   // DR-210: no table fits the party, but there are free ones to put together.
   const { anyFree } = useTableStates(noTableFree ? wanted : null);
+  // Not known yet counts as free: the list of tables says which ones are.
+  const together = noTableFree && anyFree !== false;
   const status = (() => {
     if (refusal.length) return null;
     if (draft.data?.reasons.length) {
@@ -252,7 +255,7 @@ export function QuickReservationPanel({ date, slot, seat, tap, floor, onClose, o
       ? best
         ? t('res.quick.tableAuto', { table: best.label })
         : noTableFree
-          ? t('res.quick.noTableFree')
+          ? t(together ? 'res.quick.tableLater' : 'res.quick.noTableFree')
           : t('res.quick.auto')
       : table === 'none'
         ? t('res.quick.tableLater')
@@ -383,7 +386,7 @@ export function QuickReservationPanel({ date, slot, seat, tap, floor, onClose, o
     setRefusal([]);
     if (noTableFree && withoutTableFor !== moment) {
       // DR-210: a party no table is large enough for: which tables go together. Nothing free at all: B18's question.
-      if (anyFree) setPicking({ on: [], save: true });
+      if (together) setPicking({ on: [], save: true });
       else setAskWithoutTable(true);
       return;
     }
@@ -513,7 +516,7 @@ export function QuickReservationPanel({ date, slot, seat, tap, floor, onClose, o
             >
               −
             </button>
-            <b aria-live="polite">{partySize}</b>
+            <PartyInput label={t('res.quick.persons')} value={partySize} onChange={setPartySize} />
             <button
               type="button"
               aria-label={t('res.quick.more')}
@@ -593,12 +596,15 @@ export function QuickReservationPanel({ date, slot, seat, tap, floor, onClose, o
               type="button"
               className="qp-line"
               aria-expanded={choosing}
-              onClick={() => setChoosing(!choosing)}
+              onClick={() => (!choosing && together ? setPicking({ on: [], save: false }) : setChoosing(!choosing))}
             >
               <span className="qp-ico">
                 <Icon name="table" />
               </span>
-              <b>{where}</b> <span className="r">{t(choosing ? 'res.quick.fold' : 'res.quick.change')}</span>
+              <b>{where}</b>{' '}
+              <span className="r">
+                {t(choosing ? 'res.quick.fold' : together ? 'res.pick.title' : 'res.quick.change')}
+              </span>
             </button>
             {choosing ? (
               <div className="qp-tables" role="group" aria-label={t('res.quick.tableLabel')}>

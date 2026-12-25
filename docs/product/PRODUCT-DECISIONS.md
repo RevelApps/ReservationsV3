@@ -68,6 +68,16 @@ mode for that.
 3. **Table availability** — physical occupancy, hard, never overridable
    (`seatFree`, `overlaps`).
 
+**A party larger than the table (DR-207, DR-210).** Staff with `table.assign`
+may choose a free table that is too small, or put several free tables together.
+Tables that were put together stay a combination of their zone, not bookable
+online. The zone's seat limit does not stop that choice; the party counts with
+all its guests afterwards. A party no table is large enough for may also be
+saved without a table, to be placed later, as long as its zone has seats for
+it. A table another booking holds stays refused, and guests online never get a
+table that is too small. Moving a saved booking to another table does not check
+the limits of its time again.
+
 A guest from an earlier service keeps their table occupied even if they do not
 count towards the next service's limit. Cancelling frees service, zone and
 table capacity immediately. Giving an existing reservation a table consumes no

@@ -101,10 +101,29 @@ const tap = (inside: HTMLElement, ...names: string[]) => {
 };
 
 describe('a new booking for a party no table is large enough for', () => {
+  it('a large party is typed at once; letters and an empty field never change it', async () => {
+    const api = setup({ [DRAFT]: tables() });
+    const dlg = await panelFor(2);
+    const party = within(dlg).getByRole('textbox', { name: 'Personen' });
+    fireEvent.change(party, { target: { value: '15' } });
+    expect(party).toHaveValue('15');
+    await waitFor(() => expect(sent(api, DRAFT).some((b: { partySize: number }) => b.partySize === 15)).toBe(true));
+    fireEvent.change(party, { target: { value: '' } });
+    expect(party).toHaveValue('');
+    fireEvent.change(party, { target: { value: 'x' } });
+    fireEvent.blur(party);
+    expect(party).toHaveValue('15');
+    press(dlg, 'Eén persoon meer');
+    expect(party).toHaveValue('16');
+    fireEvent.change(party, { target: { value: '5000' } });
+    fireEvent.blur(party);
+    expect(party).toHaveValue('1000');
+  });
+
   it('Save shows every table; two taps and "Assign" save it, without another question', async () => {
     const api = setup({ [DRAFT]: tables({ [S2]: 'occupied' }) });
     const dlg = await panelFor(7);
-    await within(dlg).findByText('Geen tafel vrij');
+    await within(dlg).findByText('Nog geen tafel');
     await waitFor(() => expect(sent(api, DRAFT).some((b: { anySize?: boolean }) => b.anySize)).toBe(true));
     press(dlg, 'Opslaan');
     const all = await list();
@@ -113,10 +132,10 @@ describe('a new booking for a party no table is large enough for', () => {
     await waitFor(() => expect(tile(all, 'S2')).toBeDisabled());
     expect(tile(all, 'S2')).toHaveAccessibleName('Tafel S2: bezet');
     tap(all, 'K1');
-    expect(within(all).getByText('4 van 7 plaatsen')).toBeInTheDocument();
+    expect(within(all).getByText('4 plaatsen voor 7 gasten')).toBeInTheDocument();
     tap(all, 'K2');
     expect(within(all).getByText('K1 + K2')).toBeInTheDocument();
-    expect(within(all).getByText('8 van 7 plaatsen')).toHaveClass('ok');
+    expect(within(all).getByText('8 plaatsen voor 7 gasten')).toHaveClass('ok');
     expect(api.count(CREATE)).toBe(0);
     press(all, 'Toewijzen');
     await screen.findByText('Reservering opgeslagen.');
@@ -128,11 +147,27 @@ describe('a new booking for a party no table is large enough for', () => {
     });
   });
 
+  it('the line under the booking opens the tables at once and saves nothing by itself', async () => {
+    const api = setup({ [DRAFT]: tables() });
+    const dlg = await panelFor(7);
+    fireEvent.click(await within(dlg).findByRole('button', { name: /^Nog geen tafel Tafel kiezen$/ }));
+    const all = await list();
+    tap(all, 'K1', 'K2');
+    press(all, 'Toewijzen');
+    await closed();
+    expect(within(dlg).getByRole('button', { name: /K1 \+ K2/ })).toBeInTheDocument();
+    expect(api.count(CREATE)).toBe(0);
+    press(dlg, 'Opslaan');
+    await screen.findByText('Reservering opgeslagen.');
+    expect(sent(api, CREATE)).toHaveLength(1);
+    expect(sent(api, CREATE)[0]).toMatchObject({ partySize: 7, seat: { type: 'tables', ids: [K1, K2] } });
+  });
+
   it('one table that is too small is enough too', async () => {
     const api = setup();
     const dlg = await panelFor(7);
     await waitFor(() => expect(sent(api, DRAFT).some((b: { anySize?: boolean }) => b.anySize)).toBe(true));
-    await within(dlg).findByText('Geen tafel vrij');
+    await within(dlg).findByText('Nog geen tafel');
     press(dlg, 'Opslaan');
     const all = await list();
     tap(all, 'K1');
@@ -145,7 +180,7 @@ describe('a new booking for a party no table is large enough for', () => {
     const api = setup();
     const dlg = await panelFor(7);
     await waitFor(() => expect(sent(api, DRAFT).some((b: { anySize?: boolean }) => b.anySize)).toBe(true));
-    await within(dlg).findByText('Geen tafel vrij');
+    await within(dlg).findByText('Nog geen tafel');
     press(dlg, 'Opslaan');
     press(await list(), 'Nog niet kiezen');
     await screen.findByText('Reservering opgeslagen.');
@@ -186,12 +221,12 @@ describe('the list itself', () => {
     expect(tile(all, 'K1')).toHaveAttribute('aria-pressed', 'false');
     tap(all, 'S1');
     expect(tile(all, 'K1')).not.toHaveClass('best');
-    expect(within(all).getByText('2 van 4 plaatsen')).toBeInTheDocument();
+    expect(within(all).getByText('2 plaatsen voor 4 gasten')).toBeInTheDocument();
     // Tables together are of one zone: a tap in the other zone starts again there.
     tap(all, 'K2');
     expect(tile(all, 'S1')).toHaveAttribute('aria-pressed', 'false');
     expect(tile(all, 'K2')).toHaveAttribute('aria-pressed', 'true');
-    expect(within(all).getByText('4 van 4 plaatsen')).toHaveClass('ok');
+    expect(within(all).getByText('4 plaatsen voor 4 gasten')).toHaveClass('ok');
     // Tapping it again takes it off, and the proposal is back.
     tap(all, 'K2');
     expect(within(all).getByText('Voorstel: K1')).toBeInTheDocument();
@@ -207,7 +242,7 @@ describe('the list itself', () => {
     const { all } = await opened();
     tap(all, 'S1', 'S2');
     expect(within(all).getByText('S1 + S2')).toBeInTheDocument();
-    expect(within(all).getByText('4 van 4 plaatsen')).toHaveClass('ok');
+    expect(within(all).getByText('4 plaatsen voor 4 gasten')).toHaveClass('ok');
   });
 
   it('Escape closes the list only; the booking stays as it was typed', async () => {
@@ -263,7 +298,7 @@ describe('review of 24 December, 95-1 and 95-2: tables put together stay chosen 
     const again = await list();
     expect(tile(again, 'K1')).toHaveAttribute('aria-pressed', 'true');
     expect(tile(again, 'K2')).toHaveAttribute('aria-pressed', 'true');
-    expect(within(again).getByText('8 van 10 plaatsen')).toBeInTheDocument();
+    expect(within(again).getByText('8 plaatsen voor 10 gasten')).toBeInTheDocument();
     expect(api.count(CREATE)).toBe(0);
     press(again, 'Toewijzen');
     await screen.findByText('Reservering opgeslagen.');
@@ -384,6 +419,53 @@ describe('a saved booking', () => {
     await waitFor(() => expect(api.count(change(r))).toBe(1));
     expect(sent(api, change(r))[0]).toMatchObject({
       patch: { seat: { type: 'tables', ids: [K1, K2] }, override: { codes: ['too-small'] } },
+    });
+  });
+
+  describe('that outgrows its table', () => {
+    const r = reservation(1, { partySize: 4, seatId: K1 });
+    const grown = async () => {
+      const api = setup(
+        {
+          [change(r)]: (body) => {
+            const { patch } = body as { patch: { partySize?: number; override?: { codes: string[] } } };
+            return patch.override?.codes.includes('too-small')
+              ? ok({ reservation: { ...r, partySize: 7, version: 2 }, overridden: ['too-small'] })
+              : error(422, 'CAPACITY_CONFLICT', [{ field: 'seat', code: 'too-small' }]);
+          },
+        },
+        HOST,
+        [r],
+      );
+      renderApp(page(`&r=${r.id}`));
+      const open = await screen.findByRole('region', { name: 'Gast 1' });
+      press(open, 'Wijzigen');
+      for (let i = 0; i < 3; i++) press(open, 'Eén persoon meer');
+      return { api, open, all: await list() };
+    };
+
+    it('asks by itself which tables go with it, once after the last tap', async () => {
+      const { api, open, all } = await grown();
+      expect(within(all).getByText('Gast 1, 7 gasten')).toBeInTheDocument();
+      expect(tile(all, 'K1')).toHaveAttribute('aria-pressed', 'true');
+      expect(within(open).queryByText('Deze tafel is te klein voor dit gezelschap.')).toBeNull();
+      tap(all, 'K2');
+      press(all, 'Toewijzen');
+      await closed();
+      await waitFor(() =>
+        expect(sent(api, change(r)).at(-1)).toMatchObject({
+          patch: { partySize: 7, seat: { type: 'tables', ids: [K1, K2] }, override: { codes: ['too-small'] } },
+        }),
+      );
+    });
+
+    it('closed without an answer it says why nothing was saved, and does not ask again by itself', async () => {
+      const { open, all } = await grown();
+      press(all, 'Sluiten');
+      await closed();
+      expect(within(open).getByText('Deze tafel is te klein voor dit gezelschap.')).toBeInTheDocument();
+      await new Promise((later) => setTimeout(later, 750));
+      expect(screen.queryByRole('dialog', { name: 'Tafel kiezen' })).toBeNull();
     });
   });
 

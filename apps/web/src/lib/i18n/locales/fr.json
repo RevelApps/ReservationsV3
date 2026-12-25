@@ -1019,7 +1019,7 @@
       "other": "Autres tables…",
       "none": "Aucune table choisie",
       "best": "Proposition : {tables}",
-      "sum": "{seats} places sur {party}",
+      "sum": "{seats, plural, one {# place} other {# places}} pour {party, plural, one {# client} other {# clients}}",
       "save": "Attribuer",
       "reason": "Choisi exprès : {party} personnes à {table}",
       "reasonLater": "Encore sans table, exprès : {party} personnes",

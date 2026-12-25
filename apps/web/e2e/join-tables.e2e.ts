@@ -42,7 +42,8 @@ async function api(page: Page, date: string, booking?: Booking) {
         body: JSON.stringify({
           date,
           time: '18:00',
-          partySize: booking.party ?? 9,
+          // Kamer has two tables of four: seven fit the zone, and no single table.
+          partySize: booking.party ?? 7,
           bookingStatus: booking.bookingStatus ?? 'confirmed',
           channel: 'counter',
           source: 'phone',
@@ -80,6 +81,25 @@ const places = (page: Page) =>
 
 test.describe.configure({ mode: 'serial' });
 
+// First: once K1 + K2 is kept as a pair, seven guests get it by themselves.
+test('a request of a large group is accepted at two tables from the waiting button', async ({ page }) => {
+  const date = dateAt(38);
+  await signedIn(page, env.people.host);
+  expect((await api(page, date, { name: 'E2E Aanvraag', bookingStatus: 'request' })).status).toBe(201);
+  await page.goto(`/l/${UTRECHT}/reservations?date=${date}&view=matrix`);
+  await page.getByTestId('day-waiting').click();
+  const panel = page.getByRole('dialog', { name: 'Wacht op antwoord' });
+  await panel.getByRole('button', { name: 'Accepteren' }).click();
+  await expect(tile(page, 'K1')).toBeEnabled();
+  await tile(page, 'K1').click();
+  await tile(page, 'K2').click();
+  await shot(page, 'aanvraag');
+  await assign(page).click();
+  await expect(page.getByText('E2E Aanvraag is geaccepteerd.')).toBeVisible();
+  await expect(lane(page, 'K1')).toContainText('E2E Aanvraag');
+  await expect(lane(page, 'K2')).toContainText('E2E Aanvraag');
+});
+
 test('the planner: dropped on a table that is too small, the list opens with it on; the pair stays', async ({
   page,
 }) => {
@@ -100,7 +120,7 @@ test('the planner: dropped on a table that is too small, the list opens with it 
   };
   await drag(lane(page, 'K1'));
   await expect(tile(page, 'K1')).toHaveAttribute('aria-pressed', 'true');
-  await expect(list(page)).toContainText('4 van 7 plaatsen');
+  await expect(list(page)).toContainText('4 plaatsen voor 7 gasten');
   await page.keyboard.press('Escape');
   await expect(list(page)).toHaveCount(0);
   await expect(lane(page, 'S1')).toContainText('E2E Groep');
@@ -111,7 +131,7 @@ test('the planner: dropped on a table that is too small, the list opens with it 
   const before = await places(page);
   await tile(page, 'K2').click();
   await expect(list(page)).toContainText('K1 + K2');
-  await expect(list(page)).toContainText('8 van 7 plaatsen');
+  await expect(list(page)).toContainText('8 plaatsen voor 7 gasten');
   expect(await places(page)).toEqual(before);
   // The list is drawn outside the shell and still wears its blue.
   expect(await assign(page).evaluate((el) => getComputedStyle(el).backgroundColor)).toBe('rgb(41, 95, 227)');
@@ -147,7 +167,7 @@ test('a phone, staff without the right to break rules: "Choose table", two taps,
   const before = await places(page);
   await tile(page, 'K1').tap();
   await tile(page, 'K2').tap();
-  await expect(list(page)).toContainText('8 van 9 plaatsen');
+  await expect(list(page)).toContainText('8 plaatsen voor 7 gasten');
   expect(await places(page)).toEqual(before);
   await shot(page, 'telefoon-twee-tafels');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
@@ -160,7 +180,7 @@ test('a phone, staff without the right to break rules: "Choose table", two taps,
 
   // "+" beside the table in the booking itself; one table that is too small was allowed too.
   const other = dateAt(35);
-  expect((await api(page, other, { name: 'E2E Alleen', table: 'K1' })).status).toBe(201);
+  expect((await api(page, other, { name: 'E2E Alleen', party: 9, table: 'K1' })).status).toBe(201);
   await page.goto(`/l/${UTRECHT}/reservations?date=${other}`);
   await page.locator('.pb-res', { hasText: 'E2E Alleen' }).tap();
   await page.getByRole('button', { name: 'Wijzigen' }).tap();
@@ -169,8 +189,25 @@ test('a phone, staff without the right to break rules: "Choose table", two taps,
   await page.getByRole('button', { name: 'Tafel kiezen' }).tap();
   await expect(tile(page, 'K1')).toHaveAttribute('aria-pressed', 'true');
   await tile(page, 'K2').tap();
+  // Still one seat short: staff decide, also without the right to break rules.
+  await expect(list(page)).toContainText('8 plaatsen voor 9 gasten');
   await assign(page).tap();
   await expect(page.getByLabel('Tafel', { exact: true })).toContainText('K1 + K2');
+
+  // A booking that outgrows its table: which tables go with it is asked by itself.
+  const grows = dateAt(41);
+  expect((await api(page, grows, { name: 'E2E Groeit', party: 4, table: 'K1' })).status).toBe(201);
+  await page.goto(`/l/${UTRECHT}/reservations?date=${grows}`);
+  await page.locator('.pb-res', { hasText: 'E2E Groeit' }).tap();
+  await page.getByRole('button', { name: 'Wijzigen' }).tap();
+  await page.getByRole('textbox', { name: 'Personen' }).fill('8');
+  await page.getByRole('textbox', { name: 'Personen' }).blur();
+  await expect(tile(page, 'K1')).toHaveAttribute('aria-pressed', 'true');
+  await tile(page, 'K2').tap();
+  await expect(list(page)).toContainText('8 plaatsen voor 8 gasten');
+  await assign(page).tap();
+  await expect(page.getByLabel('Tafel', { exact: true })).toContainText('K1 + K2');
+  await expect(page.locator('.pb-res', { hasText: 'E2E Groeit' })).toContainText('8');
   await context.close();
 });
 
@@ -180,13 +217,14 @@ test('a new reservation: "Save" opens the list when no table is large enough', a
   await page.goto(`/l/${UTRECHT}/reservations?date=${date}&view=list&r=new`);
   const form = page.getByRole('dialog', { name: 'Nieuwe reservering' });
   await form.getByLabel('Naam', { exact: true }).fill('E2E Nieuw');
-  for (let i = 0; i < 12; i++) await form.getByRole('button', { name: 'Eén persoon meer' }).click();
-  await expect(form).toContainText('Geen tafel vrij');
+  // A large party is typed at once, not tapped guest by guest.
+  await form.getByRole('textbox', { name: 'Personen' }).fill('14');
+  await expect(form).toContainText('Nog geen tafel');
   await form.getByRole('button', { name: 'Opslaan', exact: true }).click();
   await expect(tile(page, 'K1')).toBeEnabled();
   await tile(page, 'K1').click();
   await tile(page, 'K2').click();
-  await expect(list(page)).toContainText('8 van 14 plaatsen');
+  await expect(list(page)).toContainText('8 plaatsen voor 14 gasten');
   await shot(page, 'nieuwe-reservering');
   await assign(page).click();
   await expect(page.getByText('Reservering opgeslagen.')).toBeVisible();
@@ -212,28 +250,10 @@ test('the next party that fits the pair gets it by itself; one guest more still 
   await form.getByRole('button', { name: 'Eén persoon meer' }).click();
   await form.getByRole('button', { name: 'Opslaan', exact: true }).click();
   await expect(tile(page, 'S1')).toHaveAttribute('aria-pressed', 'true');
-  await expect(list(page)).toContainText('4 van 8 plaatsen');
+  await expect(list(page)).toContainText('4 plaatsen voor 8 gasten');
   await assign(page).click();
   await expect(page.getByText('Reservering opgeslagen.')).toBeVisible();
   await expect(page.locator('tr, .rrow, li', { hasText: 'E2E Zeven' }).first()).toContainText(/S1 ?\+ ?S2/);
-});
-
-test('a request of a large group is accepted at two tables from the waiting button', async ({ page }) => {
-  const date = dateAt(38);
-  await signedIn(page, env.people.host);
-  expect((await api(page, date, { name: 'E2E Aanvraag', bookingStatus: 'request' })).status).toBe(201);
-  await page.goto(`/l/${UTRECHT}/reservations?date=${date}&view=matrix`);
-  await page.getByTestId('day-waiting').click();
-  const panel = page.getByRole('dialog', { name: 'Wacht op antwoord' });
-  await panel.getByRole('button', { name: 'Accepteren' }).click();
-  await expect(tile(page, 'K1')).toBeEnabled();
-  await tile(page, 'K1').click();
-  await tile(page, 'K2').click();
-  await shot(page, 'aanvraag');
-  await assign(page).click();
-  await expect(page.getByText('E2E Aanvraag is geaccepteerd.')).toBeVisible();
-  await expect(lane(page, 'K1')).toContainText('E2E Aanvraag');
-  await expect(lane(page, 'K2')).toContainText('E2E Aanvraag');
 });
 
 test('a taken table cannot be tapped, and other rules still need their own right', async ({ page }) => {
@@ -243,7 +263,7 @@ test('a taken table cannot be tapped, and other rules still need their own right
   expect((await api(page, date, { name: 'E2E Dubbel', party: 4, table: 'K1' })).status).toBe(409);
   const codes = ['too-small', 'outside-service'];
   expect((await api(page, date, { name: 'E2E Geweigerd', table: 'K2', codes })).status).toBe(403);
-  expect((await api(page, date, { name: 'E2E Wacht' })).status).toBe(201);
+  expect((await api(page, date, { name: 'E2E Wacht', party: 4 })).status).toBe(201);
   await page.goto(`/l/${UTRECHT}/reservations?date=${date}&view=list`);
   await page.getByText('E2E Wacht').first().click();
   await page.getByRole('button', { name: 'Tafel kiezen' }).click();
