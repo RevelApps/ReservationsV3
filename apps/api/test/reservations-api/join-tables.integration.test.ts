@@ -273,6 +273,38 @@ describe('a table that is too small is a choice of table, not a broken rule (DR-
     }
   });
 
+  it('accepting a request still judges the limits of its time, also after it got another table', async () => {
+    const at = { date: '2026-10-16', time: '19:00' };
+    const request = await booked({ ...at, partySize: 4, seat: k1(), bookingStatus: 'request' });
+    const moved = await patched(request, { seat: k2() }, host);
+    expect(moved).toMatchObject({ bookingStatus: 'request', seatId: r.k2.id });
+    const accept = async (extra: object) => {
+      const body = { version: moved.version, ...extra };
+      const res = await host.send('post', r.path(`/reservations/${moved.id}/confirm`), body, {
+        headers: idempotency(),
+      });
+      return { status: res.status, body: res.body as unknown };
+    };
+    // Fewer guests may arrive at that moment than the request has.
+    const limit = (max: number | null) =>
+      owner.query(
+        `INSERT INTO location_capacity_settings (organisation_id, location_id, arrival_max_per_slot) VALUES ($1, $2, $3)
+         ON CONFLICT (location_id) DO UPDATE SET arrival_max_per_slot = excluded.arrival_max_per_slot`,
+        [r.scope.organisationId, r.scope.locationId, max],
+      );
+    await limit(3);
+    try {
+      for (const extra of [{}, { seat: k1() }]) {
+        const res = await accept(extra);
+        expect(res.status, JSON.stringify(extra)).toBe(422);
+        expect(codes(res)).toContain('arrival-cap');
+      }
+    } finally {
+      await limit(null);
+    }
+    expect((await accept({})).status).toBe(200);
+  });
+
   it('a party larger than every table waits in its zone, moves in time and gets its tables later', async () => {
     // Kamer has 8 seats and, without the combination, no table for more than 4.
     await owner.query('UPDATE table_combination SET archived_at = now() WHERE zone_id = $1', [r.kamer.id]);
