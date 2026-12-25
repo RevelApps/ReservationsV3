@@ -205,3 +205,10 @@ Known mistakes, not repaired yet:
 3. Undoing a loaded file says it is undone, but reservations that were changed meanwhile stay. Loading the file again then
    makes them double.
 4. Lines of a file with another status or an unreadable number are left out without a question.
+
+When you run the tests, these are known on `main` too:
+
+- The performance test "a year of KPIs" has a tight limit: 996 ms of 1000 ms on `main`, up to 1022 ms here.
+- `no-jump.e2e.ts` leaves the demo user in French. Run it last, or `reports.e2e.ts` and `type-availability.e2e.ts` fail after it.
+- When the database closes an idle connection, the API and the worker stop. A test run can therefore end with an error code
+  while every test passed. Look at the number of tests, not only at the code.
